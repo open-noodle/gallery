@@ -1,9 +1,10 @@
 <script lang="ts">
   import { handleError } from '#lib/utils/handle-error.ts';
   import { activateProduct, getActivationKey } from '#lib/utils/license-utils.ts';
-  import { Button, Heading, LoadingSpinner, Text } from '@immich/ui';
+  import { Button, Heading, Text } from '@immich/ui';
   import { t } from 'svelte-i18n';
-  import IndividualPurchaseOptionCard from './IndividualPurchaseOptionCard.svelte';
+  import LoadingSpinner from '#lib/components/shared-components/LoadingSpinner.svelte';
+  import UserPurchaseOptionCard from './IndividualPurchaseOptionCard.svelte';
   import ServerPurchaseOptionCard from './ServerPurchaseOptionCard.svelte';
 
   interface Props {
@@ -57,7 +58,7 @@
 
   <div class="mt-4 flex flex-col justify-between gap-6 sm:flex-row">
     <ServerPurchaseOptionCard />
-    <IndividualPurchaseOptionCard />
+    <UserPurchaseOptionCard />
   </div>
 
   <div class="mt-6">

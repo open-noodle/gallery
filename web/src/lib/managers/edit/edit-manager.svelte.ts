@@ -1,11 +1,15 @@
 import TransformTool from '#lib/components/asset-viewer/editor/transform-tool/TransformTool.svelte';
 import { transformManager } from '#lib/managers/edit/transform-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
-import { queryClient } from '#lib/queries/client.ts';
-import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { waitForWebsocketEvent } from '#lib/stores/websocket.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
-import type { AssetEditsCreateDto, AssetResponseDto } from '@immich/sdk';
+import {
+  editAsset,
+  getAssetInfo,
+  removeAssetEdits,
+  type AssetEditsCreateDto,
+  type AssetResponseDto,
+} from '@immich/sdk';
 import { ConfirmModal, modalManager, toastManager } from '@immich/ui';
 import { mdiCropRotate } from '@mdi/js';
 import type { Component } from 'svelte';
@@ -116,7 +120,7 @@ class EditManager {
     }
   }
 
-  async applyEdits(save: (id: string, edits: EditActions) => Promise<unknown>): Promise<boolean> {
+  async applyEdits(): Promise<boolean> {
     this.isApplyingEdits = true;
 
     const edits = this.tools.flatMap((tool) => tool.manager.edits);
@@ -131,13 +135,20 @@ class EditManager {
       // Setup the websocket listener before sending the edit request
       const editCompleted = waitForWebsocketEvent('AssetEditReadyV2', (event) => event.asset.id === assetId, 10_000);
 
-      await save(assetId, edits);
+      await (edits.length === 0
+        ? removeAssetEdits({ id: assetId })
+        : editAsset({
+            id: assetId,
+            assetEditsCreateDto: {
+              edits,
+            },
+          }));
 
       await editCompleted;
 
+      const refreshedAsset = await getAssetInfo({ id: assetId });
+      eventManager.emit('AssetUpdate', refreshedAsset);
       eventManager.emit('AssetEditsApplied', assetId);
-      void queryClient.invalidateQueries({ queryKey: QueryKeys.assetOcr({ id: assetId }) });
-      void queryClient.invalidateQueries({ queryKey: QueryKeys.faces({ id: assetId }) });
 
       toastManager.primary(t('editor_edits_applied_success'));
       this.hasAppliedEdits = true;

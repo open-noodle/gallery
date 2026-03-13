@@ -16,7 +16,8 @@ import {
 } from '@nestjs/common';
 import { ApiBody, ApiConsumes, ApiHeader, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { type NextFunction, type Request, type Response } from 'express';
-import { CrossOriginResource, Endpoint, HistoryBuilder } from 'src/decorators.js';
+import type { UploadFiles } from 'src/types.js';
+import { Endpoint, HistoryBuilder } from 'src/decorators.js';
 import {
   AssetBulkUploadCheckResponseDto,
   AssetMediaResponseDto,
@@ -36,8 +37,7 @@ import { Auth, Authenticated, FileResponse } from 'src/middleware/auth.guard.js'
 import { FileUploadInterceptor, getFiles } from 'src/middleware/file-upload.interceptor.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { AssetMediaService } from 'src/services/asset-media.service.js';
-import type { UploadFiles } from 'src/types.js';
-import { ImmichFileResponse, sendFile } from 'src/utils/file.js';
+import { ImmichFileResponse, ImmichRedirectResponse, ImmichStreamResponse, sendFile } from 'src/utils/file.js';
 import { FileNotEmptyValidator, UUIDParamDto } from 'src/validation.js';
 
 @ApiTags(ApiTag.Assets)
@@ -92,7 +92,6 @@ export class AssetMediaController {
   @Get(':id/original')
   @FileResponse()
   @Authenticated({ permission: Permission.AssetDownload, sharedLink: true })
-  @CrossOriginResource()
   @Endpoint({
     summary: 'Download original asset',
     description: 'Downloads the original file of the specified asset.',
@@ -111,7 +110,6 @@ export class AssetMediaController {
   @Get(':id/thumbnail')
   @FileResponse()
   @Authenticated({ permission: Permission.AssetView, sharedLink: true })
-  @CrossOriginResource()
   @Endpoint({
     summary: 'View asset thumbnail',
     description:
@@ -128,7 +126,11 @@ export class AssetMediaController {
   ) {
     const viewThumbnailRes = await this.service.viewThumbnail(auth, id, dto);
 
-    if (viewThumbnailRes instanceof ImmichFileResponse) {
+    if (
+      viewThumbnailRes instanceof ImmichFileResponse ||
+      viewThumbnailRes instanceof ImmichRedirectResponse ||
+      viewThumbnailRes instanceof ImmichStreamResponse
+    ) {
       await sendFile(res, next, () => Promise.resolve(viewThumbnailRes), this.logger);
     } else {
       // viewThumbnailRes is a AssetMediaRedirectResponse
@@ -155,7 +157,6 @@ export class AssetMediaController {
   @Get(':id/video/playback')
   @FileResponse()
   @Authenticated({ permission: Permission.AssetView, sharedLink: true })
-  @CrossOriginResource()
   @Endpoint({
     summary: 'Play asset video',
     description: 'Streams the video file for the specified asset. This endpoint also supports byte range requests.',

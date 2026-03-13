@@ -1,14 +1,14 @@
 <script lang="ts">
   import { cleanClass } from '#lib';
-  import { createQuery } from '#lib/queries/client.ts';
-  import { getQueueSnapshotsQuery } from '#lib/queries/queue.query.ts';
+  import { queueManager } from '#lib/managers/queue-manager.svelte.ts';
   import type { QueueSnapshot } from '#lib/types.ts';
   import type { QueueResponseDto } from '@immich/sdk';
-  import { LoadingSpinner, Theme, themeManager } from '@immich/ui';
+  import { Theme, themeManager } from '@immich/ui';
   import { DateTime } from 'luxon';
   import { onMount } from 'svelte';
   import uPlot, { type AlignedData, type Axis } from 'uplot';
   import 'uplot/dist/uPlot.min.css';
+  import LoadingSpinner from '$lib/components/shared-components/LoadingSpinner.svelte';
 
   type Props = {
     queue: QueueResponseDto;
@@ -53,8 +53,7 @@
     return items;
   };
 
-  const snapshotsQuery = createQuery(getQueueSnapshotsQuery);
-  const data = $derived(normalizeData(snapshotsQuery.data));
+  const data = $derived(normalizeData(queueManager.snapshots));
 
   let chartElement: HTMLDivElement | undefined = $state();
   let isDark = $derived(themeManager.value === Theme.Dark);
