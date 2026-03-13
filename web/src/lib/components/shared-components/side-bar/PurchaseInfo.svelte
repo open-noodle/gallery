@@ -1,14 +1,16 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { OpenQueryParam } from '#lib/constants.ts';
   import Portal from '#lib/elements/Portal.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import PurchaseModal from '#lib/modals/PurchaseModal.svelte';
-  import { createMutation } from '#lib/queries/client.ts';
-  import { updateMyPreferencesMutation } from '#lib/queries/user.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAccountAge } from '#lib/utils/auth.ts';
+  import { handleError } from '#lib/utils/handle-error.ts';
   import { getButtonVisibility } from '#lib/utils/purchase-utils.ts';
-  import { Button, Icon, IconButton, Logo, SupporterBadge, modalManager } from '@immich/ui';
+  import { updateMyPreferences } from '@immich/sdk';
+  import { Button, Icon, IconButton, modalManager, SupporterBadge } from '@immich/ui';
+  import Logo from '$lib/components/shared-components/Logo.svelte';
   import { mdiClose, mdiInformationOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { SvelteDate } from 'svelte/reactivity';
@@ -18,10 +20,7 @@
   let hoverMessage = $state(false);
   let hoverButton = $state(false);
 
-  const showBuyButton = $derived(getButtonVisibility());
-  const updatePreferences = createMutation(() =>
-    updateMyPreferencesMutation({ error: { toast: 'errors.error_hiding_buy_button' } }),
-  );
+  let showBuyButton = $state(getButtonVisibility());
 
   const openPurchaseModal = async () => {
     await modalManager.show(PurchaseModal);
@@ -33,7 +32,7 @@
     hoverButton = true;
   };
 
-  const hideButton = (always: boolean) => {
+  const hideButton = async (always: boolean) => {
     const hideBuyButtonUntil = new SvelteDate();
 
     if (always) {
@@ -42,10 +41,22 @@
       hideBuyButtonUntil.setDate(hideBuyButtonUntil.getDate() + 30);
     }
 
-    updatePreferences.mutate(
-      [{ userPreferencesUpdateDto: { purchase: { hideBuyButtonUntil: hideBuyButtonUntil.toISOString() } } }],
-      { onSuccess: () => (showMessage = false) },
-    );
+    try {
+      const response = await updateMyPreferences({
+        userPreferencesUpdateDto: {
+          purchase: {
+            hideBuyButtonUntil: hideBuyButtonUntil.toISOString(),
+          },
+        },
+      });
+
+      authManager.setPreferences(response);
+
+      showBuyButton = getButtonVisibility();
+      showMessage = false;
+    } catch (error) {
+      handleError(error, $t('errors.error_hiding_buy_button'));
+    }
   };
 
   $effect(() => {
