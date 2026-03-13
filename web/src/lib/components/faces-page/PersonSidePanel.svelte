@@ -1,21 +1,30 @@
 <script lang="ts">
+  import { shortcut } from '#lib/actions/shortcut.ts';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import { timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { eventManager } from '#lib/managers/event-manager.svelte.ts';
   import { languageManager } from '#lib/managers/language-manager.svelte.ts';
-  import { createQuery, executeMutation } from '#lib/queries/client.ts';
-  import { deleteFaceMutation, getFacesQuery, reassignFacesByIdMutation } from '#lib/queries/face.query.ts';
-  import { createPersonMutation } from '#lib/queries/person.query.ts';
-  import { getPeopleThumbnailUrl } from '#lib/utils.ts';
+  import { getPeopleThumbnailUrl, handlePromiseError } from '#lib/utils.ts';
+  import { handleError } from '#lib/utils/handle-error.ts';
   import { zoomImageToBase64 } from '#lib/utils/people-utils.ts';
   import { getPersonNameWithHiddenValue } from '#lib/utils/person.ts';
-  import { AssetTypeEnum, type AssetFaceResponseDto, type PersonResponseDto } from '@immich/sdk';
-  import { Icon, IconButton, LoadingSpinner, shortcut, toastManager } from '@immich/ui';
+  import {
+    AssetTypeEnum,
+    createPerson,
+    deleteFace,
+    getFaces,
+    reassignFacesById,
+    type AssetFaceResponseDto,
+    type PersonResponseDto,
+  } from '@immich/sdk';
+  import { Icon, IconButton, modalManager, toastManager } from '@immich/ui';
   import { mdiAccountOff, mdiArrowLeftThin, mdiArrowRightThin, mdiPencil, mdiRestart, mdiTrashCan } from '@mdi/js';
+  import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { linear } from 'svelte/easing';
   import { fly } from 'svelte/transition';
+  import LoadingSpinner from '$lib/components/shared-components/LoadingSpinner.svelte';
   import ImageThumbnail from '../assets/thumbnail/ImageThumbnail.svelte';
   import AssignFaceSidePanel from './AssignFaceSidePanel.svelte';
 
@@ -32,14 +41,15 @@
   let peopleToCreate: string[] = [];
   let assetFaceGenerated: string[] = [];
 
-  const query = createQuery(() => getFacesQuery(assetId));
-  const peopleWithFaces = $derived(query.data ?? []);
+  // faces
+  let peopleWithFaces: AssetFaceResponseDto[] = $state([]);
   let selectedPersonToReassign: Record<string, PersonResponseDto> = $state({});
   let selectedPersonToCreate: Record<string, string> = $state({});
   let editedFace: AssetFaceResponseDto | undefined = $state();
 
   // loading spinners
   let isShowLoadingDone = $state(false);
+  let isShowLoadingPeople = $state(false);
 
   // search people
   let showSelectedFaces = $state(false);
@@ -49,6 +59,18 @@
   let automaticRefreshTimeout: ReturnType<typeof setTimeout>;
 
   const thumbnailWidth = '90px';
+
+  async function loadPeople() {
+    const timeout = setTimeout(() => (isShowLoadingPeople = true), timeBeforeShowLoadingSpinner);
+    try {
+      peopleWithFaces = await getFaces({ id: assetId });
+    } catch (error) {
+      handleError(error, $t('errors.cant_get_faces'));
+    } finally {
+      clearTimeout(timeout);
+    }
+    isShowLoadingPeople = false;
+  }
 
   const onPersonThumbnailReady = ({ id }: { id: string }) => {
     assetFaceGenerated.push(id);
@@ -63,6 +85,10 @@
       onRefresh();
     }
   };
+
+  onMount(() => {
+    handlePromiseError(loadPeople());
+  });
 
   const isEqual = (a: string[], b: string[]): boolean => {
     return b.every((valueB) => a.includes(valueB));
@@ -82,44 +108,28 @@
     const numberOfChanges = Object.keys(selectedPersonToCreate).length + Object.keys(selectedPersonToReassign).length;
 
     if (numberOfChanges > 0) {
-      let failed = false;
-      const onError = () => (failed = true);
-      for (const personWithFace of peopleWithFaces) {
-        let personId = selectedPersonToReassign[personWithFace.id]?.id;
+      try {
+        for (const personWithFace of peopleWithFaces) {
+          const personId = selectedPersonToReassign[personWithFace.id]?.id;
 
-        if (!personId && Object.hasOwn(selectedPersonToCreate, personWithFace.id)) {
-          await executeMutation(
-            () => createPersonMutation({ error: { toast: 'errors.cant_apply_changes' } }),
-            [{ personCreateDto: {} }],
-            {
-              onSuccess: ({ id }) => {
-                personId = id;
-                peopleToCreate.push(id);
-              },
-              onError,
-            },
-          );
+          if (personId) {
+            await reassignFacesById({
+              id: personId,
+              faceDto: { id: personWithFace.id },
+            });
+          } else if (Object.hasOwn(selectedPersonToCreate, personWithFace.id)) {
+            const data = await createPerson({ personCreateDto: {} });
+            peopleToCreate.push(data.id);
+            await reassignFacesById({
+              id: data.id,
+              faceDto: { id: personWithFace.id },
+            });
+          }
         }
 
-        if (failed) {
-          break;
-        }
-
-        if (!personId) {
-          continue;
-        }
-
-        await executeMutation(reassignFacesByIdMutation, [{ id: personId, faceDto: { id: personWithFace.id } }], {
-          onError,
-        });
-
-        if (failed) {
-          break;
-        }
-      }
-
-      if (!failed) {
         toastManager.primary($t('people_edits_count', { values: { count: numberOfChanges } }));
+      } catch (error) {
+        handleError(error, $t('errors.cant_apply_changes'));
       }
     }
 
@@ -152,25 +162,35 @@
   };
 
   const deleteAssetFace = async (face: AssetFaceResponseDto) => {
-    const person = face.person;
-    if (!person) {
-      return;
-    }
+    try {
+      if (!face.person) {
+        return;
+      }
 
-    await executeMutation(deleteFaceMutation, [{ id: face.id, assetFaceDeleteDto: { force: false } }], {
-      confirm: { prompt: $t('confirm_delete_face', { values: { name: person.name } }) },
-      onSuccess: () => {
-        eventManager.emit('PersonAssetDelete', { id: person.id, assetId });
-        void assetViewerManager.setAssetId(assetId);
-      },
-    });
+      const isConfirmed = await modalManager.showDialog({
+        prompt: $t('confirm_delete_face', { values: { name: face.person.name } }),
+      });
+      if (!isConfirmed) {
+        return;
+      }
+
+      await deleteFace({ id: face.id, assetFaceDeleteDto: { force: false } });
+
+      eventManager.emit('PersonAssetDelete', { id: face.person.id, assetId });
+
+      peopleWithFaces = peopleWithFaces.filter((f) => f.id !== face.id);
+
+      await assetViewerManager.setAssetId(assetId);
+    } catch (error) {
+      handleError(error, $t('error_delete_face'));
+    }
   };
 </script>
 
 <OnEvents {onPersonThumbnailReady} />
 
-<svelte:window
-  {@attach shortcut({
+<svelte:document
+  use:shortcut={{
     shortcut: { key: 'Escape' },
     onShortcut: () => {
       if (showSelectedFaces) {
@@ -179,7 +199,7 @@
         onClose();
       }
     },
-  })}
+  }}
 />
 
 <section
@@ -213,7 +233,7 @@
 
   <div class="p-4 text-sm">
     <div class="mt-4 flex flex-wrap gap-2">
-      {#if query.isPending}
+      {#if isShowLoadingPeople}
         <div class="flex w-full justify-center">
           <LoadingSpinner />
         </div>
@@ -231,7 +251,7 @@
               onpointerleave={() => assetViewerManager.clearHighlightedFaces()}
             >
               <div class="relative">
-                {#if Object.hasOwn(selectedPersonToCreate, face.id)}
+                {#if selectedPersonToCreate[face.id]}
                   <ImageThumbnail
                     curve
                     shadow
@@ -242,7 +262,7 @@
                     widthStyle={thumbnailWidth}
                     heightStyle={thumbnailWidth}
                   />
-                {:else if Object.hasOwn(selectedPersonToReassign, face.id)}
+                {:else if selectedPersonToReassign[face.id]}
                   <ImageThumbnail
                     curve
                     shadow
@@ -307,7 +327,7 @@
               {/if}
 
               <div class="absolute -inset-e-2.25 -top-2.25 flex flex-col gap-1 rounded-full">
-                {#if Object.hasOwn(selectedPersonToCreate, face.id) || Object.hasOwn(selectedPersonToReassign, face.id)}
+                {#if selectedPersonToCreate[face.id] || selectedPersonToReassign[face.id]}
                   <IconButton
                     shape="round"
                     variant="ghost"

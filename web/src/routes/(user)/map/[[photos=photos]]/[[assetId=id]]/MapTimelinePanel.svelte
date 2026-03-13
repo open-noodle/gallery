@@ -4,10 +4,14 @@
   import type { SelectionBBox } from '#lib/components/shared-components/map/types.ts';
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
   import Timeline from '#lib/components/timeline/Timeline.svelte';
-  import DeleteAssetsAction from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
+  import ChangeDate from '#lib/components/timeline/actions/ChangeDateAction.svelte';
+  import ChangeDescription from '#lib/components/timeline/actions/ChangeDescriptionAction.svelte';
+  import ChangeLocation from '#lib/components/timeline/actions/ChangeLocationAction.svelte';
+  import DeleteAssets from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
+  import FavoriteAction from '#lib/components/timeline/actions/FavoriteAction.svelte';
   import LinkLivePhotoAction from '#lib/components/timeline/actions/LinkLivePhotoAction.svelte';
-  import SelectAllAction from '#lib/components/timeline/actions/SelectAllAction.svelte';
+  import SelectAllAssets from '#lib/components/timeline/actions/SelectAllAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import Portal from '#lib/elements/Portal.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
@@ -27,9 +31,10 @@
     selectedClusterIds: Set<string>;
     assetCount: number;
     onClose: () => void;
+    spaceId?: string;
   }
 
-  let { bbox, selectedClusterIds, assetCount, onClose }: Props = $props();
+  let { bbox, selectedClusterIds, assetCount, onClose, spaceId }: Props = $props();
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
   let selectedAssets = $derived(assetMultiSelectManager.assets);
@@ -58,15 +63,26 @@
     assetMultiSelectManager.clear();
   };
 
+  const handleEscape = () => {
+    assetMultiSelectManager.clear();
+  };
+
   const timelineBoundingBox = $derived(
     `${floor(bbox.west, 6)},${floor(bbox.south, 6)},${ceil(bbox.east, 6)},${ceil(bbox.north, 6)}`,
   );
 
   const timelineOptions = $derived({
     bbox: timelineBoundingBox,
-    visibility: $mapSettings.withPartners || !$mapSettings.includeArchived ? AssetVisibility.Timeline : undefined,
-    isFavorite: $mapSettings.onlyFavorites || undefined,
-    withPartners: $mapSettings.withPartners || undefined,
+    visibility: spaceId
+      ? undefined
+      : $mapSettings.withPartners
+        ? AssetVisibility.Timeline
+        : $mapSettings.includeArchived
+          ? undefined
+          : AssetVisibility.Timeline,
+    isFavorite: spaceId ? undefined : $mapSettings.onlyFavorites || undefined,
+    withPartners: spaceId ? undefined : $mapSettings.withPartners || undefined,
+    timelineSpaceId: spaceId,
     withStacked: true,
     assetFilter: selectedClusterIds,
   });
@@ -93,6 +109,7 @@
       bind:timelineManager
       enableRouting={false}
       options={timelineOptions}
+      onEscape={handleEscape}
       assetInteraction={assetMultiSelectManager}
       showArchiveIcon
       withStacked
@@ -108,12 +125,14 @@
   <Portal target="body">
     <AssetSelectControlBar>
       <ActionButton action={Actions.CreateSharedLink} />
-      <SelectAllAction {timelineManager} assetInteraction={assetMultiSelectManager} />
+      <SelectAllAssets {timelineManager} assetInteraction={assetMultiSelectManager} />
       <ActionButton action={Actions.AddToAlbum} />
 
       {#if assetMultiSelectManager.isAllUserOwned}
-        <ActionButton action={Actions.Favorite} />
-        <ActionButton action={Actions.Unfavorite} />
+        <FavoriteAction
+          removeFavorite={assetMultiSelectManager.isAllFavorite}
+          onFavorite={(ids, isFavorite) => timelineManager.update(ids, (asset) => (asset.isFavorite = isFavorite))}
+        />
 
         <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>
           <DownloadAction menuItem />
@@ -127,13 +146,13 @@
               onUnlink={handleUnlink}
             />
           {/if}
-          <ActionMenuItem action={Actions.ChangeDate} />
-          <ActionMenuItem action={Actions.ChangeDescription} />
-          <ActionMenuItem action={Actions.ChangeLocation} />
+          <ChangeDate menuItem />
+          <ChangeDescription menuItem />
+          <ChangeLocation menuItem />
           <ActionMenuItem action={Actions.Archive} />
           <ActionMenuItem action={Actions.Unarchive} />
           <ActionMenuItem action={Actions.Tag} />
-          <DeleteAssetsAction
+          <DeleteAssets
             menuItem
             onAssetDelete={(assetIds) => timelineManager.removeAssets(assetIds)}
             onUndoDelete={(assets) => timelineManager.upsertAssets(assets)}

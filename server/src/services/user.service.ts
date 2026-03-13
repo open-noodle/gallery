@@ -1,6 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { Updateable } from 'kysely';
 import { DateTime } from 'luxon';
+import type { ArgOf } from 'src/repositories/event.repository.js';
+import type { JobOf, UserMetadataItem } from 'src/types.js';
+import { SALT_ROUNDS } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
@@ -11,18 +14,18 @@ import { UserPreferencesResponseDto, UserPreferencesUpdateDto, mapPreferences } 
 import { CreateProfileImageResponseDto } from 'src/dtos/user-profile.dto.js';
 import { UserAdminResponseDto, UserResponseDto, UserUpdateMeDto, mapUser, mapUserAdmin } from 'src/dtos/user.dto.js';
 import { CacheControl, JobName, JobStatus, QueueName, StorageFolder, UserMetadataKey } from 'src/enum.js';
-import type { ArgOf } from 'src/repositories/event.repository.js';
 import { UserFindOptions } from 'src/repositories/user.repository.js';
 import { Resource } from 'src/resource-paths.js';
 import { UserTable } from 'src/schema/tables/user.table.js';
 import { BaseService } from 'src/services/base.service.js';
 import { getCalendarHeatmap } from 'src/services/shared/user-methods.js';
-import type { JobOf, UserMetadataItem } from 'src/types.js';
-import { ImmichFileResponse } from 'src/utils/file.js';
+import { ImmichFileResponse, ImmichMediaResponse } from 'src/utils/file.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { findOrFail } from 'src/utils/misc.js';
 import { getPreferences, getPreferencesPartial, mergePreferences } from 'src/utils/preferences.js';
 import { generateProfileImage } from 'src/utils/profile-image.js';
+import { ArgOf } from 'src/repositories/event.repository.js';
+import { JobOf, UserMetadataItem } from 'src/types.js';
 
 @Injectable()
 export class UserService extends BaseService {
@@ -67,6 +70,12 @@ export class UserService extends BaseService {
       name: dto.name,
       avatarColor: dto.avatarColor,
     };
+
+    if (dto.password) {
+      const hashedPassword = await this.cryptoRepository.hashBcrypt(dto.password, SALT_ROUNDS);
+      update.password = hashedPassword;
+      update.shouldChangePassword = false;
+    }
 
     const updatedUser = await this.userRepository.update(user.id, update);
     this.sendProfileUpdate(user.id);
@@ -140,18 +149,14 @@ export class UserService extends BaseService {
     await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [user.profileImagePath] } });
   }
 
-  async getProfileImage(id: string): Promise<ImmichFileResponse> {
+  async getProfileImage(id: string): Promise<ImmichMediaResponse> {
     const user = await this.userRepository.get(id, {});
     if (!user || !user.profileImagePath) {
       this.logger.debug('User or profile image not found');
       throw new NotFoundException();
     }
 
-    return new ImmichFileResponse({
-      path: user.profileImagePath,
-      contentType: mimeTypes.lookup(user.profileImagePath),
-      cacheControl: CacheControl.None,
-    });
+    return this.serveFromBackend(user.profileImagePath, mimeTypes.lookup(user.profileImagePath), CacheControl.None);
   }
 
   async getLicense(auth: AuthDto): Promise<LicenseResponseDto> {
