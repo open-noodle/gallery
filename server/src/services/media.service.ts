@@ -1,10 +1,25 @@
 import { Injectable } from '@nestjs/common';
-import { FACE_THUMBNAIL_SIZE, THUMBNAIL_DECODING_TIER } from 'src/constants.js';
+import type {
+  AudioStreamInfo,
+  DecodeToBufferOptions,
+  GenerateThumbnailOptions,
+  ImageDimensions,
+  JobItem,
+  JobOf,
+  VideoFormat,
+  VideoInterfaces,
+  VideoStreamInfo,
+} from 'src/types.js';
+import { FACE_THUMBNAIL_SIZE } from 'src/constants.js';
 import { ImagePathOptions, StorageCore, ThumbnailPathEntity } from 'src/cores/storage.core.js';
 import { AssetFile } from 'src/database.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import { ConfigFFmpegDto, SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetEditAction, CropParameters } from 'src/dtos/editing.dto.js';
+import { createReadStream } from 'node:fs';
+import { unlink } from 'node:fs/promises';
+import { isAbsolute } from 'node:path';
+import { DiskStorageBackend } from 'src/backends/disk-storage.backend.js';
 import {
   AssetFileType,
   AssetType,
@@ -28,16 +43,7 @@ import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { BoundingBox } from 'src/repositories/machine-learning.repository.js';
 import { EmbeddedImage } from 'src/repositories/media.repository.js';
 import { BaseService } from 'src/services/base.service.js';
-import type {
-  AudioStreamInfo,
-  GenerateThumbnailOptions,
-  ImageDimensions,
-  JobItem,
-  JobOf,
-  VideoFormat,
-  VideoInterfaces,
-  VideoStreamInfo,
-} from 'src/types.js';
+import { StorageService } from 'src/services/storage.service.js';
 import { getAssetFile, getDimensions } from 'src/utils/asset.util.js';
 import { tokenizeForSearch } from 'src/utils/database.js';
 import { checkFaceVisibility, checkOcrVisibility } from 'src/utils/editor.js';
@@ -74,6 +80,41 @@ export class MediaService extends BaseService {
   @OnEvent({ name: 'AppBootstrap', workers: [ImmichWorker.Microservices] })
   async onBootstrap() {
     this.videoInterfaces = await this.storageCore.getVideoInterfaces();
+  }
+
+  /**
+   * For S3 assets, downloads original to temp before processing.
+   * Returns the local path to use for processing and a cleanup function.
+   */
+  private async ensureLocalFile(filePath: string): Promise<{ localPath: string; cleanup: () => Promise<void> }> {
+    if (isAbsolute(filePath)) {
+      return { localPath: filePath, cleanup: async () => {} };
+    }
+    const backend = StorageService.resolveBackendForKey(filePath);
+    const { tempPath, cleanup } = await backend.downloadToTemp(filePath);
+    return { localPath: tempPath, cleanup };
+  }
+
+  /**
+   * After generating a file locally, uploads it to S3 if the write backend is S3.
+   * Returns the key to store in the DB.
+   */
+  private async persistFile(localPath: string, relativeKey: string, contentType?: string): Promise<string> {
+    const writeBackend = StorageService.getWriteBackend();
+    if (!writeBackend || writeBackend instanceof DiskStorageBackend) {
+      // Disk mode: the file was already written to the final path
+      return localPath;
+    }
+    // S3 mode: upload the locally-generated file
+    const stream = createReadStream(localPath);
+    await writeBackend.put(relativeKey, stream, { contentType });
+    // Clean up local temp file
+    try {
+      await unlink(localPath);
+    } catch {
+      /* ignore */
+    }
+    return relativeKey;
   }
 
   @OnJob({ name: JobName.AssetGenerateThumbnailsQueueAll, queue: QueueName.ThumbnailGeneration })
@@ -172,27 +213,51 @@ export class MediaService extends BaseService {
       return JobStatus.Failed;
     }
 
-    const generated = await this.generateEditedThumbnails(asset, config);
-    await this.syncFiles(
-      asset.files.filter((file) => file.isEdited),
-      generated?.files ?? [],
-    );
+    // For S3 assets, download the original to a local temp file for processing
+    const { localPath, cleanup } = await this.ensureLocalFile(asset.originalPath);
 
-    let thumbhash: Buffer | undefined = generated?.thumbhash;
-    if (!thumbhash) {
-      const original = await this.extractOriginalImage(asset, config.image);
-      using bitmap = original.bitmap;
-      thumbhash = await this.mediaRepository.generateThumbhash(bitmap, {});
+    try {
+      const generated = await this.generateEditedThumbnails(asset, config, localPath);
+
+      // Persist output files to S3 if needed
+      if (generated?.files) {
+        for (const file of generated.files) {
+          const relativeKey = StorageCore.getRelativeImagePath(asset, {
+            fileType: file.type,
+            format: file.path.split('.').pop() as ImageFormat,
+            isEdited: file.isEdited,
+          });
+          file.path = await this.persistFile(file.path, relativeKey, mimeTypes.lookup(file.path));
+        }
+      }
+
+      await this.syncFiles(
+        asset.files.filter((file) => file.isEdited),
+        generated?.files ?? [],
+      );
+
+      let thumbhash: Buffer | undefined = generated?.thumbhash;
+      if (!thumbhash) {
+        const extractedImage = await this.extractOriginalImage(asset, config.image, false, localPath);
+        const { info, data, colorspace } = extractedImage;
+
+        thumbhash = await this.mediaRepository.generateThumbhash(
+          { data, info },
+          { colorspace, processInvalidImages: false, edits: [] },
+        );
+      }
+
+      if (!asset.thumbhash || Buffer.compare(asset.thumbhash, thumbhash) !== 0) {
+        await this.assetRepository.update({ id: asset.id, thumbhash });
+      }
+
+      const fullsizeDimensions = generated?.fullsizeDimensions ?? getDimensions(asset.exifInfo!);
+      await this.assetRepository.update({ id: asset.id, ...fullsizeDimensions });
+
+      return JobStatus.Success;
+    } finally {
+      await cleanup();
     }
-
-    if (!asset.thumbhash || Buffer.compare(asset.thumbhash, thumbhash) !== 0) {
-      await this.assetRepository.update({ id: asset.id, thumbhash });
-    }
-
-    const fullsizeDimensions = generated?.fullsizeDimensions ?? getDimensions(asset.exifInfo!);
-    await this.assetRepository.update({ id: asset.id, ...fullsizeDimensions });
-
-    return JobStatus.Success;
   }
 
   @OnJob({ name: JobName.AssetGenerateThumbnails, queue: QueueName.ThumbnailGeneration })
@@ -210,31 +275,56 @@ export class MediaService extends BaseService {
       return JobStatus.Skipped;
     }
 
-    let generated: Awaited<ReturnType<MediaService['generateImageThumbnails']>>;
-    if (asset.type === AssetType.Video || asset.originalFileName.toLowerCase().endsWith('.gif')) {
-      this.logger.verbose(`Thumbnail generation for video ${id} ${asset.originalPath}`);
-      generated = await this.generateVideoThumbnails(asset, config);
-    } else if (asset.type === AssetType.Image) {
-      this.logger.verbose(`Thumbnail generation for image ${id} ${asset.originalPath}`);
-      generated = await this.generateImageThumbnails(asset, config);
-    } else {
-      this.logger.warn(`Skipping thumbnail generation for asset ${id}: ${asset.type} is not an image or video`);
-      return JobStatus.Skipped;
+    // For S3 assets, download the original to a local temp file for processing
+    const { localPath, cleanup } = await this.ensureLocalFile(asset.originalPath);
+
+    try {
+      let generated: Awaited<ReturnType<MediaService['generateImageThumbnails']>>;
+      if (asset.type === AssetType.Video || asset.originalFileName.toLowerCase().endsWith('.gif')) {
+        this.logger.verbose(`Thumbnail generation for video ${id} ${asset.originalPath}`);
+        generated = await this.generateVideoThumbnails(asset, config, localPath);
+      } else if (asset.type === AssetType.Image) {
+        this.logger.verbose(`Thumbnail generation for image ${id} ${asset.originalPath}`);
+        generated = await this.generateImageThumbnails(asset, config, false, localPath);
+      } else {
+        this.logger.warn(`Skipping thumbnail generation for asset ${id}: ${asset.type} is not an image or video`);
+        return JobStatus.Skipped;
+      }
+
+      // Persist output files to S3 if needed
+      for (const file of generated.files) {
+        const relativeKey = StorageCore.getRelativeImagePath(asset, {
+          fileType: file.type,
+          format: file.path.split('.').pop() as ImageFormat,
+          isEdited: file.isEdited,
+        });
+        file.path = await this.persistFile(file.path, relativeKey, mimeTypes.lookup(file.path));
+      }
+
+      const editedGenerated = await this.generateEditedThumbnails(asset, config, localPath);
+      if (editedGenerated) {
+        for (const file of editedGenerated.files) {
+          const relativeKey = StorageCore.getRelativeImagePath(asset, {
+            fileType: file.type,
+            format: file.path.split('.').pop() as ImageFormat,
+            isEdited: file.isEdited,
+          });
+          file.path = await this.persistFile(file.path, relativeKey, mimeTypes.lookup(file.path));
+        }
+        generated.files.push(...editedGenerated.files);
+      }
+
+      await this.syncFiles(asset.files, generated.files);
+      const thumbhash = editedGenerated?.thumbhash || generated.thumbhash;
+
+      if (!asset.thumbhash || Buffer.compare(asset.thumbhash, thumbhash) !== 0) {
+        await this.assetRepository.update({ id: asset.id, thumbhash });
+      }
+
+      return JobStatus.Success;
+    } finally {
+      await cleanup();
     }
-
-    const editedGenerated = await this.generateEditedThumbnails(asset, config);
-    if (editedGenerated) {
-      generated.files.push(...editedGenerated.files);
-    }
-
-    await this.syncFiles(asset.files, generated.files);
-    const thumbhash = editedGenerated?.thumbhash || generated.thumbhash;
-
-    if (!asset.thumbhash || Buffer.compare(asset.thumbhash, thumbhash) !== 0) {
-      await this.assetRepository.update({ id: asset.id, thumbhash });
-    }
-
-    return JobStatus.Success;
   }
 
   private async extractImage(originalPath: string, minSize: number) {
@@ -260,39 +350,69 @@ export class MediaService extends BaseService {
     return best ? { buffer: best.buffer, format: best.format } : null;
   }
 
-  private async extractOriginalImage(asset: ThumbnailAsset, image: SystemConfig['image'], useEdits = false) {
-    const isExtractEmbedded = image.extractEmbedded && mimeTypes.isRaw(asset.originalFileName);
-    const extracted = isExtractEmbedded ? await this.extractImage(asset.originalPath, image.preview.size) : null;
-    const isGenerateFullsize =
+  private async decodeImage(thumbSource: string | Buffer, exifInfo: ThumbnailAsset['exifInfo'], targetSize?: number) {
+    const { image } = await this.getConfig({ withCache: true });
+    const colorspace = this.isSRGB(exifInfo) ? Colorspace.Srgb : image.colorspace;
+    const decodeOptions: DecodeToBufferOptions = {
+      colorspace,
+      processInvalidImages: process.env.IMMICH_PROCESS_INVALID_IMAGES === 'true',
+      size: targetSize,
+      orientation: exifInfo.orientation ? Number(exifInfo.orientation) : undefined,
+    };
+
+    const { info, data } = await this.mediaRepository.decodeImage(thumbSource, decodeOptions);
+    return { info, data, colorspace };
+  }
+
+  private async extractOriginalImage(
+    asset: ThumbnailAsset,
+    image: SystemConfig['image'],
+    useEdits = false,
+    localOriginalPath?: string,
+  ) {
+    const inputPath = localOriginalPath ?? asset.originalPath;
+    const extractEmbedded = image.extractEmbedded && mimeTypes.isRaw(asset.originalFileName);
+    const extracted = extractEmbedded ? await this.extractImage(inputPath, image.preview.size) : null;
+    const generateFullsize =
       ((image.fullsize.enabled || asset.exifInfo.projectionType === 'EQUIRECTANGULAR') &&
         !mimeTypes.isWebSupportedImage(asset.originalPath)) ||
       useEdits;
-    const isConvertFullsize =
-      isGenerateFullsize && (!extracted || !mimeTypes.isWebSupportedImage(` .${extracted.format}`));
+    const convertFullsize = generateFullsize && (!extracted || !mimeTypes.isWebSupportedImage(` .${extracted.format}`));
 
-    const bitmap = await this.mediaRepository.decodeImage(extracted ? extracted.buffer : asset.originalPath, {
-      profile: this.isSRGB(asset.exifInfo) ? Colorspace.Srgb : image.colorspace,
-      strict: process.env.IMMICH_PROCESS_INVALID_IMAGES !== 'true',
-      size: isConvertFullsize ? undefined : image.preview.size,
+    const thumbSource = extracted ? extracted.buffer : inputPath;
+    const { data, info, colorspace } = await this.decodeImage(
+      thumbSource,
       // only specify orientation to extracted images which don't have EXIF orientation data
       // or it can double rotate the image
-      orientation: extracted && asset.exifInfo.orientation ? Number(asset.exifInfo.orientation) : undefined,
-    });
+      extracted ? asset.exifInfo : { ...asset.exifInfo, orientation: null },
+      convertFullsize ? undefined : image.preview.size,
+    );
+
+    let isTransparent = false;
+    if (!extracted && mimeTypes.canBeTransparent(asset.originalPath)) {
+      ({ isTransparent } = await this.mediaRepository.getImageMetadata(inputPath));
+    }
 
     return {
       extracted,
-      bitmap,
-      convertFullsize: isConvertFullsize,
-      generateFullsize: isGenerateFullsize,
-      isTransparent: bitmap.isTransparent,
+      data,
+      info,
+      colorspace,
+      convertFullsize,
+      generateFullsize,
+      isTransparent,
     };
   }
 
-  private async generateImageThumbnails(asset: ThumbnailAsset, { image }: SystemConfig, useEdits: boolean = false) {
+  private async generateImageThumbnails(
+    asset: ThumbnailAsset,
+    { image }: SystemConfig,
+    useEdits: boolean = false,
+    localOriginalPath?: string,
+  ) {
     // Handle embedded preview extraction for RAW files
-    const original = await this.extractOriginalImage(asset, image, useEdits);
-    using bitmap = original.bitmap;
-    const { generateFullsize, convertFullsize, extracted, isTransparent } = original;
+    const extractedImage = await this.extractOriginalImage(asset, image, useEdits, localOriginalPath);
+    const { info, data, colorspace, generateFullsize, convertFullsize, extracted, isTransparent } = extractedImage;
 
     const previewFormat = image.preview.format;
     this.warnOnTransparencyLoss(isTransparent, previewFormat, asset.id);
@@ -304,38 +424,27 @@ export class MediaService extends BaseService {
       fileType: AssetFileType.Preview,
       format: previewFormat,
       isEdited: useEdits,
-      isProgressive: !!image.preview.progressive && previewFormat === ImageFormat.Jpeg,
+      isProgressive: !!image.preview.progressive && previewFormat !== ImageFormat.Webp,
       isTransparent,
     });
     const thumbnailFile = this.getImageFile(asset, {
       fileType: AssetFileType.Thumbnail,
       format: thumbnailFormat,
       isEdited: useEdits,
-      isProgressive: !!image.thumbnail.progressive && thumbnailFormat === ImageFormat.Jpeg,
+      isProgressive: !!image.thumbnail.progressive && thumbnailFormat !== ImageFormat.Webp,
       isTransparent,
     });
     this.storageCore.ensureFolders(previewFile.path);
 
     // generate final images
-    const baseOptions = { edits: useEdits ? asset.edits : [] };
-    const thumbnailOptions = {
-      ...image.thumbnail,
-      ...baseOptions,
-      format: thumbnailFormat,
-      progressive: !!image.thumbnail.progressive,
-      decodingTier: THUMBNAIL_DECODING_TIER,
-    };
-    const previewOptions = {
-      ...image.preview,
-      ...baseOptions,
-      format: previewFormat,
-      progressive: !!image.preview.progressive,
-      decodingTier: 0,
-    };
+    const decoded = { data, info };
+    const baseOptions = { colorspace, processInvalidImages: false, edits: useEdits ? asset.edits : [] };
+    const thumbnailOptions = { ...image.thumbnail, ...baseOptions, format: thumbnailFormat };
+    const previewOptions = { ...image.preview, ...baseOptions, format: previewFormat };
     const promises = [
-      this.mediaRepository.generateThumbhash(bitmap, baseOptions),
-      this.mediaRepository.generateThumbnail(bitmap, thumbnailOptions, thumbnailFile.path),
-      this.mediaRepository.generateThumbnail(bitmap, previewOptions, previewFile.path),
+      this.mediaRepository.generateThumbhash(decoded, baseOptions),
+      this.mediaRepository.generateThumbnail(decoded, thumbnailOptions, thumbnailFile.path),
+      this.mediaRepository.generateThumbnail(decoded, previewOptions, previewFile.path),
     ];
 
     let fullsizeFile: UpsertFileOptions | undefined;
@@ -347,24 +456,22 @@ export class MediaService extends BaseService {
         fileType: AssetFileType.FullSize,
         format: fullsizeFormat,
         isEdited: useEdits,
-        isProgressive: !!image.fullsize.progressive && fullsizeFormat === ImageFormat.Jpeg,
+        isProgressive: !!image.fullsize.progressive && fullsizeFormat !== ImageFormat.Webp,
         isTransparent,
       });
       const fullsizeOptions = {
         ...baseOptions,
         format: fullsizeFormat,
         quality: image.fullsize.quality,
-        progressive: !!image.fullsize.progressive,
-        effort: image.fullsize.effort,
-        decodingTier: 0,
+        progressive: image.fullsize.progressive,
       };
-      promises.push(this.mediaRepository.generateThumbnail(bitmap, fullsizeOptions, fullsizeFile.path));
+      promises.push(this.mediaRepository.generateThumbnail(decoded, fullsizeOptions, fullsizeFile.path));
     } else if (generateFullsize && extracted && extracted.format === RawExtractedFormat.Jpeg) {
       fullsizeFile = this.getImageFile(asset, {
         fileType: AssetFileType.FullSize,
         format: extracted.format,
         isEdited: false,
-        isProgressive: !!image.fullsize.progressive && image.fullsize.format === ImageFormat.Jpeg,
+        isProgressive: !!image.fullsize.progressive && image.fullsize.format !== ImageFormat.Webp,
         isTransparent,
       });
       this.storageCore.ensureFolders(fullsizeFile.path);
@@ -383,16 +490,17 @@ export class MediaService extends BaseService {
     const outputs = await Promise.all(promises);
 
     if (asset.exifInfo.projectionType === 'EQUIRECTANGULAR') {
+      const copySource = localOriginalPath ?? asset.originalPath;
       const promises = [
-        this.mediaRepository.copyTagGroup('XMP-GPano', asset.originalPath, previewFile.path),
+        this.mediaRepository.copyTagGroup('XMP-GPano', copySource, previewFile.path),
         fullsizeFile
-          ? this.mediaRepository.copyTagGroup('XMP-GPano', asset.originalPath, fullsizeFile.path)
+          ? this.mediaRepository.copyTagGroup('XMP-GPano', copySource, fullsizeFile.path)
           : Promise.resolve(),
       ];
       await Promise.all(promises);
     }
 
-    const decodedDimensions = { width: bitmap.width, height: bitmap.height };
+    const decodedDimensions = { width: info.width, height: info.height };
     const fullsizeDimensions = useEdits ? getOutputDimensions(asset.edits, decodedDimensions) : decodedDimensions;
 
     return {
@@ -414,61 +522,69 @@ export class MediaService extends BaseService {
       return JobStatus.Failed;
     }
 
-    const { x1, y1, x2, y2, oldWidth, oldHeight, exifOrientation, previewPath, originalPath, edits } = data;
-    const orientationEdits = edits.filter((edit) => edit.action !== AssetEditAction.Crop);
-    let inputImage: string | Buffer;
-    if (data.type === AssetType.Video) {
-      if (!previewPath) {
-        this.logger.error(`Could not generate person thumbnail for video ${personGroupId}: missing preview path`);
-        return JobStatus.Failed;
+    const { x1, y1, x2, y2, oldWidth, oldHeight, exifOrientation, previewPath, originalPath } = data;
+
+    // For S3 assets, download to local temp files for processing
+    const originalLocal = await this.ensureLocalFile(originalPath);
+    const previewLocal = previewPath ? await this.ensureLocalFile(previewPath) : undefined;
+
+    try {
+      let inputImage: string | Buffer;
+      if (data.type === AssetType.Video) {
+        if (!previewLocal?.localPath) {
+          this.logger.error(`Could not generate person thumbnail for video ${personGroupId}: missing preview path`);
+          return JobStatus.Failed;
+        }
+        inputImage = previewLocal.localPath;
+      } else if (image.extractEmbedded && mimeTypes.isRaw(originalPath)) {
+        const extracted = await this.extractImage(originalLocal.localPath, image.preview.size);
+        inputImage = extracted ? extracted.buffer : originalLocal.localPath;
+      } else {
+        inputImage = originalLocal.localPath;
       }
-      inputImage = previewPath;
-    } else if (image.extractEmbedded && mimeTypes.isRaw(originalPath)) {
-      const extracted = await this.extractImage(originalPath, image.preview.size);
-      inputImage = extracted ? extracted.buffer : originalPath;
-    } else {
-      inputImage = originalPath;
+
+      const { data: decodedImage, info } = await this.mediaRepository.decodeImage(inputImage, {
+        colorspace: image.colorspace,
+        processInvalidImages: process.env.IMMICH_PROCESS_INVALID_IMAGES === 'true',
+        // if this is an extracted image, it may not have orientation metadata
+        orientation: Buffer.isBuffer(inputImage) && exifOrientation ? Number(exifOrientation) : undefined,
+      });
+
+      const thumbnailPath = StorageCore.getPersonThumbnailPath({ ownerId, personGroupId });
+      this.storageCore.ensureFolders(thumbnailPath);
+
+      const thumbnailOptions: GenerateThumbnailOptions = {
+        colorspace: image.colorspace,
+        format: ImageFormat.Jpeg,
+        raw: info,
+        quality: image.thumbnail.quality,
+        progressive: false,
+        processInvalidImages: false,
+        size: FACE_THUMBNAIL_SIZE,
+        edits: [
+          {
+            action: AssetEditAction.Crop,
+            parameters: this.getCrop(
+              { old: { width: oldWidth, height: oldHeight }, new: { width: info.width, height: info.height } },
+              { x1, y1, x2, y2 },
+            ),
+          },
+        ],
+      };
+
+      await this.mediaRepository.generateThumbnail(decodedImage, thumbnailOptions, thumbnailPath);
+
+      // Persist person thumbnail to S3 if needed
+      const relativeKey = StorageCore.getRelativePersonThumbnailPath({ ownerId, personGroupId });
+      const finalPath = await this.persistFile(thumbnailPath, relativeKey, 'image/jpeg');
+
+      await this.personRepository.update({ ownerId, personGroupId, thumbnailPath: finalPath });
+
+      return JobStatus.Success;
+    } finally {
+      await originalLocal.cleanup();
+      await previewLocal?.cleanup();
     }
-
-    using decoded = await this.mediaRepository.decodeImage(inputImage, {
-      profile: image.colorspace,
-      strict: process.env.IMMICH_PROCESS_INVALID_IMAGES !== 'true',
-      // if this is an extracted image, it may not have orientation metadata
-      orientation: Buffer.isBuffer(inputImage) && exifOrientation ? Number(exifOrientation) : undefined,
-    });
-
-    const thumbnailPath = StorageCore.getPersonThumbnailPath({ ownerId, personGroupId }, image.thumbnail.format);
-    this.storageCore.ensureFolders(thumbnailPath);
-
-    const thumbnailOptions: GenerateThumbnailOptions = {
-      format: image.thumbnail.format,
-      quality: image.thumbnail.quality,
-      progressive: !!image.thumbnail.progressive,
-      effort: image.thumbnail.effort,
-      size: FACE_THUMBNAIL_SIZE,
-      edits: [
-        {
-          action: AssetEditAction.Crop,
-          parameters: this.getCrop(
-            {
-              old: { width: oldWidth, height: oldHeight },
-              new: { width: decoded.width, height: decoded.height },
-            },
-            { x1, y1, x2, y2 },
-          ),
-        },
-        ...orientationEdits,
-      ],
-      decodingTier: THUMBNAIL_DECODING_TIER,
-    };
-
-    await this.mediaRepository.generateThumbnail(decoded, thumbnailOptions, thumbnailPath);
-    await this.personRepository.update({ ownerId, personGroupId, thumbnailPath });
-    if (data.thumbnailPath && data.thumbnailPath !== thumbnailPath) {
-      await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [data.thumbnailPath] } });
-    }
-
-    return JobStatus.Success;
   }
 
   private getCrop(
@@ -509,48 +625,50 @@ export class MediaService extends BaseService {
     };
   }
 
-  private async generateVideoThumbnails(asset: ThumbnailAsset, { ffmpeg, image }: SystemConfig) {
-    const { videoStream, format } = asset;
-    if (!videoStream || !format) {
-      throw new Error(`Missing video metadata for asset ${asset.id}`);
-    }
-
+  private async generateVideoThumbnails(
+    asset: ThumbnailAsset,
+    { ffmpeg, image }: SystemConfig,
+    localOriginalPath?: string,
+  ) {
+    const inputPath = localOriginalPath ?? asset.originalPath;
     const previewFile = this.getImageFile(asset, {
       fileType: AssetFileType.Preview,
       format: image.preview.format,
       isEdited: false,
-      isProgressive: !!image.preview.progressive && image.preview.format === ImageFormat.Jpeg,
+      isProgressive: false,
       isTransparent: false,
     });
     const thumbnailFile = this.getImageFile(asset, {
       fileType: AssetFileType.Thumbnail,
       format: image.thumbnail.format,
       isEdited: false,
-      isProgressive: !!image.thumbnail.progressive && image.thumbnail.format === ImageFormat.Jpeg,
+      isProgressive: false,
       isTransparent: false,
     });
     this.storageCore.ensureFolders(previewFile.path);
 
-    const command = ThumbnailConfig.create(ffmpeg).getCommand(TranscodeTarget.Video, videoStream, undefined, format);
-    const frame = await this.mediaRepository.getVideoFrame(asset.originalPath, command);
-    using bitmap = await this.mediaRepository.decodeImage(frame, {
-      profile: image.colorspace,
-      strict: process.env.IMMICH_PROCESS_INVALID_IMAGES !== 'true',
-      size: image.preview.size,
-    });
+    const { videoStream, format } = asset;
+    if (!videoStream || !format) {
+      throw new Error(`Missing video metadata for asset ${asset.id}`);
+    }
 
-    const thumbnailOptions = {
-      ...image.thumbnail,
-      edits: [],
-      progressive: !!image.thumbnail.progressive,
-      decodingTier: THUMBNAIL_DECODING_TIER,
-    };
-    const previewOptions = { ...image.preview, edits: [], progressive: !!image.preview.progressive, decodingTier: 0 };
-    const [thumbhash] = await Promise.all([
-      this.mediaRepository.generateThumbhash(bitmap, {}),
-      this.mediaRepository.generateThumbnail(bitmap, thumbnailOptions, thumbnailFile.path),
-      this.mediaRepository.generateThumbnail(bitmap, previewOptions, previewFile.path),
-    ]);
+    const previewConfig = ThumbnailConfig.create({ ...ffmpeg, targetResolution: image.preview.size.toString() });
+    const thumbConfig = ThumbnailConfig.create({ ...ffmpeg, targetResolution: image.thumbnail.size.toString() });
+    const previewOptions = previewConfig.getCommand(TranscodeTarget.Video, videoStream, undefined, format ?? undefined);
+    const thumbnailOptions = thumbConfig.getCommand(TranscodeTarget.Video, videoStream, undefined, format ?? undefined);
+
+    await this.mediaRepository.transcode(inputPath, previewFile.path, previewOptions);
+    await this.mediaRepository.transcode(inputPath, thumbnailFile.path, thumbnailOptions);
+
+    const processInvalidImages = process.env.IMMICH_PROCESS_INVALID_IMAGES === 'true';
+    const preview = await this.mediaRepository.decodeImage(previewFile.path, {
+      colorspace: image.colorspace,
+      processInvalidImages,
+    });
+    const thumbhash = await this.mediaRepository.generateThumbhash(preview, {
+      colorspace: image.colorspace,
+      processInvalidImages,
+    });
 
     return {
       files: [previewFile, thumbnailFile],
@@ -579,84 +697,97 @@ export class MediaService extends BaseService {
       return JobStatus.Failed;
     }
 
-    const input = asset.originalPath;
+    // For S3 assets, download the original to a local temp file for processing
+    const { localPath: input, cleanup } = await this.ensureLocalFile(asset.originalPath);
     const output = StorageCore.getEncodedVideoPath(asset);
     this.storageCore.ensureFolders(output);
 
-    const { videoStream, format } = asset;
-    const audioStream = asset.audioStream ?? undefined;
-    if (!videoStream || !format) {
-      this.logger.warn(`Skipped transcoding for asset ${asset.id}: missing metadata; re-run extraction first`);
-      return JobStatus.Failed;
-    }
-    if (!videoStream.height || !videoStream.width) {
-      this.logger.warn(`Skipped transcoding for asset ${asset.id}: no video dimensions`);
-      return JobStatus.Failed;
-    }
-
-    let { ffmpeg } = await this.getConfig({ withCache: true });
-    const target = this.getTranscodeTarget(ffmpeg, videoStream, audioStream);
-    if (target === TranscodeTarget.None && !this.isRemuxRequired(ffmpeg, format)) {
-      const encodedVideo = getAssetFile(asset.files, AssetFileType.EncodedVideo, { isEdited: false });
-      if (encodedVideo) {
-        this.logger.log(`Transcoded video exists for asset ${asset.id}, but is no longer required. Deleting...`);
-        await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [encodedVideo.path] } });
-        await this.assetRepository.deleteFiles([encodedVideo]);
-      } else {
-        this.logger.verbose(`Asset ${asset.id} does not require transcoding based on current policy, skipping`);
-      }
-
-      return JobStatus.Skipped;
-    }
-
-    const command = BaseConfig.create(ffmpeg, this.videoInterfaces).getCommand(target, videoStream, audioStream);
-    if (ffmpeg.accel === TranscodeHardwareAcceleration.Disabled) {
-      this.logger.log(`Transcoding video ${asset.id} without hardware acceleration`);
-    } else {
-      this.logger.log(
-        `Transcoding video ${asset.id} with ${ffmpeg.accel.toUpperCase()}-accelerated encoding and${ffmpeg.accelDecode ? '' : ' software'} decoding`,
-      );
-    }
-
     try {
-      await this.mediaRepository.transcode(input, output, command);
-    } catch (error: any) {
-      this.logger.error(`Error occurred during transcoding: ${error.message}`);
-      if (ffmpeg.accel === TranscodeHardwareAcceleration.Disabled) {
+      const { videoStream, format } = asset;
+      const audioStream = asset.audioStream ?? undefined;
+      if (!videoStream || !format) {
+        this.logger.warn(`Skipped transcoding for asset ${asset.id}: missing metadata; re-run extraction first`);
+        return JobStatus.Failed;
+      }
+      if (!videoStream.height || !videoStream.width) {
+        this.logger.warn(`Skipped transcoding for asset ${asset.id}: no video dimensions`);
         return JobStatus.Failed;
       }
 
-      let isPartialFallbackSuccess = false;
-      if (ffmpeg.accelDecode) {
-        try {
-          this.logger.error(`Retrying with ${ffmpeg.accel.toUpperCase()}-accelerated encoding and software decoding`);
-          ffmpeg = { ...ffmpeg, accelDecode: false };
+      let { ffmpeg } = await this.getConfig({ withCache: true });
+      const target = this.getTranscodeTarget(ffmpeg, videoStream, audioStream);
+      if (target === TranscodeTarget.None && !this.isRemuxRequired(ffmpeg, format)) {
+        const encodedVideo = getAssetFile(asset.files, AssetFileType.EncodedVideo, { isEdited: false });
+        if (encodedVideo) {
+          this.logger.log(`Transcoded video exists for asset ${asset.id}, but is no longer required. Deleting...`);
+          await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [encodedVideo.path] } });
+          await this.assetRepository.deleteFiles([encodedVideo]);
+        } else {
+          this.logger.verbose(`Asset ${asset.id} does not require transcoding based on current policy, skipping`);
+        }
+
+        return JobStatus.Skipped;
+      }
+
+      const command = BaseConfig.create(ffmpeg, this.videoInterfaces).getCommand(target, videoStream, audioStream);
+      if (ffmpeg.accel === TranscodeHardwareAcceleration.Disabled) {
+        this.logger.log(`Transcoding video ${asset.id} without hardware acceleration`);
+      } else {
+        this.logger.log(
+          `Transcoding video ${asset.id} with ${ffmpeg.accel.toUpperCase()}-accelerated encoding and${ffmpeg.accelDecode ? '' : ' software'} decoding`,
+        );
+      }
+
+      try {
+        await this.mediaRepository.transcode(input, output, command);
+      } catch (error: any) {
+        this.logger.error(`Error occurred during transcoding: ${error.message}`);
+        if (ffmpeg.accel === TranscodeHardwareAcceleration.Disabled) {
+          return JobStatus.Failed;
+        }
+
+        let partialFallbackSuccess = false;
+        if (ffmpeg.accelDecode) {
+          try {
+            this.logger.error(`Retrying with ${ffmpeg.accel.toUpperCase()}-accelerated encoding and software decoding`);
+            ffmpeg = { ...ffmpeg, accelDecode: false };
+            const command = BaseConfig.create(ffmpeg, this.videoInterfaces).getCommand(
+              target,
+              videoStream,
+              audioStream,
+            );
+            await this.mediaRepository.transcode(input, output, command);
+            partialFallbackSuccess = true;
+          } catch (error: any) {
+            this.logger.error(`Error occurred during transcoding: ${error.message}`);
+          }
+        }
+
+        if (!partialFallbackSuccess) {
+          this.logger.error(`Retrying with ${ffmpeg.accel.toUpperCase()} acceleration disabled`);
+          ffmpeg = { ...ffmpeg, accel: TranscodeHardwareAcceleration.Disabled };
           const command = BaseConfig.create(ffmpeg, this.videoInterfaces).getCommand(target, videoStream, audioStream);
           await this.mediaRepository.transcode(input, output, command);
-          isPartialFallbackSuccess = true;
-        } catch (error: any) {
-          this.logger.error(`Error occurred during transcoding: ${error.message}`);
         }
       }
 
-      if (!isPartialFallbackSuccess) {
-        this.logger.error(`Retrying with ${ffmpeg.accel.toUpperCase()} acceleration disabled`);
-        ffmpeg = { ...ffmpeg, accel: TranscodeHardwareAcceleration.Disabled };
-        const command = BaseConfig.create(ffmpeg, this.videoInterfaces).getCommand(target, videoStream, audioStream);
-        await this.mediaRepository.transcode(input, output, command);
-      }
+      this.logger.log(`Successfully encoded ${asset.id}`);
+
+      // Persist encoded video to S3 if needed
+      const relativeKey = StorageCore.getRelativeEncodedVideoPath(asset);
+      const finalPath = await this.persistFile(output, relativeKey, 'video/mp4');
+
+      await this.assetRepository.upsertFile({
+        assetId: asset.id,
+        type: AssetFileType.EncodedVideo,
+        path: finalPath,
+        isEdited: false,
+      });
+
+      return JobStatus.Success;
+    } finally {
+      await cleanup();
     }
-
-    this.logger.log(`Successfully encoded ${asset.id}`);
-
-    await this.assetRepository.upsertFile({
-      assetId: asset.id,
-      type: AssetFileType.EncodedVideo,
-      path: output,
-      isEdited: false,
-    });
-
-    return JobStatus.Success;
   }
 
   private getTranscodeTarget(
@@ -706,9 +837,9 @@ export class MediaService extends BaseService {
   }
 
   private isVideoTranscodeRequired(ffmpegConfig: ConfigFFmpegDto, stream: VideoStreamInfo): boolean {
-    const isScalingEnabled = ffmpegConfig.targetResolution !== 'original';
+    const scalingEnabled = ffmpegConfig.targetResolution !== 'original';
     const targetRes = Number.parseInt(ffmpegConfig.targetResolution);
-    const isLargerThanTargetRes = isScalingEnabled && Math.min(stream.height, stream.width) > targetRes;
+    const isLargerThanTargetRes = scalingEnabled && Math.min(stream.height, stream.width) > targetRes;
     const maxBitrate = this.parseBitrateToBps(ffmpegConfig.maxBitrate);
     const isLargerThanTargetBitrate = maxBitrate > 0 && stream.bitrate > maxBitrate;
 
@@ -766,13 +897,13 @@ export class MediaService extends BaseService {
   }): boolean {
     if (colorspace || profileDescription) {
       return [colorspace, profileDescription].some((s) => s?.toLowerCase().includes('srgb'));
-    }
-    if (bitsPerSample) {
+    } else if (bitsPerSample) {
       // assume sRGB for 8-bit images with no color profile or colorspace metadata
       return bitsPerSample === 8;
+    } else {
+      // assume sRGB for images with no relevant metadata
+      return true;
     }
-    // assume sRGB for images with no relevant metadata
-    return true;
   }
 
   private parseBitrateToBps(bitrateString: string) {
@@ -785,11 +916,11 @@ export class MediaService extends BaseService {
 
     if (bitrateString.toLowerCase().endsWith('k')) {
       return bitrateValue * 1000; // Kilobits per second to bits per second
-    }
-    if (bitrateString.toLowerCase().endsWith('m')) {
+    } else if (bitrateString.toLowerCase().endsWith('m')) {
       return bitrateValue * 1_000_000; // Megabits per second to bits per second
+    } else {
+      return bitrateValue;
     }
-    return bitrateValue;
   }
 
   private async getImageSize(image: Buffer) {
@@ -852,12 +983,13 @@ export class MediaService extends BaseService {
     }
   }
 
-  private async generateEditedThumbnails(asset: ThumbnailAsset, config: SystemConfig) {
+  private async generateEditedThumbnails(asset: ThumbnailAsset, config: SystemConfig, localOriginalPath?: string) {
     if (asset.type !== AssetType.Image || (asset.files.length === 0 && asset.edits.length === 0)) {
       return;
     }
 
-    const generated = asset.edits.length > 0 ? await this.generateImageThumbnails(asset, config, true) : undefined;
+    const generated =
+      asset.edits.length > 0 ? await this.generateImageThumbnails(asset, config, true, localOriginalPath) : undefined;
 
     const crop = asset.edits.find((e) => e.action === AssetEditAction.Crop);
     const cropBox = crop

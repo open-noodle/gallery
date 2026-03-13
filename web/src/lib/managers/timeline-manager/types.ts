@@ -7,6 +7,7 @@ type AssetApiGetTimeBucketsRequest = Parameters<typeof import('@immich/sdk').get
 
 export type TimelineManagerOptions = Omit<AssetApiGetTimeBucketsRequest, 'size'> & {
   timelineAlbumId?: string;
+  timelineSpaceId?: string;
   deferInit?: boolean;
   assetFilter?: Set<string>;
 };
