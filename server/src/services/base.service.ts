@@ -13,7 +13,6 @@ import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { ApiKeyRepository } from 'src/repositories/api-key.repository.js';
 import { AppRepository } from 'src/repositories/app.repository.js';
-import { AppriseRepository } from 'src/repositories/apprise.repository.js';
 import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
 import { AssetFileRepository } from 'src/repositories/asset-file.repository.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
@@ -79,7 +78,13 @@ import {
   requireAccess,
   requirePersonAccess,
 } from 'src/utils/access.js';
-import { getConfig, getResolvedConfig, updateConfig } from 'src/utils/config.js';
+import { getConfig, updateConfig } from 'src/utils/config.js';
+import { CacheControl } from 'src/enum.js';
+import { ServeStrategy } from 'src/interfaces/storage-backend.interface.js';
+import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
+import { StorageMigrationRepository } from 'src/repositories/storage-migration.repository.js';
+import { ClassConstructor } from 'src/types.js';
+import { ImmichFileResponse, ImmichMediaResponse, ImmichRedirectResponse, ImmichStreamResponse } from 'src/utils/file.js';
 
 export const BASE_SERVICE_DEPENDENCIES = [
   LoggingRepository,
@@ -89,7 +94,6 @@ export const BASE_SERVICE_DEPENDENCIES = [
   AlbumUserRepository,
   ApiKeyRepository,
   AppRepository,
-  AppriseRepository,
   AssetRepository,
   AssetEditRepository,
   AssetFileRepository,
@@ -128,7 +132,9 @@ export const BASE_SERVICE_DEPENDENCIES = [
   SessionRepository,
   SharedLinkRepository,
   SharedLinkAssetRepository,
+  SharedSpaceRepository,
   StackRepository,
+  StorageMigrationRepository,
   StorageRepository,
   SyncRepository,
   SyncCheckpointRepository,
@@ -157,7 +163,6 @@ export class BaseService {
     protected albumUserRepository: AlbumUserRepository,
     protected apiKeyRepository: ApiKeyRepository,
     protected appRepository: AppRepository,
-    protected appriseRepository: AppriseRepository,
     protected assetRepository: AssetRepository,
     protected assetEditRepository: AssetEditRepository,
     protected assetFileRepository: AssetFileRepository,
@@ -196,7 +201,9 @@ export class BaseService {
     protected sessionRepository: SessionRepository,
     protected sharedLinkRepository: SharedLinkRepository,
     protected sharedLinkAssetRepository: SharedLinkAssetRepository,
+    protected sharedSpaceRepository: SharedSpaceRepository,
     protected stackRepository: StackRepository,
+    protected storageMigrationRepository: StorageMigrationRepository,
     protected storageRepository: StorageRepository,
     protected syncRepository: SyncRepository,
     protected syncCheckpointRepository: SyncCheckpointRepository,
@@ -234,7 +241,6 @@ export class BaseService {
       ctx.albumUserRepository,
       ctx.apiKeyRepository,
       ctx.appRepository,
-      ctx.appriseRepository,
       ctx.assetRepository,
       ctx.assetEditRepository,
       ctx.assetFileRepository,
@@ -311,10 +317,6 @@ export class BaseService {
     return getConfig(this.configRepos, options);
   }
 
-  getResolvedConfig(options: { withCache: boolean }) {
-    return getResolvedConfig(this.configRepos, options);
-  }
-
   updateConfig(newConfig: SystemConfig) {
     return updateConfig(this.configRepos, newConfig);
   }
@@ -348,6 +350,44 @@ export class BaseService {
   async requireSetupAvailable(): Promise<void> {
     if (!(await this.isSetupAvailable())) {
       throw new BadRequestException('Admin setup is not available');
+    }
+  }
+
+  protected async serveFromBackend(
+    filePath: string,
+    contentType: string,
+    cacheControl: CacheControl,
+    fileName?: string,
+  ): Promise<ImmichMediaResponse> {
+    // lazy import to avoid circular dependency (StorageService extends BaseService)
+    const { StorageService } = await import('./storage.service.js');
+    const backend = StorageService.resolveBackendForKey(filePath);
+    const strategy: ServeStrategy = await backend.getServeStrategy(filePath, contentType);
+
+    switch (strategy.type) {
+      case 'file': {
+        return new ImmichFileResponse({
+          path: strategy.path,
+          contentType,
+          cacheControl,
+          fileName,
+        });
+      }
+      case 'redirect': {
+        return new ImmichRedirectResponse({
+          url: strategy.url,
+          cacheControl,
+        });
+      }
+      case 'stream': {
+        return new ImmichStreamResponse({
+          stream: strategy.stream,
+          contentType,
+          length: strategy.length,
+          cacheControl,
+          fileName,
+        });
+      }
     }
   }
 
