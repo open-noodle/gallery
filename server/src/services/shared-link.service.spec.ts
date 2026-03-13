@@ -1,19 +1,16 @@
 import { BadRequestException, ForbiddenException, UnauthorizedException } from '@nestjs/common';
 import { AssetIdErrorReason } from 'src/dtos/asset-ids.response.dto.js';
 import { mapSharedLink } from 'src/dtos/shared-link.dto.js';
-import { AlbumUserRole, SharedLinkType } from 'src/enum.js';
-import { Resource } from 'src/resource-paths.js';
+import { SharedLinkType } from 'src/enum.js';
 import { SharedLinkService } from 'src/services/shared-link.service.js';
 import { AlbumFactory } from 'test/factories/album.factory.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
-import { AuthFactory } from 'test/factories/auth.factory.js';
 import { SharedLinkFactory } from 'test/factories/shared-link.factory.js';
-import { UserFactory } from 'test/factories/user.factory.js';
 import { authStub } from 'test/fixtures/auth.stub.js';
 import { sharedLinkStub } from 'test/fixtures/shared-link.stub.js';
 import { getForSharedLink } from 'test/mappers.js';
-import { factory } from 'test/small.factory.js';
-import { ServiceMocks, expectResourceEvents, newTestService } from 'test/utils.js';
+import { factory, newUuid } from 'test/small.factory.js';
+import { ServiceMocks, newTestService } from 'test/utils.js';
 
 describe(SharedLinkService.name, () => {
   let sut: SharedLinkService;
@@ -37,6 +34,59 @@ describe(SharedLinkService.name, () => {
         ),
       );
       expect(mocks.sharedLink.getAll).toHaveBeenCalledWith({ userId: authStub.user1.user.id });
+    });
+
+    it('should pass id filter to getAll', async () => {
+      mocks.sharedLink.getAll.mockResolvedValue([sharedLinkStub.valid] as any);
+
+      await sut.getAll(authStub.user1, { id: 'link-id' });
+
+      expect(mocks.sharedLink.getAll).toHaveBeenCalledWith({ userId: authStub.user1.user.id, id: 'link-id' });
+    });
+
+    it('should pass albumId filter to getAll', async () => {
+      mocks.sharedLink.getAll.mockResolvedValue([sharedLinkStub.valid] as any);
+
+      await sut.getAll(authStub.user1, { albumId: 'album-id' });
+
+      expect(mocks.sharedLink.getAll).toHaveBeenCalledWith({ userId: authStub.user1.user.id, albumId: 'album-id' });
+    });
+  });
+
+  describe('login', () => {
+    it('should throw ForbiddenException when not a shared link', async () => {
+      await expect(sut.login(authStub.admin, { password: 'test' })).rejects.toBeInstanceOf(ForbiddenException);
+    });
+
+    it('should throw BadRequestException when shared link is not password protected', async () => {
+      mocks.sharedLink.get.mockResolvedValue({ ...sharedLinkStub.valid, password: null } as any);
+
+      await expect(sut.login(authStub.adminSharedLink, { password: 'test' })).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+    });
+
+    it('should throw UnauthorizedException for invalid password', async () => {
+      mocks.sharedLink.get.mockResolvedValue({ ...sharedLinkStub.individual, password: 'correct-password' } as any);
+
+      await expect(sut.login(authStub.adminSharedLink, { password: 'wrong-password' })).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
+
+    it('should return shared link and token for valid password', async () => {
+      const sharedLink = { ...sharedLinkStub.individual, password: 'correct-password' };
+      mocks.sharedLink.get.mockResolvedValue(sharedLink as any);
+      mocks.crypto.hashSha256.mockReturnValue(Buffer.from('hashed-token'));
+
+      const result = await sut.login(authStub.adminSharedLink, { password: 'correct-password' });
+
+      expect(result).toHaveProperty('sharedLink');
+      expect(result).toHaveProperty('token');
+      expect(mocks.sharedLink.get).toHaveBeenCalledWith(
+        authStub.adminSharedLink.user.id,
+        authStub.adminSharedLink.sharedLink?.id,
+      );
     });
   });
 
@@ -108,6 +158,16 @@ describe(SharedLinkService.name, () => {
         authStub.adminSharedLink.sharedLink?.id,
       );
     });
+
+    it('should throw UnauthorizedException for invalid token on password-protected link', async () => {
+      mocks.sharedLink.get.mockResolvedValue({ ...sharedLinkStub.individual, password: '123' } as any);
+      const secret = Buffer.from('auth-token-123');
+      mocks.crypto.hashSha256.mockReturnValue(secret);
+
+      await expect(sut.getMine(authStub.adminSharedLink, ['invalid-token'])).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
   });
 
   describe('get', () => {
@@ -135,32 +195,24 @@ describe(SharedLinkService.name, () => {
       await expect(sut.create(authStub.admin, { type: SharedLinkType.Album, assetIds: [] })).rejects.toBeInstanceOf(
         BadRequestException,
       );
-
-      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
     it('should not allow non-owners to create album shared links', async () => {
       await expect(
         sut.create(authStub.admin, { type: SharedLinkType.Album, assetIds: [], albumId: 'album-1' }),
       ).rejects.toBeInstanceOf(BadRequestException);
-
-      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
     it('should not allow individual shared links with no assets', async () => {
       await expect(
         sut.create(authStub.admin, { type: SharedLinkType.Individual, assetIds: [] }),
       ).rejects.toBeInstanceOf(BadRequestException);
-
-      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
     it('should require asset ownership to make an individual shared link', async () => {
       await expect(
         sut.create(authStub.admin, { type: SharedLinkType.Individual, assetIds: ['asset-1'] }),
       ).rejects.toBeInstanceOf(BadRequestException);
-
-      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
     it('should create an album shared link', async () => {
@@ -258,36 +310,69 @@ describe(SharedLinkService.name, () => {
       });
     });
 
-    it('should tell the link owner and the album users about a new album link', async () => {
-      const editor = UserFactory.create();
-      const album = AlbumFactory.from().albumUser({ userId: editor.id, role: AlbumUserRole.Editor }).build();
-      const { user: owner } = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner)!;
-      const sharedLink = SharedLinkFactory.from({ userId: owner.id, albumId: album.id }).album(album).build();
-      mocks.access.album.checkOwnerAccess.mockResolvedValue(new Set([album.id]));
-      mocks.sharedLink.create.mockResolvedValue(getForSharedLink(sharedLink));
-      mocks.album.getUserIds.mockResolvedValue([owner.id, editor.id]);
+    it('should create a shared link with custom description and expiry', async () => {
+      const asset = AssetFactory.create();
+      const expiresAt = new Date('2025-12-31');
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
+      mocks.sharedLink.create.mockResolvedValue(sharedLinkStub.individual as any);
 
-      await sut.create(AuthFactory.create(owner), { type: SharedLinkType.Album, albumId: album.id });
+      await sut.create(authStub.admin, {
+        type: SharedLinkType.Individual,
+        assetIds: [asset.id],
+        description: 'My shared photos',
+        expiresAt: expiresAt.toISOString() as any,
+      });
 
-      expectResourceEvents(
-        mocks,
-        { userIds: [owner.id], changed: [Resource.sharedLinks()] },
-        { userIds: [owner.id, editor.id], changed: [Resource.album(album), Resource.albumStatistics()] },
+      expect(mocks.sharedLink.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          description: 'My shared photos',
+          expiresAt: expiresAt.toISOString(),
+        }),
       );
     });
 
-    it('should tell only the link owner about a new individual link', async () => {
-      const auth = AuthFactory.create();
-      const asset = AssetFactory.create({ ownerId: auth.user.id });
-      const sharedLink = SharedLinkFactory.from({ userId: auth.user.id })
-        .asset(asset, (builder) => builder.exif())
-        .build();
+    it('should create a shared link with a password', async () => {
+      const asset = AssetFactory.create();
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
-      mocks.sharedLink.create.mockResolvedValue(getForSharedLink(sharedLink));
+      mocks.sharedLink.create.mockResolvedValue(sharedLinkStub.individual as any);
 
-      await sut.create(auth, { type: SharedLinkType.Individual, assetIds: [asset.id] });
+      await sut.create(authStub.admin, {
+        type: SharedLinkType.Individual,
+        assetIds: [asset.id],
+        password: 'secret123',
+      });
 
-      expectResourceEvents(mocks, { userIds: [auth.user.id], changed: [Resource.sharedLinks()] });
+      expect(mocks.sharedLink.create).toHaveBeenCalledWith(expect.objectContaining({ password: 'secret123' }));
+    });
+
+    it('should throw BadRequestException for duplicate slug', async () => {
+      const asset = AssetFactory.create();
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
+      const error = new Error('duplicate slug');
+      (error as any).constraint_name = 'shared_link_slug_uq';
+      mocks.sharedLink.create.mockRejectedValue(error);
+
+      await expect(
+        sut.create(authStub.admin, {
+          type: SharedLinkType.Individual,
+          assetIds: [asset.id],
+          slug: 'duplicate-slug',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('should rethrow unknown errors', async () => {
+      const asset = AssetFactory.create();
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
+      const error = new Error('unknown error');
+      mocks.sharedLink.create.mockRejectedValue(error);
+
+      await expect(
+        sut.create(authStub.admin, {
+          type: SharedLinkType.Individual,
+          assetIds: [asset.id],
+        }),
+      ).rejects.toThrow('unknown error');
     });
   });
 
@@ -299,7 +384,6 @@ describe(SharedLinkService.name, () => {
 
       expect(mocks.sharedLink.get).toHaveBeenCalledWith(authStub.user1.user.id, 'missing-id');
       expect(mocks.sharedLink.update).not.toHaveBeenCalled();
-      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
     it('should update a shared link', async () => {
@@ -318,15 +402,76 @@ describe(SharedLinkService.name, () => {
       });
     });
 
-    it('should tell only the link owner', async () => {
-      const auth = AuthFactory.create();
-      const sharedLink = SharedLinkFactory.create({ userId: auth.user.id });
-      mocks.sharedLink.get.mockResolvedValue(getForSharedLink(sharedLink));
-      mocks.sharedLink.update.mockResolvedValue(getForSharedLink(sharedLink));
+    it('should set expiresAt to null when changeExpiryTime is true and expiresAt is not provided', async () => {
+      mocks.sharedLink.get.mockResolvedValue(sharedLinkStub.valid as any);
+      mocks.sharedLink.update.mockResolvedValue(sharedLinkStub.valid as any);
 
-      await sut.update(auth, sharedLink.id, { allowDownload: false });
+      await sut.update(authStub.user1, sharedLinkStub.valid.id, { changeExpiryTime: true });
 
-      expectResourceEvents(mocks, { userIds: [auth.user.id], changed: [Resource.sharedLink(sharedLink)] });
+      expect(mocks.sharedLink.update).toHaveBeenCalledWith(expect.objectContaining({ expiresAt: null }));
+    });
+
+    it('should use provided expiresAt when both changeExpiryTime and expiresAt are set', async () => {
+      const expiresAt = new Date('2025-12-31');
+      mocks.sharedLink.get.mockResolvedValue(sharedLinkStub.valid as any);
+      mocks.sharedLink.update.mockResolvedValue(sharedLinkStub.valid as any);
+
+      await sut.update(authStub.user1, sharedLinkStub.valid.id, {
+        changeExpiryTime: true,
+        expiresAt: expiresAt.toISOString() as any,
+      });
+
+      expect(mocks.sharedLink.update).toHaveBeenCalledWith(
+        expect.objectContaining({ expiresAt: expiresAt.toISOString() }),
+      );
+    });
+
+    it('should update shared link with showMetadata', async () => {
+      mocks.sharedLink.get.mockResolvedValue(sharedLinkStub.valid as any);
+      mocks.sharedLink.update.mockResolvedValue(sharedLinkStub.valid as any);
+
+      await sut.update(authStub.user1, sharedLinkStub.valid.id, { showMetadata: false });
+
+      expect(mocks.sharedLink.update).toHaveBeenCalledWith(expect.objectContaining({ showExif: false }));
+    });
+
+    it('should update shared link with password', async () => {
+      mocks.sharedLink.get.mockResolvedValue(sharedLinkStub.valid as any);
+      mocks.sharedLink.update.mockResolvedValue(sharedLinkStub.valid as any);
+
+      await sut.update(authStub.user1, sharedLinkStub.valid.id, { password: 'new-password' });
+
+      expect(mocks.sharedLink.update).toHaveBeenCalledWith(expect.objectContaining({ password: 'new-password' }));
+    });
+
+    it('should update shared link description', async () => {
+      mocks.sharedLink.get.mockResolvedValue(sharedLinkStub.valid as any);
+      mocks.sharedLink.update.mockResolvedValue(sharedLinkStub.valid as any);
+
+      await sut.update(authStub.user1, sharedLinkStub.valid.id, { description: 'Updated description' });
+
+      expect(mocks.sharedLink.update).toHaveBeenCalledWith(
+        expect.objectContaining({ description: 'Updated description' }),
+      );
+    });
+
+    it('should throw BadRequestException for duplicate slug on update', async () => {
+      mocks.sharedLink.get.mockResolvedValue(sharedLinkStub.valid as any);
+      const error = new Error('duplicate slug');
+      (error as any).constraint_name = 'shared_link_slug_uq';
+      mocks.sharedLink.update.mockRejectedValue(error);
+
+      await expect(
+        sut.update(authStub.user1, sharedLinkStub.valid.id, { slug: 'duplicate-slug' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    });
+
+    it('should rethrow unknown errors on update', async () => {
+      mocks.sharedLink.get.mockResolvedValue(sharedLinkStub.valid as any);
+      const error = new Error('unknown error');
+      mocks.sharedLink.update.mockRejectedValue(error);
+
+      await expect(sut.update(authStub.user1, sharedLinkStub.valid.id, {})).rejects.toThrow('unknown error');
     });
   });
 
@@ -338,7 +483,6 @@ describe(SharedLinkService.name, () => {
 
       expect(mocks.sharedLink.get).toHaveBeenCalledWith(authStub.user1.user.id, 'missing-id');
       expect(mocks.sharedLink.update).not.toHaveBeenCalled();
-      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
     it('should remove a key', async () => {
@@ -351,38 +495,6 @@ describe(SharedLinkService.name, () => {
       expect(mocks.sharedLink.get).toHaveBeenCalledWith(authStub.user1.user.id, sharedLink.id);
       expect(mocks.sharedLink.remove).toHaveBeenCalledWith(sharedLink.id);
     });
-
-    it('should tell only the link owner about a removed individual link', async () => {
-      const auth = AuthFactory.create();
-      const sharedLink = SharedLinkFactory.create({ userId: auth.user.id });
-      mocks.sharedLink.get.mockResolvedValue(getForSharedLink(sharedLink));
-      mocks.sharedLink.remove.mockResolvedValue();
-
-      await sut.remove(auth, sharedLink.id);
-
-      expectResourceEvents(mocks, { userIds: [auth.user.id], deleted: [Resource.sharedLink(sharedLink)] });
-    });
-
-    it('should tell the link owner and the album users about a removed album link', async () => {
-      const editor = UserFactory.create();
-      const album = AlbumFactory.from().albumUser({ userId: editor.id, role: AlbumUserRole.Editor }).build();
-      const { user: owner } = album.albumUsers.find(({ role }) => role === AlbumUserRole.Owner)!;
-      const sharedLink = SharedLinkFactory.from({ userId: owner.id, albumId: album.id }).album(album).build();
-      mocks.sharedLink.get.mockResolvedValue(getForSharedLink(sharedLink));
-      mocks.sharedLink.remove.mockResolvedValue();
-      mocks.album.getUserIds.mockResolvedValue([owner.id, editor.id]);
-
-      await sut.remove(AuthFactory.create(owner), sharedLink.id);
-
-      expectResourceEvents(
-        mocks,
-        {
-          userIds: [owner.id, editor.id],
-          changed: [Resource.album(album), Resource.albumStatistics()],
-        },
-        { userIds: [owner.id], deleted: [Resource.sharedLink(sharedLink)] },
-      );
-    });
   });
 
   describe('addAssets', () => {
@@ -393,8 +505,6 @@ describe(SharedLinkService.name, () => {
       await expect(sut.addAssets(authStub.admin, 'link-1', { assetIds: ['asset-1'] })).rejects.toBeInstanceOf(
         BadRequestException,
       );
-
-      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
     it('should add assets to a shared link', async () => {
@@ -425,31 +535,16 @@ describe(SharedLinkService.name, () => {
       });
     });
 
-    it('should tell only the link owner', async () => {
-      const auth = AuthFactory.create();
-      const asset = AssetFactory.create({ ownerId: auth.user.id });
-      const sharedLink = SharedLinkFactory.create({ userId: auth.user.id });
-      mocks.sharedLink.get.mockResolvedValue(getForSharedLink(sharedLink));
-      mocks.sharedLink.update.mockResolvedValue(getForSharedLink(sharedLink));
-      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
-
-      await sut.addAssets(auth, sharedLink.id, { assetIds: [asset.id] });
-
-      expectResourceEvents(mocks, { userIds: [auth.user.id], changed: [Resource.sharedLink(sharedLink)] });
-    });
-
-    it('should not tell anyone when no asset was added', async () => {
+    it('should handle all assets being duplicates', async () => {
       const asset = AssetFactory.create();
-      const sharedLink = SharedLinkFactory.from()
-        .asset(asset, (builder) => builder.exif())
-        .build();
-      mocks.sharedLink.get.mockResolvedValue(getForSharedLink(sharedLink));
-      mocks.sharedLink.update.mockResolvedValue(getForSharedLink(sharedLink));
-      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      const sharedLink = SharedLinkFactory.from().asset(asset).build();
+      mocks.sharedLink.get.mockResolvedValue(sharedLink as any);
+      mocks.sharedLink.update.mockResolvedValue(sharedLink as any);
 
-      await sut.addAssets(authStub.admin, sharedLink.id, { assetIds: [asset.id, 'asset-2'] });
+      const result = await sut.addAssets(authStub.admin, sharedLink.id, { assetIds: [asset.id] });
 
-      expect(mocks.resource.send).not.toHaveBeenCalled();
+      expect(result).toEqual([{ assetId: asset.id, success: false, error: AssetIdErrorReason.DUPLICATE }]);
+      expect(mocks.sharedLink.update).toHaveBeenCalled();
     });
   });
 
@@ -461,8 +556,6 @@ describe(SharedLinkService.name, () => {
       await expect(sut.removeAssets(authStub.admin, sharedLink.id, { assetIds: ['asset-1'] })).rejects.toBeInstanceOf(
         BadRequestException,
       );
-
-      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
     it('should remove assets from a shared link', async () => {
@@ -486,32 +579,18 @@ describe(SharedLinkService.name, () => {
       expect(mocks.sharedLink.update).toHaveBeenCalledWith(expect.objectContaining({ assets: [] }));
     });
 
-    it('should tell only the link owner', async () => {
-      const auth = AuthFactory.create();
-      const asset = AssetFactory.create({ ownerId: auth.user.id });
-      const sharedLink = SharedLinkFactory.from({ userId: auth.user.id })
-        .asset(asset, (builder) => builder.exif())
-        .build();
-      mocks.sharedLink.get.mockResolvedValue(getForSharedLink(sharedLink));
-      mocks.sharedLink.update.mockResolvedValue(getForSharedLink(sharedLink));
-      mocks.sharedLinkAsset.remove.mockResolvedValue([asset.id]);
-
-      await sut.removeAssets(auth, sharedLink.id, { assetIds: [asset.id] });
-
-      expectResourceEvents(mocks, { userIds: [auth.user.id], changed: [Resource.sharedLink(sharedLink)] });
-    });
-
-    it('should not tell anyone when no asset was removed', async () => {
-      const sharedLink = SharedLinkFactory.from()
-        .asset({}, (builder) => builder.exif())
-        .build();
-      mocks.sharedLink.get.mockResolvedValue(getForSharedLink(sharedLink));
-      mocks.sharedLink.update.mockResolvedValue(getForSharedLink(sharedLink));
+    it('should handle all assets not found', async () => {
+      const sharedLink = SharedLinkFactory.from().build();
+      mocks.sharedLink.get.mockResolvedValue(sharedLink as any);
       mocks.sharedLinkAsset.remove.mockResolvedValue([]);
+      mocks.sharedLink.update.mockResolvedValue(sharedLink as any);
 
-      await sut.removeAssets(authStub.admin, sharedLink.id, { assetIds: ['asset-2'] });
+      const result = await sut.removeAssets(authStub.admin, sharedLink.id, { assetIds: ['missing-1', 'missing-2'] });
 
-      expect(mocks.resource.send).not.toHaveBeenCalled();
+      expect(result).toEqual([
+        { assetId: 'missing-1', success: false, error: AssetIdErrorReason.NOT_FOUND },
+        { assetId: 'missing-2', success: false, error: AssetIdErrorReason.NOT_FOUND },
+      ]);
     });
   });
 
@@ -554,6 +633,72 @@ describe(SharedLinkService.name, () => {
       });
 
       expect(mocks.sharedLink.get).toHaveBeenCalled();
+    });
+
+    it('should return album name as title when shared link has an album', async () => {
+      const album = AlbumFactory.from({ albumName: 'Vacation Photos' }).build();
+      const sharedLink = {
+        ...sharedLinkStub.individual,
+        album: { ...album, albumThumbnailAssetId: null },
+        assets: [],
+      };
+      mocks.sharedLink.get.mockResolvedValue(sharedLink as any);
+
+      const result = await sut.getMetadataTags(authStub.adminSharedLink);
+
+      expect(result).toMatchObject({ title: 'Vacation Photos' });
+    });
+
+    it('should use album thumbnail asset for image URL when available', async () => {
+      const thumbnailAssetId = newUuid();
+      const album = AlbumFactory.from({ albumName: 'Test Album' }).build();
+      const sharedLink = {
+        ...sharedLinkStub.individual,
+        album: { ...album, albumThumbnailAssetId: thumbnailAssetId, assets: [] },
+        assets: [],
+      };
+      mocks.sharedLink.get.mockResolvedValue(sharedLink as any);
+
+      const result = await sut.getMetadataTags(authStub.adminSharedLink);
+
+      expect(result?.imageUrl).toContain(`/api/assets/${thumbnailAssetId}/thumbnail`);
+    });
+
+    it('should use shared link description when available', async () => {
+      const sharedLink = {
+        ...sharedLinkStub.individual,
+        description: 'My custom description',
+        album: null,
+        assets: [],
+      };
+      mocks.sharedLink.get.mockResolvedValue(sharedLink);
+
+      const result = await sut.getMetadataTags(authStub.adminSharedLink);
+
+      expect(result).toMatchObject({ description: 'My custom description' });
+    });
+
+    it('should use album assets count when shared link has an album', async () => {
+      const album = AlbumFactory.from({ albumName: 'Test Album' }).build();
+      const assets = [AssetFactory.create(), AssetFactory.create(), AssetFactory.create()];
+      const sharedLink = {
+        ...sharedLinkStub.individual,
+        album: { ...album, albumThumbnailAssetId: null, assets },
+        assets: [],
+      };
+      mocks.sharedLink.get.mockResolvedValue(sharedLink as any);
+
+      const result = await sut.getMetadataTags(authStub.adminSharedLink);
+
+      expect(result).toMatchObject({ description: '3 shared photos & videos' });
+    });
+
+    it('should use defaultDomain when provided', async () => {
+      mocks.sharedLink.get.mockResolvedValue({ ...sharedLinkStub.individual, album: null, assets: [] });
+
+      const result = await sut.getMetadataTags(authStub.adminSharedLink, 'https://custom.domain.com');
+
+      expect(result?.imageUrl).toContain('custom.domain.com');
     });
   });
 });
