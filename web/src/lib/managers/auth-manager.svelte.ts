@@ -1,41 +1,29 @@
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
-import { logoutMutation } from '#lib/queries/auth.query.ts';
-import { executeMutation, queryClient } from '#lib/queries/client.ts';
+import { queryClient } from '#lib/queries/client.ts';
 import { getAdminConfigQuery } from '#lib/queries/config-admin.query.ts';
 import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
-import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { getAboutInfoQuery } from '#lib/queries/server-info.query.ts';
-import { getMyPreferencesQuery, getMyUserQuery } from '#lib/queries/user.query.ts';
 import { Route } from '#lib/route.ts';
 import { isSharedLinkRoute } from '#lib/utils/navigation.ts';
-import { type UserAdminResponseDto, type UserPreferencesResponseDto } from '@immich/sdk';
-import { hashKey } from '@tanstack/svelte-query';
+import {
+  getMyPreferences,
+  getMyUser,
+  logout,
+  type UserAdminResponseDto,
+  type UserPreferencesResponseDto,
+} from '@immich/sdk';
 import { browser } from '$app/env';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 
 class AuthManager {
+  isPurchased = $state(false);
+  isDemo = $state(false);
   isSharedLink = $derived(isSharedLinkRoute(page.route?.id));
   params = $derived(this.isSharedLink ? { key: page.params.key, slug: page.params.slug } : {});
 
-  #cacheVersion = $state(0);
-  #trackedQueryHashes = new Set(
-    [QueryKeys.myUser(), QueryKeys.myPreferences(), QueryKeys.serverAbout()].map((queryKey) => hashKey(queryKey)),
-  );
-
-  get #user() {
-    void this.#cacheVersion;
-    return queryClient.getQueryData(getMyUserQuery().queryKey);
-  }
-
-  get #preferences() {
-    void this.#cacheVersion;
-    return queryClient.getQueryData(getMyPreferencesQuery().queryKey);
-  }
-
-  get isPurchased() {
-    return !!this.#user?.license?.activatedAt || !!queryClient.getQueryData(getAboutInfoQuery().queryKey)?.licensed;
-  }
+  #user = $state<UserAdminResponseDto>();
+  #preferences = $state<UserPreferencesResponseDto>();
 
   get authenticated() {
     return !!(this.#user && this.#preferences);
@@ -61,12 +49,6 @@ class AuthManager {
     eventManager.on({
       SessionDelete: () => goto(Route.logout()),
     });
-    queryClient.getQueryCache().subscribe((event) => {
-      const isDataChange = event.type === 'removed' || (event.type === 'updated' && event.action.type === 'success');
-      if (isDataChange && this.#trackedQueryHashes.has(event.query.queryHash)) {
-        this.#cacheVersion++;
-      }
-    });
   }
 
   async load() {
@@ -78,18 +60,30 @@ class AuthManager {
       return;
     }
 
+    return this.refresh();
+  }
+
+  async refresh() {
     try {
-      const [user] = await Promise.all([
-        queryClient.query(getMyUserQuery()),
-        queryClient.query(getMyPreferencesQuery()),
+      const [user, preferences] = await Promise.all([
+        getMyUser(),
+        getMyPreferences(),
         queryClient.query(getUserConfigQuery()),
       ]);
       if (user.isAdmin) {
         await queryClient.query(getAdminConfigQuery());
       }
+      this.#preferences = preferences;
+      this.#user = user;
 
-      if (!user.license?.activatedAt) {
-        await queryClient.query(getAboutInfoQuery()).catch(() => {});
+      if (user.license?.activatedAt) {
+        this.isPurchased = true;
+      } else {
+        // check server status
+        const serverInfo = await queryClient.query(getAboutInfoQuery()).catch(() => {});
+        if (serverInfo?.licensed) {
+          this.isPurchased = true;
+        }
       }
 
       eventManager.emit('AuthUserLoaded', user);
@@ -99,24 +93,40 @@ class AuthManager {
   }
 
   setUser(user: UserAdminResponseDto) {
-    queryClient.setQueryData(getMyUserQuery().queryKey, user);
+    this.#user = user;
   }
 
   setPreferences(preferences: UserPreferencesResponseDto) {
-    queryClient.setQueryData(getMyPreferencesQuery().queryKey, preferences);
+    this.#preferences = preferences;
   }
 
   async logout() {
-    const response = await executeMutation(logoutMutation, []);
-    const redirectUri = response?.redirectUri || Route.login();
+    let redirectUri = Route.login();
+
+    try {
+      const response = await logout();
+      if (response.redirectUri) {
+        redirectUri = response.redirectUri;
+      }
+    } catch {
+      // noop
+    }
 
     if (redirectUri.startsWith('/')) {
+      this.isPurchased = false;
+
+      this.reset();
       eventManager.emit('AuthLogout');
 
       await goto(redirectUri);
     } else {
       location.assign(redirectUri);
     }
+  }
+
+  reset() {
+    this.#user = undefined;
+    this.#preferences = undefined;
   }
 
   #hasAuthCookie() {
