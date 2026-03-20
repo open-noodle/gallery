@@ -1570,20 +1570,6 @@ export type ChangePasswordDto = {
     /** Current password */
     password: string;
 };
-export type AuthCodeCreateDto = {
-    /** PKCE code challenge (S256, base64url) */
-    codeChallenge: string;
-};
-export type AuthCodeResponseDto = {
-    /** One-time code */
-    code: string;
-};
-export type AuthCodeExchangeDto = {
-    /** One-time code */
-    code: string;
-    /** PKCE code verifier (base64url) */
-    codeVerifier: string;
-};
 export type LoginResponseDto = {
     /** Access token */
     accessToken: string;
@@ -2986,6 +2972,8 @@ export type ServerApkLinksDto = {
     x86_64: string;
 };
 export type ServerConfigDto = {
+    /** Whether demo mode is active */
+    demoMode: boolean;
     /** External domain URL */
     externalDomain: string;
     /** Whether the server has been initialized */
@@ -5473,34 +5461,16 @@ export function changePassword({ changePasswordDto }: {
     })));
 }
 /**
- * Create app login code
+ * Demo login
  */
-export function createAuthCode({ authCodeCreateDto }: {
-    authCodeCreateDto: AuthCodeCreateDto;
-}, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 201;
-        data: AuthCodeResponseDto;
-    }>("/auth/code", oazapfts.json({
-        ...opts,
-        method: "POST",
-        body: authCodeCreateDto
-    })));
-}
-/**
- * Exchange app login code
- */
-export function exchangeAuthCode({ authCodeExchangeDto }: {
-    authCodeExchangeDto: AuthCodeExchangeDto;
-}, opts?: Oazapfts.RequestOpts) {
+export function demoLogin(opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 201;
         data: LoginResponseDto;
-    }>("/auth/exchange", oazapfts.json({
+    }>("/auth/demo-login", {
         ...opts,
-        method: "POST",
-        body: authCodeExchangeDto
-    })));
+        method: "POST"
+    }));
 }
 /**
  * Login
@@ -8945,6 +8915,8 @@ export enum JobName {
     LibraryDeleteCheck = "LibraryDeleteCheck",
     LibraryDelete = "LibraryDelete",
     LibraryRemoveAsset = "LibraryRemoveAsset",
+    LibraryScanAssetsQueueAll = "LibraryScanAssetsQueueAll",
+    LibrarySyncAssets = "LibrarySyncAssets",
     LibrarySyncFilesQueueAll = "LibrarySyncFilesQueueAll",
     LibrarySyncFiles = "LibrarySyncFiles",
     LibraryScanQueueAll = "LibraryScanQueueAll",
