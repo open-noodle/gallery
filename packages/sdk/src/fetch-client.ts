@@ -376,14 +376,6 @@ export type AdminConfigOAuthDto = {
     timeout: number;
     tokenEndpointAuthMethod: OAuthTokenEndpointAuthMethod;
 };
-export type AdminConfigPasskeyDto = {
-    /** Additional domains */
-    additionalDomains: string[];
-    /** Passkey domain */
-    domain: string | null;
-    /** Enabled */
-    enabled: boolean;
-};
 export type AdminConfigPasswordLoginDto = {
     /** Enabled */
     enabled: boolean;
@@ -460,7 +452,6 @@ export type AdminConfigDto = {
     nightlyTasks: AdminConfigNightlyTasksDto;
     notifications: AdminConfigNotificationsDto;
     oauth: AdminConfigOAuthDto;
-    passkey: AdminConfigPasskeyDto;
     passwordLogin: AdminConfigPasswordLoginDto;
     reverseGeocoding: AdminConfigReverseGeocodingDto;
     server: AdminConfigServerDto;
@@ -1756,10 +1747,6 @@ export type UserConfigOAuthDto = {
     /** Enabled */
     enabled: boolean;
 };
-export type UserConfigPasskeyDto = {
-    /** Enabled */
-    enabled: boolean;
-};
 export type UserConfigPasswordLoginDto = {
     /** Enabled */
     enabled: boolean;
@@ -1793,7 +1780,6 @@ export type UserConfigDto = {
     map: UserConfigMapDto;
     notifications: UserConfigNotificationsDto;
     oauth: UserConfigOAuthDto;
-    passkey: UserConfigPasskeyDto;
     passwordLogin: UserConfigPasswordLoginDto;
     reverseGeocoding: UserConfigReverseGeocodingDto;
     server: UserConfigServerDto;
@@ -2150,47 +2136,6 @@ export type PartnerUpdateDto = {
     /** Show partner assets in timeline */
     inTimeline: boolean;
 };
-export type PasskeyResponseDto = {
-    /** Creation date */
-    createdAt: string;
-    /** Passkey ID */
-    id: string;
-    /** Passkey name */
-    name: string | null;
-    /** Last update date */
-    updatedAt: string;
-    /** Last used date */
-    usedAt: string | null;
-};
-export type PasskeyAuthenticationFinishDto = {
-    /** Response returned by @simplewebauthn/browser's `startAuthentication()` */
-    response: {
-        /** Credential ID */
-        id: string;
-        response: {
-            /** User handle */
-            userHandle?: string;
-            [key: string]: any;
-        };
-        [key: string]: any;
-    };
-};
-export type PasskeyAuthenticationOptionsDto = {
-    [key: string]: any;
-};
-export type PasskeyRegistrationFinishDto = {
-    /** Passkey name */
-    name?: string;
-    /** Response returned by @simplewebauthn/browser's `startAuthentication()` */
-    response: any;
-};
-export type PasskeyRegistrationOptionsDto = {
-    [key: string]: any;
-};
-export type PasskeyUpdateDto = {
-    /** Passkey name */
-    name: string | null;
-};
 export type PeopleDeleteDto = {
     /** IDs to process */
     ids: string[];
@@ -2392,10 +2337,6 @@ export type PublicConfigOAuthDto = {
     /** Enabled */
     enabled: boolean;
 };
-export type PublicConfigPasskeyDto = {
-    /** Enabled */
-    enabled: boolean;
-};
 export type PublicConfigPasswordLoginDto = {
     /** Enabled */
     enabled: boolean;
@@ -2408,7 +2349,6 @@ export type PublicConfigDto = {
     ffmpeg: PublicConfigFFmpegDto;
     map: PublicConfigMapDto;
     oauth: PublicConfigOAuthDto;
-    passkey: PublicConfigPasskeyDto;
     passwordLogin: PublicConfigPasswordLoginDto;
     server: PublicConfigServerDto;
 };
@@ -3389,6 +3329,48 @@ export type TimeBucketsResponseDto = {
 export type TrashResponseDto = {
     /** Number of items in trash */
     count: number;
+};
+export type UserGroupMemberResponseDto = {
+    /** Avatar color */
+    avatarColor?: string;
+    /** User email */
+    email: string;
+    /** User name */
+    name: string;
+    /** Profile image path */
+    profileImagePath?: string;
+    /** User ID */
+    userId: string;
+};
+export type UserGroupResponseDto = {
+    /** Group color */
+    color?: Color | null;
+    /** Creation date */
+    createdAt: string;
+    /** Group ID */
+    id: string;
+    /** Members */
+    members: UserGroupMemberResponseDto[];
+    /** Group name */
+    name: string;
+    /** Group origin (manual or oidc) */
+    origin: string;
+};
+export type UserGroupCreateDto = {
+    /** Group color */
+    color?: UserAvatarColor;
+    /** Group name */
+    name: string;
+};
+export type UserGroupUpdateDto = {
+    /** Group color */
+    color?: (UserAvatarColor) | null;
+    /** Group name */
+    name?: string;
+};
+export type UserGroupMemberSetDto = {
+    /** User IDs */
+    userIds: string[];
 };
 export type UserUpdateMeDto = {
     avatarColor?: UserAvatarColor | null;
@@ -6459,115 +6441,6 @@ export function updatePartner({ id, partnerUpdateDto }: {
     })));
 }
 /**
- * Search passkeys
- */
-export function searchPasskeys({ id }: {
-    id?: string;
-}, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: PasskeyResponseDto[];
-    }>(`/passkeys${QS.query(QS.explode({
-        id
-    }))}`, {
-        ...opts
-    }));
-}
-/**
- * Finish passkey authentication
- */
-export function finishAuthentication({ passkeyAuthenticationFinishDto }: {
-    passkeyAuthenticationFinishDto: PasskeyAuthenticationFinishDto;
-}, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 201;
-        data: LoginResponseDto;
-    }>("/passkeys/authentication/finish", oazapfts.json({
-        ...opts,
-        method: "POST",
-        body: passkeyAuthenticationFinishDto
-    })));
-}
-/**
- * Start passkey authentication
- */
-export function startAuthentication(opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: PasskeyAuthenticationOptionsDto;
-    }>("/passkeys/authentication/start", {
-        ...opts,
-        method: "POST"
-    }));
-}
-/**
- * Finish passkey registration
- */
-export function finishRegistration({ passkeyRegistrationFinishDto }: {
-    passkeyRegistrationFinishDto: PasskeyRegistrationFinishDto;
-}, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 201;
-        data: PasskeyResponseDto;
-    }>("/passkeys/registration/finish", oazapfts.json({
-        ...opts,
-        method: "POST",
-        body: passkeyRegistrationFinishDto
-    })));
-}
-/**
- * Start passkey registration
- */
-export function startRegistration(opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: PasskeyRegistrationOptionsDto;
-    }>("/passkeys/registration/start", {
-        ...opts,
-        method: "POST"
-    }));
-}
-/**
- * Delete a passkey
- */
-export function deletePasskey({ id }: {
-    id: string;
-}, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText(`/passkeys/${encodeURIComponent(id)}`, {
-        ...opts,
-        method: "DELETE"
-    }));
-}
-/**
- * Retrieve a passkey
- */
-export function getPasskey({ id }: {
-    id: string;
-}, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: PasskeyResponseDto;
-    }>(`/passkeys/${encodeURIComponent(id)}`, {
-        ...opts
-    }));
-}
-/**
- * Update a passkey
- */
-export function updatePasskey({ id, passkeyUpdateDto }: {
-    id: string;
-    passkeyUpdateDto: PasskeyUpdateDto;
-}, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: PasskeyResponseDto;
-    }>(`/passkeys/${encodeURIComponent(id)}`, oazapfts.json({
-        ...opts,
-        method: "PATCH",
-        body: passkeyUpdateDto
-    })));
-}
-/**
  * Delete people
  */
 export function deletePeople({ peopleDeleteDto }: {
@@ -8093,131 +7966,86 @@ export function restoreAssets({ bulkIdsDto }: {
     })));
 }
 /**
- * Get upload options
+ * Get all user groups
  */
-export function getUploadOptions(opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText("/uploads", {
-        ...opts,
-        method: "OPTIONS"
+export function getAllGroups(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: UserGroupResponseDto[];
+    }>("/user-groups", {
+        ...opts
     }));
 }
 /**
- * Start an upload
+ * Create a user group
  */
-export function startUpload({ key, reprDigest, slug, uploadComplete, uploadDraftInteropVersion, uploadLength, xImmichAssetData, body }: {
-    key?: string;
-    reprDigest: string;
-    slug?: string;
-    uploadComplete?: "?0" | "?1";
-    uploadDraftInteropVersion?: number;
-    uploadLength?: number;
-    xImmichAssetData: string;
-    body?: Blob;
+export function createGroup({ userGroupCreateDto }: {
+    userGroupCreateDto: UserGroupCreateDto;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
-        status: 104;
-    } | {
-        status: 200;
-        data: AssetMediaResponseDto;
-    } | {
         status: 201;
-    }>(`/uploads${QS.query(QS.explode({
-        key,
-        slug
-    }))}`, {
+        data: UserGroupResponseDto;
+    }>("/user-groups", oazapfts.json({
         ...opts,
         method: "POST",
-        body,
-        headers: oazapfts.mergeHeaders(opts?.headers, {
-            "repr-digest": reprDigest,
-            "upload-complete": uploadComplete,
-            "upload-draft-interop-version": uploadDraftInteropVersion,
-            "upload-length": uploadLength,
-            "x-immich-asset-data": xImmichAssetData
-        })
-    }));
+        body: userGroupCreateDto
+    })));
 }
 /**
- * Cancel an upload
+ * Delete a user group
  */
-export function cancelUpload({ id, key, slug }: {
+export function removeGroup({ id }: {
     id: string;
-    key?: string;
-    slug?: string;
 }, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
-        key,
-        slug
-    }))}`, {
+    return oazapfts.ok(oazapfts.fetchText(`/user-groups/${encodeURIComponent(id)}`, {
         ...opts,
         method: "DELETE"
     }));
 }
 /**
- * Get upload status
+ * Get a user group
  */
-export function getUploadStatus({ id, key, slug }: {
+export function getGroup({ id }: {
     id: string;
-    key?: string;
-    slug?: string;
 }, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
-        key,
-        slug
-    }))}`, {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: UserGroupResponseDto;
+    }>(`/user-groups/${encodeURIComponent(id)}`, {
         ...opts
     }));
 }
 /**
- * Resume an upload
+ * Update a user group
  */
-export function resumeUpload({ id, key, slug, uploadComplete, uploadLength, uploadOffset, body }: {
+export function updateGroup({ id, userGroupUpdateDto }: {
     id: string;
-    key?: string;
-    slug?: string;
-    uploadComplete: "?0" | "?1";
-    uploadLength?: number;
-    uploadOffset: number;
-    body?: Blob;
+    userGroupUpdateDto: UserGroupUpdateDto;
 }, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
-        data: AssetMediaResponseDto;
-    } | {
-        status: 204;
-    } | {
-        status: 409;
-    }>(`/uploads/${encodeURIComponent(id)}${QS.query(QS.explode({
-        key,
-        slug
-    }))}`, {
+        data: UserGroupResponseDto;
+    }>(`/user-groups/${encodeURIComponent(id)}`, oazapfts.json({
         ...opts,
         method: "PATCH",
-        body,
-        headers: oazapfts.mergeHeaders(opts?.headers, {
-            "upload-complete": uploadComplete,
-            "upload-length": uploadLength,
-            "upload-offset": uploadOffset
-        })
-    }));
+        body: userGroupUpdateDto
+    })));
 }
 /**
- * Upload a sidecar
+ * Set group members
  */
-export function uploadSidecar({ id, key, slug, body }: {
+export function setMembers({ id, userGroupMemberSetDto }: {
     id: string;
-    key?: string;
-    slug?: string;
-    body: Blob;
+    userGroupMemberSetDto: UserGroupMemberSetDto;
 }, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchText(`/uploads/${encodeURIComponent(id)}/sidecar${QS.query(QS.explode({
-        key,
-        slug
-    }))}`, {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: UserGroupMemberResponseDto[];
+    }>(`/user-groups/${encodeURIComponent(id)}/members`, oazapfts.json({
         ...opts,
         method: "PUT",
-        body
-    }));
+        body: userGroupMemberSetDto
+    })));
 }
 /**
  * Get all users
@@ -8845,9 +8673,20 @@ export enum Permission {
     PartnerRead = "partner.read",
     PartnerUpdate = "partner.update",
     PartnerDelete = "partner.delete",
-    PasskeyRead = "passkey.read",
-    PasskeyUpdate = "passkey.update",
-    PasskeyDelete = "passkey.delete",
+    SharedSpaceCreate = "sharedSpace.create",
+    SharedSpaceRead = "sharedSpace.read",
+    SharedSpaceUpdate = "sharedSpace.update",
+    SharedSpaceDelete = "sharedSpace.delete",
+    SharedSpaceMemberCreate = "sharedSpaceMember.create",
+    SharedSpaceMemberUpdate = "sharedSpaceMember.update",
+    SharedSpaceMemberDelete = "sharedSpaceMember.delete",
+    SharedSpaceAssetCreate = "sharedSpaceAsset.create",
+    SharedSpaceAssetRead = "sharedSpaceAsset.read",
+    SharedSpaceAssetDelete = "sharedSpaceAsset.delete",
+    UserGroupCreate = "userGroup.create",
+    UserGroupRead = "userGroup.read",
+    UserGroupUpdate = "userGroup.update",
+    UserGroupDelete = "userGroup.delete",
     PersonCreate = "person.create",
     PersonRead = "person.read",
     PersonUpdate = "person.update",
@@ -9084,7 +8923,6 @@ export enum JobName {
     AssetUploadCleanup = "AssetUploadCleanup",
     AssetUploadCleanupQueueAll = "AssetUploadCleanupQueueAll",
     AuditTableCleanup = "AuditTableCleanup",
-    AuthChallengeCleanup = "AuthChallengeCleanup",
     DatabaseBackup = "DatabaseBackup",
     FacialRecognitionQueueAll = "FacialRecognitionQueueAll",
     FacialRecognition = "FacialRecognition",
