@@ -36,12 +36,13 @@ import { AssetTable } from 'src/schema/tables/asset.table.js';
 import {
   anyUuid,
   asUuid,
-  hasPeople,
-  hasSpacePerson,
+  hasAnyPerson,
+  hasAnySpacePerson,
   inSharedAlbum,
   removeUndefinedKeys,
   truncatedDate,
-  withCoordinatesFilter,
+  unnest,
+  withAnyTagId,
   withDefaultVisibility,
   withEdits,
   withExif,
@@ -52,7 +53,6 @@ import {
   withLibrary,
   withOwner,
   withSmartSearch,
-  withTagId,
   withTags,
 } from 'src/utils/database.js';
 
@@ -88,6 +88,9 @@ interface AssetBuilderOptions {
   tagId?: string;
   personId?: string;
   spacePersonId?: string;
+  personIds?: string[];
+  spacePersonIds?: string[];
+  tagIds?: string[];
   userIds?: string[];
   timelineSpaceIds?: string[];
   withStacked?: boolean;
@@ -96,8 +99,14 @@ interface AssetBuilderOptions {
   assetType?: AssetType;
   visibility?: AssetVisibility;
   withCoordinates?: boolean;
-  hasCoordinates?: boolean;
   bbox?: BoundingBox;
+  city?: string;
+  country?: string;
+  make?: string;
+  model?: string;
+  rating?: number;
+  takenAfter?: string;
+  takenBefore?: string;
 }
 
 export interface TimeBucketOptions extends AssetBuilderOptions {
@@ -177,8 +186,6 @@ const withBoundingBox = <T>(qb: SelectQueryBuilder<DB, 'asset' | 'asset_exif', T
     eb.or([eb('asset_exif.longitude', '>=', west), eb('asset_exif.longitude', '<=', east)]),
   );
 };
-
-export type LibraryScanAsset = Awaited<ReturnType<AssetRepository['getLibraryScanPage']>>[number];
 
 @Injectable()
 export class AssetRepository {
@@ -462,14 +469,7 @@ export class AssetRepository {
     if (assets.length === 0) {
       return [];
     }
-    const ids = await this.db
-      .insertInto('asset')
-      .values(assets)
-      .onConflict((oc) =>
-        oc.columns(['ownerId', 'libraryId', 'checksum']).where('libraryId', 'is not', null).doNothing(),
-      )
-      .returning('id')
-      .execute();
+    const ids = await this.db.insertInto('asset').values(assets).returning('id').execute();
     return ids.map(({ id }) => id);
   }
 
@@ -775,20 +775,45 @@ export class AssetRepository {
           .select(truncatedDate<Date>(options.orderBy).as('timeBucket'))
           .$if(!!options.isTrashed, (qb) => qb.where('asset.status', '!=', AssetStatus.Deleted))
           .where('asset.deletedAt', options.isTrashed ? 'is not' : 'is', null)
-          .$if(!!options.bbox, (qb) => {
-            const bbox = options.bbox!;
-            const circle = getBoundingCircle(bbox);
+          .$if(
+            !!options.bbox ||
+              !!options.city ||
+              !!options.country ||
+              !!options.make ||
+              !!options.model ||
+              options.rating !== undefined,
+            (qb) => {
+              let q = qb.innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId');
 
-            const withBoundingCircle = qb
-              .innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId')
-              .where(
-                sql`earth_box(ll_to_earth_public(${circle.centerLatitude}, ${circle.centerLongitude}), ${circle.radius})`,
-                '@>',
-                sql`ll_to_earth_public(asset_exif.latitude, asset_exif.longitude)`,
-              );
+              if (options.bbox) {
+                const circle = getBoundingCircle(options.bbox);
+                q = q.where(
+                  sql`earth_box(ll_to_earth_public(${circle.centerLatitude}, ${circle.centerLongitude}), ${circle.radius})`,
+                  '@>',
+                  sql`ll_to_earth_public(asset_exif.latitude, asset_exif.longitude)`,
+                ) as any;
+                q = withBoundingBox(q, options.bbox) as any;
+              }
 
-            return withBoundingBox(withBoundingCircle, bbox);
-          })
+              if (options.city) {
+                q = q.where('asset_exif.city', '=', options.city) as any;
+              }
+              if (options.country) {
+                q = q.where('asset_exif.country', '=', options.country) as any;
+              }
+              if (options.make) {
+                q = q.where('asset_exif.make', '=', options.make) as any;
+              }
+              if (options.model) {
+                q = q.where('asset_exif.model', '=', options.model) as any;
+              }
+              if (options.rating !== undefined) {
+                q = q.where('asset_exif.rating', '>=', options.rating) as any;
+              }
+
+              return q;
+            },
+          )
           .$if(options.visibility === undefined, withDefaultVisibility)
           .$if(!!options.visibility, (qb) => qb.where('asset.visibility', '=', options.visibility!))
           .$if(!!options.albumId, (qb) =>
@@ -801,8 +826,8 @@ export class AssetRepository {
               .innerJoin('shared_space_asset', 'asset.id', 'shared_space_asset.assetId')
               .where('shared_space_asset.spaceId', '=', asUuid(options.spaceId!)),
           )
-          .$if(!!options.personId, (qb) => hasPeople(qb, [options.personId!]))
-          .$if(!!options.spacePersonId, (qb) => hasSpacePerson(qb, options.spacePersonId!))
+          .$if(!!options.personIds?.length, (qb) => hasAnyPerson(qb, options.personIds!))
+          .$if(!!options.spacePersonIds?.length, (qb) => hasAnySpacePerson(qb, options.spacePersonIds!))
           .$if(!!options.withStacked, (qb) =>
             qb
               .leftJoin('stack', (join) =>
@@ -837,8 +862,9 @@ export class AssetRepository {
           .$if(options.isDuplicate !== undefined, (qb) =>
             qb.where('asset.duplicateId', options.isDuplicate ? 'is not' : 'is', null),
           )
-          .$if(!!options.tagId, (qb) => withTagId(qb, options.tagId!))
-          .$if(options.hasCoordinates !== undefined, (qb) => withCoordinatesFilter(qb, options.hasCoordinates!)),
+          .$if(!!options.tagIds?.length, (qb) => withAnyTagId(qb, options.tagIds!))
+          .$if(!!options.takenAfter, (qb) => qb.where('asset.localDateTime', '>=', new Date(options.takenAfter!)))
+          .$if(!!options.takenBefore, (qb) => qb.where('asset.localDateTime', '<=', new Date(options.takenBefore!))),
       )
       .selectFrom('asset')
       .select(sql<string>`("timeBucket" AT TIME ZONE 'UTC')::date::text`.as('timeBucket'))
@@ -933,8 +959,13 @@ export class AssetRepository {
               ),
             ),
           )
-          .$if(!!options.personId, (qb) => hasPeople(qb, [options.personId!]))
-          .$if(!!options.spacePersonId, (qb) => hasSpacePerson(qb, options.spacePersonId!))
+          .$if(!!options.personIds?.length, (qb) => hasAnyPerson(qb, options.personIds!))
+          .$if(!!options.spacePersonIds?.length, (qb) => hasAnySpacePerson(qb, options.spacePersonIds!))
+          .$if(!!options.city, (qb) => qb.where('asset_exif.city', '=', options.city!))
+          .$if(!!options.country, (qb) => qb.where('asset_exif.country', '=', options.country!))
+          .$if(!!options.make, (qb) => qb.where('asset_exif.make', '=', options.make!))
+          .$if(!!options.model, (qb) => qb.where('asset_exif.model', '=', options.model!))
+          .$if(options.rating !== undefined, (qb) => qb.where('asset_exif.rating', '>=', options.rating!))
           .$if(!!options.userIds && !options.timelineSpaceIds, (qb) =>
             qb.where((eb) =>
               options.personId
@@ -958,7 +989,6 @@ export class AssetRepository {
             ),
           )
           .$if(options.isFavorite !== undefined, (qb) => qb.where('asset.isFavorite', '=', options.isFavorite!))
-          .$if(options.hasCoordinates !== undefined, (qb) => withCoordinatesFilter(qb, options.hasCoordinates!))
           .$if(!!options.withStacked, (qb) =>
             qb
               .where((eb) =>
@@ -990,7 +1020,9 @@ export class AssetRepository {
             qb.where('asset.duplicateId', options.isDuplicate ? 'is not' : 'is', null),
           )
           .$if(!!options.isTrashed, (qb) => qb.where('asset.status', '!=', AssetStatus.Deleted))
-          .$if(!!options.tagId, (qb) => withTagId(qb, options.tagId!))
+          .$if(!!options.tagIds?.length, (qb) => withAnyTagId(qb, options.tagIds!))
+          .$if(!!options.takenAfter, (qb) => qb.where('asset.localDateTime', '>=', new Date(options.takenAfter!)))
+          .$if(!!options.takenBefore, (qb) => qb.where('asset.localDateTime', '<=', new Date(options.takenBefore!)))
           .orderBy(
             options.orderBy === AssetOrderBy.CreatedAt
               ? sql`"createdAt"`
@@ -1154,53 +1186,77 @@ export class AssetRepository {
       .execute();
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, DummyValue.STRING] })
-  getLibraryScanPage(libraryId: string, after: string) {
-    return this.db
-      .selectFrom('asset')
-      .select(['id', 'originalPath', 'isOffline', 'status', 'fileModifiedAt'])
-      .where('libraryId', '=', libraryId)
-      .where('isExternal', '=', true)
-      .where('originalPath', '>', after)
-      .orderBy('originalPath')
-      .limit(JOBS_LIBRARY_PAGINATION_SIZE)
-      .execute();
-  }
+  @GenerateSql({ params: [DummyValue.UUID, () => true] })
+  detectOfflineExternalAssets(libraryId: string, isInLibrary: (originalPath: string) => boolean): Promise<number> {
+    // read and write on one connection, so concurrent library scans can't deadlock on the pool
+    return this.db.transaction().execute(async (trx) => {
+      const query = trx
+        .selectFrom('asset')
+        .select(['asset.id', 'asset.originalPath'])
+        .where('asset.libraryId', '=', asUuid(libraryId))
+        .where('asset.isOffline', '=', false)
+        .where('asset.isExternal', '=', true);
+      await sql`declare offline_check no scroll cursor for ${query}`.execute(trx);
 
-  async *streamLibraryScan(libraryId: string) {
-    let after = '';
-    while (true) {
-      const page = await this.getLibraryScanPage(libraryId, after);
-      const last = page.at(-1);
-      if (!last) {
-        return;
+      const fetchBatch = async () => {
+        const { rows } = await sql<{ id: string; originalPath: string }>`
+          fetch ${sql.lit(JOBS_LIBRARY_PAGINATION_SIZE)} from offline_check
+        `.execute(trx);
+        return rows;
+      };
+
+      const deletedAt = new Date();
+      let count = 0;
+      for (let rows = await fetchBatch(); rows.length > 0; rows = await fetchBatch()) {
+        const ids = rows.filter(({ originalPath }) => !isInLibrary(originalPath)).map(({ id }) => id);
+        if (ids.length === 0) {
+          continue;
+        }
+
+        // a concurrent check of the same library may have offlined these rows after the cursor was declared
+        const { numUpdatedRows } = await trx
+          .updateTable('asset')
+          .set({ isOffline: true, deletedAt })
+          .where('id', '=', anyUuid(ids))
+          .where('isOffline', '=', false)
+          .executeTakeFirst();
+        count += Number(numUpdatedRows);
       }
 
-      yield page;
-      after = last.originalPath;
-    }
+      return count;
+    });
   }
 
-  @GenerateSql({ params: [[DummyValue.UUID], DummyValue.DATE] })
-  setOffline(ids: string[], createdBefore: Date): Promise<unknown> {
-    return this.db
-      .updateTable('asset')
-      .set((eb) => ({ isOffline: true, deletedAt: eb.fn.coalesce('deletedAt', eb.val(createdBefore)) }))
-      .where('id', '=', anyUuid(ids))
-      .where('createdAt', '<', createdBefore)
+  @GenerateSql({ params: [DummyValue.UUID, [DummyValue.STRING]] })
+  async filterNewExternalAssetPaths(libraryId: string, paths: string[]): Promise<string[]> {
+    const result = await this.db
+      .selectFrom(unnest(paths).as('path'))
+      .select('path')
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            this.db
+              .selectFrom('asset')
+              .select('originalPath')
+              .whereRef('asset.originalPath', '=', eb.ref('path'))
+              .where('libraryId', '=', asUuid(libraryId))
+              .where('isExternal', '=', true),
+          ),
+        ),
+      )
       .execute();
+
+    return result.map((row) => row.path as string);
   }
 
-  @GenerateSql({ params: [[DummyValue.UUID]] })
-  setOnline(ids: string[]): Promise<unknown> {
-    return this.db
-      .updateTable('asset')
-      .set((eb) => ({
-        isOffline: false,
-        deletedAt: eb.case().when('status', '=', sql.lit(AssetStatus.Trashed)).then(eb.ref('deletedAt')).end(),
-      }))
-      .where('id', '=', anyUuid(ids))
-      .execute();
+  async getLibraryAssetCount(libraryId: string): Promise<number> {
+    const { count } = await this.db
+      .selectFrom('asset')
+      .select((eb) => eb.fn.countAll<number>().as('count'))
+      .where('libraryId', '=', asUuid(libraryId))
+      .executeTakeFirstOrThrow();
+
+    return count;
   }
 
   private buildGetForOriginal(ids: string[], isEdited: boolean) {
