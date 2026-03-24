@@ -9,9 +9,9 @@ Make sure to read the [`CONTRIBUTING.md`](https://github.com/immich-app/immich/b
 :::
 
 :::note
-If there's a feature you're planning to work on, just give us a heads up in [#contributing](https://discord.com/channels/979116623879368755/1071165397228855327) on [our Discord](https://discord.immich.app) so we can:
+If there's a feature you're planning to work on, just give us a heads up on [our Discord](https://discord.gg/cxBfbuxyG4) so we can:
 
-1. Let you know if it's something we would accept into Immich
+1. Let you know if it's something we would accept into Gallery
 2. Provide any guidance on how something like that would ideally be implemented
 3. Ensure nobody is already working on that issue/feature so we don't duplicate effort
 
@@ -33,7 +33,6 @@ This environment includes the services below. Additional details are available i
 All the services are packaged to run with a single Docker Compose command.
 
 :::tip mise
-
 [mise](https://mise.jdx.dev) is used throughout the project to manage tool versions and run tasks. [Install mise](https://mise.jdx.dev/installing-mise.html), then from the repo root run `mise trust` and `mise install` to get all required tools. Tasks for each service can be run from the repo root using `mise //namespace:task` (e.g. `mise //server:lint`). To list all available tasks, run `mise tasks ls --all`.
 :::
 
@@ -57,8 +56,7 @@ You can access the web from `http://your-machine-ip:3000` or `http://localhost:3
 
 **Notes:**
 
-- The "web" development container runs with UID 1000. If that UID does not have read/write permissions on the mounted volumes, you may encounter errors
-- The server includes a Rust addon (`native/`) that the development container builds when it starts, so the first start takes a little longer. To run server tests or tasks outside the container, build it for your machine with `mise //native:node:build` (`mise //server:build` does this for you).
+- The "web" development container runs with uid 1000. If that uid does not have read/write permissions on the mounted volumes, you may encounter errors
 
 #### Connect web to a remote backend
 
@@ -83,9 +81,9 @@ mise //web:start
 
 #### `@immich/ui`
 
-To see local changes to `@immich/ui` in Immich, do the following:
+To see local changes to `@immich/ui` in Gallery, do the following:
 
-1. Install `@immich/ui` as a sibling to `immich/`, for example `/home/user/immich` and `/home/user/ui`
+1. Install `@immich/ui` as a sibling to `gallery/`, for example `/home/user/gallery` and `/home/user/ui`
 2. Build the `@immich/ui` project via `pnpm run build`
 3. Uncomment the corresponding volume in web service of the `docker/docker-compose.dev.yml` file (`../../ui:/usr/src/ui`)
 4. Uncomment the corresponding alias in the `web/vite.config.ts` file (`'@immich/ui': path.resolve(\_\_dirname, '../../ui/packages/ui')`)
@@ -108,7 +106,7 @@ Always run `mise //mobile:checkout` after switching branches.
 
 The app includes a small Rust core (`native/`) that is compiled from source during the build. With mise the Rust toolchain is installed for you; with your own Flutter install, install [rustup](https://rustup.rs) once and the build fetches the pinned toolchain itself. The first build takes a little longer because of this.
 
-##### iOS code signing
+##### iOS Code Signing
 
 The Immich Apple Team ID and bundle IDs are specified in `mobile/ios/Signing.xcconfig`. For local development, we provide an override mechanism.
 
@@ -125,7 +123,7 @@ The environment values are used across Immich's targets and schemes to prevent r
 
 #### Translation
 
-To add a new translation text, enter the key-value pair in the `i18n/en.json` in the root of the Immich project. Then run:
+To add a new translation text, enter the key-value pair in the `i18n/en.json` in the root of the Gallery project. Then run:
 
 ```bash
 mise //mobile:translation
@@ -163,7 +161,7 @@ The mobile app uses DCM (Dart Code Metrics) for linting and metrics calculation.
 
 Note: Activating the license is not required.
 
-### VS Code
+### VSCode
 
 Install `Flutter`, `DCM`, `Prettier`, `ESLint` and `Svelte` extensions. These extensions are listed in the `extensions.json` file under `.vscode/` and should appear as workspace recommendations.
 
