@@ -1,6 +1,6 @@
 # System settings
 
-The admin user can manage settings for the Immich instance here.
+The admin user can manage settings for the Gallery instance here.
 
 :::tip
 You can always return to the default settings by clicking the `Reset to default` button.
@@ -12,7 +12,7 @@ Manage password, OAuth, and other authentication settings
 
 ### OAuth authentication
 
-Immich supports OAuth Authentication. Read more about this feature and its configuration [here](/administration/oauth).
+Gallery supports OAuth Authentication. Read more about this feature and its configuration [here](/administration/oauth).
 
 ### Password authentication
 
@@ -27,21 +27,21 @@ You can always use the [Server CLI](/administration/server-commands) to re-enabl
 - Thumbnails - Used in the main timeline.
 - Previews - Used in the asset viewer.
 
-By default Immich creates 3 thumbnails for each asset,
-Blurred (thumbhash) , Small - thumbnails (WebP) , and Large - previews (JPEG/WebP), using these settings you can change the quality for the thumbnails and previews files that are created.
+By default Gallery creates 3 thumbnails for each asset,
+Blurred (thumbhash) , Small - thumbnails (webp) , and Large - previews (jpeg/webp), using these settings you can change the quality for the thumbnails and previews files that are created.
 
 **Thumbnail format**  
-Allows you to choose the type of format you want for the Thumbnail images, WebP produces smaller files than JPEG, but is slower to encode.
+Allows you to choose the type of format you want for the Thumbnail images, Webp produces smaller files than jpeg, but is slower to encode.
 
 :::tip
-You can read in detail about the advantages and disadvantages of using WebP over JPEG on [Adobe's website](https://www.adobe.com/creativecloud/file-types/image/raster/webp-file.html)
+You can read in detail about the advantages and disadvantages of using webp over jpeg on [Adobe's website](https://www.adobe.com/creativecloud/file-types/image/raster/webp-file.html)
 :::
 
 **Thumbnail resolution**  
 Used when viewing groups of photos (main timeline, album view, etc.). Higher resolutions can preserve more detail but take longer to encode, have larger file sizes, and can reduce app responsiveness.
 
 **Preview format**  
-Allows you to choose the type of format you want for the Preview images, WebP produces smaller files than JPEG, but is slower to encode.
+Allows you to choose the type of format you want for the Preview images, Webp produces smaller files than jpeg, but is slower to encode.
 
 **Preview resolution**  
 Used when viewing a single photo and for machine learning. Higher resolutions can preserve more detail but take longer to encode, have larger file sizes, and can reduce app responsiveness.
@@ -91,11 +91,11 @@ You can set the scanning interval using the preset or cron format. For more info
 
 ## Logging
 
-The default Immich log level is `Log` (commonly known as `Info`). The Immich administrator can choose a higher or lower log level according to personal preference or as requested by the Immich support team.
+The default Gallery log level is `Log` (commonly known as `Info`). The Gallery administrator can choose a higher or lower log level according to personal preference or as requested by the Gallery support team.
 
 ## Machine learning settings
 
-Through this setting, you can manage all the settings related to machine learning in Immich, from the setting of remote machine learning to the model and its parameters
+Through this setting, you can manage all the settings related to machine learning in Gallery, from the setting of remote machine learning to the model and its parameters
 You can choose to disable a certain type of machine learning, for example smart search or facial recognition.
 
 ### URL
@@ -112,7 +112,7 @@ The [smart search](/features/searching) settings allow you to change the [CLIP m
 
 :::info Internet connection
 Changing models requires a connection to the Internet to download the model.
-After downloading, there is no need for Immich to connect to the network
+After downloading, there is no need for Gallery to connect to the network
 Unless version checking has been enabled in the settings.
 :::
 
@@ -154,7 +154,7 @@ The map can be adjusted via [OpenMapTiles](https://openmaptiles.org/styles/) for
 
 ### Reverse geocoding settings
 
-Immich supports [Reverse Geocoding](/features/reverse-geocoding) using data from the [GeoNames](https://www.geonames.org/) geographical database.
+Gallery supports [Reverse Geocoding](/features/reverse-geocoding) using data from the [GeoNames](https://www.geonames.org/) geographical database.
 
 ## Notification settings
 
@@ -178,7 +178,7 @@ The administrator can set a custom message on the login screen (the message will
 
 ## Storage template
 
-Immich supports a custom [Storage Template](/administration/storage-template). Learn more about this feature and its configuration [here](/administration/storage-template).
+Gallery supports a custom [Storage Template](/administration/storage-template). Learn more about this feature and its configuration [here](/administration/storage-template).
 
 ## Theme settings
 
