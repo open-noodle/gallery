@@ -1,10 +1,9 @@
 <script lang="ts">
-  import { EditToolType, editManager, type EditActions } from '#lib/managers/edit/edit-manager.svelte.ts';
-  import { editAssetMutation, getAssetEditsQuery, removeAssetEditsMutation } from '#lib/queries/asset.query.ts';
-  import { createMutation, queryClient } from '#lib/queries/client.ts';
+  import { shortcuts } from '#lib/actions/shortcut.ts';
+  import { EditToolType, editManager } from '#lib/managers/edit/edit-manager.svelte.ts';
   import { websocketEvents } from '#lib/stores/websocket.ts';
-  import type { AssetResponseDto } from '@immich/sdk';
-  import { Button, HStack, IconButton, shortcuts } from '@immich/ui';
+  import { AssetTypeEnum, getAssetEdits, type AssetResponseDto } from '@immich/sdk';
+  import { Button, HStack, IconButton } from '@immich/ui';
   import { mdiClose } from '@mdi/js';
   import { onDestroy, onMount } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -23,24 +22,17 @@
   }
 
   onMount(async () => {
-    const edits = await queryClient.query(getAssetEditsQuery(asset.id));
-    await editManager.activateTool(EditToolType.Transform, asset, edits);
+    const edits = await getAssetEdits({ id: asset.id });
+    const toolType = asset.type === AssetTypeEnum.Video ? EditToolType.Trim : EditToolType.Transform;
+    await editManager.activateTool(toolType, asset, edits);
   });
 
   onDestroy(() => {
     editManager.cleanup();
   });
 
-  const editAsset = createMutation(editAssetMutation);
-  const removeAssetEdits = createMutation(removeAssetEditsMutation);
-
-  const saveEdits = (id: string, edits: EditActions) =>
-    edits.length === 0
-      ? removeAssetEdits.mutateAsync([{ id }])
-      : editAsset.mutateAsync([{ id, assetEditsCreateDto: { edits } }]);
-
   async function applyEdits() {
-    const success = await editManager.applyEdits(saveEdits);
+    const success = await editManager.applyEdits();
 
     if (success) {
       onClose();
@@ -56,11 +48,11 @@
   let { asset = $bindable(), onClose }: Props = $props();
 </script>
 
-<svelte:window
-  {@attach shortcuts([
-    { shortcut: { key: 'Escape' }, onShortcut: closeEditor },
+<svelte:document
+  use:shortcuts={[
+    { shortcut: { key: 'Escape' }, onShortcut: onClose },
     { shortcut: { key: 'Enter' }, onShortcut: applyEdits },
-  ])}
+  ]}
 />
 
 <section class="dark relative flex h-full flex-col p-2 pt-3 dark:bg-immich-dark-bg dark:text-immich-dark-fg">
