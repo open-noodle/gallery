@@ -111,11 +111,6 @@ jobs:
             device: rknn
             suffixes: '-rknn'
             platforms: linux/arm64
-          - image: immich-machine-learning
-            device: rocm
-            suffixes: '-rocm'
-            platforms: linux/amd64
-            runner-mapping: '{"linux/amd64": "pokedex-large"}'
     steps:
       - name: Login to GitHub Container Registry
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
