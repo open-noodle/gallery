@@ -2,32 +2,34 @@
   import HeaderActionButton from '#lib/components/HeaderActionButton.svelte';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
-  import { untagAssetsMutation } from '#lib/queries/tag.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetActions } from '#lib/services/asset.service.ts';
-  import { type AssetResponseDto } from '@immich/sdk';
+  import { removeTag } from '#lib/utils/asset-utils.ts';
+  import { getAssetInfo, type AssetResponseDto } from '@immich/sdk';
   import { Badge, Link, Text } from '@immich/ui';
   import { t } from 'svelte-i18n';
 
   interface Props {
     asset: AssetResponseDto;
     isOwner: boolean;
+    spaceId?: string;
   }
 
-  let { asset = $bindable(), isOwner }: Props = $props();
+  let { asset = $bindable(), isOwner, spaceId }: Props = $props();
+  let isSpaceMember = $derived(!!spaceId);
 
   let tags = $derived(asset.tags || []);
 
-  const handleRemove = (tagId: string) =>
-    executeMutation(untagAssetsMutation, [{ id: tagId, bulkIdsDto: { ids: [asset.id] } }], {
-      onSuccess: () => void queryClient.query(getAssetInfoQuery({ id: asset.id })).then((updated) => (asset = updated)),
-    });
+  const handleRemove = async (tagId: string) => {
+    const ids = await removeTag({ tagIds: [tagId], assetIds: [asset.id], showNotification: false });
+    if (ids) {
+      asset = await getAssetInfo({ id: asset.id, spaceId });
+    }
+  };
 
   const onAssetsTag = async (ids: string[]) => {
     if (ids.includes(asset.id)) {
-      asset = await queryClient.query(getAssetInfoQuery({ id: asset.id }));
+      asset = await getAssetInfo({ id: asset.id, spaceId });
     }
   };
 
@@ -36,7 +38,7 @@
 
 <OnEvents {onAssetsTag} />
 
-{#if isOwner && !authManager.isSharedLink}
+{#if (isOwner || isSpaceMember) && !authManager.isSharedLink}
   <section class="mt-4 px-4">
     <div class="flex h-10 w-full items-center justify-between text-sm">
       <Text color="muted">{$t('tags')}</Text>
@@ -44,7 +46,7 @@
     <section class="flex flex-wrap gap-1 pt-2" data-testid="detail-panel-tags">
       {#each tags as tag (tag.id)}
         <Badge
-          onClose={() => handleRemove(tag.id)}
+          onClose={isOwner ? () => handleRemove(tag.id) : undefined}
           size="small"
           shape="round"
           translations={{ close: $t('remove_tag') }}
@@ -54,7 +56,9 @@
           </Link>
         </Badge>
       {/each}
-      <HeaderActionButton action={Tag} />
+      {#if isOwner}
+        <HeaderActionButton action={Tag} />
+      {/if}
     </section>
   </section>
 {/if}
