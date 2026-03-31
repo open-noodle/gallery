@@ -1,12 +1,10 @@
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
-import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
-import { queryClient } from '#lib/queries/client.ts';
 import type { ImageLoaderStatus } from '#lib/utils/adaptive-image-loader.svelte.ts';
 import { canCopyImageToClipboard } from '#lib/utils/asset-utils.ts';
 import { BaseEventManager } from '#lib/utils/base-event-manager.svelte.ts';
 import type { AssetGridRouteSearchParams } from '#lib/utils/navigation.ts';
-import { type AssetResponseDto } from '@immich/sdk';
+import { getAssetInfo, type AssetResponseDto } from '@immich/sdk';
 import type { ZoomImageWheelState } from '@zoom-image/core';
 import { cubicOut } from 'svelte/easing';
 
@@ -254,8 +252,8 @@ class AssetViewerManager extends BaseEventManager<Events> {
     this.#viewState = true;
   }
 
-  async setAssetId(id: string): Promise<AssetResponseDto> {
-    const asset = await queryClient.query(getAssetInfoQuery({ ...authManager.params, id }));
+  async setAssetId(id: string, spaceId?: string): Promise<AssetResponseDto> {
+    const asset = await getAssetInfo({ ...authManager.params, id, spaceId });
     this.setAsset(asset);
     return asset;
   }
