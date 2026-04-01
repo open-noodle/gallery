@@ -1,18 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import {
-  expressionBuilder,
-  sql,
-  type Kysely,
-  type OrderByDirection,
-  type Selectable,
-  type ShallowDehydrateObject,
-} from 'kysely';
+import { type Kysely, type OrderByDirection, type Selectable, type ShallowDehydrateObject, sql } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
+import z from 'zod';
 import { columns } from 'src/database.js';
 import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { MapAsset } from 'src/dtos/asset-response.dto.js';
-import { DEFAULT_SEARCH_ORDER, SearchFilter, SearchOrder } from 'src/dtos/search.dto.js';
-import { AssetOrder, AssetStatus, AssetType, AssetVisibility, SearchOrderField, VectorIndex } from 'src/enum.js';
+import { SearchFilter, SearchOrder } from 'src/dtos/search.dto.js';
+import { AssetStatus, AssetType, AssetVisibility, VectorIndex } from 'src/enum.js';
 import { probes } from 'src/repositories/database.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
@@ -26,9 +20,10 @@ import {
   searchSmartV3Examples,
   searchStatisticsV3Examples,
   withExifInner,
+  withSearchOrder,
 } from 'src/utils/database.js';
-import { paginationHelper, type CursorPaginationOptions } from 'src/utils/pagination.js';
-import { MetadataCursor, SmartCursor } from 'src/utils/search-cursor.js';
+import { without } from 'src/utils/filter-suggestions.js';
+import { type PaginationOptions, paginationHelper } from 'src/utils/pagination.js';
 
 export interface SearchAssetIdOptions {
   checksum?: Buffer;
@@ -231,12 +226,27 @@ export interface GetCameraLensModelsOptions extends SpaceScopeOptions {
   model?: string;
 }
 
-const searchOrderColumns = {
-  [SearchOrderField.FileCreatedAt]: { column: 'asset.fileCreatedAt', exif: false },
-  [SearchOrderField.LocalDateTime]: { column: 'asset.localDateTime', exif: false },
-  [SearchOrderField.FileSizeInBytes]: { column: 'asset_exif.fileSizeInByte', exif: true },
-  [SearchOrderField.Rating]: { column: 'asset_exif.rating', exif: true },
-} as const;
+export interface FilterSuggestionsOptions extends SpaceScopeOptions {
+  personIds?: string[];
+  country?: string;
+  city?: string;
+  make?: string;
+  model?: string;
+  tagIds?: string[];
+  rating?: number;
+  mediaType?: AssetType;
+  isFavorite?: boolean;
+}
+
+export interface FilterSuggestionsResult {
+  countries: string[];
+  cameraMakes: string[];
+  tags: Array<{ id: string; value: string }>;
+  people: Array<{ id: string; name: string }>;
+  ratings: number[];
+  mediaTypes: string[];
+  hasUnnamedPeople: boolean;
+}
 
 @Injectable()
 export class SearchRepository {
@@ -359,12 +369,17 @@ export class SearchRepository {
     ],
   })
   searchSmart(pagination: SearchPaginationOptions, options: SmartSearchOptions) {
+    if (!z.int().min(1).max(1000).validate(pagination.size)) {
+      throw new Error(`Invalid value for 'size': ${pagination.size}`);
+    }
+
     return this.db.transaction().execute(async (trx) => {
       await sql`set local vchordrq.probes = ${sql.lit(probes[VectorIndex.Clip])}`.execute(trx);
       const items = await searchAssetBuilderLegacy(trx, options)
         .select(columns.searchAsset)
         .innerJoin('smart_search', 'asset.id', 'smart_search.assetId')
         .orderBy(sql`smart_search.embedding <=> ${options.embedding}`)
+        .orderBy('asset.id', 'asc')
         .limit(pagination.size + 1)
         .offset((pagination.page - 1) * pagination.size)
         .execute();
@@ -383,6 +398,10 @@ export class SearchRepository {
     ],
   })
   searchFaces({ clusterGroupId, embedding, numResults, maxDistance, hasPerson, minBirthDate }: FaceEmbeddingSearch) {
+    if (!z.int().min(1).max(1000).validate(numResults)) {
+      throw new Error(`Invalid value for 'numResults': ${numResults}`);
+    }
+
     return this.db.transaction().execute(async (trx) => {
       await sql`set local vchordrq.probes = ${sql.lit(probes[VectorIndex.Face])}`.execute(trx);
       return await trx
@@ -566,36 +585,11 @@ export class SearchRepository {
 
   // TODO(v4): drop the V3 suffix once the legacy methods are removed
   @GenerateSql(...searchMetadataV3Examples)
-  async searchMetadataV3(
-    pagination: CursorPaginationOptions<MetadataCursor>,
-    options: AssetSearchBuilderV3Options,
-    scope: AssetSearchScope,
-  ) {
-    const { cursor } = pagination;
-    const { field, direction } = options.order ?? DEFAULT_SEARCH_ORDER;
-    const { column, exif } = searchOrderColumns[field];
-    const op = direction === AssetOrder.Asc ? '>' : '<';
-    const eb = expressionBuilder<DB, 'asset' | 'asset_exif'>();
-    const items = await searchAssetBuilder(this.db, options, scope)
+  async searchMetadataV3(pagination: PaginationOptions, options: AssetSearchBuilderV3Options, scope: AssetSearchScope) {
+    const items = await withSearchOrder(searchAssetBuilder(this.db, options, scope), options.order)
       .select(columns.searchAsset)
-      .$if(exif, (qb) => qb.leftJoin('asset_exif', 'asset.id', 'asset_exif.assetId').select(column))
-      .$if(!!cursor, (qb) => {
-        const { value, id } = cursor!;
-        if (value === null) {
-          return qb.where(eb.and([eb(column, 'is', null), eb('asset.id', op, asUuid(id))]));
-        }
-
-        const after = eb(eb.refTuple(column, 'asset.id'), op, eb.tuple(value, asUuid(id)));
-        return qb.where(exif ? eb.or([after, eb(column, 'is', null)]) : after);
-      })
-      .orderBy(eb.ref(column), (ob) => {
-        const ordered = direction === AssetOrder.Asc ? ob.asc() : ob.desc();
-        // nulls last: assets without an asset_exif row would otherwise lead descending results
-        return exif ? ordered.nullsLast() : ordered;
-      })
-      // id tie-break for deterministic pagination
-      .orderBy('asset.id', direction)
       .limit(pagination.take + 1)
+      .offset(pagination.skip ?? 0)
       .execute();
     return paginationHelper(items, pagination.take);
   }
@@ -617,22 +611,19 @@ export class SearchRepository {
   // TODO(v4): drop the V3 suffix once the legacy methods are removed
   @GenerateSql(...searchSmartV3Examples)
   searchSmartV3(
-    pagination: CursorPaginationOptions<SmartCursor>,
+    pagination: PaginationOptions,
     options: Omit<AssetSearchBuilderV3Options, 'order'> & { embedding: string },
     scope: AssetSearchScope,
   ) {
-    const { cursor } = pagination;
     return this.db.transaction().execute(async (trx) => {
       await sql`set local vchordrq.probes = ${sql.lit(probes[VectorIndex.Clip])}`.execute(trx);
-      const distance = sql<number>`smart_search.embedding <=> ${options.embedding}`;
       const items = await searchAssetBuilder(trx, options, scope)
         .select(columns.searchAsset)
-        .select(distance.as('distance'))
         .innerJoin('smart_search', 'asset.id', 'smart_search.assetId')
-        .$if(!!cursor, (qb) => qb.where(distance, '>', cursor!.distance))
-        // no id tie-break: a secondary sort key keeps the query from using the vector index
-        .orderBy(distance)
+        .orderBy(sql`smart_search.embedding <=> ${options.embedding}`)
+        .orderBy('asset.id', 'asc')
         .limit(pagination.take + 1)
+        .offset(pagination.skip ?? 0)
         .execute();
       return paginationHelper(items, pagination.take);
     });
@@ -703,6 +694,27 @@ export class SearchRepository {
       .execute();
   }
 
+  async getFilterSuggestions(userIds: string[], options: FilterSuggestionsOptions): Promise<FilterSuggestionsResult> {
+    const [countries, cameraMakes, tags, peopleResult, ratings, mediaTypes] = await Promise.all([
+      this.getFilteredCountries(userIds, without(options, 'country', 'city')),
+      this.getFilteredCameraMakes(userIds, without(options, 'make', 'model')),
+      this.getFilteredTags(userIds, without(options, 'tagIds')),
+      this.getFilteredPeople(userIds, without(options, 'personIds')),
+      this.getFilteredRatings(userIds, without(options, 'rating')),
+      this.getFilteredMediaTypes(userIds, without(options, 'mediaType')),
+    ]);
+
+    return {
+      countries,
+      cameraMakes,
+      tags,
+      people: peopleResult.people,
+      ratings,
+      mediaTypes,
+      hasUnnamedPeople: peopleResult.hasUnnamedPeople,
+    };
+  }
+
   private getExifField<K extends 'city' | 'state' | 'country' | 'make' | 'model' | 'lensModel'>(
     field: K,
     userIds: string[],
@@ -757,5 +769,198 @@ export class SearchRepository {
       )
       .$if(!!options?.takenAfter, (qb) => qb.where('asset.fileCreatedAt', '>=', options!.takenAfter!))
       .$if(!!options?.takenBefore, (qb) => qb.where('asset.fileCreatedAt', '<', options!.takenBefore!));
+  }
+
+  private buildFilteredAssetIds(userIds: string[], options: FilterSuggestionsOptions) {
+    const needsExifJoin = !!(options.country || options.city || options.make || options.model || options.rating);
+
+    return this.db
+      .selectFrom('asset')
+      .select('asset.id')
+      .where('asset.visibility', '=', AssetVisibility.Timeline)
+      .where('asset.deletedAt', 'is', null)
+      .$if(!options.spaceId && !options.timelineSpaceIds, (qb) => qb.where('asset.ownerId', '=', anyUuid(userIds)))
+      .$if(!!options.spaceId && !options.timelineSpaceIds, (qb) =>
+        qb.where((eb) =>
+          eb.or([
+            eb.exists(
+              eb
+                .selectFrom('shared_space_asset')
+                .whereRef('shared_space_asset.assetId', '=', 'asset.id')
+                .where('shared_space_asset.spaceId', '=', asUuid(options.spaceId!)),
+            ),
+            eb.exists(
+              eb
+                .selectFrom('shared_space_library')
+                .whereRef('shared_space_library.libraryId', '=', 'asset.libraryId')
+                .where('shared_space_library.spaceId', '=', asUuid(options.spaceId!)),
+            ),
+          ]),
+        ),
+      )
+      .$if(!!options.timelineSpaceIds, (qb) =>
+        qb.where((eb) =>
+          eb.or([
+            eb('asset.ownerId', '=', anyUuid(userIds)),
+            eb.exists(
+              eb
+                .selectFrom('shared_space_asset')
+                .whereRef('shared_space_asset.assetId', '=', 'asset.id')
+                .where('shared_space_asset.spaceId', '=', anyUuid(options.timelineSpaceIds!)),
+            ),
+            eb.exists(
+              eb
+                .selectFrom('shared_space_library')
+                .whereRef('shared_space_library.libraryId', '=', 'asset.libraryId')
+                .where('shared_space_library.spaceId', '=', anyUuid(options.timelineSpaceIds!)),
+            ),
+          ]),
+        ),
+      )
+      .$if(!!options.takenAfter, (qb) => qb.where('asset.fileCreatedAt', '>=', options.takenAfter!))
+      .$if(!!options.takenBefore, (qb) => qb.where('asset.fileCreatedAt', '<', options.takenBefore!))
+      .$if(needsExifJoin, (qb) =>
+        qb
+          .innerJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
+          .$if(!!options.country, (qb) => qb.where('asset_exif.country', '=', options.country!))
+          .$if(!!options.city, (qb) => qb.where('asset_exif.city', '=', options.city!))
+          .$if(!!options.make, (qb) => qb.where('asset_exif.make', '=', options.make!))
+          .$if(!!options.model, (qb) => qb.where('asset_exif.model', '=', options.model!))
+          .$if(!!options.rating, (qb) => qb.where('asset_exif.rating', '=', options.rating!)),
+      )
+      .$if(!!options.personIds?.length, (qb) =>
+        qb.where((eb) =>
+          eb.exists(
+            eb
+              .selectFrom('asset_face')
+              .whereRef('asset_face.assetId', '=', 'asset.id')
+              .where('asset_face.personId', '=', anyUuid(options.personIds!)),
+          ),
+        ),
+      )
+      .$if(!!options.tagIds?.length, (qb) =>
+        qb.where((eb) =>
+          eb.exists(
+            eb
+              .selectFrom('tag_asset')
+              .whereRef('tag_asset.assetId', '=', 'asset.id')
+              .where('tag_asset.tagId', '=', anyUuid(options.tagIds!)),
+          ),
+        ),
+      )
+      .$if(!!options.mediaType, (qb) => qb.where('asset.type', '=', options.mediaType!))
+      .$if(options.isFavorite !== undefined && options.isFavorite !== null, (qb) =>
+        qb.where('asset.isFavorite', '=', options.isFavorite!),
+      );
+  }
+
+  private async getFilteredCountries(userIds: string[], options: FilterSuggestionsOptions): Promise<string[]> {
+    const filteredIds = this.buildFilteredAssetIds(userIds, options);
+    const res = await this.db
+      .selectFrom('asset_exif')
+      .select('country')
+      .distinct()
+      .where('assetId', 'in', filteredIds)
+      .where('country', 'is not', null)
+      .where('country', '!=', '')
+      .orderBy('country')
+      .execute();
+    return res.map((row) => row.country!);
+  }
+
+  private async getFilteredCameraMakes(userIds: string[], options: FilterSuggestionsOptions): Promise<string[]> {
+    const filteredIds = this.buildFilteredAssetIds(userIds, options);
+    const res = await this.db
+      .selectFrom('asset_exif')
+      .select('make')
+      .distinct()
+      .where('assetId', 'in', filteredIds)
+      .where('make', 'is not', null)
+      .where('make', '!=', '')
+      .orderBy('make')
+      .execute();
+    return res.map((row) => row.make!);
+  }
+
+  private async getFilteredTags(
+    userIds: string[],
+    options: FilterSuggestionsOptions,
+  ): Promise<Array<{ id: string; value: string }>> {
+    const filteredIds = this.buildFilteredAssetIds(userIds, options);
+    return this.db
+      .selectFrom('tag')
+      .select(['tag.id', 'tag.value'])
+      .distinct()
+      .innerJoin('tag_asset', 'tag.id', 'tag_asset.tagId')
+      .where('tag_asset.assetId', 'in', filteredIds)
+      .orderBy('tag.value')
+      .execute();
+  }
+
+  private async getFilteredPeople(
+    userIds: string[],
+    options: FilterSuggestionsOptions,
+  ): Promise<{ people: Array<{ id: string; name: string }>; hasUnnamedPeople: boolean }> {
+    const filteredIds = this.buildFilteredAssetIds(userIds, options);
+
+    const people = await this.db
+      .selectFrom('person')
+      .select(['person.id', 'person.name'])
+      .where('person.name', '!=', '')
+      .where('person.isHidden', '=', false)
+      .where('person.thumbnailPath', '!=', '')
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('asset_face')
+            .whereRef('asset_face.personId', '=', 'person.id')
+            .where('asset_face.assetId', 'in', filteredIds),
+        ),
+      )
+      .orderBy('person.name')
+      .execute();
+
+    const unnamed = await this.db
+      .selectFrom('person')
+      .select(sql`1`.as('exists'))
+      .where((eb) => eb.or([eb('person.name', '=', ''), eb('person.name', 'is', null)]))
+      .where((eb) =>
+        eb.exists(
+          eb
+            .selectFrom('asset_face')
+            .whereRef('asset_face.personId', '=', 'person.id')
+            .where('asset_face.assetId', 'in', filteredIds),
+        ),
+      )
+      .limit(1)
+      .executeTakeFirst();
+
+    return { people, hasUnnamedPeople: !!unnamed };
+  }
+
+  private async getFilteredRatings(userIds: string[], options: FilterSuggestionsOptions): Promise<number[]> {
+    const filteredIds = this.buildFilteredAssetIds(userIds, options);
+    const res = await this.db
+      .selectFrom('asset_exif')
+      .select('rating')
+      .distinct()
+      .where('assetId', 'in', filteredIds)
+      .where('rating', 'is not', null)
+      .where('rating', '>', 0)
+      .orderBy('rating')
+      .execute();
+    return res.map((row) => row.rating!);
+  }
+
+  private async getFilteredMediaTypes(userIds: string[], options: FilterSuggestionsOptions): Promise<string[]> {
+    const filteredIds = this.buildFilteredAssetIds(userIds, options);
+    const res = await this.db
+      .selectFrom('asset')
+      .select('type')
+      .distinct()
+      .where('id', 'in', filteredIds)
+      .orderBy('type')
+      .execute();
+    return res.map((row) => row.type);
   }
 }
