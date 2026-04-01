@@ -5,7 +5,8 @@ import { AuthDto } from 'src/dtos/auth.dto.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import { PersonResponseDto, mapPerson } from 'src/dtos/person.dto.js';
 import {
-  DEFAULT_SEARCH_ORDER,
+  FilterSuggestionsRequestDto,
+  FilterSuggestionsResponseDto,
   LargeAssetSearchDto,
   MetadataSearchDto,
   PlacesResponseDto,
@@ -31,12 +32,7 @@ import { BaseService } from 'src/services/base.service.js';
 import { requireElevatedPermission } from 'src/utils/access.js';
 import { getMyPartnerIds } from 'src/utils/asset.util.js';
 import { isSmartSearchEnabled } from 'src/utils/misc.js';
-import {
-  decodeMetadataCursor,
-  decodeSmartCursor,
-  encodeMetadataCursor,
-  encodeSmartCursor,
-} from 'src/utils/search-cursor.js';
+import { decodeSearchCursor, encodeSearchCursor } from 'src/utils/search-cursor.js';
 import { applyLockedVisibilityPolicy, collectFilterIds } from 'src/utils/search-filter.js';
 
 @Injectable()
@@ -279,6 +275,28 @@ export class SearchService extends BaseService {
     return this.searchRepository.getAccessibleTags(userIds, { ...dto, timelineSpaceIds });
   }
 
+  async getFilterSuggestions(auth: AuthDto, dto: FilterSuggestionsRequestDto): Promise<FilterSuggestionsResponseDto> {
+    if (dto.spaceId && dto.withSharedSpaces) {
+      throw new BadRequestException('Cannot use both spaceId and withSharedSpaces');
+    }
+
+    if (dto.spaceId) {
+      await this.requireAccess({ auth, permission: Permission.SharedSpaceRead, ids: [dto.spaceId] });
+    }
+
+    const userIds = await this.getUserIdsToSearch(auth);
+
+    let timelineSpaceIds: string[] | undefined;
+    if (dto.withSharedSpaces) {
+      const spaceRows = await this.sharedSpaceRepository.getSpaceIdsForTimeline(auth.user.id);
+      if (spaceRows.length > 0) {
+        timelineSpaceIds = spaceRows.map((row) => row.spaceId);
+      }
+    }
+
+    return this.searchRepository.getFilterSuggestions(userIds, { ...dto, timelineSpaceIds });
+  }
+
   private getSuggestions(
     userIds: string[],
     dto: SearchSuggestionRequestDto & { timelineSpaceIds?: string[] },
@@ -309,24 +327,23 @@ export class SearchService extends BaseService {
   }
 
   private async searchMetadataV3(auth: AuthDto, dto: MetadataSearchDto): Promise<SearchResponseDto> {
-    const order = dto.orderBy ?? DEFAULT_SEARCH_ORDER;
-    const cursor = decodeMetadataCursor(order, dto.cursor);
     const { filter, scope } = await this.resolveSearchScopeV3(auth, dto);
 
+    const { offset } = decodeSearchCursor(dto.cursor);
+    const size = dto.size;
     const { hasNextPage, items } = await this.searchRepository.searchMetadataV3(
-      { take: dto.size, cursor },
+      { take: size, skip: offset },
       {
         filter,
         withExif: dto.withExif,
         withPeople: dto.withPeople,
         withStacked: dto.withStacked,
-        order,
+        order: dto.orderBy,
       },
       scope,
     );
 
-    const nextCursor = hasNextPage ? encodeMetadataCursor(order, items.at(-1)!) : null;
-    return this.mapResponse(items, { auth }, { nextCursor });
+    return this.mapResponse(items, { auth }, { nextCursor: hasNextPage ? encodeSearchCursor(offset + size) : null });
   }
 
   private async searchStatisticsV3(auth: AuthDto, dto: StatisticsSearchDto): Promise<SearchStatisticsResponseDto> {
@@ -355,20 +372,19 @@ export class SearchService extends BaseService {
       throw new BadRequestException('Smart search is not enabled');
     }
 
-    const cursor = decodeSmartCursor(dto.cursor);
     const [{ filter, scope }, embedding] = await Promise.all([
       this.resolveSearchScopeV3(auth, dto),
       this.resolveEmbedding(auth, dto, machineLearning),
     ]);
 
-    const { hasNextPage, items } = await this.searchRepository.searchSmartV3(
-      { take: dto.size, cursor },
+    // no cursor until a rank-aware pagination strategy for smart search is decided
+    const { items } = await this.searchRepository.searchSmartV3(
+      { take: dto.size },
       { filter, withExif: dto.withExif, embedding },
       scope,
     );
 
-    const nextCursor = hasNextPage ? encodeSmartCursor(items.at(-1)!) : null;
-    return this.mapResponse(items, { auth }, { nextCursor });
+    return this.mapResponse(items, { auth });
   }
 
   private async resolveSearchScopeV3(
