@@ -58,18 +58,11 @@ jobs:
     outputs:
       should_run: ${{ steps.check.outputs.should_run }}
     steps:
-      - id: token
-        uses: immich-app/devtools/actions/create-workflow-token@2760f037fd3707bb91b16e4c41dc62b8c512393e # create-workflow-token-action-v3.1.0
-        with:
-          client-id: ${{ secrets.PUSH_O_MATIC_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUSH_O_MATIC_APP_KEY }}
-          permission-contents: read
-
       - name: Check what should run
         id: check
         uses: immich-app/devtools/actions/pre-job@75493d49052d536863fc96100086782c5279b145 # pre-job-action-v2.1.1
         with:
-          github-token: ${{ steps.token.outputs.token }}
+          github-token: ${{ github.token }}
           filters: |
             mobile:
               - 'mobile/**'
@@ -90,19 +83,11 @@ jobs:
     runs-on: mich
 
     steps:
-      - id: token
-        uses: immich-app/devtools/actions/create-workflow-token@2760f037fd3707bb91b16e4c41dc62b8c512393e # create-workflow-token-action-v3.1.0
-        with:
-          client-id: ${{ secrets.PUSH_O_MATIC_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUSH_O_MATIC_APP_KEY }}
-          permission-contents: read
-          permission-pull-requests: write
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-          token: ${{ steps.token.outputs.token }}
+          token: ${{ github.token }}
 
       - name: Restore Rust Cache
         id: cache-rust-restore
@@ -121,7 +106,7 @@ jobs:
       - name: Setup Mise
         uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
-          github_token: ${{ steps.token.outputs.token }}
+          github_token: ${{ github.token }}
           working_directory: ./mobile
 
       - uses: ./.github/actions/apply-branding
@@ -185,7 +170,7 @@ jobs:
           APK_URL: ${{ steps.upload-apk.outputs.artifact-url }}
         with:
           id: mobile-android-apk
-          token: ${{ steps.token.outputs.token }}
+          token: ${{ github.token }}
           body: |
             📱 **Android release APK (universal)** — `${{ env.HEAD_SHA }}`
 
@@ -233,13 +218,6 @@ jobs:
     runs-on: xcode-27
 
     steps:
-      - id: token
-        uses: immich-app/devtools/actions/create-workflow-token@2760f037fd3707bb91b16e4c41dc62b8c512393e # create-workflow-token-action-v3.1.0
-        with:
-          client-id: ${{ secrets.PUSH_O_MATIC_APP_CLIENT_ID }}
-          private-key: ${{ secrets.PUSH_O_MATIC_APP_KEY }}
-          permission-contents: read
-
       - name: Select Xcode 27.1
         run: sudo xcode-select -s /Applications/Xcode_27.1.app/Contents/Developer
 
@@ -248,6 +226,7 @@ jobs:
         with:
           ref: ${{ inputs.ref || github.sha }}
           persist-credentials: false
+          token: ${{ github.token }}
 
       - name: Restore Rust Cache
         id: cache-rust-restore
@@ -266,7 +245,7 @@ jobs:
       - name: Setup Mise
         uses: immich-app/devtools/actions/use-mise@e92a4508ccceb1df90266909c3d6a11346af1ca3 # use-mise-action-v3.2.5
         with:
-          github_token: ${{ steps.token.outputs.token }}
+          github_token: ${{ github.token }}
           working_directory: ./mobile
 
       - uses: ./.github/actions/apply-branding
