@@ -9,13 +9,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <img
-      src="../design/immich-logo-stacked-light.svg"
-      alt="Immich Logo"
-      width="300"
-    />
-  </picture>
+<img src="../design/gallery-logo-stacked-light.svg" width="300" title="Login met aangepaste URL">
 </p>
 <h3 align="center">Immich - Hoogwaardige, self-hosted back-up oplossing voor foto's en video's</h3>
 <br/>

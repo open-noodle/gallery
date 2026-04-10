@@ -9,13 +9,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <img
-      src="../design/immich-logo-stacked-light.svg"
-      alt="Immich Logo"
-      width="300"
-    />
-  </picture>
+<img src="../design/gallery-logo-stacked-light.svg" width="300" title="Login With Custom URL">
 </p>
 <h3 align="center">Högpresterande self-hostad lösning för hantering av foton och videor</h3>
 <br/>
