@@ -423,18 +423,6 @@ export enum StorageFolder {
 
 export const StorageFolderSchema = z.enum(StorageFolder).describe('Storage folder').meta({ id: 'StorageFolder' });
 
-export enum ConfigSource {
-  Default = 'default',
-  Database = 'database',
-  File = 'file',
-  Env = 'env',
-}
-
-export const ConfigSourceSchema = z
-  .enum(ConfigSource)
-  .describe('Where a configuration value comes from')
-  .meta({ id: 'ConfigSource' });
-
 export enum SystemMetadataKey {
   MediaLocation = 'MediaLocation',
   ReverseGeocodingState = 'reverse-geocoding-state',
@@ -1016,7 +1004,6 @@ export enum JobName {
   SessionCleanup = 'SessionCleanup',
 
   SendMail = 'SendMail',
-  SendApprise = 'SendApprise',
 
   SidecarQueueAll = 'SidecarQueueAll',
   SidecarCheck = 'SidecarCheck',
@@ -1147,12 +1134,16 @@ export enum ExitCode {
 }
 
 export enum SyncRequestType {
+  AlbumsV1 = 'AlbumsV1',
   AlbumsV2 = 'AlbumsV2',
-  AlbumsV3 = 'AlbumsV3',
   AlbumUsersV1 = 'AlbumUsersV1',
   AlbumToAssetsV1 = 'AlbumToAssetsV1',
+  /** @deprecated */
+  AlbumAssetsV1 = 'AlbumAssetsV1',
   AlbumAssetsV2 = 'AlbumAssetsV2',
   AlbumAssetExifsV1 = 'AlbumAssetExifsV1',
+  /** @deprecated */
+  AssetsV1 = 'AssetsV1',
   AssetsV2 = 'AssetsV2',
   AssetExifsV1 = 'AssetExifsV1',
   AssetEditsV1 = 'AssetEditsV1',
@@ -1165,6 +1156,8 @@ export enum SyncRequestType {
   MemoryToAssetsV1 = 'MemoryToAssetsV1',
   MemoryToAssetsV2 = 'MemoryToAssetsV2',
   PartnersV1 = 'PartnersV1',
+  /** @deprecated */
+  PartnerAssetsV1 = 'PartnerAssetsV1',
   PartnerAssetsV2 = 'PartnerAssetsV2',
   PartnerAssetExifsV1 = 'PartnerAssetExifsV1',
   PartnerStacksV1 = 'PartnerStacksV1',
@@ -1172,10 +1165,24 @@ export enum SyncRequestType {
   UsersV1 = 'UsersV1',
   PeopleV1 = 'PeopleV1',
   /** @deprecated */
+  AssetFacesV1 = 'AssetFacesV1',
+  /** @deprecated */
   AssetFacesV2 = 'AssetFacesV2',
   AssetFacesV3 = 'AssetFacesV3',
   UserMetadataV1 = 'UserMetadataV1',
-  PendingResetV1 = 'PendingResetV1',
+
+  // --- gallery-fork additions ---
+
+  SharedSpacesV1 = 'SharedSpacesV1',
+  SharedSpaceMembersV1 = 'SharedSpaceMembersV1',
+  SharedSpaceAssetsV1 = 'SharedSpaceAssetsV1',
+  SharedSpaceAssetExifsV1 = 'SharedSpaceAssetExifsV1',
+  SharedSpaceToAssetsV1 = 'SharedSpaceToAssetsV1',
+
+  LibrariesV1 = 'LibrariesV1',
+  LibraryAssetsV1 = 'LibraryAssetsV1',
+  LibraryAssetExifsV1 = 'LibraryAssetExifsV1',
+  SharedSpaceLibrariesV1 = 'SharedSpaceLibrariesV1',
 }
 
 export const SyncRequestTypeSchema = z
@@ -1220,7 +1227,6 @@ export enum SyncEntityType {
 
   AlbumV1 = 'AlbumV1',
   AlbumV2 = 'AlbumV2',
-  AlbumV3 = 'AlbumV3',
   AlbumDeleteV1 = 'AlbumDeleteV1',
 
   AlbumUserV1 = 'AlbumUserV1',
@@ -1268,10 +1274,44 @@ export enum SyncEntityType {
   UserMetadataV1 = 'UserMetadataV1',
   UserMetadataDeleteV1 = 'UserMetadataDeleteV1',
 
+  // --- gallery-fork additions ---
+
+  SharedSpaceV1 = 'SharedSpaceV1',
+  SharedSpaceDeleteV1 = 'SharedSpaceDeleteV1',
+
+  SharedSpaceMemberV1 = 'SharedSpaceMemberV1',
+  SharedSpaceMemberDeleteV1 = 'SharedSpaceMemberDeleteV1',
+  SharedSpaceMemberBackfillV1 = 'SharedSpaceMemberBackfillV1',
+
+  SharedSpaceAssetCreateV1 = 'SharedSpaceAssetCreateV1',
+  SharedSpaceAssetUpdateV1 = 'SharedSpaceAssetUpdateV1',
+  SharedSpaceAssetBackfillV1 = 'SharedSpaceAssetBackfillV1',
+
+  SharedSpaceAssetExifCreateV1 = 'SharedSpaceAssetExifCreateV1',
+  SharedSpaceAssetExifUpdateV1 = 'SharedSpaceAssetExifUpdateV1',
+  SharedSpaceAssetExifBackfillV1 = 'SharedSpaceAssetExifBackfillV1',
+
+  SharedSpaceToAssetV1 = 'SharedSpaceToAssetV1',
+  SharedSpaceToAssetDeleteV1 = 'SharedSpaceToAssetDeleteV1',
+  SharedSpaceToAssetBackfillV1 = 'SharedSpaceToAssetBackfillV1',
+
+  LibraryV1 = 'LibraryV1',
+  LibraryDeleteV1 = 'LibraryDeleteV1',
+
+  LibraryAssetCreateV1 = 'LibraryAssetCreateV1',
+  LibraryAssetDeleteV1 = 'LibraryAssetDeleteV1',
+  LibraryAssetBackfillV1 = 'LibraryAssetBackfillV1',
+
+  LibraryAssetExifCreateV1 = 'LibraryAssetExifCreateV1',
+  LibraryAssetExifBackfillV1 = 'LibraryAssetExifBackfillV1',
+
+  SharedSpaceLibraryV1 = 'SharedSpaceLibraryV1',
+  SharedSpaceLibraryDeleteV1 = 'SharedSpaceLibraryDeleteV1',
+  SharedSpaceLibraryBackfillV1 = 'SharedSpaceLibraryBackfillV1',
+
   SyncAckV1 = 'SyncAckV1',
   SyncResetV1 = 'SyncResetV1',
   SyncCompleteV1 = 'SyncCompleteV1',
-  SyncPendingResetV1 = 'SyncPendingResetV1',
 }
 
 export const SyncEntityTypeSchema = z.enum(SyncEntityType).describe('Sync entity type').meta({ id: 'SyncEntityType' });
@@ -1438,8 +1478,6 @@ export const SearchOrderFieldSchema = z.enum(SearchOrderField).meta({ id: 'Searc
 export enum ServerFeatureLevel {
   FeatureLevel = 1,
   Passkeys = 2,
-  SyncPendingReset = 3,
-  AlbumPinning = 4,
 }
 
 export const ServerFeatureLevelSchema = z
