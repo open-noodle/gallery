@@ -9,13 +9,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <img
-      src="../design/immich-logo-stacked-light.svg"
-      alt="Immich Logo"
-      width="150"
-    />
-  </picture>
+<img src="../design/gallery-logo-stacked-light.svg" width="150" title="Immich Logo">
 </p>
 <h3 align="center">Solução self-hosted de alta performance para backup de fotos e vídeos</h3>
 <br/>
