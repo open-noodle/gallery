@@ -9,13 +9,7 @@
 </p>
 
 <p align="center">
-  <picture>
-    <img
-      src="../design/immich-logo-stacked-light.svg"
-      alt="Immich Logo"
-      width="300"
-    />
-  </picture>
+<img src="../design/gallery-logo-stacked-light.svg" width="300" title="Login With Custom URL">
 </p>
 <h3 align="center">고성능 자체 호스팅 사진 및 동영상 관리 솔루션</h3>
 <br/>
