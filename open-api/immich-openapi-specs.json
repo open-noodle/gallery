@@ -2228,6 +2228,49 @@
         "x-immich-state": "Stable"
       }
     },
+    "/albums/names": {
+      "get": {
+        "description": "Returns a lightweight list of albums available to the authenticated user for quick palette lookups.",
+        "operationId": "getAlbumNames",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AlbumNameDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Retrieve album names",
+        "tags": [
+          "Albums"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v2",
+            "state": "Added"
+          }
+        ]
+      }
+    },
     "/albums/statistics": {
       "get": {
         "description": "Returns statistics about the albums available to the authenticated user.",
@@ -18950,24 +18993,37 @@
         ],
         "type": "object"
       },
-      "AlbumContributionResponseDto": {
+      "AlbumNameDto": {
         "properties": {
-          "assetCount": {
-            "description": "Number of assets the user added to the album",
-            "maximum": 9007199254740991,
-            "minimum": 0,
-            "type": "integer"
+          "albumName": {
+            "type": "string"
           },
-          "userId": {
-            "description": "User ID",
-            "format": "uuid",
-            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+          "albumThumbnailAssetId": {
+            "nullable": true,
+            "type": "string"
+          },
+          "assetCount": {
+            "type": "number"
+          },
+          "endDate": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "shared": {
+            "type": "boolean"
+          },
+          "startDate": {
             "type": "string"
           }
         },
         "required": [
+          "albumName",
+          "albumThumbnailAssetId",
           "assetCount",
-          "userId"
+          "id",
+          "shared"
         ],
         "type": "object"
       },
