@@ -117,8 +117,21 @@ export class ServerService extends BaseService {
   }
 
   async getFeatures(): Promise<ServerFeaturesDto> {
-    const { reverseGeocoding, metadata, map, machineLearning, trash, oauth, passwordLogin, notifications, ffmpeg } =
-      await this.getConfig({ withCache: false });
+    // Cached read — see search.service.ts for rationale. This endpoint is hit on
+    // every web-app page load; the uncached buildConfig dominates latency on
+    // slower CPUs. Cache invalidates on ConfigUpdate.
+    const {
+      reverseGeocoding,
+      metadata,
+      map,
+      backup,
+      machineLearning,
+      trash,
+      oauth,
+      passwordLogin,
+      notifications,
+      ffmpeg,
+    } = await this.getConfig({ withCache: true });
     const { configFile } = this.configRepository.getEnv();
 
     return {
@@ -126,7 +139,7 @@ export class ServerService extends BaseService {
       facialRecognition: isFacialRecognitionEnabled(machineLearning),
       duplicateDetection: isDuplicateDetectionEnabled(machineLearning),
       map: map.enabled,
-      backups: true,
+      backups: !!backup.beta,
       reverseGeocoding: reverseGeocoding.enabled,
       importFaces: metadata.faces.import,
       sidecar: true,
@@ -142,8 +155,13 @@ export class ServerService extends BaseService {
     };
   }
 
+  async getTheme() {
+    const { theme } = await this.getConfig({ withCache: true });
+    return theme;
+  }
+
   async getSystemConfig(): Promise<ServerConfigDto> {
-    const config = await this.getConfig({ withCache: false });
+    const config = await this.getConfig({ withCache: true });
     const isInitialized = !(await this.isSetupAvailable());
     const onboarding = await this.systemMetadataRepository.get(SystemMetadataKey.AdminOnboarding);
 
