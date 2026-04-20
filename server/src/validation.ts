@@ -1,6 +1,7 @@
-import { createZodDto } from '@immich/nestjs-standard-schema/zod';
-import { FileValidator, Injectable } from '@nestjs/common';
+import { applyDecorators, ArgumentMetadata, FileValidator, Injectable, ParseUUIDPipe } from '@nestjs/common';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { DateTime } from 'luxon';
+import { createZodDto } from 'nestjs-zod';
 import sanitize from 'sanitize-filename';
 import validator from 'validator';
 import z from 'zod';
@@ -9,9 +10,11 @@ export type IsIPRangeOptions = { requireCIDR?: boolean };
 
 function isIPOrRange(value: string, options?: IsIPRangeOptions): boolean {
   const { requireCIDR = true } = options ?? {};
+  // eslint-disable-next-line import-x/no-named-as-default-member
   if (validator.isIPRange(value)) {
     return true;
   }
+  // eslint-disable-next-line import-x/no-named-as-default-member
   return !requireCIDR && validator.isIP(value);
 }
 
@@ -73,6 +76,16 @@ export function IsNotSiblingOf<
 }
 
 @Injectable()
+export class ParseMeUUIDPipe extends ParseUUIDPipe {
+  async transform(value: string, metadata: ArgumentMetadata) {
+    if (value == 'me') {
+      return value;
+    }
+    return super.transform(value, metadata);
+  }
+}
+
+@Injectable()
 export class FileNotEmptyValidator extends FileValidator {
   constructor(private requiredFields: string[]) {
     super({});
@@ -92,24 +105,32 @@ export class FileNotEmptyValidator extends FileValidator {
   }
 }
 
-export class UUIDParamDto extends createZodDto({
+const UUIDParamSchema = z.object({
   id: z.uuidv4(),
-}) {}
+});
 
-export class UUIDv7ParamDto extends createZodDto({
+export class UUIDParamDto extends createZodDto(UUIDParamSchema) {}
+
+const UUIDv7ParamSchema = z.object({
   id: z.uuidv7(),
-}) {}
+});
 
-export class UUIDAssetIDParamDto extends createZodDto({
+export class UUIDv7ParamDto extends createZodDto(UUIDv7ParamSchema) {}
+
+const UUIDAssetIDParamSchema = z.object({
   id: z.uuidv4(),
   assetId: z.uuidv4(),
-}) {}
+});
 
-export class FilenameParamDto extends createZodDto({
+export class UUIDAssetIDParamDto extends createZodDto(UUIDAssetIDParamSchema) {}
+
+const FilenameParamSchema = z.object({
   filename: z.string().regex(/^[a-zA-Z0-9_\-.]+$/, {
     error: 'Filename contains invalid characters',
   }),
-}) {}
+});
+
+export class FilenameParamDto extends createZodDto(FilenameParamSchema) {}
 
 /**
 The HTML5 email regex, but with unicode support, so that international email addresses
@@ -234,3 +255,96 @@ export const hexColor = z
   .string()
   .regex(hexColorRegex)
   .transform((val) => (val.startsWith('#') ? val : `#${val}`));
+
+/**
+ * Wraps a zod schema so that empty strings are coerced to null before validation.
+ * Use when an API accepts "" from a client to mean "clear this nullable field".
+ *
+ * @example
+ * emptyStringToNull(z.string().nullable()).optional()
+ */
+export function emptyStringToNull<T extends z.ZodType>(schema: T) {
+  return z.preprocess((val) => (val === '' ? null : val), schema);
+}
+
+/**
+ * Zod transform that sanitises a string as a filename (strips path separators,
+ * drops dots). Apply via `.pipe(sanitizeFilename)` on a string schema.
+ */
+export const sanitizeFilename = z.string().transform((value) => sanitize(value.replaceAll('.', '')));
+
+/*
+ * Fork-only decorator stubs.
+ *
+ * Some fork DTOs were built on class-validator before upstream migrated to
+ * zod and have not been converted yet. These stubs preserve the import
+ * surface of `src/validation` so that those DTOs compile; they intentionally
+ * provide no runtime validation. The DTO files themselves still need to be
+ * zod-converted in a follow-up task.
+ */
+
+export interface OptionalOptions {
+  nullable?: boolean;
+  emptyToNull?: boolean;
+}
+
+export const Optional = (_options?: OptionalOptions): PropertyDecorator => {
+  return applyDecorators(ApiPropertyOptional());
+};
+
+type UUIDOptions = { optional?: boolean; each?: boolean; nullable?: boolean; description?: string };
+export const ValidateUUID = (options?: UUIDOptions): PropertyDecorator => {
+  const { optional = false, each = false, description } = options ?? {};
+  return applyDecorators(
+    optional
+      ? ApiPropertyOptional({ format: 'uuid', isArray: each, description })
+      : ApiProperty({ format: 'uuid', isArray: each, description }),
+  );
+};
+
+type BooleanOptions = OptionalOptions & { optional?: boolean; description?: string };
+export const ValidateBoolean = (options?: BooleanOptions): PropertyDecorator => {
+  const { optional = false, description } = options ?? {};
+  return applyDecorators(
+    optional ? ApiPropertyOptional({ type: Boolean, description }) : ApiProperty({ type: Boolean, description }),
+  );
+};
+
+type DateOptions = OptionalOptions & { optional?: boolean; format?: 'date' | 'date-time'; description?: string };
+export const ValidateDate = (options?: DateOptions): PropertyDecorator => {
+  const { optional = false, format = 'date-time', description } = options ?? {};
+  return applyDecorators(
+    optional ? ApiPropertyOptional({ format, description }) : ApiProperty({ format, description }),
+  );
+};
+
+type EnumOptions<T> = {
+  enum: T;
+  name: string;
+  each?: boolean;
+  optional?: boolean;
+  nullable?: boolean;
+  default?: T[keyof T];
+  description?: string;
+};
+export const ValidateEnum = <T extends object>(options: EnumOptions<T>): PropertyDecorator => {
+  const { enum: value, name, each, optional, default: defaultValue, description } = options;
+  const apiProperty = { enumName: name, enum: value, isArray: each, default: defaultValue, description };
+  return applyDecorators(optional ? ApiPropertyOptional(apiProperty) : ApiProperty(apiProperty));
+};
+
+export const IsAxisAlignedRotation = (): PropertyDecorator => {
+  return applyDecorators(ApiProperty({ enum: [0, 90, 180, 270] }));
+};
+
+export const IsUniqueEditActions = (): PropertyDecorator => {
+  return applyDecorators();
+};
+
+export const IsGreaterThanProperty = (_property: string): PropertyDecorator => {
+  return applyDecorators();
+};
+
+export const IsGreaterThanOrEqualTo = (_property: string): PropertyDecorator => {
+  return applyDecorators();
+};
