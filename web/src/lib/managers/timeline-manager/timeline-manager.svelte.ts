@@ -2,6 +2,10 @@ import { VirtualScrollManager } from '#lib/managers/VirtualScrollManager/Virtual
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { GroupInsertionCache } from '#lib/managers/timeline-manager/group-insertion-cache.svelte.ts';
+import {
+  getTimelineAlbumQueryOptions,
+  mergeTimeBuckets,
+} from '#lib/managers/timeline-manager/internal/album-picker-support.ts';
 import { updateTimelineMonthViewportProximity } from '#lib/managers/timeline-manager/internal/intersection-support.svelte.ts';
 import { updateGeometry } from '#lib/managers/timeline-manager/internal/layout-support.svelte.ts';
 import { loadFromTimeBuckets } from '#lib/managers/timeline-manager/internal/load-support.svelte.ts';
@@ -15,9 +19,6 @@ import {
 } from '#lib/managers/timeline-manager/internal/search-support.svelte.ts';
 import { WebsocketSupport } from '#lib/managers/timeline-manager/internal/websocket-support.svelte.ts';
 import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
-import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
-import { queryClient } from '#lib/queries/client.ts';
-import { getTimeBucketsQuery } from '#lib/queries/timeline.query.ts';
 import { updateStackedAssetInTimeline } from '#lib/utils/actions.ts';
 import { CancellableTask } from '#lib/utils/cancellable-task.ts';
 import {
@@ -28,7 +29,14 @@ import {
   type TimelineDateTime,
   type TimelineYearMonth,
 } from '#lib/utils/timeline-util.ts';
-import { AssetOrder, AssetOrderBy, AssetVisibility, type AssetResponseDto } from '@immich/sdk';
+import {
+  AssetOrder,
+  AssetOrderBy,
+  AssetVisibility,
+  getAssetInfo,
+  getTimeBuckets,
+  type AssetResponseDto,
+} from '@immich/sdk';
 import { clamp, isEqual } from 'lodash-es';
 import { SvelteDate, SvelteSet } from 'svelte/reactivity';
 import { isMismatched, updateObject } from './internal/utils.svelte';
@@ -310,9 +318,23 @@ export class TimelineManager extends VirtualScrollManager {
   }
 
   async #initializeTimelineMonths() {
-    const timebuckets = await queryClient.query(getTimeBucketsQuery({ ...authManager.params, ...this.#options }));
+    const albumQueryOptions = getTimelineAlbumQueryOptions(this.#options);
+    const [timebuckets, albumTimebuckets] = await Promise.all([
+      getTimeBuckets({
+        ...authManager.params,
+        ...this.#options,
+      }),
+      albumQueryOptions
+        ? getTimeBuckets({
+            ...authManager.params,
+            ...albumQueryOptions,
+          })
+        : Promise.resolve([]),
+    ]);
+    const mergedTimebuckets =
+      albumTimebuckets.length > 0 ? mergeTimeBuckets(timebuckets, albumTimebuckets, this.#options.order) : timebuckets;
 
-    this.months = timebuckets.map((timeBucket) => {
+    this.months = mergedTimebuckets.map((timeBucket) => {
       const date = new SvelteDate(timeBucket.timeBucket);
       return new TimelineMonth(
         this,
@@ -455,7 +477,7 @@ export class TimelineManager extends VirtualScrollManager {
 
     const response = isAssetResponseDto(asset)
       ? asset
-      : await queryClient.query(getAssetInfoQuery({ ...authManager.params, id })).catch(() => null);
+      : await getAssetInfo({ ...authManager.params, id }).catch(() => null);
     if (!response) {
       return;
     }
