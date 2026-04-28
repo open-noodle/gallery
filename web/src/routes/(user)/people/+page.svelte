@@ -1,32 +1,41 @@
 <script lang="ts">
-  import { scrollMemory } from '#lib/actions/scroll-memory.svelte.ts';
+  import { goto } from '$app/navigation';
+  import { page } from '$app/state';
+  import { scrollMemory } from '#lib/actions/scroll-memory.ts';
+  import ActionMenuItem from '#lib/components/ActionMenuItem.svelte';
+  import PeopleManagementGrid from '#lib/components/people/people-management-grid.svelte';
+  import type { ManagedPerson } from '#lib/components/people/people-types.ts';
+  import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
+  import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
+  import SearchPeople from '#lib/components/faces-page/PeopleSearch.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
+  import OnEvents from '#lib/components/OnEvents.svelte';
   import { QueryParameter, SessionStorageKey } from '#lib/constants.ts';
-  import SearchBar from '#lib/elements/SearchBar.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import PeopleFilterModal from '#lib/modals/PeopleFilterModal.svelte';
   import PersonMergeSuggestionModal from '#lib/modals/PersonMergeSuggestionModal.svelte';
-  import { createInfiniteQuery, createQuery, executeMutation, queryClient } from '#lib/queries/client.ts';
-  import { getClusterGroupUsersQuery } from '#lib/queries/cluster-group.query.ts';
-  import { getAllPeoplePagesQuery, updatePersonMutation } from '#lib/queries/person.query.ts';
-  import { searchPersonQuery } from '#lib/queries/search.query.ts';
   import { Route } from '#lib/route.ts';
-  import { getPeopleUserActions } from '#lib/services/person-user.service.ts';
+  import { getPersonActions } from '#lib/services/person.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { Draft } from '#lib/utils/draft.svelte.ts';
-  import { handleError } from '#lib/utils/handle-error.ts';
-  import { withUpdateStrategy } from '#lib/utils/person.ts';
+  import { websocketEvents } from '#lib/stores/websocket.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
-  import { type PersonResponseDto } from '@immich/sdk';
-  import { ActionButton, Button, Icon, IconButton, modalManager, shortcut } from '@immich/ui';
-  import { mdiAccountOff, mdiEyeOutline, mdiTune } from '@mdi/js';
-  import { type MutationMeta } from '@tanstack/svelte-query';
+  import { getPeopleThumbnailUrl, handlePromiseError } from '#lib/utils.ts';
+  import { handleError } from '#lib/utils/handle-error.ts';
+  import { clearQueryParam } from '#lib/utils/navigation.ts';
+  import { getAllPeople, getPerson, searchPerson, updatePerson, type PersonResponseDto } from '@immich/sdk';
+  import { Button, Icon, modalManager, toastManager } from '@immich/ui';
+  import {
+    mdiAccountMultipleCheckOutline,
+    mdiAccountOff,
+    mdiDotsVertical,
+    mdiEyeOffOutline,
+    mdiEyeOutline,
+    mdiHeartMinusOutline,
+    mdiHeartOutline,
+  } from '@mdi/js';
+  import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
-  import { goto } from '$app/navigation';
-  import { page } from '$app/state';
   import type { PageData } from './$types';
-  import PeopleCard from './PeopleCard.svelte';
-  import PeopleInfiniteScroll from './PeopleInfiniteScroll.svelte';
 
   interface Props {
     data: PageData;
@@ -34,43 +43,103 @@
 
   let { data }: Props = $props();
 
-  const query = createInfiniteQuery(() => getAllPeoplePagesQuery({ withHidden: true, ...data.filter }));
-  const people = $derived(query.data?.pages.flatMap((page) => page.people) ?? []);
-  const firstPage = $derived(query.data?.pages[0]);
-
   let searchName = $state('');
+  let newName = $state('');
+  let currentPage = $state(1);
+  let nextPage = $state(data.people.hasNextPage ? 2 : null);
   let personMerge1 = $state<PersonResponseDto>();
   let personMerge2 = $state<PersonResponseDto>();
   let potentialMergePeople: PersonResponseDto[] = $state([]);
   let editingPerson: PersonResponseDto | null = $state(null);
-  const newName = new Draft(() => people.find(({ id }) => id === editingPerson?.id)?.name ?? '');
-  let innerHeight = $state(0);
+  let searchedPeopleLocal: PersonResponseDto[] = $state([]);
+  let searchPeopleElement = $state<ReturnType<typeof SearchPeople>>();
 
-  const clusterGroupUsersQuery = createQuery(() => getClusterGroupUsersQuery(authManager.user.clusterGroupId));
-  const clusterGroupUsers = $derived(
-    (clusterGroupUsersQuery.data ?? []).filter(({ id }) => id !== authManager.user.id),
-  );
+  let clusterGroupUsers: UserResponseDto[] = $state([]);
 
-  const loadInitialScroll = async () => {
-    const savedPageCount = Number(sessionStorage.getItem(SessionStorageKey.INFINITE_SCROLL_PAGE));
-    sessionStorage.removeItem(SessionStorageKey.INFINITE_SCROLL_PAGE);
+  onMount(async () => {
+    try {
+      const users = await getClusterGroupUsers({ id: authManager.user.clusterGroupId });
+      clusterGroupUsers = users.filter(({ id }) => id !== authManager.user.id);
+    } catch (error) {
+      handleError(error, $t('errors.something_went_wrong'));
+    }
+  });
 
-    let { data, hasNextPage } = query;
-    while (hasNextPage && (data?.pages.length ?? 0) < savedPageCount) {
-      ({ data, hasNextPage } = await query.fetchNextPage());
+  onMount(() => {
+    const getSearchedPeople = page.url.searchParams.get(QueryParameter.SEARCHED_PEOPLE);
+    if (getSearchedPeople) {
+      searchName = getSearchedPeople;
+      if (searchPeopleElement) {
+        handlePromiseError(searchPeopleElement.searchPeople(true, searchName));
+      }
+    }
+
+    return websocketEvents.on('on_person_thumbnail', (personId: string) => {
+      for (const person of people) {
+        if (person.id === personId) {
+          person.updatedAt = new Date().toISOString();
+        }
+      }
+    });
+  });
+
+  const loadInitialScroll = () =>
+    new Promise<void>((resolve) => {
+      // Load up to previously loaded page when returning.
+      let newNextPage = sessionStorage.getItem(SessionStorageKey.INFINITE_SCROLL_PAGE);
+      if (newNextPage && nextPage) {
+        let startingPage = nextPage,
+          pagesToLoad = Number.parseInt(newNextPage) - nextPage;
+
+        if (pagesToLoad) {
+          handlePromiseError(
+            Promise.all(
+              Array.from({ length: pagesToLoad }, (_, i) => {
+                return getAllPeople({ withHidden: true, page: startingPage + i, ...data.filter });
+              }),
+            ).then((pages) => {
+              for (const page of pages) {
+                people = people.concat(page.people);
+              }
+              currentPage = startingPage + pagesToLoad - 1;
+              nextPage = pages.at(-1)?.hasNextPage ? startingPage + pagesToLoad : null;
+              resolve(); // wait until extra pages are loaded
+            }),
+          );
+        } else {
+          resolve();
+        }
+        sessionStorage.removeItem(SessionStorageKey.INFINITE_SCROLL_PAGE);
+      }
+    });
+
+  const loadNextPage = async () => {
+    if (!nextPage) {
+      return;
+    }
+
+    try {
+      const { people: newPeople, hasNextPage } = await getAllPeople({
+        withHidden: true,
+        page: nextPage,
+        ...data.filter,
+      });
+      people = people.concat(newPeople);
+      if (nextPage !== null) {
+        currentPage = nextPage;
+      }
+      nextPage = hasNextPage ? nextPage + 1 : null;
+    } catch (error) {
+      handleError(error, $t('errors.failed_to_load_people'));
     }
   };
 
-  const handleSearchByName = async () => {
+  const handleSearch = async () => {
     const url = new URL(page.url.href);
     const getSearchedPeople = url.searchParams.get(QueryParameter.SEARCHED_PEOPLE);
     if (getSearchedPeople !== searchName) {
-      if (searchName) {
-        url.searchParams.set(QueryParameter.SEARCHED_PEOPLE, searchName);
-      } else {
-        url.searchParams.delete(QueryParameter.SEARCHED_PEOPLE);
-      }
-      await goto(url, { reset: false, replace: true, refreshAll: true });
+      url.searchParams.set(QueryParameter.SEARCHED_PEOPLE, searchName);
+      await goto(url, { reset: false });
     }
   };
 
@@ -86,13 +155,65 @@
     });
 
     if (!response) {
-      await updateName(personMerge1.id, newName.value);
+      await updateName(personMerge1.id, newName);
       return;
     }
 
-    const [, personToBeMergedInto] = response;
-    if (personToBeMergedInto.name !== newName.value && editingPerson.id === personToBeMergedInto.id) {
-      await updateName(personToBeMergedInto.id, newName.value, { success: { toast: 'change_name_successfully' } });
+    const [personToMerge, personToBeMergedInto] = response;
+
+    const mergedPerson = await getPerson({ id: personToBeMergedInto.id });
+
+    people = people.filter((person: PersonResponseDto) => person.id !== personToMerge.id);
+    people = people.map((person: PersonResponseDto) => (person.id === personToBeMergedInto.id ? mergedPerson : person));
+
+    if (personToBeMergedInto.name !== newName && editingPerson.id === personToBeMergedInto.id) {
+      /*
+       *
+       * If the user merges one of the suggested people into the person he's editing, it's merging the suggested person AND renames
+       * the person he's editing
+       *
+       */
+      await handleUpdatePersonName({ id: personToBeMergedInto.id, name: newName }, { notify: true });
+    }
+  };
+
+  const handleHidePerson = async (detail: PersonResponseDto) => {
+    try {
+      const updatedPerson = await updatePerson({
+        id: detail.id,
+        personUpdateDto: { isHidden: true },
+      });
+
+      people = people.map((person: PersonResponseDto) => {
+        if (person.id === updatedPerson.id) {
+          return updatedPerson;
+        }
+        return person;
+      });
+
+      toastManager.primary($t('changed_visibility_successfully'));
+    } catch (error) {
+      handleError(error, $t('errors.unable_to_hide_person'));
+    }
+  };
+
+  const handleToggleFavorite = async (detail: PersonResponseDto) => {
+    try {
+      const updatedPerson = await updatePerson({
+        id: detail.id,
+        personUpdateDto: { isFavorite: !detail.isFavorite },
+      });
+
+      people = people.map((person: PersonResponseDto) => {
+        if (person.id === updatedPerson.id) {
+          return updatedPerson;
+        }
+        return person;
+      });
+
+      toastManager.primary(updatedPerson.isFavorite ? $t('added_to_favorites') : $t('removed_from_favorites'));
+    } catch (error) {
+      handleError(error, $t('errors.unable_to_add_remove_favorites', { values: { favorite: detail.isFavorite } }));
     }
   };
 
@@ -123,29 +244,46 @@
     }
 
     await goto(url, { reset: false });
+    currentPage = 1;
+    nextPage = data.people.hasNextPage ? 2 : null;
   };
 
-  const { ManageAccess } = $derived(
-    getPeopleUserActions($t, clusterGroupUsers, query.hasNextPage ? undefined : people),
-  );
+  const onResetSearchBar = async () => {
+    await clearQueryParam(QueryParameter.SEARCHED_PEOPLE, page.url);
+  };
+
+  let people = $derived(data.people.people);
+  const { ManageAccess } = $derived(getPeopleUserActions($t, clusterGroupUsers, nextPage ? undefined : people));
 
   // hidden people are only shown when explicitly filtering for them
   let visiblePeople = $derived(data.filter.isHidden ? people : people.filter((people) => !people.isHidden));
-  let countVisiblePeople = $derived((firstPage?.total ?? 0) - (data.filter.isHidden ? 0 : (firstPage?.hidden ?? 0)));
+  let countVisiblePeople = $derived(
+    searchName ? searchedPeopleLocal.length : data.people.total - (data.filter.isHidden ? 0 : data.people.hidden),
+  );
+  let showPeople = $derived(searchName ? searchedPeopleLocal : visiblePeople);
 
-  const onNameChangeInputFocus = (person: PersonResponseDto) => {
-    editingPerson = person;
-    newName.reset();
-  };
+  const toManagedPerson = (person: PersonResponseDto): ManagedPerson => ({
+    id: person.id,
+    displayName: person.name,
+    canonicalName: person.name,
+    thumbnailUrl: getPeopleThumbnailUrl(person),
+    href: Route.viewPerson(person, { previousRoute: Route.people() }),
+    isHidden: person.isHidden,
+    isFavorite: person.isFavorite,
+    type: person.type,
+    species: person.species,
+  });
 
   const onNameChangeSubmit = async (name: string, targetPerson: PersonResponseDto) => {
+    editingPerson = targetPerson;
+    newName = name;
     try {
       if (name === targetPerson.name) {
         return;
       }
 
       if (name === '') {
-        await updateName(targetPerson.id, null);
+        await updateName(targetPerson.id, '');
         return;
       }
 
@@ -171,65 +309,81 @@
     }
   };
 
-  const onNameChangeInputUpdate = (event: Event) => {
-    if (event.target) {
-      newName.value = (event.target as HTMLInputElement).value;
-    }
-  };
-
-  const updateName = async (id: string, name: string | null, meta?: MutationMeta) => {
-    await executeMutation(() => updatePersonMutation(meta), [{ id, personUpdateDto: withUpdateStrategy({ name }) }], {
-      onSuccess: () => newName.reset(),
+  const updateName = async (id: string, name: string) => {
+    const updatedPerson = await updatePerson({
+      id,
+      personUpdateDto: { name },
     });
+
+    people = people.map((person: PersonResponseDto) => (person.id === id ? updatedPerson : person));
+    newName = '';
   };
 
   const findPeopleWithSimilarName = async (name: string, personId: string) => {
-    const searchResult = await queryClient.query(searchPersonQuery({ name, withHidden: true }));
+    const searchResult = await searchPerson({ name, withHidden: true });
     const normalizedName = normalizeSearchString(name);
     return searchResult.find(
       (person) => normalizeSearchString(person.name) === normalizedName && person.id !== personId && person.name,
     );
   };
+
+  const onPersonUpdate = (response: PersonResponseDto) => {
+    people = people.map((person: PersonResponseDto) => {
+      if (person.id === response.id) {
+        return response;
+      }
+      return person;
+    });
+  };
 </script>
 
-<svelte:window bind:innerHeight />
+<OnEvents {onPersonUpdate} />
 
 <UserPageLayout
   title={$t('people')}
   description={countVisiblePeople === 0 && !searchName ? undefined : `(${countVisiblePeople.toLocaleString($locale)})`}
-  {@attach scrollMemory({
-    routeStartsWith: Route.people(),
-    beforeSave: () => {
-      sessionStorage.setItem(SessionStorageKey.INFINITE_SCROLL_PAGE, String(query.data?.pages.length ?? 1));
-    },
-    beforeClear: () => {
-      sessionStorage.removeItem(SessionStorageKey.INFINITE_SCROLL_PAGE);
-    },
-    beforeScroll: loadInitialScroll,
-  })}
+  use={[
+    [
+      scrollMemory,
+      {
+        routeStartsWith: Route.people(),
+        beforeSave: () => {
+          if (currentPage) {
+            sessionStorage.setItem(SessionStorageKey.INFINITE_SCROLL_PAGE, currentPage.toString());
+          }
+        },
+        beforeClear: () => {
+          sessionStorage.removeItem(SessionStorageKey.INFINITE_SCROLL_PAGE);
+        },
+        beforeLoad: loadInitialScroll,
+      },
+    ],
+  ]}
 >
   {#snippet buttons()}
     <div class="flex items-center justify-center gap-2">
-      <div class="hidden sm:block">
-        <div class="h-10 w-40 lg:w-80">
-          <SearchBar
-            bind:name={searchName}
-            placeholder={$t('search_people')}
-            onSearch={() => handleSearchByName()}
-            showLoadingSpinner={false}
-            onReset={() => handleSearchByName()}
-          />
+      {#if people.length > 0}
+        <div class="hidden sm:block">
+          <div class="h-10 w-40 lg:w-80">
+            <SearchPeople
+              bind:this={searchPeopleElement}
+              type="searchBar"
+              placeholder={$t('search_people')}
+              onReset={onResetSearchBar}
+              onSearch={handleSearch}
+              bind:searchName
+              bind:searchedPeopleLocal
+            />
+          </div>
         </div>
-      </div>
-      <Button
-        leadingIcon={mdiEyeOutline}
-        onclick={() => goto('/people/manage')}
-        size="small"
-        variant="ghost"
-        color="secondary"
-      >
-        {$t('show_and_hide_people')}
-      </Button>
+        <Button
+          leadingIcon={mdiEyeOutline}
+          onclick={() => goto('/people/manage')}
+          size="small"
+          variant="ghost"
+          color="secondary">{$t('show_and_hide_people')}</Button
+        >
+      {/if}
       <ActionButton action={ManageAccess} />
       <IconButton
         shape="round"
@@ -243,31 +397,40 @@
     </div>
   {/snippet}
 
-  {#if countVisiblePeople > 0}
-    <PeopleInfiniteScroll
-      people={visiblePeople}
-      hasNextPage={query.hasNextPage && !searchName}
-      loadNextPage={() => query.fetchNextPage()}
+  {#if countVisiblePeople > 0 && (!searchName || searchedPeopleLocal.length > 0)}
+    <PeopleManagementGrid
+      people={showPeople}
+      {toManagedPerson}
+      hasNextPage={!!nextPage && !searchName}
+      {loadNextPage}
+      canEditNames
+      onNameSubmit={onNameChangeSubmit}
     >
-      {#snippet children({ person })}
-        <div
-          class="rounded-xl border-2 border-transparent p-2 transition-all hover:border-immich-primary/50 hover:bg-gray-200 hover:shadow-sm hover:dark:border-immich-dark-primary/25 dark:hover:bg-immich-dark-primary/20"
+      {#snippet actions(person)}
+        {const Actions = $derived(getPersonActions($t, person))}
+        <ButtonContextMenu
+          buttonClass="icon-white-drop-shadow"
+          color="secondary"
+          size="medium"
+          variant="filled"
+          icon={mdiDotsVertical}
+          title={$t('show_person_options')}
         >
-          <PeopleCard {person} onMergePeople={() => handleMergePeople(person)} />
-
-          <input
-            type="text"
-            class="mt-2 w-full rounded-2xl border-gray-100 bg-white py-2 text-center text-sm text-primary placeholder-gray-400 dark:border-gray-900 dark:bg-immich-dark-gray"
-            value={person.id === editingPerson?.id ? newName.value : person.name}
-            placeholder={$t('add_a_name')}
-            {@attach shortcut({ shortcut: { key: 'Enter' }, onShortcut: (e) => e.currentTarget.blur() })}
-            onfocusin={() => onNameChangeInputFocus(person)}
-            onfocusout={() => onNameChangeSubmit(newName.value, person)}
-            oninput={(event) => onNameChangeInputUpdate(event)}
+          <MenuOption onClick={() => handleHidePerson(person)} icon={mdiEyeOffOutline} text={$t('hide_person')} />
+          <ActionMenuItem action={Actions.SetDateOfBirth} />
+          <MenuOption
+            onClick={() => handleMergePeople(person)}
+            icon={mdiAccountMultipleCheckOutline}
+            text={$t('merge_people')}
           />
-        </div>
+          <MenuOption
+            onClick={() => handleToggleFavorite(person)}
+            icon={person.isFavorite ? mdiHeartMinusOutline : mdiHeartOutline}
+            text={person.isFavorite ? $t('unfavorite') : $t('to_favorite')}
+          />
+        </ButtonContextMenu>
       {/snippet}
-    </PeopleInfiniteScroll>
+    </PeopleManagementGrid>
   {:else}
     <div class="flex min-h-[calc(66vh-11rem)] w-full place-content-center items-center dark:text-white">
       <div class="flex flex-col content-center items-center text-center">
