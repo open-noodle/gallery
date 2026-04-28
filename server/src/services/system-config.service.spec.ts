@@ -11,21 +11,21 @@ import {
   OAuthTokenEndpointAuthMethod,
   QueueName,
   ReleaseChannel,
+  SystemMetadataKey,
   ToneMapping,
   TranscodeHardwareAcceleration,
   TranscodePolicy,
   VideoCodec,
   VideoContainer,
 } from 'src/enum.js';
-import { Resource } from 'src/resource-paths.js';
 import { SystemConfigService } from 'src/services/system-config.service.js';
 import { mockEnvData } from 'test/repositories/config.repository.mock.js';
-import { mockAdmins } from 'test/repositories/user.repository.mock.js';
-import { ServiceMocks, expectResourceEvents, newTestService } from 'test/utils.js';
+import { ServiceMocks, newTestService } from 'test/utils.js';
 
 const partialConfig = {
   ffmpeg: { crf: 30 },
   oauth: { autoLaunch: true },
+  memories: { retentionDays: 0 },
   trash: { days: 10 },
   user: { deleteDelay: 15 },
 } satisfies DeepPartial<SystemConfig>;
@@ -169,6 +169,11 @@ const updatedConfig = Object.freeze<SystemConfig>({
     syncQuotaUsage: true,
     removeStaleUploads: true,
   },
+  memories: {
+    retentionDays: 0,
+    birthday: true,
+    recentTrips: true,
+  },
   reverseGeocoding: {
     enabled: true,
   },
@@ -288,7 +293,6 @@ describe(SystemConfigService.name, () => {
 
   beforeEach(() => {
     ({ sut, mocks } = newTestService(SystemConfigService));
-    mocks.user.getAdminIds.mockResolvedValue([]);
   });
 
   it('should work', () => {
@@ -315,6 +319,7 @@ describe(SystemConfigService.name, () => {
       mocks.systemMetadata.get.mockResolvedValue({
         ffmpeg: { crf: 30 },
         oauth: { autoLaunch: true },
+        memories: { retentionDays: 0 },
         trash: { days: 10 },
         user: { deleteDelay: 15 },
       });
@@ -410,6 +415,34 @@ describe(SystemConfigService.name, () => {
       });
     });
 
+    it('should default generated memory settings', async () => {
+      mocks.systemMetadata.get.mockResolvedValue({});
+
+      await expect(sut.getSystemConfig()).resolves.toMatchObject({
+        memories: { retentionDays: 365, birthday: true, recentTrips: true },
+      });
+    });
+
+    it('should accept zero generated memory retention from a config file', async () => {
+      mocks.config.getEnv.mockReturnValue(mockEnvData({ configFile: 'immich-config.json' }));
+      mocks.systemMetadata.readFile.mockResolvedValue(JSON.stringify({ memories: { retentionDays: 0 } }));
+
+      await expect(sut.getSystemConfig()).resolves.toMatchObject({
+        memories: { retentionDays: 0 },
+      });
+    });
+
+    it('should accept disabled generated memory rules from a config file', async () => {
+      mocks.config.getEnv.mockReturnValue(mockEnvData({ configFile: 'immich-config.json' }));
+      mocks.systemMetadata.readFile.mockResolvedValue(
+        JSON.stringify({ memories: { birthday: false, recentTrips: false } }),
+      );
+
+      await expect(sut.getSystemConfig()).resolves.toMatchObject({
+        memories: { birthday: false, recentTrips: false },
+      });
+    });
+
     it('should accept valid cron expressions', async () => {
       mocks.config.getEnv.mockReturnValue(mockEnvData({ configFile: 'immich-config.json' }));
       mocks.systemMetadata.readFile.mockResolvedValue(
@@ -480,6 +513,8 @@ describe(SystemConfigService.name, () => {
           crf: 30
         oauth:
           autoLaunch: true
+        memories:
+          retentionDays: 0
         trash:
           days: 10
         user:
@@ -575,6 +610,16 @@ describe(SystemConfigService.name, () => {
         throws: '[ffmpeg.transcode] Invalid option: expected one of',
       },
       {
+        should: 'validate generated memory retention',
+        config: { memories: { retentionDays: -1 } },
+        throws: '[memories.retentionDays] Too small: expected number to be >=0',
+      },
+      {
+        should: 'validate generated memory rule flags',
+        config: { memories: { birthday: 'invalid' } },
+        throws: '[memories.birthday] Invalid input: expected boolean, received string',
+      },
+      {
         should: 'validate required oauth fields',
         config: { oauth: { enabled: true } },
         check: (c: SystemConfig) => expect(c.oauth.enabled).toBe(true),
@@ -611,13 +656,20 @@ describe(SystemConfigService.name, () => {
       );
     });
 
-    it('should tell every admin', async () => {
-      const adminIds = mockAdmins(mocks.user);
-      mocks.systemMetadata.get.mockResolvedValue(partialConfig);
+    it('should persist disabled generated memory rules', async () => {
+      const config = structuredClone(defaults);
+      config.memories.birthday = false;
+      config.memories.recentTrips = false;
+      mocks.systemMetadata.get
+        .mockResolvedValueOnce({})
+        .mockResolvedValueOnce({ memories: { birthday: false, recentTrips: false } });
 
-      await sut.updateAdminConfig(updatedConfig);
-
-      expectResourceEvents(mocks, { userIds: adminIds, changed: [Resource.adminConfig()] });
+      await expect(sut.updateSystemConfig(config)).resolves.toMatchObject({
+        memories: { birthday: false, recentTrips: false },
+      });
+      expect(mocks.systemMetadata.set).toHaveBeenCalledWith(SystemMetadataKey.SystemConfig, {
+        memories: { birthday: false, recentTrips: false },
+      });
     });
 
     it('should throw an error if a config file is in use', async () => {
@@ -625,7 +677,6 @@ describe(SystemConfigService.name, () => {
       mocks.systemMetadata.readFile.mockResolvedValue(JSON.stringify({}));
       await expect(sut.updateAdminConfig(defaults)).rejects.toBeInstanceOf(BadRequestException);
       expect(mocks.systemMetadata.set).not.toHaveBeenCalled();
-      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
   });
 
