@@ -6,8 +6,12 @@ select
 from
   "memory"
 where
-  "deletedAt" is null
-  and "ownerId" = $1
+  (
+    "showAt" is null
+    or "showAt" <= $1
+  )
+  and "deletedAt" is null
+  and "ownerId" = $2
 
 -- MemoryRepository.statistics (date filter)
 select
@@ -44,14 +48,14 @@ select
           and "asset"."deletedAt" is null
           and not exists (
             select
-              1 as "one"
+              $1 as "one"
             from
               "asset_face"
               inner join "person" on "person"."personGroupId" = "asset_face"."personGroupId"
               and "person"."ownerId" = "asset"."ownerId"
             where
               "asset_face"."assetId" = "asset"."id"
-              and "person"."isHidden" = $1
+              and "person"."isHidden" = $2
           )
         order by
           "asset"."localDateTime" asc
@@ -61,8 +65,12 @@ select
 from
   "memory"
 where
-  "deletedAt" is null
-  and "ownerId" = $2
+  (
+    "showAt" is null
+    or "showAt" <= $3
+  )
+  and "deletedAt" is null
+  and "ownerId" = $4
 order by
   "showAt" desc nulls last,
   "memoryAt" desc
@@ -85,14 +93,14 @@ select
           and "asset"."deletedAt" is null
           and not exists (
             select
-              1 as "one"
+              $1 as "one"
             from
               "asset_face"
               inner join "person" on "person"."personGroupId" = "asset_face"."personGroupId"
               and "person"."ownerId" = "asset"."ownerId"
             where
               "asset_face"."assetId" = "asset"."id"
-              and "person"."isHidden" = $1
+              and "person"."isHidden" = $2
           )
         order by
           "asset"."localDateTime" asc
@@ -104,14 +112,14 @@ from
 where
   (
     "showAt" is null
-    or "showAt" <= $2
+    or "showAt" <= $3
   )
   and (
     "hideAt" is null
-    or "hideAt" >= $3
+    or "hideAt" >= $4
   )
   and "deletedAt" is null
-  and "ownerId" = $4
+  and "ownerId" = $5
 order by
   "showAt" desc nulls last,
   "memoryAt" desc
@@ -134,14 +142,14 @@ select
           and "asset"."deletedAt" is null
           and not exists (
             select
-              1 as "one"
+              $1 as "one"
             from
               "asset_face"
               inner join "person" on "person"."personGroupId" = "asset_face"."personGroupId"
               and "person"."ownerId" = "asset"."ownerId"
             where
               "asset_face"."assetId" = "asset"."id"
-              and "person"."isHidden" = $1
+              and "person"."isHidden" = $2
           )
         order by
           "asset"."fileCreatedAt" asc
@@ -151,9 +159,9 @@ select
 from
   "memory"
 where
-  "showAt" > $2
+  "showAt" > $3
   and "deletedAt" is null
-  and "ownerId" = $3
+  and "ownerId" = $4
 order by
   "showAt" desc nulls last,
   "memoryAt" desc
@@ -176,14 +184,14 @@ select
           and "asset"."deletedAt" is null
           and not exists (
             select
-              1 as "one"
+              $1 as "one"
             from
               "asset_face"
               inner join "person" on "person"."personGroupId" = "asset_face"."personGroupId"
               and "person"."ownerId" = "asset"."ownerId"
             where
               "asset_face"."assetId" = "asset"."id"
-              and "person"."isHidden" = $1
+              and "person"."isHidden" = $2
           )
         order by
           "asset"."fileCreatedAt" asc
@@ -195,10 +203,10 @@ from
 where
   (
     "showAt" is null
-    or "showAt" <= $2
+    or "showAt" <= $3
   )
   and "deletedAt" is null
-  and "ownerId" = $3
+  and "ownerId" = $4
 order by
   "showAt" desc nulls last,
   "memoryAt" desc
