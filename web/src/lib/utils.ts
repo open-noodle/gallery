@@ -131,7 +131,13 @@ export const createUrl = (path: string, parameters?: Record<string, unknown>) =>
   return getBaseUrl() + url.pathname + url.search + url.hash;
 };
 
-type AssetUrlOptions = { id: string; cacheKey?: string | null; edited?: boolean; size?: AssetMediaSize | 'original' };
+type AssetUrlOptions = {
+  id: string;
+  cacheKey?: string | null;
+  edited?: boolean;
+  size?: AssetMediaSize;
+  download?: boolean;
+};
 
 export const getAssetUrl = ({
   asset,
@@ -168,16 +174,24 @@ const forceUseOriginal = (asset: AssetResponseDto) => {
 
 const targetImageSize = (asset: AssetResponseDto, forceOriginal: boolean) => {
   if (forceOriginal || get(alwaysLoadOriginalFile) || forceUseOriginal(asset)) {
-    return asset.type === AssetTypeEnum.Video || isWebCompatibleImage(asset) ? 'original' : AssetMediaSize.Fullsize;
+    return asset.type === AssetTypeEnum.Video || isWebCompatibleImage(asset)
+      ? AssetMediaSize.Original
+      : AssetMediaSize.Fullsize;
   }
   return AssetMediaSize.Preview;
 };
 
 export const getAssetMediaUrl = (options: AssetUrlOptions) => {
-  const { id, size, cacheKey: c, edited = true } = options;
-  const isOriginal = size === 'original';
+  const { id, size, cacheKey: c, edited = true, download } = options;
+  const isOriginal = size === AssetMediaSize.Original;
   const path = isOriginal ? getAssetOriginalPath(id) : getAssetThumbnailPath(id);
-  return createUrl(path, { ...authManager.params, size: isOriginal ? undefined : size, c, edited });
+  return createUrl(path, {
+    ...authManager.params,
+    size: isOriginal ? undefined : size,
+    c,
+    edited,
+    download: isOriginal ? download : undefined,
+  });
 };
 
 export const getAssetPlaybackUrl = (options: AssetUrlOptions) => {
