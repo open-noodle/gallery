@@ -1,5 +1,5 @@
-import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import { Selectable } from 'kysely';
+import { createZodDto } from 'nestjs-zod';
 import z from 'zod';
 import { AssetFace, Person, PersonUser, User } from 'src/database.js';
 import { HistoryBuilder } from 'src/decorators.js';
@@ -12,14 +12,11 @@ import type { ImageDimensions, MaybeDehydrated } from 'src/types.js';
 import { asDateString, asDateTimeString } from 'src/utils/date.js';
 import { hasSomeDefined } from 'src/utils/misc.js';
 import { transformFaceBoundingBox } from 'src/utils/transform.js';
-import { hexColor, nullAsEmptyString, stringToBool, uniqueIds } from 'src/validation.js';
+import { hexColor, stringToBool, uniqueIds } from 'src/validation.js';
 
 const PersonCreateSchema = z
   .object({
-    name: nullAsEmptyString
-      .optional()
-      .describe('Person name')
-      .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
+    name: z.string().optional().describe('Person name'),
     birthDate: z.iso
       .date()
       .nullable()
@@ -54,54 +51,75 @@ const PeopleUpdateSchema = z
   })
   .meta({ id: 'PeopleUpdateDto' });
 
-export enum PersonUserRole {
-  Read = 'read',
-  Write = 'write',
-  Admin = 'admin',
-}
-
-const PersonUserRoleSchema = z
-  .enum(PersonUserRole)
-  .describe('Levels of access for managing people resources on behalf of another user.')
-  .meta({ id: 'PersonUserRole' });
-
-export enum PeopleUsersUpsertType {
-  Everyone = 'everyone',
-}
-
-const PeopleUsersUpsertTypeSchema = z
-  .enum(PeopleUsersUpsertType)
-  .describe('Which people to update when personIds is omitted')
-  .meta({ id: 'PeopleUsersUpsertType' });
-
-const PersonOtherResponseSchema = z
+const MergePersonSchema = z
   .object({
-    sharedById: z.uuid(),
-    name: z.string().nullable().meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
-    birthDate: z.string().nullable(),
-    role: PersonUserRoleSchema,
+    ids: z.array(z.uuidv4()).describe('Person IDs to merge'),
   })
-  .meta({ id: 'PersonOtherResponseDto' });
+  .meta({ id: 'MergePersonDto' });
 
-const PeopleUserResponseSchema = UserResponseSchema.extend({
-  role: PersonUserRoleSchema.describe('Access role'),
-}).meta({ id: 'PeopleUserResponseDto' });
+const ScopedPersonProfileRefSchema = z
+  .object({
+    type: z.enum(['person', 'space-person']).describe('Scoped profile type'),
+    id: z.uuidv4().describe('Scoped profile ID'),
+    spaceId: z.uuidv4().optional().describe('Space ID for Space Person refs'),
+  })
+  .superRefine((value, ctx) => {
+    if (value.type === 'space-person' && !value.spaceId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['spaceId'],
+        message: 'spaceId is required for space-person refs',
+      });
+    }
+  })
+  .meta({ id: 'ScopedPersonProfileRefDto' });
+
+const MergeScopedPeopleSchema = z
+  .object({
+    target: ScopedPersonProfileRefSchema.describe('Target scoped profile'),
+    sources: z.array(ScopedPersonProfileRefSchema).min(1).describe('Source scoped profiles'),
+  })
+  .meta({ id: 'MergeScopedPeopleDto' });
+
+const DetachScopedPersonSchema = z
+  .object({
+    profile: ScopedPersonProfileRefSchema.describe('Scoped profile to detach'),
+  })
+  .meta({ id: 'DetachScopedPersonDto' });
+
+const PersonSearchSchema = z
+  .object({
+    withHidden: stringToBool.optional().describe('Include hidden people'),
+    withSharedSpaces: stringToBool
+      .optional()
+      .describe('Include identity-grouped people from timeline-enabled shared spaces'),
+    closestPersonId: z.uuidv4().optional().describe('Closest person ID for similarity search'),
+    closestAssetId: z.uuidv4().optional().describe('Closest asset ID for similarity search'),
+    page: z.coerce.number().int().min(1).default(1).describe('Page number for pagination'),
+    size: z.coerce.number().int().min(1).max(1000).default(500).describe('Number of items per page'),
+    sharedById: z.uuid().optional().describe('Only include people to which the user gave access'),
+    sharedWithId: z.uuid().optional().describe('Only include people to which the user was given access'),
+    isFavorite: stringToBool.optional().describe('Filter by favorite status'),
+    isHidden: stringToBool.optional().describe('Filter by hidden status'),
+    name: z.string().optional().describe('Filter by person name'),
+  })
+  .meta({ id: 'PersonSearchDto' });
+
+export const ScopedPrimaryProfileSchema = z
+  .object({
+    type: z.enum(['user-person', 'space-person']),
+    id: z.string(),
+    spaceId: z.string().optional(),
+  })
+  .meta({ id: 'ScopedPrimaryProfile' });
 
 export const PersonResponseSchema = z
   .object({
     id: z.uuidv4().describe('Person ID'),
-    name: z
-      .string()
-      .nullable()
-      .describe('Person name')
-      .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
+    name: z.string().describe('Person name'),
     // TODO: use `isoDateToDate` when using `ZodSerializerDto` on the controllers.
     birthDate: z.string().meta({ format: 'date' }).describe('Person date of birth').nullable(),
-    thumbnailPath: z
-      .string()
-      .nullable()
-      .describe('Thumbnail path')
-      .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
+    thumbnailPath: z.string().describe('Thumbnail path'),
     isHidden: z.boolean().describe('Is hidden'),
     // TODO: use `isoDatetimeToDate` when using `ZodSerializerDto` on the controllers.
     updatedAt: z
@@ -120,6 +138,9 @@ export const PersonResponseSchema = z
       .optional()
       .describe('Person color (hex)')
       .meta(new HistoryBuilder().added('v1.126.0').stable('v2').getExtensions()),
+    primaryProfile: ScopedPrimaryProfileSchema.optional().describe('Accessible profile used for navigation'),
+    filterId: z.string().optional().describe('Scoped identity filter token'),
+    numberOfAssets: z.number().int().min(0).optional().describe('Accessible asset count for this grouped person'),
     type: z.string().default('person').describe('Entity type (person or pet)'),
     species: z.string().nullable().optional().describe('Pet species (e.g. dog, cat)'),
     spacePersonId: z.string().optional().describe('Space person ID when viewed through a shared space'),
@@ -137,34 +158,16 @@ const PeopleDeleteSchema = BulkIdsSchema.extend({ userId: z.string().optional() 
 });
 
 export class PersonCreateDto extends createZodDto(PersonCreateSchema) {}
-
 export class PersonUpdateDto extends createZodDto(PersonUpdateSchema) {}
-
 export class PersonDeleteDto extends createZodDto(PersonDeleteSchema) {}
-
 export class PeopleDeleteDto extends createZodDto(PeopleDeleteSchema) {}
-
 export class PeopleUpdateDto extends createZodDto(PeopleUpdateSchema) {}
-
-export class MergePersonDto extends createZodDto({
-  ids: z.array(z.uuidv4()).describe('Person IDs to merge'),
-}) {}
-
-export class PersonSearchDto extends createZodDto({
-  withHidden: stringToBool.optional().describe('Include hidden people'),
-  closestPersonId: z.uuidv4().optional().describe('Closest person ID for similarity search'),
-  closestAssetId: z.uuidv4().optional().describe('Closest asset ID for similarity search'),
-  page: z.coerce.number().int().min(1).default(1).describe('Page number for pagination'),
-  size: z.coerce.number().int().min(1).max(1000).default(500).describe('Number of items per page'),
-  sharedById: z.uuid().optional().describe('Only include people to which the user gave access'),
-  sharedWithId: z.uuid().optional().describe('Only include people to which the user was given access'),
-  isFavorite: stringToBool.optional().describe('Filter by favorite status'),
-  isHidden: stringToBool.optional().describe('Filter by hidden status'),
-  name: z.string().optional().describe('Filter by person name'),
-}) {}
-
+export class MergePersonDto extends createZodDto(MergePersonSchema) {}
+export class ScopedPersonProfileRefDto extends createZodDto(ScopedPersonProfileRefSchema) {}
+export class MergeScopedPeopleDto extends createZodDto(MergeScopedPeopleSchema) {}
+export class DetachScopedPersonDto extends createZodDto(DetachScopedPersonSchema) {}
+export class PersonSearchDto extends createZodDto(PersonSearchSchema) {}
 export class PersonResponseDto extends createZodDto(PersonResponseSchema) {}
-
 export class PeopleUserResponseDto extends createZodDto(PeopleUserResponseSchema) {}
 
 const AssetFaceResponseSchema = z
@@ -182,6 +185,48 @@ const AssetFaceResponseSchema = z
   .describe('Asset face with person')
   .meta({ id: 'AssetFaceResponseDto' });
 
+const PersonFacePageQuerySchema = z
+  .object({
+    page: z.coerce.number().int().min(1).default(1).describe('Page number'),
+    size: z.coerce.number().int().min(1).max(100).default(50).describe('Number of faces per page'),
+  })
+  .meta({ id: 'PersonFacePageQueryDto' });
+
+const RepresentativeFaceUpdateSchema = z
+  .object({
+    assetFaceId: z.uuidv4().describe('Asset face ID used as the representative face'),
+  })
+  .meta({ id: 'RepresentativeFaceUpdateDto' });
+
+const PersonFaceResponseSchema = z
+  .object({
+    id: z.uuidv4().describe('Face ID'),
+    imageHeight: z.int().min(0).describe('Image height in pixels'),
+    imageWidth: z.int().min(0).describe('Image width in pixels'),
+    boundingBoxX1: z.int().describe('Bounding box X1 coordinate'),
+    boundingBoxX2: z.int().describe('Bounding box X2 coordinate'),
+    boundingBoxY1: z.int().describe('Bounding box Y1 coordinate'),
+    boundingBoxY2: z.int().describe('Bounding box Y2 coordinate'),
+    sourceType: SourceTypeSchema.optional(),
+    assetId: z.uuidv4().describe('Asset ID containing the face'),
+    isRepresentative: z.boolean().describe('Whether this face is the current representative face'),
+    fileCreatedAt: z.string().meta({ format: 'date-time' }).optional().describe('Asset creation date'),
+  })
+  .meta({ id: 'PersonFaceResponseDto' });
+
+const PersonFacePageResponseSchema = z
+  .object({
+    faces: z.array(PersonFaceResponseSchema),
+    hasNextPage: z.boolean(),
+  })
+  .meta({ id: 'PersonFacePageResponseDto' });
+
+export class PersonFacePageQueryDto extends createZodDto(PersonFacePageQuerySchema) {}
+export class RepresentativeFaceUpdateDto extends createZodDto(RepresentativeFaceUpdateSchema) {}
+export class PersonFaceResponseDto extends createZodDto(PersonFaceResponseSchema) {}
+export class PersonFacePageResponseDto extends createZodDto(PersonFacePageResponseSchema) {}
+
+
 export class AssetFaceResponseDto extends createZodDto(AssetFaceResponseSchema) {}
 
 const AssetFaceUpdateItemSchema = z
@@ -192,6 +237,18 @@ const AssetFaceUpdateItemSchema = z
   })
   .meta({ id: 'AssetFaceUpdateItem' });
 
+const AssetFaceUpdateSchema = z
+  .object({
+    data: z.array(AssetFaceUpdateItemSchema).describe('Face update items'),
+  })
+  .meta({ id: 'AssetFaceUpdateDto' });
+
+const FaceSchema = z
+  .object({
+    id: z.uuidv4().describe('Face ID'),
+  })
+  .meta({ id: 'FaceDto' });
+
 const AssetFaceCreateSchema = AssetFaceUpdateItemSchema.extend({
   imageWidth: z.int().describe('Image width in pixels'),
   imageHeight: z.int().describe('Image height in pixels'),
@@ -200,6 +257,18 @@ const AssetFaceCreateSchema = AssetFaceUpdateItemSchema.extend({
   width: z.int().describe('Face bounding box width'),
   height: z.int().describe('Face bounding box height'),
 }).meta({ id: 'AssetFaceCreateDto' });
+
+const AssetFaceDeleteSchema = z
+  .object({
+    force: z.boolean().describe('Force delete even if person has other faces'),
+  })
+  .meta({ id: 'AssetFaceDeleteDto' });
+
+const PersonStatisticsResponseSchema = z
+  .object({
+    assets: z.int().describe('Number of assets'),
+  })
+  .meta({ id: 'PersonStatisticsResponseDto' });
 
 const PersonUsersResponseSchema = z
   .array(
@@ -213,6 +282,16 @@ const PersonUsersResponseSchema = z
     }),
   )
   .meta({ id: 'PersonUsersResponseDto' });
+
+const PersonUsersSearchSchema = z
+  .object({
+    personId: z.uuid().optional().describe('Person ID'),
+    direction: SharingDirectionSchema.optional(),
+    sharedById: z.uuid().optional().describe('User ID of the user that gave access'),
+    sharedWithId: z.uuid().optional().describe('User ID of the user that was given access'),
+    role: PersonUserRoleSchema.optional().describe('Role of user'),
+  })
+  .meta({ id: 'PersonUsersSearchDto' });
 
 const PeopleUsersUpsertSchema = z
   .object({
@@ -237,36 +316,14 @@ const PersonUsersDeleteSchema = z
   )
   .meta({ id: 'PersonUsersDeleteDto' });
 
-export class AssetFaceUpdateDto extends createZodDto({
-  data: z.array(AssetFaceUpdateItemSchema).describe('Face update items'),
-}) {}
-
-export class FaceDto extends createZodDto({
-  id: z.uuidv4().describe('Face ID'),
-}) {}
-
+export class AssetFaceUpdateDto extends createZodDto(AssetFaceUpdateSchema) {}
+export class FaceDto extends createZodDto(FaceSchema) {}
 export class AssetFaceCreateDto extends createZodDto(AssetFaceCreateSchema) {}
-
-export class AssetFaceDeleteDto extends createZodDto({
-  force: z.boolean().describe('Force delete even if person has other faces'),
-}) {}
-
-export class PersonStatisticsResponseDto extends createZodDto({
-  assets: z.int().describe('Number of assets'),
-}) {}
-
+export class AssetFaceDeleteDto extends createZodDto(AssetFaceDeleteSchema) {}
+export class PersonStatisticsResponseDto extends createZodDto(PersonStatisticsResponseSchema) {}
 export class PersonUsersResponseDto extends createZodDto(PersonUsersResponseSchema) {}
-
-export class PersonUsersSearchDto extends createZodDto({
-  personId: z.uuid().optional().describe('Person ID'),
-  direction: SharingDirectionSchema.optional(),
-  sharedById: z.uuid().optional().describe('User ID of the user that gave access'),
-  sharedWithId: z.uuid().optional().describe('User ID of the user that was given access'),
-  role: PersonUserRoleSchema.optional().describe('Role of user'),
-}) {}
-
+export class PersonUsersSearchDto extends createZodDto(PersonUsersSearchSchema) {}
 export class PeopleUsersUpsertDto extends createZodDto(PeopleUsersUpsertSchema) {}
-
 export class PersonUsersDeleteDto extends createZodDto(PersonUsersDeleteSchema) {}
 
 const PeopleResponseSchema = z

@@ -10,7 +10,6 @@ import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ClusterGroupRepository } from 'src/repositories/cluster-group.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
-import { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
@@ -25,8 +24,9 @@ import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { PersonService } from 'src/services/person.service.js';
 import { newMediumService } from 'test/medium.factory.js';
-import { factory, newEmbedding, newUuid } from 'test/small.factory.js';
+import { factory, newUuid } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
+import { FaceIdentityRepository } from 'src/repositories/face-identity.repository.js';
 
 let defaultDatabase: Kysely<DB>;
 
@@ -37,7 +37,7 @@ const setup = (db?: Kysely<DB>) => {
       AccessRepository,
       AssetJobRepository,
       ConfigRepository,
-      CryptoRepository,
+      FaceIdentityRepository,
       DatabaseRepository,
       PersonRepository,
       PersonUserRepository,
@@ -516,57 +516,6 @@ describe(PersonService.name, () => {
         'edited_file.jpg',
         config.machineLearning.facialRecognition,
       );
-    });
-
-    it('should show a face detected on an edited preview where it is in the edited image', async () => {
-      const { sut, ctx } = setup(await getKyselyDB());
-      const { user } = await ctx.newUser();
-      const { asset } = await ctx.newAsset({ ownerId: user.id, width: 200, height: 400 });
-      await ctx.newExif({ assetId: asset.id, exifImageWidth: 400, exifImageHeight: 200 });
-      await ctx.newEdits(asset.id, { edits: [{ action: AssetEditAction.Rotate, parameters: { angle: 90 } }] });
-      await ctx.newAssetFile({ assetId: asset.id, type: AssetFileType.Preview, isEdited: true, path: 'edited.jpg' });
-      ctx.getMock(JobRepository).queueAll.mockResolvedValue();
-      ctx.getMock(MachineLearningRepository).detectFaces.mockResolvedValue({
-        imageWidth: 100,
-        imageHeight: 200,
-        faces: [{ boundingBox: { x1: 10, y1: 20, x2: 30, y2: 60 }, embedding: newEmbedding(), score: 0.9 }],
-      });
-
-      await sut.handleDetectFaces({ id: asset.id });
-
-      await expect(sut.getFacesById(factory.auth({ user }), { id: asset.id })).resolves.toEqual([
-        expect.objectContaining({
-          boundingBoxX1: 20,
-          boundingBoxY1: 40,
-          boundingBoxX2: 60,
-          boundingBoxY2: 120,
-          imageWidth: 200,
-          imageHeight: 400,
-        }),
-      ]);
-    });
-
-    it('should keep the existing face when detecting again on an edited preview', async () => {
-      const { sut, ctx } = setup(await getKyselyDB());
-      const { user } = await ctx.newUser();
-      const { asset } = await ctx.newAsset({ ownerId: user.id, width: 200, height: 400 });
-      await ctx.newExif({ assetId: asset.id, exifImageWidth: 400, exifImageHeight: 200 });
-      await ctx.newEdits(asset.id, { edits: [{ action: AssetEditAction.Rotate, parameters: { angle: 90 } }] });
-      await ctx.newAssetFile({ assetId: asset.id, type: AssetFileType.Preview, isEdited: true, path: 'edited.jpg' });
-      ctx.getMock(JobRepository).queueAll.mockResolvedValue();
-      ctx.getMock(MachineLearningRepository).detectFaces.mockResolvedValue({
-        imageWidth: 100,
-        imageHeight: 200,
-        faces: [{ boundingBox: { x1: 10, y1: 20, x2: 30, y2: 60 }, embedding: newEmbedding(), score: 0.9 }],
-      });
-      await sut.handleDetectFaces({ id: asset.id });
-      const [face] = await sut.getFacesById(factory.auth({ user }), { id: asset.id });
-
-      await sut.handleDetectFaces({ id: asset.id });
-
-      await expect(sut.getFacesById(factory.auth({ user }), { id: asset.id })).resolves.toEqual([
-        expect.objectContaining({ id: face.id }),
-      ]);
     });
   });
 

@@ -2,17 +2,14 @@
   import { initInput } from '#lib/actions/focus.ts';
   import { maximumLengthSearchPeople, timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
   import SearchBar from '#lib/elements/SearchBar.svelte';
-  import { queryClient } from '#lib/queries/client.ts';
-  import { QueryKeys } from '#lib/queries/query-keys.ts';
-  import { searchPersonQuery } from '#lib/queries/search.query.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { searchNameLocal } from '#lib/utils/person.ts';
-  import { type PersonResponseDto } from '@immich/sdk';
-  import { isCancelledError } from '@tanstack/svelte-query';
+  import { searchPerson, type PersonResponseDto } from '@immich/sdk';
   import { t } from 'svelte-i18n';
 
   let searchedPeople: PersonResponseDto[] = [];
   let searchWord: string;
+  let abortController: AbortController | null = null;
   let timeout: NodeJS.Timeout | null = null;
 
   const search = () => {
@@ -26,7 +23,10 @@
   };
 
   const cancelPreviousRequest = () => {
-    void queryClient.cancelQueries({ queryKey: QueryKeys.searchPerson() });
+    if (abortController) {
+      abortController.abort();
+      abortController = null;
+    }
     if (timeout) {
       clearTimeout(timeout);
       timeout = null;
@@ -41,19 +41,21 @@
     inputClass?: string;
     showLoadingSpinner?: boolean;
     placeholder?: string;
+    withSharedSpaces?: boolean;
     onReset?: () => void;
     onSearch?: () => void;
   }
 
   let {
     searchName = $bindable(),
-
+    // eslint-disable-next-line no-useless-assignment
     searchedPeopleLocal = $bindable(),
     type,
     numberPeopleToSearch = maximumLengthSearchPeople,
     inputClass = 'w-full gap-2',
     showLoadingSpinner = $bindable(false),
     placeholder = $t('name_or_nickname'),
+    withSharedSpaces = false,
     onReset = () => {},
     onSearch = () => {},
   }: Props = $props();
@@ -80,17 +82,21 @@
       return;
     }
     cancelPreviousRequest();
+    abortController = new AbortController();
     timeout = setTimeout(() => (showLoadingSpinner = true), timeBeforeShowLoadingSpinner);
     try {
-      searchedPeople = await queryClient.query(searchPersonQuery({ name: searchName }));
+      const data = await searchPerson(
+        { name: searchName, ...(withSharedSpaces ? { withSharedSpaces } : {}) },
+        { signal: abortController?.signal },
+      );
+      searchedPeople = data;
       searchWord = searchName;
     } catch (error) {
-      if (!isCancelledError(error)) {
-        handleError(error, $t('errors.cant_search_people'));
-      }
+      handleError(error, $t('errors.cant_search_people'));
     } finally {
       clearTimeout(timeout);
       timeout = null;
+      abortController = null;
       showLoadingSpinner = false;
       search();
     }
@@ -112,6 +118,6 @@
     {placeholder}
     bind:value={searchName}
     oninput={() => searchPeople(false)}
-    {@attach initInput}
+    use:initInput
   />
 {/if}
