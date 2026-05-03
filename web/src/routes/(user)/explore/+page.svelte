@@ -2,24 +2,21 @@
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import PersonIndicator from '#lib/components/faces-page/PersonIndicator.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
-  import MemoryCard from '#lib/components/memories/MemoryCard.svelte';
+  import OnEvents from '#lib/components/OnEvents.svelte';
   import EmptyPlaceholder from '#lib/components/shared-components/EmptyPlaceholder.svelte';
   import SingleGridRow from '#lib/components/shared-components/SingleGridRow.svelte';
-  import Portal from '#lib/elements/Portal.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
-  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
-  import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
-  import { getAllPeopleQuery } from '#lib/queries/person.query.ts';
-  import { getExploreDataQuery } from '#lib/queries/search.query.ts';
   import { Route } from '#lib/route.ts';
-  import { getAssetMediaUrl, getPeopleThumbnailUrl, memoryLaneTitle } from '#lib/utils.ts';
-  import { getAltText } from '#lib/utils/thumbnail-util.ts';
-  import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
-  import { AssetMediaSize } from '@immich/sdk';
+  import { createUrl, getAssetMediaUrl, getPeopleThumbnailUrl, memoryLaneTitle } from '#lib/utils.ts';
+  import { getAssetInfo, AssetMediaSize, type PersonResponseDto, type SearchExploreResponseDto } from '@immich/sdk';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import MemoryCard from '#lib/components/memories/MemoryCard.svelte';
   import { ImageCarousel } from '@immich/ui';
   import { t } from 'svelte-i18n';
   import type { PageData } from './$types';
+  import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
+  import { getAltText } from '#lib/utils/thumbnail-util.ts';
+  import Portal from '#lib/elements/Portal.svelte';
 
   interface Props {
     data: PageData;
@@ -27,22 +24,16 @@
 
   let { data }: Props = $props();
 
-  const queries = {
-    explore: createPreloadedQuery(getExploreDataQuery),
-    people: createPreloadedQuery(() => getAllPeopleQuery({ withHidden: false })),
-  };
-  const explore = $derived(queries.explore.data);
-
-  const getFieldItems = (field: string) => {
-    const targetField = explore.find((item) => item.fieldName === field);
+  const getFieldItems = (items: SearchExploreResponseDto[], field: string) => {
+    const targetField = items.find((item) => item.fieldName === field);
     return targetField?.items || [];
   };
 
-  let places = $derived(getFieldItems('exifInfo.city'));
+  let places = $derived(getFieldItems(data.explore, 'exifInfo.city'));
   let recents = $derived(
-    getFieldItems('createdAt').sort((a, b) => new Date(b.value).getTime() - new Date(a.value).getTime()),
+    getFieldItems(data.explore, 'createdAt').sort((a, b) => new Date(b.value).getTime() - new Date(a.value).getTime()),
   );
-  const people = $derived(queries.people.data.people);
+  let people = $state(data.people.people);
   let memories = $derived(
     data.memories.map((memory) => ({
       id: memory.id,
@@ -54,17 +45,41 @@
     })),
   );
 
-  const hasPeople = $derived(queries.people.data.total > 0);
+  let hasPeople = $derived(data.people.total > 0);
+
+  const onPersonThumbnailReady = ({ id }: { id: string }) => {
+    for (const person of people) {
+      if (person.id === id) {
+        person.updatedAt = new Date().toISOString();
+      }
+    }
+  };
 
   const onViewAsset = async (id: string) => {
-    const asset = await queryClient.query(getAssetInfoQuery({ ...authManager.params, id }));
+    const asset = await getAssetInfo({ ...authManager.params, id });
     assetViewerManager.setAsset(asset);
   };
 
   const assetCursor = $derived({
     current: assetViewerManager.asset!,
   });
+
+  const getPersonHref = (person: PersonResponseDto) =>
+    person.primaryProfile?.type === 'space-person' && person.primaryProfile.spaceId
+      ? Route.viewSpacePerson(person.primaryProfile.spaceId, person.primaryProfile.id, {
+          previousRoute: Route.explore(),
+        })
+      : Route.viewPerson({ ...person, id: person.primaryProfile?.id ?? person.id });
+
+  const getPersonThumbnail = (person: PersonResponseDto) =>
+    person.primaryProfile?.type === 'space-person' && person.primaryProfile.spaceId
+      ? createUrl(`/shared-spaces/${person.primaryProfile.spaceId}/people/${person.primaryProfile.id}/thumbnail`, {
+          updatedAt: person.updatedAt,
+        })
+      : getPeopleThumbnailUrl({ ...person, id: person.primaryProfile?.id ?? person.id });
 </script>
+
+<OnEvents {onPersonThumbnailReady} />
 
 <UserPageLayout title={data.meta.title}>
   {#if hasPeople}
@@ -74,20 +89,18 @@
         <a
           href={Route.people()}
           class="pe-4 text-sm font-medium hover:text-immich-primary dark:text-immich-dark-fg dark:hover:text-immich-dark-primary"
-          draggable="false"
+          draggable="false">{$t('view_all')}</a
         >
-          {$t('view_all')}
-        </a>
       </div>
       <SingleGridRow class="grid grid-flow-col grid-auto-fill-20 gap-x-4 md:grid-auto-fill-28">
         {#snippet children({ itemCount })}
           {#each people.slice(0, itemCount) as person (person.id)}
-            <a href={Route.viewPerson(person)} class="text-center">
+            <a href={getPersonHref(person)} class="text-center">
               <div class="@container relative">
                 <ImageThumbnail
                   circle
                   shadow
-                  url={getPeopleThumbnailUrl(person)}
+                  url={getPersonThumbnail(person)}
                   altText={person.name}
                   widthStyle="100%"
                 />
@@ -108,10 +121,8 @@
         <a
           href={Route.places()}
           class="pe-4 text-sm font-medium hover:text-immich-primary dark:text-immich-dark-fg dark:hover:text-immich-dark-primary"
-          draggable="false"
+          draggable="false">{$t('view_all')}</a
         >
-          {$t('view_all')}
-        </a>
       </div>
       <SingleGridRow class="grid grid-flow-col grid-auto-fill-28 gap-x-4 md:grid-auto-fill-36">
         {#snippet children({ itemCount })}
@@ -143,10 +154,8 @@
         <a
           href={Route.memories()}
           class="pe-4 text-sm font-medium hover:text-immich-primary dark:text-immich-dark-fg dark:hover:text-immich-dark-primary"
-          draggable="false"
+          draggable="false">{$t('view_all')}</a
         >
-          {$t('view_all')}
-        </a>
       </div>
       <ImageCarousel items={memories}>
         {#snippet child(item)}
@@ -163,10 +172,8 @@
         <a
           href={Route.recentlyAdded()}
           class="pe-4 text-sm font-medium hover:text-immich-primary dark:text-immich-dark-fg dark:hover:text-immich-dark-primary"
-          draggable="false"
+          draggable="false">{$t('view_all')}</a
         >
-          {$t('view_all')}
-        </a>
       </div>
       <div class="flex h-24 max-w-fit flex-wrap gap-x-1 overflow-hidden md:h-42">
         {#each recents as item (item.data.id)}
