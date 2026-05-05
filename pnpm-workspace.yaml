@@ -6,6 +6,7 @@ packages:
   - native/crates/native_core_node
   - server
   - plugins
+  - tools/upstream-preflight
   - web
   - .github
   - packages/*
