@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { executeMutation } from '#lib/queries/client.ts';
-  import { mergePeopleMutation } from '#lib/queries/person.query.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
-  import { type PersonResponseDto } from '@immich/sdk';
-  import { FormModal, Icon, IconButton } from '@immich/ui';
+  import { handleError } from '#lib/utils/handle-error.ts';
+  import { isSpaceScopedPerson, toScopedPersonRef } from '#lib/utils/scoped-person-ref.ts';
+  import { mergePeople, mergeScopedPeople, type PersonResponseDto } from '@immich/sdk';
+  import { FormModal, Icon, IconButton, toastManager } from '@immich/ui';
   import { mdiArrowLeft, mdiCallMerge, mdiSwapHorizontal } from '@mdi/js';
   import { onMount, tick } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -35,15 +35,20 @@
   };
 
   const onSubmit = async () => {
-    await executeMutation(
-      () =>
-        mergePeopleMutation({
-          success: { toast: 'merge_people_successfully' },
-          error: { toast: 'errors.unable_to_save_name' },
-        }),
-      [{ mergePersonDto: { ids: [personToBeMergedInto.id, personToMerge.id] } }],
-      { onSuccess: () => onClose([personToMerge, personToBeMergedInto]) },
-    );
+    try {
+      await (isSpaceScopedPerson(personToMerge) || isSpaceScopedPerson(personToBeMergedInto)
+        ? mergeScopedPeople({
+            mergeScopedPeopleDto: {
+              target: toScopedPersonRef(personToBeMergedInto),
+              sources: [toScopedPersonRef(personToMerge)],
+            },
+          })
+        : mergePeople({ mergePersonDto: { ids: [personToBeMergedInto.id, personToMerge.id] } }));
+      toastManager.primary($t('merge_people_successfully'));
+      onClose([personToMerge, personToBeMergedInto]);
+    } catch (error) {
+      handleError(error, $t('errors.unable_to_save_name'));
+    }
   };
 
   onMount(async () => {
