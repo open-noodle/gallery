@@ -34,6 +34,7 @@ export interface EnvData {
   deprecatedConfigVariables: { name: string; replacement: string }[];
   logLevel?: LogLevel;
   logFormat?: LogFormat;
+  peopleStatistics: boolean;
 
   buildMetadata: {
     build?: string;
@@ -301,6 +302,7 @@ const getEnv = (): EnvData => {
     deprecatedConfigVariables,
     logLevel: dto.IMMICH_CONFIG_LOGGING_LEVEL,
     logFormat: dto.IMMICH_LOG_FORMAT || LogFormat.Console,
+    peopleStatistics: dto.IMMICH_PEOPLE_STATISTICS_ENABLED ?? false,
 
     buildMetadata: {
       build: dto.IMMICH_BUILD,
