@@ -1,10 +1,22 @@
 import { OpenQueryParam } from '#lib/constants.ts';
+import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+import { queueManager } from '#lib/managers/queue-manager.svelte.ts';
 import JobCreateModal from '#lib/modals/JobCreateModal.svelte';
-import { executeMutation } from '#lib/queries/client.ts';
-import { emptyQueueMutation, runQueueCommandLegacyMutation, updateQueueMutation } from '#lib/queries/queue.query.ts';
 import { Route } from '#lib/route.ts';
 import type { HeaderButtonActionItem } from '#lib/types.ts';
-import { QueueCommand, QueueName, type QueueResponseDto } from '@immich/sdk';
+import { handleError } from '#lib/utils/handle-error.ts';
+import { getFormatter } from '#lib/utils/i18n.ts';
+import {
+  emptyQueue,
+  getQueue,
+  JobName,
+  QueueCommand,
+  QueueName,
+  runQueueCommandLegacy,
+  updateQueue,
+  type QueueJobTypeCountsDto,
+  type QueueResponseDto,
+} from '@immich/sdk';
 import { modalManager, toastManager, type ActionItem, type IconLike } from '@immich/ui';
 import {
   mdiClose,
@@ -42,6 +54,30 @@ type QueueItem = {
   subtitle?: string;
 };
 
+export type QueueJobTypeCounts = QueueJobTypeCountsDto;
+
+export const getQueueJobTypeLabel = (name: JobName) => {
+  switch (name) {
+    case JobName.FacialRecognition:
+    case JobName.FacialRecognitionQueueAll:
+      return 'Facial recognition';
+    case JobName.SharedSpaceFaceMatch:
+    case JobName.SharedSpaceFaceMatchAll:
+    case JobName.SharedSpaceFaceMatchPage:
+      return 'Shared space face matching';
+    case JobName.SharedSpacePersonDedup:
+      return 'Shared space people dedup';
+    case JobName.SharedSpaceIdentityReconciliation:
+      return 'Shared space identity reconciliation';
+    case JobName.SharedSpacePersonMetadataBackfill:
+      return 'Shared space metadata propagation';
+    case JobName.FaceIdentityBackfill:
+      return 'Face identity backfill';
+    default:
+      return name.replaceAll(/([a-z])([A-Z])/g, '$1 $2');
+  }
+};
+
 export const getQueuesActions = ($t: MessageFormatter, queues: QueueResponseDto[] | undefined) => {
   const pausedQueues = (queues ?? []).filter(({ isPaused }) => isPaused).map(({ name }) => name);
 
@@ -49,13 +85,7 @@ export const getQueuesActions = ($t: MessageFormatter, queues: QueueResponseDto[
     title: $t('resume_paused_jobs', { values: { count: pausedQueues.length } }),
     $if: () => pausedQueues.length > 0,
     icon: mdiPlay,
-    onAction: async () => {
-      for (const name of pausedQueues) {
-        await executeMutation(runQueueCommandLegacyMutation, [
-          { name, queueCommandDto: { command: QueueCommand.Resume, force: false } },
-        ]);
-      }
-    },
+    onAction: () => handleResumePausedJobs(pausedQueues),
     data: {
       title: pausedQueues.join(', '),
     },
@@ -83,38 +113,80 @@ export const getQueueActions = ($t: MessageFormatter, queue: QueueResponseDto) =
     icon: mdiPause,
     title: $t('pause'),
     $if: () => !queue.isPaused,
-    onAction: () => executeMutation(updateQueueMutation, [{ name: queue.name, queueUpdateDto: { isPaused: true } }]),
+    onAction: () => handlePauseQueue(queue),
   };
 
   const Resume: ActionItem = {
     icon: mdiPlay,
     title: $t('resume'),
     $if: () => queue.isPaused,
-    onAction: () => executeMutation(updateQueueMutation, [{ name: queue.name, queueUpdateDto: { isPaused: false } }]),
+    onAction: () => handleResumeQueue(queue),
   };
 
   const Empty: ActionItem = {
     icon: mdiClose,
     title: $t('clear'),
-    onAction: () =>
-      executeMutation(emptyQueueMutation, [{ name: queue.name, queueDeleteDto: { failed: false } }], {
-        onSuccess: () =>
-          toastManager.primary($t('admin.cleared_jobs', { values: { job: asQueueItem($t, queue).title } })),
-      }),
+    onAction: () => handleEmptyQueue(queue),
   };
 
   const RemoveFailedJobs: ActionItem = {
     icon: mdiTrashCanOutline,
     color: 'danger',
     title: $t('admin.remove_failed_jobs'),
-    onAction: () =>
-      executeMutation(
-        () => emptyQueueMutation({ success: { toast: true } }),
-        [{ name: queue.name, queueDeleteDto: { failed: true } }],
-      ),
+    onAction: () => handleRemoveFailedJobs(queue),
   };
 
   return { Pause, Resume, Empty, RemoveFailedJobs };
+};
+
+export const handlePauseQueue = async (queue: QueueResponseDto) => {
+  const response = await updateQueue({ name: queue.name, queueUpdateDto: { isPaused: true } });
+  eventManager.emit('QueueUpdate', response);
+};
+
+export const handleResumeQueue = async (queue: QueueResponseDto) => {
+  const response = await updateQueue({ name: queue.name, queueUpdateDto: { isPaused: false } });
+  eventManager.emit('QueueUpdate', response);
+};
+
+export const handleEmptyQueue = async (queue: QueueResponseDto) => {
+  const $t = await getFormatter();
+  const item = asQueueItem($t, queue);
+
+  try {
+    await emptyQueue({ name: queue.name, queueDeleteDto: { failed: false } });
+    const response = await getQueue({ name: queue.name });
+    eventManager.emit('QueueUpdate', response);
+    toastManager.primary($t('admin.cleared_jobs', { values: { job: item.title } }));
+  } catch (error) {
+    handleError(error, $t('errors.something_went_wrong'));
+  }
+};
+
+const handleResumePausedJobs = async (queues: QueueName[]) => {
+  const $t = await getFormatter();
+
+  try {
+    for (const name of queues) {
+      await runQueueCommandLegacy({ name, queueCommandDto: { command: QueueCommand.Resume, force: false } });
+    }
+    await queueManager.refresh();
+  } catch (error) {
+    handleError(error, $t('admin.failed_job_command', { values: { command: 'resume', job: 'paused jobs' } }));
+  }
+};
+
+const handleRemoveFailedJobs = async (queue: QueueResponseDto) => {
+  const $t = await getFormatter();
+
+  try {
+    await emptyQueue({ name: queue.name, queueDeleteDto: { failed: true } });
+    const response = await getQueue({ name: queue.name });
+    eventManager.emit('QueueUpdate', response);
+    toastManager.primary();
+  } catch (error) {
+    handleError(error, $t('errors.something_went_wrong'));
+  }
 };
 
 export const asQueueItem = ($t: MessageFormatter, queue: { name: QueueName }): QueueItem => {
