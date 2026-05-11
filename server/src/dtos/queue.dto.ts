@@ -1,8 +1,52 @@
-import { createZodDto } from '@immich/nestjs-standard-schema/zod';
+import { createZodDto } from 'nestjs-zod';
 import z from 'zod';
 import { HistoryBuilder } from 'src/decorators.js';
 import { JobNameSchema, QueueCommandSchema, QueueJobStatusSchema, QueueNameSchema } from 'src/enum.js';
 import { queryParamArray } from 'src/validation.js';
+
+const QueueNameParamSchema = z
+  .object({
+    name: QueueNameSchema,
+  })
+  .meta({ id: 'QueueNameParamDto' });
+
+const QueueCommandSchemaDto = z
+  .object({
+    command: QueueCommandSchema,
+    force: z.boolean().optional().describe('Force the command execution (if applicable)'),
+  })
+  .meta({ id: 'QueueCommandDto' });
+
+const QueueUpdateSchema = z
+  .object({
+    isPaused: z.boolean().optional().describe('Whether to pause the queue'),
+  })
+  .meta({ id: 'QueueUpdateDto' });
+
+const QueueDeleteSchema = z
+  .object({
+    failed: z
+      .boolean()
+      .optional()
+      .describe('If true, will also remove failed jobs from the queue.')
+      .meta(new HistoryBuilder().added('v2.4.0').alpha('v2.4.0').getExtensions()),
+  })
+  .meta({ id: 'QueueDeleteDto' });
+
+const QueueJobSearchSchema = z
+  .object({
+    status: queryParamArray(QueueJobStatusSchema).optional().describe('Filter jobs by status'),
+  })
+  .meta({ id: 'QueueJobSearchDto' });
+
+const QueueJobResponseSchema = z
+  .object({
+    id: z.string().optional().describe('Job ID'),
+    name: JobNameSchema,
+    data: z.record(z.string(), z.unknown()).describe('Job data payload'),
+    timestamp: z.int().describe('Job creation timestamp'),
+  })
+  .meta({ id: 'QueueJobResponseDto' });
 
 export const QueueStatisticsSchema = z
   .object({
@@ -24,42 +68,31 @@ export const QueueStatisticsSchema = z
   })
   .meta({ id: 'QueueStatisticsDto' });
 
-export class QueueNameParamDto extends createZodDto({
-  name: QueueNameSchema,
-}) {}
+const QueueJobTypeCountsSchema = z
+  .object({
+    name: JobNameSchema,
+    active: z.int().describe('Number of sampled active jobs with this name'),
+    waiting: z.int().describe('Number of sampled waiting jobs with this name'),
+    delayed: z.int().describe('Number of sampled delayed jobs with this name'),
+    paused: z.int().describe('Number of sampled paused jobs with this name'),
+  })
+  .meta({ id: 'QueueJobTypeCountsDto' });
 
-export class QueueCommandDto extends createZodDto({
-  command: QueueCommandSchema,
-  force: z.boolean().optional().describe('Force the command execution (if applicable)'),
-}) {}
+const QueueResponseSchema = z
+  .object({
+    name: QueueNameSchema,
+    isPaused: z.boolean().describe('Whether the queue is paused'),
+    statistics: QueueStatisticsSchema,
+    jobTypes: z.array(QueueJobTypeCountsSchema).optional().describe('Sampled job type counts for display purposes'),
+  })
+  .meta({ id: 'QueueResponseDto' });
 
-export class QueueUpdateDto extends createZodDto({
-  isPaused: z.boolean().optional().describe('Whether to pause the queue'),
-}) {}
-
-export class QueueDeleteDto extends createZodDto({
-  failed: z
-    .boolean()
-    .optional()
-    .describe('If true, will also remove failed jobs from the queue.')
-    .meta(new HistoryBuilder().added('v2.4.0').alpha('v2.4.0').getExtensions()),
-}) {}
-
-export class QueueJobSearchDto extends createZodDto({
-  status: queryParamArray(QueueJobStatusSchema).optional().describe('Filter jobs by status'),
-}) {}
-
-export class QueueJobResponseDto extends createZodDto({
-  id: z.string().optional().describe('Job ID'),
-  name: JobNameSchema,
-  data: z.record(z.string(), z.unknown()).describe('Job data payload'),
-  timestamp: z.int().describe('Job creation timestamp'),
-}) {}
-
+export class QueueNameParamDto extends createZodDto(QueueNameParamSchema) {}
+export class QueueCommandDto extends createZodDto(QueueCommandSchemaDto) {}
+export class QueueUpdateDto extends createZodDto(QueueUpdateSchema) {}
+export class QueueDeleteDto extends createZodDto(QueueDeleteSchema) {}
+export class QueueJobSearchDto extends createZodDto(QueueJobSearchSchema) {}
+export class QueueJobResponseDto extends createZodDto(QueueJobResponseSchema) {}
+export class QueueJobTypeCountsDto extends createZodDto(QueueJobTypeCountsSchema) {}
 export class QueueStatisticsDto extends createZodDto(QueueStatisticsSchema) {}
-
-export class QueueResponseDto extends createZodDto({
-  name: QueueNameSchema,
-  isPaused: z.boolean().describe('Whether the queue is paused'),
-  statistics: QueueStatisticsSchema,
-}) {}
+export class QueueResponseDto extends createZodDto(QueueResponseSchema) {}
