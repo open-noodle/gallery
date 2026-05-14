@@ -2,16 +2,16 @@ import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/com
 import { Insertable } from 'kysely';
 import { DateTime, Duration } from 'luxon';
 import { Writable } from 'node:stream';
-import { TransactionHandle } from 'src/database.js';
 import { OnJob } from 'src/decorators.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import {
   SyncAckDeleteDto,
   SyncAckSetDto,
+  SyncAssetV1,
   SyncAssetV2,
   SyncItem,
   SyncStreamDto,
-  syncAlbumV3ToV2,
+  syncAlbumV2ToV1,
 } from 'src/dtos/sync.dto.js';
 import { JobName, MemoryType, QueueName, SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { SyncQueryOptions } from 'src/repositories/sync.repository.js';
@@ -19,6 +19,7 @@ import { SessionSyncCheckpointTable } from 'src/schema/tables/sync-checkpoint.ta
 import { BaseService } from 'src/services/base.service.js';
 import type { SyncAck } from 'src/types.js';
 import { hexOrBufferToBase64 } from 'src/utils/bytes.js';
+import { formatSecondsToDuration } from 'src/utils/duration.js';
 import { ClientDisconnectedError, waitForDrain } from 'src/utils/response.js';
 import { SerializeOptions, fromAck, serialize, toAck } from 'src/utils/sync.js';
 
@@ -37,6 +38,15 @@ const mapSyncAssetV2 = ({ checksum, thumbhash, ...data }: AssetLike): SyncAssetV
   checksum: hexOrBufferToBase64(checksum),
   thumbhash: thumbhash ? hexOrBufferToBase64(thumbhash) : null,
 });
+
+const mapSyncAssetV1 = (data: AssetLike): SyncAssetV1 => {
+  const asset = mapSyncAssetV2(data);
+
+  return {
+    ...asset,
+    duration: asset.duration === null ? null : formatSecondsToDuration(asset.duration / 1000),
+  };
+};
 
 const isEntityBackfillComplete = (createId: string, checkpoint: SyncAck | undefined): boolean =>
   createId === checkpoint?.updateId && checkpoint.extraId === COMPLETE_ID;
@@ -77,7 +87,6 @@ export const SYNC_TYPES_ORDER = [
   SyncRequestType.AlbumAssetsV2,
   SyncRequestType.AlbumsV1,
   SyncRequestType.AlbumsV2,
-  SyncRequestType.AlbumsV3,
   SyncRequestType.AlbumUsersV1,
   SyncRequestType.AlbumToAssetsV1,
   SyncRequestType.AssetExifsV1,
@@ -116,22 +125,26 @@ export const SYNC_TYPES_ORDER = [
   SyncRequestType.LibraryAssetExifsV1,
 ];
 
-const sessionOrThrow = (auth: AuthDto) => {
-  const session = auth.session;
-  if (!session) {
-    throw new ForbiddenException('Sync endpoints cannot be used with API keys');
-  }
-  return session;
+const throwSessionRequired = () => {
+  throw new ForbiddenException('Sync endpoints cannot be used with API keys');
 };
 
 @Injectable()
 export class SyncService extends BaseService {
   getAcks(auth: AuthDto) {
-    return this.syncCheckpointRepository.getAll(sessionOrThrow(auth).id);
+    const sessionId = auth.session?.id;
+    if (!sessionId) {
+      return throwSessionRequired();
+    }
+
+    return this.syncCheckpointRepository.getAll(sessionId);
   }
 
   async setAcks(auth: AuthDto, dto: SyncAckSetDto) {
-    const sessionId = sessionOrThrow(auth).id;
+    const sessionId = auth.session?.id;
+    if (!sessionId) {
+      return throwSessionRequired();
+    }
 
     const checkpoints: Record<string, Insertable<SessionSyncCheckpointTable>> = {};
     for (const ack of dto.acks) {
@@ -153,38 +166,45 @@ export class SyncService extends BaseService {
   }
 
   async deleteAcks(auth: AuthDto, dto: SyncAckDeleteDto) {
-    await this.syncCheckpointRepository.deleteAll(sessionOrThrow(auth).id, dto.types);
+    const sessionId = auth.session?.id;
+    if (!sessionId) {
+      return throwSessionRequired();
+    }
+
+    await this.syncCheckpointRepository.deleteAll(sessionId, dto.types);
   }
 
   async stream(auth: AuthDto, response: Writable, dto: SyncStreamDto) {
-    if (dto.reset) {
-      await this.sessionRepository.resetSyncProgress(sessionOrThrow(auth).id);
-    }
-
-    await using trx = await this.databaseRepository.transaction('repeatable read');
     try {
-      await this.streamInternal(auth, response, dto, trx);
+      await this.streamInternal(auth, response, dto);
     } catch (error) {
-      if (!(error instanceof ClientDisconnectedError)) {
-        throw error;
+      if (error instanceof ClientDisconnectedError) {
+        this.logger.debug('Client closed the connection');
+        return;
       }
 
-      this.logger.debug('Client closed the connection');
+      throw error;
     }
-
-    await trx.commit();
   }
 
-  private async streamInternal(auth: AuthDto, response: Writable, dto: SyncStreamDto, trx: TransactionHandle) {
-    const sessionId = sessionOrThrow(auth).id;
-    const isPendingSyncReset = await this.sessionRepository.isPendingSyncReset(sessionId, trx);
+  private async streamInternal(auth: AuthDto, response: Writable, dto: SyncStreamDto) {
+    const session = auth.session;
+    if (!session) {
+      return throwSessionRequired();
+    }
+
+    if (dto.reset) {
+      await this.sessionRepository.resetSyncProgress(session.id);
+    }
+
+    const isPendingSyncReset = await this.sessionRepository.isPendingSyncReset(session.id);
     if (isPendingSyncReset) {
       await send(response, { type: SyncEntityType.SyncResetV1, ids: ['reset'], data: {} });
       response.end();
       return;
     }
 
-    const checkpoints = await this.syncCheckpointRepository.getAll(sessionId, trx);
+    const checkpoints = await this.syncCheckpointRepository.getAll(session.id);
     const checkpointMap: CheckpointMap = Object.fromEntries(checkpoints.map(({ type, ack }) => [type, fromAck(ack)]));
 
     if (this.needsFullSync(checkpointMap)) {
@@ -193,8 +213,8 @@ export class SyncService extends BaseService {
       return;
     }
 
-    const { nowId } = await this.syncCheckpointRepository.getNow(trx);
-    const options: SyncQueryOptions = { trx, nowId, userId: auth.user.id };
+    const { nowId } = await this.syncCheckpointRepository.getNow();
+    const options: SyncQueryOptions = { nowId, userId: auth.user.id };
 
     const handlers: Record<SyncRequestType, () => Promise<void>> = {
       // deprecated handlers
@@ -210,24 +230,23 @@ export class SyncService extends BaseService {
       [SyncRequestType.AssetsV2]: () => this.syncAssetsV2(options, response, checkpointMap),
       [SyncRequestType.AssetExifsV1]: () => this.syncAssetExifsV1(options, response, checkpointMap),
       [SyncRequestType.AssetEditsV1]: () => this.syncAssetEditsV1(options, response, checkpointMap),
-      [SyncRequestType.PartnerAssetsV2]: () => this.syncPartnerAssetsV2(options, response, checkpointMap, sessionId),
+      [SyncRequestType.PartnerAssetsV2]: () => this.syncPartnerAssetsV2(options, response, checkpointMap, session.id),
       [SyncRequestType.AssetMetadataV1]: () => this.syncAssetMetadataV1(options, response, checkpointMap, auth),
       [SyncRequestType.PartnerAssetExifsV1]: () =>
-        this.syncPartnerAssetExifsV1(options, response, checkpointMap, sessionId),
+        this.syncPartnerAssetExifsV1(options, response, checkpointMap, session.id),
       [SyncRequestType.AlbumsV1]: () => this.syncAlbumsV1(options, response, checkpointMap),
       [SyncRequestType.AlbumsV2]: () => this.syncAlbumsV2(options, response, checkpointMap),
-      [SyncRequestType.AlbumsV3]: () => this.syncAlbumsV3(options, response, checkpointMap),
-      [SyncRequestType.AlbumUsersV1]: () => this.syncAlbumUsersV1(options, response, checkpointMap, sessionId),
-      [SyncRequestType.AlbumAssetsV2]: () => this.syncAlbumAssetsV2(options, response, checkpointMap, sessionId),
-      [SyncRequestType.AlbumToAssetsV1]: () => this.syncAlbumToAssetsV1(options, response, checkpointMap, sessionId),
+      [SyncRequestType.AlbumUsersV1]: () => this.syncAlbumUsersV1(options, response, checkpointMap, session.id),
+      [SyncRequestType.AlbumAssetsV2]: () => this.syncAlbumAssetsV2(options, response, checkpointMap, session.id),
+      [SyncRequestType.AlbumToAssetsV1]: () => this.syncAlbumToAssetsV1(options, response, checkpointMap, session.id),
       [SyncRequestType.AlbumAssetExifsV1]: () =>
-        this.syncAlbumAssetExifsV1(options, response, checkpointMap, sessionId),
+        this.syncAlbumAssetExifsV1(options, response, checkpointMap, session.id),
       [SyncRequestType.MemoriesV1]: () => this.syncMemoriesV1(options, response, checkpointMap),
       [SyncRequestType.MemoriesV2]: () => this.syncMemoriesV2(options, response, checkpointMap),
       [SyncRequestType.MemoryToAssetsV1]: () => this.syncMemoryAssetsV1(options, response, checkpointMap),
       [SyncRequestType.MemoryToAssetsV2]: () => this.syncMemoryAssetsV2(options, response, checkpointMap),
       [SyncRequestType.StacksV1]: () => this.syncStackV1(options, response, checkpointMap),
-      [SyncRequestType.PartnerStacksV1]: () => this.syncPartnerStackV1(options, response, checkpointMap, sessionId),
+      [SyncRequestType.PartnerStacksV1]: () => this.syncPartnerStackV1(options, response, checkpointMap, session.id),
       [SyncRequestType.PeopleV1]: () => this.syncPeopleV1(options, response, checkpointMap),
       [SyncRequestType.AssetFacesV2]: () => this.syncAssetFacesV2(options, response, checkpointMap),
       [SyncRequestType.AssetFacesV3]: () => this.syncAssetFacesV3(options, response, checkpointMap),
@@ -431,7 +450,7 @@ export class SyncService extends BaseService {
         await sendEntityBackfillCompleteAck(response, backfillType, createId);
       }
     } else if (partners.length > 0) {
-      await this.upsertBackfillCheckpoint(options.trx, {
+      await this.upsertBackfillCheckpoint({
         type: backfillType,
         sessionId,
         createId: partners.at(-1)!.createId,
@@ -504,7 +523,7 @@ export class SyncService extends BaseService {
         await sendEntityBackfillCompleteAck(response, backfillType, partner.createId);
       }
     } else if (partners.length > 0) {
-      await this.upsertBackfillCheckpoint(options.trx, {
+      await this.upsertBackfillCheckpoint({
         type: backfillType,
         sessionId,
         createId: partners.at(-1)!.createId,
@@ -525,13 +544,14 @@ export class SyncService extends BaseService {
     }
 
     const upsertType = SyncEntityType.AlbumV1;
-    const upserts = this.syncRepository.album.getUpsertsV1({ ...options, ack: checkpointMap[upsertType] });
+    const upserts = this.syncRepository.album.getUpserts({ ...options, ack: checkpointMap[upsertType] });
     for await (const { updateId, ...data } of upserts) {
+      const albumUsers = await this.syncRepository.album.getAlbumUsers(data.id);
       await send(response, {
         type: upsertType,
         ids: [updateId],
         // TODO: return null instead of '' in v4
-        data: { ...data, description: data.description ?? '' },
+        data: syncAlbumV2ToV1({ ...data, description: data.description ?? '' }, albumUsers),
       });
     }
   }
@@ -546,26 +566,7 @@ export class SyncService extends BaseService {
     const upsertType = SyncEntityType.AlbumV2;
     const upserts = this.syncRepository.album.getUpserts({ ...options, ack: checkpointMap[upsertType] });
     for await (const { updateId, ...data } of upserts) {
-      // TODO(v5): return null instead of ''
-      await send(response, {
-        type: upsertType,
-        ids: [updateId],
-        data: syncAlbumV3ToV2({ ...data, description: data.description ?? '' }),
-      });
-    }
-  }
-
-  private async syncAlbumsV3(options: SyncQueryOptions, response: Writable, checkpointMap: CheckpointMap) {
-    const deleteType = SyncEntityType.AlbumDeleteV1;
-    const deletes = this.syncRepository.album.getDeletes({ ...options, ack: checkpointMap[deleteType] });
-    for await (const { id, ...data } of deletes) {
-      await send(response, { type: deleteType, ids: [id], data });
-    }
-
-    const upsertType = SyncEntityType.AlbumV3;
-    const upserts = this.syncRepository.album.getUpserts({ ...options, ack: checkpointMap[upsertType] });
-    for await (const { updateId, ...data } of upserts) {
-      // TODO(v5): return null instead of ''
+      // TODO: return null instead of '' in v4
       await send(response, {
         type: upsertType,
         ids: [updateId],
@@ -1077,7 +1078,7 @@ export class SyncService extends BaseService {
         await sendEntityBackfillCompleteAck(response, backfillType, createId);
       }
     } else if (albums.length > 0) {
-      await this.upsertBackfillCheckpoint(options.trx, {
+      await this.upsertBackfillCheckpoint({
         type: backfillType,
         sessionId,
         createId: albums.at(-1)!.createId,
@@ -1135,7 +1136,7 @@ export class SyncService extends BaseService {
         await sendEntityBackfillCompleteAck(response, backfillType, createId);
       }
     } else if (albums.length > 0) {
-      await this.upsertBackfillCheckpoint(options.trx, {
+      await this.upsertBackfillCheckpoint({
         type: backfillType,
         sessionId,
         createId: albums.at(-1)!.createId,
@@ -1206,7 +1207,7 @@ export class SyncService extends BaseService {
         await sendEntityBackfillCompleteAck(response, backfillType, createId);
       }
     } else if (albums.length > 0) {
-      await this.upsertBackfillCheckpoint(options.trx, {
+      await this.upsertBackfillCheckpoint({
         type: backfillType,
         sessionId,
         createId: albums.at(-1)!.createId,
@@ -1281,7 +1282,7 @@ export class SyncService extends BaseService {
         await sendEntityBackfillCompleteAck(response, backfillType, createId);
       }
     } else if (albums.length > 0) {
-      await this.upsertBackfillCheckpoint(options.trx, {
+      await this.upsertBackfillCheckpoint({
         type: backfillType,
         sessionId,
         createId: albums.at(-1)!.createId,
@@ -1412,7 +1413,7 @@ export class SyncService extends BaseService {
         await sendEntityBackfillCompleteAck(response, backfillType, createId);
       }
     } else if (partners.length > 0) {
-      await this.upsertBackfillCheckpoint(options.trx, {
+      await this.upsertBackfillCheckpoint({
         type: backfillType,
         sessionId,
         createId: partners.at(-1)!.createId,
@@ -1544,24 +1545,18 @@ export class SyncService extends BaseService {
     }
   }
 
-  private async upsertBackfillCheckpoint(
-    trx: TransactionHandle,
-    item: { type: SyncEntityType; sessionId: string; createId: string },
-  ) {
+  private async upsertBackfillCheckpoint(item: { type: SyncEntityType; sessionId: string; createId: string }) {
     const { type, sessionId, createId } = item;
-    await this.syncCheckpointRepository.upsertAll(
-      [
-        {
+    await this.syncCheckpointRepository.upsertAll([
+      {
+        type,
+        sessionId,
+        ack: toAck({
           type,
-          sessionId,
-          ack: toAck({
-            type,
-            updateId: createId,
-            extraId: COMPLETE_ID,
-          }),
-        },
-      ],
-      trx,
-    );
+          updateId: createId,
+          extraId: COMPLETE_ID,
+        }),
+      },
+    ]);
   }
 }
