@@ -1,20 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import type { InsertQueryBuilder, Insertable, Kysely, QueryCreator, Selectable, Updateable } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
+import type {
+  ExpressionBuilder,
+  InsertQueryBuilder,
+  Insertable,
+  Kysely,
+  QueryCreator,
+  Selectable,
+  Updateable,
+} from 'kysely';
 import { columns } from 'src/database.js';
-import {
-  Chunked,
-  ChunkedArray,
-  ChunkedSet,
-  DATABASE_PARAMETER_CHUNK_SIZE,
-  DummyValue,
-  GenerateSql,
-} from 'src/decorators.js';
+import { Chunked, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { DB } from 'src/schema/index.js';
 import { TagAssetTable } from 'src/schema/tables/tag-asset.table.js';
 import { TagTable } from 'src/schema/tables/tag.table.js';
-import { anyUuid } from 'src/utils/database.js';
+import { asUuid } from 'src/utils/database.js';
 
 @Injectable()
 export class TagRepository {
@@ -67,18 +68,43 @@ export class TagRepository {
 
   @GenerateSql({ params: [DummyValue.UUID] })
   getAll(userId: string) {
-    return this.db.selectFrom('tag').select(columns.tag).where('userId', '=', userId).orderBy('value').execute();
+    return this.db
+      .selectFrom('tag')
+      .select(columns.tag)
+      .where((eb) => this.ownedOrSpaceAccessible(eb, userId))
+      .orderBy('value')
+      .execute();
   }
 
-  @GenerateSql({ params: [[DummyValue.UUID]] })
-  getIdsForAssets(assetIds: string[]) {
-    return this.db
-      .selectFrom('tag_asset')
-      .select('tagId')
-      .select((eb) => eb.fn.agg<string[]>('array_agg', ['assetId']).as('assetIds'))
-      .where('assetId', 'in', assetIds)
-      .groupBy('tagId')
-      .execute();
+  // The tag explorer lists tags for assets a user can actually see: their own tags,
+  // plus tags on any asset reachable through a shared space they are a member of —
+  // either added to the space directly or via a library linked to the space. Mirrors
+  // the access rules in AccessRepository/ViewRepository so non-admin space members are
+  // not stuck with an empty tag tree (issue #647).
+  private ownedOrSpaceAccessible(eb: ExpressionBuilder<DB, 'tag'>, userId: string) {
+    return eb.or([
+      eb('tag.userId', '=', asUuid(userId)),
+      eb.exists(
+        eb
+          .selectFrom('tag_asset')
+          .innerJoin('asset', 'asset.id', 'tag_asset.assetId')
+          .innerJoin('shared_space_asset', 'shared_space_asset.assetId', 'asset.id')
+          .innerJoin('shared_space_member', 'shared_space_member.spaceId', 'shared_space_asset.spaceId')
+          .whereRef('tag_asset.tagId', '=', 'tag.id')
+          .where('asset.deletedAt', 'is', null)
+          .where('shared_space_member.userId', '=', asUuid(userId)),
+      ),
+      eb.exists(
+        eb
+          .selectFrom('tag_asset')
+          .innerJoin('asset', 'asset.id', 'tag_asset.assetId')
+          .innerJoin('shared_space_library', 'shared_space_library.libraryId', 'asset.libraryId')
+          .innerJoin('shared_space_member', 'shared_space_member.spaceId', 'shared_space_library.spaceId')
+          .whereRef('tag_asset.tagId', '=', 'tag.id')
+          .where('asset.deletedAt', 'is', null)
+          .where('shared_space_member.userId', '=', asUuid(userId)),
+      ),
+    ]);
   }
 
   @GenerateSql({ params: [{ userId: DummyValue.UUID, color: DummyValue.STRING, value: DummyValue.STRING }] })
@@ -196,7 +222,7 @@ export class TagRepository {
   }
 
   @GenerateSql({ params: [[{ assetId: DummyValue.UUID, tagId: DummyValue.UUID }]] })
-  @ChunkedArray({ chunkSize: DATABASE_PARAMETER_CHUNK_SIZE / 2 })
+  @Chunked()
   upsertAssetIds(items: Insertable<TagAssetTable>[]) {
     if (items.length === 0) {
       return Promise.resolve([]);
@@ -206,20 +232,6 @@ export class TagRepository {
       .insertInto('tag_asset')
       .values(items)
       .onConflict((oc) => oc.doNothing())
-      .returningAll()
-      .execute();
-  }
-
-  @GenerateSql({ params: [[DummyValue.UUID], [DummyValue.UUID]] })
-  deleteAssetIds(tagIds: string[], assetIds: string[]) {
-    if (tagIds.length === 0 || assetIds.length === 0) {
-      return Promise.resolve([]);
-    }
-
-    return this.db
-      .deleteFrom('tag_asset')
-      .where('tagId', '=', anyUuid(tagIds))
-      .where('assetId', '=', anyUuid(assetIds))
       .returningAll()
       .execute();
   }
