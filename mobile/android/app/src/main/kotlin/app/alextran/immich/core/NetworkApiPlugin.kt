@@ -85,7 +85,8 @@ private class NetworkApiImpl(private val context: Context) : NetworkApi {
     HttpClientManager.setRequestHeaders(headers, serverUrls, token)
   }
 
-  override fun clearCookies() {
-    HttpClientManager.clearCookies()
+  override fun recreateSession() {
+    // iOS-only: the shared-URLSession teardown race does not affect the
+    // Android OkHttp client, which is never re-shared across the worker isolate.
   }
 }

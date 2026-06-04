@@ -48,4 +48,8 @@ abstract class NetworkApi {
   void clearCookies();
 
   String getAppGroupId();
+
+  /// Rebuilds the shared native URLSession (iOS). Used on foreground resume to
+  /// recover from the background-worker isolate orphaning the shared session.
+  void recreateSession();
 }
