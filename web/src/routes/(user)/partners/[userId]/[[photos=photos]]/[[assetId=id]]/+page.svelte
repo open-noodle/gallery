@@ -1,34 +1,94 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import ControlAppBar from '#lib/components/shared-components/ControlAppBar.svelte';
+  import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
   import Timeline from '#lib/components/timeline/Timeline.svelte';
-  import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
+  import TimelineRouteGroupingBar from '#lib/components/timeline/TimelineRouteGroupingBar.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
-  import { createPreloadedQuery } from '#lib/queries/client.ts';
-  import { getUserQuery } from '#lib/queries/user.query.ts';
+  import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
+  import type { TimelineGrouping, TimelineTemporalAnchor } from '#lib/managers/timeline-manager/types.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
+  import { getTimelineBucketZoomTarget, type ActivatableTimelineBucket } from '#lib/utils/timeline-zoom-navigation.ts';
+  import { getTimelineTopVisibleAnchor } from '#lib/managers/timeline-manager/timeline-anchor.ts';
   import { AssetVisibility } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider } from '@immich/ui';
   import { mdiArrowLeft } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import { goto } from '$app/navigation';
-  import type { PageProps } from './$types';
+  import type { PageData } from './$types';
 
-  let { params }: PageProps = $props();
+  interface Props {
+    data: PageData;
+  }
 
-  const query = createPreloadedQuery(() => getUserQuery(params.userId));
-  const partner = $derived(query.data);
+  let { data }: Props = $props();
 
-  const options = $derived({
-    userId: partner.id,
+  let timelineManager = $state<TimelineManager>() as TimelineManager;
+  let timelineGrouping = $state<TimelineGrouping>('day');
+  let temporalAnchor = $state<TimelineTemporalAnchor | undefined>();
+  const baseTimelineOptions = $derived({
+    userId: data.partner.id,
     visibility: AssetVisibility.Timeline,
     withStacked: true,
   });
+  const options = $derived({
+    ...baseTimelineOptions,
+    grouping: timelineGrouping,
+  });
+  const hideGroupingControls = $derived(
+    assetMultiSelectManager.selectionActive ||
+      Boolean(timelineManager?.isInitialized && timelineManager.assetCount === 0),
+  );
+
+  const handleEscape = () => {
+    if (!assetMultiSelectManager.selectionActive) {
+      return;
+    }
+
+    assetMultiSelectManager.clear();
+    return;
+  };
+
+  function handleTimelineGroupingChange(grouping: TimelineGrouping) {
+    const anchor = getTimelineTopVisibleAnchor(timelineManager);
+    timelineGrouping = grouping;
+    temporalAnchor = anchor;
+  }
+
+  function handleTimelineBucketActivate(bucket: ActivatableTimelineBucket) {
+    if (assetMultiSelectManager.selectionActive) {
+      return;
+    }
+
+    const result = getTimelineBucketZoomTarget(bucket);
+    if (!result) {
+      return;
+    }
+
+    timelineGrouping = result.grouping;
+    temporalAnchor = result.anchor;
+  }
 </script>
 
 <main class="relative h-dvh overflow-hidden px-2 pt-(--navbar-height) max-md:pt-(--navbar-height-md) md:px-6">
-  <Timeline enableRouting={true} {options} assetInteraction={assetMultiSelectManager} />
+  <TimelineRouteGroupingBar
+    grouping={timelineGrouping}
+    hidden={hideGroupingControls}
+    onGroupingChange={handleTimelineGroupingChange}
+  />
+  <Timeline
+    enableRouting={true}
+    bind:timelineManager
+    {options}
+    assetInteraction={assetMultiSelectManager}
+    onEscape={handleEscape}
+    {temporalAnchor}
+    onTimelineBucketActivate={handleTimelineBucketActivate}
+    onTemporalAnchorResolved={() => (temporalAnchor = undefined)}
+    grouping={timelineGrouping}
+    onGroupingChange={handleTimelineGroupingChange}
+  />
 </main>
 
 {#if assetMultiSelectManager.selectionActive}
@@ -44,7 +104,7 @@
   <ControlAppBar backIcon={mdiArrowLeft} onClose={() => goto(Route.sharing())}>
     {#snippet leading()}
       <p class="whitespace-nowrap text-immich-fg dark:text-immich-dark-fg">
-        {$t('partner_list_user_photos', { values: { user: partner.name } })}
+        {$t('partner_list_user_photos', { values: { user: data.partner.name } })}
       </p>
     {/snippet}
   </ControlAppBar>
