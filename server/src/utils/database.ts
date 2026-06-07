@@ -24,8 +24,10 @@ import { LockableProperty, Person, columns, lockableProperties } from 'src/datab
 import { DummyValue, GenerateSqlQueries } from 'src/decorators.js';
 import { AssetEditActionItem } from 'src/dtos/editing.dto.js';
 import {
+  DEFAULT_SEARCH_ORDER,
   IdsFilter,
   SearchFilterBranch,
+  SearchOrder,
   StringFilter,
   StringPatternFilter,
   isAlbumConfined,
@@ -38,7 +40,7 @@ import {
   DatabaseExtension,
   ExifOrientation,
   SearchOrderField,
-  VectorIndex,
+  TimeBucketSize,
 } from 'src/enum.js';
 import {
   AssetSearchBuilderOptions,
@@ -49,6 +51,7 @@ import { DB } from 'src/schema/index.js';
 import { AssetExifTable } from 'src/schema/tables/asset-exif.table.js';
 import type { AudioStreamInfo, VectorExtension, VideoFormat, VideoPacketInfo, VideoStreamInfo } from 'src/types.js';
 import { fromChecksum } from 'src/utils/request.js';
+import { dateTruncUnitForTimeBucketSize } from 'src/utils/timeline-bucket.js';
 
 export const getKyselyConfig = (connection: DatabaseConnectionParams): KyselyConfig => {
   return {
@@ -137,15 +140,10 @@ export function withExif<O>(qb: SelectQueryBuilder<DB, 'asset', O>) {
   return qb.leftJoin('asset_exif', 'asset.id', 'asset_exif.assetId').select(selectExifInfo);
 }
 
-const selectReturnedExifInfo = (eb: ExpressionBuilder<DB, 'asset'>) =>
-  jsonObjectFrom(eb.selectFrom('asset_exif').select(columns.exif).whereRef('asset_exif.assetId', '=', 'asset.id')).as(
-    'exifInfo',
-  );
-
 export function withExifInner<O>(qb: SelectQueryBuilder<DB, 'asset', O>) {
   return qb
     .innerJoin('asset_exif', 'asset.id', 'asset_exif.assetId')
-    .select(selectReturnedExifInfo)
+    .select((eb) => eb.fn.toJson(eb.table('asset_exif')).as('exifInfo'))
     .$narrowType<{ exifInfo: NotNull }>();
 }
 
@@ -570,8 +568,11 @@ export function withTags(eb: ExpressionBuilder<DB, 'asset'>) {
   ).as('tags');
 }
 
-export function truncatedDate<O>(order: AssetOrderBy = AssetOrderBy.TakenAt, size: 'DAY' | 'MONTH' = 'MONTH') {
-  return sql<O>`date_trunc(${sql.lit(size)}, ${sql.ref(order === AssetOrderBy.CreatedAt ? 'asset.createdAt' : 'localDateTime')} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
+export function truncatedDate<O>(
+  order: AssetOrderBy = AssetOrderBy.TakenAt,
+  bucketSize: TimeBucketSize = TimeBucketSize.Month,
+) {
+  return sql<O>`date_trunc(${sql.lit(dateTruncUnitForTimeBucketSize(bucketSize))}, ${sql.ref(order === AssetOrderBy.CreatedAt ? 'asset.createdAt' : 'localDateTime')} AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'`;
 }
 
 export function withTagId<O>(qb: SelectQueryBuilder<DB, 'asset', O>, tagId: string) {
@@ -647,8 +648,7 @@ export function withEdits(eb: ExpressionBuilder<DB, 'asset'>): AliasedEditAction
     eb
       .selectFrom('asset_edit')
       .select(['asset_edit.action', 'asset_edit.parameters'])
-      .whereRef('asset_edit.assetId', '=', 'asset.id')
-      .orderBy('asset_edit.sequence', 'asc'),
+      .whereRef('asset_edit.assetId', '=', 'asset.id'),
   ).as('edits') as AliasedEditActions;
 }
 
@@ -1032,6 +1032,13 @@ function branchPredicates(eb: AssetExpressionBuilder, branch: SearchFilterBranch
     ...existsPredicates(eb, branch.hasAlbums, () => albumAssets(eb)),
     ...existsPredicates(eb, branch.hasPeople, () => visibleFaces(eb)),
     ...existsPredicates(eb, branch.hasTags, () => tagAssets(eb)),
+    ...comparisonPredicates(eb, 'asset_exif.city', branch.city),
+    ...comparisonPredicates(eb, 'asset_exif.state', branch.state),
+    ...comparisonPredicates(eb, 'asset_exif.country', branch.country),
+    ...comparisonPredicates(eb, 'asset_exif.make', branch.make),
+    ...comparisonPredicates(eb, 'asset_exif.model', branch.model),
+    ...comparisonPredicates(eb, 'asset_exif.lensModel', branch.lensModel),
+    ...stringPatternPredicates(eb, 'asset_exif.description', branch.description),
     ...stringPatternPredicates(eb, 'asset.originalFileName', branch.originalFileName),
     ...stringPatternPredicates(eb, 'asset.originalPath', branch.originalPath),
     ...(branch.ocr
@@ -1046,6 +1053,8 @@ function branchPredicates(eb: AssetExpressionBuilder, branch: SearchFilterBranch
           ),
         ]
       : []),
+    ...comparisonPredicates(eb, 'asset_exif.rating', branch.rating),
+    ...comparisonPredicates(eb, 'asset_exif.fileSizeInByte', branch.fileSizeInBytes),
     ...comparisonPredicates(eb, 'asset.fileCreatedAt', branch.takenAt),
     ...comparisonPredicates(eb, 'asset.createdAt', branch.createdAt),
     ...comparisonPredicates(eb, 'asset.updatedAt', branch.updatedAt),
@@ -1066,27 +1075,12 @@ function branchPredicates(eb: AssetExpressionBuilder, branch: SearchFilterBranch
   ];
 }
 
-function exifPredicates(eb: AssetExpressionBuilder, branch: SearchFilterBranch) {
-  return [
-    ...comparisonPredicates(eb, 'asset_exif.city', branch.city),
-    ...comparisonPredicates(eb, 'asset_exif.state', branch.state),
-    ...comparisonPredicates(eb, 'asset_exif.country', branch.country),
-    ...comparisonPredicates(eb, 'asset_exif.make', branch.make),
-    ...comparisonPredicates(eb, 'asset_exif.model', branch.model),
-    ...comparisonPredicates(eb, 'asset_exif.lensModel', branch.lensModel),
-    ...stringPatternPredicates(eb, 'asset_exif.description', branch.description),
-    ...comparisonPredicates(eb, 'asset_exif.rating', branch.rating),
-    ...comparisonPredicates(eb, 'asset_exif.fileSizeInByte', branch.fileSizeInBytes),
-  ];
-}
-
 // ordering is deliberately left to the caller so aggregate-only consumers (counts, stats)
 // can compose the same filters without stripping an order by
 export function searchAssetBuilder(kysely: Kysely<DB>, options: AssetSearchBuilderV3Options, scope: AssetSearchScope) {
   const filter = options.filter ?? {};
   const branches = filter.or ?? [];
-  const eb = expressionBuilder<DB, 'asset' | 'asset_exif'>();
-  const ownership = eb('asset.ownerId', '=', anyUuid(scope.userIds));
+  const ownershipPredicate = (eb: AssetExpressionBuilder) => eb('asset.ownerId', '=', anyUuid(scope.userIds));
   // search universe: own+partner assets unless album-confined, which searches the albums instead;
   // ownership lands nowhere (top level confined), per unconfined branch, or hoisted globally
   const topConfined = isAlbumConfined(filter);
@@ -1094,37 +1088,60 @@ export function searchAssetBuilder(kysely: Kysely<DB>, options: AssetSearchBuild
   const scopePerBranch = !topConfined && anyBranchConfined;
   const scopeGlobally = !topConfined && !anyBranchConfined;
 
-  const [topExif, ...branchExif] = [filter, ...branches].map((branch) => exifPredicates(eb, branch));
-  const predicates = [...branchPredicates(eb, filter), ...topExif];
-  if (branches.length > 0) {
-    predicates.push(
-      eb.or(
-        branches.map((branch, i) =>
-          eb.and([
-            ...branchPredicates(eb, branch),
-            ...branchExif[i],
-            ...(scopePerBranch && !isAlbumConfined(branch) ? [ownership] : []),
-          ]),
-        ),
-      ),
-    );
-  }
+  return (
+    kysely
+      .withPlugin(joinDeduplicationPlugin)
+      .selectFrom('asset')
+      // postgres eliminates the left join when no exif column is referenced, so unused joins are free
+      .leftJoin('asset_exif', 'asset.id', 'asset_exif.assetId')
+      .$if(!!options.withExif, (qb) => qb.select(selectExifInfo))
+      .$if(scopeGlobally, (qb) => qb.where(ownershipPredicate))
+      .where((eb) =>
+        eb.or([eb('asset.visibility', '!=', AssetVisibility.Locked), eb('asset.ownerId', '=', scope.lockedOwnerId)]),
+      )
+      .$if(!!(options.withFaces || options.withPeople), (qb) =>
+        qb.select(withFacesAndPeople({ viewingUserId: scope.viewingUserId! })),
+      )
+      .$if(options.withStacked === false, (qb) => qb.where('asset.stackId', 'is', null))
+      .where((eb) => {
+        const predicates = branchPredicates(eb, filter);
+        if (branches.length > 0) {
+          predicates.push(
+            eb.or(
+              branches.map((branch) =>
+                eb.and([
+                  ...branchPredicates(eb, branch),
+                  ...(scopePerBranch && !isAlbumConfined(branch) ? [ownershipPredicate(eb)] : []),
+                ]),
+              ),
+            ),
+          );
+        }
+        return predicates.length > 0 ? eb.and(predicates) : eb.lit(true);
+      })
+  );
+}
 
-  return kysely
-    .withPlugin(joinDeduplicationPlugin)
-    .selectFrom('asset')
-    .$if(
-      [topExif, ...branchExif].some((exif) => exif.length > 0),
-      (qb) => qb.leftJoin('asset_exif', 'asset.id', 'asset_exif.assetId'),
-    )
-    .$if(!!options.withExif, (qb) => qb.select(selectReturnedExifInfo))
-    .$if(scopeGlobally, (qb) => qb.where(ownership))
-    .where(eb.or([eb('asset.visibility', '!=', AssetVisibility.Locked), eb('asset.ownerId', '=', scope.lockedOwnerId)]))
-    .$if(!!(options.withFaces || options.withPeople), (qb) =>
-      qb.select(withFacesAndPeople({ viewingUserId: scope.viewingUserId! })),
-    )
-    .$if(options.withStacked === false, (qb) => qb.where('asset.stackId', 'is', null))
-    .$if(predicates.length > 0, (qb) => qb.where(eb.and(predicates)));
+const searchOrderColumns = {
+  [SearchOrderField.FileCreatedAt]: { column: 'asset.fileCreatedAt', nullable: false },
+  [SearchOrderField.LocalDateTime]: { column: 'asset.localDateTime', nullable: false },
+  [SearchOrderField.FileSizeInBytes]: { column: 'asset_exif.fileSizeInByte', nullable: true },
+  [SearchOrderField.Rating]: { column: 'asset_exif.rating', nullable: true },
+} as const;
+
+export function withSearchOrder(qb: ReturnType<typeof searchAssetBuilder>, order?: SearchOrder) {
+  const { field, direction } = order ?? DEFAULT_SEARCH_ORDER;
+  const { column, nullable } = searchOrderColumns[field];
+  return (
+    qb
+      .orderBy(column, (ob) => {
+        const ordered = direction === AssetOrder.Asc ? ob.asc() : ob.desc();
+        // nulls last: assets without an asset_exif row would otherwise lead descending results
+        return nullable ? ordered.nullsLast() : ordered;
+      })
+      // id tie-break for deterministic pagination
+      .orderBy('asset.id', direction)
+  );
 }
 
 const scopeExample: AssetSearchScope = { userIds: [DummyValue.UUID], lockedOwnerId: DummyValue.UUID };
@@ -1301,42 +1318,8 @@ export const searchMetadataV3Examples: GenerateSqlQueries[] = [
     ],
   },
   {
-    name: 'cursor',
-    params: [
-      {
-        take: 100,
-        cursor: {
-          field: SearchOrderField.FileCreatedAt,
-          direction: AssetOrder.Desc,
-          value: DummyValue.TIME_BUCKET,
-          id: DummyValue.UUID,
-        },
-      },
-      { filter: { isFavorite: { eq: true } } },
-      scopeExample,
-    ],
-  },
-  {
-    name: 'cursor-nullable-order',
-    params: [
-      {
-        take: 100,
-        cursor: { field: SearchOrderField.Rating, direction: AssetOrder.Desc, value: 3, id: DummyValue.UUID },
-      },
-      { order: { field: SearchOrderField.Rating, direction: AssetOrder.Desc } },
-      scopeExample,
-    ],
-  },
-  {
-    name: 'cursor-null-tail',
-    params: [
-      {
-        take: 100,
-        cursor: { field: SearchOrderField.Rating, direction: AssetOrder.Desc, value: null, id: DummyValue.UUID },
-      },
-      { order: { field: SearchOrderField.Rating, direction: AssetOrder.Desc } },
-      scopeExample,
-    ],
+    name: 'cursor-offset',
+    params: [{ take: 100, skip: 100 }, { filter: { isFavorite: { eq: true } } }, scopeExample],
   },
 ];
 
@@ -1365,8 +1348,8 @@ export const searchSmartV3Examples: GenerateSqlQueries[] = [
     ],
   },
   {
-    name: 'cursor',
-    params: [{ take: 100, cursor: { distance: 0.5 } }, { embedding: DummyValue.VECTOR }, scopeExample],
+    name: 'cursor-offset',
+    params: [{ take: 100, skip: 100 }, { embedding: DummyValue.VECTOR }, scopeExample],
   },
 ];
 
@@ -1401,15 +1384,14 @@ export type ReindexVectorIndexOptions = { indexName: string; lists?: number };
 
 type VectorIndexQueryOptions = { table: string; vectorExtension: VectorExtension } & ReindexVectorIndexOptions;
 
-export function vectorIndexQuery({ vectorExtension, table, indexName, lists = 1 }: VectorIndexQueryOptions): string {
+export function vectorIndexQuery({ vectorExtension, table, indexName, lists }: VectorIndexQueryOptions): string {
   switch (vectorExtension) {
     case DatabaseExtension.VectorChord: {
       return `
-        CREATE INDEX IF NOT EXISTS ${indexName} ON ${table} USING vchordrq (embedding halfvec_cosine_ops) WITH (options = $$
-        rerank_in_table = true
-        residual_quantization = ${indexName === VectorIndex.Clip}
+        CREATE INDEX IF NOT EXISTS ${indexName} ON ${table} USING vchordrq (embedding vector_cosine_ops) WITH (options = $$
+        residual_quantization = false
         [build.internal]
-        lists = [${lists}]
+        lists = [${lists ?? 1}]
         spherical_centroids = true
         build_threads = 4
         sampling_factor = 1024
@@ -1418,7 +1400,7 @@ export function vectorIndexQuery({ vectorExtension, table, indexName, lists = 1 
     case DatabaseExtension.Vector: {
       return `
         CREATE INDEX IF NOT EXISTS ${indexName} ON ${table}
-        USING hnsw (embedding halfvec_cosine_ops)
+        USING hnsw (embedding vector_cosine_ops)
         WITH (ef_construction = 300, m = 16)`;
     }
     default: {

@@ -3,14 +3,22 @@ import type { AssetStackResponseDto, AssetVisibility } from '@immich/sdk';
 
 export type ViewportTopMonth = TimelineYearMonth | undefined | 'lead-in' | 'lead-out';
 
-type AssetApiGetTimeBucketsRequest = Parameters<typeof import('@immich/sdk').getTimeBuckets>[0];
+export type AssetApiGetTimeBucketsRequest = Parameters<typeof import('@immich/sdk').getTimeBuckets>[0];
+export type AssetApiGetTimeBucketRequest = Parameters<typeof import('@immich/sdk').getTimeBucket>[0];
 
-export type TimelineManagerOptions = Omit<AssetApiGetTimeBucketsRequest, 'size'> & {
+export type TimelineGrouping = 'year' | 'month' | 'day';
+export const DEFAULT_TIMELINE_GROUPING: TimelineGrouping = 'day';
+export type TimelineTemporalAnchor = { year: number; month?: number };
+
+export type TimelineManagerOptions = Omit<AssetApiGetTimeBucketsRequest, 'bucketSize' | 'size'> & {
+  grouping?: TimelineGrouping;
   timelineAlbumId?: string;
   timelineSpaceId?: string;
   deferInit?: boolean;
   assetFilter?: Set<string>;
 };
+
+export type TimelineBucketDate = { year: number; month?: number; day?: number };
 
 export type AssetDescriptor = { id: string };
 
@@ -48,22 +56,22 @@ export interface Viewport {
   height: number;
 }
 
-interface AddAsset {
+export interface AddAsset {
   type: 'add';
   values: TimelineAsset[];
 }
 
-interface UpdateAsset {
+export interface UpdateAsset {
   type: 'update';
   values: TimelineAsset[];
 }
 
-interface DeleteAsset {
+export interface DeleteAsset {
   type: 'delete';
   values: string[];
 }
 
-interface TrashAssets {
+export interface TrashAssets {
   type: 'trash';
   values: string[];
 }
