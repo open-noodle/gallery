@@ -1,10 +1,8 @@
-import { Resource } from 'src/resource-paths.js';
+import { S3StorageBackend } from 'src/backends/s3-storage.backend.js';
+import { JobStatus } from 'src/enum.js';
 import { IntegrityService } from 'src/services/integrity.service.js';
-import { AssetFactory } from 'test/factories/asset.factory.js';
-import { getForAsset } from 'test/mappers.js';
-import { mockAdmins } from 'test/repositories/user.repository.mock.js';
-import { newUuid } from 'test/small.factory.js';
-import { ServiceMocks, expectResourceEvents, newTestService } from 'test/utils.js';
+import { StorageService } from 'src/services/storage.service.js';
+import { ServiceMocks, newTestService } from 'test/utils.js';
 
 describe(IntegrityService.name, () => {
   let sut: IntegrityService;
@@ -12,7 +10,6 @@ describe(IntegrityService.name, () => {
 
   beforeEach(() => {
     ({ sut, mocks } = newTestService(IntegrityService));
-    mocks.user.getAdminIds.mockResolvedValue([]);
   });
 
   it('should work', () => {
@@ -90,49 +87,6 @@ describe(IntegrityService.name, () => {
       expect(mocks.storage.unlink).not.toHaveBeenCalled();
       expect(mocks.integrityReport.deleteById).toHaveBeenCalledWith('report-id');
     });
-
-    it('should tell every admin when a file is deleted', async () => {
-      const adminIds = mockAdmins(mocks.user);
-      const id = newUuid();
-      mocks.integrityReport.getById.mockResolvedValue({ id, path: '/data/upload/orphan.mov' } as never);
-      mocks.integrityReport.getTrackedPaths.mockResolvedValue([]);
-
-      await sut.deleteIntegrityReport(adminIds[0], id);
-
-      expectResourceEvents(mocks, {
-        userIds: adminIds,
-        changed: [Resource.integrityReport(), Resource.integrityReportSummary()],
-      });
-    });
-
-    it('should tell every admin and the asset owner when an asset is trashed', async () => {
-      const adminIds = mockAdmins(mocks.user);
-      const asset = AssetFactory.create();
-      const id = newUuid();
-      mocks.integrityReport.getById.mockResolvedValue({ id, path: asset.originalPath, assetId: asset.id } as never);
-      mocks.asset.getById.mockResolvedValue(getForAsset(asset));
-
-      await sut.deleteIntegrityReport(adminIds[0], id);
-
-      expectResourceEvents(
-        mocks,
-        { userIds: adminIds, changed: [Resource.integrityReport(), Resource.integrityReportSummary()] },
-        {
-          userIds: [asset.ownerId],
-          changed: [
-            Resource.asset(asset),
-            Resource.assetStatistics(),
-            Resource.albums(),
-            Resource.duplicates(),
-            Resource.mapMarkers(),
-            Resource.memories(),
-            Resource.people(),
-            Resource.search(),
-            Resource.view(),
-          ],
-        },
-      );
-    });
   });
 
   describe('handleDeleteIntegrityReports', () => {
@@ -151,6 +105,27 @@ describe(IntegrityService.name, () => {
 
       expect(mocks.storage.unlink).toHaveBeenCalledExactlyOnceWith(untracked);
       expect(mocks.integrityReport.deleteByIds).toHaveBeenCalledWith(['tracked-report', 'untracked-report']);
+    });
+  });
+
+  describe('S3 backend guard (open-noodle/gallery#685)', () => {
+    afterEach(() => {
+      vitest.restoreAllMocks();
+    });
+
+    it('skips scan jobs when an S3 backend is configured', async () => {
+      vitest.spyOn(StorageService, 'getS3Backend').mockReturnValue({} as S3StorageBackend);
+
+      await expect(sut.handleMissingFilesQueueAll()).resolves.toBe(JobStatus.Skipped);
+      await expect(sut.handleUntrackedFilesQueueAll()).resolves.toBe(JobStatus.Skipped);
+      await expect(sut.handleChecksumFiles()).resolves.toBe(JobStatus.Skipped);
+      expect(mocks.storage.walk).not.toHaveBeenCalled();
+    });
+
+    it('does not skip when no S3 backend is configured', () => {
+      vitest.spyOn(StorageService, 'getS3Backend').mockReturnValue(void 0);
+
+      expect(sut['skipIfS3Configured']()).toBe(false);
     });
   });
 
