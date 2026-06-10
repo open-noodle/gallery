@@ -3,7 +3,17 @@ import { createHash } from 'node:crypto';
 import { basename } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { ASSET_VISIBILITY_DEPENDENT_PATHS, JOBS_LIBRARY_PAGINATION_SIZE } from 'src/constants.js';
+import type { ArgOf } from 'src/repositories/event.repository.js';
+import type {
+  IIntegrityDeleteReportTypeJob,
+  IIntegrityDeleteReportsJob,
+  IIntegrityJob,
+  IIntegrityMissingFilesJob,
+  IIntegrityPathWithChecksumJob,
+  IIntegrityPathWithReportJob,
+  IIntegrityUntrackedFilesJob,
+} from 'src/types.js';
+import { JOBS_LIBRARY_PAGINATION_SIZE } from 'src/constants.js';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { OnEvent, OnJob } from 'src/decorators.js';
 import {
@@ -23,18 +33,8 @@ import {
   StorageFolder,
   SystemMetadataKey,
 } from 'src/enum.js';
-import type { ArgOf } from 'src/repositories/event.repository.js';
-import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
-import type {
-  IIntegrityDeleteReportTypeJob,
-  IIntegrityDeleteReportsJob,
-  IIntegrityJob,
-  IIntegrityMissingFilesJob,
-  IIntegrityPathWithChecksumJob,
-  IIntegrityPathWithReportJob,
-  IIntegrityUntrackedFilesJob,
-} from 'src/types.js';
+import { StorageService } from 'src/services/storage.service.js';
 import { ImmichFileResponse } from 'src/utils/file.js';
 import { batched, handlePromiseError } from 'src/utils/misc.js';
 
@@ -65,6 +65,23 @@ Can perform download or trash (asset)
 @Injectable()
 export class IntegrityService extends BaseService {
   private integrityLock = false;
+
+  /**
+   * Integrity checks read the filesystem directly (stat/walk/read streams) and are not yet
+   * S3-aware — on instances with an S3 storage backend they would report every S3-stored
+   * file as missing or corrupt, and "resolving" those false reports trashes healthy assets.
+   * Skip all integrity scan jobs whenever an S3 backend is configured, including mixed
+   * disk+S3 setups mid-migration. Tracked in https://github.com/open-noodle/gallery/issues/685.
+   */
+  private skipIfS3Configured(): boolean {
+    if (StorageService.getS3Backend()) {
+      this.logger.warn(
+        'Skipping integrity check job: an S3 storage backend is configured and integrity checks are not yet S3-aware (open-noodle/gallery#685).',
+      );
+      return true;
+    }
+    return false;
+  }
 
   @OnEvent({ name: 'ConfigInit', workers: [ImmichWorker.Microservices] })
   async onConfigInit({
@@ -177,17 +194,10 @@ export class IntegrityService extends BaseService {
     const { path, assetId, fileAssetId } = await this.integrityRepository.getById(id);
 
     if (assetId) {
-      const asset = await this.assetRepository.getById(assetId);
       await this.assetRepository.updateAll([assetId], {
         deletedAt: new Date(),
         status: AssetStatus.Trashed,
       });
-      if (asset) {
-        this.resourceRepository.send({
-          userIds: [asset.ownerId],
-          changed: [Resource.asset({ id: assetId }), Resource.assetStatistics(), ...ASSET_VISIBILITY_DEPENDENT_PATHS],
-        });
-      }
 
       await this.eventRepository.emit('AssetTrashAll', {
         assetIds: [assetId],
@@ -204,11 +214,6 @@ export class IntegrityService extends BaseService {
       }
       await this.integrityRepository.deleteById(id);
     }
-
-    this.resourceRepository.send({
-      userIds: await this.userRepository.getAdminIds(),
-      changed: [Resource.integrityReport(), Resource.integrityReportSummary()],
-    });
   }
 
   private async queueRefreshAllUntrackedFiles() {
@@ -232,6 +237,10 @@ export class IntegrityService extends BaseService {
 
   @OnJob({ name: JobName.IntegrityUntrackedFilesQueueAll, queue: QueueName.IntegrityCheck })
   async handleUntrackedFilesQueueAll({ refreshOnly }: IIntegrityJob = {}): Promise<JobStatus> {
+    if (this.skipIfS3Configured()) {
+      return JobStatus.Skipped;
+    }
+
     await this.queueRefreshAllUntrackedFiles();
 
     if (refreshOnly) {
@@ -286,6 +295,10 @@ export class IntegrityService extends BaseService {
 
   @OnJob({ name: JobName.IntegrityUntrackedFiles, queue: QueueName.IntegrityCheck })
   async handleUntrackedFiles({ type, paths }: IIntegrityUntrackedFilesJob): Promise<JobStatus> {
+    if (this.skipIfS3Configured()) {
+      return JobStatus.Skipped;
+    }
+
     this.logger.log(`Processing batch of ${paths.length} files to check if they are untracked.`);
 
     const lookupPaths = [...new Set(paths.flatMap((path) => [path, path.normalize('NFC'), path.normalize('NFD')]))];
@@ -329,6 +342,10 @@ export class IntegrityService extends BaseService {
 
   @OnJob({ name: JobName.IntegrityUntrackedFilesRefresh, queue: QueueName.IntegrityCheck })
   async handleUntrackedRefresh({ items }: IIntegrityPathWithReportJob): Promise<JobStatus> {
+    if (this.skipIfS3Configured()) {
+      return JobStatus.Skipped;
+    }
+
     this.logger.log(`Processing batch of ${items.length} reports to check if they are out of date.`);
 
     const tracked =
@@ -384,6 +401,10 @@ export class IntegrityService extends BaseService {
 
   @OnJob({ name: JobName.IntegrityMissingFilesQueueAll, queue: QueueName.IntegrityCheck })
   async handleMissingFilesQueueAll({ refreshOnly }: IIntegrityJob = {}): Promise<JobStatus> {
+    if (this.skipIfS3Configured()) {
+      return JobStatus.Skipped;
+    }
+
     if (refreshOnly) {
       await this.queueRefreshAllMissingFiles();
       return JobStatus.Success;
@@ -411,6 +432,10 @@ export class IntegrityService extends BaseService {
 
   @OnJob({ name: JobName.IntegrityMissingFiles, queue: QueueName.IntegrityCheck })
   async handleMissingFiles({ items }: IIntegrityMissingFilesJob): Promise<JobStatus> {
+    if (this.skipIfS3Configured()) {
+      return JobStatus.Skipped;
+    }
+
     this.logger.log(`Processing batch of ${items.length} files to check if they are missing.`);
 
     const results = await Promise.all(
@@ -450,6 +475,10 @@ export class IntegrityService extends BaseService {
 
   @OnJob({ name: JobName.IntegrityMissingFilesRefresh, queue: QueueName.IntegrityCheck })
   async handleMissingRefresh({ items: paths }: IIntegrityPathWithReportJob): Promise<JobStatus> {
+    if (this.skipIfS3Configured()) {
+      return JobStatus.Skipped;
+    }
+
     this.logger.log(`Processing batch of ${paths.length} reports to check if they are out of date.`);
 
     const results = await Promise.all(
@@ -545,6 +574,10 @@ export class IntegrityService extends BaseService {
 
   @OnJob({ name: JobName.IntegrityChecksumFiles, queue: QueueName.IntegrityCheck })
   async handleChecksumFiles({ refreshOnly }: IIntegrityJob = {}): Promise<JobStatus> {
+    if (this.skipIfS3Configured()) {
+      return JobStatus.Skipped;
+    }
+
     if (refreshOnly) {
       await this.queueRefreshAllChecksumFiles();
       return JobStatus.Success;
@@ -617,6 +650,10 @@ export class IntegrityService extends BaseService {
 
   @OnJob({ name: JobName.IntegrityChecksumFilesRefresh, queue: QueueName.IntegrityCheck })
   async handleChecksumRefresh({ items: paths }: IIntegrityPathWithChecksumJob): Promise<JobStatus> {
+    if (this.skipIfS3Configured()) {
+      return JobStatus.Skipped;
+    }
+
     this.logger.log(`Processing batch of ${paths.length} reports to check if they are out of date.`);
 
     const results = await Promise.all(
