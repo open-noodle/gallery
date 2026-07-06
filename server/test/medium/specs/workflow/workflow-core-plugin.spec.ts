@@ -9,7 +9,6 @@ import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
-import { EventRepository } from 'src/repositories/event.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PluginRepository } from 'src/repositories/plugin.repository.js';
 import { ResourceRepository } from 'src/repositories/resource.repository.js';
@@ -56,8 +55,6 @@ class WorkflowTestContext extends MediumTestContext<typeof WorkflowExecutionServ
     mockData.resourcePaths.corePlugin = '../packages/plugin-core';
     mockData.plugins.external.allow = false;
     this.getMock(ConfigRepository).getEnv.mockReturnValue(mockData);
-    // album.service emits AlbumAssetsAdd/Remove on asset mutations; this harness doesn't exercise
-    // space sync, so stub the emit to a no-op (automock throws on unimplemented calls).
     this.getMock(EventRepository).emit.mockResolvedValue();
     this.getMock(WebsocketRepository).clientSend.mockReturnValue();
     this.get(LoggingRepository).setLogLevel(LogLevel.Verbose);
