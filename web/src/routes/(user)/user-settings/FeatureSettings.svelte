@@ -1,17 +1,17 @@
 <script lang="ts">
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { createMutation, createPreloadedQuery } from '#lib/queries/client.ts';
-  import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
-  import { updateMyPreferencesMutation } from '#lib/queries/user.query.ts';
-  import { AssetOrder, PersonUpdateStrategy } from '@immich/sdk';
-  import { Button, Field, NumberInput, Select, Switch } from '@immich/ui';
-  import { t } from 'svelte-i18n';
+  import { serverConfigManager } from '#lib/managers/server-config-manager.svelte';
+  import { handleError } from '#lib/utils/handle-error.ts';
+  import { AssetOrder, PersonUpdateStrategy, updateMyPreferences } from '@immich/sdk';
+  import { Button, Field, NumberInput, Select, Switch, toastManager } from '@immich/ui';
+  import { t, type Translations } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
+  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
 
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
-  const updatePreferences = createMutation(() => updateMyPreferencesMutation());
 
   // Albums
   let defaultAssetOrder = $state(authManager.preferences.albums?.defaultAssetOrder ?? AssetOrder.Desc);
@@ -23,7 +23,16 @@
   // Memories
   let memoriesEnabled = $state(authManager.preferences.memories?.enabled ?? true);
   let memoriesDuration = $state(authManager.preferences.memories?.duration ?? 5);
-  let memoriesSidebar = $state(authManager.preferences.memories?.sidebarWeb ?? false);
+  let memoriesSidebar = $state(authManager.preferences.memories?.sidebarWeb ?? true);
+  const availableMemoryTypes = $derived(serverConfigManager.value.availableMemoryTypes ?? []);
+  let memoryTypes = $state<Record<string, boolean>>(
+    Object.fromEntries(
+      (serverConfigManager.value.availableMemoryTypes ?? []).map((key) => [
+        key,
+        authManager.preferences.memories?.types?.[key] ?? true,
+      ]),
+    ),
+  );
 
   // People
   let peopleEnabled = $state(authManager.preferences.people?.enabled ?? false);
@@ -50,27 +59,33 @@
   // Recently added
   let recentlyAddedSidebar = $state(authManager.preferences.recentlyAdded?.sidebarWeb ?? false);
 
-  const handleSave = () =>
-    updatePreferences.mutate([
-      {
+  const handleSave = async () => {
+    try {
+      const response = await updateMyPreferences({
         userPreferencesUpdateDto: {
           albums: { defaultAssetOrder },
           folders: { enabled: foldersEnabled, sidebarWeb: foldersSidebar },
-          memories: { enabled: memoriesEnabled, duration: memoriesDuration, sidebarWeb: memoriesSidebar },
-          people: {
-            enabled: peopleEnabled,
-            sidebarWeb: peopleSidebar,
-            minimumFaces: peopleMinFaces,
-            updateStrategy: peopleUpdateStrategy,
+          memories: {
+            enabled: memoriesEnabled,
+            duration: memoriesDuration,
+            types: { ...memoryTypes },
+            sidebarWeb: memoriesSidebar,
           },
+          people: { enabled: peopleEnabled, sidebarWeb: peopleSidebar, minimumFaces: peopleMinFaces },
           ratings: { enabled: ratingsEnabled },
           sharedLinks: { enabled: sharedLinksEnabled, sidebarWeb: sharedLinkSidebar },
           tags: { enabled: tagsEnabled, sidebarWeb: tagsSidebar },
           cast: { gCastEnabled },
           recentlyAdded: { sidebarWeb: recentlyAddedSidebar },
         },
-      },
-    ]);
+      });
+
+      authManager.setPreferences(response);
+      toastManager.primary($t('saved_settings'));
+    } catch (error) {
+      handleError(error, $t('errors.unable_to_update_settings'));
+    }
+  };
 
   const onsubmit = (event: Event) => {
     event.preventDefault();
@@ -124,6 +139,15 @@
             <Field label={$t('duration')} description={$t('time_based_memories_duration')}>
               <NumberInput bind:value={memoriesDuration} />
             </Field>
+
+            {#each availableMemoryTypes as type (type)}
+              <Field
+                label={$t(`memory_type_${type}` as Translations)}
+                description={$t(`memory_type_${type}_description` as Translations)}
+              >
+                <Switch bind:checked={memoryTypes[type]} />
+              </Field>
+            {/each}
           </div>
         </SettingAccordion>
 
