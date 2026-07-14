@@ -1,4 +1,4 @@
-# OAuth authentication
+# OAuth Authentication
 
 This page contains details about using OAuth in Gallery.
 
@@ -29,7 +29,8 @@ Before enabling OAuth in Gallery, a new client application needs to be configure
 2. Configure Redirect URIs/Origins
 
    The **Sign-in redirect URIs** should include:
-   - `app.immich:///oauth-callback` - for logging in with OAuth from the [Mobile App](/features/mobile-app.mdx)
+   - `app.immich:///oauth-callback` — for logging in with OAuth from the [Mobile App](/features/mobile-app.mdx)
+   - `de.opennoodle.gallery:///oauth-callback` — the branded mobile callback. Register this **as well**; a future app release will switch to it, and registering it now means that release will Just Work.
    - `http://DOMAIN:PORT/auth/login` - for logging in with OAuth from the Web Client
    - `http://DOMAIN:PORT/user-settings` - for manually linking OAuth in the Web Client
 
@@ -37,6 +38,7 @@ Before enabling OAuth in Gallery, a new client application needs to be configure
 
    Mobile
    - `app.immich:///oauth-callback` (You **MUST** include this for iOS and Android mobile apps to work properly)
+   - `de.opennoodle.gallery:///oauth-callback` (You **MUST** include this as well; a future app release will switch to it)
 
    Localhost
    - `http://localhost:2283/auth/login`
@@ -98,14 +100,14 @@ The Issuer URL should look something like the following, and return a valid json
 The `.well-known/openid-configuration` part of the url is optional and will be automatically added during discovery.
 :::
 
-## Auto launch
+## Auto Launch
 
 When Auto Launch is enabled, the login page will automatically redirect the user to the OAuth authorization url, to login with OAuth. To access the login screen again, use the browser's back button, or navigate directly to `/auth/login?autoLaunch=0`.
 Auto Launch can also be enabled on a per-request basis by navigating to `/auth/login?autoLaunch=1`, this can be useful in situations where Gallery is called from e.g. Nextcloud using the _External sites_ app and the _oidc_ app so as to enable users to directly interact with a logged-in instance of Gallery.
 
-## Mobile redirect URI
+## Mobile Redirect URI
 
-The redirect URI for the mobile app is `app.immich:///oauth-callback`, which is a [Custom Scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app). If this custom scheme is an invalid redirect URI for your OAuth Provider, you can work around this by doing the following:
+The mobile app currently sends `app.immich:///oauth-callback` as its redirect URI, which is a [Custom Scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app). If this custom scheme is an invalid redirect URI for your OAuth Provider, you can work around this by doing the following:
 
 1. Configure an http(s) endpoint to forwards requests to `app.immich:///oauth-callback`
 2. Whitelist the new endpoint as a valid redirect URI with your provider.
@@ -117,12 +119,14 @@ With these steps in place, you should be able to use OAuth from the [Mobile App]
 Gallery has a route (`/api/oauth/mobile-redirect`) that is already configured to forward requests to `app.immich:///oauth-callback`, and can be used for step 1.
 :::
 
-## Example configuration
+The Android app registers **both** `app.immich` and `de.opennoodle.gallery` as callback schemes, and the server accepts a callback on either, so both redirect URIs work. The app currently _sends_ `app.immich:///oauth-callback`; if you enable **Mobile Redirect URI Override**, the server bounces the browser back to that same URI.
+
+## Example Configuration
 
 <details>
-<summary>Authelia example</summary>
+<summary>Authelia Example</summary>
 
-### Authelia example
+### Authelia Example
 
 Here's an example of OAuth configured for Authelia:
 
@@ -166,6 +170,7 @@ identity_providers:
           - 'https://example.immich.app/auth/login'
           - 'https://example.immich.app/user-settings'
           - 'app.immich:///oauth-callback'
+          - 'de.opennoodle.gallery:///oauth-callback'
         scopes:
           - 'openid'
           - 'profile'
@@ -205,9 +210,9 @@ Configuration of OAuth in Gallery System Settings
 </details>
 
 <details>
-<summary>Authentik example</summary>
+<summary>Authentik Example</summary>
 
-### Authentik example
+### Authentik Example
 
 Here's an example of OAuth configured for Authentik:
 
@@ -236,9 +241,9 @@ Configuration of OAuth in Gallery System Settings
 </details>
 
 <details>
-<summary>Google example</summary>
+<summary>Google Example</summary>
 
-### Google example
+### Google Example
 
 Here's an example of OAuth configured for Google:
 
@@ -267,9 +272,9 @@ Configuration of OAuth in Gallery System Settings
 </details>
 
 <details>
-<summary>Keycloak example</summary>
+<summary>Keycloak Example</summary>
 
-### Keycloak example
+### Keycloak Example
 
 Here's an example of OAuth configured for Keycloak:
 
