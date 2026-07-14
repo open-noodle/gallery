@@ -1,9 +1,9 @@
 <script lang="ts">
+  import { lazyComponent } from '#lib/utils/lazy-component.svelte.ts';
+  import { shortcuts } from '#lib/actions/shortcut.ts';
   import Portal from '#lib/elements/Portal.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
-  import { queryClient } from '#lib/queries/client.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { getNextAsset, getPreviousAsset } from '#lib/utils/asset-utils.ts';
   import {
@@ -12,8 +12,8 @@
     type DifferingMetadataFields,
   } from '#lib/utils/duplicate-utils.ts';
   import { navigate } from '#lib/utils/navigation.ts';
-  import { type AssetResponseDto } from '@immich/sdk';
-  import { Button, Icon, shortcuts } from '@immich/ui';
+  import { getAssetInfo, type AssetResponseDto } from '@immich/sdk';
+  import { Button, Icon } from '@immich/ui';
   import { mdiCheck, mdiChevronDown, mdiChevronUp, mdiImageMultipleOutline, mdiTrashCanOutline } from '@mdi/js';
   import { onDestroy, onMount } from 'svelte';
   import { t } from 'svelte-i18n';
@@ -83,7 +83,7 @@
   };
 
   const onViewAsset = async ({ id }: AssetResponseDto) => {
-    const asset = await queryClient.query(getAssetInfoQuery({ ...authManager.params, id }));
+    const asset = await getAssetInfo({ ...authManager.params, id });
     assetViewerManager.setAsset(asset);
     await navigate({ targetRoute: 'current', assetId: asset.id });
   };
@@ -105,10 +105,14 @@
     nextAsset: getNextAsset(assets, assetViewerManager.asset),
     previousAsset: getPreviousAsset(assets, assetViewerManager.asset),
   });
+
+  // Mounting the viewer through `{#await}` leaves it permanently unreactive on reopen.
+  // See lazyComponent().
+  const LazyAssetViewer = lazyComponent(() => import('#lib/components/asset-viewer/AssetViewer.svelte'));
 </script>
 
-<svelte:window
-  {@attach shortcuts([
+<svelte:document
+  use:shortcuts={[
     { shortcut: { key: 'a' }, onShortcut: onSelectAll },
     {
       shortcut: { key: 's' },
@@ -117,25 +121,23 @@
     { shortcut: { key: 'd' }, onShortcut: onSelectNone },
     { shortcut: { key: 'c', shift: true }, onShortcut: handleResolve },
     { shortcut: { key: 's', shift: true }, onShortcut: handleStack },
-  ])}
+  ]}
 />
 
 <div class="px-0.2 mx-auto mb-4 max-w-5xl rounded-3xl border border-gray-300 py-6 dark:border-2 dark:border-gray-700">
   <div class="mb-4 flex w-full flex-wrap place-content-end justify-between gap-y-6 px-6">
     <!-- MARK ALL BUTTONS -->
     <div class="flex text-xs text-black">
-      <Button class="rounded-s-full" size="small" color="primary" leadingIcon={mdiCheck} onclick={onSelectAll}>
-        {$t('select_keep_all')}
-      </Button>
+      <Button class="rounded-s-full" size="small" color="primary" leadingIcon={mdiCheck} onclick={onSelectAll}
+        >{$t('select_keep_all')}</Button
+      >
       <Button
         class="rounded-e-full"
         size="small"
         color="secondary"
         leadingIcon={mdiTrashCanOutline}
-        onclick={onSelectNone}
+        onclick={onSelectNone}>{$t('select_trash_all')}</Button
       >
-        {$t('select_trash_all')}
-      </Button>
     </div>
 
     <!-- CONFIRM BUTTONS -->
@@ -203,7 +205,8 @@
 </div>
 
 {#if assetViewerManager.isViewing}
-  {#await import('#lib/components/asset-viewer/AssetViewer.svelte') then { default: AssetViewer }}
+  {#if LazyAssetViewer.current}
+    {const AssetViewer = $derived(LazyAssetViewer.current)}
     <Portal target="body">
       <AssetViewer
         cursor={assetCursor}
@@ -215,5 +218,5 @@
         }}
       />
     </Portal>
-  {/await}
+  {/if}
 {/if}
