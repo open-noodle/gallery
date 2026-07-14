@@ -1,6 +1,9 @@
 <script lang="ts">
-  import type { AssetCursor } from '#lib/components/asset-viewer/AssetViewer.svelte';
+  import { lazyComponent } from '#lib/utils/lazy-component.svelte.ts';
+  import { goto } from '$app/navigation';
+  import { shortcuts, type ShortcutOptions } from '#lib/actions/shortcut.ts';
   import type { Action } from '#lib/components/asset-viewer/actions/action.ts';
+  import type { AssetCursor } from '#lib/components/asset-viewer/AssetViewer.svelte';
   import Thumbnail from '#lib/components/assets/thumbnail/Thumbnail.svelte';
   import TimelineBucketCard from '#lib/components/timeline/TimelineBucketCard.svelte';
   import TimelineRouteGroupingBar from '#lib/components/timeline/TimelineRouteGroupingBar.svelte';
@@ -32,10 +35,9 @@
   import { isTimelineAsset, toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { TUNABLES } from '#lib/utils/tunables.ts';
   import { type AssetResponseDto } from '@immich/sdk';
-  import { modalManager, shortcuts, type ShortcutOptions } from '@immich/ui';
+  import { modalManager } from '@immich/ui';
   import { debounce } from 'lodash-es';
   import { t } from 'svelte-i18n';
-  import { goto } from '$app/navigation';
 
   const {
     TIMELINE: { INTERSECTION_EXPAND_TOP, INTERSECTION_EXPAND_BOTTOM },
@@ -447,10 +449,13 @@
     nextAsset: getNextAsset(navigationAssets, assetViewerManager.asset),
     previousAsset: getPreviousAsset(navigationAssets, assetViewerManager.asset),
   });
+
+  // Mounting the viewer through `{#await}` leaves it permanently unreactive on reopen.
+  // See lazyComponent().
+  const LazyAssetViewer = lazyComponent(() => import('#lib/components/asset-viewer/AssetViewer.svelte'));
 </script>
 
-<svelte:window {@attach shortcuts(shortcutList)} />
-<svelte:document onselectstart={onSelectStart} onscroll={() => updateSlidingWindow()} />
+<svelte:document onselectstart={onSelectStart} use:shortcuts={shortcutList} onscroll={() => updateSlidingWindow()} />
 
 <div bind:this={galleryViewerElement} data-testid="gallery-viewer">
   {#if enableGrouping && assets.length > 0}
@@ -534,7 +539,8 @@
 <!-- Overlay Asset Viewer -->
 {#if assetViewerManager.isViewing}
   <Portal target="body">
-    {#await import('#lib/components/asset-viewer/AssetViewer.svelte') then { default: AssetViewer }}
+    {#if LazyAssetViewer.current}
+      {const AssetViewer = $derived(LazyAssetViewer.current)}
       <AssetViewer
         cursor={assetCursor}
         onAction={handleAction}
@@ -545,6 +551,6 @@
           handlePromiseError(navigate({ targetRoute: 'current', assetId: null }));
         }}
       />
-    {/await}
+    {/if}
   </Portal>
 {/if}
