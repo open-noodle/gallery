@@ -1,5 +1,5 @@
-import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import { ShallowDehydrateObject } from 'kysely';
+import { createZodDto } from 'nestjs-zod';
 import z from 'zod';
 import { AlbumUser, AuthSharedLink } from 'src/database.js';
 import { HistoryBuilder } from 'src/decorators.js';
@@ -10,7 +10,7 @@ import { UserResponseSchema, mapUser } from 'src/dtos/user.dto.js';
 import { AlbumUserRole, AlbumUserRoleSchema, AssetOrder, AssetOrderSchema } from 'src/enum.js';
 import type { MaybeDehydrated } from 'src/types.js';
 import { asDateTimeString } from 'src/utils/date.js';
-import { emptyStringToNull, nullToEmptyString, stringToBool } from 'src/validation.js';
+import { stringToBool } from 'src/validation.js';
 
 const AlbumUserAddSchema = z
   .object({
@@ -19,12 +19,109 @@ const AlbumUserAddSchema = z
   })
   .meta({ id: 'AlbumUserAddDto' });
 
+const AddUsersSchema = z
+  .object({
+    albumUsers: z.array(AlbumUserAddSchema).min(1).describe('Album users to add'),
+  })
+  .meta({ id: 'AddUsersDto' });
+
 const AlbumUserCreateSchema = z
   .object({
     userId: z.uuidv4().describe('User ID'),
     role: AlbumUserRoleSchema,
   })
   .meta({ id: 'AlbumUserCreateDto' });
+
+const CreateAlbumSchema = z
+  .object({
+    albumName: z.string().describe('Album name'),
+    // TODO: drop the empty-string-to-null transform in v4 (clients should send null)
+    description: z
+      .string()
+      .nullable()
+      .transform((value) => (value === '' ? null : value))
+      .optional()
+      .describe('Album description')
+      .meta({
+        ...new HistoryBuilder()
+          .added('v1')
+          .updated(
+            'v3',
+            'Sending an empty string is deprecated; send null instead. Empty strings will no longer be coerced to null in v4.',
+          )
+          .getExtensions(),
+      }),
+    albumUsers: z.array(AlbumUserCreateSchema).optional().describe('Album users'),
+    assetIds: z.array(z.uuidv4()).optional().describe('Initial asset IDs'),
+  })
+  .meta({ id: 'CreateAlbumDto' });
+
+const AlbumsAddAssetsSchema = z
+  .object({
+    albumIds: z.array(z.uuidv4()).describe('Album IDs'),
+    assetIds: z.array(z.uuidv4()).describe('Asset IDs'),
+  })
+  .meta({ id: 'AlbumsAddAssetsDto' });
+
+const AlbumsAddAssetsResponseSchema = z
+  .object({
+    success: z.boolean().describe('Operation success'),
+    error: BulkIdErrorReasonSchema.optional(),
+  })
+  .meta({ id: 'AlbumsAddAssetsResponseDto' });
+
+const UpdateAlbumSchema = z
+  .object({
+    albumName: z.string().optional().describe('Album name'),
+    // TODO: drop the empty-string-to-null transform in v4 (clients should send null)
+    description: z
+      .string()
+      .nullable()
+      .transform((value) => (value === '' ? null : value))
+      .optional()
+      .describe('Album description')
+      .meta({
+        ...new HistoryBuilder()
+          .added('v1')
+          .updated(
+            'v3',
+            'Sending an empty string is deprecated; send null instead. Empty strings will no longer be coerced to null in v4.',
+          )
+          .getExtensions(),
+      }),
+    albumThumbnailAssetId: z.uuidv4().optional().describe('Album thumbnail asset ID'),
+    isActivityEnabled: z.boolean().optional().describe('Enable activity feed'),
+    order: AssetOrderSchema.optional(),
+  })
+  .meta({ id: 'UpdateAlbumDto' });
+
+const GetAlbumsSchema = z
+  .object({
+    id: z.uuidv4().optional().describe('Album ID'),
+    name: z.string().optional().describe('Album name (exact match)'),
+    isOwned: stringToBool
+      .optional()
+      .describe('Filter by ownership: true = only owned, false = only shared-with-me, undefined = no filter'),
+    isShared: stringToBool
+      .optional()
+      .describe('Filter by shared status: true = only shared, false = not shared, undefined = no filter'),
+    assetId: z.uuidv4().optional().describe('Filter albums containing this asset ID (ignores other parameters)'),
+  })
+  .meta({ id: 'GetAlbumsDto' });
+
+const AlbumStatisticsResponseSchema = z
+  .object({
+    owned: z.int().min(0).describe('Number of owned albums'),
+    shared: z.int().min(0).describe('Number of shared albums'),
+    notShared: z.int().min(0).describe('Number of non-shared albums'),
+  })
+  .meta({ id: 'AlbumStatisticsResponseDto' });
+
+const UpdateAlbumUserSchema = z
+  .object({
+    role: AlbumUserRoleSchema,
+  })
+  .meta({ id: 'UpdateAlbumUserDto' });
 
 const AlbumUserResponseSchema = z
   .object({
@@ -40,21 +137,31 @@ const ContributorCountResponseSchema = z
   })
   .meta({ id: 'ContributorCountResponseDto' });
 
+const AlbumSharedSpaceLinkResponseSchema = z
+  .object({
+    spaceId: z.uuidv4().describe('Shared space ID this album is linked into'),
+    spaceName: z.string().describe('Shared space name'),
+    linkedById: z.uuidv4().nullable().describe('User who linked the album into the space'),
+    showInTimeline: z.boolean().describe('Whether the album appears in the aggregated space timeline'),
+  })
+  .meta({ id: 'AlbumSharedSpaceLinkResponseDto' });
+
 export const AlbumResponseSchema = z
   .object({
     id: z.uuidv4().describe('Album ID'),
     albumName: z.string().describe('Album name'),
     description: z
       .string()
-      .nullable()
       .describe('Album description')
-      .meta(
-        new HistoryBuilder()
+      .meta({
+        ...new HistoryBuilder()
           .added('v1')
-          .updated('v3', 'An empty string is returned instead of null for backwards compatibility.')
-          .noMoreMrEmptyString()
+          .updated(
+            'v3',
+            'An empty string is returned instead of null for backwards compatibility; null will be returned in v4.',
+          )
           .getExtensions(),
-      ),
+      }),
     // TODO: use `isoDatetimeToDate` when using `ZodSerializerDto` on the controllers.
     createdAt: z.string().meta({ format: 'date-time' }).describe('Creation date'),
     // TODO: use `isoDatetimeToDate` when using `ZodSerializerDto` on the controllers.
@@ -88,98 +195,37 @@ export const AlbumResponseSchema = z
       .optional()
       .describe('UTC representation of (local) end date (latest asset)'),
     isActivityEnabled: z.boolean().describe('Activity feed enabled'),
-    isPinned: z.boolean().describe('Is album pinned'),
     order: AssetOrderSchema.optional(),
     contributorCounts: z.array(ContributorCountResponseSchema).optional(),
+    // rbac-6: shared-space links for this album — populated ONLY when the caller owns the album.
+    sharedSpaceLinks: z.array(AlbumSharedSpaceLinkResponseSchema).optional(),
   })
   .meta({ id: 'AlbumResponseDto' });
 
-export class AlbumUserParamDto extends createZodDto({
+const AlbumUserParamSchema = z.object({
   id: z.uuidv4().describe('Album ID'),
   // TODO: disallow 'me' as a shortcut in v4 and type userId as uuidv4
   userId: z
     .string()
-    .refine((value) => value === 'me' || z.uuidv4().validate(value), {
+    .refine((value) => value === 'me' || z.uuidv4().safeParse(value).success, {
       error: 'Must be a UUID v4 or "me"',
     })
     .describe('Album user ID, or "me" to reference the current user.')
     .meta(new HistoryBuilder().updated('v3', '"me" as a value is deprecated').getExtensions()),
-}) {}
+});
 
-export class AddUsersDto extends createZodDto({
-  albumUsers: z.array(AlbumUserAddSchema).min(1).describe('Album users to add'),
-}) {}
-
+export class AlbumUserParamDto extends createZodDto(AlbumUserParamSchema) {}
+export class AddUsersDto extends createZodDto(AddUsersSchema) {}
 export class AlbumUserCreateDto extends createZodDto(AlbumUserCreateSchema) {}
-
-export class CreateAlbumDto extends createZodDto({
-  albumName: z.string().describe('Album name'),
-  description: emptyStringToNull
-    .optional()
-    .describe('Album description')
-    .meta(
-      new HistoryBuilder()
-        .added('v1')
-        .updated('v3', 'Sending an empty string is deprecated; send null instead.')
-        .noMoreMrEmptyString()
-        .getExtensions(),
-    ),
-  albumUsers: z.array(AlbumUserCreateSchema).optional().describe('Album users'),
-  assetIds: z.array(z.uuidv4()).optional().describe('Initial asset IDs'),
-}) {}
-
-export class AlbumsAddAssetsDto extends createZodDto({
-  albumIds: z.array(z.uuidv4()).describe('Album IDs'),
-  assetIds: z.array(z.uuidv4()).describe('Asset IDs'),
-}) {}
-
-export class AlbumsAddAssetsResponseDto extends createZodDto({
-  success: z.boolean().describe('Operation success'),
-  error: BulkIdErrorReasonSchema.optional(),
-}) {}
-
-export class UpdateAlbumDto extends createZodDto({
-  albumName: z.string().optional().describe('Album name'),
-  description: emptyStringToNull
-    .optional()
-    .describe('Album description')
-    .meta(
-      new HistoryBuilder()
-        .added('v1')
-        .updated('v3', 'Sending an empty string is deprecated; send null instead.')
-        .noMoreMrEmptyString()
-        .getExtensions(),
-    ),
-  albumThumbnailAssetId: z.uuidv4().optional().describe('Album thumbnail asset ID'),
-  isActivityEnabled: z.boolean().optional().describe('Enable activity feed'),
-  isPinned: z.boolean().optional().describe('Is album pinned'),
-  order: AssetOrderSchema.optional(),
-}) {}
-
-export class GetAlbumsDto extends createZodDto({
-  id: z.uuidv4().optional().describe('Album ID'),
-  name: z.string().optional().describe('Album name (exact match)'),
-  isOwned: stringToBool
-    .optional()
-    .describe('Filter by ownership: true = only owned, false = only shared-with-me, undefined = no filter'),
-  isShared: stringToBool
-    .optional()
-    .describe('Filter by shared status: true = only shared, false = not shared, undefined = no filter'),
-  assetId: z.uuidv4().optional().describe('Filter albums containing this asset ID (ignores other parameters)'),
-}) {}
-
-export class AlbumStatisticsResponseDto extends createZodDto({
-  owned: z.int().min(0).describe('Number of owned albums'),
-  shared: z.int().min(0).describe('Number of shared albums'),
-  notShared: z.int().min(0).describe('Number of non-shared albums'),
-}) {}
-
-export class UpdateAlbumUserDto extends createZodDto({
-  role: AlbumUserRoleSchema,
-}) {}
-
+export class CreateAlbumDto extends createZodDto(CreateAlbumSchema) {}
+export class AlbumsAddAssetsDto extends createZodDto(AlbumsAddAssetsSchema) {}
+export class AlbumsAddAssetsResponseDto extends createZodDto(AlbumsAddAssetsResponseSchema) {}
+export class UpdateAlbumDto extends createZodDto(UpdateAlbumSchema) {}
+export class GetAlbumsDto extends createZodDto(GetAlbumsSchema) {}
+export class AlbumStatisticsResponseDto extends createZodDto(AlbumStatisticsResponseSchema) {}
+export class UpdateAlbumUserDto extends createZodDto(UpdateAlbumUserSchema) {}
 export class AlbumResponseDto extends createZodDto(AlbumResponseSchema) {}
-
+export class AlbumSharedSpaceLinkResponseDto extends createZodDto(AlbumSharedSpaceLinkResponseSchema) {}
 class AlbumUserResponseDto extends createZodDto(AlbumUserResponseSchema) {}
 
 export type MapAlbumDto = {
@@ -193,7 +239,6 @@ export type MapAlbumDto = {
   updatedAt: Date;
   id: string;
   isActivityEnabled: boolean;
-  isPinned: boolean;
   order: AssetOrder;
 };
 
@@ -224,7 +269,8 @@ export const mapAlbum = (entity: MaybeDehydrated<MapAlbumDto>, { auth }: { auth?
 
   return {
     albumName: entity.albumName,
-    description: nullToEmptyString(entity.description),
+    // TODO: return null instead of '' in v4
+    description: entity.description ?? '',
     albumThumbnailAssetId: entity.albumThumbnailAssetId,
     createdAt: asDateTimeString(entity.createdAt),
     updatedAt: asDateTimeString(entity.updatedAt),
@@ -236,7 +282,6 @@ export const mapAlbum = (entity: MaybeDehydrated<MapAlbumDto>, { auth }: { auth?
     endDate: asDateTimeString(endDate),
     assetCount: entity.assets?.length || 0,
     isActivityEnabled: entity.isActivityEnabled,
-    isPinned: entity.isPinned,
     order: entity.order,
   };
 };
