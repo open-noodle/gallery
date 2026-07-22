@@ -697,7 +697,7 @@ describe(NotificationService.name, () => {
       const auth = { user: { id: newUuid() } } as any;
       const id = newUuid();
       mocks.access.notification.checkOwnerAccess.mockResolvedValue(new Set([id]));
-       
+
       mocks.notification.get.mockResolvedValue(undefined);
 
       await expect(sut.get(auth, id)).rejects.toThrow('Notification not found');
@@ -740,7 +740,6 @@ describe(NotificationService.name, () => {
 
   describe('onJobError', () => {
     it('should return early if no admin exists', async () => {
-       
       mocks.user.getAdmin.mockResolvedValue(undefined);
 
       await sut.onJobError({ job: { name: JobName.DatabaseBackup, data: {} }, error: new Error('fail') });
@@ -843,7 +842,6 @@ describe(NotificationService.name, () => {
 
   describe('sendTestEmail', () => {
     it('should throw if user is not found', async () => {
-       
       mocks.user.get.mockResolvedValue(undefined);
       await expect(sut.sendTestEmail('user-id', configs.smtpEnabled.notifications.smtp)).rejects.toThrow(
         'User not found',
