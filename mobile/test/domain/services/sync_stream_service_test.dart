@@ -16,8 +16,8 @@ import 'package:immich_mobile/infrastructure/repositories/store.repository.dart'
 import 'package:immich_mobile/infrastructure/repositories/sync_api.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/sync_stream.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/trashed_local_asset.repository.dart';
-import 'package:immich_mobile/models/server_info/server_version.model.dart';
 import 'package:immich_mobile/repositories/asset_media.repository.dart';
+import 'package:immich_mobile/utils/semver.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openapi/api.dart';
 
@@ -35,6 +35,30 @@ class _AbortCallbackWrapper {
 }
 
 class _MockAbortCallbackWrapper extends Mock implements _AbortCallbackWrapper {}
+
+/// A /server/features response; [syncRequestTypes] defaults to ABSENT — the shape an
+/// older fork server (no capability signalling) produces.
+ServerFeaturesDto makeServerFeatures({Optional<List<String>?> syncRequestTypes = const Optional.absent()}) =>
+    ServerFeaturesDto(
+      configFile: false,
+      duplicateDetection: false,
+      email: false,
+      facialRecognition: false,
+      importFaces: false,
+      map: true,
+      oauth: false,
+      oauthAutoLaunch: false,
+      ocr: false,
+      passwordLogin: true,
+      peopleStatistics: false,
+      realtimeTranscoding: false,
+      reverseGeocoding: true,
+      search: true,
+      sidecar: true,
+      smartSearch: false,
+      trash: true,
+      syncRequestTypes: syncRequestTypes,
+    );
 
 void main() {
   late SyncStreamService sut;
@@ -57,7 +81,7 @@ void main() {
     TestWidgetsFlutterBinding.ensureInitialized();
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     registerFallbackValue(LocalAssetStub.image1);
-    registerFallbackValue(const ServerVersion(major: 2, minor: 5, patch: 0));
+    registerFallbackValue(const SemVer(major: 2, minor: 5, patch: 0));
 
     db = Drift(drift.DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
     await StoreService.init(storeRepository: StoreRepository(db));
@@ -101,6 +125,7 @@ void main() {
         any(),
         onReset: any(named: 'onReset'),
         serverVersion: any(named: 'serverVersion'),
+        supportedSyncTypes: any(named: 'supportedSyncTypes'),
         abortSignal: any(named: 'abortSignal'),
       ),
     ).thenAnswer((invocation) async {
@@ -111,9 +136,11 @@ void main() {
     when(() => mockSyncApiRepo.deleteSyncAck(any())).thenAnswer((_) async => {});
 
     when(() => mockApi.serverInfoApi).thenReturn(mockServerApi);
-    when(() => mockServerApi.getServerVersion()).thenAnswer(
-      (_) async => ServerVersionResponseDto(major: 1, minor: 132, patch_: 0, prerelease: null, featureLevel: 1),
-    );
+    when(
+      () => mockServerApi.getServerVersion(),
+    ).thenAnswer((_) async => ServerVersionResponseDto(major: 1, minor: 132, patch_: 0, prerelease: null, featureLevel: 1));
+    // Default: a server that predates capability signalling (no syncRequestTypes field).
+    when(() => mockServerApi.getServerFeatures()).thenAnswer((_) async => makeServerFeatures());
 
     when(() => mockSyncStreamRepo.updateUsersV1(any())).thenAnswer(successHandler);
     when(() => mockSyncStreamRepo.deleteUsersV1(any())).thenAnswer(successHandler);
@@ -658,79 +685,6 @@ void main() {
     });
   });
 
-  group("SyncStreamService - pending reset", () {
-    SyncEvent pendingReset(SyncRequestType type, String ack) =>
-        SyncEvent(type: SyncEntityType.syncPendingResetV1, data: SyncPendingResetV1(type: type), ack: ack);
-
-    setUp(() {
-      when(() => mockSyncStreamRepo.resetAssetOcrV1()).thenAnswer((_) async {});
-    });
-
-    test("resets OCR and acks the event", () async {
-      await simulateEvents([pendingReset(SyncRequestType.assetOcrV1, "1")]);
-
-      verifyInOrder([() => mockSyncStreamRepo.resetAssetOcrV1(), () => mockSyncApiRepo.ack(["1"])]);
-    });
-
-    test("acks each reset individually", () async {
-      await simulateEvents([
-        pendingReset(SyncRequestType.assetOcrV1, "1"),
-        pendingReset(SyncRequestType.assetOcrV1, "2"),
-      ]);
-
-      verifyInOrder([
-        () => mockSyncStreamRepo.resetAssetOcrV1(),
-        () => mockSyncApiRepo.ack(["1"]),
-        () => mockSyncStreamRepo.resetAssetOcrV1(),
-        () => mockSyncApiRepo.ack(["2"]),
-      ]);
-    });
-
-    test("throws and does not ack an unsupported reset", () async {
-      await expectLater(
-        simulateEvents([pendingReset(SyncRequestType.usersV1, "1")]),
-        throwsA(isA<UnsupportedError>()),
-      );
-
-      verifyNever(() => mockSyncStreamRepo.resetAssetOcrV1());
-      verifyNever(() => mockSyncApiRepo.ack(any()));
-    });
-  });
-
-  group("SyncStreamService - server version", () {
-    Future<ServerVersion> syncWith(ServerVersionResponseDto dto) async {
-      when(() => mockServerApi.getServerVersion()).thenAnswer((_) async => dto);
-
-      await sut.sync();
-
-      final captured = verify(
-        () => mockSyncApiRepo.streamChanges(
-          any(),
-          onReset: any(named: 'onReset'),
-          serverVersion: captureAny(named: 'serverVersion'),
-          abortSignal: any(named: 'abortSignal'),
-        ),
-      ).captured;
-      return captured.single as ServerVersion;
-    }
-
-    test("supports pending resets from feature level 3", () async {
-      final version = await syncWith(
-        ServerVersionResponseDto(major: 3, minor: 4, patch_: 0, prerelease: null, featureLevel: 3),
-      );
-
-      expect(version.supportsSyncPendingReset, isTrue);
-    });
-
-    test("does not support pending resets below feature level 3", () async {
-      final version = await syncWith(
-        ServerVersionResponseDto(major: 3, minor: 4, patch_: 0, prerelease: null, featureLevel: 2),
-      );
-
-      expect(version.supportsSyncPendingReset, isFalse);
-    });
-  });
-
   group("SyncStreamService - remote trash & restore", () {
     setUp(() async {
       await Store.put(StoreKey.manageLocalMediaAndroid, true);
@@ -890,11 +844,39 @@ void main() {
   });
 
   group('SyncStreamService - Sync Migration', () {
-    test('ensure that asset payload migrations run', () async {
+    test('ensure that <2.5.0 migrations run', () async {
       await Store.put(StoreKey.syncMigrationStatus, "[]");
-      when(() => mockServerApi.getServerVersion()).thenAnswer(
-        (_) async => ServerVersionResponseDto(major: 3, minor: 0, patch_: 0, prerelease: null, featureLevel: 1),
+      when(
+        () => mockServerApi.getServerVersion(),
+      ).thenAnswer((_) async => ServerVersionResponseDto(major: 2, minor: 4, patch_: 1, prerelease: null, featureLevel: 1));
+
+      await sut.sync();
+
+      verifyInOrder([
+        () => mockSyncApiRepo.deleteSyncAck([
+          SyncEntityType.assetExifV1,
+          SyncEntityType.partnerAssetExifV1,
+          SyncEntityType.albumAssetExifCreateV1,
+          SyncEntityType.albumAssetExifUpdateV1,
+        ]),
+        () => mockSyncMigrationRepo.v20260128CopyExifWidthHeightToAsset(),
+      ]);
+
+      // should only run on server >2.5.0
+      verifyNever(
+        () => mockSyncApiRepo.deleteSyncAck([
+          SyncEntityType.assetV1,
+          SyncEntityType.partnerAssetV1,
+          SyncEntityType.albumAssetCreateV1,
+          SyncEntityType.albumAssetUpdateV1,
+        ]),
       );
+    });
+    test('ensure that >=2.5.0 migrations run', () async {
+      await Store.put(StoreKey.syncMigrationStatus, "[]");
+      when(
+        () => mockServerApi.getServerVersion(),
+      ).thenAnswer((_) async => ServerVersionResponseDto(major: 2, minor: 5, patch_: 0, prerelease: null, featureLevel: 1));
       await sut.sync();
 
       verifyInOrder([
@@ -910,7 +892,6 @@ void main() {
           SyncEntityType.albumAssetCreateV1,
           SyncEntityType.albumAssetUpdateV1,
         ]),
-        () => mockSyncApiRepo.deleteSyncAck([SyncEntityType.assetV1, SyncEntityType.assetV2]),
       ]);
 
       // v20260128_ResetAssetV1 writes that v20260128_CopyExifWidthHeightToAsset has been completed
@@ -923,13 +904,94 @@ void main() {
         '["${SyncMigrationTask.v20260128_CopyExifWidthHeightToAsset.name}"]',
       );
 
-      when(() => mockServerApi.getServerVersion()).thenAnswer(
-        (_) async => ServerVersionResponseDto(major: 3, minor: 0, patch_: 0, prerelease: null, featureLevel: 1),
-      );
+      when(
+        () => mockServerApi.getServerVersion(),
+      ).thenAnswer((_) async => ServerVersionResponseDto(major: 2, minor: 4, patch_: 1, prerelease: null, featureLevel: 1));
 
       await sut.sync();
 
       verifyNever(() => mockSyncMigrationRepo.v20260128CopyExifWidthHeightToAsset());
+    });
+  });
+
+  group('SyncStreamService - sync capability detection', () {
+    Set<String>? capturedSupportedTypes() {
+      final captured = verify(
+        () => mockSyncApiRepo.streamChanges(
+          any(),
+          onReset: any(named: 'onReset'),
+          serverVersion: any(named: 'serverVersion'),
+          supportedSyncTypes: captureAny(named: 'supportedSyncTypes'),
+          abortSignal: any(named: 'abortSignal'),
+        ),
+      ).captured;
+      return captured.single as Set<String>?;
+    }
+
+    test('passes the server-declared sync request types through to streamChanges', () async {
+      when(() => mockServerApi.getServerFeatures()).thenAnswer(
+        (_) async => makeServerFeatures(syncRequestTypes: const Optional.present(['AssetsV1', 'SharedSpaceAlbumsV1'])),
+      );
+
+      await sut.sync();
+
+      expect(capturedSupportedTypes(), {'AssetsV1', 'SharedSpaceAlbumsV1'});
+    });
+
+    test('passes null when the server predates capability signalling (field absent)', () async {
+      // The generated DTO's DEFAULT is Optional.present([]) — an ABSENT field must not
+      // collapse into "declares nothing", which would silently disable fork sync types.
+      when(() => mockServerApi.getServerFeatures()).thenAnswer((_) async => makeServerFeatures());
+
+      await sut.sync();
+
+      expect(capturedSupportedTypes(), isNull);
+    });
+
+    test('passes null and still syncs when the features fetch fails', () async {
+      when(() => mockServerApi.getServerFeatures()).thenThrow(ApiException(500, 'boom'));
+
+      final result = await sut.sync();
+
+      expect(result, isTrue);
+      expect(capturedSupportedTypes(), isNull);
+    });
+
+    test('the post-reset re-stream carries the same declared types', () async {
+      // A server-requested reset triggers a full resync — the moment the fork tables get
+      // rebuilt — so dropping the declaration there would reintroduce the empty-tables bug.
+      when(
+        () => mockServerApi.getServerFeatures(),
+      ).thenAnswer((_) async => makeServerFeatures(syncRequestTypes: const Optional.present(['SharedSpaceAlbumsV1'])));
+      var calls = 0;
+      when(
+        () => mockSyncApiRepo.streamChanges(
+          any(),
+          onReset: any(named: 'onReset'),
+          serverVersion: any(named: 'serverVersion'),
+          supportedSyncTypes: any(named: 'supportedSyncTypes'),
+          abortSignal: any(named: 'abortSignal'),
+        ),
+      ).thenAnswer((invocation) async {
+        calls++;
+        if (calls == 1) {
+          (invocation.namedArguments[const Symbol('onReset')] as Function)();
+        }
+      });
+
+      await sut.sync();
+
+      final captured = verify(
+        () => mockSyncApiRepo.streamChanges(
+          any(),
+          onReset: any(named: 'onReset'),
+          serverVersion: any(named: 'serverVersion'),
+          supportedSyncTypes: captureAny(named: 'supportedSyncTypes'),
+          abortSignal: any(named: 'abortSignal'),
+        ),
+      ).captured;
+      expect(captured, hasLength(2));
+      expect(captured[1], {'SharedSpaceAlbumsV1'});
     });
   });
 }
