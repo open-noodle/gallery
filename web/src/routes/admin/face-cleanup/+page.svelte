@@ -1,6 +1,8 @@
 <script lang="ts">
   import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
   import { Route } from '#lib/route.ts';
+  import ReadOnlyDemoNotice from '#lib/components/admin/ReadOnlyDemoNotice.svelte';
+  import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { triggerScan } from '@immich/sdk';
   import { Button, Icon, toastManager } from '@immich/ui';
   import { mdiAccountSearch, mdiArrowRight, mdiRadar, mdiRefresh, mdiSwapHorizontal } from '@mdi/js';
@@ -10,6 +12,8 @@
   import { faceCleanupBreadcrumbs } from './breadcrumbs';
 
   // Local types for the loosely-typed SDK response (mirrors scan/+page.svelte).
+  const isReadOnlyDemo = $derived(authManager.isReadOnlyDemo);
+
   interface ScanTotals {
     flaggedFaces: number;
     affectedPersons: number;
@@ -110,6 +114,7 @@
 
 <AdminPageLayout breadcrumbs={faceCleanupBreadcrumbs($t)}>
   <div class="mx-auto max-w-screen-xl p-6 sm:p-8">
+    <ReadOnlyDemoNotice />
     <!-- Header. The last-scan chip and its re-scan button stay on the right; the explainer below is
          unconditional (design §3.4) — it used to be gated on `firstVisit`, which hid it after the first scan. -->
     <div class="mb-6 flex flex-wrap items-end justify-between gap-4">
@@ -124,17 +129,19 @@
               {$t('admin.face_cleanup_last_scan')} · {formatDate(scan.finishedAt)}
             </span>
           {/if}
-          <Button
-            color="primary"
-            size="small"
-            disabled={starting || scanRunning}
-            onclick={rescan}
-            data-testid="face-cleanup-rescan"
-            class="gap-2"
-          >
-            <Icon icon={mdiRefresh} size="16" />
-            {$t('admin.face_cleanup_rescan')}
-          </Button>
+          {#if !isReadOnlyDemo}
+            <Button
+              color="primary"
+              size="small"
+              disabled={starting || scanRunning}
+              onclick={rescan}
+              data-testid="face-cleanup-rescan"
+              class="gap-2"
+            >
+              <Icon icon={mdiRefresh} size="16" />
+              {$t('admin.face_cleanup_rescan')}
+            </Button>
+          {/if}
         </div>
       {/if}
     </div>
