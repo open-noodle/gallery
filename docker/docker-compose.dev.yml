@@ -78,6 +78,7 @@ services:
       - ${UPLOAD_LOCATION}/cache:/cache
       - /etc/localtime:/etc/localtime:ro
       - ../packages/plugin-core:/build/plugins/immich-plugin-core
+      - ../packages/plugin-gallery:/build/plugins/gallery-core
     env_file:
       - .env
     environment:
