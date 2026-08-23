@@ -148,6 +148,7 @@ class RemoteAlbumNotifier extends Notifier<RemoteAlbumState> {
     bool? isActivityEnabled,
     bool? isPinned,
     AlbumAssetOrder? order,
+    DateTime? createdAt,
   }) async {
     try {
       final updatedAlbum = await _remoteAlbumService.updateAlbum(
@@ -158,6 +159,7 @@ class RemoteAlbumNotifier extends Notifier<RemoteAlbumState> {
         isActivityEnabled: isActivityEnabled,
         isPinned: isPinned,
         order: order,
+        createdAt: createdAt,
       );
 
       final updatedAlbums = state.albums.map((album) {
