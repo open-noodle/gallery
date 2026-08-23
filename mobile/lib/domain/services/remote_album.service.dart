@@ -142,6 +142,7 @@ class RemoteAlbumService {
     bool? isActivityEnabled,
     bool? isPinned,
     AlbumAssetOrder? order,
+    DateTime? createdAt,
   }) async {
     final owner = await _repository.getOwner(albumId);
     final updatedAlbum = await _albumApiRepository.updateAlbum(
@@ -153,6 +154,7 @@ class RemoteAlbumService {
       isActivityEnabled: isActivityEnabled,
       isPinned: isPinned,
       order: order,
+      createdAt: createdAt,
     );
 
     // Update the local database
