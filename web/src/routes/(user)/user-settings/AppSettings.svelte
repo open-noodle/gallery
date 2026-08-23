@@ -8,7 +8,8 @@
     alwaysLoadOriginalFile,
     alwaysLoadOriginalVideo,
     autoPlayVideo,
-    localeSetting,
+    cropFacesFromAsset,
+    locale,
     loopVideo,
     playVideoThumbnailOnHover,
     showDeleteModal,
@@ -41,15 +42,15 @@
   };
 
   const handleToggleLocaleBrowser = () => {
-    $localeSetting = $localeSetting === 'default' ? fallbackLocale.code : 'default';
+    $locale = $locale === 'default' ? fallbackLocale.code : 'default';
   };
 
   const handleLocaleChange = (newLocale: string | undefined) => {
     if (newLocale) {
-      $localeSetting = newLocale;
+      $locale = newLocale;
     }
   };
-  let editedLocale = $derived(findLocale($localeSetting).code);
+  let editedLocale = $derived(findLocale($locale).code);
   let selectedDate: string = $derived(createDateFormatter(editedLocale).formatDateTime(time));
   let selectedOption = $derived({
     value: findLocale(editedLocale).code || fallbackLocale.code,
@@ -75,11 +76,11 @@
       <SettingsLanguageSelector showSettingDescription />
 
       <Field label={$t('use_browser_locale')} description={$t('use_browser_locale_description')}>
-        <Switch checked={$localeSetting === 'default'} onCheckedChange={handleToggleLocaleBrowser} />
+        <Switch checked={$locale === 'default'} onCheckedChange={handleToggleLocaleBrowser} />
         <Text size="small" class="mt-2 font-mono text-sm">{selectedDate}</Text>
       </Field>
 
-      {#if $localeSetting !== 'default'}
+      {#if $locale !== 'default'}
         <SettingCombobox
           comboboxPlaceholder={$t('searching_locales')}
           {selectedOption}
@@ -94,6 +95,10 @@
 
       <Field label={$t('display_original_photos')} description={$t('display_original_photos_setting_description')}>
         <Switch bind:checked={$alwaysLoadOriginalFile} />
+      </Field>
+
+      <Field label={$t('crop_faces_from_photo')} description={$t('crop_faces_from_photo_description')}>
+        <Switch bind:checked={$cropFacesFromAsset} />
       </Field>
 
       <Field label={$t('video_hover_setting')} description={$t('video_hover_setting_description')}>
