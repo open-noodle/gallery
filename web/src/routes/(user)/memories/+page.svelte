@@ -1,19 +1,18 @@
 <script lang="ts">
-  import { scrollMemory } from '#lib/actions/scroll-memory.svelte.ts';
+  import { scrollMemory } from '#lib/actions/scroll-memory.ts';
+  import LoadingSpinner from '#lib/components/shared-components/LoadingSpinner.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import MemoryCard from '#lib/components/memories/MemoryCard.svelte';
   import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
   import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
   import MemoriesSettingsModal from '#lib/modals/MemoriesSettingsModal.svelte';
-  import { createQuery } from '#lib/queries/client.ts';
-  import { memoriesStatisticsQuery, searchMemoriesQuery } from '#lib/queries/memory.query.ts';
   import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
-  import { getAssetMediaUrl, memoryLaneTitle } from '#lib/utils.ts';
+  import { getAssetMediaUrl, getMemorySubtitle, memoryLaneTitle } from '#lib/utils.ts';
   import { getAltText } from '#lib/utils/thumbnail-util.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import type { MemoryResponseDto } from '@immich/sdk';
-  import { IconButton, LoadingSpinner, modalManager } from '@immich/ui';
+  import { IconButton, modalManager } from '@immich/ui';
   import { mdiTune } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import type { PageData } from './$types';
@@ -24,16 +23,10 @@
 
   const { data }: Props = $props();
 
-  const queries = {
-    memories: createQuery(() => searchMemoriesQuery(memoryManager.filters)),
-    total: createQuery(() => memoriesStatisticsQuery(memoryManager.filters)),
-  };
-  const memories = $derived(queries.memories.data ?? []);
-
   // memories are generated a few days ahead of time, and sorted by `showAt`, so the ones that have
   // not been shown yet come first
   const isUpcoming = (memory: MemoryResponseDto) => !!memory.showAt && new Date(memory.showAt).getTime() > Date.now();
-  const upcomingCount = $derived(memories.filter((memory) => isUpcoming(memory)).length);
+  const upcomingCount = $derived(memoryManager.memories.filter((memory) => isUpcoming(memory)).length);
   const hasUpcoming = $derived(upcomingCount > 0);
 
   const handleSettings = async () => {
@@ -43,14 +36,14 @@
     }
 
     userPreferencesManager.memories = settings;
-    memoryManager.applyPreferences();
+    await memoryManager.applyPreferences();
   };
 </script>
 
 <UserPageLayout
   title={data.meta.title}
-  description={queries.total.data === undefined ? undefined : `(${queries.total.data.toLocaleString($locale)})`}
-  {@attach scrollMemory({ routeStartsWith: Route.memories() })}
+  description={memoryManager.total === undefined ? undefined : `(${memoryManager.total.toLocaleString($locale)})`}
+  use={[[scrollMemory, { routeStartsWith: Route.memories() }]]}
 >
   {#snippet buttons()}
     <div class="flex place-items-center gap-2">
@@ -65,12 +58,12 @@
       />
     </div>
   {/snippet}
-  {#if memories.length > 0}
+  {#if memoryManager.memories.length > 0}
     <div class="grid w-full grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {#if hasUpcoming}
         <div class="col-span-full outline-none">{$t('memories_upcoming')}</div>
       {/if}
-      {#each memories as memory, index (memory.id)}
+      {#each memoryManager.memories as memory, index (memory.id)}
         {#if hasUpcoming && index === upcomingCount}
           <div class="col-span-full outline-none">{$t('memories_current')}</div>
         {/if}
@@ -79,6 +72,7 @@
           item={{
             id: memory.id,
             title: $memoryLaneTitle(memory),
+            subtitle: getMemorySubtitle(memory, $t),
             href: Route.viewMemory({
               id: memory.id,
               assetId: memory.assets[0].id,
@@ -92,7 +86,7 @@
         />
       {/each}
     </div>
-  {:else if queries.memories.isFetching}
+  {:else if memoryManager.loading}
     <div class="flex items-center justify-center py-16">
       <LoadingSpinner size="giant" />
     </div>
