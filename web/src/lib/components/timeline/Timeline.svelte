@@ -315,16 +315,20 @@
     }
     const scrollTarget = assetViewerManager.gridScrollTarget?.at;
     const scrolled = scrollTarget ? await scrollAndLoadAsset(scrollTarget) : false;
-    if (!scrolled) {
-      timelineManager.scrollTo(scrollTarget ? lastVisibleScrollTop : 0);
-    }
-
-    invisible = false;
-
     if (scrolled && scrollTarget) {
       await tick();
       focusAsset(scrollTarget);
+    } else if (scrollTarget) {
+      if (!temporalAnchor) {
+        // A pending temporal anchor owns the scroll position; running the routing fallback here
+        // lands the user at lastVisibleScrollTop (0 on a fresh mount) before the anchor resolves.
+        timelineManager.scrollTo(lastVisibleScrollTop);
+      }
+    } else {
+      timelineManager.scrollTo(0);
     }
+
+    invisible = false;
   };
 
   // note: only modified once in afterNavigate()
@@ -334,12 +338,6 @@
   // The layout sets `display: none` on this subtree while the viewer is open.
   // Browsers drop the scroll offset of a hidden element.
   let lastVisibleScrollTop = 0;
-
-  const setTopSectionHeight = (height: number) => {
-    if (!assetViewerManager.isViewing) {
-      timelineManager.topSectionHeight = height;
-    }
-  };
 
   // beforeNavigate is only called AFTER a svelte route has already been loaded
   // and a new route is being navigated to. It will never be called on direct
@@ -759,7 +757,7 @@
          hang below it (the person page's name-suggestion dropdown, #878) were painted under the
          day-title row and lost its clicks; their own z-index can't help, being trapped in here. -->
     <section
-      bind:clientHeight={null, setTopSectionHeight}
+      bind:clientHeight={timelineManager.topSectionHeight}
       class:invisible
       data-testid="timeline-top-section"
       style:position="absolute"
