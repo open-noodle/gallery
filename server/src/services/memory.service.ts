@@ -15,7 +15,6 @@ import {
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 import { DatabaseLock, JobName, MemoryType, Permission, QueueName, SystemMetadataKey } from 'src/enum.js';
 import { type YearMonthDay } from 'src/repositories/asset.repository.js';
-import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import type { MemoryRule, MemoryRuleCandidate } from 'src/services/memory-rules/memory-rule.interface.js';
 import {
@@ -542,7 +541,9 @@ export class MemoryService extends BaseService {
   }
 
   async search(auth: AuthDto, dto: MemorySearchDto) {
-    const memories = await this.memoryRepository.searchAccessible(auth.user.id, dto);
+    // #1041 §6.2: resolved once per request, same as timeline.service.ts / view.service.ts.
+    const [hiddenScope, visibleSpaceIds] = await this.resolveHiddenScopeAndVisibleSpaces(auth.user.id);
+    const memories = await this.memoryRepository.searchAccessible(auth.user.id, dto, hiddenScope, visibleSpaceIds);
     const assetIds = memories.flatMap((memory) => memory.assets.map((asset) => asset.id));
     const allowedAssetIds = await this.checkAccess({ auth, permission: Permission.AssetView, ids: assetIds });
 
@@ -586,7 +587,7 @@ export class MemoryService extends BaseService {
 
   async get(auth: AuthDto, id: string): Promise<MemoryResponseDto> {
     await this.requireAccess({ auth, permission: Permission.MemoryRead, ids: [id] });
-    const memory = await this.findOrFail(id);
+    const memory = await this.findOrFail(id, auth.user.id);
     return mapMemory(memory, auth);
   }
 
@@ -611,7 +612,6 @@ export class MemoryService extends BaseService {
       },
       allowedAssetIds,
     );
-    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.memories()] });
 
     return mapMemory(memory, auth);
   }
@@ -624,7 +624,6 @@ export class MemoryService extends BaseService {
       memoryAt: dto.memoryAt,
       seenAt: dto.seenAt,
     });
-    this.sendMemoryChange(auth, id);
 
     return mapMemory(memory, auth);
   }
@@ -632,7 +631,6 @@ export class MemoryService extends BaseService {
   async remove(auth: AuthDto, id: string): Promise<void> {
     await this.requireAccess({ auth, permission: Permission.MemoryDelete, ids: [id] });
     await this.memoryRepository.delete(id);
-    this.resourceRepository.send({ userIds: [auth.user.id], deleted: [Resource.memory({ id })] });
   }
 
   async addAssets(auth: AuthDto, id: string, dto: BulkIdsDto): Promise<BulkIdResponseDto[]> {
@@ -652,7 +650,6 @@ export class MemoryService extends BaseService {
     const hasSuccess = results.some(({ success }) => success);
     if (hasSuccess) {
       await this.memoryRepository.update(id, { updatedAt: new Date() });
-      this.sendMemoryChange(auth, id);
     }
 
     return results;
@@ -671,17 +668,26 @@ export class MemoryService extends BaseService {
     const hasSuccess = results.some(({ success }) => success);
     if (hasSuccess) {
       await this.memoryRepository.update(id, { id, updatedAt: new Date() });
-      this.sendMemoryChange(auth, id);
     }
 
     return results;
   }
 
-  private sendMemoryChange(auth: AuthDto, id: string) {
-    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.memory({ id })] });
+  // #1041 §3: `visibleSpaceIds` is what lets the subtraction honour "another visible path re-admits
+  // this photo". Memories have no sibling visible-path arm of their own (unlike the timeline and
+  // folder view), so without it the subtraction over-removes — see TimelineRescue.
+  private async resolveHiddenScopeAndVisibleSpaces(userId: string) {
+    const [hiddenScope, spaceRows] = await Promise.all([
+      this.sharedSpaceRepository.getTimelineHiddenScope(userId),
+      this.sharedSpaceRepository.getSpaceIdsForTimeline(userId),
+    ]);
+    return [hiddenScope, spaceRows.map((row) => row.spaceId)] as const;
   }
 
-  private findOrFail(id: string) {
-    return findOrFail(() => this.memoryRepository.get(id), 'Memory');
+  private async findOrFail(id: string, viewerId?: string) {
+    // #1041 §4: leave the memory's assets hidden from a viewer's own timeline immediately, not just
+    // after the next generation pass — see the repository doc comment.
+    const resolved = viewerId ? await this.resolveHiddenScopeAndVisibleSpaces(viewerId) : undefined;
+    return findOrFail(() => this.memoryRepository.get(id, viewerId, resolved?.[0], resolved?.[1]), 'Memory');
   }
 }
