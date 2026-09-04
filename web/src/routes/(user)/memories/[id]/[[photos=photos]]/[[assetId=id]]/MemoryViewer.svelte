@@ -1,30 +1,35 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { scrollMemoryClearer } from '#lib/actions/scroll-memory.svelte.ts';
+  import { shortcuts } from '#lib/actions/shortcut.ts';
   import ActionMenuItem from '#lib/components/ActionMenuItem.svelte';
-  import OnEvents from '#lib/components/OnEvents.svelte';
   import BirthdayConfetti from '#lib/components/memories/BirthdayConfetti.svelte';
+  import OnEvents from '#lib/components/OnEvents.svelte';
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import GalleryViewer from '#lib/components/shared-components/gallery-viewer/GalleryViewer.svelte';
-  import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
-  import DeleteAssetsAction from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
+  import ChangeDate from '#lib/components/timeline/actions/ChangeDateAction.svelte';
+  import ChangeDescription from '#lib/components/timeline/actions/ChangeDescriptionAction.svelte';
+  import ChangeLocation from '#lib/components/timeline/actions/ChangeLocationAction.svelte';
+  import DeleteAssets from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
+  import FavoriteAction from '#lib/components/timeline/actions/FavoriteAction.svelte';
+  import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
   import { onResourceDelete } from '#lib/managers/resource-manager.svelte.ts';
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
-  import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
-  import { createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
+  import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { searchMemoriesQuery } from '#lib/queries/memory.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { getAssetMediaUrl, handlePromiseError, memoryLaneTitle } from '#lib/utils.ts';
   import { fromISODateTimeUTC, toTimelineAsset } from '#lib/utils/timeline-util.ts';
-  import { AssetMediaSize, AssetTypeEnum, MemoryType } from '@immich/sdk';
-  import { ActionButton, CommandPaletteDefaultProvider, Icon, IconButton, Text, shortcuts } from '@immich/ui';
+  import { AssetMediaSize, type AssetResponseDto, AssetTypeEnum, getAssetInfo, MemoryType } from '@immich/sdk';
+  import { ActionButton, CommandPaletteDefaultProvider, Icon, IconButton, Text } from '@immich/ui';
   import {
     mdiCakeVariant,
     mdiCardsOutline,
@@ -50,7 +55,6 @@
   import { t } from 'svelte-i18n';
   import type { Attachment } from 'svelte/attachments';
   import { Tween } from 'svelte/motion';
-  import { goto } from '$app/navigation';
   import MemoryPhotoViewer from './MemoryPhotoViewer.svelte';
   import MemoryVideoViewer from './MemoryVideoViewer.svelte';
 
@@ -70,13 +74,9 @@
   const currentAssetId = $derived(current?.asset.id);
   // where the asset sits in its memory, for the progress bar and counter
   const assetIndex = $derived(current ? current.memory.assets.findIndex(({ id }) => id === currentAssetId) : -1);
-  const queries = {
-    asset: createQuery(() => ({
-      ...getAssetInfoQuery({ ...authManager.params, id: currentAssetId ?? '' }),
-      enabled: !!currentAssetId,
-      meta: { error: { toast: 'error_retrieving_asset_information' } },
-    })),
-  };
+  const currentMemoryAssetFull = $derived.by(async () =>
+    currentAssetId ? await getAssetInfo({ ...authManager.params, id: currentAssetId }) : undefined,
+  );
   let currentTimelineAssets = $derived(current?.memory.assets ?? []);
 
   const birthdayAge = $derived.by(() => {
@@ -95,6 +95,15 @@
   const galleryViewport: Viewport = $derived({ height: viewport.height, width: viewport.width - 32 });
   let progressBarController: Tween<number> | undefined = $state(undefined);
   let videoPlayer: HTMLVideoElement | undefined = $state();
+  // #1047: a memory can hold a photo the viewer only reaches through a Space. The personal timeline
+  // carries such a photo only while that membership is shown in the timeline, so sending every jump
+  // to /photos scrolled to the right date and showed nothing. `resolvedSpaceId` is set by the server
+  // exactly for an asset the viewer does not own but reaches through a space they belong to.
+  const viewInTimelineHref = (asset: AssetResponseDto) => {
+    const at = asset.stack?.primaryAssetId ?? asset.id;
+    return asset.resolvedSpaceId ? Route.viewSpace({ id: asset.resolvedSpaceId }, { at }) : Route.photos({ at });
+  };
+
   const handleNavigate = async (href: string | undefined, options?: { replaceState?: boolean }) => {
     if (assetViewerManager.isViewing || !href) {
       return;
@@ -271,18 +280,16 @@
   });
 </script>
 
-<svelte:window
-  {@attach shortcuts(
-    assetViewerManager.isViewing
-      ? []
-      : [
-          { shortcut: { key: 'ArrowRight' }, onShortcut: () => handleNavigate(current?.nextHref) },
-          { shortcut: { key: 'd' }, onShortcut: () => handleNavigate(current?.nextHref) },
-          { shortcut: { key: 'ArrowLeft' }, onShortcut: () => handleNavigate(current?.previousHref) },
-          { shortcut: { key: 'a' }, onShortcut: () => handleNavigate(current?.previousHref) },
-          { shortcut: { key: 'Escape' }, onShortcut: () => handleEscape() },
-        ],
-  )}
+<svelte:document
+  use:shortcuts={assetViewerManager.isViewing
+    ? []
+    : [
+        { shortcut: { key: 'ArrowRight' }, onShortcut: () => handleNavigate(current?.nextHref) },
+        { shortcut: { key: 'd' }, onShortcut: () => handleNavigate(current?.nextHref) },
+        { shortcut: { key: 'ArrowLeft' }, onShortcut: () => handleNavigate(current?.previousHref) },
+        { shortcut: { key: 'a' }, onShortcut: () => handleNavigate(current?.previousHref) },
+        { shortcut: { key: 'Escape' }, onShortcut: () => handleEscape() },
+      ]}
 />
 
 <OnEvents onAssetsArchive={handleHideAssets} onAssetsDelete={handleHideAssets} />
@@ -305,24 +312,23 @@
 
       <ActionButton action={Actions.AddToAlbum} />
 
-      <ActionButton action={Actions.Favorite} />
-      <ActionButton action={Actions.Unfavorite} />
+      <FavoriteAction removeFavorite={assetMultiSelectManager.isAllFavorite} />
 
       <ButtonContextMenu icon={mdiDotsVertical} title={$t('menu')}>
         <DownloadAction menuItem />
-        <ActionMenuItem action={Actions.ChangeDate} />
-        <ActionMenuItem action={Actions.ChangeDescription} />
-        <ActionMenuItem action={Actions.ChangeLocation} />
+        <ChangeDate menuItem />
+        <ChangeDescription menuItem />
+        <ChangeLocation menuItem />
         <ActionMenuItem action={Actions.Archive} />
         <ActionMenuItem action={Actions.Tag} />
-        <DeleteAssetsAction menuItem onAssetDelete={handleHideAssets} />
+        <DeleteAssets menuItem onAssetDelete={handleHideAssets} />
       </ButtonContextMenu>
     </AssetSelectControlBar>
   </div>
 {/if}
 
 <section
-  data-testid="memory-viewer"
+  id="memory-viewer"
   data-sveltekit-reset={false}
   class="dark w-full bg-immich-dark-gray text-white"
   {@attach scrollMemoryClearer({ routeStartsWith: Route.memories() })}
@@ -529,17 +535,18 @@
               </div>
 
               <div>
-                {#if queries.asset.data}
-                  {const asset = $derived(queries.asset.data)}
-                  <IconButton
-                    href={Route.photos({ at: asset.stack?.primaryAssetId ?? asset.id })}
-                    icon={mdiImageSearch}
-                    aria-label={$t('view_in_timeline')}
-                    color="secondary"
-                    variant="ghost"
-                    shape="round"
-                  />
-                {/if}
+                {#await currentMemoryAssetFull then asset}
+                  {#if asset}
+                    <IconButton
+                      href={viewInTimelineHref(asset)}
+                      icon={mdiImageSearch}
+                      aria-label={$t('view_in_timeline')}
+                      color="secondary"
+                      variant="ghost"
+                      shape="round"
+                    />
+                  {/if}
+                {/await}
               </div>
             </div>
             <!-- CONTROL BUTTONS -->
@@ -584,8 +591,10 @@
                 )}
               </p>
               <p>
-                {queries.asset.data?.exifInfo?.city || ''}
-                {queries.asset.data?.exifInfo?.country || ''}
+                {#await currentMemoryAssetFull then asset}
+                  {asset?.exifInfo?.city || ''}
+                  {asset?.exifInfo?.country || ''}
+                {/await}
               </p>
               {#if birthdayAge !== undefined}
                 <p class="mt-1 flex items-center gap-2">
@@ -638,7 +647,7 @@
       />
     </div>
 
-    <div data-testid="memory-gallery" {@attach galleryObserver} bind:this={memoryGallery}>
+    <div id="gallery-memory" {@attach galleryObserver} bind:this={memoryGallery}>
       <GalleryViewer
         assets={currentTimelineAssets}
         viewerAssets={current.viewerAssets}
