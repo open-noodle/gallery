@@ -1006,7 +1006,6 @@ void main() {
       asset: createRemoteAsset(),
       isOwner: true,
       isArchived: false,
-      isTrashEnabled: true,
       isInLockedView: false,
       currentAlbum: null,
       advancedTroubleshooting: false,
