@@ -1,12 +1,13 @@
 <script lang="ts">
   import { zoomImageAction } from '#lib/actions/zoom-image.ts';
   import AdaptiveImage from '#lib/components/AdaptiveImage.svelte';
+  import FaceEditorPanel from '#lib/components/asset-viewer/face-editor/FaceEditorPanel.svelte';
+  import OcrBoundingBox from '#lib/components/asset-viewer/OcrBoundingBox.svelte';
   import AssetViewerEvents from '#lib/components/AssetViewerEvents.svelte';
   import Thumbhash from '#lib/components/Thumbhash.svelte';
-  import OcrBoundingBox from '#lib/components/asset-viewer/OcrBoundingBox.svelte';
-  import FaceEditor from '#lib/components/asset-viewer/face-editor/FaceEditor.svelte';
   import { assetViewerManager, type Faces } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { castManager } from '#lib/managers/cast-manager.svelte.ts';
+  import { faceManager } from '#lib/stores/face.svelte.ts';
   import { ocrManager } from '#lib/stores/ocr.svelte.ts';
   import { SlideshowLook, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
@@ -15,7 +16,7 @@
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getOcrBoundingBoxes } from '#lib/utils/ocr-utils.ts';
   import { getBoundingBox, type BoundingBox } from '#lib/utils/people-utils.ts';
-  import { type AssetFaceResponseDto, type AssetOcrResponseDto, type SharedLinkResponseDto } from '@immich/sdk';
+  import { type SharedLinkResponseDto } from '@immich/sdk';
   import { shortcuts, toastManager } from '@immich/ui';
   import { onDestroy, untrack } from 'svelte';
   import { useSwipe, type SwipeCustomEvent } from 'svelte-gestures';
@@ -26,22 +27,28 @@
     cursor: AssetCursor;
     element?: HTMLDivElement;
     sharedLink?: SharedLinkResponseDto;
-    ocrData?: AssetOcrResponseDto[];
-    assetFaces?: AssetFaceResponseDto[];
     onReady?: () => void;
     onError?: () => void;
     onSwipe?: (event: SwipeCustomEvent) => void;
+    /**
+     * Slice 8 gap closure: `spaceId`/`canEditSpacePeople` come from AssetViewer.svelte
+     * (`resolveCanEditSpacePeople`, the same rule DetailPanel.svelte uses for the People row on
+     * this SAME asset), and are forwarded to `FaceEditorPanel` below, which decides between the
+     * owner `FaceEditor` and the space-flavoured `SpaceFaceEditor`.
+     */
+    spaceId?: string;
+    canEditSpacePeople?: boolean;
   };
 
   let {
     cursor,
     element = $bindable(),
     sharedLink,
-    ocrData = [],
-    assetFaces = [],
     onReady,
     onError,
     onSwipe,
+    spaceId,
+    canEditSpacePeople = false,
   }: Props = $props();
 
   const { slideshowState, slideshowLook } = slideshowStore;
@@ -95,7 +102,7 @@
     }
   });
 
-  const ocrBoxes = $derived(ocrManager.showOverlay ? getOcrBoundingBoxes(ocrData, overlaySize) : []);
+  const ocrBoxes = $derived(ocrManager.showOverlay ? getOcrBoundingBoxes(ocrManager.data, overlaySize) : []);
 
   const onCopy = async () => {
     if (!canCopyImageToClipboard() || !assetViewerManager.imgRef) {
@@ -169,14 +176,14 @@
   const faceToNameMap = $derived.by(() => {
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const map = new Map<Faces, string>();
-    for (const face of assetFaces) {
+    for (const face of faceManager.data) {
       if (!face.person) {
         continue;
       }
       if (face.person.isHidden && !assetViewerManager.isShowingHiddenPeople) {
         continue;
       }
-      map.set(face, face.person.name ?? '');
+      map.set(face, face.person.name);
     }
     return map;
   });
@@ -310,6 +317,14 @@
   </AdaptiveImage>
 
   {#if assetViewerManager.isFaceEditMode && assetViewerManager.imgRef}
-    <FaceEditor htmlElement={assetViewerManager.imgRef} {containerWidth} {containerHeight} assetId={asset.id} />
+    <FaceEditorPanel
+      htmlElement={assetViewerManager.imgRef}
+      {containerWidth}
+      {containerHeight}
+      assetId={asset.id}
+      {spaceId}
+      {canEditSpacePeople}
+      onClose={() => assetViewerManager.closeFaceEditMode()}
+    />
   {/if}
 </div>
