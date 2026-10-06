@@ -1509,7 +1509,7 @@ export type AssetBulkUpdateDto = {
     duplicateId?: string | null;
     /** Asset IDs to update */
     ids: string[];
-    /** Mark as favorite */
+    /** Mark as favorite. Deprecated: use PUT /assets/favorites instead (favorites are per-user). */
     isFavorite?: boolean;
     /** Latitude coordinate */
     latitude?: number;
@@ -1568,6 +1568,12 @@ export type AssetEditableDto = {
 export type AssetEditableResponseDto = {
     /** Subset of the requested IDs the caller may edit */
     editableAssetIds: string[];
+};
+export type AssetFavoriteUpdateDto = {
+    /** Asset IDs */
+    ids: string[];
+    /** Favorite state for the requesting user */
+    isFavorite: boolean;
 };
 export type AssetJobsDto = {
     /** Asset IDs */
@@ -1809,7 +1815,7 @@ export type UpdateAssetDto = {
     dateTimeOriginal?: string;
     /** Asset description */
     description?: string;
-    /** Mark as favorite */
+    /** Mark as favorite. Deprecated: use PUT /assets/favorites instead (favorites are per-user). */
     isFavorite?: boolean;
     /** Latitude coordinate */
     latitude?: number;
@@ -4686,6 +4692,14 @@ export type SyncAssetFaceV3 = {
     /** Source type */
     sourceType: string;
 };
+export type SyncAssetFavoriteDeleteV1 = {
+    /** Asset ID */
+    assetId: string;
+};
+export type SyncAssetFavoriteV1 = {
+    /** Asset ID */
+    assetId: string;
+};
 export type SyncAssetMetadataDeleteV1 = {
     /** Asset ID */
     assetId: string;
@@ -6422,6 +6436,18 @@ export function getEditableAssets({ assetEditableDto }: {
         ...opts,
         method: "POST",
         body: assetEditableDto
+    })));
+}
+/**
+ * Set favorite state for the requesting user
+ */
+export function updateAssetFavorites({ assetFavoriteUpdateDto }: {
+    assetFavoriteUpdateDto: AssetFavoriteUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/assets/favorites", oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: assetFavoriteUpdateDto
     })));
 }
 /**
@@ -11822,6 +11848,8 @@ export enum SyncEntityType {
     AssetMetadataDeleteV1 = "AssetMetadataDeleteV1",
     AssetOcrV1 = "AssetOcrV1",
     AssetOcrDeleteV1 = "AssetOcrDeleteV1",
+    AssetFavoriteV1 = "AssetFavoriteV1",
+    AssetFavoriteDeleteV1 = "AssetFavoriteDeleteV1",
     PartnerV1 = "PartnerV1",
     PartnerDeleteV1 = "PartnerDeleteV1",
     PartnerAssetV1 = "PartnerAssetV1",
@@ -11931,6 +11959,7 @@ export enum SyncRequestType {
     AssetEditsV1 = "AssetEditsV1",
     AssetMetadataV1 = "AssetMetadataV1",
     AssetOcrV1 = "AssetOcrV1",
+    AssetFavoritesV1 = "AssetFavoritesV1",
     AuthUsersV1 = "AuthUsersV1",
     AuthUsersV2 = "AuthUsersV2",
     MemoriesV1 = "MemoriesV1",
