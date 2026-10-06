@@ -7,6 +7,7 @@ import { AppMetricsRepository } from 'src/repositories/app-metrics.repository.js
 import { AppRepository } from 'src/repositories/app.repository.js';
 import { AppriseRepository } from 'src/repositories/apprise.repository.js';
 import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
+import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
 import { AssetFileRepository } from 'src/repositories/asset-file.repository.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { AssetUploadRepository } from 'src/repositories/asset-upload.repository.js';
@@ -83,6 +84,7 @@ export const repositories = [
   AppriseRepository,
   AssetRepository,
   AssetEditRepository,
+  AssetFavoriteRepository,
   AssetFileRepository,
   AssetJobRepository,
   AssetUploadRepository,
