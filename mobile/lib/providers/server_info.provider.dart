@@ -37,7 +37,6 @@ class ServerInfoNotifier extends StateNotifier<ServerInfo> {
     await getServerVersion();
     await getServerFeatures();
     await getServerConfig();
-    await _serverInfoService.refreshSupportedFileExtensions();
     return state;
   }
 
@@ -103,6 +102,12 @@ class ServerInfoNotifier extends StateNotifier<ServerInfo> {
 final serverInfoProvider = StateNotifierProvider<ServerInfoNotifier, ServerInfo>((ref) {
   return ServerInfoNotifier(ref.read(serverInfoServiceProvider));
 });
+
+/// Whether the server reads takenAfter/takenBefore as a wall-clock range (`GET /server/features` →
+/// `localTakenRange`). False until the features load and on servers that predate it.
+final serverLocalTakenRangeProvider = Provider<bool>(
+  (ref) => ref.watch(serverInfoProvider.select((info) => info.serverFeatures.localTakenRange)),
+);
 
 final versionWarningPresentProvider = Provider.family<bool, UserDto?>((ref, user) {
   final serverInfo = ref.watch(serverInfoProvider);
