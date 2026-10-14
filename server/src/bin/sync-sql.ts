@@ -4,12 +4,13 @@ import { Reflector } from '@nestjs/core';
 import { SchedulerRegistry } from '@nestjs/schedule';
 import { Test } from '@nestjs/testing';
 import { ClsModule } from 'nestjs-cls';
-import { KYSELY_MODULE_CONNECTION_TOKEN, KyselyModule } from 'nestjs-kysely';
+import { KyselyModule } from 'nestjs-kysely';
 import { OpenTelemetryModule } from 'nestjs-otel';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { format } from 'sql-formatter';
-import { DummyValue, GENERATE_SQL_KEY, GenerateSqlQueries } from 'src/decorators.js';
+import { GENERATE_SQL_KEY, GenerateSqlQueries } from 'src/decorators.js';
+import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { repositories } from 'src/repositories/index.js';
@@ -96,8 +97,6 @@ class SqlGenerator {
     }).compile();
 
     this.app = await moduleFixture.createNestApplication().init();
-    const kysely = this.app.get(KYSELY_MODULE_CONNECTION_TOKEN());
-    DummyValue.TRANSACTION.unwrap = () => kysely;
   }
 
   async process(Repository: Repository) {
@@ -112,7 +111,7 @@ class SqlGenerator {
     data.push(...(await this.runTargets(instance, Repository.name)));
 
     // nested repositories
-    if (Repository.name === AccessRepository.name || Repository.name === SyncRepository.name) {
+    if ([AccessRepository.name, SyncRepository.name, GallerySyncRepository.name].includes(Repository.name)) {
       // probably a bug that this fails linting?
       // eslint-disable-next-line unicorn/prefer-object-iterable-methods
       for (const key of Object.keys(instance)) {
