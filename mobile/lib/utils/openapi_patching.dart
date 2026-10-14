@@ -27,14 +27,6 @@ final Map<String, Map<String, Object?>> openApiPatches = {
     'cast': CastResponse(gCastEnabled: false).toJson(),
     'albums': {'defaultAssetOrder': 'desc'},
     'recentlyAdded': RecentlyAddedResponse(sidebarWeb: false).toJson(),
-    'appriseNotifications': AppriseNotificationsResponse(
-      enabled: false,
-      albumInvite: true,
-      albumUpdate: true,
-      urls: const [],
-      useServerConfig: false,
-      tag: '',
-    ).toJson(),
   },
   'PublicConfigDto': {
     'map': PublicConfigMapDto(
@@ -52,15 +44,19 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   },
   'UserResponseDto': {'profileChangedAt': _now},
   'AssetResponseDto': {'visibility': 'timeline', 'createdAt': _now, 'isEdited': false},
-  'AlbumResponseDto': {'isPinned': false},
   'UserAdminResponseDto': {'profileChangedAt': _now, 'clusterGroupId': ''},
   'LoginResponseDto': {'isOnboarded': false},
   'SyncUserV1': {'profileChangedAt': _now, 'hasProfileImage': false},
   'SyncAssetV1': {'isEdited': false},
-  'SyncAlbumV3': {'isPinned': false},
-  'ServerFeaturesDto': {'ocr': false, 'realtimeTranscoding': false, 'backups': false},
+  'ServerFeaturesDto': {
+    'ocr': false,
+    'realtimeTranscoding': false,
+    'backups': false,
+    'peopleStatistics': false,
+    'smartSearchHasCutoff': false,
+  },
   'SearchAssetResponseDto': {'nextCursor': null},
-  'MemoriesResponse': {'duration': 5, 'sidebarWeb': false},
+  'MemoriesResponse': {'duration': 5, 'sidebarWeb': false, 'types': const <String, bool>{}},
   'PeopleResponse': {'updateStrategy': 'everyone'},
   'PersonResponseDto': {'otherPeople': const [], 'sharedBy': const [], 'sharedWith': const []},
   'ServerVersionResponseDto': {'featureLevel': 0},
@@ -70,18 +66,9 @@ final Map<String, Map<String, Object?>> openApiPatches = {
   },
   'AdminConfigGeneratedImageDto': {'effort': 'medium'},
   'AdminConfigGeneratedFullsizeImageDto': {'effort': 'medium'},
-  'AdminConfigNotificationsDto': {
-    'apprise': {'enabled': false, 'url': '', 'configId': '', 'username': '', 'password': '', 'timeout': 20},
-  },
   'UserConfigDto': {
-    'notifications': UserConfigNotificationsDto(
-      smtp: UserConfigSmtpDto(enabled: false),
-      apprise: UserConfigAppriseDto(enabled: false),
-    ).toJson(),
+    'notifications': UserConfigNotificationsDto(smtp: UserConfigSmtpDto(enabled: false)).toJson(),
     'passkey': {'enabled': false},
-  },
-  'UserConfigNotificationsDto': {
-    'apprise': {'enabled': false},
   },
 };
 
