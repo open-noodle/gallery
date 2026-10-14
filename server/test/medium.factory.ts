@@ -1,14 +1,10 @@
-import { DefaultExifToolOptions } from 'exiftool-vendored';
-import { ReadTask } from 'exiftool-vendored/dist/ReadTask.js';
-import { Insertable, Kysely, sql } from 'kysely';
-import { omit } from 'lodash-es';
+import { Insertable, Kysely, Updateable } from 'kysely';
 import { DateTime } from 'luxon';
 import { createHash, randomBytes } from 'node:crypto';
 import { Stats } from 'node:fs';
-import { basename, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { Writable } from 'node:stream';
-import { Mocked, vi } from 'vitest';
-import { StorageCore } from 'src/cores/storage.core.js';
+import { Mocked } from 'vitest';
 import { AssetFace } from 'src/database.js';
 import { AuthDto, LoginResponseDto } from 'src/dtos/auth.dto.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
@@ -25,13 +21,15 @@ import {
   SyncEntityType,
   SyncRequestType,
 } from 'src/enum.js';
-import { FaceSearchRepository } from 'src/gallery/face-search.repository.js';
-import { FilterSuggestionRepository } from 'src/gallery/filter-suggestion.repository.js';
-import { MemoryRuleAssetRepository } from 'src/gallery/memory-rule-asset.repository.js';
-import { PetFaceRepository } from 'src/gallery/pet-face.repository.js';
-import { QueueMaintenanceRepository } from 'src/gallery/queue-maintenance.repository.js';
-import { SmartFacetRepository } from 'src/gallery/smart-facet.repository.js';
-import { SpaceAlbumRepository } from 'src/gallery/space-album.repository.js';
+import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
+import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
+import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
+import { MemoryRuleAssetRepository } from 'src/gallery/repositories/memory-rule-asset.repository.js';
+import { PetFaceRepository } from 'src/gallery/repositories/pet-face.repository.js';
+import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
+import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
+import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
+import { PersonSidecarFields, writePersonSidecars } from 'src/gallery/utils/person-sidecar.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { ActivityRepository } from 'src/repositories/activity.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
@@ -67,7 +65,7 @@ import { MachineLearningRepository } from 'src/repositories/machine-learning.rep
 import { MapRepository } from 'src/repositories/map.repository.js';
 import { MediaRepository } from 'src/repositories/media.repository.js';
 import { MemoryRepository } from 'src/repositories/memory.repository.js';
-import { ImmichTags, MetadataRepository, exiftoolOptions } from 'src/repositories/metadata.repository.js';
+import { MetadataRepository } from 'src/repositories/metadata.repository.js';
 import { NotificationRepository } from 'src/repositories/notification.repository.js';
 import { OcrRepository } from 'src/repositories/ocr.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
@@ -277,9 +275,12 @@ export class MediumTestContext<S extends ClassConstructor<typeof BaseService> = 
     return { result };
   }
 
-  async newAssetFace(dto: Partial<Insertable<AssetFace>> & { assetId: string }) {
+  async newAssetFace({ createdBy, ...dto }: Partial<Insertable<AssetFace>> & { assetId: string; createdBy?: string }) {
     const assetFace = mediumFactory.assetFaceInsert(dto);
     const result = await this.get(PersonRepository).createAssetFace(assetFace);
+    if (createdBy) {
+      await this.database.insertInto('asset_face_creator').values({ assetFaceId: result, userId: createdBy }).execute();
+    }
     return { assetFace, result };
   }
 
@@ -339,6 +340,9 @@ export class MediumTestContext<S extends ClassConstructor<typeof BaseService> = 
 
   async newAlbumUser(dto: { albumId: string; userId: string; role?: AlbumUserRole }) {
     const { albumId, userId, role = AlbumUserRole.Editor } = dto;
+    // album_user.updateId is a v7 uuid from clock_timestamp(); without a millisecond gap the owner row written by
+    // newAlbum and this row can share a prefix, and sync emission order (by updateId) becomes random.
+    await wait(2);
     const result = await this.get(AlbumUserRepository).create({ albumId, userId, role });
     return { albumUser: { albumId, userId, role }, result };
   }
@@ -368,7 +372,7 @@ export class MediumTestContext<S extends ClassConstructor<typeof BaseService> = 
     return { jobStatus, result };
   }
 
-  async newPerson(dto: Partial<Insertable<PersonTable>> & { ownerId: string }) {
+  async newPerson(dto: Partial<Insertable<PersonTable>> & PersonSidecarFields & { ownerId: string }) {
     const repository = this.get(PersonRepository);
     let personGroupId = dto.personGroupId;
     if (!personGroupId) {
@@ -592,7 +596,7 @@ export class SyncTestContext extends MediumTestContext<typeof SyncService> {
   constructor(database: Kysely<DB>) {
     super(SyncService, {
       database,
-      real: [DatabaseRepository, SyncRepository, SyncCheckpointRepository, SessionRepository],
+      real: [SyncRepository, GallerySyncRepository, SyncCheckpointRepository, SessionRepository],
       mock: [LoggingRepository],
     });
   }
@@ -606,17 +610,10 @@ export class SyncTestContext extends MediumTestContext<typeof SyncService> {
     return stream.getResponse();
   }
 
-  assertSyncResponse(response: unknown[], records: unknown[]) {
-    const completeAck = response.at(-1);
-    const items = response.slice(0, -1);
-
-    expect(completeAck).toEqual(expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }));
-    expect(items).toEqual(expect.arrayContaining(records));
-    expect(items).toHaveLength(records.length);
-  }
-
   async assertSyncIsComplete(auth: AuthDto, types: SyncRequestType[]) {
-    this.assertSyncResponse(await this.syncStream(auth, types), []);
+    await expect(this.syncStream(auth, types)).resolves.toEqual([
+      expect.objectContaining({ type: SyncEntityType.SyncCompleteV1 }),
+    ]);
   }
 
   async syncAckAll(auth: AuthDto, response: Array<{ type: string; ack: string }>) {
@@ -698,153 +695,6 @@ export class ExifTestContext extends MediumTestContext<typeof MetadataService> {
   }
 }
 
-export type MetadataFixture = {
-  id: string;
-  path: string;
-  raw: string;
-  size: number;
-};
-
-const VOLATILE_ASSET_COLUMNS = [
-  'id',
-  'ownerId',
-  'checksum',
-  'livePhotoVideoId',
-  'originalPath',
-  'originalFileName',
-  'createdAt',
-  'updatedAt',
-  'updateId',
-] as const;
-
-const VOLATILE_EXIF_COLUMNS = ['assetId', 'updatedAt', 'updateId'] as const;
-
-export class MetadataTestContext extends MediumTestContext<typeof MetadataService> {
-  private fixturesByPath: Map<string, MetadataFixture>;
-
-  constructor(
-    database: Kysely<DB>,
-    private fixtures: MetadataFixture[],
-  ) {
-    super(MetadataService, {
-      database,
-      real: [
-        AssetRepository,
-        AssetJobRepository,
-        CryptoRepository,
-        MediaRepository,
-        MetadataRepository,
-        SystemMetadataRepository,
-        TagRepository,
-        UserRepository,
-      ],
-      mock: [ConfigRepository, EventRepository, JobRepository, LoggingRepository, MapRepository, StorageRepository],
-    });
-
-    this.fixturesByPath = new Map(fixtures.map((fixture) => [fixture.path, fixture]));
-    StorageCore.setMediaLocation('/data');
-
-    this.getMock(ConfigRepository).getEnv.mockReturnValue(mockEnvData({}));
-    this.getMock(EventRepository).emit.mockResolvedValue();
-    this.getMock(MapRepository).reverseGeocode.mockResolvedValue({ country: null, state: null, city: null });
-
-    const storage = this.getMock(StorageRepository);
-    storage.stat.mockImplementation((path) =>
-      Promise.resolve({ ...mockStats, size: this.getFixture(path).size } as Stats),
-    );
-    storage.checkFileExists.mockResolvedValue(true);
-    storage.readFile.mockImplementation((path, options) =>
-      Promise.resolve(Buffer.from(`${path}:${options?.position}:${options?.length}`)),
-    );
-
-    const metadata = this.get(MetadataRepository);
-    vi.spyOn(metadata, 'readTags').mockImplementation((path) => Promise.resolve(this.parseFixture(path)));
-    vi.spyOn(metadata, 'extractBinaryTag').mockImplementation((path, tagName) =>
-      Promise.resolve(Buffer.from(`${path}:${tagName}`)),
-    );
-  }
-
-  async newFixtureAssets(ownerId: string) {
-    const assets = this.fixtures.map(({ id, path }) =>
-      mediumFactory.assetInsert({
-        id,
-        ownerId,
-        originalPath: path,
-        originalFileName: basename(path),
-        checksum: createHash('sha1').update(id).digest(),
-      }),
-    );
-    await this.database.insertInto('asset').values(assets).execute();
-  }
-
-  async extractAll({ concurrency }: { concurrency: number }) {
-    const queue = this.fixtures.values();
-    const worker = async () => {
-      for (const { id } of queue) {
-        await this.sut.handleMetadataExtraction({ id });
-      }
-    };
-    await Promise.all(Array.from({ length: concurrency }, worker));
-  }
-
-  async getSnapshot() {
-    const rows = await this.database
-      .selectFrom('asset')
-      .leftJoin('asset_exif', 'asset_exif.assetId', 'asset.id')
-      .leftJoin('asset as motion', 'motion.id', 'asset.livePhotoVideoId')
-      .select((eb) => [
-        'asset.originalFileName',
-        eb.fn.toJson('asset').as('asset'),
-        eb.fn.toJson('asset_exif').as('exif'),
-        eb.fn<string>('encode', ['motion.checksum', sql.lit('hex')]).as('motionChecksum'),
-        eb
-          .selectFrom('tag_asset')
-          .innerJoin('tag', 'tag.id', 'tag_asset.tagId')
-          .select((eb) => eb.fn.jsonAgg(eb.ref('tag.value')).orderBy('tag.value').as('tags'))
-          .whereRef('tag_asset.assetId', '=', 'asset.id')
-          .as('tags'),
-      ])
-      .where(
-        'asset.id',
-        'in',
-        this.fixtures.map(({ id }) => id),
-      )
-      .orderBy('asset.originalFileName')
-      .execute();
-
-    const warnings = this.getMock(LoggingRepository).warn.mock.calls.map(([message]) => `warn ${message}`);
-    const lines = rows.map(({ originalFileName, asset, exif, motionChecksum, tags }) => {
-      const snapshot = {
-        asset: withoutNulls({ ...omit(asset, VOLATILE_ASSET_COLUMNS), motionChecksum, tags }),
-        exif: withoutNulls(omit(exif, VOLATILE_EXIF_COLUMNS)),
-      };
-      return `${originalFileName} ${JSON.stringify(snapshot)}`;
-    });
-    return [...lines, ...warnings.toSorted()].join('\n') + '\n';
-  }
-
-  private parseFixture(path: string) {
-    const { raw } = this.getFixture(path);
-    return ReadTask.for(path, { ...DefaultExifToolOptions, ...exiftoolOptions }).parse(raw) as ImmichTags;
-  }
-
-  private getFixture(path: string) {
-    const fixture = this.fixturesByPath.get(path);
-    if (!fixture) {
-      throw new Error(`Metadata fixture not found: ${path}`);
-    }
-
-    return fixture;
-  }
-}
-
-const withoutNulls = (row: Record<string, unknown>) =>
-  Object.fromEntries(
-    Object.entries(row)
-      .filter(([, value]) => value !== null)
-      .toSorted(([a], [b]) => a.localeCompare(b)),
-  );
-
 const newRealRepository = <T extends BaseServiceDeps[number]>(key: T, db: Kysely<DB>): InstanceType<T> => {
   switch (key) {
     case AccessRepository:
@@ -888,6 +738,7 @@ const newRealRepository = <T extends BaseServiceDeps[number]>(key: T, db: Kysely
     case SharedSpaceRepository:
     case StackRepository:
     case SyncRepository:
+    case GallerySyncRepository:
     case SyncCheckpointRepository:
     case SystemMetadataRepository:
     case UserRepository:
@@ -981,6 +832,7 @@ const newMockRepository = <T>(key: ClassConstructor<T>) => {
     case PersonRepository:
     case SessionRepository:
     case SyncRepository:
+    case GallerySyncRepository:
     case SyncCheckpointRepository:
     case SystemMetadataRepository:
     case UserRepository:
@@ -1169,6 +1021,18 @@ const assetJobStatusInsert = (
  * Option M: `user.clusterGroupId` is a NOT NULL foreign key. `ctx.newUser` mints the group through
  * ClusterGroupRepository; specs that build a user row by hand need the same.
  */
+/** Updates a person row together with its fork sidecar fields (person_identity, person_pet). */
+export const updatePersonForTest = async (
+  db: Kysely<DB>,
+  personGroupId: string,
+  { identityId, type, species, ...person }: Updateable<PersonTable> & PersonSidecarFields,
+) => {
+  if (Object.values(person).some((value) => value !== undefined)) {
+    await db.updateTable('person').set(person).where('personGroupId', '=', personGroupId).execute();
+  }
+  await writePersonSidecars(db, personGroupId, { identityId, type, species });
+};
+
 export const insertClusterGroup = async (db: Kysely<DB>): Promise<string> => {
   const { id } = await db.insertInto('cluster_group').defaultValues().returning('id').executeTakeFirstOrThrow();
   return id;
@@ -1184,7 +1048,9 @@ export const insertPersonGroup = async (db: Kysely<DB>, ownerId: string): Promis
   return id;
 };
 
-const personInsert = (person: Partial<Insertable<PersonTable>> & { ownerId: string; personGroupId: string }) => {
+const personInsert = (
+  person: Partial<Insertable<PersonTable>> & PersonSidecarFields & { ownerId: string; personGroupId: string },
+) => {
   const defaults = {
     birthDate: person.birthDate || null,
     color: person.color || null,
