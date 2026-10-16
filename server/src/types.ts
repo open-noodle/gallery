@@ -1,7 +1,7 @@
-import type { Encode, Fit, Bitmap as NativeBitmap } from '@immich/native-core';
 import { WorkflowTrigger } from '@immich/plugin-sdk';
 import { ShallowDehydrateObject } from 'kysely';
 import { Mocked } from 'vitest';
+import type { ImageAdjust } from 'src/gallery/dtos/image-adjust.dto.js';
 import { VECTOR_EXTENSIONS } from 'src/constants.js';
 import { AssetFile } from 'src/database.js';
 import { UploadFieldName } from 'src/dtos/asset-media.dto.js';
@@ -19,8 +19,10 @@ import {
   ColorTransfer,
   DvProfile,
   DvSignalCompatibility,
+  ExifOrientation,
   H264Profile,
   HevcProfile,
+  ImageFormat,
   IntegrityReport,
   JobName,
   MemoryType,
@@ -43,16 +45,53 @@ export type DeepPartial<T> = T extends Date
 
 export type RepositoryInterface<T extends object> = Pick<T, keyof T>;
 
-export type Bitmap = NativeBitmap & Disposable;
+export type FullsizeImageOptions = {
+  format: ImageFormat;
+  quality: number;
+  enabled: boolean;
+  progressive?: boolean;
+};
+
+export type ImageOptions = {
+  format: ImageFormat;
+  quality: number;
+  size: number;
+  progressive?: boolean;
+};
+
+export type RawImageInfo = {
+  width: number;
+  height: number;
+  channels: 1 | 2 | 3 | 4;
+};
+
+export type Bitmap = {
+  data: Buffer;
+  info: RawImageInfo;
+};
+
+type ImageColorOptions = {
+  colorspace: string;
+  processInvalidImages: boolean;
+};
+
+export interface DecodeToBufferOptions extends ImageColorOptions {
+  size?: number;
+  orientation?: ExifOrientation;
+}
 
 export type TransformOptions = {
   size?: number;
-  fit?: Fit;
+  fit?: 'inside' | 'outside';
   edits?: AssetEditActionItem[];
+  /** Gallery: the Adjust panel's colour adjustment, applied after `edits` (src/gallery/utils/image-adjust.ts). */
+  adjust?: ImageAdjust;
 };
 
-export type GenerateThumbnailOptions = Encode & TransformOptions;
-export type GenerateThumbhashOptions = Pick<TransformOptions, 'edits'>;
+export type GenerateThumbnailOptions = Pick<ImageOptions, 'format' | 'quality' | 'progressive'> &
+  ImageColorOptions &
+  TransformOptions;
+export type GenerateThumbhashOptions = ImageColorOptions & Pick<TransformOptions, 'edits' | 'adjust'>;
 
 export interface VideoStreamInfo {
   index: number;
