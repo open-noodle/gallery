@@ -1,9 +1,7 @@
+import { notifyAddToAlbum } from '#lib/gallery/album/notify-add-to-album.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { asMutation, queryClient } from '#lib/queries/client.ts';
-import { QueryKeys } from '#lib/queries/query-keys.ts';
-import { Route } from '#lib/route.ts';
-import { findOrFail } from '#lib/utils/array-utils.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import {
   AlbumUserRole,
@@ -28,9 +26,10 @@ import {
 import { toastManager } from '@immich/ui';
 import { mutationOptions, queryOptions, type MutationMeta } from '@tanstack/svelte-query';
 import type { MessageFormatter } from 'svelte-i18n';
-import { goto } from '$app/navigation';
 
 type AlbumsFilter = { isOwned?: boolean; isShared?: boolean };
+
+export const albumsQueryKey = ['albums'];
 
 const isOwned = (album: AlbumResponseDto) =>
   authManager.authenticated &&
@@ -40,9 +39,17 @@ const matchesFilter = (filter: AlbumsFilter) => (album: AlbumResponseDto) =>
   (filter.isOwned === undefined || isOwned(album) === filter.isOwned) &&
   (filter.isShared === undefined || album.shared === filter.isShared);
 
+const findOrFail = (albums: AlbumResponseDto[], id: string) => {
+  const album = albums.find((album) => album.id === id);
+  if (!album) {
+    throw new Error(`Album ${id} not found`);
+  }
+  return album;
+};
+
 export const getAllAlbumsQuery = (filter: AlbumsFilter = {}) =>
   queryOptions({
-    queryKey: QueryKeys.albums(),
+    queryKey: albumsQueryKey,
     queryFn: ({ signal }) => getAllAlbums({}, { signal }),
     select: (albums) => albums.filter(matchesFilter(filter)),
   });
@@ -57,41 +64,37 @@ export const getRecentAlbumsQuery = () =>
 export const getAlbumQuery = (id: string) =>
   queryOptions({
     ...getAllAlbumsQuery(),
-    select: findOrFail(id),
+    select: (albums) => findOrFail(albums, id),
   });
 
 export const getAlbumsByAssetQuery = (assetId: string) =>
   queryOptions({
-    queryKey: QueryKeys.albums({ assetId }),
+    queryKey: [...albumsQueryKey, 'asset', assetId],
     queryFn: ({ signal }) => getAllAlbums({ assetId }, { signal }),
   });
 
 export const getAlbumStatisticsQuery = () =>
   queryOptions({
-    queryKey: QueryKeys.albumStatistics(),
+    queryKey: [...albumsQueryKey, 'statistics'],
     queryFn: ({ signal }) => getAlbumStatistics({ signal }),
   });
 
 export const getAlbumInfoQuery = (id: string) =>
   queryOptions({
-    queryKey: QueryKeys.album({ id }),
+    queryKey: ['album', id],
     queryFn: ({ signal }) => getAlbumInfo({ ...authManager.params, id }, { signal }),
   });
 
 export const getAlbumMapMarkersQuery = (id: string) =>
   queryOptions({
-    queryKey: QueryKeys.albumMapMarkers({ id }),
+    queryKey: ['album', id, 'map-markers'],
     queryFn: ({ signal }) => getAlbumMapMarkers({ ...authManager.params, id }, { signal }),
   });
 
-export const invalidateAlbums = () =>
-  Promise.all([
-    queryClient.invalidateQueries({ queryKey: QueryKeys.albums(), exact: true }),
-    queryClient.invalidateQueries({ queryKey: QueryKeys.albums({}) }),
-    queryClient.invalidateQueries({ queryKey: QueryKeys.albumStatistics() }),
-  ]);
+export const invalidateAlbums = () => queryClient.invalidateQueries({ queryKey: albumsQueryKey });
 
-export const invalidateAlbum = (id: string) => queryClient.invalidateQueries({ queryKey: QueryKeys.album({ id }) });
+export const invalidateAlbum = (id: string) =>
+  queryClient.invalidateQueries({ queryKey: getAlbumInfoQuery(id).queryKey });
 
 const onAlbumChange = async (album: AlbumResponseDto) => {
   queryClient.setQueryData(getAlbumInfoQuery(album.id).queryKey, album);
@@ -118,39 +121,14 @@ export const updateAlbumInfoMutation = (meta?: MutationMeta) =>
 export const deleteAlbumMutation = (meta?: MutationMeta) =>
   asMutation(deleteAlbum, {
     onSuccess: (_, [{ id }]) => {
-      queryClient.removeQueries({ queryKey: QueryKeys.album({ id }) });
+      queryClient.removeQueries({ queryKey: ['album', id] });
       return Promise.all([
         invalidateAlbums(),
-        queryClient.invalidateQueries({ queryKey: QueryKeys.sharedLinks(), exact: true }),
+        queryClient.invalidateQueries({ queryKey: ['shared-links'], exact: true }),
       ]);
     },
     meta: meta ?? { error: { toast: 'errors.unable_to_delete_album' } },
   });
-
-const notifyAddToAlbum = ($t: MessageFormatter, albumId: string, assetIds: string[], results: BulkIdResponseDto[]) => {
-  const successCount = results.filter(({ success }) => success).length;
-  const duplicateCount = results.filter(({ error }) => error === 'duplicate').length;
-  let description: string | undefined;
-
-  if (duplicateCount === assetIds.length) {
-    description = $t('assets_were_part_of_album_count', { values: { count: duplicateCount } });
-  } else if (successCount === assetIds.length) {
-    description = $t('assets_added_to_album_count', { values: { count: successCount } });
-  } else if (successCount > 0) {
-    description = $t('assets_added_to_album_partial_count', { values: { successCount, totalCount: assetIds.length } });
-  }
-
-  const button = { label: $t('view_album'), onclick: () => goto(Route.viewAlbum({ id: albumId })) };
-  if (description) {
-    toastManager.primary({ description, button }, { timeout: 5000 });
-    return;
-  }
-
-  toastManager.danger(
-    { description: $t('assets_cannot_be_added_to_album_count', { values: { count: assetIds.length } }), button },
-    { timeout: 5000 },
-  );
-};
 
 const notifyAddToAlbums = (
   $t: MessageFormatter,
