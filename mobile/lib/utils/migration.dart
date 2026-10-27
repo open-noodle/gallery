@@ -21,6 +21,7 @@ import 'package:immich_mobile/domain/services/background_worker.service.dart';
 import 'package:immich_mobile/domain/services/feature_message.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
+import 'package:immich_mobile/gallery/utils/retired_store_keys.dart';
 import 'package:immich_mobile/infrastructure/repositories/network.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/models/auth/auxilary_endpoint.model.dart';
@@ -57,6 +58,7 @@ Future<void> migrateDatabaseIfNeeded(
   if (version < 28) {
     await _migrateTo28(drift);
   }
+  await migrateForkStoreValues(drift);
 
   if (version < 29) {
     await _migrateTo29(backgroundWorkerApi);
