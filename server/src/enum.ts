@@ -212,6 +212,9 @@ export enum Permission {
   DuplicateRead = 'duplicate.read',
   DuplicateDelete = 'duplicate.delete',
 
+  CleanupRead = 'cleanup.read',
+  CleanupUpdate = 'cleanup.update',
+
   FaceCreate = 'face.create',
   FaceRead = 'face.read',
   FaceUpdate = 'face.update',
@@ -934,6 +937,7 @@ export enum QueueName {
   Editor = 'editor',
   StorageBackendMigration = 'storageBackendMigration',
   Classification = 'classification',
+  QualityAnalysis = 'qualityAnalysis',
 }
 
 export const QueueNameSchema = z.enum(QueueName).describe('Queue name').meta({ id: 'QueueName' });
@@ -1088,6 +1092,10 @@ export enum JobName {
   // Classification
   AssetClassifyQueueAll = 'AssetClassifyQueueAll',
   AssetClassify = 'AssetClassify',
+
+  // Library Cleanup
+  AssetAnalyzeQualityQueueAll = 'AssetAnalyzeQualityQueueAll',
+  AssetAnalyzeQuality = 'AssetAnalyzeQuality',
 }
 
 export const JobNameSchema = z.enum(JobName).describe('Job name').meta({ id: 'JobName' });
@@ -1144,6 +1152,7 @@ export enum DatabaseLock {
   VersionCheck = 800,
   HlsSessionCleanup = 850,
   PetRecognitionModelSwitch = 860,
+  CleanupQualityRerun = 870,
   FacialRecognition = 900,
   DuplicateDetection = 1000,
 }
@@ -1495,6 +1504,7 @@ export enum ApiTag {
   AssetFiles = 'Asset files',
   Backups = 'Backups',
   Classification = 'Classification',
+  Cleanup = 'Cleanup',
   ConfigUser = 'Config (user)',
   ConfigAdmin = 'Config (admin)',
   ConfigPublic = 'Config (public)',
