@@ -5,16 +5,15 @@ import { Readable } from 'node:stream';
 import { text } from 'node:stream/consumers';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { AssetFileType, IntegrityReport, JobName, JobStatus, SystemMetadataKey } from 'src/enum.js';
+import { SpatialSceneRepository } from 'src/gallery/repositories/spatial-scene.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { IntegrityRepository } from 'src/repositories/integrity.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
-import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
-import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { IntegrityService } from 'src/services/integrity.service.js';
 import { newMediumService } from 'test/medium.factory.js';
@@ -26,8 +25,8 @@ let defaultDatabase: Kysely<DB>;
 const setup = (db?: Kysely<DB>) => {
   return newMediumService(IntegrityService, {
     database: db || defaultDatabase,
-    real: [IntegrityRepository, AssetRepository, ConfigRepository, SystemMetadataRepository, UserRepository],
-    mock: [LoggingRepository, EventRepository, StorageRepository, JobRepository, ResourceRepository],
+    real: [IntegrityRepository, AssetRepository, ConfigRepository, SystemMetadataRepository, SpatialSceneRepository],
+    mock: [LoggingRepository, EventRepository, StorageRepository, JobRepository],
   });
 };
 
