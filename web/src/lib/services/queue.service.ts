@@ -29,6 +29,7 @@ import {
   mdiFileJpgBox,
   mdiFileXmlBox,
   mdiFolderMove,
+  mdiImageFilterCenterFocusWeak,
   mdiImageSearch,
   mdiLibraryShelves,
   mdiOcr,
@@ -328,6 +329,11 @@ export const asQueueItem = ($t: MessageFormatter, queue: { name: QueueName }): Q
       icon: mdiTagMultipleOutline,
       title: 'Auto-Classification',
       subtitle: 'Automatically classify and tag photos',
+    },
+    [QueueName.QualityAnalysis]: {
+      icon: mdiImageFilterCenterFocusWeak,
+      title: $t('admin.quality_analysis_job'),
+      subtitle: $t('admin.quality_analysis_job_description'),
     },
   };
 
