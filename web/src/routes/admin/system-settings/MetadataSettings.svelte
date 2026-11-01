@@ -22,6 +22,12 @@
           key="metadata.faces.import"
           bind:checked={configToEdit.metadata.faces.import}
         />
+        <SettingSwitch
+          title={$t('admin.metadata_faces_export_setting')}
+          subtitle={$t('admin.metadata_faces_export_setting_description')}
+          bind:checked={configToEdit.metadata.faces.export}
+          {disabled}
+        />
       </div>
 
       <SystemConfigButtonRow bind:configToEdit keys={['metadata']} />

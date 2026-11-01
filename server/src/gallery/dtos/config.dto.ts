@@ -281,6 +281,10 @@ export const GalleryFacialRecognitionExtension = {
   covers: GalleryPersonCoverSchema,
 };
 
+export const GalleryMetadataFacesExtension = {
+  export: galleryConfigBool.default(false).describe('Export face regions to MWG-rs compliant XMP sidecars'),
+};
+
 export const GalleryClipExtension = {
   maxDistance: z
     .number()
@@ -362,6 +366,10 @@ export const galleryFacialRecognitionDefaults = {
   suggestions: galleryMachineLearningDefaults.faceSuggestions,
   video: galleryMachineLearningDefaults.videoFaces,
   covers: { enabled: true },
+};
+
+export const galleryMetadataFacesDefaults = {
+  export: false,
 };
 
 export const galleryBackupDatabaseDefaults = {
