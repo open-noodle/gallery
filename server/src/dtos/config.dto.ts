@@ -40,6 +40,7 @@ import {
   GalleryClipExtension,
   GalleryFacialRecognitionExtension,
   GalleryMemoriesSchema,
+  GalleryMetadataFacesExtension,
   GalleryPetDetectionSchema,
   GalleryPetRecognitionSchema,
   GalleryServerExtension,
@@ -49,6 +50,7 @@ import {
   galleryFacialRecognitionDefaults,
   galleryJobDefaults,
   galleryMachineLearningDefaults,
+  galleryMetadataFacesDefaults,
   galleryServerDefaults,
   galleryTopLevelDefaults,
 } from 'src/gallery/dtos/config.dto.js';
@@ -344,7 +346,7 @@ const AdminConfigSchemaWithVisibility = z
       .meta({ id: 'AdminConfigReverseGeocodingDto' }),
     metadata: z
       .object({
-        faces: z.object({ import: configBool.describe('Import') }).meta({ id: 'AdminConfigFacesDto' }),
+        faces: z.object({ import: configBool.describe('Import'), ...GalleryMetadataFacesExtension }).meta({ id: 'AdminConfigFacesDto' }),
       })
       .meta({ id: 'AdminConfigMetadataDto' }),
     oauth: z
@@ -854,6 +856,7 @@ export const defaults = Object.freeze<SystemConfig>({
   metadata: {
     faces: {
       import: false,
+      ...galleryMetadataFacesDefaults,
     },
   },
   oauth: {
