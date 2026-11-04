@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { shortcut } from '#lib/actions/shortcut.ts';
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
+  import type { FaceEditorSpace } from '#lib/gallery/asset-viewer/space-face-editor.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
-  import CreateFaceModal from '#lib/modals/CreateFaceModal.svelte';
-  import { createQuery, executeMutation } from '#lib/queries/client.ts';
+  import FaceCreateTagModal from '#lib/modals/CreateFaceModal.svelte';
+  import { executeMutation } from '#lib/queries/client.ts';
   import { createFaceMutation } from '#lib/queries/face.query.ts';
-  import { getAllPeopleQuery } from '#lib/queries/person.query.ts';
+  import { faceManager } from '#lib/stores/face.svelte.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { getNaturalSize } from '#lib/utils/container-utils.ts';
   import {
@@ -14,8 +16,8 @@
   } from '#lib/utils/face-box-drag.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
-  import { type PersonResponseDto } from '@immich/sdk';
-  import { Button, Input, modalManager, shortcut, toastManager } from '@immich/ui';
+  import { getAllPeople, type PersonResponseDto } from '@immich/sdk';
+  import { Button, Input, modalManager, toastManager } from '@immich/ui';
   import { Canvas, InteractiveFabricObject, Rect } from 'fabric';
   import { clamp } from 'lodash-es';
   import { onDestroy, onMount, tick } from 'svelte';
@@ -26,9 +28,10 @@
     containerWidth: number;
     containerHeight: number;
     assetId: string;
+    spaceFaces?: FaceEditorSpace; // Gallery: a space editor tags the space's people (FaceEditorPanel)
   };
 
-  let { htmlElement, containerWidth, containerHeight, assetId }: Props = $props();
+  let { htmlElement, containerWidth, containerHeight, assetId, spaceFaces }: Props = $props();
 
   let canvasEl: HTMLCanvasElement | undefined = $state();
   let canvas: Canvas | undefined = $state();
@@ -36,8 +39,8 @@
   let faceSelectorEl: HTMLDivElement | undefined = $state();
   let scrollableListEl: HTMLDivElement | undefined = $state();
   let searchInputEl: HTMLInputElement | null = $state(null);
-  const query = createQuery(() => ({ ...getAllPeopleQuery({ page: 1, size: 1000, withHidden: false }), staleTime: 0 }));
-  const candidates = $derived(query.data?.people ?? []);
+  let page = $state(1);
+  let candidates = $state<PersonResponseDto[]>([]);
 
   let searchTerm = $state('');
   let faceBoxPosition = $state({ left: 0, top: 0, width: 0, height: 0 });
@@ -89,6 +92,7 @@
 
   onMount(async () => {
     setupCanvas();
+    await getPeople();
     await tick();
     searchInputEl?.focus();
   });
@@ -138,6 +142,24 @@
 
   const onClose = () => {
     assetViewerManager.closeFaceEditMode();
+  };
+
+  const getPeople = async () => {
+    if (spaceFaces) {
+      candidates = await spaceFaces.loadPeople();
+      return;
+    }
+    const { hasNextPage, people, total } = await getAllPeople({ page, size: 1000, withHidden: false });
+
+    if (candidates.length === total) {
+      return;
+    }
+
+    candidates = [...candidates, ...people];
+
+    if (hasNextPage) {
+      page++;
+    }
   };
 
   const MAX_LIST_HEIGHT = 250;
@@ -244,16 +266,30 @@
       return;
     }
 
+    if (spaceFaces) {
+      try {
+        await spaceFaces.tag(person, data);
+      } catch (error) {
+        handleError(error, 'Error tagging face');
+      }
+      onClose();
+      return;
+    }
+
+    const isConfirmed = await modalManager.showDialog({
+      prompt: person.name ? $t('confirm_tag_face', { values: { name: person.name } }) : $t('confirm_tag_face_unnamed'),
+    });
+
+    if (!isConfirmed) {
+      return;
+    }
+
     const onSuccess = async () => {
       await assetViewerManager.setAssetId(assetId);
+      faceManager.clear();
     };
 
     await executeMutation(createFaceMutation, [{ assetFaceCreateDto: { assetId, personId: person.id, ...data } }], {
-      confirm: {
-        prompt: person.name
-          ? $t('confirm_tag_face', { values: { name: person.name } })
-          : $t('confirm_tag_face_unnamed'),
-      },
       onSuccess: () => void onSuccess(),
       onSettled: onClose,
     });
@@ -266,11 +302,9 @@
         return;
       }
 
-      const created = await modalManager.show(CreateFaceModal, {
-        assetId,
-        ...data,
-        previewUrl: getFacePreviewUrl(data),
-      });
+      const created = spaceFaces
+        ? await spaceFaces.create(data)
+        : await modalManager.show(FaceCreateTagModal, { assetId, ...data, previewUrl: getFacePreviewUrl(data) });
       if (!created) {
         return;
       }
@@ -286,10 +320,10 @@
   });
 </script>
 
-<svelte:window {@attach shortcut({ shortcut: { key: 'Escape' }, onShortcut: onClose, ignoreInputFields: false })} />
+<svelte:document use:shortcut={{ shortcut: { key: 'Escape' }, onShortcut: onClose, ignoreInputFields: false }} />
 
 <div
-  data-testid="face-editor-data"
+  id="face-editor-data"
   class="absolute inset-s-0 top-0 z-5 size-full overflow-hidden"
   data-overlay-interactive
   data-face-left={faceBoxPosition.left}
@@ -297,10 +331,11 @@
   data-face-width={faceBoxPosition.width}
   data-face-height={faceBoxPosition.height}
 >
-  <canvas bind:this={canvasEl} data-testid="face-editor" class="absolute inset-s-0 top-0"></canvas>
+  <canvas bind:this={canvasEl} id={spaceFaces ? 'space-face-editor' : 'face-editor'} class="absolute inset-s-0 top-0"
+  ></canvas>
 
   <div
-    data-testid="face-selector"
+    id="face-selector"
     bind:this={faceSelectorEl}
     class="absolute inset-s-[calc(50%-125px)] top-[calc(50%-250px)] w-62.5 max-w-62.5 rounded-xl border border-gray-200 bg-white px-2 py-4 backdrop-blur-sm transition-[top,left] duration-200 ease-out dark:border-gray-800 dark:bg-immich-dark-gray dark:text-immich-dark-fg"
   >
@@ -322,7 +357,7 @@
               <ImageThumbnail
                 curve
                 shadow
-                url={getPeopleThumbnailUrl(person)}
+                url={spaceFaces?.thumbnailUrl(person) ?? getPeopleThumbnailUrl(person)}
                 altText={person.name}
                 title={person.name}
                 widthStyle="30px"
