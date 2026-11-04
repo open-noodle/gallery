@@ -4,8 +4,7 @@ import { ConfigAdminController } from 'src/controllers/config-admin.controller.j
 import { ConfigPublicController } from 'src/controllers/config-public.controller.js';
 import { ConfigUserController } from 'src/controllers/config-user.controller.js';
 import { defaults, mapPublicConfig, mapUserConfig } from 'src/dtos/config.dto.js';
-import { Permission } from 'src/enum.js';
-import { StorageTemplateService } from 'src/services/storage-template.service.js';
+import { galleryConfigPaths } from 'src/gallery/dtos/config.dto.js';
 import { SystemConfigService } from 'src/services/system-config.service.js';
 import { errorDto } from 'test/medium/responses.js';
 import { ControllerContext, controllerSetup, mockBaseService } from 'test/utils.js';
@@ -27,22 +26,17 @@ function validConfig() {
 describe('config controllers', () => {
   let ctx: ControllerContext;
   const service = mockBaseService(SystemConfigService);
-  const storageTemplateService = mockBaseService(StorageTemplateService);
 
   beforeAll(async () => {
     ctx = await controllerSetup(
       [ConfigAdminController, ConfigUserController, ConfigPublicController],
-      [
-        { provide: SystemConfigService, useValue: service },
-        { provide: StorageTemplateService, useValue: storageTemplateService },
-      ],
+      [{ provide: SystemConfigService, useValue: service }],
     );
     return () => ctx.close();
   });
 
   beforeEach(() => {
     service.resetAllMocks();
-    storageTemplateService.resetAllMocks();
     ctx.reset();
   });
 
@@ -58,19 +52,29 @@ describe('config controllers', () => {
     });
   });
 
-  describe('GET /admin/config/fields', () => {
-    it('should require admin authentication', async () => {
-      await request(ctx.getHttpServer()).get('/admin/config/fields');
-
-      expect(ctx.authenticate).toHaveBeenCalledWith(
-        expect.objectContaining({
-          metadata: expect.objectContaining({ adminRoute: true, permission: Permission.AdminConfigRead }),
-        }),
-      );
-    });
-  });
-
   describe('PUT /admin/config', () => {
+    // F9: a stock admin tool or config-as-code script sends upstream's shape without Gallery's settings.
+    it('should accept an upstream-shaped body and keep the stored Gallery settings', async () => {
+      const stored = { ...validConfig(), classification: { enabled: false, categories: [] } };
+      service.getAdminConfig.mockResolvedValue(stored);
+      service.updateAdminConfig.mockImplementation((dto) => Promise.resolve(dto));
+      const body = cloneDeep(stored) as Record<string, any>;
+      for (const path of galleryConfigPaths) {
+        const keys = path.split('.');
+        const key = keys.pop()!;
+        let node = body;
+        for (const parent of keys) {
+          node = node[parent];
+        }
+        delete node[key];
+      }
+
+      const { status } = await request(ctx.getHttpServer()).put('/admin/config').send(body);
+
+      expect(status).toBe(200);
+      expect(service.updateAdminConfig).toHaveBeenCalledWith(stored);
+    });
+
     it('should accept a valid config', async () => {
       service.updateAdminConfig.mockImplementation((dto) => Promise.resolve(dto));
 
@@ -95,33 +99,6 @@ describe('config controllers', () => {
         ]),
       );
       expect(service.updateAdminConfig).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('POST /admin/config/storage-template/preview', () => {
-    it('should return the preview', async () => {
-      storageTemplateService.previewStorageTemplate.mockReturnValue({ preview: '2022/IMAGE_56437' });
-
-      const { status, body } = await request(ctx.getHttpServer())
-        .post('/admin/config/storage-template/preview')
-        .send({ template: '{{y}}/{{filename}}' });
-
-      expect(status).toBe(200);
-      expect(body).toEqual({ preview: '2022/IMAGE_56437' });
-    });
-
-    it('should require a template', async () => {
-      const { status, body } = await request(ctx.getHttpServer())
-        .post('/admin/config/storage-template/preview')
-        .send({});
-
-      expect(status).toBe(400);
-      expect(body).toEqual(
-        errorDto.validationError([
-          { path: ['template'], message: 'Invalid input: expected string, received undefined' },
-        ]),
-      );
-      expect(storageTemplateService.previewStorageTemplate).not.toHaveBeenCalled();
     });
   });
 
