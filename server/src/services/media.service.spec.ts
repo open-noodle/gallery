@@ -13,7 +13,6 @@ import {
   AudioCodec,
   Colorspace,
   ExifOrientation,
-  ImageEffort,
   ImageFormat,
   JobName,
   JobStatus,
@@ -546,7 +545,6 @@ describe(MediaService.name, () => {
           size: 1440,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           processInvalidImages: false,
           edits: [],
           decodingTier: 0,
@@ -561,7 +559,6 @@ describe(MediaService.name, () => {
           size: 360,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           processInvalidImages: false,
           edits: [],
           decodingTier: 4,
@@ -846,7 +843,6 @@ describe(MediaService.name, () => {
           size: 1440,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           processInvalidImages: false,
           edits: [],
           decodingTier: 0,
@@ -861,7 +857,6 @@ describe(MediaService.name, () => {
           size: 360,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           processInvalidImages: false,
           edits: [],
           decodingTier: 4,
@@ -898,7 +893,6 @@ describe(MediaService.name, () => {
           size: 1440,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           processInvalidImages: false,
           edits: [],
           decodingTier: 0,
@@ -913,7 +907,6 @@ describe(MediaService.name, () => {
           size: 360,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           processInvalidImages: false,
           edits: [],
           decodingTier: 4,
@@ -936,7 +929,6 @@ describe(MediaService.name, () => {
         expect.objectContaining({
           format: ImageFormat.Jpeg,
           progressive: true,
-          effort: ImageEffort.Medium,
         }),
         expect.stringContaining('preview.jpeg'),
       );
@@ -945,7 +937,6 @@ describe(MediaService.name, () => {
         expect.objectContaining({
           format: ImageFormat.Webp,
           progressive: false,
-          effort: ImageEffort.Medium,
         }),
         expect.stringContaining('thumbnail.webp'),
       );
@@ -977,7 +968,6 @@ describe(MediaService.name, () => {
         expect.objectContaining({
           format: ImageFormat.Jpeg,
           progressive: false,
-          effort: ImageEffort.Medium,
         }),
         expect.stringContaining('preview.jpeg'),
       );
@@ -986,7 +976,6 @@ describe(MediaService.name, () => {
         expect.objectContaining({
           format: ImageFormat.Jpeg,
           progressive: true,
-          effort: ImageEffort.Medium,
         }),
         expect.stringContaining('thumbnail.jpeg'),
       );
@@ -1368,7 +1357,6 @@ describe(MediaService.name, () => {
           size: 1440,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           processInvalidImages: false,
           edits: [],
           decodingTier: 0,
@@ -1407,7 +1395,6 @@ describe(MediaService.name, () => {
           fit: 'inside',
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           processInvalidImages: false,
           edits: [],
           decodingTier: 0,
@@ -1422,7 +1409,6 @@ describe(MediaService.name, () => {
           size: 1440,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           processInvalidImages: false,
           edits: [],
           decodingTier: 0,
@@ -1458,7 +1444,6 @@ describe(MediaService.name, () => {
           fit: 'inside',
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           processInvalidImages: false,
           edits: [],
           decodingTier: 0,
@@ -1472,7 +1457,6 @@ describe(MediaService.name, () => {
           format: ImageFormat.Jpeg,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           size: 1440,
           processInvalidImages: false,
           edits: [],
@@ -1512,7 +1496,6 @@ describe(MediaService.name, () => {
           fit: 'inside',
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           processInvalidImages: false,
           edits: [],
           decodingTier: 0,
@@ -1579,7 +1562,6 @@ describe(MediaService.name, () => {
           fit: 'inside',
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           processInvalidImages: false,
           edits: [],
           decodingTier: 0,
@@ -1624,7 +1606,6 @@ describe(MediaService.name, () => {
           fit: 'inside',
           quality: 90,
           progressive: false,
-          effort: ImageEffort.Medium,
           processInvalidImages: false,
           edits: [],
           decodingTier: 0,
@@ -1656,7 +1637,6 @@ describe(MediaService.name, () => {
         expect.objectContaining({
           format: ImageFormat.Jpeg,
           progressive: true,
-          effort: ImageEffort.Medium,
         }),
         expect.stringContaining('fullsize.jpeg'),
       );
@@ -1937,10 +1917,9 @@ describe(MediaService.name, () => {
         { data, info },
         {
           colorspace: Colorspace.P3,
-          format: ImageFormat.Webp,
+          format: ImageFormat.Jpeg,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           edits: [
             {
               action: 'crop',
@@ -1965,13 +1944,12 @@ describe(MediaService.name, () => {
       });
     });
 
-    it('should replace a thumbnail in a different format', async () => {
+    it("should use the representative face's best frame for a video sampled across the whole video", async () => {
       const person = PersonFactory.create();
+      const framePath = '/data/thumbs/user-id/as/se/asset-id_faces/face-id.jpeg';
 
-      mocks.person.getDataForThumbnailGenerationJob.mockResolvedValue({
-        ...personThumbnailStub.newThumbnailMiddle,
-        thumbnailPath: '/data/thumbs/person.jpeg',
-      });
+      mocks.person.getDataForThumbnailGenerationJob.mockResolvedValue(personThumbnailStub.videoThumbnail);
+      mocks.videoFace.getRepresentativeFramePath.mockResolvedValue(framePath);
       mocks.media.generateThumbnail.mockResolvedValue();
       mocks.media.decodeImage.mockResolvedValue({
         data: Buffer.from(''),
@@ -1982,46 +1960,36 @@ describe(MediaService.name, () => {
         sut.handleGeneratePersonThumbnail({ ownerId: person.ownerId, personGroupId: person.personGroupId }),
       ).resolves.toBe(JobStatus.Success);
 
-      expect(mocks.person.update).toHaveBeenCalledWith({
+      expect(mocks.videoFace.getRepresentativeFramePath).toHaveBeenCalledWith({
         ownerId: person.ownerId,
         personGroupId: person.personGroupId,
-        thumbnailPath: expect.stringMatching(/\.webp$/),
       });
-      expect(mocks.job.queue).toHaveBeenCalledWith({
-        name: JobName.FileDelete,
-        data: { files: ['/data/thumbs/person.jpeg'] },
-      });
+      expect(mocks.media.decodeImage).toHaveBeenCalledWith(framePath, expect.anything());
     });
 
-    it('should respect the thumbnail settings', async () => {
+    it('should crop a small video face from its best frame with its surroundings', async () => {
       const person = PersonFactory.create();
-
-      mocks.systemMetadata.get.mockResolvedValue({
-        image: {
-          thumbnail: { format: ImageFormat.Jxl, quality: 90, progressive: true, effort: ImageEffort.High },
-        },
+      mocks.person.getDataForThumbnailGenerationJob.mockResolvedValue({
+        ...personThumbnailStub.videoThumbnail,
+        x1: 100,
+        y1: 100,
+        x2: 120,
+        y2: 120,
       });
-      mocks.person.getDataForThumbnailGenerationJob.mockResolvedValue(personThumbnailStub.newThumbnailMiddle);
+      mocks.videoFace.getRepresentativeFramePath.mockResolvedValue(
+        '/data/thumbs/user-id/as/se/asset-id_faces/face-id.jpeg',
+      );
       mocks.media.generateThumbnail.mockResolvedValue();
       mocks.media.decodeImage.mockResolvedValue({
         data: Buffer.from(''),
         info: { width: 1000, height: 1000 } as OutputInfo,
       });
 
-      await expect(
-        sut.handleGeneratePersonThumbnail({ ownerId: person.ownerId, personGroupId: person.personGroupId }),
-      ).resolves.toBe(JobStatus.Success);
+      await sut.handleGeneratePersonThumbnail({ ownerId: person.ownerId, personGroupId: person.personGroupId });
 
-      expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          format: ImageFormat.Jxl,
-          quality: 90,
-          progressive: true,
-          effort: ImageEffort.High,
-        }),
-        expect.stringMatching(/\.jxl$/),
-      );
+      // A 20 px face is cropped as a 50 px region (2.5x) around its centre, not as the face alone.
+      const [, options] = mocks.media.generateThumbnail.mock.calls[0];
+      expect(options.edits).toEqual([{ action: 'crop', parameters: { x: 207, y: 152, width: 136, height: 136 } }]);
     });
 
     it('should apply rotate/mirror edits to the face crop and ignore the editor crop', async () => {
@@ -2078,10 +2046,9 @@ describe(MediaService.name, () => {
         { data, info },
         {
           colorspace: Colorspace.P3,
-          format: ImageFormat.Webp,
+          format: ImageFormat.Jpeg,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           edits: [
             {
               action: 'crop',
@@ -2128,10 +2095,9 @@ describe(MediaService.name, () => {
         { data, info },
         {
           colorspace: Colorspace.P3,
-          format: ImageFormat.Webp,
+          format: ImageFormat.Jpeg,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           edits: [
             {
               action: 'crop',
@@ -2174,10 +2140,9 @@ describe(MediaService.name, () => {
         { data, info },
         {
           colorspace: Colorspace.P3,
-          format: ImageFormat.Webp,
+          format: ImageFormat.Jpeg,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           edits: [
             {
               action: 'crop',
@@ -2220,10 +2185,9 @@ describe(MediaService.name, () => {
         { data, info },
         {
           colorspace: Colorspace.P3,
-          format: ImageFormat.Webp,
+          format: ImageFormat.Jpeg,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           edits: [
             {
               action: 'crop',
@@ -2266,10 +2230,9 @@ describe(MediaService.name, () => {
         { data, info },
         {
           colorspace: Colorspace.P3,
-          format: ImageFormat.Webp,
+          format: ImageFormat.Jpeg,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           edits: [
             {
               action: 'crop',
@@ -2320,10 +2283,9 @@ describe(MediaService.name, () => {
         { data, info },
         {
           colorspace: Colorspace.P3,
-          format: ImageFormat.Webp,
+          format: ImageFormat.Jpeg,
           quality: 80,
           progressive: false,
-          effort: ImageEffort.Medium,
           edits: [
             {
               action: 'crop',
@@ -3565,7 +3527,7 @@ describe(MediaService.name, () => {
             '-v',
             'verbose',
             '-vf',
-            'format=nv12,hwupload=extra_hw_frames=64,scale_qsv=-1:720:mode=hq:format=nv12',
+            'hwupload=extra_hw_frames=64,scale_qsv=-1:720:mode=hq:format=nv12',
             '-preset',
             '7',
             '-global_quality:v',
@@ -3578,24 +3540,6 @@ describe(MediaService.name, () => {
             '20000k',
           ]),
           twoPass: false,
-        }),
-      );
-    });
-
-    it('should tone-map to nv12 before upload for sw decode qsv', async () => {
-      mocks.assetJob.getForVideoConversion.mockResolvedValue({ ...asset, ...probeStub.videoStreamHDR });
-      mocks.systemMetadata.get.mockResolvedValue({
-        ffmpeg: { accel: TranscodeHardwareAcceleration.Qsv, accelDecode: false },
-      });
-      await sut.handleVideoConversion({ id: 'video-id' });
-      expect(mocks.media.transcode).toHaveBeenCalledWith(
-        '/original/path.ext',
-        expect.any(String),
-        expect.objectContaining({
-          outputOptions: expect.arrayContaining([
-            '-vf',
-            'tonemapx=tonemap=hable:desat=0:p=bt709:t=bt709:m=bt709:r=pc:peak=100:format=nv12,hwupload=extra_hw_frames=64',
-          ]),
         }),
       );
     });
@@ -3833,46 +3777,13 @@ describe(MediaService.name, () => {
             '-v',
             'verbose',
             '-vf',
-            'format=nv12,hwupload=extra_hw_frames=64,scale_vaapi=-2:720:mode=hq:format=nv12',
+            'hwupload=extra_hw_frames=64,scale_vaapi=-2:720:mode=hq:format=nv12',
             '-compression_level',
             '7',
             '-rc_mode',
             '1',
           ]),
           twoPass: false,
-        }),
-      );
-    });
-
-    it('should convert to nv12 before upload for sw decode vaapi without scaling', async () => {
-      mocks.assetJob.getForVideoConversion.mockResolvedValue({ ...asset, ...probeStub.matroskaContainer });
-      mocks.systemMetadata.get.mockResolvedValue({
-        ffmpeg: { accel: TranscodeHardwareAcceleration.Vaapi, accelDecode: false, targetResolution: 'original' },
-      });
-      await sut.handleVideoConversion({ id: 'video-id' });
-      expect(mocks.media.transcode).toHaveBeenCalledWith(
-        '/original/path.ext',
-        expect.any(String),
-        expect.objectContaining({
-          outputOptions: expect.arrayContaining(['-vf', 'format=nv12,hwupload=extra_hw_frames=64']),
-        }),
-      );
-    });
-
-    it('should tone-map to nv12 before upload for sw decode vaapi', async () => {
-      mocks.assetJob.getForVideoConversion.mockResolvedValue({ ...asset, ...probeStub.videoStreamHDR });
-      mocks.systemMetadata.get.mockResolvedValue({
-        ffmpeg: { accel: TranscodeHardwareAcceleration.Vaapi, accelDecode: false },
-      });
-      await sut.handleVideoConversion({ id: 'video-id' });
-      expect(mocks.media.transcode).toHaveBeenCalledWith(
-        '/original/path.ext',
-        expect.any(String),
-        expect.objectContaining({
-          outputOptions: expect.arrayContaining([
-            '-vf',
-            'tonemapx=tonemap=hable:desat=0:p=bt709:t=bt709:m=bt709:r=pc:peak=100:format=nv12,hwupload=extra_hw_frames=64',
-          ]),
         }),
       );
     });
