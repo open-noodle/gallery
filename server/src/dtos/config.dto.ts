@@ -38,7 +38,7 @@ import {
   GalleryBackupS3Schema,
   GalleryClassificationSchema,
   GalleryClipExtension,
-  GalleryFaceSuggestionSchema,
+  GalleryFacialRecognitionExtension,
   GalleryMemoriesSchema,
   GalleryPetDetectionSchema,
   GalleryPetRecognitionSchema,
@@ -46,6 +46,7 @@ import {
   GallerySpatialSceneSchema,
   GalleryStorageUsageSchema,
   galleryBackupDatabaseDefaults,
+  galleryFacialRecognitionDefaults,
   galleryJobDefaults,
   galleryMachineLearningDefaults,
   galleryServerDefaults,
@@ -285,7 +286,7 @@ const AdminConfigSchemaWithVisibility = z
             .min(1)
             .describe('Minimum number of faces required for recognition')
             .meta({ visibility: User }),
-          suggestions: GalleryFaceSuggestionSchema,
+          ...GalleryFacialRecognitionExtension,
         }).meta({ id: 'AdminConfigFacialRecognitionDto' }),
         ocr: AdminConfigMachineLearningModelSchema.extend({
           maxResolution: z.int().min(1).describe('Maximum resolution for OCR processing'),
@@ -750,7 +751,7 @@ export const defaults = Object.freeze<SystemConfig>({
       minScore: 0.7,
       maxDistance: 0.5,
       minFaces: 3,
-      suggestions: galleryMachineLearningDefaults.faceSuggestions,
+      ...galleryFacialRecognitionDefaults,
     },
     ocr: {
       enabled: true,
