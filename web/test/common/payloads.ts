@@ -1,4 +1,10 @@
-import { emptyMapStyleUrl } from '#test/common/helpers.ts';
+import {
+  galleryServerConfig,
+  galleryServerFeatures,
+  withGalleryAdminConfig,
+  withGalleryQueues,
+  type UpstreamShape,
+} from '#test/common/gallery/payloads.ts';
 import type { ResponseOf } from '#test/common/types.ts';
 import type {
   BackendFeaturesResponseDto,
@@ -9,7 +15,6 @@ import {
   AudioCodec,
   CQMode,
   Colorspace,
-  ImageEffort,
   ImageFormat,
   LogLevel,
   OAuthTokenEndpointAuthMethod,
@@ -22,6 +27,7 @@ import {
 } from '@immich/sdk';
 
 const serverConfig = (overrides: Partial<ResponseOf<'getServerConfig'>> = {}): ResponseOf<'getServerConfig'> => ({
+  ...galleryServerConfig,
   loginPageMessage: '',
   trashDays: 30,
   userDeleteDelay: 7,
@@ -41,8 +47,8 @@ const publicConfig = (overrides: Partial<ResponseOf<'getPublicConfig'>> = {}): R
   ffmpeg: { realtime: { enabled: false } },
   map: {
     enabled: true,
-    lightStyle: emptyMapStyleUrl,
-    darkStyle: emptyMapStyleUrl,
+    lightStyle: 'https://tiles.immich.cloud/v1/style/light.json',
+    darkStyle: 'https://tiles.immich.cloud/v1/style/dark.json',
   },
   oauth: { autoLaunch: false, buttonText: 'Login with OAuth', enabled: false },
   passkey: { enabled: true },
@@ -82,6 +88,7 @@ const userConfig = (overrides: Partial<ResponseOf<'getUserConfig'>> = {}): Respo
 const notifications = (): ResponseOf<'getNotifications'> => [];
 
 const serverFeatures = (overrides: Partial<ResponseOf<'getServerFeatures'>> = {}): ResponseOf<'getServerFeatures'> => ({
+  ...galleryServerFeatures,
   smartSearch: false,
   facialRecognition: false,
   duplicateDetection: false,
@@ -102,22 +109,6 @@ const serverFeatures = (overrides: Partial<ResponseOf<'getServerFeatures'>> = {}
 });
 
 const backups = (): ResponseOf<'listDatabaseBackups'> => ({ backups: [] });
-
-const storageTemplateOptions = (): ResponseOf<'getAdminStorageTemplateOptions'> => ({
-  secondOptions: ['s', 'ss', 'SSS'],
-  minuteOptions: ['m', 'mm'],
-  dayOptions: ['d', 'dd'],
-  weekOptions: ['W', 'WW'],
-  hourOptions: ['h', 'hh', 'H', 'HH'],
-  yearOptions: ['y', 'yy'],
-  monthOptions: ['M', 'MM', 'MMM', 'MMMM'],
-  presets: [
-    { template: '{{y}}/{{y}}-{{MM}}-{{dd}}/{{filename}}', preview: '2022/2022-02-03/IMAGE_56437' },
-    { template: '{{y}}/{{MM}}/{{dd}}/{{filename}}', preview: '2022/02/03/IMAGE_56437' },
-    { template: '{{y}}/{{MMMM}}/{{filename}}', preview: '2022/February/IMAGE_56437' },
-    { template: '{{album}}/{{filename}}', preview: 'Album Name/IMAGE_56437' },
-  ],
-});
 
 const aboutInfo = (overrides: Partial<ResponseOf<'getAboutInfo'>> = {}): ResponseOf<'getAboutInfo'> => ({
   version: 'v2.2.3',
@@ -168,7 +159,9 @@ const versionHistory = (): ResponseOf<'getVersionHistory'> => [
   },
 ];
 
-const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): ResponseOf<'getAdminConfig'> => ({
+const adminConfig = (
+  overrides: Partial<ResponseOf<'getAdminConfig'>> = {},
+): UpstreamShape<ResponseOf<'getAdminConfig'>> => ({
   backup: { database: { enabled: true, cronExpression: '0 02 * * *', keepLastAmount: 14 } },
   upload: { maxSize: null, minSize: 1, maxAppendSize: null, minAppendSize: null, maxAge: 259_200 },
   ffmpeg: {
@@ -272,11 +265,11 @@ const adminConfig = (overrides: Partial<ResponseOf<'getAdminConfig'>> = {}): Res
     template: '{{y}}/{{y}}-{{MM}}-{{dd}}/{{filename}}',
   },
   image: {
-    thumbnail: { format: ImageFormat.Webp, size: 250, quality: 80, progressive: false, effort: ImageEffort.Medium },
-    preview: { format: ImageFormat.Jpeg, size: 1440, quality: 80, progressive: false, effort: ImageEffort.Medium },
+    thumbnail: { format: ImageFormat.Webp, size: 250, quality: 80, progressive: false },
+    preview: { format: ImageFormat.Jpeg, size: 1440, quality: 80, progressive: false },
     colorspace: Colorspace.P3,
     extractEmbedded: false,
-    fullsize: { enabled: false, format: ImageFormat.Jpeg, quality: 80, progressive: false, effort: ImageEffort.Medium },
+    fullsize: { enabled: false, format: ImageFormat.Jpeg, quality: 80, progressive: false },
   },
   newVersionCheck: { enabled: true, channel: ReleaseChannel.Stable },
   nightlyTasks: {
@@ -314,7 +307,7 @@ const serverVersion = (): ResponseOf<'getServerVersion'> => ({
   featureLevel: 1,
 });
 
-const queues = (): ResponseOf<'getQueuesLegacy'> => ({
+const queues = (): UpstreamShape<ResponseOf<'getQueuesLegacy'>> => ({
   backgroundTask: idleQueue(),
   backupDatabase: idleQueue(),
   duplicateDetection: idleQueue(),
@@ -362,12 +355,11 @@ export const payload = {
   storage,
   versionHistory,
   mediaTypes,
-  adminConfig,
+  adminConfig: withGalleryAdminConfig(adminConfig),
   serverVersion,
-  queues,
+  queues: withGalleryQueues(queues),
   notifications,
   backups,
-  storageTemplateOptions,
   integrityReport,
   futoBackupsIntegrations,
   futoBackupsStatus,
