@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shortcuts, type ShortcutOptions } from '#lib/actions/shortcut.ts';
   import {
     setFocusToAsset as setFocusAssetInit,
     setFocusTo as setFocusToInit,
@@ -19,8 +20,7 @@
   import { handlePromiseError } from '#lib/utils.ts';
   import { deleteAssets } from '#lib/utils/actions.ts';
   import { selectAllAssets } from '#lib/utils/asset-utils.ts';
-  import { modalManager, shortcuts, type ShortcutOptions } from '@immich/ui';
-  import { goto } from '$app/navigation';
+  import { isModalOpen, modalManager } from '@immich/ui';
 
   type Props = {
     timelineManager: TimelineManager;
@@ -105,7 +105,7 @@
   };
 
   const shortcutList = $derived.by(() => {
-    if (searchStore.isSearchEnabled || assetViewerManager.isViewing || modalManager.isOpen()) {
+    if (searchStore.isSearchEnabled || assetViewerManager.isViewing || isModalOpen()) {
       return [];
     }
 
@@ -142,4 +142,4 @@
   });
 </script>
 
-<svelte:window onselectstart={onSelectStart} {@attach shortcuts(shortcutList)} />
+<svelte:document onselectstart={onSelectStart} use:shortcuts={shortcutList} />
