@@ -392,7 +392,11 @@ class ForegroundUploadService {
       if (result.isSuccess && result.remoteAssetId != null) {
         await _handleUploadSuccess(asset, result.remoteAssetId!, callbacks);
       } else if (result.isCancelled) {
-        shouldAbortUpload = true;
+        // Fork: a run cancelled while waiting on iCloud finishes long after its replacement started, and this flag is
+        // shared. Its own workers already stop on the token, so only a cancel without one may stop everything.
+        if (cancelToken?.isCompleted != true) {
+          shouldAbortUpload = true;
+        }
       } else if (result.errorMessage != null) {
         _logger.severe(
           () =>

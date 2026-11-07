@@ -15,6 +15,7 @@ import 'package:immich_mobile/gallery/backup/continued_backup.provider.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/platform/continued_backup_api.g.dart';
 import 'package:immich_mobile/providers/background_sync.provider.dart';
+import 'package:immich_mobile/providers/backup/backup.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/services/background_upload.service.dart';
@@ -205,6 +206,65 @@ void main() {
     await pump();
 
     verify(() => host.finish(false)).called(1);
+    expect(notifier().isActive, isFalse);
+  });
+
+  test('counts finished uploads even when a recount puts the database number back', () async {
+    final subtitles = <int>[];
+    when(() => host.updateProgress(any(), any(), any())).thenAnswer((invocation) async {
+      subtitles.add(invocation.positionalArguments[0] as int);
+    });
+    await notifier().start();
+    notifier().onStarted();
+    await pump();
+    await pump();
+    final callbacks =
+        verify(() => uploads.uploadCandidates(any(), any(), callbacks: captureAny(named: 'callbacks'))).captured.single
+            as UploadCallbacks;
+
+    callbacks.onSuccess!('local-1', 'remote-1');
+    await container.read(backupProvider.notifier).getBackupStatus('user-1');
+    firstPass.complete();
+    hashing.complete();
+    await pump();
+    await pump();
+    await pump();
+
+    expect(subtitles.last, greaterThanOrEqualTo(1000));
+  });
+
+  test('joins a backup that is already running instead of restarting it', () async {
+    final backup = container.read(backupProvider.notifier);
+    unawaited(backup.startForegroundBackup('user-1'));
+    await pump();
+    await pump();
+    expect(uploadRuns, 1);
+
+    await notifier().start();
+    notifier().onStarted();
+    await pump();
+    await pump();
+
+    expect(uploadRuns, 1);
+    expect(firstPass.isCompleted, isFalse);
+    verifyNever(() => host.finish(any()));
+  });
+
+  test('ends the task on a stop without waiting for a download that is still stuck', () async {
+    when(
+      () => uploads.uploadCandidates(any(), any(), callbacks: any(named: 'callbacks')),
+    ).thenAnswer((_) => Completer<void>().future);
+    await notifier().start();
+    notifier().onStarted();
+    await pump();
+    await pump();
+
+    notifier().onStop(ContinuedBackupStopReason.wifiLost);
+    await pump();
+    await pump();
+    await pump();
+
+    verify(() => host.finish(true)).called(1);
     expect(notifier().isActive, isFalse);
   });
 

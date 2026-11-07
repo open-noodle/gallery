@@ -105,7 +105,7 @@ class ContinuedBackupNotifier extends Notifier<ContinuedBackupStatus> implements
         await backup.getBackupStatus(user.id);
         final start = ref.read(backupProvider);
         _total = start.remainderCount;
-        _baseline = start.backupCount;
+        _baseline = backup.completedUploads;
         _reportedUnits = 0;
         // iOS expires a task whose progress stops moving, and a video can take a minute to come from iCloud
         await _report(start);
@@ -115,10 +115,11 @@ class ContinuedBackupNotifier extends Notifier<ContinuedBackupStatus> implements
         final hashing = ref.read(backgroundSyncProvider).hashAssets().catchError((Object error, StackTrace stack) {
           _log.warning('Hashing failed', error, stack);
         });
-        await backup.startForegroundBackup(user.id);
+        // Workers can sit on an iCloud download for minutes after a stop, and iOS will not wait that long
+        await Future.any([backup.joinForegroundBackup(user.id), _stopped.future]);
         await Future.any([hashing, _stopped.future]);
         if (_stopReason == null && ref.read(appConfigProvider).backup.enabled) {
-          await backup.startForegroundBackup(user.id);
+          await Future.any([backup.startForegroundBackup(user.id), _stopped.future]);
         }
       }
       // Only an expired task failed: stopping for Wi-Fi or at the user's request is the task doing its job, and iOS
@@ -152,7 +153,7 @@ class ContinuedBackupNotifier extends Notifier<ContinuedBackupStatus> implements
 
   Future<void> _report(BackupState backupState) {
     final t = StaticTranslations.instance;
-    final done = min(max(backupState.backupCount - _baseline, 0), _total);
+    final done = min(max(ref.read(backupProvider.notifier).completedUploads - _baseline, 0), _total);
     final total = _total * _unitsPerAsset;
     _reportedUnits = nextContinuedBackupUnits(
       reported: _reportedUnits,
