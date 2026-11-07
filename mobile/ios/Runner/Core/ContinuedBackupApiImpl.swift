@@ -134,6 +134,13 @@ final class ContinuedBackupApiImpl: ContinuedBackupHostApi {
     task.expirationHandler = { [weak self] in
       DispatchQueue.main.async { self?.requestStop(.expired) }
     }
+    #if compiler(>=6.2)
+    if #available(iOS 26.0, *), let task = task as? BGContinuedProcessingTask {
+      // iOS expires a task that reports no progress, and Dart takes a moment to send its first figures
+      task.progress.totalUnitCount = 1000
+      task.progress.completedUnitCount = 1
+    }
+    #endif
     flutterApi.onStarted { _ in }
     if !onWifi {
       scheduleWifiStop()

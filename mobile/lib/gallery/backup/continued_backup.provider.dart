@@ -29,16 +29,16 @@ final continuedBackupProvider = NotifierProvider<ContinuedBackupNotifier, Contin
 );
 
 class ContinuedBackupNotifier extends Notifier<ContinuedBackupStatus> implements ContinuedBackupFlutterApi {
-  static const _unitsPerAsset = 100;
-  static const _progressInterval = Duration(seconds: 1);
+  static const _unitsPerAsset = 1000;
+  static const _progressInterval = Duration(seconds: 2);
 
   final _log = Logger('ContinuedBackup');
-  final _sinceLastReport = Stopwatch();
 
   ContinuedBackupStopReason? _stopReason;
   Completer<void> _stopped = Completer<void>();
   int _total = 0;
   int _baseline = 0;
+  int _reportedUnits = 0;
 
   @override
   ContinuedBackupStatus build() => ContinuedBackupStatus.idle;
@@ -97,7 +97,7 @@ class ContinuedBackupNotifier extends Notifier<ContinuedBackupStatus> implements
 
     final backup = ref.read(backupProvider.notifier);
     final user = ref.read(currentUserProvider);
-    void Function()? removeListener;
+    Timer? ticker;
     var success = false;
 
     try {
@@ -106,10 +106,10 @@ class ContinuedBackupNotifier extends Notifier<ContinuedBackupStatus> implements
         final start = ref.read(backupProvider);
         _total = start.remainderCount;
         _baseline = start.backupCount;
-        _sinceLastReport
-          ..reset()
-          ..start();
-        removeListener = backup.addListener(_onBackupChanged, fireImmediately: false);
+        _reportedUnits = 0;
+        // iOS expires a task whose progress stops moving, and a video can take a minute to come from iCloud
+        await _report(start);
+        ticker = Timer.periodic(_progressInterval, (_) => _tick());
 
         // Only hashed files can upload, so upload what is ready while the rest hash, then upload those
         final hashing = ref.read(backgroundSyncProvider).hashAssets().catchError((Object error, StackTrace stack) {
@@ -121,12 +121,13 @@ class ContinuedBackupNotifier extends Notifier<ContinuedBackupStatus> implements
           await backup.startForegroundBackup(user.id);
         }
       }
-      success = _stopReason == null;
+      // Only an expired task failed: stopping for Wi-Fi or at the user's request is the task doing its job, and iOS
+      // replaces the subtitle of a failed task with its own message
+      success = _stopReason != ContinuedBackupStopReason.expired;
     } catch (error, stack) {
       _log.severe('Continued backup failed', error, stack);
     } finally {
-      removeListener?.call();
-      _sinceLastReport.stop();
+      ticker?.cancel();
       await _finish(success);
     }
   }
@@ -141,31 +142,52 @@ class ContinuedBackupNotifier extends Notifier<ContinuedBackupStatus> implements
     state = ContinuedBackupStatus.idle;
   }
 
-  void _onBackupChanged(BackupState backupState) {
-    if (_sinceLastReport.elapsed < _progressInterval) {
-      return;
-    }
-    _sinceLastReport
-      ..reset()
-      ..start();
+  void _tick() {
     unawaited(
-      _report(backupState).catchError((Object error, StackTrace stack) {
+      _report(ref.read(backupProvider)).catchError((Object error, StackTrace stack) {
         _log.warning('Could not report progress', error, stack);
       }),
     );
   }
 
-  // iOS ends tasks that look stuck first, so a long video has to move the bar too: count each file's own progress
   Future<void> _report(BackupState backupState) {
     final t = StaticTranslations.instance;
     final done = min(max(backupState.backupCount - _baseline, 0), _total);
-    final inFlight = backupState.uploadItems.values.where((item) => item.isFailed != true).map((item) => item.progress);
-    final fraction = inFlight.fold<double>(0, (sum, progress) => sum + progress);
     final total = _total * _unitsPerAsset;
-    final completed = min(done * _unitsPerAsset + (fraction * _unitsPerAsset).round(), total);
+    _reportedUnits = nextContinuedBackupUnits(
+      reported: _reportedUnits,
+      total: total,
+      done: done,
+      uploadProgress: backupState.uploadItems.values
+          .where((item) => item.isFailed != true)
+          .map((item) => item.progress),
+      iCloudProgress: backupState.iCloudDownloadProgress.values,
+      unitsPerAsset: _unitsPerAsset,
+    );
     final subtitle = _stopReason == ContinuedBackupStopReason.wifiLost
         ? t.continued_backup_stopped_wifi
         : t.continued_backup_progress(done: done, total: _total);
-    return _host.updateProgress(completed, total, subtitle);
+    return _host.updateProgress(_reportedUnits, total, subtitle);
   }
+}
+
+/// The next value for the progress bar. Each file counts its iCloud download as the first half and its upload as the
+/// second, and the value always moves forward: while real work is in flight, a quiet moment must not look like a stall.
+int nextContinuedBackupUnits({
+  required int reported,
+  required int total,
+  required int done,
+  required Iterable<double> uploadProgress,
+  required Iterable<double> iCloudProgress,
+  required int unitsPerAsset,
+}) {
+  final inFlight =
+      iCloudProgress.fold<double>(0, (sum, progress) => sum + progress / 2) +
+      uploadProgress.fold<double>(0, (sum, progress) => sum + 0.5 + progress / 2);
+  final measured = min(done * unitsPerAsset + (inFlight * unitsPerAsset).round(), total);
+  if (measured > reported) {
+    return measured;
+  }
+  // The last unit is left for real completion
+  return max(reported, min(reported + 1, total - 1));
 }

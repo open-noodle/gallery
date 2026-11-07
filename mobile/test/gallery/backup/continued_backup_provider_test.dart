@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
+import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/data/db/main/database.dart';
@@ -136,7 +137,7 @@ void main() {
     expect(notifier().isActive, isFalse);
   });
 
-  test('losing Wi-Fi cancels the upload and ends the task as failed', () async {
+  test('losing Wi-Fi cancels the upload and ends the task without calling it a failure', () async {
     await notifier().start();
     notifier().onStarted();
     await pump();
@@ -148,8 +149,20 @@ void main() {
     expect(uploadRuns, 1, reason: 'must not start another pass');
     verify(() => sync.cancelResumeSyncs()).called(1);
     verify(() => host.updateProgress(any(), any(), any())).called(greaterThanOrEqualTo(1));
-    verify(() => host.finish(false)).called(1);
+    verify(() => host.finish(true)).called(1);
     expect(notifier().isActive, isFalse);
+  });
+
+  test('iOS expiring the task counts as a failure', () async {
+    await notifier().start();
+    notifier().onStarted();
+    await pump();
+
+    notifier().onStop(ContinuedBackupStopReason.expired);
+    await pump();
+    await pump();
+
+    verify(() => host.finish(false)).called(1);
   });
 
   test('a second stop is ignored', () async {
@@ -163,7 +176,7 @@ void main() {
     await pump();
 
     verify(() => sync.cancelResumeSyncs()).called(1);
-    verify(() => host.finish(false)).called(1);
+    verify(() => host.finish(true)).called(1);
   });
 
   test('does not restart uploads if backup was switched off meanwhile', () async {
@@ -204,7 +217,79 @@ void main() {
     await pump();
 
     final total = verify(() => host.updateProgress(any(), captureAny(), any())).captured.last;
-    expect(total, 400);
+    expect(total, 4000);
+  });
+
+  test('reports progress as soon as it starts, before any file moves', () async {
+    await notifier().start();
+    notifier().onStarted();
+    await pump();
+
+    verify(() => host.updateProgress(any(), 4000, any())).called(greaterThanOrEqualTo(1));
+  });
+
+  test('keeps the progress moving during a long silent download', () {
+    fakeAsync((async) {
+      final units = <int>[];
+      when(() => host.updateProgress(any(), any(), any())).thenAnswer((invocation) async {
+        units.add(invocation.positionalArguments[0] as int);
+      });
+
+      unawaited(notifier().start());
+      async.flushMicrotasks();
+      notifier().onStarted();
+      async.elapse(const Duration(seconds: 60));
+
+      expect(units.length, greaterThanOrEqualTo(25));
+      for (var i = 1; i < units.length; i++) {
+        expect(units[i], greaterThan(units[i - 1]));
+      }
+
+      notifier().onStop(ContinuedBackupStopReason.userStopped);
+      async.flushMicrotasks();
+      final reports = units.length;
+      async.elapse(const Duration(seconds: 10));
+      expect(units.length, reports, reason: 'the ticker must stop with the task');
+    });
+  });
+
+  group('nextContinuedBackupUnits', () {
+    int next({
+      int reported = 0,
+      int total = 4000,
+      int done = 0,
+      List<double> upload = const [],
+      List<double> iCloud = const [],
+    }) => nextContinuedBackupUnits(
+      reported: reported,
+      total: total,
+      done: done,
+      uploadProgress: upload,
+      iCloudProgress: iCloud,
+      unitsPerAsset: 1000,
+    );
+
+    test('counts an iCloud download as the first half of a file', () {
+      expect(next(iCloud: [0.5]), 250);
+    });
+
+    test('counts an upload as the second half of a file', () {
+      expect(next(upload: [0.5]), 750);
+    });
+
+    test('never goes backwards when a download becomes an upload or a file finishes', () {
+      expect(next(reported: 900, upload: [0]), 901);
+      expect(next(reported: 1990, done: 2), 2000);
+    });
+
+    test('does not reach the end until the files are done', () {
+      expect(next(reported: 3999), 3999);
+      expect(next(reported: 3999, done: 4), 4000);
+    });
+
+    test('stays at zero with nothing to back up', () {
+      expect(next(total: 0), 0);
+    });
   });
 }
 
