@@ -14,6 +14,7 @@ import 'package:immich_mobile/domain/services/sync_stream.service.dart';
 // ignore: library_prefixes
 import 'package:immich_mobile/entities/store.entity.dart' as dbStore;
 import 'package:immich_mobile/extensions/platform_extensions.dart';
+import 'package:immich_mobile/gallery/backup/upload_queue_config.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/platform/background_worker_api.g.dart';
 import 'package:immich_mobile/platform/background_worker_lock_api.g.dart';
@@ -101,8 +102,7 @@ class BackgroundWorkerBgService extends BackgroundWorkerFlutterApi {
           // Initialize the file downloader
           FileDownloader().configure(
             globalConfig: [
-              // maxConcurrent: 6, maxConcurrentByHost(server):6, maxConcurrentByGroup: 3
-              (Config.holdingQueue, (6, 6, 3)),
+              ...uploadQueueConfig,
               // On Android, if files are larger than 256MB, run in foreground service
               (Config.runInForegroundIfFileLargerThan, 256),
             ],
