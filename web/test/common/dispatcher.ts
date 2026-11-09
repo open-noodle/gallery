@@ -1,22 +1,15 @@
 import type { MockData } from '#test/common/data.ts';
 import { Spy } from '#test/common/expectations.ts';
-import { galleryHandlers } from '#test/common/gallery/handlers.ts';
+import { galleryHandlers, galleryReadOperations } from '#test/common/gallery/handlers.ts';
 import { createHandlers } from '#test/common/handlers.ts';
 import { getOperation, hasOperation, matchOperation, toCall } from '#test/common/spec.ts';
 import type { Call, Handler, Handlers, OperationId } from '#test/common/types.ts';
 
 const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-const readOperations = new Set<OperationId>([
-  'searchAssets',
-  'queryTagsForAssets',
-  'searchSmart',
-  'searchLargeAssets',
-  'getDownloadInfo',
-  'downloadArchive',
-  'checkBulkUpload',
-  'previewStorageTemplate',
-]);
-const activationPattern = /^\/api\/v1\/activate\/([^/]+)$/;
+const readOperations = new Set<OperationId>(['searchAssets', 'getDownloadInfo', 'downloadArchive', 'checkBulkUpload']);
+for (const operationId of galleryReadOperations) {
+  readOperations.add(operationId);
+}
 
 export type Response = {
   status: number;
@@ -24,7 +17,6 @@ export type Response = {
   body?: Uint8Array<ArrayBuffer> | string;
   contentType?: string;
   headers?: Record<string, string>;
-  networkError?: boolean;
 };
 
 export class OperationSpy<K extends OperationId> extends Spy<Call<K>> {
@@ -61,7 +53,7 @@ export class Dispatcher {
   private readonly spies = new Map<string, OperationSpy<OperationId>>();
   private readonly futoBackupsReads: Map<string, unknown>;
 
-  constructor(private readonly data: MockData) {
+  constructor(data: MockData) {
     this.on(createHandlers(data));
     // Gallery: defaults for the fork endpoints the app calls on most pages; a spec can override them.
     this.on(galleryHandlers(data));
@@ -112,16 +104,6 @@ export class Dispatcher {
   }
 
   async dispatch(method: string, url: URL, body: unknown): Promise<Response> {
-    const activation = activationPattern.exec(url.pathname);
-    if (activation) {
-      return this.activate(decodeURIComponent(activation[1]));
-    }
-
-    const futoBackupsRead = method === 'GET' ? this.futoBackupsReads.get(url.pathname) : undefined;
-    if (futoBackupsRead) {
-      return { status: 200, json: futoBackupsRead };
-    }
-
     const match = matchOperation(method, url.pathname);
     if (!match) {
       this.unhandled.push(`${method} ${url.pathname}${url.search} (no matching OpenAPI operation)`);
@@ -147,9 +129,6 @@ export class Dispatcher {
       this.failures.push(`${operation.operationId}: ${message}`);
       return { status: 500, json: { message: `Mock handler for ${operation.operationId} threw` } };
     }
-    if (result && 'networkError' in result) {
-      return { status: 0, networkError: true };
-    }
     if (result && 'body' in result && result.body !== undefined) {
       return {
         status: result.status ?? 200,
@@ -162,13 +141,5 @@ export class Dispatcher {
       return { status: result.status ?? 200, json: result.json, headers: result.headers };
     }
     return { status: result?.status ?? 204, headers: result?.headers };
-  }
-
-  private activate(licenseKey: string): Response {
-    const activationKey = this.data.getActivationKey(licenseKey);
-    const headers = { 'Access-Control-Allow-Origin': '*' };
-    return activationKey
-      ? { status: 200, body: activationKey, contentType: 'text/plain', headers }
-      : { status: 404, headers };
   }
 }
