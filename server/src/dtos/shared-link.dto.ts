@@ -96,7 +96,7 @@ export class SharedLinkLoginDto extends createZodDto({
 export class SharedLinkResponseDto extends createZodDto(SharedLinkResponseSchema) {}
 
 export function mapSharedLink(
-  sharedLink: SharedLink,
+  sharedLink: Omit<SharedLink, 'assets'> & Partial<Pick<SharedLink, 'assets'>>,
   options: {
     auth: AuthDto;
     /**
