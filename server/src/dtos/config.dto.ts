@@ -346,7 +346,9 @@ const AdminConfigSchemaWithVisibility = z
       .meta({ id: 'AdminConfigReverseGeocodingDto' }),
     metadata: z
       .object({
-        faces: z.object({ import: configBool.describe('Import'), ...GalleryMetadataFacesExtension }).meta({ id: 'AdminConfigFacesDto' }),
+        faces: z
+          .object({ import: configBool.describe('Import'), ...GalleryMetadataFacesExtension })
+          .meta({ id: 'AdminConfigFacesDto' }),
       })
       .meta({ id: 'AdminConfigMetadataDto' }),
     oauth: z
