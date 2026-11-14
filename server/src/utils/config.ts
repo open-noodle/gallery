@@ -8,6 +8,7 @@ import { ConfigSource, DatabaseLock, SystemMetadataKey } from 'src/enum.js';
 import {
   deriveSuggestionBand,
   foldLegacyFaceSuggestionConfig,
+  migrateLegacyDatabaseBackupDestination,
   migrateLegacyPetDetectionModel,
 } from 'src/gallery/utils/config-migrations.js';
 import { applyGalleryPasskeyPolicy } from 'src/gallery/utils/passkeys.js';
@@ -117,15 +118,19 @@ const buildConfig = async (repos: RepoDeps) => {
     configFields.map(({ key }) => [key, { sources: [{ source: ConfigSource.Default, value: get(defaults, key) }] }]),
   );
 
-  const databaseConfig = foldLegacyFaceSuggestionConfig(await metadataRepo.get(SystemMetadataKey.SystemConfig));
+  const databaseConfig = migrateLegacyDatabaseBackupDestination(
+    foldLegacyFaceSuggestionConfig(await metadataRepo.get(SystemMetadataKey.SystemConfig)),
+  );
   const databaseErrors = mergeLayer(repos, rawConfig, fields, databaseConfig, ConfigSource.Database);
   if (databaseErrors.length > 0) {
     logger.warn(['Ignoring invalid database config:', ...databaseErrors].join('\n'));
   }
 
-  // Gallery: the pre-rename face-suggestion key is folded in each stored layer before it merges, or it would be
+  // Gallery: the pre-rename face-suggestion key and the legacy backup switch are folded in each stored layer before it merges, or it would be
   // reported as unknown and dropped (src/gallery/utils/config-migrations.ts).
-  const fileConfig = configFile ? foldLegacyFaceSuggestionConfig(await loadFromFile(repos, configFile)) : undefined;
+  const fileConfig = configFile
+    ? migrateLegacyDatabaseBackupDestination(foldLegacyFaceSuggestionConfig(await loadFromFile(repos, configFile)))
+    : undefined;
   if (configFile) {
     const fileErrors = mergeLayer(repos, rawConfig, fields, fileConfig, ConfigSource.File);
     if (fileErrors.length > 0) {
