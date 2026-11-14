@@ -58,7 +58,13 @@ import { isSuggestionScanTarget } from 'src/utils/face-repair.js';
 import { ImmichMediaResponse } from 'src/utils/file.js';
 import { isHttpException } from 'src/utils/logger.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
-import { batched, findOrFail, isFaceSuggestionEnabled, isFacialRecognitionEnabled } from 'src/utils/misc.js';
+import {
+  batched,
+  findOrFail,
+  isFaceExportEnabled,
+  isFaceSuggestionEnabled,
+  isFacialRecognitionEnabled,
+} from 'src/utils/misc.js';
 import { applyResolvedIdentityMetadata } from 'src/utils/person-identity.js';
 import { FaceBoundingBox, getOutputDimensions, inverseTransformFaceBoundingBox } from 'src/utils/transform.js';
 
@@ -181,6 +187,7 @@ export class PersonService extends BaseService {
     const changedGroupIds = new Set<string>();
     const changeFeaturePhoto = new Map<string, PersonId>();
     const faceIds: string[] = [];
+    const assetIds: string[] = [];
     for (const data of dto.data) {
       const faces = await this.personRepository.getFacesByIds(
         [{ personGroupId: data.personId, assetId: data.assetId }],
@@ -203,6 +210,7 @@ export class PersonService extends BaseService {
 
         faceIds.push(face.id);
         changedGroupIds.add(person.personGroupId).add(data.personId);
+        assetIds.push(data.assetId);
       }
 
       result.push(mapPerson(person));
@@ -220,6 +228,7 @@ export class PersonService extends BaseService {
       this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
     }
 
+    await this.queueSidecarWriteForAssets(assetIds);
     return result;
   }
 
@@ -240,6 +249,7 @@ export class PersonService extends BaseService {
     if (face.person && face.person.faceAssetId === face.id) {
       await this.createNewFeaturePhoto([face.person]);
     }
+    await this.queueSidecarWriteForAssets([face.assetId]);
 
     const groupIds = [...new Set([personGroupId, face.personGroupId])].filter((id) => id !== null);
     this.resourceRepository.send({
@@ -457,6 +467,9 @@ export class PersonService extends BaseService {
       userIds: [auth.user.id],
       changed: [Resource.person({ id: personGroupId }), Resource.searchPerson()],
     });
+    if (name !== undefined || isHidden !== undefined) {
+      await this.queueSidecarWriteForPeople([personGroupId]);
+    }
 
     return mapPerson(person);
   }
@@ -493,6 +506,8 @@ export class PersonService extends BaseService {
   async deleteAll(auth: AuthDto, { ids, userId }: PeopleDeleteDto): Promise<void> {
     assertOwnRecord(auth, userId);
     await this.requireAccess({ auth, permission: Permission.PersonDelete, ids });
+    const { metadata } = await this.getConfig({ withCache: true });
+    const assetIds = isFaceExportEnabled(metadata) ? await this.personRepository.getAssetIdsByPersonGroupIds(ids) : [];
     await this.removeAllPersonGroups(ids, auth.user.id);
     if (ids.length > 0) {
       await this.faceIdentity.queueSpacePersonMetadataBackfill();
@@ -502,6 +517,7 @@ export class PersonService extends BaseService {
       changed: [Resource.searchPerson()],
       deleted: ids.map((id) => Resource.person({ id })),
     });
+    await this.queueSidecarWriteForAssets(assetIds);
   }
 
   @Chunked()
@@ -949,6 +965,9 @@ export class PersonService extends BaseService {
         await this.personRepository.reassignFaces({ faceIds: [id], newPersonGroupId: personGroupId });
         // #1317: only the owner's identity here; other accounts join through shared-space reconciliation.
         await this.faceIdentity.replaceFaceIdentity(personGroupId, id, 'owner-person');
+        if (person?.name && !person.isHidden) {
+          await this.queueSidecarWriteForFaces([id]);
+        }
       }
 
       if (!personGroupId) {
@@ -1051,6 +1070,7 @@ export class PersonService extends BaseService {
         changed: [Resource.people(), Resource.searchPerson(), Resource.faces()],
       });
     }
+    await this.queueSidecarWriteForPeople([id]);
     return results;
   }
 
@@ -1114,14 +1134,64 @@ export class PersonService extends BaseService {
       changed: [Resource.person({ id: person.personGroupId })],
     });
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
+    await this.queueSidecarWriteForAssets([dto.assetId]);
   }
 
   async deleteFace(auth: AuthDto, id: string, dto: AssetFaceDeleteDto): Promise<void> {
     await this.requireAccess({ auth, permission: Permission.FaceDelete, ids: [id] });
+    const { metadata } = await this.getConfig({ withCache: true });
+    const assetIds = isFaceExportEnabled(metadata) ? await this.personRepository.getAssetIdsByFaceIds([id]) : [];
 
     await (dto.force ? this.personRepository.deleteAssetFace(id) : this.personRepository.softDeleteAssetFaces(id));
     await this.faceIdentityRepository.unlinkFaces([id]);
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.people(), Resource.faces()] });
+    await this.queueSidecarWriteForAssets(assetIds);
+  }
+
+  private async queueSidecarWriteForAssets(assetIds: string[]) {
+    if (assetIds.length === 0) {
+      return;
+    }
+
+    const { metadata } = await this.getConfig({ withCache: true });
+    if (!isFaceExportEnabled(metadata)) {
+      return;
+    }
+
+    const uniqueIds = [...new Set(assetIds)];
+    await this.jobRepository.queueAll(uniqueIds.map((id) => ({ name: JobName.SidecarWrite, data: { id } })));
+  }
+
+  private async queueSidecarWriteForPeople(personGroupIds: string[]) {
+    if (personGroupIds.length === 0) {
+      return;
+    }
+
+    const { metadata } = await this.getConfig({ withCache: true });
+    if (!isFaceExportEnabled(metadata)) {
+      return;
+    }
+
+    const assetIds = await this.personRepository.getAssetIdsByPersonGroupIds(personGroupIds);
+    if (assetIds.length > 0) {
+      await this.jobRepository.queueAll(assetIds.map((id) => ({ name: JobName.SidecarWrite, data: { id } })));
+    }
+  }
+
+  private async queueSidecarWriteForFaces(faceIds: string[]) {
+    if (faceIds.length === 0) {
+      return;
+    }
+
+    const { metadata } = await this.getConfig({ withCache: true });
+    if (!isFaceExportEnabled(metadata)) {
+      return;
+    }
+
+    const assetIds = await this.personRepository.getAssetIdsByFaceIds(faceIds);
+    if (assetIds.length > 0) {
+      await this.jobRepository.queueAll(assetIds.map((id) => ({ name: JobName.SidecarWrite, data: { id } })));
+    }
   }
 
   getUsersForPeople(_auth: AuthDto, _dto: PersonUsersSearchDto): Promise<PersonUsersResponseDto> {
