@@ -130,9 +130,12 @@ class BackupNotifier extends StateNotifier<BackupState> {
 
   /// Fork: waits for the backup already running, or starts one. Restarting abandons iCloud downloads that keep going
   /// natively, and asking iOS for the same file again while they do fails with PHPhotosErrorDomain -1.
-  Future<void> joinForegroundBackup(String userId) => _activeRun ?? startForegroundBackup(userId);
+  Future<void> joinForegroundBackup(String userId, {bool includeUnhashed = false, int concurrentWorkers = 3}) =>
+      _activeRun ??
+      startForegroundBackup(userId, includeUnhashed: includeUnhashed, concurrentWorkers: concurrentWorkers);
 
-  Future<void> startForegroundBackup(String userId) async {
+  /// [includeUnhashed] and [concurrentWorkers]: see [ForegroundUploadService.uploadCandidates].
+  Future<void> startForegroundBackup(String userId, {bool includeUnhashed = false, int concurrentWorkers = 3}) async {
     // Cancel any existing backup before starting a new one
     if (_cancelToken != null) {
       stopForegroundBackup(reason: "restarting the backup");
@@ -163,6 +166,8 @@ class BackupNotifier extends StateNotifier<BackupState> {
         onError: _handleForegroundBackupError,
         onICloudProgress: _handleICloudProgress,
       ),
+      includeUnhashed: includeUnhashed,
+      concurrentWorkers: concurrentWorkers,
     );
     _activeRun = run;
     try {

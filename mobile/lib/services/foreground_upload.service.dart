@@ -83,13 +83,19 @@ class ForegroundUploadService {
   }
 
   /// Bulk upload of backup candidates from selected albums
+  ///
+  /// Fork: [includeUnhashed] also uploads files that are not fingerprinted yet. An iCloud-only file then downloads once,
+  /// for the upload, and takes the server's checksum of it, instead of downloading once to hash and again to upload.
+  /// [concurrentWorkers] is how many files are in flight at once; each mostly waits on iCloud, not on the network.
   Future<void> uploadCandidates(
     String userId,
     Completer<void> cancelToken, {
     UploadCallbacks callbacks = const UploadCallbacks(),
     bool useSequentialUpload = false,
+    bool includeUnhashed = false,
+    int concurrentWorkers = 3,
   }) async {
-    final candidates = await _backupRepository.getCandidates(userId);
+    final candidates = await _backupRepository.getCandidates(userId, onlyHashed: !includeUnhashed);
     if (candidates.isEmpty) {
       return;
     }
@@ -109,6 +115,7 @@ class ForegroundUploadService {
           return requireWifi && !hasWifi;
         },
         processItem: (asset) => uploadSingleAsset(asset, cancelToken, callbacks: callbacks),
+        concurrentWorkers: concurrentWorkers,
       );
     }
   }

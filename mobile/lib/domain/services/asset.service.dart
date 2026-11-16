@@ -225,6 +225,10 @@ class AssetService {
   Future<void> stackEditedUpload(String localId, String remoteId, String? checksum) async {
     // a manual upload of an asset that was never hashed has no checksum yet, so we need to fetch it from the server
     final uploadedChecksum = checksum ?? await _apiRepository.getChecksum(remoteId);
+    if (checksum == null) {
+      // Fork: the file this phone just uploaded is its fingerprint, so it is backed up without downloading it again
+      await _localRepository.updateHashes({localId: uploadedChecksum});
+    }
     try {
       // previous_checksum still points at the version the server had before this upload
       final previousId = await _localRepository.getPreviousRemoteId(localId);

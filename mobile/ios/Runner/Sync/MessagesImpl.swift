@@ -38,6 +38,9 @@ class NativeSyncApiImpl: ImmichPlugin, NativeSyncApi, FlutterPlugin {
   private var hashTask: Task<Void?, Error>?
   private static let hashCancelledCode = "HASH_CANCELLED"
   private static let hashCancelled = Result<[HashResult], Error>.failure(PigeonError(code: hashCancelledCode, message: "Hashing cancelled", details: nil))
+  // Fork: matches kHashErrorOnlyInICloud in hash.service.dart. Hashing without network access leaves a file that is
+  // only in iCloud for the upload, which fingerprints it from the one download it needs anyway.
+  private static let onlyInICloudError = "Only in iCloud"
   
   private var syncTask: Task<Void?, Error>?
   private static let syncCancelledCode = "SYNC_CANCELLED"
@@ -414,6 +417,8 @@ class NativeSyncApiImpl: ImmichPlugin, NativeSyncApi, FlutterPlugin {
           completionHandler: { error in
             let result: HashResult? = switch (error) {
             case let e as PHPhotosError where e.code == .userCancelled: nil
+            case let e as PHPhotosError where e.code == .networkAccessRequired:
+              HashResult(assetId: asset.localIdentifier, error: Self.onlyInICloudError, hash: nil)
             case let .some(e): HashResult(
               assetId: asset.localIdentifier,
               error: "Failed to hash asset: \(e.localizedDescription)",

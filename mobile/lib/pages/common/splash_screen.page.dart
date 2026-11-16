@@ -12,6 +12,7 @@ import 'package:immich_mobile/domain/models/config/app_config.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
+import 'package:immich_mobile/gallery/backup/continued_backup.provider.dart';
 import 'package:immich_mobile/generated/codegen_loader.g.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
@@ -314,6 +315,7 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
       final wsProvider = ref.read(websocketProvider.notifier);
       final backgroundManager = ref.read(backgroundSyncProvider);
       final backupNotifier = ref.read(backupProvider.notifier);
+      final continuedBackup = ref.read(continuedBackupProvider.notifier);
       final lifeCycle = ref.read(appStateProvider.notifier);
       final viewIntentHandler = ref.read(viewIntentHandlerProvider);
       final authNotifier = ref.read(authProvider.notifier);
@@ -341,6 +343,9 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
                 try {
                   wsProvider.connect();
                   unawaited(infoProvider.getServerInfo());
+                  if (CurrentPlatform.isIOS) {
+                    unawaited(continuedBackup.logEndedRuns());
+                  }
 
                   final sync = backgroundManager.syncRemoteThenLocal(fullLocalSync: true);
                   final syncSuccess = await sync.remoteSync;
@@ -353,9 +358,9 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
                           if (syncSuccess) {
                             await Future.wait([
                               backgroundManager.hashAssets().then((_) {
-                                unawaited(_resumeBackup(backupNotifier, lifeCycle));
+                                unawaited(_resumeBackup(backupNotifier, lifeCycle, continuedBackup));
                               }),
-                              _resumeBackup(backupNotifier, lifeCycle),
+                              _resumeBackup(backupNotifier, lifeCycle, continuedBackup),
                               backgroundManager.syncCloudIds(),
                             ]);
                           } else {
@@ -400,10 +405,14 @@ class SplashScreenPageState extends ConsumerState<SplashScreenPage> {
     }
   }
 
-  Future<void> _resumeBackup(BackupNotifier notifier, AppLifeCycleNotifier lifeCycle) async {
+  Future<void> _resumeBackup(
+    BackupNotifier notifier,
+    AppLifeCycleNotifier lifeCycle,
+    ContinuedBackupNotifier continuedBackup,
+  ) async {
     final isEnableBackup = SettingsRepository.instance.appConfig.backup.enabled;
 
-    if (isEnableBackup) {
+    if (isEnableBackup && !continuedBackup.isActive) {
       final currentUser = Store.tryGet(StoreKey.currentUser);
       if (currentUser != null) {
         // TODO(rewrite): Remove this check and requestFullResume once the splash no longer runs in background launches

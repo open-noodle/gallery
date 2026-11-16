@@ -71,13 +71,20 @@ void main() {
 
     when(() => host.start(any(), any())).thenAnswer((_) async => ContinuedBackupStartResult.started);
     when(() => host.updateProgress(any(), any(), any())).thenAnswer((_) async {});
-    when(() => host.finish(any())).thenAnswer((_) async {});
+    when(() => host.finish(any(), any())).thenAnswer((_) async {});
+    when(() => host.takeEndedRuns()).thenAnswer((_) async => <String>[]);
     when(() => sync.hashAssets()).thenAnswer((_) => hashing.future);
     when(() => sync.cancelResumeSyncs()).thenAnswer((_) async {});
     when(() => uploads.getBackupCounts(any())).thenAnswer((_) async => (total: 10, remainder: 4, processing: 0));
-    when(() => uploads.uploadCandidates(any(), any(), callbacks: any(named: 'callbacks'))).thenAnswer((
-      invocation,
-    ) async {
+    when(
+      () => uploads.uploadCandidates(
+        any(),
+        any(),
+        callbacks: any(named: 'callbacks'),
+        includeUnhashed: any(named: 'includeUnhashed'),
+        concurrentWorkers: any(named: 'concurrentWorkers'),
+      ),
+    ).thenAnswer((invocation) async {
       uploadRuns++;
       if (uploadRuns == 1) {
         final cancelToken = invocation.positionalArguments[1] as Completer<void>;
@@ -116,31 +123,59 @@ void main() {
     notifier().onStop(ContinuedBackupStopReason.expired);
 
     expect(notifier().isActive, isFalse);
-    verifyNever(() => host.finish(any()));
+    verifyNever(() => host.finish(any(), any()));
   });
 
-  test('uploads, hashes, uploads what was hashed, then finishes successfully', () async {
+  test('hashes what is on the phone, uploads, uploads again, then finishes successfully', () async {
     await notifier().start();
     notifier().onStarted();
     await pump();
     expect(container.read(continuedBackupProvider), ContinuedBackupStatus.running);
-
-    firstPass.complete();
-    await pump();
-    expect(uploadRuns, 1);
+    verify(() => sync.hashOnlyOnPhone = true).called(1);
+    expect(uploadRuns, 0, reason: 'the checksums hashing adopts from the server keep those files from downloading');
 
     hashing.complete();
     await pump();
     await pump();
+    expect(uploadRuns, 1);
+
+    firstPass.complete();
+    await pump();
+    await pump();
 
     expect(uploadRuns, 2);
-    verify(() => host.finish(true)).called(1);
+    verify(
+      () => host.finish(true, 'the upload pass ended with nothing left it could upload, 0 of 4 uploaded'),
+    ).called(1);
+    verify(() => sync.hashOnlyOnPhone = false).called(1);
     expect(notifier().isActive, isFalse);
+  });
+
+  test('uploads files that are not hashed yet, 6 at a time', () async {
+    await notifier().start();
+    notifier().onStarted();
+    hashing.complete();
+    firstPass.complete();
+    await pump();
+    await pump();
+    await pump();
+
+    verify(
+      () => uploads.uploadCandidates(
+        any(),
+        any(),
+        callbacks: any(named: 'callbacks'),
+        includeUnhashed: true,
+        concurrentWorkers: 6,
+      ),
+    ).called(2);
   });
 
   test('losing Wi-Fi cancels the upload and ends the task without calling it a failure', () async {
     await notifier().start();
     notifier().onStarted();
+    hashing.complete();
+    await pump();
     await pump();
 
     notifier().onStop(ContinuedBackupStopReason.wifiLost);
@@ -150,7 +185,7 @@ void main() {
     expect(uploadRuns, 1, reason: 'must not start another pass');
     verify(() => sync.cancelResumeSyncs()).called(1);
     verify(() => host.updateProgress(any(), any(), any())).called(greaterThanOrEqualTo(1));
-    verify(() => host.finish(true)).called(1);
+    verify(() => host.finish(true, any())).called(1);
     expect(notifier().isActive, isFalse);
   });
 
@@ -163,7 +198,21 @@ void main() {
     await pump();
     await pump();
 
-    verify(() => host.finish(false)).called(1);
+    verify(() => host.finish(false, 'expired, 0 of 4 uploaded')).called(1);
+  });
+
+  test('takes how earlier runs ended before starting', () async {
+    when(() => host.takeEndedRuns()).thenAnswer((_) async => ['2026-11-08 10:59:20 run ended without notice']);
+
+    await notifier().start();
+
+    verifyInOrder([() => host.takeEndedRuns(), () => host.start(any(), any())]);
+  });
+
+  test('a failure to read how earlier runs ended does not stop the start', () async {
+    when(() => host.takeEndedRuns()).thenThrow(Exception('no channel'));
+
+    expect(await notifier().start(), ContinuedBackupStartResult.started);
   });
 
   test('a second stop is ignored', () async {
@@ -177,7 +226,7 @@ void main() {
     await pump();
 
     verify(() => sync.cancelResumeSyncs()).called(1);
-    verify(() => host.finish(true)).called(1);
+    verify(() => host.finish(true, any())).called(1);
   });
 
   test('does not restart uploads if backup was switched off meanwhile', () async {
@@ -192,20 +241,27 @@ void main() {
     await pump();
 
     expect(uploadRuns, 1);
-    verify(() => host.finish(true)).called(1);
+    verify(() => host.finish(true, any())).called(1);
   });
 
   test('still finishes the task when the upload throws', () async {
     when(
-      () => uploads.uploadCandidates(any(), any(), callbacks: any(named: 'callbacks')),
+      () => uploads.uploadCandidates(
+        any(),
+        any(),
+        callbacks: any(named: 'callbacks'),
+        includeUnhashed: any(named: 'includeUnhashed'),
+        concurrentWorkers: any(named: 'concurrentWorkers'),
+      ),
     ).thenThrow(StateError('boom'));
 
     await notifier().start();
     notifier().onStarted();
+    hashing.complete();
     await pump();
     await pump();
 
-    verify(() => host.finish(false)).called(1);
+    verify(() => host.finish(false, any())).called(1);
     expect(notifier().isActive, isFalse);
   });
 
@@ -216,16 +272,24 @@ void main() {
     });
     await notifier().start();
     notifier().onStarted();
+    hashing.complete();
     await pump();
     await pump();
     final callbacks =
-        verify(() => uploads.uploadCandidates(any(), any(), callbacks: captureAny(named: 'callbacks'))).captured.single
+        verify(
+              () => uploads.uploadCandidates(
+                any(),
+                any(),
+                callbacks: captureAny(named: 'callbacks'),
+                includeUnhashed: any(named: 'includeUnhashed'),
+                concurrentWorkers: any(named: 'concurrentWorkers'),
+              ),
+            ).captured.single
             as UploadCallbacks;
 
     callbacks.onSuccess!('local-1', 'remote-1');
     await container.read(backupProvider.notifier).getBackupStatus('user-1');
     firstPass.complete();
-    hashing.complete();
     await pump();
     await pump();
     await pump();
@@ -242,20 +306,28 @@ void main() {
 
     await notifier().start();
     notifier().onStarted();
+    hashing.complete();
     await pump();
     await pump();
 
     expect(uploadRuns, 1);
     expect(firstPass.isCompleted, isFalse);
-    verifyNever(() => host.finish(any()));
+    verifyNever(() => host.finish(any(), any()));
   });
 
   test('ends the task on a stop without waiting for a download that is still stuck', () async {
     when(
-      () => uploads.uploadCandidates(any(), any(), callbacks: any(named: 'callbacks')),
+      () => uploads.uploadCandidates(
+        any(),
+        any(),
+        callbacks: any(named: 'callbacks'),
+        includeUnhashed: any(named: 'includeUnhashed'),
+        concurrentWorkers: any(named: 'concurrentWorkers'),
+      ),
     ).thenAnswer((_) => Completer<void>().future);
     await notifier().start();
     notifier().onStarted();
+    hashing.complete();
     await pump();
     await pump();
 
@@ -264,7 +336,7 @@ void main() {
     await pump();
     await pump();
 
-    verify(() => host.finish(true)).called(1);
+    verify(() => host.finish(true, any())).called(1);
     expect(notifier().isActive, isFalse);
   });
 

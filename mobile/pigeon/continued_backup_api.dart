@@ -23,7 +23,11 @@ abstract class ContinuedBackupHostApi {
 
   void updateProgress(int completed, int total, String subtitle);
 
-  void finish(bool success);
+  // outcome says why the run ended, for the record kept by takeEndedRuns
+  void finish(bool success, String outcome);
+
+  // How earlier runs ended, kept on the phone because the app's log misses what happens as it is suspended
+  List<String> takeEndedRuns();
 }
 
 @FlutterApi()

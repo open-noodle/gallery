@@ -12,6 +12,9 @@ import 'package:immich_mobile/domain/models/album/local_album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/infrastructure/repositories/local_asset.repository.drift.dart';
 
+/// Marks a previous_checksum left by [LocalAssetRepository.recheckHashesFromTrashedCloudIdMatches].
+const kRecheckedChecksumPrefix = 'recheck:';
+
 class RemovalCandidatesResult {
   final List<LocalAsset> assets;
   final int totalBytes;
@@ -219,7 +222,42 @@ class LocalAssetRepository extends DatabaseAccessor<Drift> with $LocalAssetRepos
     return RemovalCandidatesResult(assets: assets, totalBytes: totalBytes);
   }
 
+  /// Forgets checksums the phone took from a server asset through its iCloud ID once that asset is in the trash, so the
+  /// phone hashes its own file again. Such a checksum was never computed from the phone's file: the server copy came from
+  /// elsewhere and can be a different rendition of the same item (iCloud for Windows remakes many HEVC videos as H.264),
+  /// and while it counts as backed up the phone never uploads its original. Trashing the copy is how a user (or a
+  /// cleanup) says it is not the original. Only assets this phone never uploaded qualify (an upload sets
+  /// previous_checksum), and the marker left in previous_checksum makes it happen once per asset; it matches no server
+  /// checksum, so the next upload is not stacked onto the trashed copy, and an upload replaces it.
+  /// Returns how many assets will be hashed again.
+  Future<int> recheckHashesFromTrashedCloudIdMatches() {
+    return _db.customUpdate(
+      '''
+      UPDATE local_asset_entity
+      SET checksum = NULL, previous_checksum = '$kRecheckedChecksumPrefix' || checksum
+      WHERE checksum IS NOT NULL
+        AND previous_checksum IS NULL
+        AND i_cloud_id IS NOT NULL
+        AND EXISTS (
+          SELECT 1 FROM remote_asset_entity
+          INNER JOIN remote_asset_cloud_id_entity ON remote_asset_cloud_id_entity.asset_id = remote_asset_entity.id
+          WHERE remote_asset_entity.checksum = local_asset_entity.checksum
+            AND remote_asset_entity.deleted_at IS NOT NULL
+            AND remote_asset_cloud_id_entity.cloud_id = local_asset_entity.i_cloud_id
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM remote_asset_entity
+          WHERE remote_asset_entity.checksum = local_asset_entity.checksum AND remote_asset_entity.deleted_at IS NULL
+        )
+      ''',
+      updates: {_db.localAssetEntity},
+      updateKind: UpdateKind.update,
+    );
+  }
+
   Future<void> reconcileHashesFromCloudId() async {
+    // A trashed server asset is not adopted, so a checksum forgotten by recheckHashesFromTrashedCloudIdMatches is not
+    // taken straight back.
     await _db.customUpdate(
       '''
       UPDATE local_asset_entity
@@ -233,6 +271,7 @@ class LocalAssetRepository extends DatabaseAccessor<Drift> with $LocalAssetRepos
         AND remote_asset_cloud_id_entity.latitude IS local_asset_entity.latitude
         AND remote_asset_cloud_id_entity.longitude IS local_asset_entity.longitude
         AND remote_asset_cloud_id_entity.created_at IS local_asset_entity.created_at
+        AND remote_asset_entity.deleted_at IS NULL
       ''',
       updates: {_db.localAssetEntity},
       updateKind: UpdateKind.update,
