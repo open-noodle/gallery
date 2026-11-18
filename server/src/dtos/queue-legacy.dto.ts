@@ -47,6 +47,7 @@ export class QueuesResponseLegacyDto extends createZodDto({
   [QueueName.QualityAnalysis]: QueueResponseLegacySchema,
   [QueueName.SpatialScene]: QueueResponseLegacySchema,
   [QueueName.PersonCover]: QueueResponseLegacySchema,
+  [QueueName.AssetVersions]: QueueResponseLegacySchema,
 }) {}
 
 export const mapQueueLegacy = (response: QueueResponseDto): QueueResponseLegacyDto => {

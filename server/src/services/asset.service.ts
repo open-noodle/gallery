@@ -42,6 +42,7 @@ import {
 import { requireAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { applyAssetResponseOverlay } from 'src/gallery/utils/asset-response-overlay.js';
 import { afterAssetUpdate, beforeAssetUpdate, beforeAssetUpdateAll } from 'src/gallery/utils/asset-update-hooks.js';
+import { requireOwnPicture } from 'src/gallery/utils/asset-version-look.js';
 import { logCrossOwnerEdit } from 'src/gallery/utils/cross-owner-edit.js';
 import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
@@ -760,6 +761,9 @@ export class AssetService extends BaseService {
         throw new BadRequestException('Crop parameters are out of bounds');
       }
     }
+
+    // Gallery: not on a photo that shows an edit made elsewhere (src/gallery/utils/asset-version-look.ts)
+    await requireOwnPicture(this.assetVersionRepository, id);
 
     const newEdits = await this.assetEditRepository.replaceAll(id, edits);
     this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.asset({ id })] });

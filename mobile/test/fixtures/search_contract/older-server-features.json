@@ -85,7 +85,8 @@
         "SharedSpacePersonAliasesV1",
         "SpacePersonFavoritesV1"
       ],
-      "trash": true
+      "trash": true,
+      "assetVersions": false
     },
     "status": 200
   },

@@ -628,6 +628,7 @@ describe(QueueService.name, () => {
         [QueueName.QualityAnalysis]: expected,
         [QueueName.SpatialScene]: expected,
         [QueueName.PersonCover]: expected,
+        [QueueName.AssetVersions]: expected,
         [QueueName.StorageBackendMigration]: expected,
       });
     });
