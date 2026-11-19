@@ -1,8 +1,8 @@
 <script lang="ts">
-  import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
-  import { Route } from '#lib/route.ts';
   import ReadOnlyDemoNotice from '#lib/components/admin/ReadOnlyDemoNotice.svelte';
+  import AdminPageLayout from '#lib/components/layouts/AdminPageLayout.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+  import { Route } from '#lib/route.ts';
   import { triggerScan } from '@immich/sdk';
   import { Button, Icon, toastManager } from '@immich/ui';
   import { mdiAccountSearch, mdiArrowRight, mdiRadar, mdiRefresh, mdiSwapHorizontal } from '@mdi/js';
