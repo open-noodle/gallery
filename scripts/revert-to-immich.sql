@@ -714,6 +714,7 @@ DROP TABLE IF EXISTS "face_repair_scan_flagged_face" CASCADE;
 DROP TABLE IF EXISTS "face_repair_decline" CASCADE;
 DROP TABLE IF EXISTS "face_repair_lock" CASCADE;
 DROP TABLE IF EXISTS "face_repair_scan" CASCADE;
+DROP TABLE IF EXISTS "face_identity_favorite" CASCADE;
 DROP TABLE IF EXISTS "face_identity_face" CASCADE;
 DROP TABLE IF EXISTS "asset_face_creator" CASCADE;
 DROP TABLE IF EXISTS "face_identity" CASCADE;
@@ -1250,6 +1251,7 @@ DELETE FROM "kysely_migrations"
   '1799900000000-AddAssetDataSaverVideoTable',
   '1800000000000-AddAssetFaceVideoFrameTable',
   '1800100000000-AddVideoPetsSampledAt',
+  '1800200000000-AddFaceIdentityFavoriteTable',
   '1800800000000-AddAssetAspectClassIndex',
   '1801000000000-AddAssetSpatialSceneOfferTable',
   '1801200000000-AddPersonCoverTables',
@@ -1353,7 +1355,7 @@ BEGIN
        'shared_space_album_asset_audit', 'shared_space_album_folder',
        'shared_space_album_folder_audit',
        'album_space_asset_audit', 'album_space_asset',
-       'face_identity_face', 'face_identity', 'asset_face_creator',
+       'face_identity_face', 'face_identity_favorite', 'face_identity', 'asset_face_creator',
        'shared_link_space',
        'shared_space', 'user_group_member', 'user_group',
        'classification_prompt_embedding', 'classification_category',
