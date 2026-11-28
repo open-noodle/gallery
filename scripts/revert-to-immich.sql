@@ -1250,9 +1250,9 @@ DELETE FROM "kysely_migrations"
   '1799900000000-AddAssetDataSaverVideoTable',
   '1800000000000-AddAssetFaceVideoFrameTable',
   '1800100000000-AddVideoPetsSampledAt',
-  '1800400000000-AddPersonCoverTables',
   '1800800000000-AddAssetAspectClassIndex',
   '1801000000000-AddAssetSpatialSceneOfferTable',
+  '1801200000000-AddPersonCoverTables',
   '1801300000000-AddPersonIdentityManualLink',
   '1801400000000-AddSpacePersonMetadataAuthor',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
