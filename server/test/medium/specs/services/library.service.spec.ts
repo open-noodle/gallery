@@ -8,6 +8,7 @@ import { dirname, join, resolve } from 'node:path';
 import { StorageCore } from 'src/cores/storage.core.js';
 import type { SystemConfig } from 'src/dtos/config.dto.js';
 import { AssetFileType, AssetStatus, AssetType, JobName, JobStatus } from 'src/enum.js';
+import { FileOperationRepository } from 'src/gallery/repositories/file-operation.repository.js';
 import { AssetJobRepository } from 'src/repositories/asset-job.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { CronRepository } from 'src/repositories/cron.repository.js';
@@ -67,6 +68,7 @@ class LibraryTestContext extends MediumTestContext<typeof LibraryService> {
         AssetRepository,
         AssetJobRepository,
         CryptoRepository,
+        FileOperationRepository,
         LibraryRepository,
         StorageRepository,
         UserRepository,
