@@ -124,7 +124,7 @@ Two parts, in separate commits.
 
 It exists because nothing else in the data says a human linked two profiles: manual merges keep each face's `source` (`mergeIdentitiesAfterProfileResolution`), and `person_identity` had no provenance. Links made before this version have no value; see "What members notice".
 
-Migration `1800200000000-AddPersonIdentityManualLink` (fork folder, numbered above the newest fork migration). `down()` drops the column: the flag has no earlier home to move back to, and dropping it only means the next repair treats those links as automatic. Add it to the `migrations-gallery` ORDER manifest.
+Migration `1801300000000-AddPersonIdentityManualLink` (fork folder, numbered above the newest fork migration). `down()` drops the column: the flag has no earlier home to move back to, and dropping it only means the next repair treats those links as automatic. Add it to the `migrations-gallery` ORDER manifest.
 
 #### 5b. Repair job
 
@@ -174,7 +174,7 @@ No endpoint or response field is added, removed or retyped. The web app ships in
 - **New app, older server**: no mobile change in this work.
 - **Stock Immich apps**: unaffected; none of these reads are reachable through them.
 - **Stock Immich server on a Gallery database**: unaffected; only fork tables change.
-- **Older Gallery server on a database this version migrated**: it does not know `1800200000000-AddPersonIdentityManualLink` or `1800300000000-AddSpacePersonMetadataAuthor`, so the documented downgrade applies (revert the fork migration with the newer image first). It would also start joining from private photos again; upgrading repairs at boot.
+- **Older Gallery server on a database this version migrated**: it does not know `1801300000000-AddPersonIdentityManualLink` or `1801400000000-AddSpacePersonMetadataAuthor`, so the documented downgrade applies (revert the fork migration with the newer image first). It would also start joining from private photos again; upgrading repairs at boot.
 
 ## Switching back and downgrading
 
