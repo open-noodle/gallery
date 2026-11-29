@@ -1,5 +1,14 @@
-import { createFamilyTree, getFamilyTree, removeMember, SharedSpaceRole, type LoginResponseDto } from '@immich/sdk';
+import {
+  changeFamilyTree,
+  createFamilyTree,
+  FamilyOperationType,
+  getFamilyTree,
+  removeMember,
+  SharedSpaceRole,
+  type LoginResponseDto,
+} from '@immich/sdk';
 import { expect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { createUserDto } from 'src/fixtures.js';
 import { asBearerAuth, utils } from 'src/utils.js';
 
@@ -255,5 +264,60 @@ test.describe('Family trees', () => {
     await popover(page).getByRole('button', { name: /^Copy/ }).click();
     await expect(member(page, 'Sarie')).toBeVisible();
     await expect.poll(() => graphOf(created.id)).toMatchObject({ people: ['Sarie Holt'] });
+  });
+
+  test('on a phone, press and hold drags a person, and a swipe pans instead', async ({ browser }) => {
+    const headers = asBearerAuth(owner.accessToken);
+    const created = await createFamilyTree({ familyTreeCreateDto: { name: 'Phone' } }, { headers });
+    const [anna, bram] = [randomUUID(), randomUUID()];
+    await changeFamilyTree(
+      {
+        id: created.id,
+        familyTreeChangesDto: {
+          operations: [
+            { type: FamilyOperationType.PersonAdd, memberId: anna, name: 'Anna' },
+            { type: FamilyOperationType.PersonAdd, memberId: bram, name: 'Bram' },
+          ],
+        },
+      },
+      { headers },
+    );
+    const context = await browser.newContext({ viewport: { width: 420, height: 860 }, hasTouch: true, isMobile: true });
+    await utils.setAuthCookies(context, owner.accessToken);
+    const page = await context.newPage();
+    await page.goto(`/family/${created.id}`);
+    await page.getByRole('button', { name: 'Whole tree' }).click();
+    await settled(page, 'Anna');
+    const cdp = await context.newCDPSession(page);
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', point?: { x: number; y: number }) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+    const move = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+      for (let step = 1; step <= 10; step++) {
+        const at = { x: from.x + ((to.x - from.x) * step) / 10, y: from.y + ((to.y - from.y) * step) / 10 };
+        await touch('touchMove', at);
+      }
+    };
+
+    // Moving at once is a swipe: the board pans and nothing is related.
+    const start = await centerOf(page, 'Bram');
+    await touch('touchStart', start);
+    await move(start, { x: start.x, y: start.y + 120 });
+    await expect(page.getByTestId('family-drop-sentence')).toHaveCount(0);
+    await touch('touchEnd');
+    await settled(page, 'Bram');
+    const panned = await centerOf(page, 'Bram');
+    expect(panned.y).toBeGreaterThan(start.y + 60);
+    expect(await parentsOf(created.id)).toEqual([]);
+
+    // Held first, the same finger drags the person.
+    const target = await centerOf(page, 'Anna');
+    await touch('touchStart', panned);
+    await expect(page.getByTestId('family-drop-sentence')).toBeVisible();
+    await move(panned, target);
+    await move(target, { x: target.x, y: target.y - 84 });
+    await expect(page.getByTestId('family-drop-sentence')).toHaveText('Make Bram a parent of Anna');
+    await touch('touchEnd');
+    await expect.poll(() => parentsOf(created.id)).toEqual(['Bram>Anna']);
+    await context.close();
   });
 });
