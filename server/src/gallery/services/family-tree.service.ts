@@ -91,7 +91,7 @@ export class FamilyTreeService extends BaseService {
   // ---------- trees ----------
 
   async list(auth: AuthDto, { spaceId }: FamilyTreeListQueryDto): Promise<FamilyTreeSummaryResponseDto[]> {
-    await this.requireFeature();
+    await this.requireFeature(auth);
     if (spaceId) {
       await this.requireSpaceMember(auth, spaceId);
     }
@@ -127,13 +127,13 @@ export class FamilyTreeService extends BaseService {
   }
 
   async getSpaceCount(auth: AuthDto, spaceId: string): Promise<FamilyTreeSpaceCountResponseDto> {
-    await this.requireFeature();
+    await this.requireFeature(auth);
     await this.requireSpaceMember(auth, spaceId);
     return { count: await this.familyTreeRepository.countInSpace(spaceId) };
   }
 
   async create(auth: AuthDto, dto: FamilyTreeCreateDto): Promise<FamilyTreeResponseDto> {
-    await this.requireFeature();
+    await this.requireFeature(auth);
     if (dto.spaceId) {
       await this.requireSpaceEditor(auth, dto.spaceId);
     }
@@ -221,7 +221,7 @@ export class FamilyTreeService extends BaseService {
   // ---------- me ----------
 
   async getSelf(auth: AuthDto): Promise<FamilySelfResponseDto> {
-    await this.requireFeature();
+    await this.requireFeature(auth);
     const self = await this.familyTreeRepository.getSelf(auth.user.id);
     if (!self) {
       return { profile: null };
@@ -232,7 +232,7 @@ export class FamilyTreeService extends BaseService {
   }
 
   async setSelf(auth: AuthDto, dto: FamilySelfUpdateDto): Promise<FamilySelfResponseDto> {
-    await this.requireFeature();
+    await this.requireFeature(auth);
     const resolved = await this.resolveReference(auth, dto.profile);
     await this.familyTreeRepository.transaction(async (trx) => {
       if (!(await this.familyTreeRepository.lockIdentities([resolved.identityId], trx))) {
@@ -245,7 +245,7 @@ export class FamilyTreeService extends BaseService {
   }
 
   async clearSelf(auth: AuthDto): Promise<void> {
-    await this.requireFeature();
+    await this.requireFeature(auth);
     await this.familyTreeRepository.clearSelf(auth.user.id);
   }
 
@@ -870,7 +870,11 @@ export class FamilyTreeService extends BaseService {
 
   // ---------- roles ----------
 
-  private async requireFeature() {
+  private async requireFeature(auth: AuthDto) {
+    // A shared link carries its owner's user. The routes refuse it already; no tree is ever opened through one.
+    if (auth.sharedLink) {
+      throw new NotFoundException(NOT_FOUND);
+    }
     const { server } = await this.getConfig({ withCache: true });
     if (!server.familyTrees) {
       throw new NotFoundException(NOT_FOUND);
@@ -878,7 +882,7 @@ export class FamilyTreeService extends BaseService {
   }
 
   private async requireRole(auth: AuthDto, id: string, minimum: FamilyTreeRole, trx?: Trx): Promise<FamilyTreeRole> {
-    await this.requireFeature();
+    await this.requireFeature(auth);
     const role = (await this.familyTreeRepository.getRoles(auth.user.id, [id], trx)).get(id);
     if (!role) {
       throw new NotFoundException(NOT_FOUND);
