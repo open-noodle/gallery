@@ -972,6 +972,7 @@
   "family_drop_take": "Это {person}",
   "family_drop_target_descends": "{target} — потомок: {person}",
   "family_drop_to_start": "Отпустите, чтобы начать здесь",
+  "family_edit_partnership": "Изменить годы и статус",
   "family_empty_description": "Перетащите кого-нибудь из раздела «Люди» или выберите вариант. Дальше дерево можно продолжать вверх и вниз.",
   "family_empty_title": "С кого начать?",
   "family_empty_viewer": "Пока никого не добавили",

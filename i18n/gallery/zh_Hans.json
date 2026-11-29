@@ -987,6 +987,7 @@
   "family_drop_take": "这就是{person}",
   "family_drop_target_descends": "{target}是{person}的后代",
   "family_drop_to_start": "放下即可从此开始",
+  "family_edit_partnership": "编辑年份和状态",
   "family_empty_description": "从人物列表拖入任何人，或选择以下选项。之后可以向上或向下扩展家谱。",
   "family_empty_title": "您想从谁开始？",
   "family_empty_viewer": "尚未添加任何人",

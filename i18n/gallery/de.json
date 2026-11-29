@@ -974,6 +974,7 @@
   "family_drop_take": "Das ist {person}",
   "family_drop_target_descends": "{target} stammt von {person} ab",
   "family_drop_to_start": "Ablegen, um hier zu beginnen",
+  "family_edit_partnership": "Jahre und Status bearbeiten",
   "family_empty_description": "Ziehe jemanden aus Personen hierher oder wähle eine der Optionen. Von dort kannst du den Stammbaum nach oben oder unten erweitern.",
   "family_empty_title": "Mit wem möchtest du beginnen?",
   "family_empty_viewer": "Es wurde noch niemand hinzugefügt",

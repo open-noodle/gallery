@@ -38,7 +38,8 @@
     mdiShareVariantOutline,
     mdiUndo,
   } from '@mdi/js';
-  import { tick } from 'svelte';
+  import { debounce } from 'lodash-es';
+  import { onDestroy, tick } from 'svelte';
   import { t, type Translations } from 'svelte-i18n';
   import { fade, fly } from 'svelte/transition';
   import { beforeNavigate, goto } from '$app/navigation';
@@ -109,7 +110,16 @@
   const inView = ({ x, y }: At): At => clamp({ x: x - 60, y: y + 14 });
   // Clamped again as the board narrows, which it does when the details open beside it.
   const shownAt = $derived(popover ? clamp(popover) : { x: 0, y: 0 });
-  const focusInput = (node: HTMLElement) => node.querySelector('input')?.focus();
+  const focusInput = (node: HTMLElement) => {
+    const before = document.activeElement;
+    (node.querySelector('input') ?? node).focus();
+    // Back to where the question came from, unless something else took the focus meanwhile.
+    return () => {
+      if (node.contains(document.activeElement) && before instanceof HTMLElement && before.isConnected) {
+        before.focus();
+      }
+    };
+  };
   const corner = (): At => ({ x: Math.max(12, boardWidth - POPOVER_WIDTH - 12), y: 12 });
   const open = (next: Popover) => {
     isSwitching = false;
@@ -295,6 +305,18 @@
   const shownPhotoPeople = $derived(
     photoPeople.filter((person) => person.name.toLowerCase().includes(query.trim().toLowerCase())).slice(0, 8),
   );
+  // The server answers with the first people only, so a name further down the list has to be asked for.
+  let photoRequest = 0;
+  const searchPhotoPeople = debounce(async (text: string) => {
+    const current = ++photoRequest;
+    const found = await getFamilyTreePeople({ id: manager.tree.id, spaceId, query: text.trim() || undefined }).catch(
+      () => photoPeople,
+    );
+    if (current === photoRequest) {
+      photoPeople = found;
+    }
+  }, 200);
+  onDestroy(() => searchPhotoPeople.cancel());
   const pickPhoto = async (person: FamilyTreePersonResponseDto, id: string) => {
     if (isPickingMe) {
       await setMe(person.profile);
@@ -468,6 +490,11 @@
     }
   };
   beforeNavigate(() => close());
+  $effect(() => {
+    if (manager.isLost) {
+      void goto(backHref, { replaceState: true, invalidateAll: true });
+    }
+  });
 </script>
 
 <svelte:window {onkeydown} {onfocus} />
@@ -567,7 +594,7 @@
     </div>
   {/snippet}
 
-  <div class="absolute inset-0 flex" data-testid="family-tree-page">
+  <div class="absolute inset-0 flex" data-testid="family-tree-page" hidden={manager.isLost}>
     {#if manager.canEdit && isListOpen}
       <div class="flex {manager.selectedId === undefined ? '' : 'max-xl:hidden'}">
         <FamilyPeopleList
@@ -683,7 +710,8 @@
                 style="left:{shownAt.x}px;top:{shownAt.y}px"
                 {@attach focusInput}
                 role="dialog"
-                aria-label={$t('family_trees')}
+                tabindex="-1"
+                aria-label={manager.tree.name}
                 data-testid="family-popover"
               >
                 {#if popover.type === 'add'}
@@ -914,7 +942,13 @@
                       ? $t('family_which_one_are_you')
                       : $t('family_link_person_title', { values: { name: nameOf(id) } })}
                   </h3>
-                  <Input placeholder={$t('search_people')} bind:value={query} size="small" leadingIcon={mdiMagnify} />
+                  <Input
+                    placeholder={$t('search_people')}
+                    bind:value={query}
+                    size="small"
+                    leadingIcon={mdiMagnify}
+                    oninput={() => void searchPhotoPeople(query)}
+                  />
                   <div class="mt-2">
                     {#each shownPhotoPeople as person (person.profile.type + person.profile.id)}
                       <button
@@ -1079,6 +1113,19 @@
         onGo={go}
         onApply={apply}
         {onRemove}
+        onPartnership={(edge) =>
+          open({
+            type: 'couple',
+            couple: {
+              key: edge.id,
+              a: edge.memberAId,
+              b: edge.memberBId,
+              partnershipIds: [edge.id],
+              ended: false,
+              label: '',
+            },
+            ...inView({ x: boardWidth - POPOVER_WIDTH, y: 80 }),
+          })}
         onLinkPhoto={(id) => void openPhoto(id)}
         onSetMe={(id) => void onSetMe(id)}
         onPortrait={(id, file) => void manager.setPortrait(id, file)}

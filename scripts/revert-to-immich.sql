@@ -775,6 +775,7 @@ DROP TABLE IF EXISTS "family_member_photo" CASCADE;
 DROP TABLE IF EXISTS "family_tree_opening" CASCADE;
 DROP TABLE IF EXISTS "family_member" CASCADE;
 DROP TABLE IF EXISTS "family_tree_user" CASCADE;
+DROP TABLE IF EXISTS "family_used_id" CASCADE;
 DROP TABLE IF EXISTS "family_tree_space" CASCADE;
 DROP TABLE IF EXISTS "family_tree" CASCADE;
 
@@ -1275,6 +1276,7 @@ DELETE FROM "kysely_migrations"
   '1801300000000-AddPersonIdentityManualLink',
   '1801400000000-AddSpacePersonMetadataAuthor',
   '1801900000000-AddFamilyTrees',
+  '1802000000000-AddFamilyUsedId',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1393,7 +1395,7 @@ BEGIN
        'family_member_sync', 'family_parent', 'family_partnership',
        'family_self', 'family_tree', 'family_tree_change',
        'family_tree_change_photo', 'family_tree_change_portrait', 'family_tree_opening',
-       'family_tree_space', 'family_tree_user',
+       'family_tree_space', 'family_tree_user', 'family_used_id',
        'person_identity',
        'person_pet',
        'person_group_split', 'person_group_split_share', 'person_group_split_person',

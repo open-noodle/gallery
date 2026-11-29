@@ -972,6 +972,7 @@
   "family_drop_take": "Esta persona es {person}",
   "family_drop_target_descends": "{target} desciende de {person}",
   "family_drop_to_start": "Suelta para empezar aquí",
+  "family_edit_partnership": "Editar años y estado",
   "family_empty_description": "Arrastra a alguien desde Personas o elige una opción. Desde ahí puedes ampliar el árbol hacia arriba o hacia abajo.",
   "family_empty_title": "¿Con quién quieres empezar?",
   "family_empty_viewer": "Todavía no se ha añadido a nadie",

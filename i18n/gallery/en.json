@@ -972,6 +972,7 @@
   "family_drop_take": "This is {person}",
   "family_drop_target_descends": "{target} descends from {person}",
   "family_drop_to_start": "Drop to start here",
+  "family_edit_partnership": "Edit years and status",
   "family_empty_description": "Drag anyone in from People, or pick one of these. You can grow the tree up or down from there.",
   "family_empty_title": "Who do you want to start with?",
   "family_empty_viewer": "Nobody has been added yet",

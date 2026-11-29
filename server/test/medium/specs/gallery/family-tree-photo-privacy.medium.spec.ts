@@ -23,6 +23,7 @@ import {
   newSpace,
   newTree,
   ownRef,
+  refusalOf,
   setFeature,
   setupFamily,
   share,
@@ -184,6 +185,52 @@ const STATES: Record<string, { seen: boolean; arrange: (world: World) => Promise
         .insertInto('shared_space_album')
         .values({ spaceId: space.id, albumId: album.id, addedById: owner.id, showInTimeline: false })
         .execute();
+      return person;
+    },
+  },
+  'hidden by the actor, and in the space only in an album kept off its photos tab': {
+    seen: false,
+    arrange: async ({ ctx, owner, actor, space }) => {
+      const person = await newRecognised(ctx, owner);
+      await ownPhotoOf(ctx, actor, person.identityId, { isHidden: true });
+      await showInSpace(ctx, person, space, owner);
+      await ctx.database.deleteFrom('shared_space_asset').where('spaceId', '=', space.id).execute();
+      const { album } = await ctx.newAlbum({ ownerId: owner.id });
+      await ctx.newAlbumAsset({ albumId: album.id, assetId: person.asset.id });
+      await ctx.database
+        .insertInto('shared_space_album')
+        .values({ spaceId: space.id, albumId: album.id, addedById: owner.id, showInTimeline: false })
+        .execute();
+      return person;
+    },
+  },
+  'shown in a space, but every photo is in the trash': {
+    seen: false,
+    arrange: async ({ ctx, owner, space }) => {
+      const person = await newRecognised(ctx, owner);
+      await showInSpace(ctx, person, space, owner);
+      await ctx.database
+        .updateTable('asset')
+        .set({ deletedAt: new Date() })
+        .where('id', '=', person.asset.id)
+        .execute();
+      return person;
+    },
+  },
+  'their own, only in locked photos': {
+    seen: false,
+    arrange: async ({ ctx, owner, actor }) => {
+      const person = await newRecognised(ctx, owner);
+      await ownPhotoOf(ctx, actor, person.identityId, { visibility: AssetVisibility.Locked });
+      return person;
+    },
+  },
+  'turned into a pet after it was linked': {
+    seen: false,
+    arrange: async ({ ctx, owner, actor }) => {
+      const person = await newRecognised(ctx, owner);
+      const mine = await ownPhotoOf(ctx, actor, person.identityId);
+      await ctx.database.insertInto('person_pet').values({ personGroupId: mine.personId }).execute();
       return person;
     },
   },
@@ -490,6 +537,48 @@ describe('family tree identity events', () => {
       .get(FaceIdentityRepository)
       .detachScopedProfile({ type: 'space-person', id: spacePerson.id, spaceId: space.id });
     expect(await identityOf(ctx, memberId)).toBe(fresh);
+  });
+
+  it('moves "me" and pending undo photos too when a space person is detached', async () => {
+    const { ctx, owner, space, treeId, memberId } = await build();
+    const person = await newRecognised(ctx, owner);
+    const spacePerson = await showInSpace(ctx, person, space, owner);
+    await ctx.database
+      .insertInto('family_member_photo')
+      .values({ memberId, identityId: person.identityId, linkedById: owner.id, viaSpace: true, spaceId: space.id })
+      .execute();
+    await ctx
+      .get(FamilyTreeRepository)
+      .setSelf(owner.id, { identityId: person.identityId, viaSpace: true, spaceId: space.id }, ctx.database as never);
+    const { version } = (await ctx.get(FamilyTreeRepository).loadGraph(treeId)).members.get(memberId)!;
+    const { changeId } = await familyService(ctx).change(authOf(owner), treeId, {
+      operations: [{ type: Op.PhotoUnlink, memberId, version }],
+    });
+    const fresh = await ctx
+      .get(FaceIdentityRepository)
+      .detachScopedProfile({ type: 'space-person', id: spacePerson.id, spaceId: space.id });
+    expect((await ctx.get(FamilyTreeRepository).getSelf(owner.id))!.identityId).toBe(fresh);
+    await familyService(ctx).undo(authOf(owner), treeId, changeId!);
+    expect(await identityOf(ctx, memberId)).toBe(fresh);
+  });
+
+  it("cannot name somebody's person by another account's id, even when both show the same human", async () => {
+    const { ctx, owner, actor, treeId, memberId } = await build();
+    await share(ctx, treeId, actor, FamilyTreeRole.Editor);
+    const person = await newRecognised(ctx, owner);
+    const mine = await ownPhotoOf(ctx, actor, person.identityId);
+    const { version } = (await ctx.get(FamilyTreeRepository).loadGraph(treeId)).members.get(memberId)!;
+    const linkTo = (id: string) =>
+      refusalOf(() =>
+        familyService(ctx).change(authOf(actor), treeId, {
+          operations: [{ type: Op.PhotoLink, memberId, version, profile: { type: 'person', id } }],
+        }),
+      );
+    expect(await linkTo(person.personId)).toEqual(await linkTo(randomUUID()));
+    await familyService(ctx).change(authOf(actor), treeId, {
+      operations: [{ type: Op.PhotoLink, memberId, version, profile: { type: 'person', id: mine.personId } }],
+    });
+    expect(await identityOf(ctx, memberId)).toBe(person.identityId);
   });
 
   it('does not mistake a link through a deleted space for a personal one', async () => {

@@ -2924,6 +2924,15 @@ WITH
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
+          AND EXISTS (
+            SELECT
+              1
+            FROM
+              accessible_faces
+            WHERE
+              accessible_faces."identityId" = shared_space_person."identityId"
+              AND accessible_faces."assetId" = profile_face."assetId"
+          )
       )
   ),
   ranked_profiles AS (

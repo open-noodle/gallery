@@ -12,7 +12,7 @@ import { Kysely } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import sharp from 'sharp';
 import type { FamilyOperationDto } from 'src/gallery/dtos/family-tree.dto.js';
-import { FamilyTreeRole, FamilyOperationType as Op, SharedSpaceRole } from 'src/gallery/enum.js';
+import { FamilyParentKind, FamilyTreeRole, FamilyOperationType as Op, SharedSpaceRole } from 'src/gallery/enum.js';
 import { FamilyTreeRepository } from 'src/gallery/repositories/family-tree.repository.js';
 import { DB } from 'src/schema/index.js';
 import { SharedSpaceService } from 'src/services/shared-space.service.js';
@@ -57,14 +57,33 @@ const world = async () => {
   const b = await newTree(ctx, bob, ['bob', 'bobby'], 'Bob tree');
   const service = familyService(ctx);
   const partnershipId = randomUUID();
+  const spouseId = randomUUID();
   const { changeId } = await service.change(authOf(alice), a.id, {
     operations: [
       { type: Op.ParentAdd, memberId: a.ids['Alice child'], otherMemberId: a.ids['Alice secret'] },
-      { type: Op.PersonAdd, memberId: partnershipId, name: 'x' },
+      { type: Op.PersonAdd, memberId: spouseId, name: 'Alice spouse' },
+      { type: Op.PartnershipAdd, partnershipId, memberId: a.ids['Alice child'], otherMemberId: spouseId },
     ],
   });
   const graph = await ctx.get(FamilyTreeRepository).loadGraph(b.id);
-  return { ctx, alice, bob, a, b, aliceSpace, bobSpace, alicePerson, aliceSpacePerson, changeId: changeId!, graph };
+  const image = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#789' } })
+    .png()
+    .toBuffer();
+  return {
+    ctx,
+    alice,
+    bob,
+    a,
+    b,
+    aliceSpace,
+    bobSpace,
+    alicePerson,
+    aliceSpacePerson,
+    changeId: changeId!,
+    partnershipId,
+    image,
+    graph,
+  };
 };
 type World = Awaited<ReturnType<typeof world>>;
 
@@ -114,6 +133,13 @@ const PROBES: Record<string, (w: World, foreign: (theirs: string) => string) => 
       { id: w.b.id, memberId: f(w.a.ids['Alice secret']) },
       {} as never,
     ),
+  'member id: portrait upload': (w, f) =>
+    familyController(w.ctx).uploadFamilyMemberPortrait(
+      authOf(w.bob),
+      { id: w.b.id, memberId: f(w.a.ids['Alice secret']) },
+      { version: 0 },
+      { buffer: w.image } as never,
+    ),
   'member id: portrait removal': (w, f) =>
     familyController(w.ctx).deleteFamilyMemberPortrait(
       authOf(w.bob),
@@ -153,9 +179,17 @@ const BATCH_PROBES: Record<string, (w: World, foreign: (theirs: string) => strin
   }),
   'partnership-update': (w, f) => ({
     type: Op.PartnershipUpdate,
-    partnershipId: f(w.changeId),
+    partnershipId: f(w.partnershipId),
     version: 0,
     startDate: '1900',
+  }),
+  'partnership-remove': (w, f) => ({ type: Op.PartnershipRemove, partnershipId: f(w.partnershipId), version: 0 }),
+  'parent-update': (w, f) => ({
+    type: Op.ParentUpdate,
+    memberId: f(w.a.ids['Alice child']),
+    otherMemberId: f(w.a.ids['Alice secret']),
+    version: 0,
+    kind: FamilyParentKind.Step,
   }),
   'parent-add as child': (w, f) => ({
     type: Op.ParentAdd,
@@ -247,6 +281,46 @@ describe('family tree isolation', () => {
       change(w, { ...source, sourceMemberId: randomUUID(), memberId: randomUUID() }),
     );
     expect([viewable, missing, missingInEditable]).toEqual([closed, closed, closed]);
+  });
+
+  it('an id once used says nothing of whether it still exists, and cannot be taken over', async () => {
+    const ctx = setupFamily(database);
+    const { user: alice } = await ctx.newUser();
+    const { user: bobUser } = await ctx.newUser();
+    const theirs = await newTree(ctx, alice, []);
+    const own = await newTree(ctx, bobUser, []);
+    const service = familyService(ctx);
+    const memberId = randomUUID();
+    await service.change(authOf(alice), theirs.id, { operations: [{ type: Op.PersonAdd, memberId, name: 'kept' }] });
+    const tryIt = () =>
+      refusalOf(() =>
+        service.change(authOf(bobUser), own.id, { operations: [{ type: Op.PersonAdd, memberId, name: 'x' }] }),
+      );
+    const whileThere = await tryIt();
+    const { version } = (await ctx.get(FamilyTreeRepository).loadGraph(theirs.id)).members.get(memberId)!;
+    const { changeId } = await service.change(authOf(alice), theirs.id, {
+      operations: [{ type: Op.PersonRemove, memberId, version }],
+    });
+    expect(await tryIt()).toEqual(whileThere);
+    // and the one it belongs to can still bring the person back
+    await service.undo(authOf(alice), theirs.id, changeId!);
+    expect((await ctx.get(FamilyTreeRepository).loadGraph(theirs.id)).members.has(memberId)).toBe(true);
+    await service.delete(authOf(alice), theirs.id);
+    expect(await tryIt()).toEqual(whileThere);
+  });
+
+  it('takes photographs as portraits, not documents', async () => {
+    const ctx = setupFamily(database);
+    const { user } = await ctx.newUser();
+    const tree = await newTree(ctx, user, ['p']);
+    const version = (await ctx.get(FamilyTreeRepository).loadGraph(tree.id)).members.get(tree.ids.p)!.version;
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>',
+    );
+    const refused = await refusalOf(() =>
+      familyService(ctx).setPortrait(authOf(user), tree.id, tree.ids.p, version, svg),
+    );
+    expect(refused.status).toBe(400);
   });
 
   it('a change is undone in its own tree only, even by someone who edits both', async () => {

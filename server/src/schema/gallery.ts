@@ -35,6 +35,7 @@ import { FamilyTreeOpeningTable } from 'src/schema/tables/family-tree-opening.ta
 import { FamilyTreeSpaceTable } from 'src/schema/tables/family-tree-space.table.js';
 import { FamilyTreeUserTable } from 'src/schema/tables/family-tree-user.table.js';
 import { FamilyTreeTable } from 'src/schema/tables/family-tree.table.js';
+import { FamilyUsedIdTable } from 'src/schema/tables/family-used-id.table.js';
 import { LibraryAssetAuditTable } from 'src/schema/tables/library-asset-audit.table.js';
 import { LibraryAuditTable } from 'src/schema/tables/library-audit.table.js';
 import { LibraryUserTable } from 'src/schema/tables/library-user.table.js';
@@ -115,6 +116,7 @@ export const galleryTables = [
   FamilyTreeOpeningTable,
   FamilyTreeSpaceTable,
   FamilyTreeUserTable,
+  FamilyUsedIdTable,
   FacePersonVerdictTable,
   PersonGroupSplitTable,
   PersonGroupSplitShareTable,
@@ -190,6 +192,7 @@ export interface GalleryDB {
   family_tree_opening: FamilyTreeOpeningTable;
   family_tree_space: FamilyTreeSpaceTable;
   family_tree_user: FamilyTreeUserTable;
+  family_used_id: FamilyUsedIdTable;
   library_audit: LibraryAuditTable;
   library_user: LibraryUserTable;
   library_asset_audit: LibraryAssetAuditTable;

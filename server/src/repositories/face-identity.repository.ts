@@ -2192,6 +2192,16 @@ export class FaceIdentityRepository {
         FROM shared_space_member
         WHERE "userId" = ${input.userId}
           AND "showInTimeline" = true`;
+    // An identity can be accessible through a photo of the caller's own while the profile's photos are not: the profile
+    // itself has to be seen.
+    const profileIsAccessible = input.everyMembership
+      ? sql`AND EXISTS (
+                SELECT 1
+                FROM accessible_faces
+                WHERE accessible_faces."identityId" = shared_space_person."identityId"
+                  AND accessible_faces."assetId" = profile_face."assetId"
+              )`
+      : sql``;
     const ownNameColumn = (column: string) =>
       input.everyMembership
         ? sql`
@@ -2275,6 +2285,7 @@ export class FaceIdentityRepository {
             WHERE shared_space_person_face."personId" = shared_space_person.id
               AND profile_face."deletedAt" IS NULL
               AND profile_face."isVisible" = true
+              ${profileIsAccessible}
           )
       ),
       ranked_profiles AS (

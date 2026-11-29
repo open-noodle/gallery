@@ -12,7 +12,7 @@ import { Reflector } from '@nestjs/core';
 import { Kysely } from 'kysely';
 import { createHash, randomBytes } from 'node:crypto';
 import { StorageCore } from 'src/cores/storage.core.js';
-import { ImmichHeader, Permission, SharedLinkType } from 'src/enum.js';
+import { ImmichHeader, JobName, Permission, SharedLinkType } from 'src/enum.js';
 import { FamilyTreeController } from 'src/gallery/controllers/family-tree.controller.js';
 import { FamilyTreeRole, SharedSpaceRole } from 'src/gallery/enum.js';
 import { FamilyTreeRepository } from 'src/gallery/repositories/family-tree.repository.js';
@@ -324,6 +324,54 @@ describe('removing somebody else', () => {
   });
 });
 
+describe('leaving a space while linking a tree into it', () => {
+  it('never leaves the tree linked to a space its owner is not in', async () => {
+    for (let round = 0; round < 10; round++) {
+      const ctx = setupFamily(database);
+      const { user: host } = await ctx.newUser();
+      const { user: owner } = await ctx.newUser();
+      const space = await newSpace(ctx, host, [[owner, SharedSpaceRole.Editor]]);
+      const tree = await newTree(ctx, owner, ['a']);
+      const repository = ctx.get(FamilyTreeRepository);
+      await Promise.allSettled([
+        familyService(ctx).linkSpace(authOf(owner), tree.id, space.id),
+        ctx.database.transaction().execute(async (trx) => {
+          await trx
+            .deleteFrom('shared_space_member')
+            .where('spaceId', '=', space.id)
+            .where('userId', '=', owner.id)
+            .execute();
+          await repository.unlinkOwnedFromSpace(space.id, owner.id, trx);
+        }),
+      ]);
+      const linked = await ctx.database
+        .selectFrom('family_tree_space')
+        .select('treeId')
+        .where('spaceId', '=', space.id)
+        .execute();
+      expect(linked).toEqual([]);
+    }
+  });
+});
+
+describe('the nightly run', () => {
+  it('rides the nightly sweep and nothing else', async () => {
+    const ctx = setupFamily(database);
+    const [leaving, editor] = [(await ctx.newUser()).user, (await ctx.newUser()).user];
+    const tree = await newTree(ctx, leaving, ['a']);
+    await share(ctx, tree.id, editor, FamilyTreeRole.Editor);
+    await ctx.database.deleteFrom('user').where('id', '=', leaving.id).execute();
+    const owner = async () =>
+      (await ctx.database.selectFrom('family_tree').select('ownerId').where('id', '=', tree.id).executeTakeFirst())!
+        .ownerId;
+    const finish = (name: JobName) => familyService(ctx).onJobSuccess({ job: { name } } as never);
+    await finish(JobName.AuditTableCleanup);
+    expect(await owner()).toBeNull();
+    await finish(JobName.SharedSpaceAlbumGrantReconcileSweep);
+    expect(await owner()).toBe(editor.id);
+  });
+});
+
 describe('the list of trees', () => {
   it('reads only small trees in full, and sends no notes', async () => {
     const ctx = setupFamily(database);
@@ -443,6 +491,53 @@ describe('account deletion', () => {
     expect(await ownerOf(ctx, tree.id)).toBeUndefined();
   });
 
+  it('prefers the earliest linked space, then the longest-standing editor, then the earliest share', async () => {
+    const at = (day: number) => new Date(Date.UTC(2020, 0, day));
+    const ctx = setupFamily(database);
+    const [leaving, hostOne, hostTwo, early, late] = await people(ctx, 5);
+    const [one, two] = [
+      await newSpace(ctx, hostOne, [
+        [late, SharedSpaceRole.Editor],
+        [early, SharedSpaceRole.Editor],
+      ]),
+      await newSpace(ctx, hostTwo),
+    ];
+    const tree = await newTree(ctx, leaving, ['a']);
+    for (const [space, day] of [
+      [two, 2],
+      [one, 1],
+    ] as const) {
+      await ctx.get(FamilyTreeRepository).linkSpace(tree.id, space.id, leaving.id);
+      await ctx.database
+        .updateTable('family_tree_space')
+        .set({ createdAt: at(day) })
+        .where('spaceId', '=', space.id)
+        .execute();
+    }
+    for (const [user, day] of [
+      [early, 3],
+      [late, 4],
+    ] as const) {
+      await ctx.database
+        .updateTable('shared_space_member')
+        .set({ joinedAt: at(day) })
+        .where('userId', '=', user.id)
+        .execute();
+    }
+    const next = () =>
+      ctx.database.transaction().execute((trx) => ctx.get(FamilyTreeRepository).getSuccessor(tree.id, leaving.id, trx));
+    expect(await next()).toBe(hostOne.id);
+    // Owners gone: the editor who joined first, then the other.
+    await ctx.database
+      .updateTable('user')
+      .set({ deletedAt: new Date() })
+      .where('id', 'in', [hostOne.id, hostTwo.id])
+      .execute();
+    expect(await next()).toBe(early.id);
+    await ctx.database.updateTable('user').set({ deletedAt: new Date() }).where('id', '=', early.id).execute();
+    expect(await next()).toBe(late.id);
+  });
+
   it('only ever goes to someone who could already edit it', async () => {
     const ctx = setupFamily(database);
     const [leaving, host, editor, viewer, outsider] = await people(ctx, 5);
@@ -450,15 +545,10 @@ describe('account deletion', () => {
     const space = await newSpace(ctx, host, [[viewer, SharedSpaceRole.Viewer]]);
     await ctx.get(FamilyTreeRepository).linkSpace(tree.id, space.id, leaving.id);
     await share(ctx, tree.id, editor, FamilyTreeRole.Editor);
-    const could = new Set<string>();
-    for (const user of [host, editor, viewer, outsider]) {
-      const role = (await ctx.get(FamilyTreeRepository).getRoles(user.id, [tree.id])).get(tree.id);
-      if (role && role !== FamilyTreeRole.Viewer) {
-        could.add(user.id);
-      }
-    }
     await handOver(ctx, leaving);
-    expect(could).toContain(await ownerOf(ctx, tree.id));
+    // By the truth table: the space's owner and the direct editor could; a space viewer and an outsider could not.
+    expect([viewer.id, outsider.id]).not.toContain(await ownerOf(ctx, tree.id));
+    expect([host.id, editor.id]).toContain(await ownerOf(ctx, tree.id));
   });
 
   it('shows the new owner no space they are not in, and leaves no share row', async () => {
