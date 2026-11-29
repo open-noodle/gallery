@@ -37790,6 +37790,10 @@
             "$ref": "#/components/schemas/FamilyTreeProfile",
             "description": "The recognised person, when you can see them"
           },
+          "profileName": {
+            "description": "The name of the recognised person, when you can see them and the tree has none",
+            "type": "string"
+          },
           "sameAs": {
             "description": "Other members linked to the same recognised person",
             "items": {

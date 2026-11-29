@@ -2549,6 +2549,8 @@ export type FamilyMemberResponseDto = {
     portraitVersion?: string;
     /** The recognised person, when you can see them */
     profile?: FamilyTreeProfile;
+    /** The name of the recognised person, when you can see them and the tree has none */
+    profileName?: string;
     /** Other members linked to the same recognised person */
     sameAs?: string[];
     /** Agreements with other trees, for editors */

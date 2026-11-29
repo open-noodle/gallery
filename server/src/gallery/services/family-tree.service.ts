@@ -1090,6 +1090,10 @@ export class FamilyTreeService extends BaseService {
           ...facts,
           ...(portrait && { portraitVersion: portrait.checksum.slice(0, 12) }),
           ...(identityId && { profile: mapProfile(profiles.get(identityId)!) }),
+          // Named in the photos after they were linked. Never stored by itself: a tree's names are for all its viewers.
+          ...(identityId &&
+            facts.name === '' &&
+            profiles.get(identityId)!.ownName !== '' && { profileName: profiles.get(identityId)!.ownName }),
           ...(identityId && identityId === selfIdentityId && { isMe: true }),
           ...(sameAs.length > 0 && { sameAs }),
           ...(isEditor && {

@@ -43,6 +43,8 @@
 
   const member = $derived(manager.selected!);
   const id = $derived(member.id);
+  /** The graph lends an unnamed person the name of who they are linked to; this is what the tree itself has. */
+  const storedName = $derived(manager.tree.members.find((item) => item.id === id)?.name ?? '');
   const graph = $derived(manager.graph);
   const canEdit = $derived(manager.canEdit);
   const nameOf = (other: string) => {
@@ -67,7 +69,7 @@
 
   const saveName = (event: Event) => {
     const name = valueOf(event).trim();
-    if (name !== member.name) {
+    if (name !== storedName) {
       void update({ name });
     }
   };
@@ -225,12 +227,26 @@
           <Field label={$t('name')}>
             <Input
               size="small"
-              value={member.name}
+              value={storedName}
               maxlength={200}
-              placeholder={$t('family_add_a_name')}
+              placeholder={member.name || $t('family_add_a_name')}
               onchange={saveName}
             />
           </Field>
+          {#if storedName === '' && member.name !== ''}
+            <div class="-mt-1 text-sm text-gray-500 dark:text-gray-400">
+              {$t('family_name_from_photos')}
+              <Button
+                variant="ghost"
+                size="small"
+                shape="round"
+                class="-ms-3"
+                onclick={() => void update({ name: member.name })}
+              >
+                {$t('family_use_name', { values: { name: member.name } })}
+              </Button>
+            </div>
+          {/if}
           <div class="grid grid-cols-2 gap-3">
             <div>
               <Field label={$t('family_born')} invalid={bornError}>

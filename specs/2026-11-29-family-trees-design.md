@@ -242,6 +242,7 @@ Pets never resolve, on reading as well as linking, because a person can become a
 
 ### Use
 
+- **A name given later.** While the tree has no name for a linked person, the reply carries `profileName`, the profile's own name (never an alias), to callers for whom the link resolves. It is shown, not stored; an editor can store it with one click. A name the tree has is never replaced. **[owner, after testing]**
 - **Linking** takes a profile reference (`ScopedPersonProfileRef`) that resolves for the caller, never an identity id. The name box is prefilled for the editor to confirm, from the profile's own name and **never from the caller's private alias**. The birthday is offered when the member has none.
 - **Reading** resolves every member once per request. A visible link returns the caller's profile (`type`, `id`, `spaceId`, `filterId`) and nothing else; the web builds thumbnail and "See photos" URLs with the existing helpers. Viewers get no sign of a link they cannot resolve. Editors get a flag, "Linked to someone you can't see", so they do not replace it unknowingly. **[call]**
 - **Versions and the tree's `revision`** go to editors only, so a viewer cannot infer a change to something they cannot see.
