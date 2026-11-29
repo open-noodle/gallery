@@ -105,6 +105,19 @@ Note: PR #243 adds `findSpaceForAssetAndUser` which auto-resolves space context 
 | **Remove member**             | Yes (any) | Self only | Self only |
 | **Toggle own showInTimeline** | Yes       | Yes       | Yes       |
 
+## Family Trees in Spaces
+
+A tree linked into a space gives its members a role in the tree, next to any role they have by a direct share; the higher one counts. The truth tables are in `server/test/medium/specs/gallery/family-tree-*`.
+
+| Action                                   | Owner            | Editor           | Viewer | Non-member |
+| ---------------------------------------- | ---------------- | ---------------- | ------ | ---------- |
+| **List and open linked trees**           | Yes              | Yes              | Yes    | No         |
+| **Edit a linked tree, undo own changes** | Yes              | Yes              | No     | No         |
+| **Create a tree in the space**           | Yes              | Yes              | No     | No         |
+| **Link a tree**                          | Own trees        | Own trees        | No     | No         |
+| **Unlink a tree**                        | Yes (any)        | Yes (any)        | No     | No         |
+| **Rename, share or delete a tree**       | Tree's owner only | Tree's owner only | No    | No         |
+
 ## Asset Management in Spaces
 
 | Action                  | Owner | Editor | Viewer |
