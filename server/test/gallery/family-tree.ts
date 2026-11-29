@@ -59,7 +59,7 @@ export type FamilyCtx = ReturnType<typeof setupFamily>;
 export type TestUser = { id: string; isAdmin: boolean; email?: string };
 
 export const authOf = (user: TestUser): AuthDto =>
-  factory.auth({ user: { id: user.id, isAdmin: user.isAdmin, ...(user.email ? { email: user.email } : {}) } });
+  factory.auth({ user: { id: user.id, isAdmin: user.isAdmin, ...(user.email && { email: user.email }) } });
 
 export const setFeature = async (ctx: FamilyCtx, enabled: boolean) => {
   await ctx
@@ -174,7 +174,7 @@ export const newRecognised = async (
 ) => {
   const { asset } = await ctx.newAsset({
     ownerId: owner.id,
-    ...(options.visibility ? { visibility: options.visibility as never } : {}),
+    ...(options.visibility && { visibility: options.visibility as never }),
   });
   const { person } = await ctx.newPerson({
     ownerId: owner.id,

@@ -201,12 +201,12 @@ export class FamilyTreeRepository {
   }
 
   async linkSpace(treeId: string, spaceId: string, addedById: string, db: Db = this.db) {
-    const { numInsertedOrUpdatedRows } = await db
+    const { numInsertedOrUpdatedRows = 0n } = await db
       .insertInto('family_tree_space')
       .values({ treeId, spaceId, addedById })
       .onConflict((oc) => oc.columns(['treeId', 'spaceId']).doNothing())
       .executeTakeFirst();
-    return (numInsertedOrUpdatedRows ?? 0n) > 0n;
+    return numInsertedOrUpdatedRows > 0n;
   }
 
   async unlinkSpace(treeId: string, spaceId: string, db: Db = this.db) {
@@ -284,7 +284,8 @@ export class FamilyTreeRepository {
   // ---------- graph ----------
 
   async loadGraph(treeId: string, db: Db = this.db): Promise<FamilyGraph> {
-    return (await this.loadGraphs([treeId], db)).get(treeId)!;
+    const graphs = await this.loadGraphs([treeId], db);
+    return graphs.get(treeId)!;
   }
 
   async loadGraphs(treeIds: string[], db: Db = this.db): Promise<Map<string, FamilyGraph>> {
@@ -386,7 +387,10 @@ export class FamilyTreeRepository {
   }
 
   async writeDiff(treeId: string, diff: FamilyGraphDiff, revision: number, trx: Transaction<DB>) {
-    const removedParents = [...diff.parents.values()].filter(({ after }) => !after);
+    const removedParents = diff.parents
+      .values()
+      .filter(({ after }) => !after)
+      .toArray();
     for (const { before } of removedParents) {
       await trx
         .deleteFrom('family_parent')
@@ -486,11 +490,13 @@ export class FamilyTreeRepository {
             .execute());
     }
 
-    if (diff.opening) {
-      await trx.deleteFrom('family_tree_opening').where('treeId', '=', treeId).execute();
-      if (diff.opening.after) {
-        await trx.insertInto('family_tree_opening').values({ treeId, memberId: diff.opening.after }).execute();
-      }
+    if (!diff.opening) {
+      return;
+    }
+
+    await trx.deleteFrom('family_tree_opening').where('treeId', '=', treeId).execute();
+    if (diff.opening.after) {
+      await trx.insertInto('family_tree_opening').values({ treeId, memberId: diff.opening.after }).execute();
     }
   }
 
@@ -592,7 +598,7 @@ export class FamilyTreeRepository {
         .execute();
       sides.push(...rows);
     }
-    return sides.toSorted((a, b) => (a.id < b.id ? -1 : 1));
+    return sides.toSorted((a, b) => a.id.localeCompare(b.id));
   }
 
   async addSync(memberId: string, otherMemberId: string, linkedById: string, trx: Transaction<DB>) {

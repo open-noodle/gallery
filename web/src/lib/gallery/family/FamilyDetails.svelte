@@ -164,7 +164,7 @@
 {/snippet}
 
 {#snippet relative(other: string, text: string, onremove: () => void)}
-  {@const person = graph.members.get(other)!}
+  {const person = $derived(graph.members.get(other)!)}
   <div class="group flex items-center gap-1">
     <button
       type="button"
@@ -186,7 +186,7 @@
 {/snippet}
 
 <aside
-  class="immich-scrollbar relative w-90 shrink-0 overflow-y-auto border-s border-gray-200 bg-light p-2 text-dark max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:h-3/5 max-md:w-full max-md:rounded-t-2xl max-md:border-s-0 max-md:border-t max-md:shadow-lg dark:border-gray-800"
+  class="relative w-90 shrink-0 immich-scrollbar overflow-y-auto border-s border-gray-200 bg-light p-2 text-dark max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-30 max-md:h-3/5 max-md:w-full max-md:rounded-t-2xl max-md:border-s-0 max-md:border-t max-md:shadow-lg dark:border-gray-800"
   aria-label={$t('details')}
   data-testid="family-details"
 >
@@ -213,7 +213,7 @@
           class="size-20 text-2xl"
         />
         <div class="min-w-0">
-          <p class="text-xl leading-tight font-semibold tracking-tight wrap-break-word">{nameOf(id)}</p>
+          <p class="text-xl/tight font-semibold tracking-tight wrap-break-word">{nameOf(id)}</p>
           <p class="text-sm text-gray-500 dark:text-gray-400">
             {$t(years.key as Translations, { values: years.values })}
           </p>
@@ -246,7 +246,7 @@
                   id="born-approx"
                   size="tiny"
                   checked={member.bornApprox}
-                  onCheckedChange={(checked) => void update({ bornApprox: checked === true })}
+                  onCheckedChange={(checked) => void update({ bornApprox: checked })}
                 />
                 <Label for="born-approx" size="tiny" label={$t('family_about')} />
               </div>
@@ -265,7 +265,7 @@
                   id="died-approx"
                   size="tiny"
                   checked={member.diedApprox}
-                  onCheckedChange={(checked) => void update({ diedApprox: checked === true })}
+                  onCheckedChange={(checked) => void update({ diedApprox: checked })}
                 />
                 <Label for="died-approx" size="tiny" label={$t('family_about')} />
               </div>
@@ -280,7 +280,7 @@
                 id="deceased"
                 size="tiny"
                 checked={member.isDeceased}
-                onCheckedChange={(checked) => void update({ isDeceased: checked === true })}
+                onCheckedChange={(checked) => void update({ isDeceased: checked })}
               />
               <Label for="deceased" size="tiny" label={$t('family_has_died')} />
             </div>
@@ -377,7 +377,7 @@
           <h2 class="mb-1 text-sm font-medium text-gray-500 dark:text-gray-400">{$t('family_heading')}</h2>
           <div class="-mx-2">
             {#each parents as edge (edge.parentId)}
-              {@const person = graph.members.get(edge.parentId)!}
+              {const person = $derived(graph.members.get(edge.parentId)!)}
               <div class="group flex items-center gap-1 rounded-xl hover:bg-subtle">
                 <button
                   type="button"
@@ -434,7 +434,7 @@
               </div>
             {/each}
             {#each partnerships as edge (edge.id)}
-              {@const other = otherPartner(edge, id)}
+              {const other = $derived(otherPartner(edge, id))}
               {@render relative(
                 other,
                 partnerText(edge),

@@ -97,13 +97,23 @@ export const emptyFacts = (): FamilyMemberFacts => ({
 });
 
 export const parentsOf = (graph: FamilyGraph, childId: string) =>
-  [...graph.parents.values()].filter((edge) => edge.childId === childId).toSorted((a, b) => a.sortOrder - b.sortOrder);
+  graph.parents
+    .values()
+    .filter((edge) => edge.childId === childId)
+    .toArray()
+    .toSorted((a, b) => a.sortOrder - b.sortOrder);
 export const mainParentsOf = (graph: FamilyGraph, childId: string) =>
   parentsOf(graph, childId).filter((edge) => edge.isMain);
 export const childrenOf = (graph: FamilyGraph, parentId: string) =>
-  [...graph.parents.values()].filter((edge) => edge.parentId === parentId);
+  graph.parents
+    .values()
+    .filter((edge) => edge.parentId === parentId)
+    .toArray();
 export const partnershipsOf = (graph: FamilyGraph, memberId: string) =>
-  [...graph.partnerships.values()].filter((edge) => edge.memberAId === memberId || edge.memberBId === memberId);
+  graph.partnerships
+    .values()
+    .filter((edge) => edge.memberAId === memberId || edge.memberBId === memberId)
+    .toArray();
 
 /** Removes a member and everything that hangs from it. */
 export const dropMember = (graph: FamilyGraph, memberId: string) => {
@@ -150,16 +160,18 @@ export const removeSparePlaceholders = (graph: FamilyGraph) => {
       if (!member.isPlaceholder || parentsOf(graph, member.id).length > 0) {
         continue;
       }
-      if (childrenOf(graph, member.id).length + partnershipsOf(graph, member.id).length < 2) {
-        dropMember(graph, member.id);
-        changed = true;
+      if (!(childrenOf(graph, member.id).length + partnershipsOf(graph, member.id).length < 2)) {
+        continue;
       }
+
+      dropMember(graph, member.id);
+      changed = true;
     }
   }
 };
 
 const isBloodKind = (kind: FamilyParentKind | null) =>
-  kind === null || kind === FamilyParentKind.Birth || kind === FamilyParentKind.Adoptive;
+  [null, FamilyParentKind.Birth, FamilyParentKind.Adoptive].includes(kind);
 
 const ancestorsBy = (graph: FamilyGraph, follow: (edge: FamilyParentEdge) => boolean) => {
   const up = new Map<string, string[]>();
@@ -173,10 +185,12 @@ const ancestorsBy = (graph: FamilyGraph, follow: (edge: FamilyParentEdge) => boo
     const queue = [...(up.get(memberId) ?? [])];
     while (queue.length > 0) {
       const next = queue.pop()!;
-      if (!seen.has(next)) {
-        seen.add(next);
-        queue.push(...(up.get(next) ?? []));
+      if (seen.has(next)) {
+        continue;
       }
+
+      seen.add(next);
+      queue.push(...(up.get(next) ?? []));
     }
     return seen;
   };
@@ -235,7 +249,7 @@ export const assertFamilyRules = (graph: FamilyGraph) => {
       main.set(edge.childId, (main.get(edge.childId) ?? 0) + 1);
     }
   }
-  if ([...main.values()].some((count) => count > 2)) {
+  if (main.values().some((count) => count > 2)) {
     throw new FamilyRuleError('A person can have at most two main parents');
   }
   if (hasLoop(graph, (edge) => edge.isMain) || hasLoop(graph, (edge) => isBloodKind(edge.kind))) {
@@ -251,12 +265,14 @@ export const assertFamilyRules = (graph: FamilyGraph) => {
     if (ancestors(edge.memberAId).has(edge.memberBId) || ancestors(edge.memberBId).has(edge.memberAId)) {
       throw new FamilyRuleError('A parent and their descendant cannot be partners');
     }
-    if (!edge.startDate && !edge.endDate) {
-      if (undated.has(pairKey(edge))) {
-        throw new FamilyRuleError('These two people are already partners');
-      }
-      undated.add(pairKey(edge));
+    if (edge.startDate || edge.endDate) {
+      continue;
     }
+
+    if (undated.has(pairKey(edge))) {
+      throw new FamilyRuleError('These two people are already partners');
+    }
+    undated.add(pairKey(edge));
   }
 };
 

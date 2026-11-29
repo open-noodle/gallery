@@ -1,11 +1,4 @@
-import {
-  Column,
-  ForeignKeyColumn,
-  PrimaryGeneratedColumn,
-  Table,
-  Unique,
-  type Generated,
-} from '@immich/sql-tools';
+import { Column, ForeignKeyColumn, PrimaryGeneratedColumn, Table, Unique, type Generated } from '@immich/sql-tools';
 import { FamilyTreeTable } from 'src/schema/tables/family-tree.table.js';
 
 // A person in one tree. `version` is the tree revision of the last user edit; background work never touches it.

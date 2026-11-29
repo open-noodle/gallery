@@ -1,10 +1,4 @@
-import {
-  CreateDateColumn,
-  ForeignKeyColumn,
-  Table,
-  Timestamp,
-  type Generated,
-} from '@immich/sql-tools';
+import { CreateDateColumn, ForeignKeyColumn, Table, Timestamp, type Generated } from '@immich/sql-tools';
 import { FamilyTreeTable } from 'src/schema/tables/family-tree.table.js';
 import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
 import { UserTable } from 'src/schema/tables/user.table.js';

@@ -1,3 +1,4 @@
+/* eslint-disable unicorn/no-await-expression-member, unicorn/no-nonstandard-builtin-properties -- one-line reads of a reply, and helpers kept beside the tests that use them; Reflect comes from reflect-metadata */
 /**
 Family trees: ROLE matrix (CLAUDE.md rule 7, specs/2026-11-29-family-trees-design.md "Who can do what").
 
@@ -75,8 +76,7 @@ const buildWorld = async (ctx: FamilyCtx, label: Actor) => {
   let actor: TestUser = await newUser(label === 'server admin');
   if (label === 'owner' || label === 'owner who left the space') {
     actor = owner;
-  }
-  if (label === 'space creator') {
+  } else if (label === 'space creator') {
     actor = host;
   }
 

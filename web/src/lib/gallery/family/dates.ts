@@ -4,7 +4,7 @@ const PATTERN = /^(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?$/;
 
 /** A date as the API takes it, or undefined when the text is not one. Empty text is null. */
 export const parseFamilyDate = (text: string): string | null | undefined => {
-  const value = text.trim().replaceAll('/', '-').replaceAll('.', '-');
+  const value = text.trim().replaceAll(/[/.]/g, '-');
   if (value === '') {
     return null;
   }

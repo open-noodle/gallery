@@ -1,9 +1,4 @@
-import {
-  Column,
-  ForeignKeyColumn,
-  ForeignKeyConstraint,
-  Table,
-} from '@immich/sql-tools';
+import { Column, ForeignKeyColumn, ForeignKeyConstraint, Table } from '@immich/sql-tools';
 import { FamilyMemberTable } from 'src/schema/tables/family-member.table.js';
 import { FamilyTreeTable } from 'src/schema/tables/family-tree.table.js';
 

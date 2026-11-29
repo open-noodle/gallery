@@ -50,7 +50,7 @@ export const addPersonOperation = (memberId: string, person: NewPerson): FamilyO
         memberId,
         name: person.name,
         profile: person.profile,
-        ...(person.birthDate ? { born: person.birthDate } : {}),
+        ...(person.birthDate && { born: person.birthDate }),
       };
     }
     case 'copy': {
@@ -130,7 +130,7 @@ export const planRelations = (
     return {
       say,
       operations,
-      ...(asks ? { followUp: { type: 'other-parent', childId: memberId, memberId: targetId, options } } : {}),
+      ...(asks && { followUp: { type: 'other-parent', childId: memberId, memberId: targetId, options } }),
     };
   };
 
@@ -145,7 +145,7 @@ export const planRelations = (
     return {
       say: { key: isMain ? 'family_drop_parent' : 'family_drop_another_parent', values },
       operations: [parentAdd(targetId, memberId)],
-      ...(isMain ? {} : { followUp: { type: 'kind', childId: targetId, parentId: memberId } }),
+      ...(!isMain && { followUp: { type: 'kind', childId: targetId, parentId: memberId } }),
     };
   };
 
@@ -175,7 +175,7 @@ export const planRelations = (
     return {
       say: { key: 'family_drop_partner', values },
       operations: [{ type: Op.PartnershipAdd, partnershipId: newId(), memberId: targetId, otherMemberId: memberId }],
-      ...(lone.length > 0 ? { followUp: { type: 'second-parent', memberId, childIds: lone } } : {}),
+      ...(lone.length > 0 && { followUp: { type: 'second-parent', memberId, childIds: lone } }),
     };
   };
 
@@ -248,10 +248,12 @@ export const splitsTree = (graph: FamilyGraph, id: string): boolean => {
   const queue = [around[0]];
   while (queue.length > 0) {
     for (const other of next(queue.pop()!)) {
-      if (!seen.has(other)) {
-        seen.add(other);
-        queue.push(other);
+      if (seen.has(other)) {
+        continue;
       }
+
+      seen.add(other);
+      queue.push(other);
     }
   }
   return around.some((other) => !seen.has(other));

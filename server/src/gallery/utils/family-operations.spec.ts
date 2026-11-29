@@ -1,3 +1,4 @@
+/* eslint-disable unicorn/consistent-function-scoping -- helpers kept beside the tests that use them */
 import type { FamilyOperationDto } from 'src/gallery/dtos/family-tree.dto.js';
 import { FamilyParentKind, FamilyPartnershipStatus, FamilyOperationType as Op } from 'src/gallery/enum.js';
 import { touchedRows } from 'src/gallery/utils/family-change.js';
@@ -27,9 +28,9 @@ const context = (overrides: Partial<FamilyOperationContext> = {}): FamilyOperati
   ...overrides,
 });
 
-const apply = (graph: FamilyGraph, operations: FamilyOperationDto[], ctx = context()) => {
+const apply = (graph: FamilyGraph, operations: FamilyOperationDto[]) => {
   const next = cloneFamilyGraph(graph);
-  applyFamilyOperations(next, operations, ctx);
+  applyFamilyOperations(next, operations, context());
   assertFamilyRules(next);
   return next;
 };
@@ -136,7 +137,7 @@ describe('family operations', () => {
 
     it('goes when fewer than two people depend on it', () => {
       const graph = apply(siblings(), [{ type: Op.PersonRemove, memberId: 'b', version: 0 }]);
-      expect([...graph.members.keys()]).toEqual(['a']);
+      expect(graph.members.keys().toArray()).toEqual(['a']);
       expect(graph.parents.size).toBe(0);
     });
 
@@ -294,7 +295,7 @@ describe('family operations', () => {
     const kinds = [null, ...Object.values(FamilyParentKind)];
 
     const randomBatch = (graph: FamilyGraph, next: () => number, tag: string): FamilyOperationDto[] => {
-      const ids = [...graph.members.keys()];
+      const ids = graph.members.keys().toArray();
       const pick = <T>(list: T[]) => list[Math.floor(next() * list.length)];
       const version = (id: string) => graph.members.get(id)!.version;
       return Array.from({ length: 1 + Math.floor(next() * 4) }, (_, index): FamilyOperationDto => {
@@ -321,7 +322,7 @@ describe('family operations', () => {
             return couple(`${tag}-c${index}`, a, b, next() > 0.5 ? { startDate: '1950' } : {});
           }
           case 7: {
-            const edge = pick([...graph.parents.values()]);
+            const edge = pick(graph.parents.values().toArray());
             return edge
               ? { type: Op.ParentRemove, memberId: edge.childId, otherMemberId: edge.parentId, version: edge.version }
               : person(`${tag}-${index}`);
@@ -347,15 +348,19 @@ describe('family operations', () => {
     };
 
     const plain = (graph: FamilyGraph) => ({
-      members: [...graph.members.values()]
+      members: graph.members
+        .values()
         .map(({ version: _, ...row }) => row)
-        .toSorted((a, b) => (a.id < b.id ? -1 : 1)),
-      partnerships: [...graph.partnerships.values()]
+        .toArray()
+        .toSorted((a, b) => a.id.localeCompare(b.id)),
+      partnerships: graph.partnerships
+        .values()
         .map(({ version: _, ...row }) => row)
-        .toSorted((a, b) => (a.id < b.id ? -1 : 1)),
+        .toArray()
+        .toSorted((a, b) => a.id.localeCompare(b.id)),
       parents: [...graph.parents]
         .map(([key, { version: _, ...row }]) => ({ key, ...row }))
-        .toSorted((a, b) => (a.key < b.key ? -1 : 1)),
+        .toSorted((a, b) => a.key.localeCompare(b.key)),
       opening: graph.openingMemberId,
     });
 
