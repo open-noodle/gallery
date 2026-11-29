@@ -312,7 +312,13 @@ test.describe('Family trees', () => {
     // Held first, the same finger drags the person.
     const target = await centerOf(page, 'Anna');
     await touch('touchStart', panned);
-    await expect(page.getByTestId('family-drop-sentence')).toBeVisible();
+    // The hold starts the drag; a finger is never quite still, and moving a pixel is not yet a swipe.
+    let jitter = 0;
+    await expect(async () => {
+      jitter = 1 - jitter;
+      await touch('touchMove', { x: panned.x + jitter, y: panned.y });
+      await expect(page.getByTestId('family-drop-sentence')).toBeVisible({ timeout: 100 });
+    }).toPass();
     await move(panned, target);
     await move(target, { x: target.x, y: target.y - 84 });
     await expect(page.getByTestId('family-drop-sentence')).toHaveText('Make Bram a parent of Anna');
