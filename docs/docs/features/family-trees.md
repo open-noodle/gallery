@@ -7,7 +7,7 @@ You can have as many trees as you like, keep each one to yourself, or share it w
 ## Start a tree
 
 1. Open **Family trees** in the sidebar and choose **New tree**.
-2. Give it a name and choose who can see it: only you, or one of your spaces.
+2. Give it a name. Only you can see it until you choose **Share** on the tree's page. A tree you create on a space's **Family trees** tab is shared with that space.
 3. Drag someone from the **People** list onto the board, choose **Start with me**, or add **Someone without photos** by name.
 
 ## Connect people
