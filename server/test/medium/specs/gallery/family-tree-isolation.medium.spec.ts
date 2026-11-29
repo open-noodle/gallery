@@ -248,6 +248,39 @@ describe('family tree isolation', () => {
     expect([viewable, missing, missingInEditable]).toEqual([closed, closed, closed]);
   });
 
+  it('a change is undone in its own tree only, even by someone who edits both', async () => {
+    const ctx = setupFamily(database);
+    const { user } = await ctx.newUser();
+    const one = await newTree(ctx, user, ['one']);
+    const two = await newTree(ctx, user, ['two']);
+    const service = familyService(ctx);
+    const { changeId } = await service.change(authOf(user), one.id, {
+      operations: [{ type: Op.PersonAdd, memberId: randomUUID(), name: 'added' }],
+    });
+    const before = await dumpFamily(ctx);
+    const refused = await refusalOf(() => service.undo(authOf(user), two.id, changeId!));
+    const random = await refusalOf(() => service.undo(authOf(user), two.id, randomUUID()));
+    expect(refused).toEqual(random);
+    expect(refused.status).toBe(404);
+    expect(await dumpFamily(ctx)).toEqual(before);
+    await expect(service.undo(authOf(user), one.id, changeId!)).resolves.toBeDefined();
+  });
+
+  it('the people list is narrowed only to a space the tree is in', async () => {
+    const ctx = setupFamily(database);
+    const { user } = await ctx.newUser();
+    const linked = await newSpace(ctx, user, [], 'Linked');
+    const other = await newSpace(ctx, user, [], 'Other');
+    const tree = await newTree(ctx, user, ['one']);
+    const service = familyService(ctx);
+    await service.linkSpace(authOf(user), tree.id, linked.id);
+    await expect(service.getPeople(authOf(user), tree.id, { spaceId: linked.id })).resolves.toEqual([]);
+    const unlinked = await refusalOf(() => service.getPeople(authOf(user), tree.id, { spaceId: other.id }));
+    const random = await refusalOf(() => service.getPeople(authOf(user), tree.id, { spaceId: randomUUID() }));
+    expect(unlinked).toEqual(random);
+    expect(unlinked.status).toBe(404);
+  });
+
   it("another editor cannot undo, or learn of, someone else's change", async () => {
     const w = await world();
     await share(w.ctx, w.a.id, w.bob, FamilyTreeRole.Editor);
