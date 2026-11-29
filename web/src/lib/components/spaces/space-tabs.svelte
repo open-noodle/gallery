@@ -14,6 +14,8 @@
     memberCount?: number;
     isAdmin?: boolean;
     libraryCount?: number;
+    familyCount?: number;
+    canAddFamilyTree?: boolean;
   }
 
   let {
@@ -24,6 +26,8 @@
     memberCount = 0,
     isAdmin = false,
     libraryCount = 0,
+    familyCount = 0,
+    canAddFamilyTree = false,
   }: Props = $props();
 
   const base = $derived(`/spaces/${spaceId}`);
@@ -73,6 +77,15 @@
           badge: albumCount,
           active: path.startsWith(`${base}/albums`),
         },
+        featureFlagsManager.value.familyTrees && (familyCount > 0 || canAddFamilyTree)
+          ? {
+              key: 'family',
+              label: $t('family_trees'),
+              href: `${base}/family`,
+              badge: familyCount,
+              active: path.startsWith(`${base}/family`),
+            }
+          : undefined,
         // External libraries are admin-only, so the tab is too.
         isAdmin
           ? {
