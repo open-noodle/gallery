@@ -68,8 +68,8 @@
   } from './plan.ts';
   import { getMemberPictureUrl, getProfileThumbnailUrl } from './urls.ts';
 
-  type Props = { tree: FamilyTreeResponseDto; spaceId?: string };
-  let { tree, spaceId }: Props = $props();
+  type Props = { tree: FamilyTreeResponseDto; spaceId?: string; spaceName?: string };
+  let { tree, spaceId, spaceName }: Props = $props();
 
   // The page is keyed by tree id, so one manager serves one tree for its whole life.
   // svelte-ignore state_referenced_locally
@@ -386,7 +386,9 @@
   };
   const createTree = async () => {
     close();
-    const created = await modalManager.show(FamilyTreeModal, { spaceId });
+    const created = await modalManager.show(FamilyTreeModal, {
+      space: spaceId === undefined ? undefined : { id: spaceId, name: spaceName ?? '' },
+    });
     if (created) {
       await goto(treeHref(created.id));
     }
