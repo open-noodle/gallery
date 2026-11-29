@@ -204,7 +204,8 @@
       panX = width / 2 - point.x;
       panY = height / 2 - 60 - point.y;
     }
-    const isAnyVisible = [...positions.values()].some(
+    const points = [...positions.values()];
+    const isAnyVisible = points.some(
       ({ x, y }) =>
         panX + x * scale > 40 &&
         panX + x * scale < width - 40 &&
@@ -261,6 +262,8 @@
   let press: { id?: string; x: number; y: number; hasMoved: boolean; canDrag: boolean } | undefined;
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
   let isClickSwallowed = false;
+  // Only read inside event handlers; nothing is drawn from it.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   const pointers = new Map<number, At>();
 
   const dragOf = (id: string): FamilyDrag => {
@@ -310,9 +313,8 @@
       return [x - box.left - (panX + point.x * scale), y - box.top - (panY + point.y * scale)] as const;
     };
     const reach = Math.max(26, (RADIUS + 4) * scale);
-    let targetId = [...positions.keys()].find(
-      (id) => id !== current.placing.memberId && Math.hypot(...offset(id)) < reach,
-    );
+    const ids = [...positions.keys()];
+    let targetId = ids.find((id) => id !== current.placing.memberId && Math.hypot(...offset(id)) < reach);
     const previous = hover.targetId;
     if (previous !== undefined && positions.has(previous)) {
       const [dx, dy] = offset(previous);

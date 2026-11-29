@@ -180,7 +180,7 @@ export const planRelations = (
   };
 
   const sibling = (): RelationPlan => {
-    const isSame = ownMain.length > 0 && ownMain.toSorted().join(',') === targetMain.toSorted().join(',');
+    const isSame = ownMain.length > 0 && [...ownMain].sort().join(',') === [...targetMain].sort().join(',');
     if (isSame) {
       return { blocked: { key: 'family_drop_already_siblings', values } };
     }

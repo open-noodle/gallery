@@ -1,8 +1,9 @@
-import type {
-  FamilyMemberResponseDto,
-  FamilyParentResponseDto,
-  FamilyPartnershipResponseDto,
-  FamilyTreeResponseDto,
+import {
+  FamilyParentKind,
+  type FamilyMemberResponseDto,
+  type FamilyParentResponseDto,
+  type FamilyPartnershipResponseDto,
+  type FamilyTreeResponseDto,
 } from '@immich/sdk';
 
 /** A family tree indexed for reading (specs/2026-11-29-family-trees-design.md). */
@@ -96,7 +97,8 @@ const reach = (start: string, next: (id: string) => string[]) => {
   return seen;
 };
 
-const isBloodKind = (kind: FamilyParentResponseDto['kind']) => kind === null || kind === 'birth' || kind === 'adoptive';
+const isBloodKind = (kind: FamilyParentResponseDto['kind']) =>
+  [null, FamilyParentKind.Birth, FamilyParentKind.Adoptive].includes(kind);
 
 /** Ancestors through main parents only, or through birth, adoptive and unspecified ones. The server's two loop rules. */
 export const mainAncestorsOf = (graph: FamilyGraph, id: string) => reach(id, (of) => mainParentsOf(graph, of));
@@ -135,7 +137,7 @@ export const componentsOf = (graph: FamilyGraph): Set<string>[] => {
     }
     groups.push(group);
   }
-  return groups.toSorted((a, b) => b.size - a.size);
+  return [...groups].sort((a, b) => b.size - a.size);
 };
 
 export const topOf = (graph: FamilyGraph, id: string) => {

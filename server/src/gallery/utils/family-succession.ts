@@ -24,7 +24,7 @@ export const handOverFamilyTrees = async (
     }
     return rows;
   });
-  for (const { spaceId, treeId, userId: actorId } of unlinked) {
+  for (const { spaceId, treeId, userId: actorId } of unlinked ?? []) {
     await sharedSpaceRepository.logActivity({
       spaceId,
       userId: actorId,

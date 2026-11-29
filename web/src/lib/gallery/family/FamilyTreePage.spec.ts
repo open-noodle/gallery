@@ -20,9 +20,10 @@ vi.mock('$app/navigation', () => ({
   replaceState: vi.fn(),
   disableScrollHandling: vi.fn(),
 }));
-vi.mock('#lib/components/layouts/UserPageLayout.svelte', async () => ({
-  default: (await import('#lib/gallery/__mocks__/family-layout.stub.svelte')).default,
-}));
+vi.mock(
+  '#lib/components/layouts/UserPageLayout.svelte',
+  () => import('#lib/gallery/__mocks__/family-layout.stub.svelte'),
+);
 
 const three = (role: FamilyTreeRole) =>
   familyTree({
@@ -44,8 +45,8 @@ const open = async (name: string) => {
   (person(name).element() as HTMLElement).click();
 };
 /** Press on one person and move over another, without letting go. */
-const dragOver = (from: string, to: string) => {
-  const source = person(from).element();
+const dragCleoOverAnna = () => {
+  const source = person('Cleo').element();
   const at = (element: Element) => {
     const box = element.getBoundingClientRect();
     return { clientX: box.left + box.width / 2, clientY: box.top + 20 };
@@ -57,7 +58,7 @@ const dragOver = (from: string, to: string) => {
   const start = at(source);
   fire('pointerdown', start);
   fire('pointermove', { clientX: start.clientX + 20, clientY: start.clientY + 5 });
-  fire('pointermove', at(person(to).element()));
+  fire('pointermove', at(person('Anna').element()));
 };
 
 describe('FamilyTreePage', () => {
@@ -83,12 +84,12 @@ describe('FamilyTreePage', () => {
 
   it('lets an editor drag people, and a viewer not', async () => {
     const editor = await show(three(FamilyTreeRole.Editor));
-    dragOver('Cleo', 'Anna');
+    dragCleoOverAnna();
     await expect.element(page.getByTestId('family-drop-sentence')).toBeInTheDocument();
     await editor.unmount();
 
     await show(three(FamilyTreeRole.Viewer));
-    dragOver('Cleo', 'Anna');
+    dragCleoOverAnna();
     await new Promise((resolve) => setTimeout(resolve, 100));
     expect(page.getByTestId('family-drop-sentence').query()).toBeNull();
     expect(sdkMock.changeFamilyTree).not.toHaveBeenCalled();
@@ -120,7 +121,7 @@ describe('FamilyTreePage', () => {
     expect(operations).toHaveLength(1);
     expect(operations[0]).toMatchObject({ type: FamilyOperationType.PersonAdd, name: 'Johan' });
 
-    sdkMock.undoFamilyTreeChange.mockResolvedValue(familyTree({ people: [] }) as never);
+    sdkMock.undoFamilyTreeChange.mockResolvedValue({ changeId: 'change-2', tree: familyTree({ people: [] }) } as never);
     await page.getByRole('button', { name: 'undo' }).first().click();
     await expect.poll(() => sdkMock.undoFamilyTreeChange.mock.calls.length).toBe(1);
     expect(sdkMock.undoFamilyTreeChange.mock.calls[0][0]).toMatchObject({ changeId: 'change-1' });
