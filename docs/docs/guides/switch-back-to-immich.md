@@ -5,6 +5,7 @@ This guide walks through switching a Gallery instance back to upstream [Immich](
 :::danger
 **This is a one-way, destructive operation.** The cleanup script drops every Gallery-only table and column. Anything stored only in Gallery-specific features is permanently lost. At minimum, you will lose:
 
+- [Family trees](/features/family-trees.md)
 - Shared spaces (members, assets, person clusters, libraries, activity, audit history), unless you [keep them as shared albums](#optional-keep-your-spaces-as-shared-albums)
 - User groups and memberships
 - Classification categories and prompts

@@ -49,7 +49,7 @@ People want this for two reasons: to see how the people in their photos are rela
 
 ## Interaction reference
 
-The approved behaviour is the running mockup in `.claude/worktrees/family-tree-mock` (`web/src/lib/gallery/family-mock/`, uncommitted, throwaway). It is a reference for behaviour and look, not code to copy: it holds no persistence, i18n, tests or viewer mode. Its data shape (`Union` plus `extras`) is **not** the schema below. Copy screenshots or an HTML export into `specs/mockups/` before removing that worktree. This section states the behaviour so the mockup can go.
+The approved behaviour is the running mockup in `.claude/worktrees/family-tree-mock` (`web/src/lib/gallery/family-mock/`, uncommitted, throwaway). It is a reference for behaviour and look, not code to copy: it holds no persistence, i18n, tests or viewer mode. Its data shape (`Union` plus `extras`) is **not** the schema below. Screenshots are in `specs/mockups/2026-11-29-family-trees-*.png`. This section states the behaviour so the mockup can go.
 
 ### Family trees page (`/family`)
 

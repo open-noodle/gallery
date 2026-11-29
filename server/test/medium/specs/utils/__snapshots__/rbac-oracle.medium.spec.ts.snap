@@ -1306,6 +1306,522 @@ exports[`viewer-scope RBAC oracle > explore and places 1`] = `
 }
 `;
 
+exports[`viewer-scope RBAC oracle > family trees 1`] = `
+{
+  "albumEditor": {
+    "graphs": {
+      "directTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "privateTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "spaceTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+    },
+    "list": [],
+    "space": "error:NotFoundException",
+  },
+  "albumLink": {
+    "graphs": {
+      "directTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "privateTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "spaceTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+    },
+    "list": "error:NotFoundException",
+    "space": "error:NotFoundException",
+  },
+  "albumViewer": {
+    "graphs": {
+      "directTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "privateTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "spaceTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+    },
+    "list": [],
+    "space": "error:NotFoundException",
+  },
+  "individualLink": {
+    "graphs": {
+      "directTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "privateTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "spaceTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+    },
+    "list": "error:NotFoundException",
+    "space": "error:NotFoundException",
+  },
+  "owner": {
+    "graphs": {
+      "directTree": {
+        "candidates": [
+          {
+            "name": "Ann privateTree",
+            "treeId": "privateTree",
+          },
+          {
+            "name": "Ann spaceTree",
+            "treeId": "spaceTree",
+          },
+        ],
+        "graph": {
+          "members": [
+            {
+              "name": "Ann directTree",
+              "profile": "human",
+            },
+          ],
+          "role": "owner",
+        },
+        "people": [],
+      },
+      "privateTree": {
+        "candidates": [
+          {
+            "name": "Ann directTree",
+            "treeId": "directTree",
+          },
+          {
+            "name": "Ann spaceTree",
+            "treeId": "spaceTree",
+          },
+        ],
+        "graph": {
+          "members": [
+            {
+              "name": "Ann privateTree",
+              "profile": "human",
+            },
+          ],
+          "role": "owner",
+        },
+        "people": [],
+      },
+      "spaceTree": {
+        "candidates": [
+          {
+            "name": "Ann directTree",
+            "treeId": "directTree",
+          },
+          {
+            "name": "Ann privateTree",
+            "treeId": "privateTree",
+          },
+        ],
+        "graph": {
+          "members": [
+            {
+              "name": "Ann spaceTree",
+              "profile": "human",
+            },
+          ],
+          "role": "owner",
+        },
+        "people": [],
+      },
+    },
+    "list": [
+      "directTree",
+      "privateTree",
+      "spaceTree",
+    ],
+    "space": [
+      "spaceTree",
+    ],
+  },
+  "ownerElevated": {
+    "graphs": {
+      "directTree": {
+        "candidates": [
+          {
+            "name": "Ann privateTree",
+            "treeId": "privateTree",
+          },
+          {
+            "name": "Ann spaceTree",
+            "treeId": "spaceTree",
+          },
+        ],
+        "graph": {
+          "members": [
+            {
+              "name": "Ann directTree",
+              "profile": "human",
+            },
+          ],
+          "role": "owner",
+        },
+        "people": [],
+      },
+      "privateTree": {
+        "candidates": [
+          {
+            "name": "Ann directTree",
+            "treeId": "directTree",
+          },
+          {
+            "name": "Ann spaceTree",
+            "treeId": "spaceTree",
+          },
+        ],
+        "graph": {
+          "members": [
+            {
+              "name": "Ann privateTree",
+              "profile": "human",
+            },
+          ],
+          "role": "owner",
+        },
+        "people": [],
+      },
+      "spaceTree": {
+        "candidates": [
+          {
+            "name": "Ann directTree",
+            "treeId": "directTree",
+          },
+          {
+            "name": "Ann privateTree",
+            "treeId": "privateTree",
+          },
+        ],
+        "graph": {
+          "members": [
+            {
+              "name": "Ann spaceTree",
+              "profile": "human",
+            },
+          ],
+          "role": "owner",
+        },
+        "people": [],
+      },
+    },
+    "list": [
+      "directTree",
+      "privateTree",
+      "spaceTree",
+    ],
+    "space": [
+      "spaceTree",
+    ],
+  },
+  "partner": {
+    "graphs": {
+      "directTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "privateTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "spaceTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+    },
+    "list": [],
+    "space": "error:NotFoundException",
+  },
+  "spaceAlbumLink": {
+    "graphs": {
+      "directTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "privateTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "spaceTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+    },
+    "list": "error:NotFoundException",
+    "space": "error:NotFoundException",
+  },
+  "spaceEditor": {
+    "graphs": {
+      "directTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "privateTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "spaceTree": {
+        "candidates": [],
+        "graph": {
+          "members": [
+            {
+              "name": "Ann spaceTree",
+              "profile": "editorHuman",
+            },
+          ],
+          "role": "editor",
+        },
+        "people": [],
+      },
+    },
+    "list": [
+      "spaceTree",
+    ],
+    "space": [
+      "spaceTree",
+    ],
+  },
+  "spaceLink": {
+    "graphs": {
+      "directTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "privateTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "spaceTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+    },
+    "list": "error:NotFoundException",
+    "space": "error:NotFoundException",
+  },
+  "spaceViewer": {
+    "graphs": {
+      "directTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "privateTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "spaceTree": {
+        "candidates": "error:ForbiddenException",
+        "graph": {
+          "members": [
+            {
+              "name": "Ann spaceTree",
+              "profile": null,
+            },
+          ],
+          "role": "viewer",
+        },
+        "people": "error:ForbiddenException",
+      },
+    },
+    "list": [
+      "spaceTree",
+    ],
+    "space": [
+      "spaceTree",
+    ],
+  },
+  "spaceViewerOff": {
+    "graphs": {
+      "directTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "privateTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "spaceTree": {
+        "candidates": "error:ForbiddenException",
+        "graph": {
+          "members": [
+            {
+              "name": "Ann spaceTree",
+              "profile": null,
+            },
+          ],
+          "role": "viewer",
+        },
+        "people": "error:ForbiddenException",
+      },
+    },
+    "list": [
+      "spaceTree",
+    ],
+    "space": [
+      "spaceTree",
+    ],
+  },
+  "stockOwner": {
+    "graphs": {
+      "directTree": {
+        "candidates": [
+          {
+            "name": "Ann privateTree",
+            "treeId": "privateTree",
+          },
+          {
+            "name": "Ann spaceTree",
+            "treeId": "spaceTree",
+          },
+        ],
+        "graph": {
+          "members": [
+            {
+              "name": "Ann directTree",
+              "profile": "human",
+            },
+          ],
+          "role": "owner",
+        },
+        "people": [],
+      },
+      "privateTree": {
+        "candidates": [
+          {
+            "name": "Ann directTree",
+            "treeId": "directTree",
+          },
+          {
+            "name": "Ann spaceTree",
+            "treeId": "spaceTree",
+          },
+        ],
+        "graph": {
+          "members": [
+            {
+              "name": "Ann privateTree",
+              "profile": "human",
+            },
+          ],
+          "role": "owner",
+        },
+        "people": [],
+      },
+      "spaceTree": {
+        "candidates": [
+          {
+            "name": "Ann directTree",
+            "treeId": "directTree",
+          },
+          {
+            "name": "Ann privateTree",
+            "treeId": "privateTree",
+          },
+        ],
+        "graph": {
+          "members": [
+            {
+              "name": "Ann spaceTree",
+              "profile": "human",
+            },
+          ],
+          "role": "owner",
+        },
+        "people": [],
+      },
+    },
+    "list": [
+      "directTree",
+      "privateTree",
+      "spaceTree",
+    ],
+    "space": [
+      "spaceTree",
+    ],
+  },
+  "stranger": {
+    "graphs": {
+      "directTree": {
+        "candidates": "error:ForbiddenException",
+        "graph": {
+          "members": [
+            {
+              "name": "Ann directTree",
+              "profile": "strangerHuman",
+            },
+          ],
+          "role": "viewer",
+        },
+        "people": "error:ForbiddenException",
+      },
+      "privateTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+      "spaceTree": {
+        "candidates": "error:NotFoundException",
+        "graph": "error:NotFoundException",
+        "people": "error:NotFoundException",
+      },
+    },
+    "list": [
+      "directTree",
+    ],
+    "space": "error:NotFoundException",
+  },
+}
+`;
+
 exports[`viewer-scope RBAC oracle > folders 1`] = `
 {
   "albumEditor": {
