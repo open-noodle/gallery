@@ -499,6 +499,23 @@
         </div>
       {/each}
 
+      {#if manager.layout.joined.includes(id) || manager.hidden.includes(id)}
+        {const isHidden = $derived(manager.hidden.includes(id))}
+        <div class="-ms-3">
+          <Button
+            variant="ghost"
+            color="secondary"
+            size="small"
+            shape="round"
+            onclick={() => (isHidden ? manager.showFamily(id) : manager.hideFamily(id))}
+          >
+            {$t(isHidden ? 'family_show_family_of' : 'family_hide_family_of', {
+              values: { name: firstName(member.name) || $t('family_unnamed') },
+            })}
+          </Button>
+        </div>
+      {/if}
+
       {#if canEdit}
         <div class="-ms-3 flex flex-col items-start">
           <Button

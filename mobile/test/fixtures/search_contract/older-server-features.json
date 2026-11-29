@@ -17,6 +17,7 @@
       "duplicateDetection": false,
       "email": false,
       "facialRecognition": false,
+      "familyTrees": true,
       "importFaces": false,
       "localTakenRange": true,
       "map": true,
