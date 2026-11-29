@@ -1,3 +1,4 @@
+/* eslint-disable unicorn/consistent-function-scoping, unicorn/no-await-expression-member -- one-line reads of a reply, and helpers kept beside the tests that use them */
 /**
 Family trees: PHOTO PRIVACY (specs/2026-11-29-family-trees-design.md, access test 3) and identity events.
 
@@ -235,7 +236,8 @@ describe('family tree photo privacy', () => {
   }
 
   it('cannot link a person the caller cannot see, through either kind of reference', async () => {
-    for (const state of Object.keys(STATES).filter((name) => !STATES[name].seen)) {
+    const unseen = Object.keys(STATES).filter((name) => !STATES[name].seen);
+    for (const state of unseen) {
       const world = await build();
       const { ctx, actor, treeId, memberId, space } = world;
       await share(ctx, treeId, actor, FamilyTreeRole.Editor);
@@ -400,8 +402,7 @@ describe('family tree identity events', () => {
   });
 
   it('follows a space person that is detached, also after another profile of it was merged away', async () => {
-    const world = await build();
-    const { ctx, owner, space, memberId } = world;
+    const { ctx, owner, space, memberId } = await build();
     const person = await newRecognised(ctx, owner);
     const spacePerson = await showInSpace(ctx, person, space, owner);
     await ctx.database
@@ -421,8 +422,7 @@ describe('family tree identity events', () => {
   });
 
   it('does not mistake a link through a deleted space for a personal one', async () => {
-    const world = await build();
-    const { ctx, owner, space, memberId } = world;
+    const { ctx, owner, space, memberId } = await build();
     const person = await newRecognised(ctx, owner);
     await ctx.database
       .insertInto('family_member_photo')

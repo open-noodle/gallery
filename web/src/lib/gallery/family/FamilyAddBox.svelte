@@ -77,7 +77,7 @@
 </script>
 
 {#if choosing}
-  {@const [match] = choosing.matches}
+  {const [match] = $derived(choosing.matches)}
   <h3 class="mb-1 text-base font-medium">
     {$t('family_copy_title', { values: { name: match.name || choosing.name || $t('family_unnamed') } })}
   </h3>

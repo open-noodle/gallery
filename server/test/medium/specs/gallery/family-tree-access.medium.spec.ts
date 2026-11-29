@@ -1,3 +1,4 @@
+/* eslint-disable unicorn/consistent-function-scoping, unicorn/no-await-expression-member, unicorn/no-nonstandard-builtin-properties -- one-line reads of a reply, and helpers kept beside the tests that use them; Reflect comes from reflect-metadata */
 /**
 Family trees: SHARING, AUTH KINDS and ACCOUNT DELETION (specs/2026-11-29-family-trees-design.md, access tests 7 and 8).
 

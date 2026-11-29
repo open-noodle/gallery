@@ -146,7 +146,7 @@ export const layoutFamily = (
       block.children.push({ block: child, offset });
       for (let depth = 0; depth < child.right.length; depth++) {
         right[depth] = Math.max(right[depth] ?? Number.NEGATIVE_INFINITY, child.right[depth] + offset);
-        left[depth] = Math.min(left[depth] ?? Number.POSITIVE_INFINITY, child.left[depth] + offset);
+        left[depth] = Math.min(left[depth] ?? Infinity, child.left[depth] + offset);
       }
     }
 

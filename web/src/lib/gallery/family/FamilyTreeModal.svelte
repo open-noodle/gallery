@@ -72,7 +72,7 @@
         <Text size="small" fontWeight="medium" class="mb-2">{$t('family_who_can_see')}</Text>
         <div class="flex flex-col gap-2" role="radiogroup" aria-label={$t('family_who_can_see')}>
           {#each [undefined, ...spaces] as space (space?.id ?? 'me')}
-            {@const isOn = chosen === space?.id}
+            {const isOn = $derived(chosen === space?.id)}
             <button
               type="button"
               role="radio"

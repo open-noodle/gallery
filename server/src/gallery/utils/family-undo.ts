@@ -17,7 +17,7 @@ export const inverseOf = (diff: FamilyGraphDiff): FamilyChangeInverse => ({
   partnerships: [...diff.partnerships].map(([id, change]) => ({ id, ...change })),
   parents: [...diff.parents].map(([key, change]) => ({ key, ...change })),
   opening: diff.opening,
-  photos: [...diff.photos.keys()],
+  photos: diff.photos.keys().toArray(),
   portraits: [...diff.portraits].map(([memberId, { before, after }]) => ({
     memberId,
     before: before?.checksum ?? null,
@@ -83,16 +83,20 @@ export const restoreFamilyGraph = (
     }
   };
   for (const { key, before } of inverse.parents) {
-    if (before) {
-      requireMembers(before.childId, before.parentId);
-      graph.parents.set(key, { ...before });
+    if (!before) {
+      continue;
     }
+
+    requireMembers(before.childId, before.parentId);
+    graph.parents.set(key, { ...before });
   }
   for (const { id, before } of inverse.partnerships) {
-    if (before) {
-      requireMembers(before.memberAId, before.memberBId);
-      graph.partnerships.set(id, { ...before });
+    if (!before) {
+      continue;
     }
+
+    requireMembers(before.memberAId, before.memberBId);
+    graph.partnerships.set(id, { ...before });
   }
   for (const memberId of inverse.photos) {
     const photo = photos.get(memberId);
@@ -110,8 +114,9 @@ export const restoreFamilyGraph = (
       graph.portraits.delete(memberId);
     }
   }
-  if (inverse.opening && graph.openingMemberId === inverse.opening.after) {
-    const { before } = inverse.opening;
-    graph.openingMemberId = before && graph.members.has(before) ? before : null;
+  if (!inverse.opening || graph.openingMemberId !== inverse.opening.after) {
+    return;
   }
+  const { before } = inverse.opening;
+  graph.openingMemberId = before && graph.members.has(before) ? before : null;
 };

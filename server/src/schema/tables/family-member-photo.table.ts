@@ -1,8 +1,4 @@
-import {
-  Column,
-  ForeignKeyColumn,
-  Table,
-} from '@immich/sql-tools';
+import { Column, ForeignKeyColumn, Table } from '@immich/sql-tools';
 import { FaceIdentityTable } from 'src/schema/tables/face-identity.table.js';
 import { FamilyMemberTable } from 'src/schema/tables/family-member.table.js';
 import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';

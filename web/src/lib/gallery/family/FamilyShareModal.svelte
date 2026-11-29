@@ -44,7 +44,7 @@
   });
 
   const otherUsers = $derived(users.filter((user) => !current.users?.some((shared) => shared.user.id === user.id)));
-  const otherSpaces = $derived(spaces.filter((space) => !current.spaces.some((linked) => linked.id === space.id)));
+  const otherSpaces = $derived(spaces.filter((space) => current.spaces.every((linked) => linked.id !== space.id)));
 
   const run = async (call: () => Promise<unknown>) => {
     isBusy = true;

@@ -1,11 +1,4 @@
-import {
-  Column,
-  ForeignKeyColumn,
-  Table,
-  Timestamp,
-  UpdateDateColumn,
-  type Generated,
-} from '@immich/sql-tools';
+import { Column, ForeignKeyColumn, Table, Timestamp, UpdateDateColumn, type Generated } from '@immich/sql-tools';
 import { FamilyMemberTable } from 'src/schema/tables/family-member.table.js';
 
 // Uploaded portraits live in the database: they outlive any one user's storage folder, work the same on disk and S3,

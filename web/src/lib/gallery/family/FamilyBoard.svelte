@@ -487,7 +487,7 @@
     if (message) {
       const target = hover.targetId ?? solo;
       const unknown = target !== undefined && graph.members.get(target)?.isPlaceholder;
-      const values = { ...message.values, ...(unknown ? { target: $t('family_unknown_person') } : {}) };
+      const values = { ...message.values, ...(unknown && { target: $t('family_unknown_person') }) };
       return $t(message.key as Translations, { values });
     }
     return $t(drag.placing.isNew ? 'family_drop_hint_new' : 'family_drop_hint_board');
@@ -516,12 +516,12 @@
   {onclick}
 >
   <div
-    class="absolute start-0 top-0 origin-top-left {isGliding && !isPanning && !drag ? 'gliding' : ''}"
+    class="absolute inset-s-0 top-0 origin-top-left {isGliding && !isPanning && !drag ? 'gliding' : ''}"
     style="transform:translate({panX}px,{panY}px) scale({scale})"
   >
     <svg class="pointer-events-none absolute overflow-visible" width="1" height="1" aria-hidden="true">
       {#each layout.lines as line (line.key)}
-        {@const isLit = line.childId ? lit.has(line.childId) : line.ids.slice(2).some((id) => lit.has(id))}
+        {const isLit = $derived(line.childId ? lit.has(line.childId) : line.ids.slice(2).some((id) => lit.has(id)))}
         <path
           d={line.d}
           fill="none"
@@ -532,7 +532,7 @@
         />
       {/each}
       {#each layout.extras as extra (extra.childId + extra.parentId)}
-        {@const isLit = manager.selectedId === extra.childId || manager.selectedId === extra.parentId}
+        {const isLit = $derived(manager.selectedId === extra.childId || manager.selectedId === extra.parentId)}
         <path
           d={extra.d}
           fill="none"
@@ -558,7 +558,9 @@
         {/if}
       {/each}
       {#each layout.extras as extra (extra.childId + extra.parentId)}
-        {@const kind = graph.parentsByChild.get(extra.childId)?.find((edge) => edge.parentId === extra.parentId)?.kind}
+        {const kind = $derived(
+          graph.parentsByChild.get(extra.childId)?.find((edge) => edge.parentId === extra.parentId)?.kind,
+        )}
         {#if kind && isShown(extra.x, extra.y)}
           <span
             class="pointer-events-none absolute -translate-1/2 bg-light px-1 text-xs whitespace-nowrap text-gray-500 dark:text-gray-400"
@@ -569,8 +571,8 @@
     {/if}
 
     {#each shown as [id, point] (id)}
-      {@const person = graph.members.get(id)!}
-      {@const years = lifespan(person)}
+      {const person = $derived(graph.members.get(id)!)}
+      {const years = $derived(lifespan(person))}
       <button
         type="button"
         data-member-id={id}
@@ -603,7 +605,7 @@
     {/each}
 
     {#each layout.badges as badge (badge.childId)}
-      {@const point = positions.get(badge.childId)!}
+      {const point = $derived(positions.get(badge.childId)!)}
       <button
         type="button"
         data-family-overlay
@@ -619,7 +621,7 @@
     {/each}
 
     {#each layout.sides as id (id)}
-      {@const point = positions.get(id)!}
+      {const point = $derived(positions.get(id)!)}
       <span
         data-family-overlay
         class="absolute -translate-x-1/2"
@@ -648,7 +650,7 @@
     {/each}
 
     {#if solo && positions.has(solo) && hover.targetId === undefined}
-      {@const point = positions.get(solo)!}
+      {const point = $derived(positions.get(solo)!)}
       <svg
         class="seat-lines pointer-events-none absolute overflow-visible"
         width="1"
@@ -689,7 +691,7 @@
         </button>
       {/each}
     {:else if manager.canEdit && !drag && manager.selectedId !== undefined && positions.has(manager.selectedId)}
-      {@const point = positions.get(manager.selectedId)!}
+      {const point = $derived(positions.get(manager.selectedId)!)}
       <div
         data-family-overlay
         in:fly={{ y: -6, duration: 160 }}
@@ -718,8 +720,8 @@
     {/if}
 
     {#if drag && hover.targetId !== undefined && hover.plans && positions.has(hover.targetId)}
-      {@const point = positions.get(hover.targetId)!}
-      {@const target = graph.members.get(hover.targetId)!}
+      {const point = $derived(positions.get(hover.targetId)!)}
+      {const target = $derived(graph.members.get(hover.targetId)!)}
       <div
         class="pointer-events-none absolute z-20"
         style="left:{point.x}px;top:{point.y}px;scale:{Math.max(1, 0.8 / scale)}"
@@ -736,8 +738,8 @@
           />
         </span>
         {#each MENU as item (item.x + ':' + item.y)}
-          {@const isOn = hover.kind === item.kind && (item.kind !== 'sibling' || isLeftHalf === !!item.isLeft)}
-          {@const isOff = isBlocked(hover.plans[item.kind])}
+          {const isOn = $derived(hover.kind === item.kind && (item.kind !== 'sibling' || isLeftHalf === !!item.isLeft))}
+          {const isOff = $derived(isBlocked(hover.plans[item.kind]))}
           <span
             class="absolute flex -translate-1/2 items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium whitespace-nowrap shadow-md transition-[scale,background-color,color] duration-150
               {isOn
@@ -759,7 +761,7 @@
   {:else}
     <div
       data-family-overlay
-      class="absolute end-4 bottom-4 flex items-center rounded-full border border-gray-200 bg-light p-1 shadow-md dark:border-gray-700 dark:bg-gray-900"
+      class="absolute inset-e-4 bottom-4 flex items-center rounded-full border border-gray-200 bg-light p-1 shadow-md dark:border-gray-700 dark:bg-gray-900"
     >
       <IconButton
         icon={mdiArrowUp}
@@ -844,7 +846,7 @@
       class="pointer-events-none fixed z-50 max-w-96 rounded-xl px-3 py-2 text-sm font-medium shadow-lg {isRefused
         ? 'bg-danger text-light'
         : 'bg-dark text-light'}"
-      style="left:{Math.max(8, Math.min(globalThis.innerWidth - 320, drag.x + 44))}px;top:{drag.y +
+      style="left:{Math.max(8, Math.min(innerWidth - 320, drag.x + 44))}px;top:{drag.y +
         (hover.targetId === undefined ? 16 : 64)}px"
       role="status"
       data-testid="family-drop-sentence"

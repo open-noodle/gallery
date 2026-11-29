@@ -1,11 +1,4 @@
-import {
-  Column,
-  CreateDateColumn,
-  ForeignKeyColumn,
-  Table,
-  Timestamp,
-  type Generated,
-} from '@immich/sql-tools';
+import { Column, CreateDateColumn, ForeignKeyColumn, Table, Timestamp, type Generated } from '@immich/sql-tools';
 import { FamilyTreeRole } from 'src/gallery/enum.js';
 import { FamilyTreeTable } from 'src/schema/tables/family-tree.table.js';
 import { UserTable } from 'src/schema/tables/user.table.js';

@@ -1,3 +1,4 @@
+/* eslint-disable unicorn/consistent-function-scoping, unicorn/no-await-expression-member -- one-line reads of a reply, and helpers kept beside the tests that use them */
 /**
 Family trees: LINKS between trees, REVOCATION and UNDO across them (specs/2026-11-29-family-trees-design.md, access
 tests 6 and 9). Three trees with every combination of link makers and editors; what a write may carry, and what stops
@@ -623,9 +624,9 @@ describe('at the same time', () => {
     const { user } = await ctx.newUser();
     const tree = await newTree(ctx, user, ['x', 'y', 'p', 'q']);
     const { x, y, p, q } = tree.ids;
-    const add = (memberId: string, otherMemberId: string, isMain = true) =>
+    const add = (memberId: string, otherMemberId: string) =>
       familyService(ctx).change(authOf(user), tree.id, {
-        operations: [{ type: Op.ParentAdd, memberId, otherMemberId, isMain }],
+        operations: [{ type: Op.ParentAdd, memberId, otherMemberId, isMain: true }],
       });
     const loop = await Promise.allSettled([add(x, y), add(y, x)]);
     expect(loop.filter((result) => result.status === 'fulfilled')).toHaveLength(1);

@@ -86,7 +86,7 @@
     {/snippet}
     {#snippet footer(tree)}
       {#if canEdit || tree.role === FamilyTreeRole.Owner}
-        <span class="absolute end-6 top-6">
+        <span class="absolute inset-e-6 top-6">
           <IconButton
             icon={mdiLinkVariantOff}
             size="small"

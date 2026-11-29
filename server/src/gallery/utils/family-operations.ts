@@ -141,18 +141,21 @@ export const applyFamilyOperations = (
         for (const edge of childrenOf(graph, place.id)) {
           graph.parents.delete(parentKey(edge.childId, place.id));
           const key = parentKey(edge.childId, row.id);
-          if (!graph.parents.has(key)) {
-            graph.parents.set(key, { ...edge, parentId: row.id, version: 0 });
-            created.add(`parent:${key}`);
+          if (graph.parents.has(key)) {
+            continue;
           }
+
+          graph.parents.set(key, { ...edge, parentId: row.id, version: 0 });
+          created.add(`parent:${key}`);
         }
         for (const edge of parentsOf(graph, place.id)) {
           graph.parents.delete(parentKey(place.id, edge.parentId));
-          if (!hadParents) {
-            const key = parentKey(row.id, edge.parentId);
-            graph.parents.set(key, { ...edge, childId: row.id, version: 0 });
-            created.add(`parent:${key}`);
+          if (hadParents) {
+            continue;
           }
+          const key = parentKey(row.id, edge.parentId);
+          graph.parents.set(key, { ...edge, childId: row.id, version: 0 });
+          created.add(`parent:${key}`);
         }
         for (const edge of partnershipsOf(graph, place.id)) {
           if (edge.memberAId === place.id) {
@@ -244,7 +247,8 @@ export const applyFamilyOperations = (
         if (current.toSorted().join(',') !== expected.join(',')) {
           throw new FamilyConflictError('Someone else changed these parents');
         }
-        for (const parentId of current.filter((id) => !parentIds.includes(id))) {
+        const replaced = current.filter((id) => !parentIds.includes(id));
+        for (const parentId of replaced) {
           if (operation.keepReplaced) {
             graph.parents.get(parentKey(child.id, parentId))!.isMain = false;
           } else {
