@@ -1486,7 +1486,14 @@ const setupWithUserDelete = () => {
   // UserService context — only needs the repos touched by handleUserDelete
   const userResult = newMediumService(UserService, {
     database: defaultDatabase,
-    real: [AlbumRepository, UserRepository, SystemMetadataRepository, ConfigRepository],
+    real: [
+      AlbumRepository,
+      FamilyTreeRepository,
+      SharedSpaceRepository,
+      UserRepository,
+      SystemMetadataRepository,
+      ConfigRepository,
+    ],
     mock: [ResourceRepository, EventRepository, StorageRepository, LoggingRepository, JobRepository],
   });
 
