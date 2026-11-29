@@ -2875,7 +2875,26 @@ WITH
       shared_space_person."birthDateSourceUpdatedAt",
       ''::text AS "thumbnailPath",
       shared_space_person."isHidden",
-      NULL::boolean AS "isFavorite",
+      COALESCE(
+        (
+          SELECT
+            "fav_person"."isFavorite"
+          FROM
+            "person_identity" AS "fav_link"
+            INNER JOIN "person" AS "fav_person" ON "fav_person"."personGroupId" = "fav_link"."personGroupId"
+          WHERE
+            "fav_link"."identityId" = "shared_space_person"."identityId"
+            AND "fav_person"."ownerId" = $7
+        ),
+        EXISTS (
+          SELECT
+          FROM
+            "face_identity_favorite" AS "fav_row"
+          WHERE
+            "fav_row"."userId" = $8
+            AND "fav_row"."identityId" = "shared_space_person"."identityId"
+        )
+      ) AS "isFavorite",
       NULL::text AS color,
       shared_space_person."updatedAt",
       shared_space_person.type,
@@ -2889,10 +2908,10 @@ WITH
       INNER JOIN requested_identities ON requested_identities."identityId" = shared_space_person."identityId"
       INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_person."spaceId"
       LEFT JOIN shared_space_person_alias ON shared_space_person_alias."personId" = shared_space_person.id
-      AND shared_space_person_alias."userId" = $7
+      AND shared_space_person_alias."userId" = $9
     WHERE
       (
-        $8::boolean
+        $10::boolean
         OR shared_space_person."isHidden" = false
       )
       AND EXISTS (
