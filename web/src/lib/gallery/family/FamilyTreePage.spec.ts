@@ -176,4 +176,22 @@ describe('FamilyTreePage', () => {
       expect(operations[0]).toMatchObject({ sourceTreeId: 'tree-2', sourceMemberId: 'member-9' });
     }
   });
+
+  it('calls an unnamed person what they are called in the photos, and keeps it on request', async () => {
+    const tree = familyTree({
+      people: [['anna', { name: '', profileName: 'Anna Holt' }], 'bram'],
+      couples: [['anna', 'bram']],
+    });
+    sdkMock.changeFamilyTree.mockResolvedValue({ changeId: 'c', tree } as never);
+    await show(tree);
+    await open('Anna Holt');
+    const name = page.getByTestId('family-details').getByRole('textbox').first();
+    // The tree itself still has no name, so nothing looks as if it were stored.
+    expect((name.element() as HTMLInputElement).value).toBe('');
+    await page.getByRole('button', { name: 'family_use_name' }).click();
+    await expect.poll(() => sdkMock.changeFamilyTree.mock.calls.length).toBe(1);
+    expect(sdkMock.changeFamilyTree.mock.calls[0][0].familyTreeChangesDto.operations).toEqual([
+      expect.objectContaining({ type: FamilyOperationType.PersonUpdate, memberId: 'anna', name: 'Anna Holt' }),
+    ]);
+  });
 });

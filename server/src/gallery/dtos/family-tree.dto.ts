@@ -143,6 +143,10 @@ const FamilyMemberSchema = z
     notes: z.string().describe('Notes'),
     portraitVersion: z.string().optional().describe('Set when there is an uploaded portrait'),
     profile: FamilyTreeProfileSchema.optional().describe('The recognised person, when you can see them'),
+    profileName: z
+      .string()
+      .optional()
+      .describe('The name of the recognised person, when you can see them and the tree has none'),
     isMe: z.boolean().optional().describe('Whether this is you'),
     sameAs: z.array(z.uuid()).optional().describe('Other members linked to the same recognised person'),
     version: z.int().optional().describe('Row version, for editors'),

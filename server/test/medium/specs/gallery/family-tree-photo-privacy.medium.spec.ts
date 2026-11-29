@@ -287,6 +287,35 @@ describe('family tree photo privacy', () => {
     expect(allStrings(people)).not.toContain('Private nickname');
   });
 
+  it('lends an unnamed person their name in the photos, only to those who can see them there', async () => {
+    const world = await build();
+    const { ctx, owner, actor, treeId, memberId } = world;
+    await share(ctx, treeId, actor, FamilyTreeRole.Editor);
+    const person = await newRecognised(ctx, owner, { name: '' });
+    await link(world, person);
+    await ctx.database.updateTable('family_member').set({ name: '' }).where('id', '=', memberId).execute();
+    const nameForOwner = async () => {
+      const { members } = await familyService(ctx).get(authOf(owner), treeId);
+      const { name, profileName } = members.find((member) => member.id === memberId)!;
+      return { name, profileName };
+    };
+    expect(await nameForOwner()).toEqual({ name: '', profileName: undefined });
+
+    // Named in the photos after the link was made.
+    await ctx.database
+      .updateTable('person')
+      .set({ name: 'Theodore' })
+      .where('personGroupId', '=', person.personId)
+      .execute();
+    expect(await nameForOwner()).toEqual({ name: '', profileName: 'Theodore' });
+    const seen = await familyService(ctx).get(authOf(actor), treeId);
+    expect(allStrings([seen, await familyService(ctx).list(authOf(actor), {})])).not.toContain('Theodore');
+
+    // A name of the tree's own is not touched.
+    await ctx.database.updateTable('family_member').set({ name: 'Grandpa' }).where('id', '=', memberId).execute();
+    expect(await nameForOwner()).toEqual({ name: 'Grandpa', profileName: undefined });
+  });
+
   it('marks "you" and "also linked to" only through links the caller can see', async () => {
     const world = await build();
     const { ctx, owner, actor, treeId, memberId } = world;
