@@ -5,6 +5,8 @@ import { load } from './+layout';
 
 vi.mock('#lib/utils/auth.js', () => ({ authenticate: vi.fn().mockResolvedValue(undefined) }));
 
+const parent = vi.fn().mockResolvedValue({});
+
 describe('space [spaceId] +layout.ts load', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -15,7 +17,7 @@ describe('space [spaceId] +layout.ts load', () => {
 
   it('authenticates and loads space, members and linked albums', async () => {
     const url = new URL('https://gallery.test/spaces/s1');
-    const result = await load({ url, params: { spaceId: 's1' } } as never);
+    const result = await load({ url, params: { spaceId: 's1' }, parent } as never);
 
     expect(authenticate).toHaveBeenCalledWith(url);
     expect(sdkMock.getSpace).toHaveBeenCalledWith({ id: 's1' });
@@ -29,6 +31,6 @@ describe('space [spaceId] +layout.ts load', () => {
   it('redirects to the spaces list when the space is gone or access was revoked (404/403)', async () => {
     sdkMock.getSpace.mockRejectedValue({ status: 404 });
     const url = new URL('https://gallery.test/spaces/s1');
-    await expect(load({ url, params: { spaceId: 's1' } } as never)).rejects.toMatchObject({ status: 302 });
+    await expect(load({ url, params: { spaceId: 's1' }, parent } as never)).rejects.toMatchObject({ status: 302 });
   });
 });
