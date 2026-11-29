@@ -81,7 +81,7 @@
       | { type: 'add'; kind: RelationKind; targetId: string }
       | { type: 'add-loose'; isNameOnly?: boolean; side?: -1 | 1 }
       | { type: 'name'; targetId: string; kind: RelationKind; plan: RelationPlan }
-      | { type: 'choose'; person: FamilyTreePersonResponseDto; then: (person: NewPerson) => void }
+      | { type: 'choose'; person: FamilyTreePersonResponseDto; onChoose: (person: NewPerson) => void }
       | { type: 'child'; childId: string }
       | { type: 'couple'; couple: Couple }
       | { type: 'remove'; id: string }
@@ -176,11 +176,11 @@
   };
 
   /** Somebody from the people list who is also in another tree: ask before adding. */
-  const chooseIfKnown = (person: FamilyTreePersonResponseDto, at: At, then: (person: NewPerson) => void) => {
+  const chooseIfKnown = (person: FamilyTreePersonResponseDto, at: At, onChoose: (person: NewPerson) => void) => {
     if (person.matches.length > 0) {
-      open({ type: 'choose', person, then, ...inView(at) });
+      open({ type: 'choose', person, onChoose, ...inView(at) });
     } else {
-      then(newPersonOf(person));
+      onChoose(newPersonOf(person));
     }
   };
 
@@ -697,7 +697,7 @@
                     onAdd={(person) => addRelative(person, targetId, kind)}
                   />
                 {:else if popover.type === 'choose'}
-                  {const { person, then } = $derived(popover)}
+                  {const { person, onChoose } = $derived(popover)}
                   {const [match] = $derived(person.matches)}
                   <h3 class="mb-1 text-base font-medium">
                     {$t('family_copy_title', { values: { name: person.name || $t('family_unnamed') } })}
@@ -711,7 +711,7 @@
                         type="button"
                         class="rounded-2xl border border-gray-200 p-3 text-start hover:bg-subtle dark:border-gray-700"
                         onclick={() =>
-                          then({
+                          onChoose({
                             type: 'copy',
                             name: match.name,
                             treeId: match.treeId,
@@ -732,7 +732,7 @@
                       shape="round"
                       variant="ghost"
                       color="secondary"
-                      onclick={() => then(newPersonOf(person))}>{$t('family_add_separately')}</Button
+                      onclick={() => onChoose(newPersonOf(person))}>{$t('family_add_separately')}</Button
                     >
                   </div>
                 {:else if popover.type === 'child'}
@@ -788,8 +788,8 @@
                       onclick={() =>
                         void apply(
                           // Extra parents first, so none is promoted in between.
-                          parentsOf(graph, childId)
-                            .toSorted((a, b) => Number(a.isMain) - Number(b.isMain))
+                          [...parentsOf(graph, childId)]
+                            .sort((a, b) => Number(a.isMain) - Number(b.isMain))
                             .map((edge) => ({
                               type: Op.ParentRemove,
                               memberId: childId,

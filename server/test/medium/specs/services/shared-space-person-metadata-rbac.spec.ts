@@ -1,5 +1,6 @@
 import { Kysely } from 'kysely';
 import { AssetVisibility, JobStatus, SharedSpaceRole } from 'src/enum.js';
+import { FamilyTreeRepository } from 'src/gallery/repositories/family-tree.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
@@ -29,6 +30,7 @@ const setup = (db?: Kysely<DB>) => {
       // L7: removeMember wraps the membership delete + owned-album unlink in
       // this.databaseRepository.transaction() — needs a real connection to the test DB.
       DatabaseRepository,
+      FamilyTreeRepository,
       SharedSpaceRepository,
       FaceIdentityRepository,
       PersonRepository,

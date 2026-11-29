@@ -888,6 +888,7 @@ UPDATE "system_metadata"
      #- '{machineLearning,facialRecognition,covers}'
      #- '{machineLearning,spatialScene}'
      #- '{nightlyTasks,clusterNewPets}'
+     #- '{server,familyTrees}'
      #- '{server,mergePeopleAcrossOwners}'
      #- '{server,spaceEditorsCanAddMembers}'
      #- '{server,spaceEditorsCanChangeRoles}'

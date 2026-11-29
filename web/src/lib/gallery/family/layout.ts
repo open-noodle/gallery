@@ -70,7 +70,7 @@ const yearsText = (start: string | null, end: string | null) => {
 export const couplesOf = (graph: FamilyGraph, id: string): (Couple & { childIds: string[] })[] => {
   const couples = new Map<string, Couple & { childIds: string[] }>();
   const couple = (other: string | undefined) => {
-    const key = [id, other ?? ''].toSorted().join(':');
+    const key = [id, other ?? ''].sort().join(':');
     let found = couples.get(key);
     if (!found) {
       found = { key, a: id, b: other, partnershipIds: [], ended: false, label: '', childIds: [] };
@@ -79,7 +79,7 @@ export const couplesOf = (graph: FamilyGraph, id: string): (Couple & { childIds:
     return found;
   };
   // Somebody's marriages in order, the same pair once.
-  const partnerships = partnershipsOf(graph, id).toSorted(
+  const partnerships = [...partnershipsOf(graph, id)].sort(
     (m, n) => (yearOf(m.startDate) ?? 9999) - (yearOf(n.startDate) ?? 9999) || (m.id < n.id ? -1 : 1),
   );
   for (const edge of partnerships) {
@@ -93,7 +93,7 @@ export const couplesOf = (graph: FamilyGraph, id: string): (Couple & { childIds:
   for (const childId of children) {
     births.set(childId, estimateBirth(graph, childId));
   }
-  for (const childId of children.toSorted((m, n) => births.get(m)! - births.get(n)! || (m < n ? -1 : 1))) {
+  for (const childId of [...children].sort((m, n) => births.get(m)! - births.get(n)! || (m < n ? -1 : 1))) {
     couple(mainParentsOf(graph, childId).find((parent) => parent !== id)).childIds.push(childId);
   }
   // In the order their children stand: with two or more partners the first is on the left, so is its line; children of
@@ -138,14 +138,14 @@ export const layoutFamily = (
       const child = build(childId);
       let offset = 0;
       if (block.children.length > 0) {
-        offset = Number.NEGATIVE_INFINITY;
+        offset = -Infinity;
         for (let depth = 0; depth < Math.min(right.length, child.left.length); depth++) {
           offset = Math.max(offset, right[depth] - child.left[depth] + COLUMN + SIBLING_GAP);
         }
       }
       block.children.push({ block: child, offset });
       for (let depth = 0; depth < child.right.length; depth++) {
-        right[depth] = Math.max(right[depth] ?? Number.NEGATIVE_INFINITY, child.right[depth] + offset);
+        right[depth] = Math.max(right[depth] ?? -Infinity, child.right[depth] + offset);
         left[depth] = Math.min(left[depth] ?? Infinity, child.left[depth] + offset);
       }
     }
@@ -180,7 +180,7 @@ export const layoutFamily = (
         index === 0 ? 0 : ([...group].map((id) => options.sides?.get(id)).find((side) => side !== undefined) ?? 0.5),
       index,
     }))
-    .toSorted((m, n) => m.order - n.order || m.index - n.index);
+    .sort((m, n) => m.order - n.order || m.index - n.index);
   let cursor = 100;
   const rootByGroup = new Map<Set<string>, string>();
   for (const { group } of ordered) {

@@ -27,6 +27,7 @@ two settings in update each fails this spec (see the Task 7 report).
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Kysely } from 'kysely';
 import { SharedSpaceRole, SystemMetadataKey } from 'src/enum.js';
+import { FamilyTreeRepository } from 'src/gallery/repositories/family-tree.repository.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumUserRepository } from 'src/repositories/album-user.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
@@ -303,6 +304,7 @@ const setup = () => {
       // removeMember runs its delete in this.databaseRepository.transaction(...).
       DatabaseRepository,
       PartnerRepository,
+      FamilyTreeRepository,
       SharedSpaceRepository,
       SystemMetadataRepository,
       UserRepository,

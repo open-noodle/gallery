@@ -2,6 +2,7 @@ import { Kysely } from 'kysely';
 import { StorageCore } from 'src/cores/storage.core.js';
 import { AlbumUserRole, AssetVisibility, JobName, JobStatus, TimeBucketSize } from 'src/enum.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
+import { FamilyTreeRepository } from 'src/gallery/repositories/family-tree.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
@@ -47,6 +48,7 @@ const setup = () => {
       // L7: removeMember wraps the membership delete + owned-album unlink in
       // this.databaseRepository.transaction() — needs a real connection to the test DB.
       DatabaseRepository,
+      FamilyTreeRepository,
       SharedSpaceRepository,
       StackRepository,
       UserRepository,
@@ -67,6 +69,7 @@ const setupWithFaceMatch = () => {
       AlbumUserRepository,
       AssetRepository,
       GalleryAssetRepository,
+      FamilyTreeRepository,
       SharedSpaceRepository,
       StackRepository,
       UserRepository,
@@ -1186,6 +1189,7 @@ const setupWithAlbumDelete = () => {
       AlbumUserRepository,
       AssetRepository,
       GalleryAssetRepository,
+      FamilyTreeRepository,
       SharedSpaceRepository,
       UserRepository,
     ],
@@ -1450,6 +1454,7 @@ const setupWithUserDelete = () => {
       AlbumUserRepository,
       AssetRepository,
       GalleryAssetRepository,
+      FamilyTreeRepository,
       SharedSpaceRepository,
       UserRepository,
     ],
@@ -1634,6 +1639,7 @@ const setupWithUserAdminDelete = () => {
       AlbumUserRepository,
       AssetRepository,
       GalleryAssetRepository,
+      FamilyTreeRepository,
       SharedSpaceRepository,
       UserRepository,
     ],
