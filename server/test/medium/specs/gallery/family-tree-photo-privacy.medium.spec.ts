@@ -329,6 +329,48 @@ describe('family tree identity events', () => {
         .executeTakeFirst()
     )?.identityId;
 
+  it('moves links to the survivor of a merge made by hand, after its profiles were settled', async () => {
+    const world = await build();
+    const { ctx, owner, memberId } = world;
+    const source = await newRecognised(ctx, owner);
+    const { user: otherOwner } = await ctx.newUser();
+    const target = await newRecognised(ctx, otherOwner);
+    await link(world, source);
+    await ctx.get(FaceIdentityRepository).mergeIdentitiesAfterProfileResolution({
+      targetIdentityId: target.identityId,
+      sourceIdentityIds: [source.identityId],
+      source: 'manual',
+    });
+    expect(await identityOf(ctx, memberId)).toBe(target.identityId);
+  });
+
+  it.each(['unlinking', 'removing'] as const)(
+    '%s a person while their identity is merged fails neither',
+    async (how) => {
+      for (let round = 0; round < 10; round++) {
+        const world = await build();
+        const { ctx, owner, treeId, memberId } = world;
+        const source = await newRecognised(ctx, owner);
+        const { user: otherOwner } = await ctx.newUser();
+        const target = await newRecognised(ctx, otherOwner);
+        await link(world, source);
+        const { version } = (await ctx.get(FamilyTreeRepository).loadGraph(treeId)).members.get(memberId)!;
+        const type = how === 'unlinking' ? Op.PhotoUnlink : Op.PersonRemove;
+        const [merge, edit] = await Promise.allSettled([
+          ctx.get(FaceIdentityRepository).mergeIdentities({
+            targetIdentityId: target.identityId,
+            sourceIdentityIds: [source.identityId],
+            source: 'manual',
+          }),
+          familyService(ctx).change(authOf(owner), treeId, { operations: [{ type, memberId, version }] }),
+        ]);
+        expect(merge.status).toBe('fulfilled');
+        // The edit may be asked to try again; it never fails as a server error.
+        expect(edit.status === 'fulfilled' ? 200 : edit.reason.getStatus?.()).toBeOneOf([200, 409]);
+      }
+    },
+  );
+
   it('moves links, "me" and pending undo photos to the survivor of a merge', async () => {
     const world = await build();
     const { ctx, owner, treeId, memberId } = world;

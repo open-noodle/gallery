@@ -9,6 +9,8 @@ difference from where it started.
 export const FAMILY_MEMBER_LIMIT = 5000;
 export const FAMILY_TREES_PER_OWNER_LIMIT = 200;
 export const FAMILY_PORTRAIT_LIMIT = 1000;
+export const FAMILY_PARENT_LIMIT = 15_000;
+export const FAMILY_PARTNERSHIP_LIMIT = 10_000;
 
 export type FamilyMemberFacts = {
   name: string;
@@ -152,20 +154,50 @@ export const settlePlaceholder = (graph: FamilyGraph, memberId: string) => {
   }
 };
 
-/** A placeholder nobody depends on any more. Runs until nothing changes: removing one can free another. */
+/** Removes placeholders nobody depends on any more, and those that frees in turn. */
 export const removeSparePlaceholders = (graph: FamilyGraph) => {
-  for (let changed = true; changed;) {
-    changed = false;
-    for (const member of graph.members.values()) {
-      if (!member.isPlaceholder || parentsOf(graph, member.id).length > 0) {
-        continue;
-      }
-      if (!(childrenOf(graph, member.id).length + partnershipsOf(graph, member.id).length < 2)) {
-        continue;
-      }
+  // Indexed once: a client can build a long chain of placeholders, and each removal frees the next.
+  const parents = new Map<string, string[]>();
+  const others = new Map<string, string[]>();
+  const add = (index: Map<string, string[]>, id: string, value: string) => {
+    const list = index.get(id);
+    if (list) {
+      list.push(value);
+    } else {
+      index.set(id, [value]);
+    }
+  };
+  for (const [key, edge] of graph.parents) {
+    add(parents, edge.childId, key);
+    add(others, edge.parentId, key);
+  }
+  for (const edge of graph.partnerships.values()) {
+    add(others, edge.memberAId, edge.id);
+    add(others, edge.memberBId, edge.id);
+  }
 
-      dropMember(graph, member.id);
-      changed = true;
+  const queue = graph.members.keys().toArray();
+  for (let next = queue.pop(); next !== undefined; next = queue.pop()) {
+    const member = graph.members.get(next);
+    if (!member?.isPlaceholder || parents.get(next)?.some((key) => graph.parents.has(key))) {
+      continue;
+    }
+    const keys = (others.get(next) ?? []).filter((key) => graph.parents.has(key) || graph.partnerships.has(key));
+    if (keys.length > 1) {
+      continue;
+    }
+    for (const key of keys) {
+      const couple = graph.partnerships.get(key);
+      const child = graph.parents.get(key)?.childId;
+      queue.push(...(couple ? [couple.memberAId, couple.memberBId] : []), ...(child === undefined ? [] : [child]));
+      graph.partnerships.delete(key);
+      graph.parents.delete(key);
+    }
+    graph.members.delete(next);
+    graph.photos.delete(next);
+    graph.portraits.delete(next);
+    if (graph.openingMemberId === next) {
+      graph.openingMemberId = null;
     }
   }
 };
@@ -240,6 +272,10 @@ export const assertFamilyRules = (graph: FamilyGraph) => {
     throw new FamilyRuleError(`A tree can have at most ${FAMILY_PORTRAIT_LIMIT} portraits`);
   }
 
+  if (graph.parents.size > FAMILY_PARENT_LIMIT || graph.partnerships.size > FAMILY_PARTNERSHIP_LIMIT) {
+    throw new FamilyRuleError('A tree has too many relationships');
+  }
+
   const main = new Map<string, number>();
   for (const edge of graph.parents.values()) {
     if (edge.childId === edge.parentId) {
@@ -257,22 +293,29 @@ export const assertFamilyRules = (graph: FamilyGraph) => {
   }
 
   const ancestors = ancestorsBy(graph, (edge) => isBloodKind(edge.kind));
+  const checked = new Set<string>();
   const undated = new Set<string>();
   for (const edge of graph.partnerships.values()) {
     if (edge.memberAId === edge.memberBId) {
       throw new FamilyRuleError('A person cannot be their own partner');
     }
-    if (ancestors(edge.memberAId).has(edge.memberBId) || ancestors(edge.memberBId).has(edge.memberAId)) {
+    const pair = pairKey(edge);
+    // Couples repeat when they part and reunite; each pair is walked once.
+    if (
+      !checked.has(pair) &&
+      (ancestors(edge.memberAId).has(edge.memberBId) || ancestors(edge.memberBId).has(edge.memberAId))
+    ) {
       throw new FamilyRuleError('A parent and their descendant cannot be partners');
     }
+    checked.add(pair);
     if (edge.startDate || edge.endDate) {
       continue;
     }
 
-    if (undated.has(pairKey(edge))) {
+    if (undated.has(pair)) {
       throw new FamilyRuleError('These two people are already partners');
     }
-    undated.add(pairKey(edge));
+    undated.add(pair);
   }
 };
 

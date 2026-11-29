@@ -3,6 +3,8 @@ import type { FamilyOperationDto } from 'src/gallery/dtos/family-tree.dto.js';
 import { FamilyParentKind, FamilyPartnershipStatus, FamilyOperationType as Op } from 'src/gallery/enum.js';
 import { touchedRows } from 'src/gallery/utils/family-change.js';
 import {
+  FAMILY_PARENT_LIMIT,
+  FAMILY_PARTNERSHIP_LIMIT,
   FamilyConflictError,
   FamilyRuleError,
   assertFamilyRules,
@@ -14,6 +16,7 @@ import {
   mainParentsOf,
   parentKey,
   parentsOf,
+  removeSparePlaceholders,
   type FamilyGraph,
 } from 'src/gallery/utils/family-graph.js';
 import { applyFamilyOperations, type FamilyOperationContext } from 'src/gallery/utils/family-operations.js';
@@ -68,6 +71,60 @@ const mains = (graph: FamilyGraph, id: string) =>
   mainParentsOf(graph, id)
     .map((edge) => edge.parentId)
     .toSorted();
+
+describe('limits', () => {
+  const placeholder = (id: string) => ({ ...emptyFacts(), id, isPlaceholder: true, version: 0 });
+
+  it('frees a long chain of placeholders without scanning the graph for each', () => {
+    const graph = emptyFamilyGraph();
+    const count = 5000;
+    // Sorted against the order in which they are freed.
+    for (let index = count - 1; index >= 0; index--) {
+      const id = `p${index}`;
+      graph.members.set(id, placeholder(id));
+      if (index === 0) {
+        continue;
+      }
+      const edge = { childId: id, parentId: `p${index - 1}`, kind: null, isMain: true, sortOrder: 0, version: 0 };
+      graph.parents.set(parentKey(id, edge.parentId), edge as never);
+    }
+    const start = performance.now();
+    removeSparePlaceholders(graph);
+    expect(graph.members.size).toBe(0);
+    expect(graph.parents.size).toBe(0);
+    expect(performance.now() - start).toBeLessThan(2000);
+  });
+
+  it('keeps a placeholder that joins two people, and one that has a parent', () => {
+    const graph = apply(emptyFamilyGraph(), [person('a'), person('b'), person('c')]);
+    graph.members.set('joins', placeholder('joins'));
+    graph.members.set('below', placeholder('below'));
+    for (const [childId, parentId] of [
+      ['a', 'joins'],
+      ['b', 'joins'],
+      ['below', 'c'],
+    ]) {
+      const edge = { childId, parentId, kind: null, isMain: true, sortOrder: 0, version: 0 };
+      graph.parents.set(parentKey(childId, parentId), edge as never);
+    }
+    removeSparePlaceholders(graph);
+    expect(graph.members.keys().toArray()).toEqual(expect.arrayContaining(['joins', 'below']));
+  });
+
+  it('refuses more relationships than a tree may have', () => {
+    const tooManyParents = emptyFamilyGraph();
+    for (let index = 0; index <= FAMILY_PARENT_LIMIT; index++) {
+      tooManyParents.parents.set(String(index), { childId: `c${index}`, parentId: 'p', isMain: false } as never);
+    }
+    expect(() => assertFamilyRules(tooManyParents)).toThrow('A tree has too many relationships');
+
+    const tooManyCouples = emptyFamilyGraph();
+    for (let index = 0; index <= FAMILY_PARTNERSHIP_LIMIT; index++) {
+      tooManyCouples.partnerships.set(String(index), { id: String(index), memberAId: 'a', memberBId: 'b' } as never);
+    }
+    expect(() => assertFamilyRules(tooManyCouples)).toThrow('A tree has too many relationships');
+  });
+});
 
 describe('family operations', () => {
   describe('people', () => {
