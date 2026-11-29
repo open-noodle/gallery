@@ -81,7 +81,7 @@
       <p class="text-sm text-gray-500 dark:text-gray-400">{$t('family_share_explainer')}</p>
 
       <!-- A fixed height, so the dialog does not grow when the lists arrive. -->
-      <div class="immich-scrollbar flex h-96 max-h-[50vh] flex-col gap-5 overflow-y-auto">
+      <div class="flex h-96 max-h-[50vh] immich-scrollbar flex-col gap-5 overflow-y-auto">
         {#if isLoading}
           <div class="m-auto"><LoadingSpinner /></div>
         {:else}
