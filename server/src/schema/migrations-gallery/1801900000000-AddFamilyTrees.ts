@@ -192,6 +192,11 @@ export async function up(db: Kysely<any>): Promise<void> {
   await sql`CREATE INDEX "family_tree_opening_treeId_memberId_idx" ON "family_tree_opening" ("treeId", "memberId");`.execute(
     db,
   );
+  await sql`CREATE TABLE "family_used_id" (
+  "id" uuid NOT NULL,
+  "treeId" uuid NOT NULL,
+  CONSTRAINT "family_used_id_pkey" PRIMARY KEY ("id")
+);`.execute(db);
   await sql`INSERT INTO "migration_overrides" ("name", "value") VALUES ('trigger_family_tree_updatedAt', '{"type":"trigger","name":"family_tree_updatedAt","sql":"CREATE OR REPLACE TRIGGER \\"family_tree_updatedAt\\"\\n  BEFORE UPDATE ON \\"family_tree\\"\\n  FOR EACH ROW\\n  EXECUTE FUNCTION updated_at();"}'::jsonb);`.execute(
     db,
   );
@@ -213,5 +218,6 @@ export async function down(db: Kysely<any>): Promise<void> {
   await sql`DROP TABLE "family_tree_user";`.execute(db);
   await sql`DROP TABLE "family_tree";`.execute(db);
   await sql`DROP TABLE "family_self";`.execute(db);
+  await sql`DROP TABLE "family_used_id";`.execute(db);
   await sql`DELETE FROM "migration_overrides" WHERE "name" = 'trigger_family_tree_updatedAt';`.execute(db);
 }
