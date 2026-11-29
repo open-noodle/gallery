@@ -45,8 +45,7 @@ const open = async (name: string) => {
   (person(name).element() as HTMLElement).click();
 };
 /** Press on one person and move over another, without letting go. */
-const dragCleoOverAnna = () => {
-  const source = person('Cleo').element();
+const press = (source: Element, isReleased: boolean) => {
   const at = (element: Element) => {
     const box = element.getBoundingClientRect();
     return { clientX: box.left + box.width / 2, clientY: box.top + 20 };
@@ -59,7 +58,14 @@ const dragCleoOverAnna = () => {
   fire('pointerdown', start);
   fire('pointermove', { clientX: start.clientX + 20, clientY: start.clientY + 5 });
   fire('pointermove', at(person('Anna').element()));
+  fire('pointermove', at(person('Anna').element()));
+  if (isReleased) {
+    fire('pointerup', at(person('Anna').element()));
+  }
 };
+/** Press on Cleo and move over Anna, without letting go. */
+const dragCleoOverAnna = () => press(person('Cleo').element(), false);
+const dropOnAnna = (source: Element) => press(source, true);
 
 describe('FamilyTreePage', () => {
   beforeEach(() => {
@@ -140,5 +146,34 @@ describe('FamilyTreePage', () => {
     expect(sdkMock.changeFamilyTree.mock.calls[0][0].familyTreeChangesDto.operations).toEqual([
       { type: FamilyOperationType.PersonRemove, memberId: 'bram', version: 1, keepPlace: true },
     ]);
+  });
+
+  it.each([
+    { choice: 'family_link', sent: { type: FamilyOperationType.Copy, link: true } },
+    { choice: 'family_copy', sent: { type: FamilyOperationType.Copy, link: false } },
+    { choice: 'family_add_separately', sent: { type: FamilyOperationType.PersonAdd, name: 'Dora' } },
+  ])('dragging in someone who is in another tree asks first: $choice', async ({ choice, sent }) => {
+    sdkMock.getFamilyTreePeople.mockResolvedValue([
+      {
+        name: 'Dora',
+        birthDate: null,
+        profile: { type: 'user-person', id: 'person-1' },
+        matches: [{ treeId: 'tree-2', treeName: 'Holt', memberId: 'member-9', name: 'Dora Holt' }],
+      },
+    ] as never);
+    sdkMock.changeFamilyTree.mockResolvedValue({ changeId: 'c', tree: three(FamilyTreeRole.Editor) } as never);
+    await show(three(FamilyTreeRole.Editor));
+    await expect.element(page.getByTestId('family-list-person')).toBeInTheDocument();
+    dropOnAnna(page.getByTestId('family-list-person').element());
+
+    await expect.element(page.getByText('family_copy_title')).toBeInTheDocument();
+    expect(sdkMock.changeFamilyTree).not.toHaveBeenCalled();
+    await page.getByTestId('family-popover').getByText(choice, { exact: true }).click();
+    await expect.poll(() => sdkMock.changeFamilyTree.mock.calls.length).toBe(1);
+    const { operations } = sdkMock.changeFamilyTree.mock.calls[0][0].familyTreeChangesDto;
+    expect(operations[0]).toMatchObject(sent);
+    if (choice !== 'family_add_separately') {
+      expect(operations[0]).toMatchObject({ sourceTreeId: 'tree-2', sourceMemberId: 'member-9' });
+    }
   });
 });

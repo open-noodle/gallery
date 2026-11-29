@@ -44,6 +44,7 @@
   import { beforeNavigate, goto } from '$app/navigation';
   import FamilyAddBox from './FamilyAddBox.svelte';
   import FamilyBoard, { type FamilyDrag } from './FamilyBoard.svelte';
+  import FamilyCopyChoice from './FamilyCopyChoice.svelte';
   import FamilyDetails from './FamilyDetails.svelte';
   import FamilyPeopleList from './FamilyPeopleList.svelte';
   import FamilyPortrait from './FamilyPortrait.svelte';
@@ -101,10 +102,14 @@
   let photoPeople = $state.raw<FamilyTreePersonResponseDto[]>([]);
 
   const POPOVER_WIDTH = 320;
-  const inView = ({ x, y }: At): At => ({
-    x: Math.max(12, Math.min(boardWidth - POPOVER_WIDTH - 12, x - 60)),
-    y: Math.max(12, Math.min(Math.max(12, boardHeight - 380), y + 14)),
+  const clamp = ({ x, y }: At): At => ({
+    x: Math.max(12, Math.min(boardWidth - POPOVER_WIDTH - 12, x)),
+    y: Math.max(12, Math.min(Math.max(12, boardHeight - 380), y)),
   });
+  const inView = ({ x, y }: At): At => clamp({ x: x - 60, y: y + 14 });
+  // Clamped again as the board narrows, which it does when the details open beside it.
+  const shownAt = $derived(popover ? clamp(popover) : { x: 0, y: 0 });
+  const focusInput = (node: HTMLElement) => node.querySelector('input')?.focus();
   const corner = (): At => ({ x: Math.max(12, boardWidth - POPOVER_WIDTH - 12), y: 12 });
   const open = (next: Popover) => {
     isSwitching = false;
@@ -194,13 +199,17 @@
       open({ type: 'name', targetId, kind, plan, ...inView(at) });
       return;
     }
-    void relate(dropped.placing.memberId, dropped.person, plan);
+    if (dropped.listed) {
+      chooseIfKnown(dropped.listed, at, (person) => void relate(dropped.placing.memberId, person, plan));
+    } else {
+      void relate(dropped.placing.memberId, undefined, plan);
+    }
   };
   const onPlace = (dropped: FamilyDrag, side: -1 | 1, at: At) => {
     if (dropped.isBlank) {
       open({ type: 'add-loose', isNameOnly: true, side, ...inView(at) });
-    } else if (dropped.person) {
-      void placeLoose(dropped.person, side, dropped.placing.memberId);
+    } else if (dropped.listed) {
+      chooseIfKnown(dropped.listed, at, (person) => void placeLoose(person, side, dropped.placing.memberId));
     }
   };
   const addRelative = (person: NewPerson, targetId: string, kind: RelationKind) => {
@@ -234,18 +243,20 @@
 
   const startWithMe = async () => {
     try {
-      let { profile } = await getFamilySelf();
+      const { profile } = await getFamilySelf();
       if (!profile) {
-        open({ type: 'find', ...corner() });
         await pickMe();
         return;
       }
       const people = await getFamilyTreePeople({ id: manager.tree.id });
       const person = people.find((item) => item.profile.id === profile.id);
-      const asNew: NewPerson = person
-        ? newPersonOf(person)
-        : { type: 'profile', name: authManager.user.name, profile: profileRef(profile) };
-      await placeLoose({ ...asNew, name: asNew.name || authManager.user.name });
+      if (person) {
+        chooseIfKnown({ ...person, name: person.name || authManager.user.name }, corner(), (asNew) => {
+          void placeLoose(asNew);
+        });
+      } else {
+        await placeLoose({ type: 'profile', name: authManager.user.name, profile: profileRef(profile) });
+      }
     } catch (error) {
       handleError(error, $t('family_unable_to_save'));
     }
@@ -287,7 +298,8 @@
   const pickPhoto = async (person: FamilyTreePersonResponseDto, id: string) => {
     if (isPickingMe) {
       await setMe(person.profile);
-      await placeLoose({ ...newPersonOf(person), name: person.name || authManager.user.name });
+      const me = { ...person, name: person.name || authManager.user.name };
+      chooseIfKnown(me, corner(), (asNew) => void placeLoose(asNew));
       return;
     }
     const member = graph.members.get(id);
@@ -666,7 +678,8 @@
                 data-family-overlay
                 in:fade={{ duration: 120 }}
                 class="absolute z-30 max-h-[calc(100%-1.5rem)] w-80 max-w-[calc(100%-1.5rem)] cursor-default immich-scrollbar overflow-y-auto rounded-2xl border border-gray-200 bg-light p-4 text-dark shadow-lg dark:border-gray-700 dark:bg-gray-900"
-                style="left:{popover.x}px;top:{popover.y}px"
+                style="left:{shownAt.x}px;top:{shownAt.y}px"
+                {@attach focusInput}
                 role="dialog"
                 aria-label={$t('family_trees')}
                 data-testid="family-popover"
@@ -698,43 +711,12 @@
                   />
                 {:else if popover.type === 'choose'}
                   {const { person, onChoose } = $derived(popover)}
-                  {const [match] = $derived(person.matches)}
-                  <h3 class="mb-1 text-base font-medium">
-                    {$t('family_copy_title', { values: { name: person.name || $t('family_unnamed') } })}
-                  </h3>
-                  <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">
-                    {$t('family_copy_also_in', { values: { tree: match.treeName } })}
-                  </p>
-                  <div class="flex flex-col gap-2">
-                    {#each [false, true] as link (link)}
-                      <button
-                        type="button"
-                        class="rounded-2xl border border-gray-200 p-3 text-start hover:bg-subtle dark:border-gray-700"
-                        onclick={() =>
-                          onChoose({
-                            type: 'copy',
-                            name: match.name,
-                            treeId: match.treeId,
-                            memberId: match.memberId,
-                            link,
-                          })}
-                      >
-                        <span class="block text-sm font-medium">{link ? $t('family_link') : $t('family_copy')}</span>
-                        <span class="block text-xs text-gray-500 dark:text-gray-400">
-                          {link
-                            ? $t('family_link_description', { values: { tree: match.treeName } })
-                            : $t('family_copy_description')}
-                        </span>
-                      </button>
-                    {/each}
-                    <Button
-                      size="small"
-                      shape="round"
-                      variant="ghost"
-                      color="secondary"
-                      onclick={() => onChoose(newPersonOf(person))}>{$t('family_add_separately')}</Button
-                    >
-                  </div>
+                  <FamilyCopyChoice
+                    name={person.name}
+                    matches={person.matches}
+                    fallback={newPersonOf(person)}
+                    {onChoose}
+                  />
                 {:else if popover.type === 'child'}
                   {const { childId } = $derived(popover)}
                   <h3 class="mb-2 text-base font-medium">
@@ -898,7 +880,6 @@
                     bind:value={query}
                     size="small"
                     leadingIcon={mdiMagnify}
-                    autofocus
                   />
                   <div class="mt-2">
                     {#each found as member (member.id)}
@@ -931,13 +912,7 @@
                       ? $t('family_which_one_are_you')
                       : $t('family_link_person_title', { values: { name: nameOf(id) } })}
                   </h3>
-                  <Input
-                    placeholder={$t('search_people')}
-                    bind:value={query}
-                    size="small"
-                    leadingIcon={mdiMagnify}
-                    autofocus
-                  />
+                  <Input placeholder={$t('search_people')} bind:value={query} size="small" leadingIcon={mdiMagnify} />
                   <div class="mt-2">
                     {#each shownPhotoPeople as person (person.profile.type + person.profile.id)}
                       <button
