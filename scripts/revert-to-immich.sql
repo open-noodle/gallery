@@ -703,6 +703,8 @@ DROP TABLE IF EXISTS "shared_space_member" CASCADE;
 DROP TABLE IF EXISTS "shared_space" CASCADE;
 
 -- Face identities
+DROP TABLE IF EXISTS "person_cover" CASCADE;
+DROP TABLE IF EXISTS "shared_space_person_cover" CASCADE;
 DROP TABLE IF EXISTS "person_identity" CASCADE;
 DROP TABLE IF EXISTS "person_pet" CASCADE;
 DROP TABLE IF EXISTS "person_group_split" CASCADE;
@@ -860,12 +862,14 @@ UPDATE "system_metadata"
      #- '{job,classification}'
      #- '{job,qualityAnalysis}'
      #- '{job,spatialScene}'
+     #- '{job,personCover}'
      #- '{machineLearning,clip,maxDistance}'
      #- '{machineLearning,petDetection}'
      #- '{machineLearning,petRecognition}'
      #- '{machineLearning,facialRecognition,suggestions}'
      #- '{machineLearning,facialRecognition,suggestionMaxDistance}'
      #- '{machineLearning,facialRecognition,video}'
+     #- '{machineLearning,facialRecognition,covers}'
      #- '{machineLearning,spatialScene}'
      #- '{nightlyTasks,clusterNewPets}'
      #- '{server,mergePeopleAcrossOwners}'
@@ -1248,6 +1252,7 @@ DELETE FROM "kysely_migrations"
   '1800100000000-AddVideoPetsSampledAt',
   '1800800000000-AddAssetAspectClassIndex',
   '1801000000000-AddAssetSpatialSceneOfferTable',
+  '1801200000000-AddPersonCoverTables',
   '1801300000000-AddPersonIdentityManualLink',
   '1801400000000-AddSpacePersonMetadataAuthor',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
@@ -1363,6 +1368,7 @@ BEGIN
        'asset_spatial_scene', 'asset_spatial_scene_offer',
        'asset_data_saver_video',
        'asset_face_video_frame',
+       'person_cover', 'shared_space_person_cover',
        'person_identity',
        'person_pet',
        'person_group_split', 'person_group_split_share', 'person_group_split_person',
