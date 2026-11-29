@@ -7,5 +7,5 @@
 </script>
 
 {#key data.tree.id}
-  <FamilyTreePage tree={data.tree} spaceId={data.space.id} />
+  <FamilyTreePage tree={data.tree} spaceId={data.space.id} spaceName={data.space.name} />
 {/key}

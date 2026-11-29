@@ -53,7 +53,7 @@ The approved behaviour is the running mockup in `.claude/worktrees/family-tree-m
 
 ### Family trees page (`/family`)
 
-Sidebar entry "Family trees", after People. A card per tree the viewer can open: small live preview, name, number of people (placeholders not counted), earliest birth year, and who can see it, as far as the viewer may know (see Access). "New tree" opens a dialog: name, and "Only me" or one space where the user is Owner or Editor. Empty state with the same button. **[owner]**
+Sidebar entry "Family trees", after People. A card per tree the viewer can open: small live preview, name, number of people (placeholders not counted), earliest birth year, and who can see it, as far as the viewer may know (see Access). "New tree" opens a dialog that asks for a name only; a new tree is private and sharing is a later step on its page. Made on a space's tab, it is linked to that space at once and the dialog says so. Empty state with the same button. **[owner, after testing]**
 
 ### Family trees in a space **[owner]**
 

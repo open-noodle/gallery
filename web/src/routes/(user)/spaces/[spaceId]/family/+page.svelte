@@ -25,7 +25,7 @@
   const canEdit = $derived(role === SharedSpaceRole.Owner || role === SharedSpaceRole.Editor);
 
   const create = async () => {
-    const tree = await modalManager.show(FamilyTreeModal, { spaceId: space.id });
+    const tree = await modalManager.show(FamilyTreeModal, { space: { id: space.id, name: space.name } });
     if (tree) {
       await goto(Route.viewSpaceFamilyTree({ spaceId: space.id, id: tree.id }));
     }
