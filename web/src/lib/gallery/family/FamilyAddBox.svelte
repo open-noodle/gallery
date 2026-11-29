@@ -9,6 +9,7 @@
   import { debounce } from 'lodash-es';
   import { onDestroy, onMount } from 'svelte';
   import { t } from 'svelte-i18n';
+  import FamilyCopyChoice from './FamilyCopyChoice.svelte';
   import FamilyPortrait from './FamilyPortrait.svelte';
   import { newPersonOf } from './people.ts';
   import type { NewPerson } from './plan.ts';
@@ -69,52 +70,13 @@
       onAdd(asNew);
     }
   };
-  const choose = (match: FamilyTreeMatchDto, link: boolean) =>
-    onAdd({ type: 'copy', name: match.name, treeId: match.treeId, memberId: match.memberId, link });
   const focusInput = (node: HTMLElement) => {
     node.querySelector('input')?.focus();
   };
 </script>
 
 {#if choosing}
-  {const [match] = $derived(choosing.matches)}
-  <h3 class="mb-1 text-base font-medium">
-    {$t('family_copy_title', { values: { name: match.name || choosing.name || $t('family_unnamed') } })}
-  </h3>
-  <p class="mb-3 text-sm text-gray-500 dark:text-gray-400">
-    {$t('family_copy_also_in', { values: { tree: match.treeName } })}
-  </p>
-  <div class="flex flex-col gap-2">
-    <button
-      type="button"
-      class="rounded-2xl border border-gray-200 p-3 text-start hover:bg-subtle dark:border-gray-700"
-      onclick={() => choose(match, false)}
-    >
-      <span class="block text-sm font-medium">{$t('family_copy')}</span>
-      <span class="block text-xs text-gray-500 dark:text-gray-400">{$t('family_copy_description')}</span>
-    </button>
-    <button
-      type="button"
-      class="rounded-2xl border border-gray-200 p-3 text-start hover:bg-subtle dark:border-gray-700"
-      onclick={() => choose(match, true)}
-    >
-      <span class="block text-sm font-medium">{$t('family_link')}</span>
-      <span class="block text-xs text-gray-500 dark:text-gray-400">
-        {$t('family_link_description', { values: { tree: match.treeName } })}
-      </span>
-    </button>
-    {#if choosing.fallback}
-      <Button
-        size="small"
-        shape="round"
-        variant="ghost"
-        color="secondary"
-        onclick={() => choosing?.fallback && onAdd(choosing.fallback)}
-      >
-        {$t('family_add_separately')}
-      </Button>
-    {/if}
-  </div>
+  <FamilyCopyChoice {...choosing} onChoose={onAdd} />
 {:else}
   <h3 class="mb-3 text-base font-medium">{title}</h3>
   <form {onsubmit} {@attach focusInput}>
