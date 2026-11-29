@@ -11,26 +11,32 @@ import { METHOD_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
 import { Kysely } from 'kysely';
 import { createHash, randomBytes } from 'node:crypto';
+import { StorageCore } from 'src/cores/storage.core.js';
 import { ImmichHeader, Permission, SharedLinkType } from 'src/enum.js';
 import { FamilyTreeController } from 'src/gallery/controllers/family-tree.controller.js';
 import { FamilyTreeRole, SharedSpaceRole } from 'src/gallery/enum.js';
 import { FamilyTreeRepository } from 'src/gallery/repositories/family-tree.repository.js';
 import { handOverFamilyTrees } from 'src/gallery/utils/family-succession.js';
 import { getAuthenticatedOptions } from 'src/middleware/auth.guard.js';
+import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { ApiKeyRepository } from 'src/repositories/api-key.repository.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
 import { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
+import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { SessionRepository } from 'src/repositories/session.repository.js';
 import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
+import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { AuthService } from 'src/services/auth.service.js';
+import { UserService } from 'src/services/user.service.js';
 import {
+  allStrings,
   authOf,
   dumpFamily,
   familyService,
@@ -300,15 +306,50 @@ describe('auth kinds', () => {
   });
 });
 
+describe('removing somebody else', () => {
+  it('is for the owner only; a viewer or editor can remove only themselves', async () => {
+    const ctx = setupFamily(database);
+    const { user: owner } = await ctx.newUser();
+    const { user: other } = await ctx.newUser();
+    const tree = await newTree(ctx, owner, ['a']);
+    await share(ctx, tree.id, other, FamilyTreeRole.Viewer);
+    for (const role of [FamilyTreeRole.Viewer, FamilyTreeRole.Editor] as const) {
+      const { user } = await ctx.newUser();
+      await share(ctx, tree.id, user, role);
+      expect(await outcomeOf(() => familyService(ctx).unshareWithUser(authOf(user), tree.id, other.id))).toBe('403');
+      expect(await outcomeOf(() => familyService(ctx).get(authOf(other), tree.id))).toBe('ok');
+      expect(await outcomeOf(() => familyService(ctx).unshareWithUser(authOf(user), tree.id, user.id))).toBe('ok');
+      expect(await outcomeOf(() => familyService(ctx).get(authOf(user), tree.id))).toBe('404');
+    }
+  });
+});
+
+describe('the list of trees', () => {
+  it('reads only small trees in full, and sends no notes', async () => {
+    const ctx = setupFamily(database);
+    const { user } = await ctx.newUser();
+    const small = await newTree(ctx, user, ['small one'], 'Small');
+    const large = await newTree(
+      ctx,
+      user,
+      Array.from({ length: 201 }, (_, index) => `p${index}`),
+      'Large',
+    );
+    await ctx.database.updateTable('family_member').set({ notes: 'a private note' }).execute();
+    const load = vi.spyOn(FamilyTreeRepository.prototype, 'loadGraphs');
+    const list = await familyService(ctx).list(authOf(user), {});
+    expect(load.mock.calls.map(([ids]) => ids)).toEqual([[small.id]]);
+    load.mockRestore();
+    expect(list.find((tree) => tree.id === large.id)).toMatchObject({ peopleCount: 201, since: null });
+    expect(list.find((tree) => tree.id === large.id)).not.toHaveProperty('members');
+    expect(list.find((tree) => tree.id === small.id)).toMatchObject({ peopleCount: 1 });
+    expect(allStrings(list)).not.toContain('a private note');
+  });
+});
+
 describe('account deletion', () => {
   const handOver = async (ctx: FamilyCtx, user: TestUser) => {
-    await handOverFamilyTrees(
-      {
-        familyTreeRepository: ctx.get(FamilyTreeRepository),
-        sharedSpaceRepository: ctx.get(SharedSpaceRepository),
-      },
-      user.id,
-    );
+    await handOverFamilyTrees({ familyTreeRepository: ctx.get(FamilyTreeRepository) }, user.id);
     await ctx.database.deleteFrom('user').where('id', '=', user.id).execute();
   };
   const ownerOf = async (ctx: FamilyCtx, treeId: string) =>
@@ -321,6 +362,30 @@ describe('account deletion', () => {
     }
     return users;
   };
+
+  it('happens when the account is really deleted', async () => {
+    StorageCore.setMediaLocation('/data');
+    const ctx = setupFamily(database);
+    const [leaving, editor] = await people(ctx, 2);
+    const tree = await newTree(ctx, leaving, ['a']);
+    await share(ctx, tree.id, editor, FamilyTreeRole.Editor);
+    const { sut, ctx: userCtx } = newMediumService(UserService, {
+      database,
+      real: [
+        AlbumRepository,
+        ConfigRepository,
+        FamilyTreeRepository,
+        SharedSpaceRepository,
+        SystemMetadataRepository,
+        UserRepository,
+      ],
+      mock: [EventRepository, JobRepository, LoggingRepository, StorageRepository],
+    });
+    userCtx.getMock(EventRepository).emit.mockResolvedValue();
+    userCtx.getMock(StorageRepository).unlinkDir.mockResolvedValue();
+    await sut.handleUserDelete({ id: leaving.id, force: true });
+    expect(await ownerOf(ctx, tree.id)).toBe(editor.id);
+  });
 
   it('goes to an owner of a linked space, before its editors and before direct editors', async () => {
     const ctx = setupFamily(database);
@@ -407,6 +472,13 @@ describe('account deletion', () => {
     await handOver(ctx, leaving);
     const seen = await familyService(ctx).get(authOf(direct), tree.id);
     expect(seen).toMatchObject({ role: 'owner', spaces: [], users: [], sharedWithYou: false });
+    // Nor does the space hear who the new owner is.
+    const feed = await ctx.database
+      .selectFrom('shared_space_activity')
+      .selectAll()
+      .where('spaceId', '=', unknown.id)
+      .execute();
+    expect(allStrings(feed)).not.toContain(direct.id);
   });
 
   it('ends agreements they made, and an ownerless tree is adopted by the nightly run, never deleted', async () => {

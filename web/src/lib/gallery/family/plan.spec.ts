@@ -1,9 +1,10 @@
 import { ScopedPersonProfileType } from '@immich/sdk';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { familyGraph, marais, member } from './family.test-helpers.ts';
 import {
   addPersonOperation,
   isBlocked,
+  newId,
   planRelations,
   relationAt,
   splitsTree,
@@ -200,5 +201,19 @@ describe('addPersonOperation', () => {
       sourceMemberId: 'm',
       link: true,
     });
+  });
+});
+
+describe('newId', () => {
+  it('makes a version 4 UUID where randomUUID does not exist, as on plain http', () => {
+    const randomUUID = vi.spyOn(crypto, 'randomUUID').mockImplementation(() => {
+      throw new TypeError('crypto.randomUUID is not a function');
+    });
+    const ids = Array.from({ length: 50 }, () => newId());
+    randomUUID.mockRestore();
+    expect(new Set(ids).size).toBe(50);
+    for (const id of ids) {
+      expect(id).toMatch(/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);
+    }
   });
 });

@@ -10,6 +10,7 @@ Mutation-checked: copying without the source role check, and looking a change up
 */
 import { Kysely } from 'kysely';
 import { randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import type { FamilyOperationDto } from 'src/gallery/dtos/family-tree.dto.js';
 import { FamilyTreeRole, FamilyOperationType as Op, SharedSpaceRole } from 'src/gallery/enum.js';
 import { FamilyTreeRepository } from 'src/gallery/repositories/family-tree.repository.js';
@@ -439,6 +440,57 @@ describe('family tree disclosure', () => {
     expect(after.map((item) => item.type)).toEqual(['family_tree_unlink', 'family_tree_link']);
     expect(allStrings(after)).not.toContain('Feed tree');
     expect(allStrings(after)).not.toContain(tree.id);
+  });
+
+  it('names no tree in a feed it has left, even while it is linked elsewhere', async () => {
+    const ctx = setupFamily(database);
+    const { user: alice } = await ctx.newUser();
+    const space = await newSpace(ctx, alice);
+    const elsewhere = await newSpace(ctx, alice);
+    const service = familyService(ctx);
+    const tree = await service.create(authOf(alice), { name: 'Moved tree', spaceId: space.id });
+    await service.linkSpace(authOf(alice), tree.id, elsewhere.id);
+    await service.unlinkSpace(authOf(alice), tree.id, space.id);
+    const feed = await ctx.getService(SharedSpaceService).getActivities(authOf(alice), space.id, {});
+    expect(allStrings(feed)).not.toContain('Moved tree');
+  });
+
+  it('serves a portrait only through its own tree', async () => {
+    const ctx = setupFamily(database);
+    const { user: alice } = await ctx.newUser();
+    const { user: bobUser } = await ctx.newUser();
+    const closed = await newTree(ctx, alice, ['hidden']);
+    const open = await newTree(ctx, bobUser, ['shown']);
+    const service = familyService(ctx);
+    const graph = await ctx.get(FamilyTreeRepository).loadGraph(closed.id);
+    const file = await sharp({ create: { width: 8, height: 8, channels: 3, background: 'red' } })
+      .png()
+      .toBuffer();
+    await service.setPortrait(
+      authOf(alice),
+      closed.id,
+      closed.ids.hidden,
+      graph.members.get(closed.ids.hidden)!.version,
+      file,
+    );
+    await expect(service.getPortrait(authOf(alice), closed.id, closed.ids.hidden)).resolves.toBeDefined();
+    const refused = await refusalOf(() => service.getPortrait(authOf(bobUser), open.id, closed.ids.hidden));
+    const random = await refusalOf(() => service.getPortrait(authOf(bobUser), open.id, randomUUID()));
+    expect(refused).toEqual(random);
+    expect(refused.status).toBe(404);
+  });
+
+  it('suggests people only from trees the caller can edit', async () => {
+    const ctx = setupFamily(database);
+    const { user: alice } = await ctx.newUser();
+    const { user: bobUser } = await ctx.newUser();
+    const viewed = await newTree(ctx, alice, ['Viewed Anna']);
+    const edited = await newTree(ctx, alice, ['Edited Anna']);
+    const own = await newTree(ctx, bobUser, []);
+    await share(ctx, viewed.id, bobUser, FamilyTreeRole.Viewer);
+    await share(ctx, edited.id, bobUser, FamilyTreeRole.Editor);
+    const found = await familyService(ctx).getCandidates(authOf(bobUser), own.id, { query: 'Anna' });
+    expect(found.map((match) => match.name)).toEqual(['Edited Anna']);
   });
 
   it('never returns an identity id to anyone, owner included', async () => {

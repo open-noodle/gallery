@@ -283,6 +283,27 @@ export class FamilyTreeRepository {
 
   // ---------- graph ----------
 
+  /** How many rows and named people each tree has, and the earliest year of birth. */
+  async getSummaries(treeIds: string[]) {
+    if (treeIds.length === 0) {
+      return new Map<string, { members: number; people: number; since: string | null }>();
+    }
+    const rows = await this.db
+      .selectFrom('family_member')
+      .select((eb) => [
+        'treeId',
+        eb.fn.countAll<string>().as('members'),
+        eb.fn.countAll<string>().filterWhere('isPlaceholder', '=', false).as('people'),
+        sql<string | null>`min(left("born", 4)) filter (where not "isPlaceholder")`.as('since'),
+      ])
+      .where('treeId', 'in', treeIds)
+      .groupBy('treeId')
+      .execute();
+    return new Map(
+      rows.map((row) => [row.treeId, { members: Number(row.members), people: Number(row.people), since: row.since }]),
+    );
+  }
+
   async loadGraph(treeId: string, db: Db = this.db): Promise<FamilyGraph> {
     const graphs = await this.loadGraphs([treeId], db);
     return graphs.get(treeId)!;
@@ -896,18 +917,16 @@ export class FamilyTreeRepository {
   }
 
   /** Makes a user the owner, and unlinks spaces they are not a member of. Returns those. */
-  async handOver(treeId: string, userId: string, db: Db): Promise<string[]> {
+  async handOver(treeId: string, userId: string, db: Db): Promise<void> {
     await db.updateTable('family_tree').set({ ownerId: userId }).where('id', '=', treeId).execute();
     await db.deleteFrom('family_tree_user').where('treeId', '=', treeId).where('userId', '=', userId).execute();
-    const rows = await db
+    await db
       .deleteFrom('family_tree_space')
       .where('treeId', '=', treeId)
       .where('spaceId', 'not in', (eb) =>
         eb.selectFrom('shared_space_member').select('spaceId').where('userId', '=', userId),
       )
-      .returning('spaceId')
       .execute();
-    return rows.map((row) => row.spaceId);
   }
 }
 

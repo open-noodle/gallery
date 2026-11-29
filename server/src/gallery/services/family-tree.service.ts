@@ -35,6 +35,7 @@ import type {
 import type { ScopedPersonProfileRefDto } from 'src/gallery/dtos/person.dto.js';
 import { FamilyOperationType, FamilyTreeRole, SharedSpaceActivityType, SharedSpaceRole } from 'src/gallery/enum.js';
 import type { FamilySyncRow } from 'src/gallery/repositories/family-tree.repository.js';
+import { retryOnDeadlock } from 'src/gallery/utils/database.js';
 import { touchedRows, type FamilyCrossing, type FamilySharedField } from 'src/gallery/utils/family-change.js';
 import {
   FAMILY_PORTRAIT_LIMIT,
@@ -67,6 +68,7 @@ const NOT_FOUND = 'Family tree not found';
 const INVALID_OPERATION = 'Invalid operation';
 const INVALID_SOURCE = 'This person cannot be copied';
 const PREVIEW_MEMBERS = 200;
+const PREVIEW_TREES = 50;
 const PEOPLE_LIMIT = 200;
 const CANDIDATE_LIMIT = 20;
 export const PORTRAIT_SIZE = 512;
@@ -77,6 +79,8 @@ type ChangeInput = {
   profiles: Map<number, ScopedPersonProfileRefDto>;
   /** Copy sources by operation index. */
   sources: Map<number, { treeId: string; memberId: string; link: boolean }>;
+  /** Members whose photo link this may change. */
+  touches: string[];
   mutate: (graph: FamilyGraph, context: FamilyOperationContext) => void;
 };
 
@@ -99,27 +103,30 @@ export class FamilyTreeService extends BaseService {
     }
 
     const ids = trees.map((tree) => tree.id);
-    const graphs = await this.familyTreeRepository.loadGraphs(ids);
+    const summaries = await this.familyTreeRepository.getSummaries(ids);
+    // Anyone can share trees with this user, so only small ones, and only so many, are read in full.
+    const previews = await this.familyTreeRepository.loadGraphs(
+      ids.filter((id) => (summaries.get(id)?.members ?? 0) <= PREVIEW_MEMBERS).slice(0, PREVIEW_TREES),
+    );
+    for (const graph of previews.values()) {
+      for (const member of graph.members.values()) {
+        member.notes = '';
+      }
+    }
     const sharing = await this.getSharing(auth, ids, roles);
-    const previews = new Map([...graphs].filter(([, graph]) => graph.members.size <= PREVIEW_MEMBERS));
     const profiles = await this.resolveProfiles(auth, previews.values().toArray());
 
     return trees.map((tree) => {
-      const graph = graphs.get(tree.id)!;
-      const people = graph.members
-        .values()
-        .filter((member) => !member.isPlaceholder)
-        .toArray();
-      const years = people.map((member) => member.born?.slice(0, 4)).filter((year): year is string => !!year);
-      const preview = previews.has(tree.id) ? this.mapGraph(graph, FamilyTreeRole.Viewer, profiles, null, []) : {};
+      const graph = previews.get(tree.id);
+      const summary = summaries.get(tree.id);
       return {
         id: tree.id,
         name: tree.name,
         role: roles.get(tree.id)!,
         ...sharing.get(tree.id)!,
-        peopleCount: people.length,
-        since: years.toSorted()[0] ?? null,
-        ...preview,
+        peopleCount: summary?.people ?? 0,
+        since: summary?.since ?? null,
+        ...(graph && this.mapGraph(graph, FamilyTreeRole.Viewer, profiles, null, [])),
       };
     });
   }
@@ -321,6 +328,9 @@ export class FamilyTreeService extends BaseService {
     const input: ChangeInput = {
       profiles: new Map(),
       sources: new Map(),
+      touches: dto.operations.flatMap(({ memberId, otherMemberId }) =>
+        [memberId, otherMemberId].filter((value) => value !== undefined),
+      ),
       mutate: (graph, context) => applyFamilyOperations(graph, dto.operations, context),
     };
     for (const [index, operation] of dto.operations.entries()) {
@@ -370,9 +380,15 @@ export class FamilyTreeService extends BaseService {
       const sourceIdentities = expectedSources.map((row) => row.identityId).filter((value) => value !== null);
 
       // One lock order for every path: identities, then trees, then members.
-      const wanted = [...photos.values().map((photo) => photo.identityId), ...sourceIdentities];
+      // Links that go away count too: the undo record keeps them, and a merge must not be waiting on their rows.
+      const linked = await this.getLinkedIdentities(trx, id, input.touches);
+      const wanted = [...photos.values().map((photo) => photo.identityId), ...sourceIdentities, ...linked];
       if (!(await this.familyTreeRepository.lockIdentities(wanted, trx))) {
         throw new FamilyConflictError('This person changed. Try again.');
+      }
+      const treeOf = new Map(expectedSources.map((row) => [row.id, row.treeId]));
+      if (input.sources.values().some((source) => treeOf.get(source.memberId) !== source.treeId)) {
+        throw new FamilyRuleError(INVALID_SOURCE);
       }
       // Refused before anything in another tree is locked.
       const sourceRoles = await this.familyTreeRepository.getRoles(
@@ -388,6 +404,10 @@ export class FamilyTreeService extends BaseService {
       }
       await this.lockAffected(trx, id, sourceMemberIds);
       await this.requireRole(auth, id, FamilyTreeRole.Editor, trx);
+      const linkedNow = await this.getLinkedIdentities(trx, id, input.touches);
+      if (!linkedNow.isSubsetOf(new Set(wanted))) {
+        throw new FamilyConflictError('This person changed. Try again.');
+      }
       const copies = await this.loadSources(auth, trx, id, input.sources, new Set(sourceIdentities));
 
       const before = await this.familyTreeRepository.loadGraph(id, trx);
@@ -521,6 +541,18 @@ export class FamilyTreeService extends BaseService {
   }
 
   // ---------- agreements between trees ----------
+
+  /** The identities behind these members of a tree, and behind those kept in step with them. */
+  private async getLinkedIdentities(trx: Trx, treeId: string, memberIds: string[]): Promise<Set<string>> {
+    const members = await this.familyTreeRepository.getMembers(memberIds, trx);
+    const own = members.filter((member) => member.treeId === treeId);
+    const syncs = await this.familyTreeRepository.getSyncs({ memberIds: own.map((member) => member.id) }, trx);
+    const others = await this.familyTreeRepository.getMembers(
+      syncs.map((sync) => sync.otherMemberId),
+      trx,
+    );
+    return new Set([...own, ...others].map((member) => member.identityId).filter((value) => value !== null));
+  }
 
   /** Locks this tree and every tree reachable through an agreement, re-reading until the set is stable. */
   private async lockAffected(trx: Trx, id: string, otherMemberIds: string[]) {
@@ -857,15 +889,12 @@ export class FamilyTreeService extends BaseService {
 
     // A backstop for an owner removed by hand. It never deletes a tree.
     for (const { id } of await this.familyTreeRepository.getOwnerless()) {
-      const handedOver = await this.familyTreeRepository.transaction(async (trx) => {
+      await this.familyTreeRepository.transaction(async (trx) => {
         const successor = await this.familyTreeRepository.getSuccessor(id, null, trx);
-        return successor && { successor, spaceIds: await this.familyTreeRepository.handOver(id, successor, trx) };
-      });
-      if (handedOver) {
-        for (const spaceId of handedOver.spaceIds) {
-          await this.logSpace(spaceId, handedOver.successor, SharedSpaceActivityType.FamilyTreeUnlink, id);
+        if (successor) {
+          await this.familyTreeRepository.handOver(id, successor, trx);
         }
-      }
+      });
     }
   }
 
@@ -1152,7 +1181,7 @@ export class FamilyTreeService extends BaseService {
 
   private async inTransaction<T>(callback: (trx: Trx) => Promise<T>): Promise<T> {
     try {
-      return await this.familyTreeRepository.transaction(callback);
+      return await retryOnDeadlock(() => this.familyTreeRepository.transaction(callback));
     } catch (error) {
       if (error instanceof FamilyRuleError) {
         throw new BadRequestException(error.message);
@@ -1222,6 +1251,7 @@ const portraitChange = (
 ): ChangeInput => ({
   profiles: new Map(),
   sources: new Map(),
+  touches: [],
   mutate: (graph) => {
     const member = graph.members.get(memberId);
     if (!member) {
