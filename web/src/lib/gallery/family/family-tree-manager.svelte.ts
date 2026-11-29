@@ -25,6 +25,8 @@ export class FamilyTreeManager {
   follow = $state.raw<string[]>([]);
   isBusy = $state(false);
   #changes = $state.raw<string[]>([]);
+  // Read when the layout is next computed, which the change that adds the person causes.
+  // eslint-disable-next-line svelte/prefer-svelte-reactivity
   #sides = new Map<string, number>();
   #sideCount = 0;
 

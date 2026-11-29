@@ -32,6 +32,7 @@ describe('gallery config fragments', () => {
         spaceEditorsCanAddMembers: 'true',
         spaceEditorsCanChangeRoles: 'false',
         mergePeopleAcrossOwners: 'false',
+        familyTrees: 'true',
       }),
     ).toMatchObject({ spaceEditorsCanAddMembers: true, spaceEditorsCanChangeRoles: false });
   });
@@ -148,6 +149,10 @@ describe('fork config survives schema composition', () => {
     expect(parsed.job.peopleBackfill).toEqual({ concurrency: 1 });
     expect(parsed.job.petDetection).toEqual({ concurrency: 1 });
     expect(parsed.job.classification).toEqual({ concurrency: 1 });
+  });
+
+  it('turns family trees on unless an admin turns them off', () => {
+    expect(parsed.server.familyTrees).toBe(true);
   });
 
   it('keeps the fork map-tile defaults', () => {
