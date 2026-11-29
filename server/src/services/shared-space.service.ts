@@ -914,7 +914,7 @@ export class SharedSpaceService extends BaseService {
       if (member.role === SharedSpaceRole.Owner) {
         throw new BadRequestException('Owner cannot leave the space');
       }
-      const unlinkedAlbumIds = await this.removeMemberAndOwnedAlbumsAtomically(spaceId, userId);
+      const unlinkedAlbumIds = await this.removeMemberAndOwnedAlbumsAtomically(spaceId, userId, userId);
       await this.cleanupDepartingMemberFaces(spaceId, unlinkedAlbumIds, space?.faceRecognitionEnabled ?? false);
       await this.sharedSpaceRepository.logActivity({
         spaceId,
@@ -941,7 +941,7 @@ export class SharedSpaceService extends BaseService {
     if (space.createdById === userId) {
       throw new ForbiddenException('Cannot remove the space creator');
     }
-    const unlinkedAlbumIds = await this.removeMemberAndOwnedAlbumsAtomically(spaceId, userId);
+    const unlinkedAlbumIds = await this.removeMemberAndOwnedAlbumsAtomically(spaceId, userId, auth.user.id);
     await this.cleanupDepartingMemberFaces(spaceId, unlinkedAlbumIds, space?.faceRecognitionEnabled ?? false);
     await this.sharedSpaceRepository.logActivity({
       spaceId,
@@ -3155,12 +3155,16 @@ export class SharedSpaceService extends BaseService {
   caller can run face cleanup (outside the transaction — see cleanupDepartingMemberFaces)
   and enqueue grant reconciliation.
   */
-  private async removeMemberAndOwnedAlbumsAtomically(spaceId: string, userId: string): Promise<string[]> {
+  private async removeMemberAndOwnedAlbumsAtomically(
+    spaceId: string,
+    userId: string,
+    actingUserId: string,
+  ): Promise<string[]> {
     return this.databaseRepository.runInTransaction(async (trx) => {
       await this.sharedSpaceRepository.removeMember(spaceId, userId, trx);
       for (const treeId of (await this.familyTreeRepository.unlinkOwnedFromSpace(spaceId, userId, trx)) ?? []) {
         const type = SharedSpaceActivityType.FamilyTreeUnlink;
-        await this.sharedSpaceRepository.logActivity({ spaceId, userId, type, data: { treeId } }, trx);
+        await this.sharedSpaceRepository.logActivity({ spaceId, userId: actingUserId, type, data: { treeId } }, trx);
       }
       return (await this.sharedSpaceRepository.removeOwnedAlbumLinksAddedBy(spaceId, userId, trx)) ?? [];
     });

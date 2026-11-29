@@ -435,6 +435,8 @@
   };
 
   const onkeydown = (event: KeyboardEvent) => {
+    // Only a click that belongs to the drag is swallowed, never one made with the keyboard.
+    isClickSwallowed = false;
     if (event.key === 'Escape' && drag) {
       event.preventDefault();
       onpointercancel();

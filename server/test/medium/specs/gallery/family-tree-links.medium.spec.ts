@@ -475,6 +475,20 @@ describe('undo', () => {
     expect(syncs.map((item) => [item.otherTreeId, item.linkedById])).toEqual([[a, eve.id]]);
   });
 
+  it('does not bring a link to life that had already lapsed', async () => {
+    const { ctx, eve, frank, a, b, ruthB } = await world();
+    await share(ctx, a, frank, FamilyTreeRole.Editor);
+    await share(ctx, b, frank, FamilyTreeRole.Editor);
+    // The maker of the link loses a tree, so it lapses; someone else who edits both removes the person and undoes it.
+    await ctx.get(FamilyTreeRepository).unshareWithUser(b, eve.id);
+    const { version } = await memberOf(ctx, b, ruthB);
+    const { changeId } = await familyService(ctx).change(authOf(frank), b, {
+      operations: [{ type: Op.PersonRemove, memberId: ruthB, version }],
+    });
+    await familyService(ctx).undo(authOf(frank), b, changeId!);
+    expect(await ctx.get(FamilyTreeRepository).getSyncs({ memberIds: [ruthB] })).toEqual([]);
+  });
+
   it('of making a link ends it, and removes the copy', async () => {
     const { ctx, eve, b, ruthB, changeId } = await world();
     const { tree } = await familyService(ctx).undo(authOf(eve), b, changeId);
