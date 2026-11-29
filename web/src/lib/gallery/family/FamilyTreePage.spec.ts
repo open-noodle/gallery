@@ -3,6 +3,7 @@ import { FamilyOperationType, FamilyTreeRole, type FamilyTreeResponseDto } from 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
+import { goto } from '$app/navigation';
 import FamilyTreePage from './FamilyTreePage.svelte';
 import { familyTree } from './family.test-helpers.ts';
 
@@ -193,5 +194,40 @@ describe('FamilyTreePage', () => {
     expect(sdkMock.changeFamilyTree.mock.calls[0][0].familyTreeChangesDto.operations).toEqual([
       expect.objectContaining({ type: FamilyOperationType.PersonUpdate, memberId: 'anna', name: 'Anna Holt' }),
     ]);
+  });
+
+  it('keeps nothing of a tree on the page once access to it ended', async () => {
+    await show(three(FamilyTreeRole.Editor));
+    sdkMock.getFamilyTree.mockRejectedValue(Object.assign(new Error('gone'), { status: 404 }));
+    sdkMock.isHttpError.mockReturnValue(true);
+    dispatchEvent(new Event('focus'));
+    await expect.poll(() => vi.mocked(goto).mock.calls.length).toBe(1);
+    await expect.element(page.getByTestId('family-tree-page')).not.toBeVisible();
+  });
+
+  it('keeps an undo that failed on the network, to try again', async () => {
+    const tree = three(FamilyTreeRole.Editor);
+    sdkMock.changeFamilyTree.mockResolvedValue({ changeId: 'change-1', tree } as never);
+    await show(tree);
+    await open('Cleo');
+    await page.getByRole('button', { name: 'family_open_here' }).click();
+    await expect.poll(() => sdkMock.changeFamilyTree.mock.calls.length).toBe(1);
+    sdkMock.undoFamilyTreeChange.mockRejectedValueOnce(new Error('network'));
+    sdkMock.undoFamilyTreeChange.mockResolvedValue({ changeId: null, tree } as never);
+    const undo = page.getByRole('button', { name: 'undo' }).first();
+    await undo.click();
+    await expect.poll(() => sdkMock.undoFamilyTreeChange.mock.calls.length).toBe(1);
+    await undo.click();
+    await expect.poll(() => sdkMock.undoFamilyTreeChange.mock.calls.length).toBe(2);
+    expect(sdkMock.undoFamilyTreeChange.mock.calls[1][0]).toMatchObject({ changeId: 'change-1' });
+  });
+
+  it('opens the years of a partnership from the details, without the line on the board', async () => {
+    await show(three(FamilyTreeRole.Editor));
+    await open('Anna');
+    await page.getByRole('button', { name: 'family_edit_partnership' }).click();
+    await expect
+      .element(page.getByTestId('family-popover').getByText('family_status', { exact: true }))
+      .toBeInTheDocument();
   });
 });

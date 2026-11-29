@@ -111,6 +111,17 @@ export class FamilyTreeRepository {
       .executeTakeFirst();
   }
 
+  /** The same, holding the membership until the transaction ends, so that leaving waits for what it decided. */
+  lockSpaceRole(spaceId: string, userId: string, trx: Transaction<DB>) {
+    return trx
+      .selectFrom('shared_space_member')
+      .select('role')
+      .where('spaceId', '=', spaceId)
+      .where('userId', '=', userId)
+      .forShare()
+      .executeTakeFirst();
+  }
+
   // ---------- trees and sharing ----------
 
   getTrees(ids: string[], db: Db = this.db) {
@@ -388,23 +399,23 @@ export class FamilyTreeRepository {
     return revision;
   }
 
-  /** Whether any of these ids is used by another tree. Ids are client-supplied and insert-only. */
-  async idsTaken(memberIds: string[], partnershipIds: string[], trx: Transaction<DB>): Promise<boolean> {
-    if (memberIds.length > 0) {
-      const row = await trx.selectFrom('family_member').select('id').where('id', 'in', memberIds).executeTakeFirst();
-      if (row) {
-        return true;
-      }
+  /** Records ids as this tree's. False when another tree has ever used one: an id is never free again elsewhere. */
+  async claimIds(treeId: string, ids: string[], trx: Transaction<DB>): Promise<boolean> {
+    if (ids.length === 0) {
+      return true;
     }
-    if (partnershipIds.length > 0) {
-      const row = await trx
-        .selectFrom('family_partnership')
-        .select('id')
-        .where('id', 'in', partnershipIds)
-        .executeTakeFirst();
-      return !!row;
-    }
-    return false;
+    await trx
+      .insertInto('family_used_id')
+      .values(ids.toSorted().map((id) => ({ id, treeId })))
+      .onConflict((oc) => oc.column('id').doNothing())
+      .execute();
+    const foreign = await trx
+      .selectFrom('family_used_id')
+      .select('id')
+      .where('id', 'in', ids)
+      .where('treeId', '!=', treeId)
+      .executeTakeFirst();
+    return !foreign;
   }
 
   async writeDiff(treeId: string, diff: FamilyGraphDiff, revision: number, trx: Transaction<DB>) {
@@ -777,14 +788,24 @@ export class FamilyTreeRepository {
   }
 
   /** The identity behind a space person, for a member of that space. Null when it has none. */
-  getSpacePersonIdentity(spaceId: string, personId: string, userId: string) {
-    return this.db
+  getSpacePersonIdentity(spaceId: string, personId: string, userId: string, db: Db = this.db) {
+    return db
       .selectFrom('shared_space_person')
       .innerJoin('shared_space_member', 'shared_space_member.spaceId', 'shared_space_person.spaceId')
       .select('shared_space_person.identityId')
       .where('shared_space_person.id', '=', personId)
       .where('shared_space_person.spaceId', '=', spaceId)
       .where('shared_space_member.userId', '=', userId)
+      .executeTakeFirst();
+  }
+
+  /** The identity behind the caller's own person now, without making one. */
+  getOwnPersonIdentity(personId: string, ownerId: string, db: Db) {
+    return db
+      .selectFrom('person_identity')
+      .select('identityId')
+      .where('personGroupId', '=', personId)
+      .where('ownerId', '=', ownerId)
       .executeTakeFirst();
   }
 

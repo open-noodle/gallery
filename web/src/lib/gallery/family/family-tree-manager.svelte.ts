@@ -34,6 +34,8 @@ export class FamilyTreeManager {
   /** Whose lines this viewer chose to follow. Not stored. */
   follow = $state.raw<string[]>([]);
   isBusy = $state(false);
+  /** The viewer may no longer open this tree. */
+  isLost = $state(false);
   #changes = $state.raw<string[]>([]);
   // Read when the layout is next computed, which the change that adds the person causes.
   // eslint-disable-next-line svelte/prefer-svelte-reactivity
@@ -125,19 +127,40 @@ export class FamilyTreeManager {
     if (!changeId || this.isBusy) {
       return false;
     }
-    this.#changes = this.#changes.slice(0, -1);
-    return this.#run(() => undoFamilyTreeChange({ id: this.tree.id, changeId }), 'family_undo_refused');
+    const isDone = await this.#run(
+      () => undoFamilyTreeChange({ id: this.tree.id, changeId }),
+      'family_undo_refused',
+      // Refused for good. After a network error it can be tried again.
+      () => this.#forget(changeId),
+    );
+    if (isDone) {
+      this.#forget(changeId);
+    }
+    return isDone;
+  }
+
+  #forget(changeId: string) {
+    this.#changes = this.#changes.filter((other) => other !== changeId);
   }
 
   async reload(): Promise<void> {
     try {
       this.#set(await getFamilyTree({ id: this.tree.id }));
     } catch (error) {
+      if (isHttpError(error) && (error.status === 404 || error.status === 403)) {
+        // Access ended while the page was open: nothing of the tree stays on it.
+        this.isLost = true;
+        return;
+      }
       handleError(error, get(t)('family_unable_to_load'));
     }
   }
 
-  async #run(call: () => Promise<FamilyTreeChangeResponseDto>, conflictKey = 'family_changed_by_other') {
+  async #run(
+    call: () => Promise<FamilyTreeChangeResponseDto>,
+    conflictKey = 'family_changed_by_other',
+    onRefused?: () => void,
+  ) {
     if (this.isBusy) {
       return false;
     }
@@ -150,7 +173,12 @@ export class FamilyTreeManager {
       }
       return true;
     } catch (error) {
-      if (isHttpError(error) && (error.status === 409 || error.status === 404)) {
+      if (isHttpError(error) && error.status === 403) {
+        // No longer an editor: the tree as a viewer sees it.
+        await this.reload();
+        handleError(error, get(t)('family_unable_to_save'));
+      } else if (isHttpError(error) && (error.status === 409 || error.status === 404)) {
+        onRefused?.();
         toastManager.warning(get(t)(conflictKey as never));
         await this.reload();
       } else {

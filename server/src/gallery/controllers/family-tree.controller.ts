@@ -235,7 +235,12 @@ export class FamilyTreeController {
 
   @Put(':id/members/:memberId/portrait')
   @Authenticated()
-  @UseInterceptors(FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: PORTRAIT_UPLOAD_LIMIT } }))
+  @UseInterceptors(
+    FileInterceptor('file', {
+      storage: memoryStorage(),
+      limits: { fileSize: PORTRAIT_UPLOAD_LIMIT, files: 1, fields: 0 },
+    }),
+  )
   @ApiConsumes('multipart/form-data')
   @ApiBody({ type: FamilyTreePortraitUploadDto })
   @endpoint('Upload a portrait', 'Upload a portrait for a person in a family tree you can edit.')

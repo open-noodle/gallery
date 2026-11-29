@@ -1,6 +1,12 @@
 <script lang="ts">
   import { Route } from '#lib/route.ts';
-  import { FamilyOperationType as Op, Type, type FamilyOperationDto, type FamilyParentKind } from '@immich/sdk';
+  import {
+    FamilyOperationType as Op,
+    Type,
+    type FamilyOperationDto,
+    type FamilyParentKind,
+    type FamilyPartnershipResponseDto,
+  } from '@immich/sdk';
   import { Button, Checkbox, Field, HelperText, IconButton, Input, Label, Textarea } from '@immich/ui';
   import {
     mdiClose,
@@ -32,14 +38,25 @@
     onGo: (id: string) => void;
     onApply: (operations: FamilyOperationDto[], message?: string) => Promise<boolean>;
     onRemove: (id: string) => void;
+    onPartnership: (edge: FamilyPartnershipResponseDto) => void;
     onLinkPhoto: (id: string) => void;
     onSetMe: (id: string) => void;
     onPortrait: (id: string, file: File) => void;
     onRemovePortrait: (id: string) => void;
     onClose: () => void;
   };
-  let { manager, onGo, onApply, onRemove, onLinkPhoto, onSetMe, onPortrait, onRemovePortrait, onClose }: Props =
-    $props();
+  let {
+    manager,
+    onGo,
+    onApply,
+    onRemove,
+    onPartnership,
+    onLinkPhoto,
+    onSetMe,
+    onPortrait,
+    onRemovePortrait,
+    onClose,
+  }: Props = $props();
 
   const member = $derived(manager.selected!);
   const id = $derived(member.id);
@@ -460,6 +477,18 @@
                     $t('family_partnership_removed', { values: { one: short(id), two: short(other) } }),
                   ),
               )}
+              {#if canEdit}
+                <Button
+                  class="ms-9 self-start"
+                  variant="ghost"
+                  color="secondary"
+                  size="tiny"
+                  shape="round"
+                  onclick={() => onPartnership(edge)}
+                >
+                  {$t('family_edit_partnership')}
+                </Button>
+              {/if}
             {/each}
             {#each children as edge (edge.childId)}
               {@render relative(

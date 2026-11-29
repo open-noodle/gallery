@@ -139,15 +139,13 @@ export class FamilyTreeService extends BaseService {
 
   async create(auth: AuthDto, dto: FamilyTreeCreateDto): Promise<FamilyTreeResponseDto> {
     await this.requireFeature(auth);
-    if (dto.spaceId) {
-      await this.requireSpaceEditor(auth, dto.spaceId);
-    }
     if ((await this.familyTreeRepository.countOwned(auth.user.id)) >= FAMILY_TREES_PER_OWNER_LIMIT) {
       throw new BadRequestException(`You can have at most ${FAMILY_TREES_PER_OWNER_LIMIT} family trees`);
     }
     const id = await this.familyTreeRepository.transaction(async (trx) => {
       const tree = await this.familyTreeRepository.create({ name: dto.name, ownerId: auth.user.id }, trx);
       if (dto.spaceId) {
+        await this.requireSpaceEditor(auth, dto.spaceId, trx);
         await this.familyTreeRepository.linkSpace(tree.id, dto.spaceId, auth.user.id, trx);
       }
       return tree.id;
@@ -171,7 +169,7 @@ export class FamilyTreeService extends BaseService {
 
   async delete(auth: AuthDto, id: string): Promise<void> {
     await this.requireRole(auth, id, FamilyTreeRole.Owner);
-    await this.familyTreeRepository.transaction(async (trx) => {
+    await this.inTransaction(async (trx) => {
       await this.lockAffected(trx, id, []);
       await this.familyTreeRepository.delete(id, trx);
     });
@@ -199,8 +197,13 @@ export class FamilyTreeService extends BaseService {
 
   async linkSpace(auth: AuthDto, id: string, spaceId: string): Promise<FamilyTreeResponseDto> {
     await this.requireRole(auth, id, FamilyTreeRole.Owner);
-    await this.requireSpaceEditor(auth, spaceId);
-    if (await this.familyTreeRepository.linkSpace(id, spaceId, auth.user.id)) {
+    const isLinked = await this.familyTreeRepository.transaction(async (trx) => {
+      await this.familyTreeRepository.lockTrees([id], trx);
+      await this.requireRole(auth, id, FamilyTreeRole.Owner, trx);
+      await this.requireSpaceEditor(auth, spaceId, trx);
+      return this.familyTreeRepository.linkSpace(id, spaceId, auth.user.id, trx);
+    });
+    if (isLinked) {
       await this.logSpace(spaceId, auth.user.id, SharedSpaceActivityType.FamilyTreeLink, id);
     }
     return this.get(auth, id);
@@ -402,6 +405,21 @@ export class FamilyTreeService extends BaseService {
       if (input.sources.values().some((source) => !canEdit(sourceRoles.get(source.treeId)))) {
         throw new FamilyRuleError(INVALID_SOURCE);
       }
+      for (const [index, reference] of input.profiles) {
+        // Resolved before the lock: the person may have been detached from that identity in between.
+        const now =
+          reference.type === 'person'
+            ? await this.familyTreeRepository.getOwnPersonIdentity(reference.id, auth.user.id, trx)
+            : await this.familyTreeRepository.getSpacePersonIdentity(
+                reference.spaceId!,
+                reference.id,
+                auth.user.id,
+                trx,
+              );
+        if (now?.identityId !== photos.get(index)!.identityId) {
+          throw new FamilyConflictError('This person changed. Try again.');
+        }
+      }
       await this.lockAffected(trx, id, sourceMemberIds);
       await this.requireRole(auth, id, FamilyTreeRole.Editor, trx);
       const linkedNow = await this.getLinkedIdentities(trx, id, input.touches);
@@ -427,7 +445,7 @@ export class FamilyTreeService extends BaseService {
       }
       const addedMembers = [...diff.members].filter(([, { before }]) => !before).map(([memberId]) => memberId);
       const addedPartnerships = [...diff.partnerships].filter(([, { before }]) => !before).map(([key]) => key);
-      if (await this.familyTreeRepository.idsTaken(addedMembers, addedPartnerships, trx)) {
+      if (!(await this.familyTreeRepository.claimIds(id, [...addedMembers, ...addedPartnerships], trx))) {
         throw new FamilyRuleError(INVALID_OPERATION);
       }
 
@@ -450,11 +468,15 @@ export class FamilyTreeService extends BaseService {
       if (context.endedSyncIds.some((syncId) => syncs.every((sync) => sync.id !== syncId))) {
         throw new FamilyConflictError('This agreement has already ended');
       }
+      const heldBefore = await this.holding(trx, id, ended);
       await this.familyTreeRepository.deleteSyncs(
         ended.map((sync) => sync.id),
         trx,
       );
-      inverse.endedSyncs = ended.map(({ memberId, otherMemberId }) => ({ memberId, otherMemberId }));
+      // A lapsed agreement had already ended, and was shown to nobody: undo must not bring it to life.
+      inverse.endedSyncs = ended
+        .filter((sync) => heldBefore.has(sync.id))
+        .map(({ memberId, otherMemberId }) => ({ memberId, otherMemberId }));
 
       const live = syncs.filter((sync) => !ended.includes(sync));
       inverse.crossings = await this.cross(trx, id, { before, after, diff, syncs: live });
@@ -516,7 +538,7 @@ export class FamilyTreeService extends BaseService {
 
       const added = [...diff.members].filter(([, { before }]) => !before).map(([memberId]) => memberId);
       const addedPartnerships = [...diff.partnerships].filter(([, { before }]) => !before).map(([key]) => key);
-      if (await this.familyTreeRepository.idsTaken(added, addedPartnerships, trx)) {
+      if (!(await this.familyTreeRepository.claimIds(id, [...added, ...addedPartnerships], trx))) {
         throw new FamilyConflictError('Something changed since');
       }
 
@@ -554,7 +576,7 @@ export class FamilyTreeService extends BaseService {
     return new Set([...own, ...others].map((member) => member.identityId).filter((value) => value !== null));
   }
 
-  /** Locks this tree and every tree reachable through an agreement, re-reading until the set is stable. */
+  /** Locks this tree and every tree reachable through an agreement. */
   private async lockAffected(trx: Trx, id: string, otherMemberIds: string[]) {
     const affected = async () => {
       const mine = await this.familyTreeRepository.getSyncs({ treeId: id }, trx);
@@ -568,19 +590,16 @@ export class FamilyTreeService extends BaseService {
       ]);
     };
 
-    let wanted = await affected();
-    for (let attempt = 0; attempt < 5; attempt++) {
-      const locked = await this.familyTreeRepository.lockTrees([...wanted], trx);
-      if (!locked.has(id)) {
-        throw new NotFoundException(NOT_FOUND);
-      }
-      const now = await affected();
-      if (now.isSubsetOf(wanted)) {
-        return;
-      }
-      wanted = wanted.union(now);
+    const wanted = await affected();
+    const locked = await this.familyTreeRepository.lockTrees([...wanted], trx);
+    if (!locked.has(id)) {
+      throw new NotFoundException(NOT_FOUND);
     }
-    throw new ConflictException('Something changed. Try again.');
+    const now = await affected();
+    if (!now.isSubsetOf(wanted)) {
+      // Locking more now would be out of order. The transaction starts over and reads the larger set.
+      throw new FamilyLockError();
+    }
   }
 
   /** The agreements whose maker can edit both trees right now. */
@@ -794,7 +813,13 @@ export class FamilyTreeService extends BaseService {
     );
     for (const { memberId, otherMemberId } of ended) {
       const other = others.get(otherMemberId);
-      if (other && !other.isPlaceholder && mine.has(memberId) && canEdit(roles.get(other.treeId))) {
+      if (!other || other.isPlaceholder || !mine.has(memberId) || !canEdit(roles.get(other.treeId))) {
+        continue;
+      }
+      // One link per tree, as when a link is made.
+      const now = await this.familyTreeRepository.getSyncs({ memberIds: [memberId, otherMemberId] }, trx);
+      const isTaken = now.some((sync) => sync.otherTreeId === (sync.memberId === memberId ? other.treeId : treeId));
+      if (!isTaken) {
         await this.familyTreeRepository.addSync(memberId, otherMemberId, auth.user.id, trx);
       }
     }
@@ -932,8 +957,12 @@ export class FamilyTreeService extends BaseService {
     return member.role;
   }
 
-  private async requireSpaceEditor(auth: AuthDto, spaceId: string) {
-    if (!isSpaceEditor(await this.requireSpaceMember(auth, spaceId))) {
+  private async requireSpaceEditor(auth: AuthDto, spaceId: string, trx: Trx) {
+    const member = await this.familyTreeRepository.lockSpaceRole(spaceId, auth.user.id, trx);
+    if (!member) {
+      throw new NotFoundException('Space not found');
+    }
+    if (!isSpaceEditor(member.role)) {
       throw new ForbiddenException('Only editors can add family trees to this space');
     }
   }
@@ -1187,6 +1216,9 @@ export class FamilyTreeService extends BaseService {
     try {
       return await retryOnDeadlock(() => this.familyTreeRepository.transaction(callback));
     } catch (error) {
+      if (error instanceof FamilyLockError) {
+        throw new ConflictException('Something changed. Try again.');
+      }
       if (error instanceof FamilyRuleError) {
         throw new BadRequestException(error.message);
       }
@@ -1200,6 +1232,11 @@ export class FamilyTreeService extends BaseService {
       throw error;
     }
   }
+}
+
+/** Carries the code of a deadlock, so the transaction is tried again. */
+class FamilyLockError extends Error {
+  code = '40P01';
 }
 
 const RANK: Record<FamilyTreeRole, number> = {
@@ -1276,8 +1313,14 @@ const portraitChange = (
   },
 });
 
+/** Photographs only: no SVG, PDF or other formats whose loaders do more than decode pixels. */
+const PORTRAIT_FORMATS = new Set(['jpeg', 'png', 'webp', 'gif', 'heif', 'tiff']);
 const toPortrait = async (file: Buffer) => {
   try {
+    const { format } = await sharp(file).metadata();
+    if (!format || !PORTRAIT_FORMATS.has(format)) {
+      throw new Error('Unsupported format');
+    }
     return await sharp(file, { failOn: 'error' })
       .rotate()
       .resize(PORTRAIT_SIZE, PORTRAIT_SIZE, { fit: 'cover', position: 'attention', withoutEnlargement: true })
