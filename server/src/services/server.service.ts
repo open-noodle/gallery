@@ -126,8 +126,18 @@ export class ServerService extends BaseService {
     // Cached read — see search.service.ts for rationale. This endpoint is hit on
     // every web-app page load; the uncached buildConfig dominates latency on
     // slower CPUs. Cache invalidates on ConfigUpdate.
-    const { reverseGeocoding, metadata, map, machineLearning, trash, oauth, passwordLogin, notifications, ffmpeg } =
-      await this.getConfig({ withCache: true });
+    const {
+      reverseGeocoding,
+      metadata,
+      map,
+      machineLearning,
+      trash,
+      oauth,
+      passwordLogin,
+      notifications,
+      ffmpeg,
+      server,
+    } = await this.getConfig({ withCache: true });
     const { configFile, peopleStatistics, storage } = this.configRepository.getEnv();
 
     return {
@@ -164,6 +174,7 @@ export class ServerService extends BaseService {
       ...spatialSceneServerFeatures(machineLearning),
       dataSaverVideo: ffmpeg.dataSaver.enabled,
       rawUpload: true,
+      familyTrees: server.familyTrees,
     };
   }
 

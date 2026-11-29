@@ -261,6 +261,9 @@ type SpacePersonMetadataInheritanceResult = {
   suggestionScanCandidate?: SpacePersonSuggestionScanCandidate;
 };
 
+const isFamilyTreeActivity = (type: string) =>
+  type === SharedSpaceActivityType.FamilyTreeLink || type === SharedSpaceActivityType.FamilyTreeUnlink;
+
 @Injectable()
 export class SharedSpaceService extends BaseService {
   private sharedSpaceFaceMatchBatchSize = 1000;
@@ -1558,6 +1561,22 @@ export class SharedSpaceService extends BaseService {
     return safe;
   }
 
+  private async getFamilyTreeNames(
+    spaceId: string,
+    activities: { type: string; data: unknown }[],
+  ): Promise<Map<string, string>> {
+    const treeIds = activities
+      .filter((activity) => isFamilyTreeActivity(activity.type))
+      .map((activity) => (activity.data as { treeId?: string } | null)?.treeId)
+      .filter((id): id is string => typeof id === 'string');
+    const { server } = await this.getConfig({ withCache: true });
+    if (treeIds.length === 0 || !server.familyTrees) {
+      return new Map();
+    }
+    const rows = await this.familyTreeRepository.getNamesInSpace(spaceId, [...new Set(treeIds)]);
+    return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
   async getActivities(
     auth: AuthDto,
     spaceId: string,
@@ -1580,6 +1599,7 @@ export class SharedSpaceService extends BaseService {
     ];
     const albumNameRows = albumIds.length > 0 ? await this.sharedSpaceRepository.getAlbumNamesByIds(albumIds) : [];
     const albumNames = new Map(albumNameRows.map((a) => [a.id, a.albumName]));
+    const familyTreeNames = await this.getFamilyTreeNames(spaceId, activities);
 
     return activities
       .filter((a) => {
@@ -1600,6 +1620,12 @@ export class SharedSpaceService extends BaseService {
           albumNames.has(data.albumId)
         ) {
           data.albumName = albumNames.get(data.albumId);
+        }
+        if (isFamilyTreeActivity(a.type)) {
+          const treeId = (a.data as { treeId?: string })?.treeId;
+          const treeName = treeId && familyTreeNames.get(treeId);
+          // A tree that has left the space is not named, nor identified, to its members.
+          Object.assign(data, { treeId: treeName ? treeId : undefined, treeName: treeName || undefined });
         }
         if (a.type === SharedSpaceActivityType.MemberJoin && a.invitedByName) {
           data.invitedByName = a.invitedByName;
@@ -3132,6 +3158,10 @@ export class SharedSpaceService extends BaseService {
   private async removeMemberAndOwnedAlbumsAtomically(spaceId: string, userId: string): Promise<string[]> {
     return this.databaseRepository.runInTransaction(async (trx) => {
       await this.sharedSpaceRepository.removeMember(spaceId, userId, trx);
+      for (const treeId of (await this.familyTreeRepository.unlinkOwnedFromSpace(spaceId, userId, trx)) ?? []) {
+        const type = SharedSpaceActivityType.FamilyTreeUnlink;
+        await this.sharedSpaceRepository.logActivity({ spaceId, userId, type, data: { treeId } }, trx);
+      }
       return (await this.sharedSpaceRepository.removeOwnedAlbumLinksAddedBy(spaceId, userId, trx)) ?? [];
     });
   }

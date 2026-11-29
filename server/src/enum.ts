@@ -1604,6 +1604,7 @@ export enum ApiTag {
   // Gallery fork tags
   Classification = 'Classification',
   Cleanup = 'Cleanup',
+  FamilyTrees = 'Family Trees',
   SharedSpaces = 'Shared Spaces',
   StorageMigration = 'Storage Migration (admin)',
   UserGroups = 'User Groups',
