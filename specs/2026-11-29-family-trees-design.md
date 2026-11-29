@@ -305,7 +305,7 @@ A deleted user's own spaces are deleted with them. Before `userRepository.delete
 2. Editors of those spaces, in the same order;
 3. direct editors, by share date.
 
-Soft-deleted users and the deleted user are skipped; the tree limit does not apply; only people who could already edit the tree qualify. At handover the new owner's own share row is removed, and the tree is unlinked, with an activity entry, from spaces the new owner is not a member of, so inheriting a tree never names a space to them that they could not know. Direct shares stay and become visible to them, as to any owner; their access is unchanged. A tree nobody else could edit is deleted. Soft-deleted owners keep their trees until the purge. `ownerId` is `SET NULL` as a backstop: an ownerless tree keeps working for its editors, and the nightly job assigns an owner by the same order but never deletes a tree.
+Soft-deleted users and the deleted user are skipped; the tree limit does not apply; only people who could already edit the tree qualify. At handover the new owner's own share row is removed, and the tree is unlinked, without an activity entry (it would name the new owner to people who do not know them), from spaces the new owner is not a member of, so inheriting a tree never names a space to them that they could not know. Direct shares stay and become visible to them, as to any owner; their access is unchanged. A tree nobody else could edit is deleted. Soft-deleted owners keep their trees until the purge. `ownerId` is `SET NULL` as a backstop: an ownerless tree keeps working for its editors, and the nightly job assigns an owner by the same order but never deletes a tree.
 
 The nightly job (owners, undo rows) hooks an existing fork nightly job rather than `QueueService`.
 

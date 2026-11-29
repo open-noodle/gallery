@@ -5,8 +5,8 @@ import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { PeopleResponseDto, PersonResponseDto, ScopedPersonProfileRefDto } from 'src/dtos/person.dto.js';
 import { AssetVisibility, SharedSpaceRole, SourceType } from 'src/enum.js';
 import type { PeopleFaceStatistics } from 'src/gallery/repositories/gallery-person.repository.js';
-import { identityFavorite, moveIdentityFavorites } from 'src/gallery/utils/identity-favorite.js';
 import { moveDetachedFamilyProfile, moveFamilyIdentities } from 'src/gallery/utils/family-identity.js';
+import { identityFavorite, moveIdentityFavorites } from 'src/gallery/utils/identity-favorite.js';
 import {
   clearOrphanPersonIdentities,
   personIdentityId,

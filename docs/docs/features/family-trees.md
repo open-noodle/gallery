@@ -70,4 +70,4 @@ When an account is deleted, its trees pass to someone who could already edit the
 
 Administrators can turn family trees off under **Administration → Settings → Server → Family trees**. The pages and tabs are hidden and the data is kept.
 
-Going back to a release before family trees removes all trees, and so does [switching back to Immich](/guides/switch-back-to-immich).
+Going back to a release before family trees removes all trees, and so does [switching back](/guides/switch-back-to-immich).
