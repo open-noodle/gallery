@@ -644,7 +644,11 @@
           leadingIcon={mdiArrowUp}
           class="whitespace-nowrap"
           onclick={() => {
-            manager.followLine(id);
+            if (manager.hidden.includes(id)) {
+              manager.showFamily(id);
+            } else {
+              manager.followLine(id);
+            }
             void tick().then(() => center(id));
           }}
         >

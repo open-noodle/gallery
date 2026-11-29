@@ -17,6 +17,16 @@ import { get } from 'svelte/store';
 import { componentsOf, mainParentsOf, toFamilyGraph, topOf } from './graph.ts';
 import { layoutFamily } from './layout.ts';
 
+const hiddenKey = (treeId: string) => `family-tree-hidden:${treeId}`;
+const readHidden = (treeId: string): string[] => {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(hiddenKey(treeId)) ?? '[]');
+    return Array.isArray(value) ? value.filter((id) => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+};
+
 /** One open family tree: its data, what is drawn, and this session's undo. */
 export class FamilyTreeManager {
   tree = $state.raw<FamilyTreeResponseDto>() as FamilyTreeResponseDto;
@@ -31,7 +41,9 @@ export class FamilyTreeManager {
   #sideCount = 0;
 
   graph = $derived(toFamilyGraph(this.tree));
-  layout = $derived(layoutFamily(this.graph, { follow: this.follow, sides: this.#sides }));
+  /** People whose own family this viewer hid. Kept in their browser, per tree. */
+  hidden = $state.raw<string[]>([]);
+  layout = $derived(layoutFamily(this.graph, { follow: this.follow, sides: this.#sides, hidden: this.hidden }));
   canEdit = $derived(this.tree.role !== FamilyTreeRole.Viewer);
   isOwner = $derived(this.tree.role === FamilyTreeRole.Owner);
   canUndo = $derived(this.#changes.length > 0);
@@ -41,6 +53,24 @@ export class FamilyTreeManager {
 
   constructor(tree: FamilyTreeResponseDto) {
     this.tree = tree;
+    this.hidden = readHidden(tree.id);
+  }
+
+  hideFamily(id: string) {
+    this.#setHidden([...this.hidden.filter((other) => other !== id), id]);
+  }
+
+  showFamily(id: string) {
+    this.#setHidden(this.hidden.filter((other) => other !== id));
+  }
+
+  #setHidden(ids: string[]) {
+    this.hidden = ids;
+    try {
+      localStorage.setItem(hiddenKey(this.tree.id), JSON.stringify(ids));
+    } catch {
+      // Not remembered, as in a private window.
+    }
   }
 
   /** Redraws a group from the line that contains this person. */
@@ -51,7 +81,14 @@ export class FamilyTreeManager {
 
   select(id: string | undefined) {
     this.selectedId = id;
-    if (id !== undefined && !this.layout.positions.has(id)) {
+    if (id === undefined || this.layout.positions.has(id)) {
+      return;
+    }
+    // Someone in a hidden family was asked for, so it is shown again.
+    if (this.hidden.length > 0) {
+      this.#setHidden([]);
+    }
+    if (!this.layout.positions.has(id)) {
       this.followLine(id);
     }
   }

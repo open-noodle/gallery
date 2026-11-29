@@ -25,6 +25,7 @@ A sentence at the pointer says what will happen before you let go, and says why 
 
 - **More than two parents.** Two parents are drawn with a full line. Any further parent is drawn dashed, and can be marked as birth, adoptive, foster, step-parent or guardian. Choose **Draw under** in the details to change which two are drawn.
 - **Separation and remarriage.** A person can have several partners. Select the line between two people to set from when until when, and whether they married, separated or divorced.
+- **Both sides of a family.** The families of both partners are drawn. To hide one, select the person who married in and choose **Hide … family** in the details. Only your own view changes.
 - **Unknown.** A dashed circle keeps the place of someone you have not named. Type a name, or drag a person onto it.
 
 ## Repair and undo

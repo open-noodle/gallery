@@ -4,6 +4,7 @@ import { componentsOf, openingRoot } from './graph.ts';
 import { COLUMN, ROW, layoutFamily } from './layout.ts';
 
 const rowOf = (layout: ReturnType<typeof layoutFamily>, id: string) => (layout.positions.get(id)!.y - 100) / ROW;
+const yOf = (layout: ReturnType<typeof layoutFamily>, id: string) => layout.positions.get(id)!.y;
 const xOf = (layout: ReturnType<typeof layoutFamily>, id: string) => layout.positions.get(id)!.x;
 
 const expectNoOverlap = (layout: ReturnType<typeof layoutFamily>) => {
@@ -27,17 +28,96 @@ describe('layoutFamily', () => {
     expectNoOverlap(layout);
   });
 
-  it('opens on the line that draws the most people, and offers the other line as a side', () => {
+  it('opens on the line that draws the most people, and draws the line that married in beside it', () => {
     const graph = familyGraph(marais());
     // Johan's line draws Johan, Ruth, Theo, Vera, Lena and three children; Abe's draws two more and everyone.
     expect(openingRoot(graph, componentsOf(graph)[0])).toBe('abe');
     const layout = layoutFamily(graph, { follow: ['johan'] });
     expect(layout.roots[0]).toBe('johan');
-    expect(layout.positions.has('abe')).toBe(false);
-    expect(layout.sides).toEqual(['ruth']);
-    const other = layoutFamily(graph, { follow: ['ruth'] });
-    expect(other.roots[0]).toBe('abe');
-    expect(other.sides).toEqual([]);
+    expect(layout.positions.size).toBe(graph.members.size);
+    expect(layout.sides).toEqual([]);
+    expect(yOf(layout, 'abe')).toBe(yOf(layout, 'johan') - ROW);
+    expect(yOf(layout, 'ruth')).toBe(yOf(layout, 'johan'));
+    expectNoOverlap(layout);
+  });
+
+  it('draws the families of both partners', () => {
+    const graph = familyGraph({
+      people: [
+        'granpa',
+        'granma',
+        'uncle',
+        'ivan',
+        'hanlie',
+        'mother',
+        'aunt',
+        'pierre',
+        'gudrin',
+        'stanley',
+        'claire',
+      ],
+      couples: [
+        ['ivan', 'hanlie'],
+        ['gudrin', 'stanley'],
+      ],
+      parents: {
+        ivan: ['granpa', 'granma'],
+        uncle: ['granpa', 'granma'],
+        hanlie: ['mother'],
+        aunt: ['mother'],
+        pierre: ['hanlie', 'ivan'],
+        gudrin: ['hanlie', 'ivan'],
+        claire: ['gudrin', 'stanley'],
+      },
+    });
+    for (const follow of [[], ['ivan'], ['hanlie']]) {
+      const layout = layoutFamily(graph, { follow });
+      expect(layout.positions.size).toBe(graph.members.size);
+      expect(layout.sides).toEqual([]);
+      expect(yOf(layout, 'mother')).toBe(yOf(layout, 'granpa'));
+      // Nobody stands between the partners.
+      const [left, right] = [xOf(layout, 'ivan'), xOf(layout, 'hanlie')].toSorted((a, b) => a - b);
+      const between = [...layout.positions].filter(
+        ([, point]) => point.y === yOf(layout, 'ivan') && point.x > left && point.x < right,
+      );
+      expect(between).toEqual([]);
+      expectNoOverlap(layout);
+    }
+  });
+
+  it('hides nobody, even the family of the partner of a middle sibling', () => {
+    const layout = layoutFamily(
+      familyGraph({
+        people: ['top', 'a', 'b', 'c', 'pa', 'pb', 'pc', 'ga', 'gb', 'gc'],
+        couples: [
+          ['a', 'pa'],
+          ['b', 'pb'],
+          ['c', 'pc'],
+        ],
+        parents: { a: ['top'], b: ['top'], c: ['top'], pa: ['ga'], pb: ['gb'], pc: ['gc'] },
+      }),
+      { follow: ['top'] },
+    );
+    expect(layout.sides).toEqual([]);
+    expect(layout.positions.size).toBe(10);
+    expect(layout.lines.some((line) => line.childId === 'pb')).toBe(true);
+    expectNoOverlap(layout);
+  });
+
+  it('hides a family only when the viewer asks, and says whose can be hidden', () => {
+    const graph = familyGraph({
+      people: ['gran', 'ivan', 'hanlie', 'mother', 'aunt', 'kid'],
+      couples: [['ivan', 'hanlie']],
+      parents: { ivan: ['gran'], hanlie: ['mother'], aunt: ['mother'], kid: ['ivan', 'hanlie'] },
+    });
+    const shown = layoutFamily(graph, { follow: ['ivan'] });
+    expect(shown.joined).toEqual(['hanlie']);
+    expect(shown.sides).toEqual([]);
+
+    const hidden = layoutFamily(graph, { follow: ['ivan'], hidden: ['hanlie'] });
+    expect(hidden.sides).toEqual(['hanlie']);
+    expect(hidden.joined).toEqual([]);
+    expect([...hidden.positions.keys()].toSorted()).toEqual(['gran', 'hanlie', 'ivan', 'kid']);
   });
 
   it('opens where an editor chose, for everyone', () => {

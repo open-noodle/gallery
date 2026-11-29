@@ -43,9 +43,14 @@ export type FamilyLayout = {
   extras: { childId: string; parentId: string; d: string; x: number; y: number }[];
   /** Children with extra parents too far away to draw. */
   badges: { childId: string; parentIds: string[] }[];
-  /** People who married in, whose own line is not drawn. */
+  /** People whose own line is not drawn: the viewer hid it, or it loops back into the tree. */
   sides: string[];
+  /** People who married in, whose own line is drawn beside the main one and can be hidden. */
+  joined: string[];
 };
+
+/** Somebody already drawn beside their partner, at whom their own line is joined on. */
+type Joint = { id: string; isFirst: boolean };
 
 type Block = {
   /** Whose block it is: the child its parents' line comes down to. */
@@ -103,19 +108,39 @@ export const couplesOf = (graph: FamilyGraph, id: string): (Couple & { childIds:
   return paired.length > 1 ? [paired[0], ...alone, ...paired.slice(1)] : [...alone, ...paired];
 };
 
-/** `follow` is whose line to draw in their group; the opening line otherwise. `sides` orders groups: negative is left. */
+/**
+`follow` is whose line to draw in their group; the opening line otherwise. `sides` orders groups: negative is left.
+`hidden` are people whose own line the viewer does not want drawn.
+*/
 export const layoutFamily = (
   graph: FamilyGraph,
-  options: { follow?: string[]; sides?: Map<string, number> } = {},
+  options: { follow?: string[]; sides?: Map<string, number>; hidden?: string[] } = {},
 ): FamilyLayout => {
   const positions = new Map<string, Point>();
   const roots: string[] = [];
   const drawnCouples = new Map<string, Couple & { childIds: string[] }>();
   const seen = new Set<string>();
 
+  const leaf = (id: string): Block => ({ id, row: [{ id, x: 0 }], children: [], left: [0], right: [0] });
   const anchorOf = (block: Block) => block.row.find((item) => item.id === block.id)!.x;
 
-  const build = (id: string): Block => {
+  /** Whether a partner of this person has a line of their own still to draw. */
+  const marriesIntoLine = (id: string) =>
+    couplesOf(graph, id).some(({ b }) => b !== undefined && !seen.has(b) && mainParentsOf(graph, b).length > 0);
+  /** Siblings who bring another line in stand at the ends, where there is room for it. */
+  const inOrder = (childIds: string[], joint?: Joint) => {
+    if (joint && childIds.includes(joint.id)) {
+      const rest = childIds.filter((id) => id !== joint.id);
+      return joint.isFirst ? [joint.id, ...rest] : [...rest, joint.id];
+    }
+    const bringing = childIds.filter((id) => !seen.has(id) && marriesIntoLine(id));
+    const last = bringing.at(-1);
+    const first = bringing.length > 1 ? bringing[0] : undefined;
+    const rest = childIds.filter((id) => id !== first && id !== last);
+    return [...(first === undefined ? [] : [first]), ...rest, ...(last === undefined ? [] : [last])];
+  };
+
+  const build = (id: string, joint?: Joint): Block => {
     seen.add(id);
     const couples = couplesOf(graph, id).filter((couple) => !drawnCouples.has(couple.key));
     for (const couple of couples) {
@@ -131,11 +156,14 @@ export const layoutFamily = (
 
     const right: number[] = [];
     const left: number[] = [];
-    for (const childId of couples.flatMap((couple) => couple.childIds)) {
-      if (seen.has(childId)) {
+    const childIds =
+      couples.length === 1 ? inOrder(couples[0].childIds, joint) : couples.flatMap((couple) => couple.childIds);
+    for (const childId of childIds) {
+      const isJoint = childId === joint?.id;
+      if (seen.has(childId) && !isJoint) {
         continue;
       }
-      const child = build(childId);
+      const child = isJoint ? leaf(childId) : build(childId, joint);
       let offset = 0;
       if (block.children.length > 0) {
         offset = -Infinity;
@@ -163,12 +191,86 @@ export const layoutFamily = (
     block.right = [row.at(-1)!.x, ...right];
     return block;
   };
-  const place = (block: Block, x: number, y: number) => {
+  const collect = (block: Block, x: number, y: number, into: Map<string, Point>) => {
     for (const item of block.row) {
-      positions.set(item.id, { x: x + item.x, y });
+      into.set(item.id, { x: x + item.x, y });
     }
     for (const { block: child, offset } of block.children) {
-      place(child, x + offset, y + ROW);
+      collect(child, x + offset, y + ROW, into);
+    }
+  };
+
+  /** People whose parents stand far off at the edge, in the order their lines were drawn. */
+  const distant: string[] = [];
+  const joined: string[] = [];
+  /** Draws the line of somebody who married in, outside everyone else on each row. */
+  const joinLine = (id: string, group: Set<string>) => {
+    const at = positions.get(id)!;
+    const top = topOf(graph, id);
+    if (seen.has(top)) {
+      return;
+    }
+    const partners = couplesOf(graph, id)
+      .map(({ b }) => b)
+      .filter((b): b is string => b !== undefined && positions.get(b)?.y === at.y);
+    const partner = partners.length === 1 ? positions.get(partners[0])! : undefined;
+    const others = [...group].filter((other) => other !== id && positions.has(other));
+    const row = others.filter((other) => other !== partners[0] && positions.get(other)!.y === at.y);
+    const isOutermost = (side: 1 | -1) =>
+      !!partner && row.every((other) => side * positions.get(other)!.x < side * partner.x);
+
+    // Beside their partner when nobody stands further out, so that nobody comes between the two. Otherwise they stay
+    // where they are and their family stands at the edge.
+    const side = isOutermost(1) || !isOutermost(-1) ? 1 : -1;
+    const isBeside = isOutermost(side);
+    const own = new Map<string, Point>();
+    collect(build(top, { id, isFirst: side === 1 }), 0, 0, own);
+    const joint = own.get(id);
+    if (!joint) {
+      return;
+    }
+    joined.push(id);
+    const rise = at.y - joint.y;
+    if (!isBeside) {
+      own.delete(id);
+      distant.push(id);
+    }
+    const edge = new Map<number, number>();
+    for (const other of isBeside ? others : [...others, id]) {
+      const { x, y } = positions.get(other)!;
+      edge.set(y, Math.max(edge.get(y) ?? -Infinity, side * x));
+    }
+    let shift = (isBeside ? partner!.x + side * COLUMN : at.x) - joint.x;
+    for (const { x, y } of own.values()) {
+      const taken = edge.get(y + rise);
+      if (taken !== undefined) {
+        shift = side * Math.max(side * shift, taken + COLUMN - side * x);
+      }
+    }
+    for (const [ownId, { x, y }] of own) {
+      positions.set(ownId, { x: x + shift, y: y + rise });
+    }
+  };
+  /** Joins on every line, the highest first: drawing one can bring in another. */
+  const joinLines = (group: Set<string>, root: string) => {
+    const tried = new Set<string>([root, ...(options.hidden ?? [])]);
+    for (;;) {
+      const [next] = [...group]
+        .filter((id) => {
+          const parents = mainParentsOf(graph, id);
+          return (
+            !tried.has(id) &&
+            positions.has(id) &&
+            parents.length > 0 &&
+            parents.every((parent) => !positions.has(parent))
+          );
+        })
+        .sort((m, n) => positions.get(m)!.y - positions.get(n)!.y || (m < n ? -1 : 1));
+      if (next === undefined) {
+        return;
+      }
+      tried.add(next);
+      joinLine(next, group);
     }
   };
 
@@ -188,15 +290,28 @@ export const layoutFamily = (
     const root = followed ? topOf(graph, followed) : openingRoot(graph, group);
     rootByGroup.set(group, root);
     const block = build(root);
-    const start = cursor - Math.min(...block.left);
-    place(block, start, 100);
-    cursor = start + Math.max(...block.right) + COLUMN + GROUP_GAP;
+    collect(block, 0, 0, positions);
+    joinLines(group, root);
+    const drawn = [...group].filter((id) => positions.has(id));
+    const xs = drawn.map((id) => positions.get(id)!.x);
+    const top = Math.min(...drawn.map((id) => positions.get(id)!.y));
+    const start = cursor - Math.min(...xs);
+    for (const id of drawn) {
+      const { x, y } = positions.get(id)!;
+      positions.set(id, { x: x + start, y: y - top + 100 });
+    }
+    cursor = start + Math.max(...xs) + COLUMN + GROUP_GAP;
   }
   for (const group of groups) {
     roots.push(rootByGroup.get(group)!);
   }
 
-  return { positions, roots, ...drawLines(graph, positions, [...drawnCouples.values()], new Set(roots)) };
+  return {
+    positions,
+    roots,
+    joined,
+    ...drawLines(graph, positions, [...drawnCouples.values()], new Set(roots), distant),
+  };
 };
 
 const drawLines = (
@@ -204,6 +319,7 @@ const drawLines = (
   positions: Map<string, Point>,
   couples: (Couple & { childIds: string[] })[],
   roots: Set<string>,
+  distant: string[],
 ) => {
   const lines: FamilyLine[] = [];
   const hits: FamilyLayout['hits'] = [];
@@ -243,7 +359,10 @@ const drawLines = (
     // Two couples of one person side by side: their lines turn at different heights.
     const lane = laneOf.get(couple.a) ?? 0;
     laneOf.set(couple.a, lane + 1);
-    const bus = Math.min(...children.map((id) => positions.get(id)!.y)) - RADIUS - 28 - Math.min(lane, 2) * 11;
+    const far = distant.findIndex((id) => children.includes(id));
+    // A line that comes from far off turns above the others on its row.
+    const level = far === -1 ? Math.min(lane, 2) : 2 + (far % 3);
+    const bus = Math.min(...children.map((id) => positions.get(id)!.y)) - RADIUS - 28 - level * 11;
     for (const childId of children) {
       const point = positions.get(childId)!;
       const dx = point.x - middle;
