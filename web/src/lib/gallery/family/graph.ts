@@ -32,7 +32,13 @@ const push = <T>(map: Map<string, T[]>, key: string, value: T) => {
 
 export const toFamilyGraph = (tree: GraphSource): FamilyGraph => {
   const graph: FamilyGraph = {
-    members: new Map(tree.members.map((member) => [member.id, member])),
+    // A linked person the tree has no name for goes by their name in the photos, for those who can see them there.
+    members: new Map(
+      tree.members.map((member) => [
+        member.id,
+        member.name === '' && member.profileName ? { ...member, name: member.profileName } : member,
+      ]),
+    ),
     partnerships: tree.partnerships,
     parents: tree.parents,
     openingMemberId: tree.openingMemberId ?? null,
