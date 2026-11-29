@@ -21,10 +21,12 @@ const expectNoOverlap = (layout: ReturnType<typeof layoutFamily>) => {
 describe('layoutFamily', () => {
   it('puts generations in rows, oldest at the top', () => {
     const layout = layoutFamily(familyGraph(marais()), { follow: ['johan'] });
-    expect(rowOf(layout, 'johan')).toBe(0);
-    expect(rowOf(layout, 'ruth')).toBe(0);
-    expect(rowOf(layout, 'theo')).toBe(1);
-    expect(rowOf(layout, 'alex')).toBe(2);
+    // Ruth's parents, drawn beside Johan's line, are the oldest.
+    expect(rowOf(layout, 'abe')).toBe(0);
+    expect(rowOf(layout, 'johan')).toBe(1);
+    expect(rowOf(layout, 'ruth')).toBe(1);
+    expect(rowOf(layout, 'theo')).toBe(2);
+    expect(rowOf(layout, 'alex')).toBe(3);
     expectNoOverlap(layout);
   });
 
