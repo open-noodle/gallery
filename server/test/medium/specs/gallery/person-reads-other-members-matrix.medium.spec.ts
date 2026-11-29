@@ -14,6 +14,7 @@ production helper. Mutation-checked once by removing the viewer checks.
 import { Kysely } from 'kysely';
 import { AssetVisibility, SharedSpaceRole, SourceType } from 'src/enum.js';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
+import { PersonCoverRepository } from 'src/gallery/repositories/person-cover.repository.js';
 import { GalleryPeopleService } from 'src/gallery/services/gallery-people.service.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetEditRepository } from 'src/repositories/asset-edit.repository.js';
@@ -174,6 +175,7 @@ const setup = () => {
     FaceIdentityRepository,
     GalleryPersonRepository,
     PartnerRepository,
+    PersonCoverRepository,
     PersonRepository,
     SharedSpaceRepository,
   ];
