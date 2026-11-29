@@ -24,3 +24,10 @@
   {disabled}
   bind:checked={server.spaceEditorsCanChangeRoles}
 />
+
+<SettingSwitch
+  title={$t('admin.server_family_trees')}
+  subtitle={$t('admin.server_family_trees_description')}
+  {disabled}
+  bind:checked={server.familyTrees}
+/>

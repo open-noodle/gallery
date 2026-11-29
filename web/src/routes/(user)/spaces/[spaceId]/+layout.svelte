@@ -69,7 +69,7 @@
 
   // A detail route (person or album) suppresses the cover + tabs; it keeps its own back nav.
   const suffix = $derived(page.url.pathname.slice(base.length));
-  const isDetailRoute = $derived(/^\/(people|albums)\/[^/]+/.test(suffix));
+  const isDetailRoute = $derived(/^\/(people|albums|family)\/[^/]+/.test(suffix));
   const showChrome = $derived(!isDetailRoute && !spaceUiManager.chromeHidden);
 
   // The cover (SpaceHero) is tall + scroll-collapsible on the Photos route, compact on other tabs.
@@ -344,6 +344,8 @@
           memberCount={members.length}
           isAdmin={authManager.user?.isAdmin ?? false}
           libraryCount={space.linkedLibraries?.length ?? 0}
+          familyCount={data.familyTreeCount}
+          canAddFamilyTree={isEditor}
         />
       {/if}
       <div class="min-h-0 flex-1">

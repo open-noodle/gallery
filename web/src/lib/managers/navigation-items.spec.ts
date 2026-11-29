@@ -94,8 +94,8 @@ function isOptionalParam(name: string): boolean {
 }
 
 describe('NAVIGATION_ITEMS schema', () => {
-  it('has exactly 38 items', () => {
-    expect(NAVIGATION_ITEMS).toHaveLength(38);
+  it('has exactly 39 items', () => {
+    expect(NAVIGATION_ITEMS).toHaveLength(39);
   });
 
   it('every item has non-empty required fields', () => {
@@ -164,7 +164,7 @@ describe('NAVIGATION_ITEMS schema', () => {
 
   it('user-pages items are not admin-only', () => {
     const items = NAVIGATION_ITEMS.filter((i) => i.category === 'userPages');
-    expect(items).toHaveLength(11);
+    expect(items).toHaveLength(12);
     for (const item of items) {
       expect(item.adminOnly).toBe(false);
     }
