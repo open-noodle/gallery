@@ -39,6 +39,7 @@ export const GalleryServerFeaturesExtension = {
     .describe(
       'Whether a favourites browse (isFavorite=true) may combine withSharedSpaces/withPartners with an unset visibility: own favourites incl. archived, plus partners and member spaces in timeline visibility. Absent on older servers.',
     ),
+  familyTrees: z.boolean().optional().describe('Whether family trees are available. Absent on older servers.'),
   ...SpatialSceneServerFeatures,
   ...DataSaverVideoServerFeatures,
 };

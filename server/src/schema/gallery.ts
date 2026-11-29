@@ -21,6 +21,20 @@ import { FacePersonVerdictTable } from 'src/schema/tables/face-person-verdict.ta
 import { FaceRepairDeclineTable } from 'src/schema/tables/face-repair-decline.table.js';
 import { FaceRepairScanFlaggedFaceTable } from 'src/schema/tables/face-repair-scan-flagged-face.table.js';
 import { FaceRepairScanTable } from 'src/schema/tables/face-repair-scan.table.js';
+import { FamilyMemberTable } from 'src/schema/tables/family-member.table.js';
+import { FamilyMemberPhotoTable } from 'src/schema/tables/family-member-photo.table.js';
+import { FamilyMemberPortraitTable } from 'src/schema/tables/family-member-portrait.table.js';
+import { FamilyMemberSyncTable } from 'src/schema/tables/family-member-sync.table.js';
+import { FamilyParentTable } from 'src/schema/tables/family-parent.table.js';
+import { FamilyPartnershipTable } from 'src/schema/tables/family-partnership.table.js';
+import { FamilySelfTable } from 'src/schema/tables/family-self.table.js';
+import { FamilyTreeTable } from 'src/schema/tables/family-tree.table.js';
+import { FamilyTreeChangeTable } from 'src/schema/tables/family-tree-change.table.js';
+import { FamilyTreeChangePhotoTable } from 'src/schema/tables/family-tree-change-photo.table.js';
+import { FamilyTreeChangePortraitTable } from 'src/schema/tables/family-tree-change-portrait.table.js';
+import { FamilyTreeOpeningTable } from 'src/schema/tables/family-tree-opening.table.js';
+import { FamilyTreeSpaceTable } from 'src/schema/tables/family-tree-space.table.js';
+import { FamilyTreeUserTable } from 'src/schema/tables/family-tree-user.table.js';
 import { LibraryAssetAuditTable } from 'src/schema/tables/library-asset-audit.table.js';
 import { LibraryAuditTable } from 'src/schema/tables/library-audit.table.js';
 import { LibraryUserTable } from 'src/schema/tables/library-user.table.js';
@@ -87,6 +101,20 @@ export const galleryTables = [
   LibraryAuditTable,
   LibraryUserTable,
   LibraryAssetAuditTable,
+  FamilyMemberTable,
+  FamilyMemberPhotoTable,
+  FamilyMemberPortraitTable,
+  FamilyMemberSyncTable,
+  FamilyParentTable,
+  FamilyPartnershipTable,
+  FamilySelfTable,
+  FamilyTreeTable,
+  FamilyTreeChangeTable,
+  FamilyTreeChangePhotoTable,
+  FamilyTreeChangePortraitTable,
+  FamilyTreeOpeningTable,
+  FamilyTreeSpaceTable,
+  FamilyTreeUserTable,
   FacePersonVerdictTable,
   PersonGroupSplitTable,
   PersonGroupSplitShareTable,
@@ -148,6 +176,20 @@ export interface GalleryDB {
   face_repair_decline: FaceRepairDeclineTable;
   face_repair_scan_flagged_face: FaceRepairScanFlaggedFaceTable;
   face_repair_scan: FaceRepairScanTable;
+  family_member: FamilyMemberTable;
+  family_member_photo: FamilyMemberPhotoTable;
+  family_member_portrait: FamilyMemberPortraitTable;
+  family_member_sync: FamilyMemberSyncTable;
+  family_parent: FamilyParentTable;
+  family_partnership: FamilyPartnershipTable;
+  family_self: FamilySelfTable;
+  family_tree: FamilyTreeTable;
+  family_tree_change: FamilyTreeChangeTable;
+  family_tree_change_photo: FamilyTreeChangePhotoTable;
+  family_tree_change_portrait: FamilyTreeChangePortraitTable;
+  family_tree_opening: FamilyTreeOpeningTable;
+  family_tree_space: FamilyTreeSpaceTable;
+  family_tree_user: FamilyTreeUserTable;
   library_audit: LibraryAuditTable;
   library_user: LibraryUserTable;
   library_asset_audit: LibraryAssetAuditTable;

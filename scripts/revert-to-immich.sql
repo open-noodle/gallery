@@ -762,6 +762,21 @@ DROP TABLE IF EXISTS "asset_data_saver_video" CASCADE;
 -- Best frames of video faces. The faces stay in asset_face; the <assetId>_faces/
 -- folders stay in the thumbnails folder, where Immich never reads them.
 DROP TABLE IF EXISTS "asset_face_video_frame" CASCADE;
+-- Family trees. Immich has no equivalent, so they are lost.
+DROP TABLE IF EXISTS "family_tree_change_portrait" CASCADE;
+DROP TABLE IF EXISTS "family_tree_change_photo" CASCADE;
+DROP TABLE IF EXISTS "family_tree_change" CASCADE;
+DROP TABLE IF EXISTS "family_self" CASCADE;
+DROP TABLE IF EXISTS "family_parent" CASCADE;
+DROP TABLE IF EXISTS "family_partnership" CASCADE;
+DROP TABLE IF EXISTS "family_member_sync" CASCADE;
+DROP TABLE IF EXISTS "family_member_portrait" CASCADE;
+DROP TABLE IF EXISTS "family_member_photo" CASCADE;
+DROP TABLE IF EXISTS "family_tree_opening" CASCADE;
+DROP TABLE IF EXISTS "family_member" CASCADE;
+DROP TABLE IF EXISTS "family_tree_user" CASCADE;
+DROP TABLE IF EXISTS "family_tree_space" CASCADE;
+DROP TABLE IF EXISTS "family_tree" CASCADE;
 
 -- -----------------------------------------------------------------------------
 -- 3. Drop Gallery-only functions.
@@ -982,6 +997,7 @@ DELETE FROM "migration_overrides"
    'trigger_shared_space_person_updatedAt',
    'trigger_shared_space_updatedAt',
    'trigger_user_group_updatedAt',
+   'trigger_family_tree_updatedAt',
    'trigger_shared_space_album_folder_updatedAt',
    'trigger_asset_favorite_delete_audit',
    'trigger_asset_favorite_after_insert',
@@ -1257,6 +1273,7 @@ DELETE FROM "kysely_migrations"
   '1801200000000-AddPersonCoverTables',
   '1801300000000-AddPersonIdentityManualLink',
   '1801400000000-AddSpacePersonMetadataAuthor',
+  '1801900000000-AddFamilyTrees',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1371,6 +1388,11 @@ BEGIN
        'asset_data_saver_video',
        'asset_face_video_frame',
        'person_cover', 'shared_space_person_cover',
+       'family_member', 'family_member_photo', 'family_member_portrait',
+       'family_member_sync', 'family_parent', 'family_partnership',
+       'family_self', 'family_tree', 'family_tree_change',
+       'family_tree_change_photo', 'family_tree_change_portrait', 'family_tree_opening',
+       'family_tree_space', 'family_tree_user',
        'person_identity',
        'person_pet',
        'person_group_split', 'person_group_split_share', 'person_group_split_person',
