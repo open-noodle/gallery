@@ -9,7 +9,6 @@
   import { t } from 'svelte-i18n';
   import type { FamilyDrag } from './FamilyBoard.svelte';
   import FamilyPortrait from './FamilyPortrait.svelte';
-  import { newPersonOf } from './people.ts';
   import { newId } from './plan.ts';
   import { getProfileThumbnailUrl } from './urls.ts';
 
@@ -78,7 +77,7 @@
   const dragPerson = (person: FamilyTreePersonResponseDto): FamilyDrag => ({
     placing: { memberId: newId(), name: person.name || $t('family_unnamed'), isNew: true },
     pictureUrl: getProfileThumbnailUrl(person.profile),
-    person: newPersonOf(person),
+    listed: person,
   });
   const dragUnnamed = (): FamilyDrag => ({
     placing: { memberId: newId(), name: $t('family_someone_new'), isNew: true },

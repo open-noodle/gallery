@@ -1,8 +1,15 @@
 <script lang="ts" module>
-  import type { NewPerson, Placing } from './plan.ts';
+  import type { FamilyTreePersonResponseDto } from '@immich/sdk';
+  import type { Placing } from './plan.ts';
 
-  /** Somebody being dragged: from the board, or from the people list (`person`, or `isBlank` for one to name). */
-  export type FamilyDrag = { placing: Placing; pictureUrl?: string; person?: NewPerson; isBlank?: boolean };
+  /** Somebody being dragged: from the board, or from the people list (`listed`, or `isBlank` for one to name). */
+  export type FamilyDrag = {
+    placing: Placing;
+    pictureUrl?: string;
+    /** Somebody from the people list; without it, somebody already on the board. */
+    listed?: FamilyTreePersonResponseDto;
+    isBlank?: boolean;
+  };
 </script>
 
 <script lang="ts">
