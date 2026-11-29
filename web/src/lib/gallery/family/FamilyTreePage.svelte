@@ -643,7 +643,7 @@
 
         {#snippet overlay()}
           {#if manager.canEdit && (!isListOpen || manager.selectedId !== undefined)}
-            <div data-family-overlay class="absolute start-4 top-4 max-md:hidden {isListOpen ? 'xl:hidden' : ''}">
+            <div data-family-overlay class="absolute inset-s-4 top-4 max-md:hidden {isListOpen ? 'xl:hidden' : ''}">
               <Button
                 leadingIcon={mdiAccountMultiple}
                 size="small"
@@ -665,14 +665,14 @@
               <div
                 data-family-overlay
                 in:fade={{ duration: 120 }}
-                class="immich-scrollbar absolute z-30 max-h-[calc(100%-1.5rem)] w-80 max-w-[calc(100%-1.5rem)] cursor-default overflow-y-auto rounded-2xl border border-gray-200 bg-light p-4 text-dark shadow-lg dark:border-gray-700 dark:bg-gray-900"
+                class="absolute z-30 max-h-[calc(100%-1.5rem)] w-80 max-w-[calc(100%-1.5rem)] cursor-default immich-scrollbar overflow-y-auto rounded-2xl border border-gray-200 bg-light p-4 text-dark shadow-lg dark:border-gray-700 dark:bg-gray-900"
                 style="left:{popover.x}px;top:{popover.y}px"
                 role="dialog"
                 aria-label={$t('family_trees')}
                 data-testid="family-popover"
               >
                 {#if popover.type === 'add'}
-                  {@const { kind, targetId } = popover}
+                  {const { kind, targetId } = $derived(popover)}
                   <FamilyAddBox
                     treeId={manager.tree.id}
                     {spaceId}
@@ -680,7 +680,7 @@
                     onAdd={(person) => addRelative(person, targetId, kind)}
                   />
                 {:else if popover.type === 'add-loose'}
-                  {@const { isNameOnly, side } = popover}
+                  {const { isNameOnly, side } = $derived(popover)}
                   <FamilyAddBox
                     treeId={manager.tree.id}
                     {spaceId}
@@ -689,7 +689,7 @@
                     onAdd={(person) => void placeLoose(person, side)}
                   />
                 {:else if popover.type === 'name'}
-                  {@const { targetId, kind } = popover}
+                  {const { targetId, kind } = $derived(popover)}
                   <FamilyAddBox
                     treeId={manager.tree.id}
                     title={$t(`family_add_${kind}_for`, { values: { name: short(targetId) } })}
@@ -697,8 +697,8 @@
                     onAdd={(person) => addRelative(person, targetId, kind)}
                   />
                 {:else if popover.type === 'choose'}
-                  {@const { person, then } = popover}
-                  {@const [match] = person.matches}
+                  {const { person, then } = $derived(popover)}
+                  {const [match] = $derived(person.matches)}
                   <h3 class="mb-1 text-base font-medium">
                     {$t('family_copy_title', { values: { name: person.name || $t('family_unnamed') } })}
                   </h3>
@@ -736,12 +736,12 @@
                     >
                   </div>
                 {:else if popover.type === 'child'}
-                  {@const { childId } = popover}
+                  {const { childId } = $derived(popover)}
                   <h3 class="mb-2 text-base font-medium">
                     {$t('family_parents_of', { values: { name: short(childId) } })}
                   </h3>
                   {#each parentsOf(graph, childId) as edge (edge.parentId)}
-                    {@const parent = graph.members.get(edge.parentId)!}
+                    {const parent = $derived(graph.members.get(edge.parentId)!)}
                     <div class="flex items-center gap-3 py-1">
                       <FamilyPortrait
                         name={parent.name}
@@ -801,7 +801,7 @@
                     >
                   {/if}
                 {:else if popover.type === 'couple'}
-                  {@const edge = couplePartnership}
+                  {const edge = $derived(couplePartnership)}
                   {#if edge}
                     <h3 class="mb-3 text-base font-medium">
                       {$t('family_two_people', {
@@ -838,7 +838,7 @@
                         {/each}
                       </select>
                     </label>
-                    <div class="mt-3 -ms-2 flex flex-col items-start">
+                    <div class="-ms-2 mt-3 flex flex-col items-start">
                       {#if edge.endDate}
                         <Button
                           size="small"
@@ -873,7 +873,7 @@
                     </div>
                   {/if}
                 {:else if popover.type === 'remove'}
-                  {@const { id } = popover}
+                  {const { id } = $derived(popover)}
                   <h3 class="mb-1 text-base font-medium">
                     {$t('family_remove_title', { values: { name: nameOf(id) } })}
                   </h3>
@@ -902,7 +902,7 @@
                   />
                   <div class="mt-2">
                     {#each found as member (member.id)}
-                      {@const years = lifespan(member)}
+                      {const years = $derived(lifespan(member))}
                       <button
                         type="button"
                         class="flex w-full items-center gap-3 rounded-xl p-2 text-start hover:bg-subtle"
@@ -925,7 +925,7 @@
                     {/each}
                   </div>
                 {:else if popover.type === 'photo'}
-                  {@const { id } = popover}
+                  {const { id } = $derived(popover)}
                   <h3 class="mb-3 text-base font-medium">
                     {isPickingMe
                       ? $t('family_which_one_are_you')
@@ -957,7 +957,7 @@
                     {/each}
                   </div>
                 {:else if popover.step.type === 'second-parent'}
-                  {@const { memberId, childIds } = popover.step}
+                  {const { memberId, childIds } = $derived(popover.step)}
                   <h3 class="mb-3 text-base font-medium">
                     {$t('family_also_parent_of', {
                       values: { name: short(memberId), children: childIds.map((id) => short(id)).join(', ') },
@@ -982,13 +982,13 @@
                     >
                   </div>
                 {:else if popover.step.type === 'other-parent'}
-                  {@const { childId, memberId, options } = popover.step}
-                  {@const current = mainParentsOf(graph, childId)}
+                  {const { childId, memberId, options } = $derived(popover.step)}
+                  {const current = $derived(mainParentsOf(graph, childId))}
                   <h3 class="mb-2 text-base font-medium">
                     {$t('family_other_parent_of', { values: { name: short(childId) } })}
                   </h3>
                   {#each [...options, undefined] as option (option ?? 'unknown')}
-                    {@const isChosen = option === undefined ? current.length === 1 : current.includes(option)}
+                    {const isChosen = $derived(option === undefined ? current.length === 1 : current.includes(option))}
                     <button
                       type="button"
                       class="flex w-full items-center gap-3 rounded-xl p-2 text-start text-sm font-medium hover:bg-subtle"
@@ -1017,7 +1017,7 @@
                     </button>
                   {/each}
                 {:else}
-                  {@const { childId, parentId } = popover.step}
+                  {const { childId, parentId } = $derived(popover.step)}
                   <h3 class="mb-1 text-base font-medium">
                     {$t('family_kind_title', { values: { parent: short(parentId), child: short(childId) } })}
                   </h3>
@@ -1055,7 +1055,7 @@
           {#if isSwitching}
             <div
               data-family-overlay
-              class="absolute start-3 top-2 z-30 w-72 max-w-[calc(100%-1.5rem)] rounded-2xl border border-gray-200 bg-light p-2 text-dark shadow-lg dark:border-gray-700 dark:bg-gray-900"
+              class="absolute inset-s-3 top-2 z-30 w-72 max-w-[calc(100%-1.5rem)] rounded-2xl border border-gray-200 bg-light p-2 text-dark shadow-lg dark:border-gray-700 dark:bg-gray-900"
               in:fly={{ y: -6, duration: 140 }}
               data-testid="family-switcher-list"
             >

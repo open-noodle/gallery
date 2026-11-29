@@ -69,7 +69,7 @@ const ENDED = new Set<string>(['separated', 'divorced', 'widowed']);
 export const isEnded = (edge: FamilyPartnershipResponseDto) => !!edge.endDate || ENDED.has(edge.status);
 
 export const yearOf = (date: string | null | undefined) => (date ? Number(date.slice(0, 4)) : undefined);
-export const firstName = (name: string) => name.trim().split(/\s+/)[0] ?? '';
+export const firstName = (name: string) => name.trim().split(/\s+/, 1)[0] ?? '';
 export const lastName = (name: string) => name.trim().split(/\s+/).at(-1) ?? '';
 export const initials = (name: string) =>
   name
@@ -86,10 +86,12 @@ const reach = (start: string, next: (id: string) => string[]) => {
   const queue = next(start);
   while (queue.length > 0) {
     const id = queue.pop()!;
-    if (!seen.has(id)) {
-      seen.add(id);
-      queue.push(...next(id));
+    if (seen.has(id)) {
+      continue;
     }
+
+    seen.add(id);
+    queue.push(...next(id));
   }
   return seen;
 };
@@ -176,7 +178,7 @@ export const openingRoot = (graph: FamilyGraph, group: Set<string>): string => {
   const ranked = tops.map((id) => ({
     id,
     size: lineOf(graph, id).size,
-    born: yearOf(graph.members.get(id)!.born) ?? Number.POSITIVE_INFINITY,
+    born: yearOf(graph.members.get(id)!.born) ?? Infinity,
   }));
   ranked.sort((a, b) => b.size - a.size || a.born - b.born || (a.id < b.id ? -1 : 1));
   return ranked[0].id;

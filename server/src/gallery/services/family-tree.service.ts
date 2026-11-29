@@ -35,12 +35,7 @@ import type {
 import type { ScopedPersonProfileRefDto } from 'src/gallery/dtos/person.dto.js';
 import { FamilyOperationType, FamilyTreeRole, SharedSpaceActivityType, SharedSpaceRole } from 'src/gallery/enum.js';
 import type { FamilySyncRow } from 'src/gallery/repositories/family-tree.repository.js';
-import {
-  touchedRows,
-  type FamilyChangeInverse,
-  type FamilyCrossing,
-  type FamilySharedField,
-} from 'src/gallery/utils/family-change.js';
+import { touchedRows, type FamilyCrossing, type FamilySharedField } from 'src/gallery/utils/family-change.js';
 import {
   FAMILY_PORTRAIT_LIMIT,
   FAMILY_TREES_PER_OWNER_LIMIT,
@@ -96,7 +91,7 @@ export class FamilyTreeService extends BaseService {
       await this.requireSpaceMember(auth, spaceId);
     }
     const roles = await this.familyTreeRepository.getRoles(auth.user.id);
-    let trees = await this.familyTreeRepository.getTrees([...roles.keys()]);
+    let trees = await this.familyTreeRepository.getTrees(roles.keys().toArray());
     const spaces = await this.familyTreeRepository.getSpaces(trees.map((tree) => tree.id));
     if (spaceId) {
       const inSpace = new Set(spaces.filter((space) => space.id === spaceId).map((space) => space.treeId));
@@ -107,11 +102,14 @@ export class FamilyTreeService extends BaseService {
     const graphs = await this.familyTreeRepository.loadGraphs(ids);
     const sharing = await this.getSharing(auth, ids, roles);
     const previews = new Map([...graphs].filter(([, graph]) => graph.members.size <= PREVIEW_MEMBERS));
-    const profiles = await this.resolveProfiles(auth, [...previews.values()]);
+    const profiles = await this.resolveProfiles(auth, previews.values().toArray());
 
     return trees.map((tree) => {
       const graph = graphs.get(tree.id)!;
-      const people = [...graph.members.values()].filter((member) => !member.isPlaceholder);
+      const people = graph.members
+        .values()
+        .filter((member) => !member.isPlaceholder)
+        .toArray();
       const years = people.map((member) => member.born?.slice(0, 4)).filter((year): year is string => !!year);
       const preview = previews.has(tree.id) ? this.mapGraph(graph, FamilyTreeRole.Viewer, profiles, null, []) : {};
       return {
@@ -278,10 +276,10 @@ export class FamilyTreeService extends BaseService {
     const ownIds = own.map((row) => row.identityId);
     const order = dto.spaceId ? [...fromSpaces, ...ownIds] : [...ownIds, ...fromSpaces];
     const graph = await this.familyTreeRepository.loadGraph(id);
-    const present = new Set([...graph.photos.values()].map((photo) => photo.identityId));
+    const present = new Set(graph.photos.values().map((photo) => photo.identityId));
     const identityIds = [...new Set(order)].filter((identityId) => !present.has(identityId)).slice(0, PEOPLE_LIMIT);
     const profiles = await this.faceIdentityRepository.resolveMemberProfiles(auth.user.id, identityIds);
-    const matches = await this.getMatches(auth, id, [...profiles.keys()]);
+    const matches = await this.getMatches(auth, id, profiles.keys().toArray());
 
     return identityIds
       .filter((identityId) => profiles.has(identityId))
@@ -364,22 +362,28 @@ export class FamilyTreeService extends BaseService {
     }
 
     const changeId = await this.inTransaction(async (trx) => {
-      const sourceMemberIds = [...input.sources.values()].map((source) => source.memberId);
+      const sourceMemberIds = input.sources
+        .values()
+        .map((source) => source.memberId)
+        .toArray();
       const expectedSources = await this.familyTreeRepository.getMembers(sourceMemberIds, trx);
       const sourceIdentities = expectedSources.map((row) => row.identityId).filter((value) => value !== null);
 
       // One lock order for every path: identities, then trees, then members.
-      const wanted = [...[...photos.values()].map((photo) => photo.identityId), ...sourceIdentities];
+      const wanted = [...photos.values().map((photo) => photo.identityId), ...sourceIdentities];
       if (!(await this.familyTreeRepository.lockIdentities(wanted, trx))) {
         throw new FamilyConflictError('This person changed. Try again.');
       }
       // Refused before anything in another tree is locked.
       const sourceRoles = await this.familyTreeRepository.getRoles(
         auth.user.id,
-        [...input.sources.values()].map((source) => source.treeId),
+        input.sources
+          .values()
+          .map((source) => source.treeId)
+          .toArray(),
         trx,
       );
-      if ([...input.sources.values()].some((source) => !canEdit(sourceRoles.get(source.treeId)))) {
+      if (input.sources.values().some((source) => !canEdit(sourceRoles.get(source.treeId)))) {
         throw new FamilyRuleError(INVALID_SOURCE);
       }
       await this.lockAffected(trx, id, sourceMemberIds);
@@ -466,7 +470,10 @@ export class FamilyTreeService extends BaseService {
       }
       // An identity deleted since took its row with it, so every one left can be locked.
       await this.familyTreeRepository.lockIdentities(
-        [...known.photos.values()].map((photo) => photo.identityId),
+        known.photos
+          .values()
+          .map((photo) => photo.identityId)
+          .toArray(),
         trx,
       );
       await this.lockAffected(
@@ -536,10 +543,10 @@ export class FamilyTreeService extends BaseService {
         throw new NotFoundException(NOT_FOUND);
       }
       const now = await affected();
-      if ([...now].every((treeId) => wanted.has(treeId))) {
+      if (now.isSubsetOf(wanted)) {
         return;
       }
-      wanted = new Set([...wanted, ...now]);
+      wanted = wanted.union(now);
     }
     throw new ConflictException('Something changed. Try again.');
   }
@@ -609,15 +616,12 @@ export class FamilyTreeService extends BaseService {
     }
 
     const holds = await this.holding(trx, treeId, relevant);
-    const others = new Map(
-      (
-        await this.familyTreeRepository.getMembers(
-          relevant.map((sync) => sync.otherMemberId),
-          trx,
-        )
-      ).map((member) => [member.id, member]),
+    const relevantMembers = await this.familyTreeRepository.getMembers(
+      relevant.map((sync) => sync.otherMemberId),
+      trx,
     );
-    const portraitData = await this.familyTreeRepository.getPortraitData([...diff.portraits.keys()], trx);
+    const others = new Map(relevantMembers.map((member) => [member.id, member]));
+    const portraitData = await this.familyTreeRepository.getPortraitData(diff.portraits.keys().toArray(), trx);
     const revisions = new Map<string, number>();
     const crossings: FamilyCrossing[] = [];
     const endedIds: string[] = [];
@@ -659,16 +663,14 @@ export class FamilyTreeService extends BaseService {
         await this.familyTreeRepository.setMemberFacts(
           other.id,
           {
-            ...(writable.includes('name') ? { name: source.name } : {}),
-            ...(writable.includes('dates')
-              ? {
-                  born: source.born,
-                  died: source.died,
-                  bornApprox: source.bornApprox,
-                  diedApprox: source.diedApprox,
-                  isDeceased: source.isDeceased,
-                }
-              : {}),
+            ...(writable.includes('name') && { name: source.name }),
+            ...(writable.includes('dates') && {
+              born: source.born,
+              died: source.died,
+              bornApprox: source.bornApprox,
+              diedApprox: source.diedApprox,
+              isDeceased: source.isDeceased,
+            }),
           },
           revisions.get(other.treeId)!,
           trx,
@@ -728,6 +730,8 @@ export class FamilyTreeService extends BaseService {
       throw new FamilyRuleError(INVALID_SOURCE);
     }
     const ids: string[] = [];
+    // One after the other: they share a transaction.
+    // eslint-disable-next-line unicorn/prefer-array-from-async
     for (const otherMemberId of [source.id, ...partners.map((sync) => sync.otherMemberId)]) {
       ids.push(await this.familyTreeRepository.addSync(link.memberId, otherMemberId, auth.user.id, trx));
     }
@@ -741,27 +745,19 @@ export class FamilyTreeService extends BaseService {
     treeId: string,
     ended: { memberId: string; otherMemberId: string }[],
   ) {
-    const others = new Map(
-      (
-        await this.familyTreeRepository.getMembers(
-          ended.map((sync) => sync.otherMemberId),
-          trx,
-        )
-      ).map((member) => [member.id, member]),
+    const otherMembers = await this.familyTreeRepository.getMembers(
+      ended.map((sync) => sync.otherMemberId),
+      trx,
     );
-    const mine = new Set(
-      (
-        await this.familyTreeRepository.getMembers(
-          ended.map((sync) => sync.memberId),
-          trx,
-        )
-      )
-        .filter((member) => member.treeId === treeId)
-        .map((member) => member.id),
+    const others = new Map(otherMembers.map((member) => [member.id, member]));
+    const ownMembers = await this.familyTreeRepository.getMembers(
+      ended.map((sync) => sync.memberId),
+      trx,
     );
+    const mine = new Set(ownMembers.filter((member) => member.treeId === treeId).map((member) => member.id));
     const roles = await this.familyTreeRepository.getRoles(
       auth.user.id,
-      [treeId, ...[...others.values()].map((member) => member.treeId)],
+      [treeId, ...others.values().map((member) => member.treeId)],
       trx,
     );
     for (const { memberId, otherMemberId } of ended) {
@@ -786,13 +782,18 @@ export class FamilyTreeService extends BaseService {
     }
     const roles = await this.familyTreeRepository.getRoles(
       auth.user.id,
-      [...sources.values()].map((source) => source.treeId),
+      sources
+        .values()
+        .map((source) => source.treeId)
+        .toArray(),
       trx,
     );
-    const memberIds = [...sources.values()].map((source) => source.memberId);
-    const members = new Map(
-      (await this.familyTreeRepository.getMembers(memberIds, trx)).map((member) => [member.id, member]),
-    );
+    const memberIds = sources
+      .values()
+      .map((source) => source.memberId)
+      .toArray();
+    const rows = await this.familyTreeRepository.getMembers(memberIds, trx);
+    const members = new Map(rows.map((member) => [member.id, member]));
     const portraits = await this.familyTreeRepository.getPortraitData(memberIds, trx);
 
     for (const [index, source] of sources) {
@@ -883,7 +884,8 @@ export class FamilyTreeService extends BaseService {
 
   private async requireRole(auth: AuthDto, id: string, minimum: FamilyTreeRole, trx?: Trx): Promise<FamilyTreeRole> {
     await this.requireFeature(auth);
-    const role = (await this.familyTreeRepository.getRoles(auth.user.id, [id], trx)).get(id);
+    const roles = await this.familyTreeRepository.getRoles(auth.user.id, [id], trx);
+    const role = roles.get(id);
     if (!role) {
       throw new NotFoundException(NOT_FOUND);
     }
@@ -923,7 +925,8 @@ export class FamilyTreeService extends BaseService {
     let identityId: string | null | undefined;
     if (reference.type === 'person') {
       const person = await this.familyTreeRepository.getOwnPerson(reference.id, auth.user.id);
-      identityId = person && (await this.faceIdentityRepository.ensurePersonIdentity(person.personGroupId)).id;
+      const identity = person && (await this.faceIdentityRepository.ensurePersonIdentity(person.personGroupId));
+      identityId = identity?.id;
     } else {
       const person = await this.familyTreeRepository.getSpacePersonIdentity(
         reference.spaceId!,
@@ -932,9 +935,10 @@ export class FamilyTreeService extends BaseService {
       );
       identityId = person?.identityId;
     }
-    const profile = identityId
-      ? (await this.faceIdentityRepository.resolveMemberProfiles(auth.user.id, [identityId])).get(identityId)
+    const profiles = identityId
+      ? await this.faceIdentityRepository.resolveMemberProfiles(auth.user.id, [identityId])
       : undefined;
+    const profile = identityId ? profiles?.get(identityId) : undefined;
     if (!identityId || !profile) {
       throw new BadRequestException('Person not found');
     }
@@ -951,7 +955,12 @@ export class FamilyTreeService extends BaseService {
   }
 
   private resolveProfiles(auth: AuthDto, graphs: FamilyGraph[]): Promise<Map<string, MemberProfile>> {
-    const ids = graphs.flatMap((graph) => [...graph.photos.values()].map((photo) => photo.identityId));
+    const ids = graphs.flatMap((graph) =>
+      graph.photos
+        .values()
+        .map((photo) => photo.identityId)
+        .toArray(),
+    );
     return this.faceIdentityRepository.resolveMemberProfiles(auth.user.id, ids);
   }
 
@@ -974,7 +983,7 @@ export class FamilyTreeService extends BaseService {
       role,
       ...sharing.get(id)!,
       ...this.mapGraph(graph, role, profiles, self?.identityId ?? null, syncs),
-      ...(canEdit(role) ? { revision: tree.revision } : {}),
+      ...(canEdit(role) && { revision: tree.revision }),
     };
   }
 
@@ -984,22 +993,22 @@ export class FamilyTreeService extends BaseService {
     const roles = await this.familyTreeRepository.getRoles(auth.user.id, [
       ...new Set(syncs.map((sync) => sync.otherTreeId)),
     ]);
-    const names = new Map((await this.familyTreeRepository.getTrees([...roles.keys()])).map((t) => [t.id, t.name]));
+    const otherTrees = await this.familyTreeRepository.getTrees(roles.keys().toArray());
+    const names = new Map(otherTrees.map((tree) => [tree.id, tree.name]));
     return syncs
       .filter((sync) => holds.has(sync.id))
       .map((sync) => ({
         memberId: sync.memberId,
         id: sync.id,
-        ...(names.has(sync.otherTreeId) ? { treeId: sync.otherTreeId, treeName: names.get(sync.otherTreeId)! } : {}),
+        ...(names.has(sync.otherTreeId) && { treeId: sync.otherTreeId, treeName: names.get(sync.otherTreeId)! }),
       }));
   }
 
   /** The owner sees every space and user. Anyone else sees only the spaces they belong to themselves. */
   private async getSharing(auth: AuthDto, ids: string[], roles: Map<string, FamilyTreeRole>) {
     const spaces = await this.familyTreeRepository.getSpaces(ids);
-    const mine = new Set(
-      (await this.familyTreeRepository.getMemberSpaceIds(auth.user.id)).map((member) => member.spaceId),
-    );
+    const memberships = await this.familyTreeRepository.getMemberSpaceIds(auth.user.id);
+    const mine = new Set(memberships.map((member) => member.spaceId));
     const users = await this.familyTreeRepository.getUsers(ids);
     return new Map(
       ids.map((id) => {
@@ -1011,13 +1020,11 @@ export class FamilyTreeService extends BaseService {
               .filter((space) => space.treeId === id && (isOwner || mine.has(space.id)))
               .map(({ id: spaceId, name }) => ({ id: spaceId, name })),
             sharedWithYou: users.some((user) => user.treeId === id && user.id === auth.user.id),
-            ...(isOwner
-              ? {
-                  users: users
-                    .filter((user) => user.treeId === id)
-                    .map(({ treeId: _, role, ...user }) => ({ user: mapUser(user), role })),
-                }
-              : {}),
+            ...(isOwner && {
+              users: users
+                .filter((user) => user.treeId === id)
+                .map(({ treeId: _, role, ...user }) => ({ user: mapUser(user), role })),
+            }),
           },
         ];
       }),
@@ -1043,37 +1050,44 @@ export class FamilyTreeService extends BaseService {
       byIdentity.set(identityId, [...(byIdentity.get(identityId) ?? []), memberId]);
     }
 
-    const members = [...graph.members.values()].map((member): FamilyMemberResponseDto => {
-      const { version, ...facts } = member;
-      const identityId = visible.get(member.id);
-      const sameAs = identityId ? byIdentity.get(identityId)!.filter((other) => other !== member.id) : [];
-      const portrait = graph.portraits.get(member.id);
-      return {
-        ...facts,
-        ...(portrait ? { portraitVersion: portrait.checksum.slice(0, 12) } : {}),
-        ...(identityId ? { profile: mapProfile(profiles.get(identityId)!) } : {}),
-        ...(identityId && identityId === selfIdentityId ? { isMe: true } : {}),
-        ...(sameAs.length > 0 ? { sameAs } : {}),
-        ...(isEditor
-          ? {
-              version,
-              ...(graph.photos.has(member.id) && !identityId ? { hasHiddenLink: true } : {}),
-              syncs: syncs.filter((sync) => sync.memberId === member.id).map(({ memberId: _, ...sync }) => sync),
-            }
-          : {}),
-      };
-    });
+    const members = graph.members
+      .values()
+      .map((member): FamilyMemberResponseDto => {
+        const { version, ...facts } = member;
+        const identityId = visible.get(member.id);
+        const sameAs = identityId ? byIdentity.get(identityId)!.filter((other) => other !== member.id) : [];
+        const portrait = graph.portraits.get(member.id);
+        return {
+          ...facts,
+          ...(portrait && { portraitVersion: portrait.checksum.slice(0, 12) }),
+          ...(identityId && { profile: mapProfile(profiles.get(identityId)!) }),
+          ...(identityId && identityId === selfIdentityId && { isMe: true }),
+          ...(sameAs.length > 0 && { sameAs }),
+          ...(isEditor && {
+            version,
+            ...(graph.photos.has(member.id) && !identityId && { hasHiddenLink: true }),
+            syncs: syncs.filter((sync) => sync.memberId === member.id).map(({ memberId: _, ...sync }) => sync),
+          }),
+        };
+      })
+      .toArray();
 
     return {
       members,
-      partnerships: [...graph.partnerships.values()].map(({ createdById: _, version, ...edge }) => ({
-        ...edge,
-        ...(isEditor ? { version } : {}),
-      })),
-      parents: [...graph.parents.values()].map(({ sortOrder: _, version, ...edge }) => ({
-        ...edge,
-        ...(isEditor ? { version } : {}),
-      })),
+      partnerships: graph.partnerships
+        .values()
+        .map(({ createdById: _, version, ...edge }) => ({
+          ...edge,
+          ...(isEditor && { version }),
+        }))
+        .toArray(),
+      parents: graph.parents
+        .values()
+        .map(({ sortOrder: _, version, ...edge }) => ({
+          ...edge,
+          ...(isEditor && { version }),
+        }))
+        .toArray(),
       openingMemberId: graph.openingMemberId,
     };
   }
@@ -1084,15 +1098,12 @@ export class FamilyTreeService extends BaseService {
       trees.map((tree) => tree.id),
       identityIds,
     );
-    const mapped = new Map(
-      (
-        await this.mapMatches(
-          auth,
-          trees,
-          found.map((member) => member.id),
-        )
-      ).map((match) => [match.memberId, match]),
+    const mappedMatches = await this.mapMatches(
+      auth,
+      trees,
+      found.map((member) => member.id),
     );
+    const mapped = new Map(mappedMatches.map((match) => [match.memberId, match]));
     const matches = new Map<string, FamilyTreeMatchDto[]>();
     for (const member of found) {
       const match = mapped.get(member.id);
@@ -1127,8 +1138,8 @@ export class FamilyTreeService extends BaseService {
           name: member!.name,
           born: member!.born,
           died: member!.died,
-          ...(member!.portraitChecksum ? { portraitVersion: member!.portraitChecksum.slice(0, 12) } : {}),
-          ...(profile ? { profile: mapProfile(profile) } : {}),
+          ...(member!.portraitChecksum && { portraitVersion: member!.portraitChecksum.slice(0, 12) }),
+          ...(profile && { profile: mapProfile(profile) }),
         };
       });
   }
@@ -1190,16 +1201,18 @@ const collectReferences = (input: ChangeInput, index: number, operation: FamilyO
   ) {
     input.profiles.set(index, operation.profile);
   }
-  if (operation.type === FamilyOperationType.Copy) {
-    if (!operation.sourceTreeId || !operation.sourceMemberId) {
-      throw new BadRequestException('sourceTreeId and sourceMemberId are required');
-    }
-    input.sources.set(index, {
-      treeId: operation.sourceTreeId,
-      memberId: operation.sourceMemberId,
-      link: operation.link === true,
-    });
+  if (operation.type !== FamilyOperationType.Copy) {
+    return;
   }
+
+  if (!operation.sourceTreeId || !operation.sourceMemberId) {
+    throw new BadRequestException('sourceTreeId and sourceMemberId are required');
+  }
+  input.sources.set(index, {
+    treeId: operation.sourceTreeId,
+    memberId: operation.sourceMemberId,
+    link: operation.link === true,
+  });
 };
 
 const portraitChange = (

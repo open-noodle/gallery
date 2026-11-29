@@ -114,7 +114,7 @@
       oninput={() => loadSoon(query)}
     />
   </div>
-  <div class="immich-scrollbar min-h-0 flex-1 overflow-y-auto px-3 pb-4">
+  <div class="min-h-0 flex-1 immich-scrollbar overflow-y-auto px-3 pb-4">
     <button
       type="button"
       class="mb-3 flex w-full cursor-grab items-center gap-3 rounded-2xl border border-dashed border-gray-300 p-2.5 text-start hover:bg-subtle dark:border-gray-700"
@@ -127,7 +127,7 @@
       >
         <Icon icon={mdiAccountQuestionOutline} size="1.3rem" aria-hidden />
       </span>
-      <span class="text-sm leading-tight font-medium">{$t('family_someone_without_photos')}</span>
+      <span class="text-sm/tight font-medium">{$t('family_someone_without_photos')}</span>
     </button>
 
     {#if isLoading}
@@ -149,7 +149,7 @@
           >
             <FamilyPortrait name={person.name} url={getProfileThumbnailUrl(person.profile)} class="size-16 text-lg" />
             <span
-              class="line-clamp-2 w-full text-center text-xs leading-tight {person.name
+              class="line-clamp-2 w-full text-center text-xs/tight {person.name
                 ? ''
                 : 'text-gray-500 dark:text-gray-400'}">{person.name || $t('family_unnamed')}</span
             >

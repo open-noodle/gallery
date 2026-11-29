@@ -85,7 +85,9 @@ export async function up(db: Kysely<any>): Promise<void> {
   CONSTRAINT "family_tree_change_photo_spaceId_fkey" FOREIGN KEY ("spaceId") REFERENCES "shared_space" ("id") ON UPDATE NO ACTION ON DELETE SET NULL,
   CONSTRAINT "family_tree_change_photo_pkey" PRIMARY KEY ("changeId", "memberId")
 );`.execute(db);
-  await sql`CREATE INDEX "family_tree_change_photo_identityId_idx" ON "family_tree_change_photo" ("identityId");`.execute(db);
+  await sql`CREATE INDEX "family_tree_change_photo_identityId_idx" ON "family_tree_change_photo" ("identityId");`.execute(
+    db,
+  );
   await sql`CREATE TABLE "family_tree_space" (
   "treeId" uuid NOT NULL,
   "spaceId" uuid NOT NULL,
@@ -165,8 +167,12 @@ export async function up(db: Kysely<any>): Promise<void> {
   CONSTRAINT "family_partnership_members_chk" CHECK ("memberAId" != "memberBId"),
   CONSTRAINT "family_partnership_pkey" PRIMARY KEY ("id")
 );`.execute(db);
-  await sql`CREATE INDEX "family_partnership_treeId_memberBId_idx" ON "family_partnership" ("treeId", "memberBId");`.execute(db);
-  await sql`CREATE INDEX "family_partnership_treeId_memberAId_idx" ON "family_partnership" ("treeId", "memberAId");`.execute(db);
+  await sql`CREATE INDEX "family_partnership_treeId_memberBId_idx" ON "family_partnership" ("treeId", "memberBId");`.execute(
+    db,
+  );
+  await sql`CREATE INDEX "family_partnership_treeId_memberAId_idx" ON "family_partnership" ("treeId", "memberAId");`.execute(
+    db,
+  );
   await sql`CREATE TABLE "family_tree_change_portrait" (
   "changeId" uuid NOT NULL,
   "memberId" uuid NOT NULL,
@@ -183,8 +189,12 @@ export async function up(db: Kysely<any>): Promise<void> {
   CONSTRAINT "family_tree_opening_treeId_memberId_fkey" FOREIGN KEY ("treeId", "memberId") REFERENCES "family_member" ("treeId", "id") ON UPDATE NO ACTION ON DELETE CASCADE,
   CONSTRAINT "family_tree_opening_pkey" PRIMARY KEY ("treeId")
 );`.execute(db);
-  await sql`CREATE INDEX "family_tree_opening_treeId_memberId_idx" ON "family_tree_opening" ("treeId", "memberId");`.execute(db);
-  await sql`INSERT INTO "migration_overrides" ("name", "value") VALUES ('trigger_family_tree_updatedAt', '{"type":"trigger","name":"family_tree_updatedAt","sql":"CREATE OR REPLACE TRIGGER \\"family_tree_updatedAt\\"\\n  BEFORE UPDATE ON \\"family_tree\\"\\n  FOR EACH ROW\\n  EXECUTE FUNCTION updated_at();"}'::jsonb);`.execute(db);
+  await sql`CREATE INDEX "family_tree_opening_treeId_memberId_idx" ON "family_tree_opening" ("treeId", "memberId");`.execute(
+    db,
+  );
+  await sql`INSERT INTO "migration_overrides" ("name", "value") VALUES ('trigger_family_tree_updatedAt', '{"type":"trigger","name":"family_tree_updatedAt","sql":"CREATE OR REPLACE TRIGGER \\"family_tree_updatedAt\\"\\n  BEFORE UPDATE ON \\"family_tree\\"\\n  FOR EACH ROW\\n  EXECUTE FUNCTION updated_at();"}'::jsonb);`.execute(
+    db,
+  );
 }
 
 // No earlier home to move trees back to: an older Gallery has no family trees. Downgrading past this release loses them.

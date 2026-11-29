@@ -70,18 +70,18 @@
   >
     {#if layout && box && graph}
       <div
-        class="absolute start-1/2 top-1/2"
+        class="absolute inset-s-1/2 top-1/2"
         style="width:{WIDTH}px;height:{HEIGHT}px;transform:translate(-50%,-50%) scale({cardWidth / WIDTH})"
       >
         <div
-          class="absolute start-0 top-0 origin-top-left"
+          class="absolute inset-s-0 top-0 origin-top-left"
           style="transform:translate({box.x}px,{box.y}px) scale({box.scale})"
         >
           <svg class="lines absolute overflow-visible" width="1" height="1" style="stroke-width:{1.4 / box.scale}">
             {#each layout.lines as line (line.key)}<path d={line.d} />{/each}
           </svg>
           {#each [...layout.positions] as [id, point] (id)}
-            {@const member = graph.members.get(id)!}
+            {const member = $derived(graph.members.get(id)!)}
             <span class="absolute -translate-1/2" style="left:{point.x}px;top:{point.y}px">
               <FamilyPortrait
                 name={member.name}
@@ -100,7 +100,7 @@
       </span>
     {/if}
   </div>
-  <p class="mt-4 truncate text-lg leading-6 font-semibold group-hover:text-primary">{tree.name}</p>
+  <p class="mt-4 truncate text-lg/6 font-semibold group-hover:text-primary">{tree.name}</p>
   <p class="text-sm text-gray-500 dark:text-gray-400">
     {tree.since
       ? $t('family_people_since', { values: { count: tree.peopleCount, year: String(Number(tree.since)) } })

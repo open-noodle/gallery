@@ -1,9 +1,4 @@
-import {
-  Column,
-  ForeignKeyColumn,
-  PrimaryColumn,
-  Table,
-} from '@immich/sql-tools';
+import { Column, ForeignKeyColumn, PrimaryColumn, Table } from '@immich/sql-tools';
 import { FamilyTreeChangeTable } from 'src/schema/tables/family-tree-change.table.js';
 
 @Table('family_tree_change_portrait')

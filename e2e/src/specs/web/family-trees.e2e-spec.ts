@@ -1,4 +1,4 @@
-import { createFamilyTree, getFamilyTree, SharedSpaceRole, type LoginResponseDto } from '@immich/sdk';
+import { createFamilyTree, getFamilyTree, removeMember, SharedSpaceRole, type LoginResponseDto } from '@immich/sdk';
 import { expect, test, type Page } from '@playwright/test';
 import { createUserDto } from 'src/fixtures.js';
 import { asBearerAuth, utils } from 'src/utils.js';
@@ -59,6 +59,8 @@ const clear = async (page: Page) => {
   await page.getByRole('button', { name: 'Whole tree' }).click();
 };
 
+const sorted = (items: string[]) => items.toSorted((a, b) => a.localeCompare(b));
+
 test.describe('Family trees', () => {
   let owner: LoginResponseDto;
   let editor: LoginResponseDto;
@@ -71,12 +73,18 @@ test.describe('Family trees', () => {
     const tree = await getFamilyTree({ id }, { headers: asBearerAuth(owner.accessToken) });
     const name = new Map(tree.members.map((item) => [item.id, item.name]));
     return {
-      people: [...name.values()].toSorted(),
-      parents: tree.parents.map((edge) => `${name.get(edge.parentId)}>${name.get(edge.childId)}`).toSorted(),
-      partners: tree.partnerships
-        .map((edge) => [name.get(edge.memberAId), name.get(edge.memberBId)].toSorted().join('+'))
-        .toSorted(),
+      people: sorted(tree.members.map((item) => item.name)),
+      parents: sorted(tree.parents.map((edge) => `${name.get(edge.parentId)}>${name.get(edge.childId)}`)),
+      partners: sorted(
+        tree.partnerships.map((edge) =>
+          sorted([name.get(edge.memberAId) ?? '', name.get(edge.memberBId) ?? '']).join('+'),
+        ),
+      ),
     };
+  };
+  const parentsOf = async (id: string) => {
+    const { parents } = await graphOf(id);
+    return parents;
   };
 
   test.beforeAll(async () => {
@@ -142,7 +150,7 @@ test.describe('Family trees', () => {
     // A partner is not silently made a parent of the children.
     await drag(page, listed(page, 'Lena'), 'Theo', 'partner', 'Make Lena and Theo partners');
     await expect(popover(page)).toContainText('Is Lena also a parent of');
-    expect((await graphOf(id)).parents).toEqual(['Theo Marais>Alex Marais', 'Theo Marais>Juno Marais']);
+    expect(await parentsOf(id)).toEqual(['Theo Marais>Alex Marais', 'Theo Marais>Juno Marais']);
     await popover(page).getByRole('button', { name: 'No' }).click();
     await clear(page);
 
@@ -166,7 +174,7 @@ test.describe('Family trees', () => {
     // Repair a wrong link: let go of it in the details, then undo.
     await member(page, 'Juno').click();
     await page.getByTestId('family-details').getByRole('button', { name: 'Remove link to Theo Marais' }).click();
-    await expect.poll(async () => (await graphOf(id)).parents).not.toContain('Theo Marais>Juno Marais');
+    await expect.poll(() => parentsOf(id)).not.toContain('Theo Marais>Juno Marais');
     await page.getByRole('button', { name: 'Undo' }).first().click();
     await expect.poll(() => graphOf(id)).toEqual(built);
 
@@ -210,6 +218,22 @@ test.describe('Family trees', () => {
     await expect(viewing.page.getByTestId('family-details').locator('input, textarea, select')).toHaveCount(0);
     await expect(viewing.page.getByTestId('family-people-list')).toHaveCount(0);
     await expect(viewing.page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+    // Nothing to press, and a request made by hand is refused too.
+    const tree = await getFamilyTree({ id: one.id }, { headers });
+    const refused = await viewing.page.request.post(`/api/family-trees/${one.id}/changes`, {
+      data: { operations: [{ type: 'person-remove', memberId: tree.members[0].id }] },
+    });
+    expect(refused.status()).toBe(403);
+    const after = await getFamilyTree({ id: one.id }, { headers });
+    expect(after.members).toHaveLength(1);
+
+    // Removed from the space: the tree and its tab are gone, without an error page.
+    await removeMember({ id: familyId, userId: viewer.userId }, { headers });
+    await viewing.page.goto(`/family/${one.id}`);
+    await expect(viewing.page).toHaveURL(/\/family$/);
+    await expect(viewing.page.getByText('Holt')).toHaveCount(0);
+    await viewing.page.goto(`/spaces/${familyId}/family`);
+    await expect(viewing.page).toHaveURL(/\/spaces$/);
     await viewing.context.close();
 
     const outside = await as(outsider);
@@ -230,6 +254,6 @@ test.describe('Family trees', () => {
     await popover(page).getByTestId('family-candidate').filter({ hasText: 'Sarie Holt' }).click();
     await popover(page).getByRole('button', { name: /^Copy/ }).click();
     await expect(member(page, 'Sarie')).toBeVisible();
-    expect((await graphOf(created.id)).people).toEqual(['Sarie Holt']);
+    await expect.poll(() => graphOf(created.id)).toMatchObject({ people: ['Sarie Holt'] });
   });
 });

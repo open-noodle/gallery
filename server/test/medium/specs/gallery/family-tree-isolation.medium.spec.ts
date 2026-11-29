@@ -1,3 +1,4 @@
+/* eslint-disable unicorn/consistent-function-scoping, unicorn/no-await-expression-member -- one-line reads of a reply, and helpers kept beside the tests that use them */
 /**
 Family trees: ISOLATION, DISCLOSURE and EXISTENCE (specs/2026-11-29-family-trees-design.md, access tests 2, 4, 5).
 
