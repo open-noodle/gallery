@@ -480,7 +480,9 @@ describe('undo', () => {
     await share(ctx, a, frank, FamilyTreeRole.Editor);
     await share(ctx, b, frank, FamilyTreeRole.Editor);
     // The maker of the link loses a tree, so it lapses; someone else who edits both removes the person and undoes it.
-    await ctx.get(FamilyTreeRepository).unshareWithUser(b, eve.id);
+    expect(await ctx.get(FamilyTreeRepository).unshareWithUser(a, eve.id)).toBe(true);
+    // Nobody has noticed yet, so the row is still there.
+    expect(await syncCount(ctx)).toBe(1);
     const { version } = await memberOf(ctx, b, ruthB);
     const { changeId } = await familyService(ctx).change(authOf(frank), b, {
       operations: [{ type: Op.PersonRemove, memberId: ruthB, version }],
