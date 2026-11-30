@@ -10,7 +10,7 @@
 
 ## Decisions
 
-- **Passkeys** (immich): as upstream ships them.
+- **Passkeys**: as upstream ships them.
 - **`UserUpdateMe.password`**: kept, for Gallery apps up to v5.6.0 (rule 6). `SearchAssetResponseDto.total` is owed when immich-33591 is taken. The `paused` queue status is dropped with upstream.
 - **Cluster groups** stay out, as decided earlier. Gallery's people, person and map pages stay; upstream's specs for them are listed in `fork-deletions.ts`.
 - **Sync transaction** (immich-32820): all 31 fork sync queries that ran on `this.db` run on the transaction, pinned by a guard test.
@@ -53,7 +53,7 @@ Remote (`8ffdd54f3e6` and its parents):
 | Storage Migration Tests / E2E | green |
 | Build Mobile (Android, iOS) | green |
 | Docker | server and every ML variant green except OpenVINO, see below |
-| Test | REMOTE_TEST |
+| Test | green (run 46500752307; `WorkflowLogsModal.spec.ts` failed once and passed on the re-run) |
 
 **OpenVINO image not built.** Its Dockerfile clones `github.com/microsoft/onnxruntime`, which returned 404 on 2026-11-30. Skipped at the maintainer's request; it has to build before this branch ships.
 
@@ -63,3 +63,22 @@ Remote (`8ffdd54f3e6` and its parents):
 - Revert-to-Immich validation has not run (it needs an RC image).
 - Staging: several phones doing their first sync at once (the sync now holds one of 10 pool connections for its whole transaction).
 - Fork-surface review since `244b6a8f2b7`.
+
+## Chunk 2: immich-33460, 33438, 33440 (resource updates)
+
+Design: `specs/2026-11-30-resource-updates-design.md` (A0). Replayed onto `5eed063a72e`, backup `backup/rolling-v40-pre-127-1130`,
+40 conflicted files in the three-way merge, most of them specs. No upstream migrations.
+
+- **Person service** (kept Gallery's): reassign, create, update, delete, merge and face writes tell the acting user. Upstream's
+  audience of people-sharing users does not exist here. Merged people are sent as `changed`, not `deleted`.
+- **Assets**: `isFavorite` is read from the request, because Gallery strips it before the column write; a favorite-only bulk
+  update sends its event too. `PUT /assets/favorites` sends what upstream's `updateAssets` does.
+- **Database backups**: upstream's optional repository argument comes after Gallery's `backupStore`.
+- **Cluster groups**: `cluster-group.query.ts` stays out; `resource-paths.spec.ts` and `query-keys.spec.ts` skip them.
+- **immich-33492** (the import fix of `resource-paths.spec.ts`) is taken early.
+- **Older Gallery apps and stock Immich clients**: no client in this tree registers a catch-all socket listener, so an unknown
+  event is dropped. Not run against a released app.
+
+Local: server tsc, build, unit (8,402), medium services and oracles (snapshots unchanged), web tsc, svelte-check, lint of the
+touched files, build, medium specs of the touched areas. The plugin workflow medium specs need the built plugins, so they run
+in CI only.
