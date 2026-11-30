@@ -44,6 +44,10 @@ vitest.mock('@immich/sdk', async () => {
   };
 });
 
+vitest.mock('#lib/managers/feature-flags-manager.svelte.js', () => ({
+  featureFlagsManager: { value: { trash: true } },
+}));
+
 vitest.mock('#lib/managers/asset-viewer-manager.svelte.js', () => ({
   assetViewerManager: {
     setAsset: vitest.fn(),

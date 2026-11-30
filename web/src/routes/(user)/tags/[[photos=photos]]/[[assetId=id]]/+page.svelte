@@ -18,7 +18,6 @@
   import RotateAction from '#lib/components/timeline/actions/RotateAction.svelte';
   import SelectAllAssets from '#lib/components/timeline/actions/SelectAllAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
-  import { AssetAction } from '#lib/constants.ts';
   import SkipLink from '#lib/elements/SkipLink.svelte';
   import { timelineGroupingProps } from '#lib/gallery/filtered-timeline/timeline-grouping.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
@@ -113,7 +112,6 @@
         bind:timelineManager
         {options}
         assetInteraction={assetMultiSelectManager}
-        removeAction={AssetAction.UNARCHIVE}
         {...timelineGrouping.timelineProps}
       >
         {#snippet empty()}

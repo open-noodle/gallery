@@ -1,10 +1,10 @@
 <script lang="ts">
   import StarRating, { type Rating } from '#lib/elements/StarRating.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { handlePromiseError } from '#lib/utils.ts';
+  import { updateAssetMutation } from '#lib/queries/asset.query.ts';
+  import { executeMutation } from '#lib/queries/client.ts';
   import { applyContextualFilter } from '#lib/utils/filter-target.ts';
-  import { handleError } from '#lib/utils/handle-error.ts';
-  import { updateAsset, type AssetResponseDto } from '@immich/sdk';
+  import type { AssetResponseDto } from '@immich/sdk';
   import { IconButton } from '@immich/ui';
   import { mdiFilterOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -20,13 +20,11 @@
 
   let rating = $derived(asset.exifInfo?.rating ?? null) as Rating;
 
-  const handleChangeRating = async (rating: Rating) => {
-    try {
-      await updateAsset({ id: asset.id, updateAssetDto: { rating } });
-    } catch (error) {
-      handleError(error, $t('errors.cant_apply_changes'));
-    }
-  };
+  const handleChangeRating = (rating: Rating) =>
+    executeMutation(
+      () => updateAssetMutation({ error: { toast: 'errors.cant_apply_changes' } }),
+      [{ id: asset.id, updateAssetDto: { rating } }],
+    );
 
   /**
   R6 — the stars ARE the editing control (a star click already means "set the rating to N"), so
@@ -40,7 +38,7 @@
 
 {#if !authManager.isSharedLink && authManager.authenticated && authManager.preferences.ratings.enabled}
   <section class="flex items-center gap-2 px-4 pt-4" data-testid="detail-panel-rating">
-    <StarRating {rating} readOnly={!isOwner} onRating={(rating) => handlePromiseError(handleChangeRating(rating))} />
+    <StarRating {rating} readOnly={!isOwner} onRating={(rating) => void handleChangeRating(rating)} />
     {#if canFilter && filterableRating !== undefined}
       <IconButton
         icon={mdiFilterOutline}
