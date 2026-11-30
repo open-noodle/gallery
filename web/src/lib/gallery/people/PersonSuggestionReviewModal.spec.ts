@@ -165,6 +165,75 @@ describe('PersonSuggestionReviewModal', () => {
     });
   });
 
+  // #1363: whole-video face detection finds faces at moments the poster does not show.
+  describe('video faces', () => {
+    const load = () => {
+      const img = page.getByTestId('suggestion-full-photo').element() as HTMLImageElement;
+      Object.defineProperties(img, {
+        width: { value: 400, configurable: true },
+        height: { value: 400, configurable: true },
+        naturalWidth: { value: 100, configurable: true },
+        naturalHeight: { value: 100, configurable: true },
+      });
+      img.dispatchEvent(new Event('load'));
+    };
+    const review = (videoFrameTime?: number | null) =>
+      setup({ loadPage: vi.fn().mockResolvedValue({ total: 1, items: [{ ...item('f1'), videoFrameTime }] }) });
+
+    it('shows the frame the face was found in, with the face framed and the time', async () => {
+      await review(42);
+      const photo = page.getByTestId('suggestion-full-photo');
+      await expect.element(photo).toHaveAttribute('src', expect.stringContaining('/faces/f1/frame?'));
+      await expect
+        .element(page.getByTestId('face-crop'))
+        .toHaveAttribute('style', expect.stringContaining('/faces/f1/thumbnail?'));
+      await expect.element(page.getByTestId('suggestion-context-video-time')).toBeInTheDocument();
+      load();
+      await expect.element(page.getByTestId('suggestion-highlight')).toBeInTheDocument();
+    });
+
+    it('asks for a new frame when a rescan moved the face', async () => {
+      await setup({
+        loadPage: vi.fn().mockResolvedValue({
+          total: 2,
+          items: [
+            { ...item('f1'), videoFrameTime: 42 },
+            { ...item('f2'), assetFaceId: 'f1x', boundingBoxX2: 41, videoFrameTime: 43 },
+          ],
+        }),
+      });
+      const version = () =>
+        new URL((page.getByTestId('suggestion-full-photo').element() as HTMLImageElement).src).searchParams.get('c');
+      await expect.element(page.getByTestId('suggestion-full-photo')).toBeInTheDocument();
+      const first = version();
+      await userEvent.keyboard('{ArrowRight}');
+      await expect
+        .element(page.getByTestId('suggestion-full-photo'))
+        .toHaveAttribute('src', expect.stringContaining('/faces/f1x/frame?'));
+      expect(first).toBeTruthy();
+      expect(version()).not.toBe(first);
+    });
+
+    it('shows the poster without a frame around it when the moment is trimmed away', async () => {
+      await review(null);
+      const photo = page.getByTestId('suggestion-full-photo');
+      await expect.element(photo).toHaveAttribute('src', expect.stringContaining('/assets/asset-f1/thumbnail'));
+      load();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      await expect.element(page.getByTestId('suggestion-highlight')).not.toBeInTheDocument();
+      await expect.element(page.getByTestId('suggestion-context-video-time')).not.toBeInTheDocument();
+    });
+
+    it('leaves a photo, and any face of an older server, as it was', async () => {
+      await review();
+      const photo = page.getByTestId('suggestion-full-photo');
+      await expect.element(photo).toHaveAttribute('src', expect.stringContaining('/assets/asset-f1/thumbnail'));
+      load();
+      await expect.element(page.getByTestId('suggestion-highlight')).toBeInTheDocument();
+      await expect.element(page.getByTestId('suggestion-context-video-time')).not.toBeInTheDocument();
+    });
+  });
+
   it('Same person calls confirm then advances; last item closes with confirmed count', async () => {
     const confirm = vi.fn().mockResolvedValue(acted());
     const onClose = vi.fn();

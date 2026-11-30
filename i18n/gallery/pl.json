@@ -909,6 +909,7 @@
   "face_suggestion_same": "Ta sama osoba",
   "face_suggestion_toggle_details": "Pokaż lub ukryj szczegóły zdjęcia",
   "face_suggestion_unnamed_faces": "{count, plural, one {# nienazwana twarz} few {# nienazwane twarze} many {# nienazwanych twarzy} other {# nienazwanej twarzy}}",
+  "face_suggestion_video_time": "Film: {time}",
   "faces": "twarze",
   "faces_count": "{count, plural, one {# twarz} few {# twarze} many {# twarzy} other {# twarzy}}",
   "failed_to_load_albums": "Nie udało się załadować albumów",

@@ -2969,6 +2969,8 @@ export type PersonFaceSuggestionResponseDto = {
     imageHeight: number;
     /** Image width in pixels */
     imageWidth: number;
+    /** When the frame the bounding box refers to was seen, in seconds on the player's timeline, for a face found by sampling a video; GET /faces/{id}/frame serves it. Null when that moment is outside the current trim; absent for a face whose bounding box refers to the asset's preview */
+    videoFrameTime?: number | null;
 };
 export type PersonFaceSuggestionPageResponseDto = {
     items: PersonFaceSuggestionResponseDto[];
@@ -8103,6 +8105,19 @@ export function reassignFacesById({ id, faceDto }: {
         method: "PUT",
         body: faceDto
     })));
+}
+/**
+ * Get face video frame
+ */
+export function getAssetFaceFrame({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchBlob<{
+        status: 200;
+        data: Blob;
+    }>(`/faces/${encodeURIComponent(id)}/frame`, {
+        ...opts
+    }));
 }
 /**
  * Remove a face sighting

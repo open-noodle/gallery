@@ -909,6 +909,7 @@
   "face_suggestion_same": "Dezelfde persoon",
   "face_suggestion_toggle_details": "Toon of verberg fotodetails",
   "face_suggestion_unnamed_faces": "{count, plural, one {# naamloos gezicht} other {# naamloze gezichten}}",
+  "face_suggestion_video_time": "Op {time} in de video",
   "faces": "gezichten",
   "faces_count": "{count, plural, one {# gezicht} other {# gezichten}}",
   "failed_to_load_albums": "Laden van albums mislukt",
