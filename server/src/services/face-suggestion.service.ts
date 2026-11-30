@@ -131,7 +131,7 @@ export class FaceSuggestionService extends BaseService {
     // re-flagging this face and asking an admin to undo the confirmation. A failure anywhere in the chain
     // rolls the whole transaction back — including the claim — so a retried confirm sees the row still
     // pending (R4: strictly safer than a claimed-but-never-applied row).
-    const claimed = await this.databaseRepository.transaction(async (trx) => {
+    const claimed = await this.databaseRepository.runInTransaction(async (trx) => {
       const claimed = await this.facePersonVerdictRepository.claimPending(
         personId,
         assetFaceId,

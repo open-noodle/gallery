@@ -1,6 +1,7 @@
 import { renderInViewerSpace } from '#lib/gallery/viewer-space.test-helpers.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import AssetAddToCollectionModal from '#lib/modals/AssetAddToCollectionModal.svelte';
+import { queryClient } from '#lib/queries/client.ts';
 import { factory } from '#test/unit/factories.ts';
 import { renderWithTooltips } from '#test/unit/helpers.ts';
 import { AssetTypeEnum } from '@immich/sdk';
@@ -43,7 +44,7 @@ describe('AssetViewerNavBar component', () => {
   };
 
   afterEach(() => {
-    authManager.reset();
+    queryClient.clear();
   });
 
   afterAll(() => {

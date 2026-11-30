@@ -112,7 +112,7 @@
   bind:this={container}
   class="relative inline-flex"
   data-testid="people-face-statistics-info"
-  use:clickOutside={{ onOutclick: closeDetails, onEscape: closeDetails }}
+  {@attach clickOutside({ onOutclick: closeDetails, onEscape: closeDetails })}
 >
   <IconButton
     aria-controls={detailsId}

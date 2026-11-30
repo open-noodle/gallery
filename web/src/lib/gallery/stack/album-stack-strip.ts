@@ -1,5 +1,6 @@
 import { albumStackPreferences } from '#lib/gallery/stack/album-stack-preferences.svelte.ts';
 import { getAlbumStack, getAssetInfo, type AssetResponseDto, type StackResponseDto } from '@immich/sdk';
+import { queryOptions } from '@tanstack/svelte-query';
 import { page } from '$app/state';
 
 /**
@@ -23,6 +24,14 @@ export const loadAlbumStackStripIds = async (stackId: string, albumId: string | 
     return;
   }
 };
+
+/** `loadAlbumStackStripIds` as a query under the stack's own key, so a stack change refetches it. `null` is the whole stack. */
+export const getAlbumStackStripIdsQuery = (stackId: string, albumId: string | undefined) =>
+  queryOptions({
+    queryKey: ['stacks', stackId, 'album-strip', albumId, albumStackPreferences.stripInAlbum],
+    queryFn: async () => (await loadAlbumStackStripIds(stackId, albumId)) ?? null,
+    staleTime: 0,
+  });
 
 /**
 The photo that stands for `asset`'s stack in the album once `asset` has left it (remove from album in the viewer): the

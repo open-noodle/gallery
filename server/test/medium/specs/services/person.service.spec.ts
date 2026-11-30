@@ -957,7 +957,7 @@ describe(PersonService.name, () => {
         factory.auth({ user: { id: user.id } }),
       );
 
-      expect(buckets.reduce((total, bucket) => total + Number(bucket.count), 0)).toBe(2);
+      expect(buckets.reduce((total, bucket) => total + bucket.count, 0)).toBe(2);
     });
 
     it('repairs previously merged faces when people identity maintenance runs', async () => {
@@ -999,7 +999,7 @@ describe(PersonService.name, () => {
         },
         factory.auth({ user: { id: user.id } }),
       );
-      expect(bucketsBeforeRepair.reduce((total, bucket) => total + Number(bucket.count), 0)).toBe(1);
+      expect(bucketsBeforeRepair.reduce((total, bucket) => total + bucket.count, 0)).toBe(1);
 
       jobMock.queue.mockResolvedValue();
       await expect(
@@ -1021,7 +1021,7 @@ describe(PersonService.name, () => {
         },
         factory.auth({ user: { id: user.id } }),
       );
-      expect(bucketsAfterRepair.reduce((total, bucket) => total + Number(bucket.count), 0)).toBe(2);
+      expect(bucketsAfterRepair.reduce((total, bucket) => total + bucket.count, 0)).toBe(2);
     });
   });
 

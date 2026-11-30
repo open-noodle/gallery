@@ -1,14 +1,10 @@
 <script lang="ts">
-  import { tagChangeConfirmationThreshold } from '#lib/constants.ts';
-  import { createMutation, createQuery } from '#lib/queries/client.ts';
-  import {
-    getAllTagsQuery,
-    getTagsForAssetsQuery,
-    updateAssetTagsMutation,
-    upsertTagsMutation,
-  } from '#lib/queries/tag.query.ts';
-  import { FormModal, modalManager, toastManager } from '@immich/ui';
+  import { notifyTagAssets } from '#lib/gallery/utils/tag-assets-result.ts';
+  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { bulkTagAssetsMutation, getAllTagsQuery, upsertTagsMutation } from '#lib/queries/tag.query.ts';
+  import { FormModal, toastManager } from '@immich/ui';
   import { mdiTag } from '@mdi/js';
+  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';
   import Combobox, { type ComboBoxOption } from '../components/shared-components/Combobox.svelte';
@@ -21,142 +17,73 @@
 
   let { onClose, assetIds }: Props = $props();
 
-  const allTagsQuery = createQuery(getAllTagsQuery);
-  const assignmentsQuery = createQuery(() => getTagsForAssetsQuery(assetIds));
-  const updateAssetTags = createMutation(updateAssetTagsMutation);
-  const upsertTags = createMutation(upsertTagsMutation);
-
-  const addedIds = new SvelteSet<string>();
-  const removedIds = new SvelteSet<string>();
-
-  const allTags = $derived(allTagsQuery.data ?? []);
-  const tagMap = $derived(new Map(allTags.map((tag) => [tag.id, tag])));
-  const assignedCounts = $derived(
-    new Map((assignmentsQuery.data ?? []).map(({ tagId, assetIds }) => [tagId, assetIds?.length ?? 0])),
-  );
-  const selectedTags = $derived([
-    ...[...assignedCounts]
-      .filter(([id]) => !addedIds.has(id) && !removedIds.has(id))
-      .map(([id, count]) => ({ id, count })),
-    ...[...addedIds].map((id) => ({ id, count: assetIds.length })),
-  ]);
-  const fullTagIds = $derived(
-    new Set(selectedTags.filter(({ count }) => count === assetIds.length).map(({ id }) => id)),
-  );
-  const isReady = $derived(allTagsQuery.isSuccess && assignmentsQuery.isSuccess);
-  const isBusy = $derived(updateAssetTags.isPending || upsertTags.isPending);
+  const query = createQuery(getAllTagsQuery, () => queryClient);
+  const allTags = $derived(query.data ?? []);
+  let tagMap = $derived(Object.fromEntries(allTags.map((tag) => [tag.id, tag])));
+  let selectedIds = new SvelteSet<string>();
+  let disabled = $derived(selectedIds.size === 0);
+  let allowCreate: boolean = $state(true);
 
   const onSubmit = async () => {
-    if (!isReady || isBusy) {
+    if (selectedIds.size === 0) {
       return;
     }
 
-    const tagIds = [...addedIds];
-    const untagIds = [...removedIds];
-    if (tagIds.length === 0 && untagIds.length === 0) {
-      onClose(false);
-      return;
-    }
-
-    if (
-      assetIds.length > tagChangeConfirmationThreshold &&
-      !(await modalManager.showDialog({
-        prompt: $t('modify_tags_confirmation', { values: { count: assetIds.length } }),
-      }))
-    ) {
-      return;
-    }
-
-    updateAssetTags.mutate([{ assetIds, tagIds, untagIds }], {
-      onSuccess: ({ taggedCount, untaggedCount }) => {
-        if (taggedCount) {
-          toastManager.primary($t('tagged_assets', { values: { count: taggedCount } }));
-        }
-        if (untaggedCount) {
-          toastManager.primary($t('removed_tagged_assets', { values: { count: untaggedCount } }));
-        }
+    await executeMutation(bulkTagAssetsMutation, [{ tagBulkAssetsDto: { assetIds, tagIds: [...selectedIds] } }], {
+      onSuccess: (response) => {
+        notifyTagAssets($t, assetIds, response);
         onClose(true);
       },
     });
   };
 
-  const handleSelect = (option?: ComboBoxOption) => {
-    if (!option || isBusy) {
+  const handleSelect = async (option?: ComboBoxOption) => {
+    if (!option) {
       return;
     }
 
     if (option.id) {
-      selectTag(option.value);
+      selectedIds.add(option.value);
       return;
     }
 
-    upsertTags.mutate([{ tagUpsertDto: { tags: [option.label] } }], { onSuccess: ([newTag]) => selectTag(newTag.id) });
+    await executeMutation(upsertTagsMutation, [{ tagUpsertDto: { tags: [option.label] } }], {
+      onSuccess: ([newTag]) => selectedIds.add(newTag.id),
+    });
   };
 
-  const selectTag = (id: string) => {
-    removedIds.delete(id);
-    if (assignedCounts.get(id) !== assetIds.length) {
-      addedIds.add(id);
-    }
-  };
-
-  const handleRemove = (id: string) => {
-    if (isBusy) {
-      return;
-    }
-
-    addedIds.delete(id);
-    if (assignedCounts.has(id)) {
-      removedIds.add(id);
-    }
-  };
-
-  const getTooltipText = (count: number) => {
-    if (count < assetIds.length) {
-      return $t('tag_on_some_selected_assets', { values: { count, total: assetIds.length } });
-    }
-
-    return assetIds.length > 1 ? $t('tag_on_all_selected_assets', { values: { total: assetIds.length } }) : undefined;
+  const handleRemove = (tag: string) => {
+    selectedIds.delete(tag);
   };
 </script>
 
 <FormModal
   size="small"
-  title={$t('tag_add_edit')}
+  title={$t('tag_assets')}
   icon={mdiTag}
   {onClose}
   {onSubmit}
-  submitText={$t('save_tags')}
+  submitText={$t('tag_assets')}
   onOpenAutoFocus={(event) => event.preventDefault()}
-  disabled={!isReady || isBusy || (selectedTags.length === 0 && assignedCounts.size === 0)}
+  {disabled}
 >
-  {#if allTagsQuery.isError || assignmentsQuery.isError}
-    <p role="alert">{$t('errors.failed_to_tag_assets')}</p>
-  {/if}
   <div class="my-4 flex flex-col gap-2">
     <Combobox
       onSelect={handleSelect}
       label={$t('tag')}
-      allowCreate
-      disabled={isBusy}
+      {allowCreate}
       defaultFirstOption
-      options={allTags
-        .filter((tag) => !fullTagIds.has(tag.id))
-        .map((tag) => ({ id: tag.id, label: tag.value, value: tag.id }))}
+      options={allTags.map((tag) => ({ id: tag.id, label: tag.value, value: tag.id }))}
       placeholder={$t('search_tags')}
-      forceFocus={isReady && assignedCounts.size === 0}
+      forceFocus
     />
   </div>
+
   <section class="flex flex-wrap gap-1 pt-2">
-    {#each selectedTags as { id, count } (id)}
-      {const tag = $derived(tagMap.get(id))}
+    {#each selectedIds as tagId (tagId)}
+      {const tag = $derived(tagMap[tagId])}
       {#if tag}
-        <TagPill
-          label={tag.value}
-          partial={count < assetIds.length}
-          tooltipText={getTooltipText(count)}
-          onRemove={() => handleRemove(id)}
-        />
+        <TagPill label={tag.value} onRemove={() => handleRemove(tagId)} />
       {/if}
     {/each}
   </section>

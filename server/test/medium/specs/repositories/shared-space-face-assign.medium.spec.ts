@@ -374,7 +374,7 @@ const carolPersonCount = (ownerId: string) =>
     .select((eb) => eb.fn.countAll<number>().as('count'))
     .where('ownerId', '=', ownerId)
     .executeTakeFirstOrThrow()
-    .then(({ count }) => Number(count));
+    .then(({ count }) => count);
 
 describe('an owner outside the space keeps their library untouched (§3, F-6)', () => {
   it('attaches in the space only, leaving the face tag, identity and person rows alone', async () => {

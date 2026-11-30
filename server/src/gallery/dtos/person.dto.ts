@@ -1,4 +1,4 @@
-import { createZodDto } from 'nestjs-zod';
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { SourceTypeSchema } from 'src/enum.js';
 import { stringToBool } from 'src/validation.js';

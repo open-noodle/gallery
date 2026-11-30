@@ -92,7 +92,7 @@ const hiddenCount = async (spaceId: string, albumId: string, userId: string) => 
     .where('albumId', '=', albumId)
     .where('userId', '=', userId)
     .execute();
-  return Number(rows[0].count);
+  return rows[0].count;
 };
 
 describe('shared_space_album_hidden cleanup', () => {
@@ -267,7 +267,7 @@ describe('migration seeding', () => {
       .selectFrom('shared_space_album_hidden')
       .select((eb) => eb.fn.countAll<number>().as('count'))
       .execute();
-    expect(Number(after[0].count)).toBe(Number(before[0].count));
+    expect(after[0].count).toBe(before[0].count);
   });
 
   it('E20: a member who joins after the seeding gets no hidden row', async () => {

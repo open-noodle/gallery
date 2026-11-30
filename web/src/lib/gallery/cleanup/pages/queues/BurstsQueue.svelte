@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { shortcuts } from '#lib/actions/shortcut.ts';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import BurstGroupCard from '#lib/gallery/cleanup/BurstGroupCard.svelte';
@@ -9,6 +8,7 @@
   import { queueShortcuts } from '#lib/gallery/cleanup/cleanup-shortcuts.ts';
   import { CLEANUP_SDK_QUEUES, burstDecision, burstMarkOf, type BurstMark } from '#lib/gallery/cleanup/cleanup.ts';
   import { flipMotion } from '#lib/gallery/motion/index.ts';
+  import { documentShortcuts } from '#lib/gallery/utils/document-shortcuts.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
@@ -268,29 +268,31 @@
 </script>
 
 <svelte:document
-  use:shortcuts={queueShortcuts(
-    {
-      trash: () => {
-        if (focusedId) {
-          setMark(focusedId, 'trash');
-        }
+  {@attach documentShortcuts(
+    queueShortcuts(
+      {
+        trash: () => {
+          if (focusedId) {
+            setMark(focusedId, 'trash');
+          }
+        },
+        keep: () => {
+          if (focusedId) {
+            setMark(focusedId, 'keep');
+          }
+        },
+        // Bursts are resolved a group at a time, so there is no selection to fill or clear.
+        selectAll: () => {},
+        clear: () => {},
+        open: () => {
+          const id = focusedId ?? pager.groups[0]?.assets[0]?.id;
+          if (id) {
+            photoWindow = { id };
+          }
+        },
       },
-      keep: () => {
-        if (focusedId) {
-          setMark(focusedId, 'keep');
-        }
-      },
-      // Bursts are resolved a group at a time, so there is no selection to fill or clear.
-      selectAll: () => {},
-      clear: () => {},
-      open: () => {
-        const id = focusedId ?? pager.groups[0]?.assets[0]?.id;
-        if (id) {
-          photoWindow = { id };
-        }
-      },
-    },
-    () => assetViewerManager.isViewing || isModalOpen() || photoWindow !== null,
+      () => assetViewerManager.isViewing || isModalOpen() || photoWindow !== null,
+    ),
   )}
 />
 

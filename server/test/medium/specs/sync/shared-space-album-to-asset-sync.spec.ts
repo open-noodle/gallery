@@ -1,4 +1,5 @@
 import { Kysely } from 'kysely';
+import { TransactionHandle } from 'src/database.js';
 import { AlbumUserRole, AssetVisibility, SharedSpaceRole, SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
@@ -13,6 +14,9 @@ import { getKyselyDB } from 'test/utils.js';
 //   - getDeletes: reads album_asset_audit scoped to albums in accessibleSpaceAlbums
 
 let defaultDatabase: Kysely<DB>;
+
+// Runs the sync queries outside a transaction.
+const trx = { unwrap: () => defaultDatabase } as TransactionHandle;
 
 const NOW_ID = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
 const BEFORE_UPDATE_ID = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
@@ -34,7 +38,7 @@ describe('SharedSpaceAlbumToAssetSync.getBackfill', () => {
     const { asset } = await ctx.newAsset({ ownerId: owner.id });
     await ctx.newAlbumAsset({ albumId: album.id, assetId: asset.id });
 
-    const stream = sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id);
+    const stream = sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id);
     const result: any[] = await Array.fromAsync(stream);
     expect(result.map((r: any) => r.assetId)).toContain(asset.id);
     expect(result.find((r: any) => r.assetId === asset.id)?.albumId).toBe(album.id);
@@ -48,7 +52,7 @@ describe('SharedSpaceAlbumToAssetSync.getBackfill', () => {
     const { asset } = await ctx.newAsset({ ownerId: owner.id });
     await ctx.newAlbumAsset({ albumId: a1.id, assetId: asset.id });
 
-    const stream = sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, a2.id, owner.id);
+    const stream = sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, a2.id, owner.id);
     const result: any[] = await Array.fromAsync(stream);
     expect(result).toHaveLength(0);
   });
@@ -67,7 +71,7 @@ describe('SharedSpaceAlbumToAssetSync.getUpserts', () => {
     await ctx.newSharedSpaceMember({ spaceId: space.id, userId: member.id, role: SharedSpaceRole.Editor });
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
 
-    const stream = sut.getUpserts({ nowId: NOW_ID, userId: member.id });
+    const stream = sut.getUpserts({ trx, nowId: NOW_ID, userId: member.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result.some((r: any) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
   });
@@ -82,7 +86,7 @@ describe('SharedSpaceAlbumToAssetSync.getUpserts', () => {
     const { space } = await ctx.newSharedSpace({ createdById: owner.id });
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
 
-    const stream = sut.getUpserts({ nowId: NOW_ID, userId: stranger.id });
+    const stream = sut.getUpserts({ trx, nowId: NOW_ID, userId: stranger.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result.some((r: any) => r.albumId === album.id)).toBe(false);
   });
@@ -100,14 +104,14 @@ describe('SharedSpaceAlbumToAssetSync.getUpserts', () => {
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
 
     // Confirm membership row is visible before soft-delete
-    const streamBefore = sut.getUpserts({ nowId: NOW_ID, userId: member.id });
+    const streamBefore = sut.getUpserts({ trx, nowId: NOW_ID, userId: member.id });
     const resultBefore: any[] = await Array.fromAsync(streamBefore);
     expect(resultBefore.some((r: any) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
 
     // Soft-delete the album
     await db.updateTable('album').set({ deletedAt: new Date() }).where('id', '=', album.id).execute();
 
-    const stream = sut.getUpserts({ nowId: NOW_ID, userId: member.id });
+    const stream = sut.getUpserts({ trx, nowId: NOW_ID, userId: member.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result.some((r: any) => r.albumId === album.id)).toBe(false);
   });
@@ -126,7 +130,7 @@ describe('SharedSpaceAlbumToAssetSync.getUpserts', () => {
     await ctx.newSharedSpaceMember({ spaceId: space.id, userId: member.id, role: SharedSpaceRole.Editor });
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
 
-    const stream = sut.getUpserts({ nowId: NOW_ID, userId: member.id });
+    const stream = sut.getUpserts({ trx, nowId: NOW_ID, userId: member.id });
     const result: any[] = await Array.fromAsync(stream);
     const assetIds = result.map((r: any) => r.assetId);
     expect(assetIds).toContain(timeline.id); // shareable membership delivered
@@ -142,7 +146,7 @@ describe('SharedSpaceAlbumToAssetSync.getUpserts', () => {
     await ctx.newAlbumAsset({ albumId: album.id, assetId: hidden.id });
     await ctx.newAlbumAsset({ albumId: album.id, assetId: timeline.id });
 
-    const stream = sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id);
+    const stream = sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id);
     const result: any[] = await Array.fromAsync(stream);
     const assetIds = result.map((r: any) => r.assetId);
     expect(assetIds).toContain(timeline.id);
@@ -169,7 +173,7 @@ describe('SharedSpaceAlbumToAssetSync.getUpserts', () => {
     await ctx.newSharedSpaceAlbum({ spaceId: spaceB.id, albumId: album.id });
 
     for (const userId of [memberA.id, memberB.id]) {
-      const stream = sut.getUpserts({ nowId: NOW_ID, userId });
+      const stream = sut.getUpserts({ trx, nowId: NOW_ID, userId });
       const result: any[] = await Array.fromAsync(stream);
       expect(result.map((r: any) => r.assetId)).not.toContain(hidden.id);
     }
@@ -187,7 +191,7 @@ describe('SharedSpaceAlbumToAssetSync.getUpserts', () => {
     await ctx.newSharedSpaceMember({ spaceId: space.id, userId: member.id, role: SharedSpaceRole.Editor });
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
 
-    const stream = sut.getUpserts({ nowId: NOW_ID, userId: member.id });
+    const stream = sut.getUpserts({ trx, nowId: NOW_ID, userId: member.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result.map((r: any) => r.assetId)).toContain(asset.id);
   });
@@ -207,7 +211,7 @@ describe('SharedSpaceAlbumToAssetSync.getDeletes', () => {
     // Insert an album_asset_audit row directly (written by asset removal triggers)
     await db.insertInto('album_asset_audit').values({ assetId: asset.id, albumId: album.id }).execute();
 
-    const stream = sut.getDeletes({ nowId: NOW_ID, userId: member.id });
+    const stream = sut.getDeletes({ trx, nowId: NOW_ID, userId: member.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result.some((r: any) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
   });
@@ -223,7 +227,7 @@ describe('SharedSpaceAlbumToAssetSync.getDeletes', () => {
 
     await db.insertInto('album_asset_audit').values({ assetId: asset.id, albumId: album.id }).execute();
 
-    const stream = sut.getDeletes({ nowId: NOW_ID, userId: stranger.id });
+    const stream = sut.getDeletes({ trx, nowId: NOW_ID, userId: stranger.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result).toHaveLength(0);
   });
@@ -247,7 +251,9 @@ describe('SharedSpaceAlbumToAssetSync — contributions (album_space_asset)', ()
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
     await ctx.newAlbumSpaceAsset({ albumId: album.id, assetId: asset.id, spaceId: space.id });
 
-    const rows = await drain(sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id));
+    const rows = await drain(
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id),
+    );
     expect(rows.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
   });
 
@@ -263,7 +269,9 @@ describe('SharedSpaceAlbumToAssetSync — contributions (album_space_asset)', ()
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
     await ctx.newAlbumSpaceAsset({ albumId: album.id, assetId: asset.id, spaceId: space.id });
 
-    const rows = await drain(sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id));
+    const rows = await drain(
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id),
+    );
     expect(rows.some((r) => r.assetId === asset.id)).toBe(false);
   });
 
@@ -280,7 +288,7 @@ describe('SharedSpaceAlbumToAssetSync — contributions (album_space_asset)', ()
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
     await ctx.newAlbumSpaceAsset({ albumId: album.id, assetId: asset.id, spaceId: space.id });
 
-    const rows = await drain(sut.getUpserts({ nowId: NOW_ID, userId: member.id }));
+    const rows = await drain(sut.getUpserts({ trx, nowId: NOW_ID, userId: member.id }));
     expect(rows.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
   });
 
@@ -297,7 +305,7 @@ describe('SharedSpaceAlbumToAssetSync — contributions (album_space_asset)', ()
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
     await ctx.newAlbumSpaceAsset({ albumId: album.id, assetId: asset.id, spaceId: space.id });
 
-    const rows = await drain(sut.getUpserts({ nowId: NOW_ID, userId: member.id }));
+    const rows = await drain(sut.getUpserts({ trx, nowId: NOW_ID, userId: member.id }));
     expect(rows.some((r) => r.assetId === asset.id)).toBe(false);
   });
 
@@ -312,7 +320,7 @@ describe('SharedSpaceAlbumToAssetSync — contributions (album_space_asset)', ()
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
     await ctx.newAlbumSpaceAsset({ albumId: album.id, assetId: asset.id, spaceId: space.id });
 
-    const rows = await drain(sut.getUpserts({ nowId: NOW_ID, userId: stranger.id }));
+    const rows = await drain(sut.getUpserts({ trx, nowId: NOW_ID, userId: stranger.id }));
     expect(rows.some((r) => r.assetId === asset.id)).toBe(false);
   });
 
@@ -333,7 +341,7 @@ describe('SharedSpaceAlbumToAssetSync — contributions (album_space_asset)', ()
     await db.deleteFrom('album_space_asset').where('albumId', '=', album.id).where('assetId', '=', asset.id).execute();
 
     for (const viewer of [member.id, carol.id]) {
-      const rows = await drain(sut.getDeletes({ nowId: NOW_ID, userId: viewer }));
+      const rows = await drain(sut.getDeletes({ trx, nowId: NOW_ID, userId: viewer }));
       expect(rows.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
     }
   });
@@ -351,7 +359,7 @@ describe('SharedSpaceAlbumToAssetSync — contributions (album_space_asset)', ()
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
     await ctx.newAlbumSpaceAsset({ albumId: album.id, assetId: asset.id, spaceId: space.id });
 
-    const before = await drain(sut.getUpserts({ nowId: NOW_ID, userId: member.id }));
+    const before = await drain(sut.getUpserts({ trx, nowId: NOW_ID, userId: member.id }));
     expect(before.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
 
     // Member leaves S → shared_space_member_delete_album_audit revokes the album grant (#752), same
@@ -362,7 +370,7 @@ describe('SharedSpaceAlbumToAssetSync — contributions (album_space_asset)', ()
       .where('userId', '=', member.id)
       .execute();
 
-    const after = await drain(sut.getUpserts({ nowId: NOW_ID, userId: member.id }));
+    const after = await drain(sut.getUpserts({ trx, nowId: NOW_ID, userId: member.id }));
     expect(after.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(false);
   });
 
@@ -387,9 +395,9 @@ describe('SharedSpaceAlbumToAssetSync — contributions (album_space_asset)', ()
       .where('albumId', '=', album.id)
       .execute();
     expect(remaining).toHaveLength(0);
-    const deletes = await drain(sut.getDeletes({ nowId: NOW_ID, userId: member.id }));
+    const deletes = await drain(sut.getDeletes({ trx, nowId: NOW_ID, userId: member.id }));
     expect(deletes.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
-    const upserts = await drain(sut.getUpserts({ nowId: NOW_ID, userId: member.id }));
+    const upserts = await drain(sut.getUpserts({ trx, nowId: NOW_ID, userId: member.id }));
     expect(upserts.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
 
     // Post-conversion removal (P1-6 spec seed): the owner now removes the asset — devices must get
@@ -400,11 +408,11 @@ describe('SharedSpaceAlbumToAssetSync — contributions (album_space_asset)', ()
       deletes.filter((r) => r.albumId === album.id && r.assetId === asset.id).map((r) => r.id),
     );
     await albumRepo.removeAssetIds(album.id, [asset.id]);
-    const deletesAfter = await drain(sut.getDeletes({ nowId: NOW_ID, userId: member.id }));
+    const deletesAfter = await drain(sut.getDeletes({ trx, nowId: NOW_ID, userId: member.id }));
     expect(
       deletesAfter.some((r) => r.albumId === album.id && r.assetId === asset.id && !conversionTombstoneIds.has(r.id)),
     ).toBe(true);
-    const upsertsAfter = await drain(sut.getUpserts({ nowId: NOW_ID, userId: member.id }));
+    const upsertsAfter = await drain(sut.getUpserts({ trx, nowId: NOW_ID, userId: member.id }));
     expect(upsertsAfter.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(false);
   });
 });
@@ -441,10 +449,10 @@ describe('SharedSpaceAlbumToAssetSync — multi-space co-linked album (I2 §8.3)
     const { ctx, sut } = setup();
     const { album, asset, memberS1, memberS2 } = await seedDisjoint(ctx);
 
-    const s2 = await drain(sut.getUpserts({ nowId: NOW_ID, userId: memberS2.id }));
+    const s2 = await drain(sut.getUpserts({ trx, nowId: NOW_ID, userId: memberS2.id }));
     expect(s2.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(false);
 
-    const s1 = await drain(sut.getUpserts({ nowId: NOW_ID, userId: memberS1.id }));
+    const s1 = await drain(sut.getUpserts({ trx, nowId: NOW_ID, userId: memberS1.id }));
     expect(s1.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
   });
 
@@ -452,10 +460,14 @@ describe('SharedSpaceAlbumToAssetSync — multi-space co-linked album (I2 §8.3)
     const { ctx, sut } = setup();
     const { album, asset, memberS1, memberS2 } = await seedDisjoint(ctx);
 
-    const s2 = await drain(sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, memberS2.id));
+    const s2 = await drain(
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, memberS2.id),
+    );
     expect(s2.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(false);
 
-    const s1 = await drain(sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, memberS1.id));
+    const s1 = await drain(
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, memberS1.id),
+    );
     expect(s1.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
   });
 });
@@ -494,7 +506,7 @@ describe('SharedSpaceAlbumToAssetSync — unlink revocation + re-link re-deliver
       .executeTakeFirst();
     expect(row).toBeDefined();
     // … but the member device receives a delete tombstone (album stays accessible via S2).
-    const deletes = await drain(sut.getDeletes({ nowId: NOW_ID, userId: m.id }));
+    const deletes = await drain(sut.getDeletes({ trx, nowId: NOW_ID, userId: m.id }));
     expect(deletes.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
   });
 
@@ -516,6 +528,7 @@ describe('SharedSpaceAlbumToAssetSync — unlink revocation + re-link re-deliver
     // A device that acked past the original updateId must re-receive the edge.
     const rows = await drain(
       sut.getUpserts({
+        trx,
         nowId: NOW_ID,
         userId: m.id,
         ack: { type: SyncEntityType.SharedSpaceAlbumToAssetV1, updateId: before.updateId },
@@ -544,7 +557,7 @@ describe('SharedSpaceAlbumToAssetSync — unlink revocation + re-link re-deliver
     const removed = await spaceRepo.removeOwnedAlbumLinksAddedBy(s1.id, dep.id);
     expect(removed).toContain(album.id);
 
-    const deletes = await drain(sut.getDeletes({ nowId: NOW_ID, userId: m.id }));
+    const deletes = await drain(sut.getDeletes({ trx, nowId: NOW_ID, userId: m.id }));
     expect(deletes.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
     // sanity: retention here too
     const row = await db
@@ -556,7 +569,7 @@ describe('SharedSpaceAlbumToAssetSync — unlink revocation + re-link re-deliver
     // Over-revocation guard: only s1's link was removed — the album stays linked via s2, so
     // the whole-album drop must NOT reach m. Mirrors the album-level assert in the next test.
     const albumSync = new GallerySyncRepository(ctx.database).sharedSpaceAlbum;
-    const albumDeletes = await drain(albumSync.getDeletes({ nowId: NOW_ID, userId: m.id }));
+    const albumDeletes = await drain(albumSync.getDeletes({ trx, nowId: NOW_ID, userId: m.id }));
     expect(JSON.stringify(albumDeletes)).not.toContain(album.id);
   });
 
@@ -579,12 +592,12 @@ describe('SharedSpaceAlbumToAssetSync — unlink revocation + re-link re-deliver
 
     await spaceRepo.removeAlbum(space.id, album.id);
 
-    const edgeDeletes = await drain(sut.getDeletes({ nowId: NOW_ID, userId: m.id }));
+    const edgeDeletes = await drain(sut.getDeletes({ trx, nowId: NOW_ID, userId: m.id }));
     expect(edgeDeletes.some((r) => r.albumId === album.id)).toBe(false);
     // Album-metadata sync delivers the whole-album drop via the (gated) grant tombstone. Adjust
     // the sut property + delete-row shape to mirror sync-shared-space-album.spec.ts.
     const albumSync = new GallerySyncRepository(ctx.database).sharedSpaceAlbum;
-    const albumDeletes = await drain(albumSync.getDeletes({ nowId: NOW_ID, userId: m.id }));
+    const albumDeletes = await drain(albumSync.getDeletes({ trx, nowId: NOW_ID, userId: m.id }));
     expect(JSON.stringify(albumDeletes)).toContain(album.id);
   });
 });

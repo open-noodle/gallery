@@ -423,6 +423,7 @@ export class MediaService extends BaseService {
         format: fullsizeFormat,
         quality: image.fullsize.quality,
         progressive: image.fullsize.progressive,
+        effort: image.fullsize.effort,
         decodingTier: 0,
       } as const;
       promises.push(this.mediaRepository.generateThumbnail(decoded, fullsizeOptions, fullsizeFile.path));
@@ -513,14 +514,15 @@ export class MediaService extends BaseService {
       orientation: Buffer.isBuffer(inputImage) && exifOrientation ? Number(exifOrientation) : undefined,
     });
 
-    const thumbnailPath = StorageCore.getPersonThumbnailPath({ ownerId, personGroupId });
+    const thumbnailPath = StorageCore.getPersonThumbnailPath({ ownerId, personGroupId }, image.thumbnail.format);
     this.storageCore.ensureFolders(thumbnailPath);
 
     const thumbnailOptions: GenerateThumbnailOptions = {
       colorspace: image.colorspace,
-      format: ImageFormat.Jpeg,
+      format: image.thumbnail.format,
       quality: image.thumbnail.quality,
-      progressive: false,
+      progressive: image.thumbnail.progressive,
+      effort: image.thumbnail.effort,
       processInvalidImages: false,
       size: FACE_THUMBNAIL_SIZE,
       edits: [
@@ -541,10 +543,14 @@ export class MediaService extends BaseService {
     await this.mediaRepository.generateThumbnail(decoded, thumbnailOptions, thumbnailPath);
 
     // Persist person thumbnail to S3 if needed
-    const relativeKey = getRelativePersonThumbnailPath({ ownerId, personGroupId });
-    const finalPath = await this.backendMedia.persistFile(thumbnailPath, relativeKey, 'image/jpeg');
+    const { format } = image.thumbnail;
+    const relativeKey = getRelativePersonThumbnailPath({ ownerId, personGroupId }, format);
+    const finalPath = await this.backendMedia.persistFile(thumbnailPath, relativeKey, `image/${format}`);
 
     await this.personRepository.update({ ownerId, personGroupId, thumbnailPath: finalPath });
+    if (data.thumbnailPath && data.thumbnailPath !== finalPath) {
+      await this.jobRepository.queue({ name: JobName.FileDelete, data: { files: [data.thumbnailPath] } });
+    }
 
     return JobStatus.Success;
   }

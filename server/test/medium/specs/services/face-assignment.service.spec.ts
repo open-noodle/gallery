@@ -192,7 +192,7 @@ describe(FaceAssignmentService.name, () => {
       const before = await placement(ctx, face.id);
 
       await expect(
-        ctx.get(DatabaseRepository).transaction(async (trx) => {
+        ctx.get(DatabaseRepository).runInTransaction(async (trx) => {
           await sut.assignFaces({ personGroupId: target.personGroupId, faceIds: [face.id], strength: 'manual' }, trx);
           throw new Error('caller failed');
         }),

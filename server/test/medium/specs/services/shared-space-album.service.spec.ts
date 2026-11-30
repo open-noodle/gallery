@@ -45,7 +45,7 @@ const setup = () => {
       AssetRepository,
       GalleryAssetRepository,
       // L7: removeMember wraps the membership delete + owned-album unlink in
-      // this.databaseRepository.transaction() — needs a real connection to the test DB.
+      // this.databaseRepository.runInTransaction() — needs a real connection to the test DB.
       DatabaseRepository,
       SharedSpaceRepository,
       StackRepository,

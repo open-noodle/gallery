@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { shortcuts } from '#lib/actions/shortcut.ts';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import SpaceHogList from '#lib/gallery/cleanup/SpaceHogList.svelte';
@@ -11,6 +10,7 @@
     CLEANUP_SPACE_HOG_DEFAULT_MIN_SIZE,
     CLEANUP_SPACE_HOG_MIN_SIZES,
   } from '#lib/gallery/cleanup/cleanup.ts';
+  import { documentShortcuts } from '#lib/gallery/utils/document-shortcuts.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getByteUnitString } from '#lib/utils/byte-units.ts';
@@ -153,24 +153,26 @@
 </script>
 
 <svelte:document
-  use:shortcuts={queueShortcuts(
-    {
-      trash: () => {
-        if (focusedId) {
-          void onTrash(focusedId);
-        }
+  {@attach documentShortcuts(
+    queueShortcuts(
+      {
+        trash: () => {
+          if (focusedId) {
+            void onTrash(focusedId);
+          }
+        },
+        keep: () => {
+          if (focusedId) {
+            void onKeep(focusedId);
+          }
+        },
+        // Space hogs acts on one row at a time, so there is no selection to fill or clear.
+        selectAll: () => {},
+        clear: () => (focusedId = null),
+        open: () => void openAsset(focusedId ?? pager.items[0]?.id ?? null),
       },
-      keep: () => {
-        if (focusedId) {
-          void onKeep(focusedId);
-        }
-      },
-      // Space hogs acts on one row at a time, so there is no selection to fill or clear.
-      selectAll: () => {},
-      clear: () => (focusedId = null),
-      open: () => void openAsset(focusedId ?? pager.items[0]?.id ?? null),
-    },
-    () => assetViewerManager.isViewing || isModalOpen(),
+      () => assetViewerManager.isViewing || isModalOpen(),
+    ),
   )}
 />
 

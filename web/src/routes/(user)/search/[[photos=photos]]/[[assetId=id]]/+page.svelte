@@ -25,8 +25,10 @@
   } from '#lib/gallery/search/search-page.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
-  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
+  import { getPersonQuery } from '#lib/queries/person.query.ts';
+  import { getTagByIdQuery } from '#lib/queries/tag.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { lang, locale } from '#lib/stores/preferences.store.ts';
@@ -37,8 +39,6 @@
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import {
     AssetVisibility,
-    getPerson,
-    getTagById,
     searchAssets,
     searchSmart,
     type AlbumResponseDto,
@@ -224,7 +224,7 @@
           return scopedPersonNames.get(personId) || $t('no_name');
         }
 
-        const person = await getPerson({ id: personId });
+        const person = await queryClient.query(getPersonQuery(personId));
 
         if (person.name === '') {
           return $t('no_name');
@@ -243,7 +243,7 @@
     }
     const tagNames = await Promise.all(
       tagIds.map(async (tagId) => {
-        const tag = await getTagById({ id: tagId });
+        const tag = await queryClient.query(getTagByIdQuery(tagId));
 
         return tag.value;
       }),

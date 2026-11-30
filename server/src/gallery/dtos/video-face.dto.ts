@@ -1,4 +1,4 @@
-import { createZodDto } from 'nestjs-zod';
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 
 // Sightings of a video face sampled across the whole video (specs/2026-10-31-video-face-frames-design.md, Phase 2).
