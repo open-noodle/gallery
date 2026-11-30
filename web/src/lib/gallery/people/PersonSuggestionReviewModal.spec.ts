@@ -11,11 +11,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
-vi.mock('svelte-i18n', () => ({
-  t: { subscribe: (run: (f: (k: string) => string) => void) => (run((k) => k), () => {}) },
-  locale: { subscribe: (run: (v: string) => void) => (run('en-US'), () => {}) },
-}));
-
 vi.mock('$app/state', async () => {
   const { reactivePageMock } = await import('#lib/gallery/__mocks__/reactive-page.mock.svelte.ts');
   return { page: reactivePageMock };

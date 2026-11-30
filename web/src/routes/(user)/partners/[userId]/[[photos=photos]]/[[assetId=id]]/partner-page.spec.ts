@@ -1,4 +1,6 @@
 import TestWrapper from '#lib/components/TestWrapper.svelte';
+import { queryClient } from '#lib/queries/client.ts';
+import { getUserQuery } from '#lib/queries/user.query.ts';
 import type { UserResponseDto } from '@immich/sdk';
 import type { Component } from 'svelte';
 import { render } from 'vitest-browser-svelte';
@@ -73,11 +75,11 @@ function makePartner(overrides: Partial<UserResponseDto> = {}): UserResponseDto 
 }
 
 async function renderPage() {
+  const partner = makePartner();
+  queryClient.setQueryData(getUserQuery(partner.id).queryKey, partner);
   const props = {
-    data: {
-      partner: makePartner(),
-      meta: { title: 'Partner User' },
-    },
+    params: { userId: partner.id },
+    data: { meta: { title: 'Partner User' } },
   };
 
   return render(TestWrapper as Component<{ component: typeof PartnerPage; componentProps: typeof props }>, {

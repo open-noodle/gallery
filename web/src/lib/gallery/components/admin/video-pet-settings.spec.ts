@@ -28,12 +28,7 @@ const makeConfig = (video?: Partial<AdminConfigDto['machineLearning']['petDetect
   }) as unknown as AdminConfigDto;
 
 /** The number field whose `<label for>` reads `label` (see video-face-settings.spec.ts for why not by role). */
-const numberField = (label: string) => {
-  const input = document.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(label)}"]`)?.control;
-  expect(input).toBeInstanceOf(HTMLInputElement);
-  expect((input as HTMLInputElement).type).toBe('number');
-  return page.elementLocator(input!);
-};
+const numberField = (label: string) => page.getByRole('spinbutton', { name: label });
 
 describe('VideoPetSettings', () => {
   it('shows the switch and keeps the tuning fields disabled until the feature is on', async () => {
