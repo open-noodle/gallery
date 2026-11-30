@@ -226,4 +226,26 @@ void main() {
       expect(dto.createdAt.isPresent, isFalse);
     });
   });
+
+  test('updateAlbum stores a null description as an empty string', () async {
+    final owner = UserDto(id: 'user1', email: 'user1@immich.app', name: 'User 1', profileChangedAt: DateTime(2026));
+    when(() => mockApi.updateAlbumInfo(any(), any())).thenAnswer(
+      (_) async => api.AlbumResponseDto(
+        albumName: 'Album',
+        albumThumbnailAssetId: null,
+        assetCount: 0,
+        createdAt: DateTime.utc(2026),
+        description: null,
+        hasSharedLink: false,
+        id: 'album1',
+        isActivityEnabled: true,
+        shared: false,
+        updatedAt: DateTime.utc(2026),
+      ),
+    );
+
+    final album = await repository.updateAlbum('album1', owner, name: 'Album');
+
+    expect(album.description, '');
+  });
 }

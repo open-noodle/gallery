@@ -119,7 +119,7 @@
   let potentialMergePeople: PersonResponseDto[] = $state([]);
   let isSuggestionSelectedByUser = $state(false);
 
-  let personName = $derived(person.name);
+  let personName = $derived(person.name ?? '');
   let suggestedPeople: PersonResponseDto[] = $state([]);
 
   /**
@@ -442,7 +442,7 @@
                   <EditNameInput
                     {person}
                     bind:suggestedPeople
-                    name={person.name}
+                    name={person.name ?? ''}
                     bind:isSearchingPeople
                     onChange={handleNameChange}
                     {thumbnailData}

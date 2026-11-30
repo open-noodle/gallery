@@ -11,7 +11,7 @@ describe('utils', () => {
     it('adds download=true to original media URLs when requested', () => {
       const url = getAssetMediaUrl({
         id: 'asset-1',
-        size: AssetMediaSize.Original,
+        size: 'original',
         edited: false,
         cacheKey: 'cache-1',
         download: true,

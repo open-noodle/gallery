@@ -676,6 +676,8 @@ export class SearchService extends BaseService {
   ): SearchResponseDto {
     return {
       assets: {
+        // Gallery: kept for installed apps, see GallerySearchAssetResponseExtension.
+        total: assets.length,
         count: assets.length,
         items: assets.map((asset) => mapAsset(asset, options)),
         nextPage: page.nextPage ?? null,

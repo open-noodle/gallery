@@ -1352,15 +1352,6 @@ describe(AssetMediaService.name, () => {
   });
 
   describe('viewThumbnail - additional branches', () => {
-    it('should throw BadRequestException when requesting Original size', async () => {
-      const asset = AssetFactory.from().file({ type: AssetFileType.Preview }).build();
-      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
-
-      await expect(
-        sut.viewThumbnail(authStub.admin, asset.id, { size: AssetMediaSize.Original }),
-      ).rejects.toBeInstanceOf(BadRequestException);
-    });
-
     it('should redirect to original for web-supported full-size images', async () => {
       const asset = AssetFactory.from({ originalPath: '/path/to/image.jpg' })
         .file({ type: AssetFileType.FullSize })

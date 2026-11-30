@@ -40,6 +40,7 @@ const upstreamRequestTypes = new Set<string>([
   'AssetFacesV2',
   'AssetFacesV3',
   'UserMetadataV1',
+  'PendingResetV1',
 ]);
 
 const upstreamEntityTypes = new Set<string>([
@@ -102,6 +103,7 @@ const upstreamEntityTypes = new Set<string>([
   'AssetFaceV3',
   'AssetFaceDeleteV1',
   'UserMetadataV1',
+  'SyncPendingResetV1',
   'UserMetadataDeleteV1',
   'SyncAckV1',
   'SyncResetV1',

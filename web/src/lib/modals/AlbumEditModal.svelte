@@ -19,7 +19,7 @@
   const LOCAL_FORMAT = "yyyy-MM-dd'T'HH:mm:ss.SSS";
 
   let albumName = $state(album.albumName);
-  let description = $state(album.description);
+  let description = $state(album.description ?? '');
   // `datetime-local` carries no zone, so this is the album's instant rendered in the
   // browser's zone. Luxon applies the historical offset for the date being edited.
   let createdAt = $state(DateTime.fromISO(album.createdAt).toFormat(LOCAL_FORMAT));
