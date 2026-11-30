@@ -502,3 +502,12 @@ const SearchOptionsResponseSchema = z
 
 export class SearchOptionsRequestDto extends createZodDto(SearchOptionsRequestSchema) {}
 export class SearchOptionsResponseDto extends createZodDto(SearchOptionsResponseSchema) {}
+
+// Upstream removed `total` (immich-33591). Installed Gallery and stock Immich apps parse it as required, so it stays.
+export const GallerySearchAssetResponseExtension = {
+  total: z
+    .int()
+    .min(0)
+    .describe('Total number of matching assets')
+    .meta(new HistoryBuilder().deprecated('v3.0.0').getExtensions()),
+};

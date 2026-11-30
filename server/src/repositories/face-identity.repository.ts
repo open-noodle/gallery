@@ -860,7 +860,7 @@ export class FaceIdentityRepository {
     return {
       people: people
         .filter((person) => person.name !== '')
-        .map((person) => ({ id: person.filterId ?? `person:${person.id}`, name: person.name })),
+        .map((person) => ({ id: person.filterId ?? `person:${person.id}`, name: person.name ?? '' })),
       hasUnnamedPeople: people.some((person) => person.name === ''),
     };
   }

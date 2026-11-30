@@ -17,6 +17,8 @@ import {
 } from '#lib/managers/timeline-manager/internal/search-support.svelte.ts';
 import { WebsocketSupport } from '#lib/managers/timeline-manager/internal/websocket-support.svelte.ts';
 import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
+import { queryClient } from '#lib/queries/client.ts';
+import { getTimeBucketsQuery } from '#lib/queries/timeline.query.ts';
 import { updateStackedAssetInTimeline } from '#lib/utils/actions.ts';
 import { CancellableTask } from '#lib/utils/cancellable-task.ts';
 import {

@@ -127,6 +127,7 @@ interface AssetBuilderOptions {
   assetType?: AssetType;
   visibility?: AssetVisibility;
   withCoordinates?: boolean;
+  hasCoordinates?: boolean;
   bbox?: BoundingBox;
   city?: string;
   country?: string;

@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/domain/models/album/album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
-import 'package:immich_mobile/domain/models/server_capability.model.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
 import 'package:immich_mobile/gallery/remote_album/remote_album_gallery.dart';
 import 'package:immich_mobile/gallery/search/search_scope.dart';
@@ -20,7 +19,6 @@ import 'package:immich_mobile/providers/infrastructure/album.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/current_album.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/remote_album.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
-import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:immich_mobile/providers/shared_space.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/routing/router.dart';
@@ -193,9 +191,6 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
   Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final isOwner = user != null ? user.id == _album.ownerId : false;
-    final editorCanUpdate = ref.watch(
-      serverInfoProvider.select((state) => state.serverVersion.supports(.albumEditorUpdate)),
-    );
 
     return TimelineRouteScope(
       timelineServiceBuilder: (ref, scope, groupBy) =>
@@ -212,7 +207,7 @@ class _RemoteAlbumPageState extends ConsumerState<RemoteAlbumPage> {
               .then((role) => role == AlbumUserRole.editor),
           builder: (_, snapshot) {
             final isEditor = snapshot.data ?? false;
-            final canEdit = isOwner || (isEditor && editorCanUpdate);
+            final canEdit = isOwner || isEditor;
 
             return RemoteAlbumSliverAppBar(
               kebabMenu: _AlbumKebabMenu(

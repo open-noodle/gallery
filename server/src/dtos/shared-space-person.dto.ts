@@ -1,6 +1,7 @@
 import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
-import { emptyStringToNull, isoDatetimeToDate, stringToBool } from 'src/validation.js';
+import { emptyStringToNull } from 'src/gallery/validation.js';
+import { isoDatetimeToDate, stringToBool } from 'src/validation.js';
 
 const SpacePeopleQuerySchema = z
   .object({

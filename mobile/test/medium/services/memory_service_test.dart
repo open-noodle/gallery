@@ -2,8 +2,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:immich_mobile/domain/models/memory.model.dart';
 import 'package:immich_mobile/domain/services/memory.service.dart';
 import 'package:immich_mobile/infrastructure/repositories/memory.repository.dart';
+import 'package:immich_mobile/repositories/memory_api.repository.dart';
+import 'package:mocktail/mocktail.dart';
 
 import '../repository_context.dart';
+
+// Gallery: the lane comes from the server first; offline it is the local list these cases are about.
+class _OfflineMemoryApi extends Mock implements MemoryApiRepository {
+  @override
+  Future<List<Memory>> getMemoryLane() => throw Exception('offline');
+}
 
 void main() {
   late MediumRepositoryContext ctx;
@@ -13,7 +21,7 @@ void main() {
 
   setUp(() async {
     ctx = MediumRepositoryContext();
-    sut = MemoryService(MemoryRepository(ctx.db));
+    sut = MemoryService(MemoryRepository(ctx.db), _OfflineMemoryApi());
     ownerId = (await ctx.newUser()).id;
     final now = DateTime.now();
     today = DateTime.utc(now.year, now.month, now.day);

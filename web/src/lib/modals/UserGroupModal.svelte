@@ -33,7 +33,7 @@
           return true;
         }
         const q = search.toLowerCase();
-        return name.toLowerCase().includes(q) || email.toLowerCase().includes(q);
+        return (name ?? '').toLowerCase().includes(q) || email.toLowerCase().includes(q);
       }),
   );
 

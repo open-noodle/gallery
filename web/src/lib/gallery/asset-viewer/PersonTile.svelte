@@ -71,7 +71,7 @@
     const patch = buildPersonFilterPatch(new URL(page.url.href), person);
     const personId = patch?.personIds?.[0];
     if (personId) {
-      rememberContextualPersonName(href, personId, person.name);
+      rememberContextualPersonName(href, personId, person.name ?? '');
     }
   };
 
@@ -93,7 +93,7 @@
     videoPersonSightings.toggle({
       assetId: asset.id,
       personId: person.id,
-      name: person.name,
+      name: person.name ?? '',
       faceIds: personFaces.map((face) => face.id),
       isPet: person.type === 'pet',
     });

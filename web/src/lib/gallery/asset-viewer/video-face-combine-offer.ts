@@ -31,7 +31,7 @@ export const facesToCombine = (faces: AssetFaceResponseDto[], personIds: Iterabl
     if (entry) {
       entry.faceIds.push(face.id);
     } else {
-      byPerson.set(person.id, { name: person.name, faceIds: [face.id] });
+      byPerson.set(person.id, { name: person.name ?? '', faceIds: [face.id] });
     }
   }
   return [...byPerson].filter(([, { faceIds }]) => faceIds.length > 1);
