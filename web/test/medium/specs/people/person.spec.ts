@@ -14,7 +14,9 @@ test('renaming a person to an existing name offers a merge', async ({ page, data
   await app.person.doneButton.click();
 
   await expect(app.person.mergeDialog('Alice')).toBeVisible();
-  expect(api.searchPerson).toHaveBeenCalledWith({ params: { name: 'alice', withHidden: true } });
+  expect(api.searchPerson).toHaveBeenCalledWith({
+    params: { name: 'alice', withHidden: true, withSharedSpaces: true },
+  });
   expect(api.updatePerson).not.toHaveBeenCalled();
 });
 
@@ -71,7 +73,7 @@ test('merging into the suggestion opens it without renaming', async ({ page, dat
   await app.dialogButton('yes').click();
 
   await expect(page).toHaveURL(new RegExp(`/people/${alice.id}`));
-  expect(api.mergePeople).toHaveBeenCalledWith({ body: { ids: [alice.id, unnamed.id] } });
+  expect(api.mergePersonLegacy).toHaveBeenCalledWith({ params: { id: alice.id }, body: { ids: [unnamed.id] } });
   expect(api.updatePerson).not.toHaveBeenCalled();
 });
 
@@ -88,7 +90,7 @@ test('swapping the merge suggestion keeps the new name', async ({ page, data, ap
   await app.dialogButton('yes').click();
 
   await expect.poll(() => api.updatePerson.calls.length).toBe(1);
-  expect(api.mergePeople).toHaveBeenCalledWith({ body: { ids: [unnamed.id, alice.id] } });
+  expect(api.mergePersonLegacy).toHaveBeenCalledWith({ params: { id: unnamed.id }, body: { ids: [alice.id] } });
   expect(api.updatePerson).toHaveBeenCalledWith({ params: { id: unnamed.id }, body: { name: 'Alice' } });
 });
 
@@ -132,7 +134,8 @@ test('going back from an asset opened by url stays on the person', async ({ page
   await expect(page).toHaveURL(Route.viewPerson(alice));
 });
 
-test('selects a featured photo from the timeline', async ({ page, data, api, app }) => {
+// Gallery: the person page has no featured-photo picker; the photo's own menu sets it.
+test.skip('selects a featured photo from the timeline', async ({ page, data, api, app }) => {
   const alice = factory.person({ name: 'Alice' });
   const asset = factory.personAsset(alice);
   data.addAssets(asset).addPeople(alice);

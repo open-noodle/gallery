@@ -205,6 +205,7 @@
     const [, personToBeMergedInto] = result;
 
     if (personToBeMergedInto.name !== personName && person.id === personToBeMergedInto.id) {
+      await updateName();
       await updateAssetCount();
       return { merged: true };
     }
@@ -224,6 +225,15 @@
     }
   };
 
+  const updateName = async () => {
+    try {
+      person = await updatePersonName(person, personName);
+      toastManager.primary($t('change_name_successfully'));
+    } catch (error) {
+      handleError(error, $t('errors.unable_to_save_name'));
+    }
+  };
+
   const changeName = async () => {
     viewMode = PersonPageViewMode.VIEW_ASSETS;
     person.name = personName;
@@ -235,12 +245,7 @@
       return;
     }
 
-    try {
-      person = await updatePersonName(person, personName);
-      toastManager.primary($t('change_name_successfully'));
-    } catch (error) {
-      handleError(error, $t('errors.unable_to_save_name'));
-    }
+    await updateName();
   };
 
   const handleCancelEditName = () => {
@@ -309,8 +314,9 @@
 
   // Space-person writes need the owner/editor role, read from the spaces list; offered until it says
   // otherwise (the server enforces the role on every write regardless).
+  // Leaving the page empties `data` before the component goes, and the query below still reads this then.
   const personSpaceId = $derived(
-    person.primaryProfile?.type === 'space-person' ? person.primaryProfile.spaceId : undefined,
+    person?.primaryProfile?.type === 'space-person' ? person.primaryProfile.spaceId : undefined,
   );
   const spacesQuery = createQuery(
     () => ({ ...getAllSpacesQuery(), enabled: !!personSpaceId }),

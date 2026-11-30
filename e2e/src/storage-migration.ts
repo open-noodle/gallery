@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { dirname, extname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { PNG } from 'pngjs';
@@ -1743,7 +1743,8 @@ async function assertPersonThumbnailRepathed(person: ParkedPersonThumbnail, tag:
     'SELECT "thumbnailPath" FROM person WHERE "personGroupId" = $1 AND "ownerId" = $2',
     [id, ownerId],
   );
-  const expected = `thumbs/${ownerId}/${id.slice(0, 2)}/${id.slice(2, 4)}/${id}.jpeg`;
+  // Upstream keeps the extension the thumbnail already has.
+  const expected = `thumbs/${ownerId}/${id.slice(0, 2)}/${id.slice(2, 4)}/${id}${extname(parkedKey)}`;
   assert.equal(rows[0]?.thumbnailPath, expected, `[${tag}] person ${id} thumbnail not re-pathed`);
   assert.ok(minioFileExists(expected), `[${tag}] re-pathed person thumbnail missing from MinIO: ${expected}`);
   assert.ok(!minioFileExists(parkedKey), `[${tag}] old person thumbnail key still in MinIO: ${parkedKey}`);

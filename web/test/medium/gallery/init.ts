@@ -4,6 +4,11 @@ export const galleryInitScript = () => {
     return;
   }
 
+  // A sandboxed frame (the email template preview) has an opaque origin: no cookie, no storage.
+  if (globalThis.origin === 'null') {
+    return;
+  }
+
   // The page lives for the whole worker, so localStorage outlives a test: an info panel one test opened
   // (`asset-viewer-state`) was still open in the next. Mock teardown clears cookies after every test, so a
   // missing marker cookie means this is the test's first page load: start it from clean storage.

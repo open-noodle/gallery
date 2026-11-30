@@ -72,14 +72,21 @@ export type UpstreamShape<T> = T extends unknown[]
     ? { [K in keyof T]?: UpstreamShape<T[K]> }
     : T;
 
+// Gallery's default map styles, and the host server/helmet.json allows.
+const galleryMapConfig: AdminConfig['map'] = {
+  enabled: true,
+  lightStyle: 'https://tiles.openfreemap.org/styles/positron',
+  darkStyle: 'https://tiles.openfreemap.org/styles/dark',
+};
+
 /** Upstream's admin config payload, with Gallery's server defaults under it. */
 export const withGalleryAdminConfig =
   (adminConfig: (overrides?: Partial<AdminConfig>) => UpstreamShape<AdminConfig>) =>
   (overrides: Partial<AdminConfig> = {}): AdminConfig =>
-    mergeDefaults(
-      galleryAdminConfigDefaults,
-      adminConfig(overrides) as Record<string, unknown>,
-    ) as unknown as AdminConfig;
+    mergeDefaults(galleryAdminConfigDefaults, {
+      ...(adminConfig(overrides) as Record<string, unknown>),
+      ...(!overrides.map && { map: galleryMapConfig }),
+    }) as unknown as AdminConfig;
 
 export const galleryServerConfig = { availableMemoryTypes: [] } satisfies Partial<ResponseOf<'getServerConfig'>>;
 

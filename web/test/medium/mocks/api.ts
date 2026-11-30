@@ -7,7 +7,7 @@ import { expect, type BrowserContext, type Request, type Route, type WebSocketRo
 const apiPattern = /^https?:\/\/[^/]+\/api\//;
 const socketPattern = /\/api\/socket\.io\//;
 const customCssPattern = /^https?:\/\/[^/]+\/custom\.css$/;
-const mapStylePattern = /^https:\/\/tiles\.immich\.cloud\//;
+const mapStylePattern = /^https:\/\/tiles\.(?:immich\.cloud|openfreemap\.org)\//;
 const pagePattern = /^https?:\/\/[^/]+\/(?!api\/|_app\/)/;
 const workerPattern = /^https?:\/\/[^/]+\/_app\/immutable\/workers\//;
 

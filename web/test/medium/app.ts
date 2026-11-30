@@ -466,7 +466,9 @@ const createViewer = (page: Page) => {
     facePickerSearch: page.getByPlaceholder('name_or_nickname'),
     facePickerPerson: (name: string) => page.getByRole('button').filter({ has: page.getByText(name, { exact: true }) }),
     editFacesDoneButton: page.getByRole('button', { name: 'done', exact: true }),
-    tag: (value: string) => page.getByTestId('detail-panel-tags').getByRole('link', { name: value, exact: true }),
+    // Gallery: the tag's link filters the timeline by it, and says so in its label.
+    tag: (value: string) =>
+      page.getByTestId('detail-panel-tags').getByRole('link', { name: `filter_by_tag: ${value}`, exact: true }),
     addTagButton: page.getByTestId('detail-panel-tags').getByRole('button', { name: 'add_tag', exact: true }),
     removeTagButton: page.getByTestId('detail-panel-tags').getByRole('button', { name: 'remove_tag', exact: true }),
     tagAssets: {
