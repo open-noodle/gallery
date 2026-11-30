@@ -734,7 +734,7 @@ describe('/albums', () => {
     it.each([
       ['1996-06-15T14:30:00.000Z', 'UTC with milliseconds', 200, '1996-06-15T14:30:00.000Z'],
       ['1996-06-15T14:30:00+02:00', 'a numeric offset', 200, '1996-06-15T12:30:00.000Z'],
-      ['1996-06-15T14:30Z', 'omitted seconds', 200, '1996-06-15T14:30:00.000Z'],
+      ['1996-06-15T14:30Z', 'omitted seconds', 400, undefined],
       ['1996-02-29T00:00:00.000Z', 'a real leap day', 200, '1996-02-29T00:00:00.000Z'],
       // Status only, deliberately. This row exists to pin the *grammar* boundary — the
       // schema's `\d{4}` year accepts `0001` — not storage fidelity, and year 1 does not
