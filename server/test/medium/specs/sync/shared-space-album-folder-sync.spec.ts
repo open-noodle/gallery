@@ -1,4 +1,5 @@
 import { Kysely } from 'kysely';
+import { TransactionHandle } from 'src/database.js';
 import { SharedSpaceRole, SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -6,6 +7,9 @@ import { SyncTestContext } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
 let defaultDatabase: Kysely<DB>;
+
+// Runs the sync queries outside a transaction.
+const trx = { unwrap: () => defaultDatabase } as TransactionHandle;
 
 const setup = () => {
   const ctx = new SyncTestContext(defaultDatabase);
@@ -101,7 +105,7 @@ describe('SharedSpaceAlbumFolderSync', () => {
     const { space } = await ctx.newSharedSpace({ createdById: owner.id });
     const folder = await newFolder(db, space.id, 'Trips');
 
-    const result: any[] = await Array.fromAsync(sut.getUpserts({ userId: owner.id, nowId: NOW_ID }));
+    const result: any[] = await Array.fromAsync(sut.getUpserts({ trx, userId: owner.id, nowId: NOW_ID }));
 
     expect(result.map((r) => r.id)).toContain(folder.id);
     const row = result.find((r) => r.id === folder.id);
@@ -119,7 +123,7 @@ describe('SharedSpaceAlbumFolderSync', () => {
     const { space } = await ctx.newSharedSpace({ createdById: owner.id });
     const folder = await newFolder(db, space.id, 'Divorce');
 
-    const result: any[] = await Array.fromAsync(sut.getUpserts({ userId: stranger.id, nowId: NOW_ID }));
+    const result: any[] = await Array.fromAsync(sut.getUpserts({ trx, userId: stranger.id, nowId: NOW_ID }));
 
     expect(result.map((r) => r.id)).not.toContain(folder.id);
   });
@@ -132,7 +136,7 @@ describe('SharedSpaceAlbumFolderSync', () => {
     const folder = await newFolder(db, space.id, 'Trips');
     await db.deleteFrom('shared_space_album_folder').where('id', '=', folder.id).execute();
 
-    const result: any[] = await Array.fromAsync(sut.getDeletes({ userId: owner.id, nowId: NOW_ID }));
+    const result: any[] = await Array.fromAsync(sut.getDeletes({ trx, userId: owner.id, nowId: NOW_ID }));
 
     const row = result.find((r) => r.folderId === folder.id);
     expect(row).toBeDefined();
@@ -148,7 +152,7 @@ describe('SharedSpaceAlbumFolderSync', () => {
     const folder = await newFolder(db, space.id, 'Trips');
     await db.deleteFrom('shared_space_album_folder').where('id', '=', folder.id).execute();
 
-    const result: any[] = await Array.fromAsync(sut.getDeletes({ userId: stranger.id, nowId: NOW_ID }));
+    const result: any[] = await Array.fromAsync(sut.getDeletes({ trx, userId: stranger.id, nowId: NOW_ID }));
 
     expect(result.map((r) => r.folderId)).not.toContain(folder.id);
   });
@@ -170,7 +174,7 @@ describe('SharedSpaceAlbumFolderSync', () => {
     const myFolder = await newFolder(db, mine.id, 'Trips');
     const otherFolder = await newFolder(db, other.id, 'Secret');
 
-    const result: any[] = await Array.fromAsync(sut.getUpserts({ userId: member.id, nowId: NOW_ID }));
+    const result: any[] = await Array.fromAsync(sut.getUpserts({ trx, userId: member.id, nowId: NOW_ID }));
 
     expect(result.map((r) => r.id)).toContain(myFolder.id);
     expect(result.map((r) => r.id)).not.toContain(otherFolder.id);
@@ -186,7 +190,7 @@ describe('SharedSpaceAlbumFolderSync', () => {
     const theirs = await newFolder(db, other.id, 'Elsewhere');
 
     const result: any[] = await Array.fromAsync(
-      sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, space.id),
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, space.id),
     );
 
     expect(result.map((r) => r.id)).toContain(mine.id);
@@ -206,7 +210,7 @@ describe('SharedSpaceAlbumFolderSync', () => {
     await db.deleteFrom('shared_space_album_folder').where('id', '=', removed.id).execute();
 
     // Sanity: while a member, both arms deliver.
-    const memberUpserts: any[] = await Array.fromAsync(sut.getUpserts({ userId: member.id, nowId: NOW_ID }));
+    const memberUpserts: any[] = await Array.fromAsync(sut.getUpserts({ trx, userId: member.id, nowId: NOW_ID }));
     expect(memberUpserts.map((r) => r.id)).toContain(kept.id);
 
     await db
@@ -215,8 +219,8 @@ describe('SharedSpaceAlbumFolderSync', () => {
       .where('userId', '=', member.id)
       .execute();
 
-    const upserts: any[] = await Array.fromAsync(sut.getUpserts({ userId: member.id, nowId: NOW_ID }));
-    const deletes: any[] = await Array.fromAsync(sut.getDeletes({ userId: member.id, nowId: NOW_ID }));
+    const upserts: any[] = await Array.fromAsync(sut.getUpserts({ trx, userId: member.id, nowId: NOW_ID }));
+    const deletes: any[] = await Array.fromAsync(sut.getDeletes({ trx, userId: member.id, nowId: NOW_ID }));
 
     expect(upserts.map((r) => r.id)).not.toContain(kept.id);
     expect(deletes.map((r) => r.folderId)).not.toContain(removed.id);

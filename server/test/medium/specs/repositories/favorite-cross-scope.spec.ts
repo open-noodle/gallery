@@ -135,7 +135,7 @@ describe('favorite cross-scope timeline performance (#763 slice 4)', () => {
 
     // Sanity: the seeded favorites must actually be what's being measured — a query that
     // silently returned nothing would still be "fast".
-    const totalFavorites = buckets.reduce((sum, bucket) => sum + Number(bucket.count), 0);
+    const totalFavorites = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
     expect(totalFavorites).toBe(TOTAL_ASSETS);
     expect(buckets.length).toBeGreaterThan(0);
 

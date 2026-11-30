@@ -1,7 +1,7 @@
 import { schemaDiff, schemaFromCode, schemaFromDatabase } from '@immich/sql-tools';
 import { Injectable } from '@nestjs/common';
 import AsyncLock from 'async-lock';
-import { Kysely, Transaction, sql } from 'kysely';
+import { IsolationLevel, Kysely, Transaction, sql } from 'kysely';
 import { FileMigrationProvider, Migrator } from 'kysely/migration';
 import { InjectKysely } from 'nestjs-kysely';
 import { readdir } from 'node:fs/promises';
@@ -18,6 +18,7 @@ import {
   VECTOR_VERSION_RANGE,
   serverVersion,
 } from 'src/constants.js';
+import { TransactionHandle } from 'src/database.js';
 import { GenerateSql } from 'src/decorators.js';
 import { DatabaseExtension, DatabaseLock, VectorIndex } from 'src/enum.js';
 import { ConfigRepository } from 'src/repositories/config.repository.js';
@@ -75,7 +76,7 @@ export class DatabaseRepository {
     await this.db.destroy();
   }
 
-  transaction<T>(callback: (db: Transaction<DB>) => Promise<T>): Promise<T> {
+  runInTransaction<T>(callback: (db: Transaction<DB>) => Promise<T>): Promise<T> {
     return this.db.transaction().execute(callback);
   }
 
@@ -336,7 +337,7 @@ export class DatabaseRepository {
         .int()
         .min(1)
         .max(2 ** 16)
-        .safeParse(dimSize).success
+        .validate(dimSize)
     ) {
       this.logger.warn(`Could not retrieve dimension size of column '${column}' in table '${table}', assuming 512`);
       return 512;
@@ -350,7 +351,7 @@ export class DatabaseRepository {
         .int()
         .min(1)
         .max(2 ** 16)
-        .safeParse(dimSize).success
+        .validate(dimSize)
     ) {
       throw new Error(`Invalid CLIP dimension size: ${dimSize}`);
     }
@@ -504,6 +505,10 @@ export class DatabaseRepository {
 
   async wait(lock: DatabaseLock): Promise<void> {
     await this.asyncLock.acquire(DatabaseLock[lock], () => {});
+  }
+
+  async transaction(isolationLevel: IsolationLevel) {
+    return new TransactionHandle(await this.db.startTransaction().setIsolationLevel(isolationLevel).execute());
   }
 
   private async acquireLock(lock: DatabaseLock, connection: Kysely<DB>): Promise<void> {

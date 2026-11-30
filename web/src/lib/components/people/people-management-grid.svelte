@@ -1,9 +1,9 @@
 <script lang="ts" generics="T extends { id: string }">
-  import { shortcut } from '#lib/actions/shortcut.ts';
   import PeopleGrid from '#lib/components/people/people-grid.svelte';
   import type { ManagedPerson } from '#lib/components/people/people-types.ts';
   import PersonTile from '#lib/components/people/person-tile.svelte';
   import { ThumbnailLoadQueue } from '#lib/components/people/thumbnail-load-queue.svelte.ts';
+  import { shortcut } from '@immich/ui';
   import type { Snippet } from 'svelte';
   import { t } from 'svelte-i18n';
 
@@ -197,10 +197,10 @@
                 aria-activedescendant={showSuggestions && activeSuggestion >= 0
                   ? `${listId}-${activeSuggestion}`
                   : undefined}
-                use:shortcut={{
+                {@attach shortcut({
                   shortcut: { key: 'Enter' },
                   onShortcut: (e) => handleNameEnter(e.currentTarget as HTMLInputElement, person),
-                }}
+                })}
                 onfocusin={() => handleNameFocus(person, managedPerson)}
                 onfocusout={() => void handleNameSubmit(person)}
                 oninput={(event) => handleNameInput(event, person)}

@@ -1,4 +1,4 @@
-import { shouldIgnoreEvent, type ShortcutOptions } from '#lib/actions/shortcut.ts';
+import { shouldIgnoreEvent, type ShortcutOptions } from '@immich/ui';
 
 export type CleanupShortcutHandlers = {
   keep: () => void;

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { shortcuts } from '#lib/actions/shortcut.ts';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import { slideMotion } from '#lib/components/filter-panel/motion.ts';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
@@ -30,6 +29,7 @@
   import { RewindSession, type RewindMark } from '#lib/gallery/cleanup/rewind-session.svelte.ts';
   import { celebrate, countMotion, duration, ease, pulse, slideFrom } from '#lib/gallery/motion/index.ts';
   import { prefersReducedMotion } from '#lib/gallery/motion/tokens.ts';
+  import { documentShortcuts } from '#lib/gallery/utils/document-shortcuts.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import ShortcutsModal from '#lib/modals/ShortcutsModal.svelte';
   import { Route } from '#lib/route.ts';
@@ -567,22 +567,24 @@
 
 <svelte:window onbeforeunload={onBeforeUnload} />
 <svelte:document
-  use:shortcuts={cleanupShortcuts(
-    {
-      keep: () => markCurrent('keep'),
-      favorite: () => markCurrent('fav'),
-      trash: () => markCurrent('trash'),
-      left: () => step(-1),
-      right: () => step(1),
-      up: () => stepRow(-1),
-      down: () => stepRow(1),
-      open: () => void openAsset(current?.id),
-      undo: () => session.undo(),
-      finish: () => void onFinishDay(),
-      openInNewTab: mode === 'one' ? openCurrentInNewTab : undefined,
-    },
-    // Off while the viewer, any modal (the leave confirmation, the shortcuts list) or the success card is open.
-    () => assetViewerManager.isViewing || isModalOpen() || done !== null,
+  {@attach documentShortcuts(
+    cleanupShortcuts(
+      {
+        keep: () => markCurrent('keep'),
+        favorite: () => markCurrent('fav'),
+        trash: () => markCurrent('trash'),
+        left: () => step(-1),
+        right: () => step(1),
+        up: () => stepRow(-1),
+        down: () => stepRow(1),
+        open: () => void openAsset(current?.id),
+        undo: () => session.undo(),
+        finish: () => void onFinishDay(),
+        openInNewTab: mode === 'one' ? openCurrentInNewTab : undefined,
+      },
+      // Off while the viewer, any modal (the leave confirmation, the shortcuts list) or the success card is open.
+      () => assetViewerManager.isViewing || isModalOpen() || done !== null,
+    ),
   )}
 />
 

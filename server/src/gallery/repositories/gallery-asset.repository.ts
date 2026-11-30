@@ -117,7 +117,7 @@ export class GalleryAssetRepository {
       .$call((qb) => withTimeBucketAssetFilters(qb, options))
       .select((eb) => eb.fn.countAll<number>().as('count'))
       .executeTakeFirstOrThrow();
-    return Number(result.count);
+    return result.count;
   }
 
   async getTimeBucketCovers(options: TimeBucketOptions): Promise<TimeBucketCoverItem[]> {

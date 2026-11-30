@@ -300,7 +300,7 @@ const setup = () => {
       AssetRepository,
       // getConfig reads the real system-config row (written by setServerConfig) through these two.
       ConfigRepository,
-      // removeMember runs its delete in this.databaseRepository.transaction(...).
+      // removeMember runs its delete in this.databaseRepository.runInTransaction(...).
       DatabaseRepository,
       PartnerRepository,
       SharedSpaceRepository,

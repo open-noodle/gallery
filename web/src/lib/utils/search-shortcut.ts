@@ -1,4 +1,4 @@
-import type { ShortcutOptions } from '#lib/actions/shortcut.ts';
+import type { ShortcutOptions } from '@immich/ui';
 
 const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
 

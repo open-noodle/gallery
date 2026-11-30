@@ -1,4 +1,5 @@
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
+import { queryClient } from '#lib/queries/client.ts';
 import { Route } from '#lib/route.ts';
 import { manualReviewOwnerId } from '#lib/stores/face-cleanup-manual-review.store.ts';
 import { factory } from '#test/unit/factories.ts';
@@ -153,7 +154,7 @@ describe('+page.svelte (manual face-cleanup people browser)', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    authManager.reset();
+    queryClient.clear();
   });
 
   // ---- 1. owner selector lists users from the load data ----

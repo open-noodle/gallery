@@ -1,4 +1,5 @@
 import { Kysely } from 'kysely';
+import { TransactionHandle } from 'src/database.js';
 import { SharedSpaceRole, SyncEntityType } from 'src/enum.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
@@ -18,6 +19,9 @@ const drain = async (stream: AsyncIterable<any>) => {
 //   - isFavorite: recipient's own asset_favorite overlay row (#763), never the owner's
 
 let defaultDatabase: Kysely<DB>;
+
+// Runs the sync queries outside a transaction.
+const trx = { unwrap: () => defaultDatabase } as TransactionHandle;
 
 const NOW_ID = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
 const BEFORE_UPDATE_ID = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
@@ -43,7 +47,7 @@ describe('SharedSpaceAlbumAssetSync.getBackfill', () => {
     const { asset } = await ctx.newAsset({ ownerId: owner.id });
     await ctx.newAlbumAsset({ albumId: album.id, assetId: asset.id });
 
-    const stream = sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id);
+    const stream = sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id);
     const result: any[] = await Array.fromAsync(stream);
     expect(result.map((r: any) => r.id)).toContain(asset.id);
   });
@@ -56,14 +60,14 @@ describe('SharedSpaceAlbumAssetSync.getBackfill', () => {
     await ctx.newAlbumAsset({ albumId: album.id, assetId: asset.id });
 
     // Confirm asset appears before soft-delete
-    const streamBefore = sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id);
+    const streamBefore = sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id);
     const resultBefore: any[] = await Array.fromAsync(streamBefore);
     expect(resultBefore.map((r: any) => r.id)).toContain(asset.id);
 
     // Soft-delete the album
     await db.updateTable('album').set({ deletedAt: new Date() }).where('id', '=', album.id).execute();
 
-    const stream = sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id);
+    const stream = sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id);
     const result: any[] = await Array.fromAsync(stream);
     expect(result).toHaveLength(0);
   });
@@ -80,14 +84,14 @@ describe('SharedSpaceAlbumAssetSync.getBackfill', () => {
     await ctx.get(AssetFavoriteRepository).addAll(owner.id, [asset.id]);
 
     // Backfill as member (non-owner, never favorited) — should see isFavorite=false.
-    const stream = sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id);
+    const stream = sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id);
     const result: any[] = await Array.fromAsync(stream);
     const row = result.find((r: any) => r.id === asset.id);
     expect(row).toBeDefined();
     expect(row.isFavorite).toBe(false);
 
     // Backfill as owner — resolves the owner's own favorite, true.
-    const ownerStream = sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id);
+    const ownerStream = sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id);
     const ownerResult: any[] = await Array.fromAsync(ownerStream);
     expect(ownerResult.find((r: any) => r.id === asset.id)?.isFavorite).toBe(true);
   });
@@ -104,7 +108,7 @@ describe('SharedSpaceAlbumAssetSync.getBackfill', () => {
     // the old hardcoded/masked false.
     await ctx.get(AssetFavoriteRepository).addAll(member.id, [asset.id]);
 
-    const stream = sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id);
+    const stream = sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id);
     const result: any[] = await Array.fromAsync(stream);
     expect(result.find((r: any) => r.id === asset.id)?.isFavorite).toBe(true);
   });
@@ -123,7 +127,7 @@ describe('SharedSpaceAlbumAssetSync.getCreates', () => {
     await ctx.newSharedSpaceMember({ spaceId: space.id, userId: member.id, role: SharedSpaceRole.Editor });
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
 
-    const stream = sut.getCreates({ nowId: NOW_ID, userId: member.id });
+    const stream = sut.getCreates({ trx, nowId: NOW_ID, userId: member.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result.map((r: any) => r.id)).toContain(asset.id);
   });
@@ -138,7 +142,7 @@ describe('SharedSpaceAlbumAssetSync.getCreates', () => {
     const { space } = await ctx.newSharedSpace({ createdById: owner.id });
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
 
-    const stream = sut.getCreates({ nowId: NOW_ID, userId: stranger.id });
+    const stream = sut.getCreates({ trx, nowId: NOW_ID, userId: stranger.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result.map((r: any) => r.id)).not.toContain(asset.id);
   });
@@ -156,14 +160,14 @@ describe('SharedSpaceAlbumAssetSync.getCreates', () => {
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
 
     // Confirm asset is visible before soft-delete
-    const streamBefore = sut.getCreates({ nowId: NOW_ID, userId: member.id });
+    const streamBefore = sut.getCreates({ trx, nowId: NOW_ID, userId: member.id });
     const resultBefore: any[] = await Array.fromAsync(streamBefore);
     expect(resultBefore.map((r: any) => r.id)).toContain(asset.id);
 
     // Soft-delete the album
     await db.updateTable('album').set({ deletedAt: new Date() }).where('id', '=', album.id).execute();
 
-    const stream = sut.getCreates({ nowId: NOW_ID, userId: member.id });
+    const stream = sut.getCreates({ trx, nowId: NOW_ID, userId: member.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result.map((r: any) => r.id)).not.toContain(asset.id);
   });
@@ -180,7 +184,7 @@ describe('SharedSpaceAlbumAssetSync.getCreates', () => {
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
     await ctx.get(AssetFavoriteRepository).addAll(owner.id, [asset.id]);
 
-    const stream = sut.getCreates({ nowId: NOW_ID, userId: member.id });
+    const stream = sut.getCreates({ trx, nowId: NOW_ID, userId: member.id });
     const result: any[] = await Array.fromAsync(stream);
     const row = result.find((r: any) => r.id === asset.id);
     expect(row?.isFavorite).toBe(false);
@@ -198,7 +202,7 @@ describe('SharedSpaceAlbumAssetSync.getCreates', () => {
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
     await ctx.get(AssetFavoriteRepository).addAll(member.id, [asset.id]);
 
-    const stream = sut.getCreates({ nowId: NOW_ID, userId: member.id });
+    const stream = sut.getCreates({ trx, nowId: NOW_ID, userId: member.id });
     const result: any[] = await Array.fromAsync(stream);
     const row = result.find((r: any) => r.id === asset.id);
     expect(row?.isFavorite).toBe(true);
@@ -219,7 +223,7 @@ describe('SharedSpaceAlbumAssetSync.getUpdates', () => {
 
     // Confirm asset is visible in updates before soft-delete (with max ack)
     const streamBefore = sut.getUpdates(
-      { nowId: NOW_ID, userId: member.id },
+      { trx, nowId: NOW_ID, userId: member.id },
       { type: SyncEntityType.AlbumToAssetV1, updateId: BEFORE_UPDATE_ID },
     );
     const resultBefore: any[] = await Array.fromAsync(streamBefore);
@@ -229,7 +233,7 @@ describe('SharedSpaceAlbumAssetSync.getUpdates', () => {
     await db.updateTable('album').set({ deletedAt: new Date() }).where('id', '=', album.id).execute();
 
     const stream = sut.getUpdates(
-      { nowId: NOW_ID, userId: member.id },
+      { trx, nowId: NOW_ID, userId: member.id },
       { type: SyncEntityType.AlbumToAssetV1, updateId: BEFORE_UPDATE_ID },
     );
     const result: any[] = await Array.fromAsync(stream);
@@ -249,13 +253,13 @@ describe('SharedSpaceAlbumAssetSync.getUpdates', () => {
 
     // With a zero ack — no assets "known" by client, so updates should be filtered
     const streamZero = sut.getUpdates(
-      { nowId: NOW_ID, userId: member.id },
+      { trx, nowId: NOW_ID, userId: member.id },
       { type: SyncEntityType.AlbumToAssetV1, updateId: ZERO_UPDATE_ID },
     );
     const resultZero: any[] = await Array.fromAsync(streamZero);
     // With ack at max — all assets known, so updates should come through
     const streamMax = sut.getUpdates(
-      { nowId: NOW_ID, userId: member.id },
+      { trx, nowId: NOW_ID, userId: member.id },
       { type: SyncEntityType.AlbumToAssetV1, updateId: BEFORE_UPDATE_ID },
     );
     const resultMax: any[] = await Array.fromAsync(streamMax);
@@ -288,14 +292,16 @@ describe('SharedSpaceAlbumAssetSync — contributions (album_space_asset)', () =
   it('getCreates emits the contributed asset payload to a member', async () => {
     const { ctx, sut } = setup();
     const { member, asset } = await seed(ctx);
-    const rows = await drain(sut.getCreates({ nowId: NOW_ID, userId: member.id }));
+    const rows = await drain(sut.getCreates({ trx, nowId: NOW_ID, userId: member.id }));
     expect(rows.some((r: any) => r.id === asset.id)).toBe(true);
   });
 
   it('getBackfill emits the contributed asset payload for the album', async () => {
     const { ctx, sut } = setup();
     const { member, album, asset } = await seed(ctx);
-    const rows = await drain(sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id));
+    const rows = await drain(
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id),
+    );
     expect(rows.some((r: any) => r.id === asset.id)).toBe(true);
   });
 
@@ -305,7 +311,7 @@ describe('SharedSpaceAlbumAssetSync — contributions (album_space_asset)', () =
     // albumToAssetAck at max → the `album_space_asset.updateId <= ack` coupling passes.
     const rows = await drain(
       sut.getUpdates(
-        { nowId: NOW_ID, userId: member.id },
+        { trx, nowId: NOW_ID, userId: member.id },
         { type: SyncEntityType.AlbumToAssetV1, updateId: BEFORE_UPDATE_ID },
       ),
     );
@@ -343,22 +349,22 @@ describe('SharedSpaceAlbumAssetSync — multi-space co-linked album (I2 §8.3)',
     const { album, asset, memberS1, memberS2 } = await seedDisjoint(ctx);
     const ack = { type: SyncEntityType.AlbumToAssetV1, updateId: BEFORE_UPDATE_ID };
 
-    const s2Creates = await drain(sut.getCreates({ nowId: NOW_ID, userId: memberS2.id }));
+    const s2Creates = await drain(sut.getCreates({ trx, nowId: NOW_ID, userId: memberS2.id }));
     expect(s2Creates.some((r: any) => r.id === asset.id)).toBe(false);
     const s2Backfill = await drain(
-      sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, memberS2.id),
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, memberS2.id),
     );
     expect(s2Backfill.some((r: any) => r.id === asset.id)).toBe(false);
-    const s2Updates = await drain(sut.getUpdates({ nowId: NOW_ID, userId: memberS2.id }, ack));
+    const s2Updates = await drain(sut.getUpdates({ trx, nowId: NOW_ID, userId: memberS2.id }, ack));
     expect(s2Updates.some((r: any) => r.id === asset.id)).toBe(false);
 
-    const s1Creates = await drain(sut.getCreates({ nowId: NOW_ID, userId: memberS1.id }));
+    const s1Creates = await drain(sut.getCreates({ trx, nowId: NOW_ID, userId: memberS1.id }));
     expect(s1Creates.some((r: any) => r.id === asset.id)).toBe(true);
     const s1Backfill = await drain(
-      sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, memberS1.id),
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, memberS1.id),
     );
     expect(s1Backfill.some((r: any) => r.id === asset.id)).toBe(true);
-    const s1Updates = await drain(sut.getUpdates({ nowId: NOW_ID, userId: memberS1.id }, ack));
+    const s1Updates = await drain(sut.getUpdates({ trx, nowId: NOW_ID, userId: memberS1.id }, ack));
     expect(s1Updates.some((r: any) => r.id === asset.id)).toBe(true);
   });
 });
