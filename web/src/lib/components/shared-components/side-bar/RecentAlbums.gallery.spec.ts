@@ -1,6 +1,6 @@
 import RecentAlbums from '#lib/components/shared-components/side-bar/RecentAlbums.svelte';
-import { albumsQueryKey } from '#lib/queries/album.query.ts';
 import { queryClient } from '#lib/queries/client.ts';
+import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
 import { expect } from 'vitest';
@@ -23,7 +23,7 @@ describe('RecentAlbums component', () => {
     sidebarMocks.sidebarModeStore.railExpanded = false;
     // Module-level cache: the component only fetches when it is unset, so leaving one test's
     // albums behind silently feeds them to the next.
-    queryClient.removeQueries({ queryKey: albumsQueryKey });
+    queryClient.removeQueries({ queryKey: QueryKeys.albums() });
   });
 
   // The rail keeps these rows so it holds the expanded sidebar's vertical rhythm; collapsed a
