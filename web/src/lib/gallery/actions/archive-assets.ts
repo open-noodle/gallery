@@ -1,6 +1,6 @@
 import { animateRemoval } from '#lib/gallery/motion/index.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
-import { showUndoArchiveToast } from '#lib/utils/asset-utils.ts';
+import { undoArchiveAssets } from '#lib/services/asset.service.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { AssetVisibility, updateAssets } from '@immich/sdk';
 import { toastManager } from '@immich/ui';
@@ -25,7 +25,16 @@ export const archiveAssets = async (assets: TimelineAsset[], visibility: AssetVi
 
     if (visibility === AssetVisibility.Archive) {
       animateRemoval(ids, 'archive');
-      showUndoArchiveToast($t('archived_count', { values: { count: ids.length } }), assets);
+      toastManager.primary({
+        description: $t('archived_count', { values: { count: ids.length } }),
+        button: (close) => ({
+          label: $t('undo'),
+          onclick: () => {
+            close();
+            void undoArchiveAssets(assets);
+          },
+        }),
+      });
     } else {
       toastManager.primary($t('unarchived_count', { values: { count: ids.length } }));
     }

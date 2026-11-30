@@ -360,6 +360,7 @@ test.describe('detail panel', () => {
 
     await app.viewer.waitForAsset(asset);
     await expect(app.viewer.unfavoriteButton).toBeVisible();
-    expect(api.updateAsset).toHaveBeenCalledWith({ params: { id: asset.id }, body: { isFavorite: true } });
+    // Gallery: favorites are per user and have their own endpoint.
+    expect(api.updateAssetFavorites).toHaveBeenCalledWith({ body: { ids: [asset.id], isFavorite: true } });
   });
 });
