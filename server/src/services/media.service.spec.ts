@@ -5096,6 +5096,7 @@ describe(MediaService.name, () => {
         formatLongName: 'QuickTime / MOV',
         duration: 0,
         bitrate: 0,
+        isFragmented: false,
       },
     };
 

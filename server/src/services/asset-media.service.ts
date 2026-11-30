@@ -34,7 +34,12 @@ import type { UploadFile, UploadRequest } from 'src/types.js';
 import { requireUploadAccess } from 'src/utils/access.js';
 import { asUploadRequest, onBeforeLink } from 'src/utils/asset.util.js';
 import { isAssetChecksumConstraint } from 'src/utils/database.js';
-import { ImmichMediaResponse, getFileNameWithoutExtension, getFilenameExtension } from 'src/utils/file.js';
+import {
+  ImmichMediaResponse,
+  getDownloadFile,
+  getFileNameWithoutExtension,
+  getFilenameExtension,
+} from 'src/utils/file.js';
 import { mimeTypes } from 'src/utils/mime-types.js';
 import { fromChecksum } from 'src/utils/request.js';
 
@@ -251,18 +256,16 @@ export class AssetMediaService extends BaseService {
   ): Promise<ImmichMediaResponse> {
     await this.requireAccess({ auth, permission: Permission.AssetDownload, ids: [id] });
 
-    const { originalPath, originalFileName, editedPath } = await this.assetRepository.getForOriginal(
-      id,
-      isEditedOnly(auth, dto.edited),
-    );
+    const config = await this.getConfig({ withCache: true });
 
-    const path = editedPath ?? originalPath!;
+    const asset = await this.assetRepository.getForOriginal(id, isEditedOnly(auth, dto.edited));
+    const { path, name, extension } = getDownloadFile(asset, config);
 
     return this.backendMedia.serveFromBackend(
       path,
       mimeTypes.lookup(path),
       CacheControl.PrivateWithCache,
-      getFileNameWithoutExtension(originalFileName) + getFilenameExtension(path),
+      name + extension,
       dto.download ? 'attachment' : 'inline',
       { range, acceptsRanges: true },
     );

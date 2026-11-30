@@ -1,4 +1,6 @@
-import TestWrapper from '#lib/components/TestWrapper.svelte';
+import TestWrapper from '#lib/gallery/components/query-test-wrapper.svelte';
+import { queryClient } from '#lib/queries/client.ts';
+import { memoriesStatisticsQuery, searchMemoriesQuery } from '#lib/queries/memory.query.ts';
 import { factory } from '#test/unit/factories.ts';
 import { MemoryType, type MemoryResponseDto } from '@immich/sdk';
 import type { Component } from 'svelte';
@@ -13,9 +15,7 @@ import MemoriesPage from './+page.svelte';
 // `getMemorySubtitle` and the `recent_trip_subtitle` i18n key, with nothing else failing.
 const { mockMemoryManager, mockUserPreferencesManager } = vi.hoisted(() => ({
   mockMemoryManager: {
-    memories: [] as MemoryResponseDto[],
-    total: 0 as number | undefined,
-    loading: undefined as Promise<void> | undefined,
+    filters: {},
     applyPreferences: vi.fn(),
   },
   mockUserPreferencesManager: {
@@ -54,8 +54,8 @@ function memory(overrides: Partial<MemoryResponseDto> = {}): MemoryResponseDto {
 }
 
 function renderPage(memories: MemoryResponseDto[]) {
-  mockMemoryManager.memories = memories;
-  mockMemoryManager.total = memories.length;
+  queryClient.setQueryData(searchMemoriesQuery(mockMemoryManager.filters).queryKey, memories);
+  queryClient.setQueryData(memoriesStatisticsQuery(mockMemoryManager.filters).queryKey, { total: memories.length });
 
   const props = { data: { meta: { title: 'Memories' } } };
   return render(TestWrapper as Component<{ component: typeof MemoriesPage; componentProps: typeof props }>, {
