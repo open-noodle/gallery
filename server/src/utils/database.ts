@@ -114,8 +114,6 @@ export const asUuid = (id: string | Expression<string>) => sql<string>`${id}::uu
 
 export const anyUuid = (ids: string[]) => sql<string>`any(${`{${ids}}`}::uuid[])`;
 
-export const unnest = (array: string[]) => sql<Record<string, string>>`unnest(array[${sql.join(array)}]::text[])`;
-
 export const removeUndefinedKeys = <T extends object>(update: T, template: unknown) => {
   for (const key in update) {
     if ((template as T)[key] === undefined) {
@@ -675,7 +673,7 @@ export function searchAssetBuilderLegacy(kysely: Kysely<DB>, options: AssetSearc
       // Escaping does not cost the trigram index. OCR (below) is unaffected — it uses the `%>>`
       // trigram operator, not ILIKE.
       qb.where(
-        sql`f_unaccent(asset."originalPath")`,
+        sql`f_unaccent(asset."originalPath") collate "default"`,
         'ilike',
         sql`'%' || f_unaccent(${escapeLikePattern(options.originalPath!)}) || '%' escape '\\'`,
       ),

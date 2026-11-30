@@ -1,4 +1,5 @@
-import { getNaturalSize, scaleToFit, type ContentMetrics } from '#lib/utils/container-utils.ts';
+import type { ContentMetrics } from '#lib/gallery/utils/content-metrics.ts';
+import { getNaturalSize, scaleToFit } from '#lib/utils/container-utils.ts';
 import { clamp } from 'lodash-es';
 
 /**

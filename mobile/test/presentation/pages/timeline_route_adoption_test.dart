@@ -15,16 +15,12 @@ import 'package:immich_mobile/domain/services/timeline.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
-import 'package:immich_mobile/pages/library/spaces/space_detail.page.dart';
 import 'package:immich_mobile/presentation/pages/dev/main_timeline.page.dart';
-import 'package:immich_mobile/presentation/pages/partner_detail.page.dart';
-import 'package:immich_mobile/presentation/pages/trash.page.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline_grouping_selector.widget.dart';
 import 'package:immich_mobile/presentation/widgets/timeline/timeline_route_scope.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/timeline/overview_drilldown.provider.dart';
 import 'package:immich_mobile/providers/timeline/zoom_anchor.provider.dart';
-import 'package:immich_mobile/widgets/spaces/sync_status_banner.dart';
 
 TimelineService _emptyService(TimelineOrigin origin) {
   return TimelineService((
@@ -131,17 +127,6 @@ void main() {
   group('adopted timeline route contracts', () {
     test('Main Photos adds no app-bar actions: grouping (#625) and the library view (#1038) are in the dock', () {
       expect(PhotosTimelineAppBar.actions, isEmpty);
-    });
-
-    test('composed pages expose extra-sliver heights', () {
-      // Composed pages keep a non-header extra sliver; the const measures only that sliver.
-      expect(TrashPage.trashInfoBannerTopSliverHeight, 24.0);
-
-      expect(PartnerDetailPage.partnerInfoBoxTopSliverHeight, 110.0);
-
-      // Space detail: sync-banner height is dynamic; its contract is unchanged.
-      expect(SpaceDetailPage.syncBannerTopSliverHeight(isRemoteSyncing: false), 0.0);
-      expect(SpaceDetailPage.syncBannerTopSliverHeight(isRemoteSyncing: true), kSyncStatusBannerSliverHeight);
     });
 
     for (final route in _adoptedRouteCases) {

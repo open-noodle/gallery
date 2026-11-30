@@ -33,15 +33,6 @@
   });
   const options = $derived({ visibility: AssetVisibility.Archive, grouping: timelineGrouping.grouping });
 
-  const handleEscape = () => {
-    if (!assetMultiSelectManager.selectionActive) {
-      return;
-    }
-
-    assetMultiSelectManager.clear();
-    return;
-  };
-
   const handleSetVisibility = (assetIds: string[]) => {
     timelineManager.removeAssets(assetIds);
     assetMultiSelectManager.clear();
@@ -66,7 +57,6 @@
     bind:timelineManager
     {options}
     assetInteraction={assetMultiSelectManager}
-    onEscape={handleEscape}
     {...timelineGrouping.timelineProps}
   >
     {#snippet empty()}

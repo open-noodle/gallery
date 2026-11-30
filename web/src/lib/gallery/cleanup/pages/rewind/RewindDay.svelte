@@ -46,7 +46,7 @@
     type CleanupAssetDto,
     type CleanupRewindYearDto,
   } from '@immich/sdk';
-  import { Breadcrumbs, Button, Heading, IconButton, isModalOpen, modalManager, toastManager } from '@immich/ui';
+  import { Breadcrumbs, Button, Heading, IconButton, modalManager, toastManager } from '@immich/ui';
   import { mdiInformationOutline, mdiKeyboard, mdiSlashForward, mdiUndo } from '@mdi/js';
   import { onMount, tick } from 'svelte';
   import { locale, t } from 'svelte-i18n';
@@ -583,7 +583,7 @@
         openInNewTab: mode === 'one' ? openCurrentInNewTab : undefined,
       },
       // Off while the viewer, any modal (the leave confirmation, the shortcuts list) or the success card is open.
-      () => assetViewerManager.isViewing || isModalOpen() || done !== null,
+      () => assetViewerManager.isViewing || modalManager.isOpen() || done !== null,
     ),
   )}
 />

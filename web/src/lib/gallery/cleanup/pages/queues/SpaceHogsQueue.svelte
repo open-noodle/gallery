@@ -22,7 +22,7 @@
     type CleanupAssetDto,
     type CleanupCountResponseDto,
   } from '@immich/sdk';
-  import { isModalOpen } from '@immich/ui';
+  import { modalManager } from '@immich/ui';
   import { onMount } from 'svelte';
   import { locale, t } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';
@@ -171,7 +171,7 @@
         clear: () => (focusedId = null),
         open: () => void openAsset(focusedId ?? pager.items[0]?.id ?? null),
       },
-      () => assetViewerManager.isViewing || isModalOpen(),
+      () => assetViewerManager.isViewing || modalManager.isOpen(),
     ),
   )}
 />
