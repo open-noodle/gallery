@@ -52,7 +52,6 @@
   }: Props = $props();
 
   const { space } = $derived.by(getViewerSpace());
-  const isOwner = $derived(authManager.authenticated && asset.ownerId === authManager.user.id);
   // #734: a space Owner/Editor may edit a member's asset. Server-authoritative via `asset.canEdit`
   // on a single-asset read; falls back to ownership otherwise (see `canEditAsset`).
   const isEditable = $derived(
