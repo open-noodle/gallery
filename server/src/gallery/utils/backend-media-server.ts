@@ -456,6 +456,7 @@ export class BackendMediaServer {
         format: ImageFormat.Jpeg,
         quality: image.thumbnail.quality,
         progressive: false,
+        effort: image.thumbnail.effort,
         processInvalidImages: false,
         size: FACE_THUMBNAIL_SIZE,
         decodingTier: THUMBNAIL_DECODING_TIER,

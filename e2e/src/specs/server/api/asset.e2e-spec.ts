@@ -931,39 +931,43 @@ describe('/asset', () => {
       },
     ];
 
-    it.each(tests)(`should upload and generate a thumbnail for different file types`, async ({ input, expected }) => {
-      const filepath = join(testAssetDir, input);
-      const response = await utils.createAsset(admin.accessToken, {
-        assetData: { bytes: await readFile(filepath), filename: basename(filepath) },
-      });
+    it.each(tests)(
+      `should upload and generate a thumbnail for different file types`,
+      async ({ input, expected }) => {
+        const filepath = join(testAssetDir, input);
+        const response = await utils.createAsset(admin.accessToken, {
+          assetData: { bytes: await readFile(filepath), filename: basename(filepath) },
+        });
 
-      expect(response.status).toBe(AssetMediaStatus.Created);
-      const id = response.id;
-      // longer timeout as the thumbnail generation from full-size raw files can take a while
-      await utils.waitForWebsocketEvent({ event: 'assetUpload', id });
+        expect(response.status).toBe(AssetMediaStatus.Created);
+        const id = response.id;
+        // longer timeout as the thumbnail generation from full-size raw files can take a while
+        await utils.waitForWebsocketEvent({ event: 'assetUpload', id, timeout: 30_000 });
 
-      const asset = await utils.getAssetInfo(admin.accessToken, id);
-      expect(asset.exifInfo).toBeDefined();
-      expect(asset.exifInfo).toMatchObject(expected.exifInfo);
-      expect(asset).toMatchObject(expected);
+        const asset = await utils.getAssetInfo(admin.accessToken, id);
+        expect(asset.exifInfo).toBeDefined();
+        expect(asset.exifInfo).toMatchObject(expected.exifInfo);
+        expect(asset).toMatchObject(expected);
 
-      if (input === 'formats/heic/IMG_2682.heic') {
-        await utils.waitForQueueFinish(admin.accessToken, 'thumbnailGeneration');
+        if (input === 'formats/heic/IMG_2682.heic') {
+          await utils.waitForQueueFinish(admin.accessToken, 'thumbnailGeneration');
 
-        const { status, body, type } = await request(app)
-          .get(`/assets/${id}/thumbnail?size=thumbnail`)
-          .set('Authorization', `Bearer ${admin.accessToken}`);
+          const { status, body, type } = await request(app)
+            .get(`/assets/${id}/thumbnail?size=thumbnail`)
+            .set('Authorization', `Bearer ${admin.accessToken}`);
 
-        expect(status).toBe(200);
-        expect(body).toBeInstanceOf(Buffer);
-        expect(body.length).toBeGreaterThan(0);
-        expect(type).toMatch(/^image\//);
+          expect(status).toBe(200);
+          expect(body).toBeInstanceOf(Buffer);
+          expect(body.length).toBeGreaterThan(0);
+          expect(type).toMatch(/^image\//);
 
-        const metadata = await sharp(body).metadata();
-        expect(metadata.width).toBe(333);
-        expect(metadata.height).toBe(250);
-      }
-    });
+          const metadata = await sharp(body).metadata();
+          expect(metadata.width).toBe(333);
+          expect(metadata.height).toBe(250);
+        }
+      },
+      40_000,
+    );
 
     it('should handle a duplicate', async () => {
       // Byte-identical to formats/jpg/el_torcal_rocks.jpg, uploaded by the file-types test above —

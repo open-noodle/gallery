@@ -22,7 +22,7 @@ void main() {
     updatedAt: DateTime(2026),
     ownerId: 'user-1',
     type: type,
-    data: MemoryData(year: memoryAt.year, personName: personName),
+    data: MemoryData({'year': memoryAt.year, 'personName': ?personName}),
     isSaved: false,
     memoryAt: memoryAt,
     assets: [RemoteAssetFactory.create(), RemoteAssetFactory.create(), RemoteAssetFactory.create()],

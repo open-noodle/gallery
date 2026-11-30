@@ -412,7 +412,7 @@ export class CleanupRepository {
   @GenerateSql({ params: [DummyValue.UUID] })
   async getCalendarCounts(userId: string): Promise<Array<{ monthDay: number; assetCount: number }>> {
     const rows = await this.calendarCountsQuery(userId).execute();
-    return rows.map((row) => ({ monthDay: row.monthDay, assetCount: Number(row.assetCount) }));
+    return rows.map((row) => ({ monthDay: row.monthDay, assetCount: row.assetCount }));
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
@@ -448,7 +448,7 @@ export class CleanupRepository {
   @GenerateSql({ params: [DummyValue.UUID, DummyValue.NUMBER] })
   async getRewindYears(userId: string, monthDay: number): Promise<Array<{ year: number; count: number }>> {
     const rows = await this.rewindYearsQuery(userId, monthDay).execute();
-    return rows.map((row) => ({ year: Number(row.year), count: Number(row.count) }));
+    return rows.map((row) => ({ year: row.year, count: row.count }));
   }
 
   /**
@@ -609,7 +609,7 @@ export class CleanupRepository {
       .where('asset.status', '=', AssetStatus.Trashed)
       .executeTakeFirstOrThrow();
 
-    return { count: Number(row.count), bytes: Number(row.bytes) };
+    return { count: row.count, bytes: row.bytes };
   }
 
   // Returns asset ids only (Library Cleanup Space-warning); the caller (POST /cleanup/in-spaces)
@@ -710,13 +710,13 @@ export class CleanupRepository {
     }
 
     const row = await qb.executeTakeFirstOrThrow();
-    const total = Number(row.total);
+    const total = row.total;
     if (total === 0) {
       return 100;
     }
 
     // Floored so the figure only reads 100 once every asset is done, and is a whole number for the UI.
-    return Math.floor((Number(row.analysed) / total) * 100);
+    return Math.floor((row.analysed / total) * 100);
   }
 
   @GenerateSql({
@@ -869,7 +869,7 @@ export class CleanupRepository {
     }
 
     const row = await qb.executeTakeFirstOrThrow();
-    return { count: Number(row.count), bytes: Number(row.bytes) };
+    return { count: row.count, bytes: row.bytes };
   }
 
   private async countScreenshots(userId: string): Promise<{ count: number; bytes: number }> {
@@ -887,7 +887,7 @@ export class CleanupRepository {
     qb = qb.where((eb) => notKeptForQueue(eb, userId, CleanupQueue.Screenshots));
 
     const row = await qb.executeTakeFirstOrThrow();
-    return { count: Number(row.count), bytes: Number(row.bytes) };
+    return { count: row.count, bytes: row.bytes };
   }
 
   private async countBlurry(
@@ -915,7 +915,7 @@ export class CleanupRepository {
     qb = applyHideFaces(qb, hideFaces);
 
     const row = await qb.executeTakeFirstOrThrow();
-    return { count: Number(row.count), bytes: Number(row.bytes) };
+    return { count: row.count, bytes: row.bytes };
   }
 
   @GenerateSql({ params: [DummyValue.UUID, 'space_hogs', {}] })
@@ -971,7 +971,7 @@ export class CleanupRepository {
       ])
       .executeTakeFirstOrThrow();
 
-    return { count: Number(row.count), bytes: Number(row.bytes) };
+    return { count: row.count, bytes: row.bytes };
   }
 
   /** Public, undecorated builder — used by `getBurstWindow` and by the index-usage medium test. */
@@ -1017,7 +1017,7 @@ export class CleanupRepository {
       cursorT: row.cursorT,
       autoStackId: row.autoStackId,
       sharpness: row.sharpness,
-      fileSize: Number(row.fileSize),
+      fileSize: row.fileSize,
     }));
   }
 
@@ -1047,7 +1047,7 @@ export class CleanupRepository {
       join smart_search b on b."assetId" = p.first
     `.execute(this.db);
 
-    return new Map(rows.map((row) => [row.id, Number(row.d)]));
+    return new Map(rows.map((row) => [row.id, row.d]));
   }
 
   /**
@@ -1122,7 +1122,7 @@ export class CleanupRepository {
       .select([sql<number>`count(*)`.as('count'), sql<number>`coalesce(sum("total" - "mx"), 0)`.as('bytes')])
       .executeTakeFirstOrThrow();
 
-    return { count: Number(row.count), bytes: Number(row.bytes) };
+    return { count: row.count, bytes: row.bytes };
   }
 
   @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })

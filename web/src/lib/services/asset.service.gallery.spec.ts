@@ -160,7 +160,7 @@ describe('add to album/space entry points', () => {
     // user and the preferences are set, so setting only the user would make every case look
     // non-owned and the assertions unfalsifiable.
     beforeEach(() => authManager.setPreferences(factory.preferences()));
-    afterEach(() => authManager.reset());
+    afterEach(() => queryClient.clear());
 
     it('opens the same picker as the timeline when a space editor opens a photo they do not own (#1119)', () => {
       authManager.setUser(factory.user({ id: 'editor-1' }));
@@ -233,7 +233,7 @@ describe('bulk CreateSharedLink action', () => {
     authManager.setUser(factory.user({ id: 'me' }));
   });
   afterEach(() => {
-    authManager.reset();
+    queryClient.clear();
     delete selection.ownedAssets;
   });
 
@@ -268,7 +268,7 @@ describe('bulk Tag action', () => {
     selection.isAllUserOwned = false;
   });
   afterEach(() => {
-    authManager.reset();
+    queryClient.clear();
     delete selection.isAllUserOwned;
   });
 
@@ -300,14 +300,14 @@ describe('favorite actions — per-user, un-gated from ownership (#763 slice 5)'
   let emitSpy: ReturnType<typeof vitest.spyOn>;
 
   beforeEach(() => {
-    authManager.reset();
+    queryClient.clear();
     setSharedLink(undefined);
     emitSpy = vitest.spyOn(eventManager, 'emit');
   });
 
   afterEach(() => {
     emitSpy.mockRestore();
-    authManager.reset();
+    queryClient.clear();
     setSharedLink(undefined);
   });
 

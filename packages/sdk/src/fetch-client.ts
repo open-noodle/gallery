@@ -56,7 +56,7 @@ export type ActivityStatisticsResponseDto = {
 };
 export type AdminConfigDatabaseBackupS3Dto = {
     /** Upload scheduled database backups to S3 */
-    enabled?: boolean;
+    enabled: boolean;
 };
 export type AdminConfigDatabaseBackupDto = {
     /** Cron expression */
@@ -89,11 +89,11 @@ export type AdminConfigClassificationDto = {
     /** Classification categories */
     categories: AdminConfigClassificationCategoryDto[];
     /** Enable classification globally */
-    enabled?: boolean;
+    enabled: boolean;
 };
 export type AdminConfigFFmpegDataSaverDto = {
     /** Store a small extra copy of each video for the mobile app on mobile data */
-    enabled?: boolean;
+    enabled: boolean;
     /** Bitrate cap of the Data Saver copy, in ffmpeg notation (for example 1500k) */
     maxBitrate: string;
     targetResolution: DataSaverVideoResolution;
@@ -148,6 +148,7 @@ export type AdminConfigFFmpegDto = {
     twoPass: boolean;
 };
 export type AdminConfigGeneratedFullsizeImageDto = {
+    effort: ImageEffort;
     /** Enabled */
     enabled: boolean;
     format: ImageFormat;
@@ -157,6 +158,7 @@ export type AdminConfigGeneratedFullsizeImageDto = {
     quality: number;
 };
 export type AdminConfigGeneratedImageDto = {
+    effort: ImageEffort;
     format: ImageFormat;
     /** Progressive */
     progressive?: boolean;
@@ -262,7 +264,7 @@ export type AdminConfigDuplicateDetectionDto = {
 };
 export type AdminConfigPersonCoverDto = {
     /** Choose person thumbnails automatically: a sharp, well-lit, recent face for new people, kept up to date. Never replaces a thumbnail chosen by hand. */
-    enabled?: boolean;
+    enabled: boolean;
 };
 export type AdminConfigFaceSuggestionDto = {
     /** Whether face suggestions are enabled */
@@ -272,9 +274,9 @@ export type AdminConfigFaceSuggestionDto = {
 };
 export type AdminConfigVideoFacesDto = {
     /** Let video faces start new people. When off, a video face only joins a person already found elsewhere. */
-    createPeople?: boolean;
+    createPeople: boolean;
     /** Detect video faces in frames sampled across the whole video */
-    enabled?: boolean;
+    enabled: boolean;
     /** Largest embedding distance at which two views of a face in one video count as the same person. Separate from recognition, so recognition can stay strict without splitting people inside a video. */
     maxDistance: number;
     /** Frame budget per video. Past it the interval is stretched, so the whole video is still covered. */
@@ -288,9 +290,9 @@ export type AdminConfigVideoFacesDto = {
     /** Seconds between sampled frames */
     sampleInterval: number;
     /** Also sample a frame just after every scene cut */
-    sceneDetection?: boolean;
+    sceneDetection: boolean;
     /** Also search each high-resolution frame as four overlapping quarters, to find small faces such as a crowd. Costs about five times the detection work. */
-    tiledDetection?: boolean;
+    tiledDetection: boolean;
 };
 export type AdminConfigFacialRecognitionDto = {
     covers: AdminConfigPersonCoverDto;
@@ -321,7 +323,7 @@ export type AdminConfigOcrDto = {
 };
 export type AdminConfigVideoPetsDto = {
     /** Detect pets in frames sampled across the whole video */
-    enabled?: boolean;
+    enabled: boolean;
     /** Largest pet embedding distance at which two views of a pet in one video count as the same pet */
     maxDistance: number;
     /** Frame budget per video. Past it the interval is stretched, so the whole video is still covered. */
@@ -331,7 +333,7 @@ export type AdminConfigVideoPetsDto = {
     /** Seconds between sampled frames */
     sampleInterval: number;
     /** Also sample a frame just after every scene cut */
-    sceneDetection?: boolean;
+    sceneDetection: boolean;
 };
 export type AdminConfigPetDetectionDto = {
     /** Whether the task is enabled */
@@ -393,11 +395,11 @@ export type AdminConfigMapDto = {
 };
 export type AdminConfigMemoriesDto = {
     /** Birthday memories */
-    birthday?: boolean;
+    birthday: boolean;
     /** Months a person must be absent from photos before person_throwback resurfaces them */
     personThrowbackDormancyMonths?: number;
     /** Recent trip memories */
-    recentTrips?: boolean;
+    recentTrips: boolean;
     /** Retention days */
     retentionDays: number;
     /** Max CLIP cosine distance for themed memories */
@@ -528,13 +530,13 @@ export type AdminConfigServerDto = {
     /** Login page message */
     loginPageMessage: string;
     /** Allow a people merge to combine two of another user's people, or two people in a shared space the actor cannot edit, into one (a destructive collapse). Re-points that only move a single person to another identity are always allowed. When off, such combining merges are blocked; when on, each still requires an explicit confirmation. */
-    mergePeopleAcrossOwners?: boolean;
+    mergePeopleAcrossOwners: boolean;
     /** Public users */
     publicUsers: boolean;
     /** Let editors of a shared space add members (as viewers). A space owner can override this per space. */
-    spaceEditorsCanAddMembers?: boolean;
+    spaceEditorsCanAddMembers: boolean;
     /** Let editors of a shared space switch members between viewer and editor. A space owner can override this per space. */
-    spaceEditorsCanChangeRoles?: boolean;
+    spaceEditorsCanChangeRoles: boolean;
 };
 export type AdminConfigStorageTemplateDto = {
     /** Enabled */
@@ -546,7 +548,7 @@ export type AdminConfigStorageTemplateDto = {
 };
 export type AdminConfigStorageUsageDto = {
     /** Include thumbnails and transcoded videos in storage usage */
-    includeDerivatives?: boolean;
+    includeDerivatives: boolean;
 };
 export type AdminConfigTemplateEmailsDto = {
     /** Album invite template */
@@ -600,6 +602,38 @@ export type AdminConfigDto = {
     theme: AdminConfigThemeDto;
     trash: AdminConfigTrashDto;
     user: AdminConfigUserDto;
+};
+export type StorageTemplatePresetDto = {
+    /** Example path rendered from the preset */
+    preview: string;
+    /** Preset storage template */
+    template: string;
+};
+export type StorageTemplateOptionsResponseDto = {
+    /** Available day format options for storage template */
+    dayOptions: string[];
+    /** Available hour format options for storage template */
+    hourOptions: string[];
+    /** Available minute format options for storage template */
+    minuteOptions: string[];
+    /** Available month format options for storage template */
+    monthOptions: string[];
+    /** Preset storage templates with an example path */
+    presets: StorageTemplatePresetDto[];
+    /** Available second format options for storage template */
+    secondOptions: string[];
+    /** Available week format options for storage template */
+    weekOptions: string[];
+    /** Available year format options for storage template */
+    yearOptions: string[];
+};
+export type StorageTemplatePreviewDto = {
+    /** Storage template */
+    template: string;
+};
+export type StorageTemplatePreviewResponseDto = {
+    /** Example path rendered from the template */
+    preview: string;
 };
 export type DatabaseBackupDeleteDto = {
     /** Backup filenames to delete */
@@ -1002,7 +1036,7 @@ export type UserAdminResponseDto = {
     id: string;
     /** Is admin user */
     isAdmin: boolean;
-    license: (UserLicense) | null;
+    license: UserLicense | null;
     /** User name */
     name: string;
     /** OAuth ID */
@@ -1024,7 +1058,7 @@ export type UserAdminResponseDto = {
     updatedAt: string;
 };
 export type UserAdminCreateDto = {
-    avatarColor?: (UserAvatarColor) | null;
+    avatarColor?: UserAvatarColor | null;
     /** User email */
     email: string;
     /** Grant admin privileges */
@@ -1049,7 +1083,7 @@ export type UserAdminDeleteDto = {
     force?: boolean;
 };
 export type UserAdminUpdateDto = {
-    avatarColor?: (UserAvatarColor) | null;
+    avatarColor?: UserAvatarColor | null;
     /** User email */
     email?: string;
     /** Grant admin privileges */
@@ -1676,7 +1710,7 @@ export type AssetResponseDto = {
     spatialSceneChoice?: boolean | null;
     /** When the depth map was made. A client adds it to the depth map URL, so a map made again (another model, a refresh) is not served from its cache. Present only on single-asset reads of a photo with a depth map while Spatial Scene is enabled. */
     spatialSceneDepthMapCreatedAt?: string;
-    stack?: (AssetStackResponseDto) | null;
+    stack?: AssetStackResponseDto | null;
     tags?: TagResponseDto[];
     /** Thumbhash for thumbnail generation (base64) also used as the c query param for thumbnail cache busting. */
     thumbhash: string | null;
@@ -2426,7 +2460,7 @@ export type AssetFaceResponseDto = {
     imageHeight: number;
     /** Image width in pixels */
     imageWidth: number;
-    person: (PersonResponseDto) | null;
+    person: PersonResponseDto | null;
     sourceType?: SourceType;
 };
 export type AssetFaceCreateDto = {
@@ -4425,7 +4459,7 @@ export type SharedSpaceResponseDto = {
     /** Number of assets */
     assetCount?: number;
     /** Space color */
-    color?: (UserAvatarColor) | null;
+    color?: UserAvatarColor | null;
     /** Creation date */
     createdAt: string;
     /** Creator user ID */
@@ -4942,7 +4976,7 @@ export type UserGroupMemberResponseDto = {
 };
 export type UserGroupResponseDto = {
     /** Group color */
-    color?: (UserAvatarColor) | null;
+    color?: UserAvatarColor | null;
     /** Creation date */
     createdAt: string;
     /** Group ID */
@@ -4962,7 +4996,7 @@ export type UserGroupCreateDto = {
 };
 export type UserGroupUpdateDto = {
     /** Group color */
-    color?: (UserAvatarColor) | null;
+    color?: UserAvatarColor | null;
     /** Group name */
     name?: string;
 };
@@ -4971,13 +5005,11 @@ export type UserGroupMemberSetDto = {
     userIds: string[];
 };
 export type UserUpdateMeDto = {
-    avatarColor?: (UserAvatarColor) | null;
+    avatarColor?: UserAvatarColor | null;
     /** User email */
     email?: string;
     /** User name */
     name?: string;
-    /** User password (deprecated, use change password endpoint) */
-    password?: string;
 };
 export type OnboardingResponseDto = {
     /** Is user onboarded */
@@ -5106,7 +5138,7 @@ export type ReleaseEventV1 = {
     releaseVersion: ServerVersionResponseDto;
     serverVersion: ServerVersionResponseDto;
     /** Release type */
-    "type": ReleaseType;
+    "type": ReleaseType | null;
 };
 export type SyncAckV1 = {};
 export type SyncAlbumDeleteV1 = {
@@ -5442,7 +5474,7 @@ export type SyncAssetV2 = {
     width: number | null;
 };
 export type SyncAuthUserV1 = {
-    avatarColor?: (UserAvatarColor) | null;
+    avatarColor?: UserAvatarColor | null;
     /** User deleted at */
     deletedAt: string | null;
     /** User email */
@@ -5469,7 +5501,7 @@ export type SyncAuthUserV1 = {
     storageLabel: string | null;
 };
 export type SyncAuthUserV2 = {
-    avatarColor?: (UserAvatarColor) | null;
+    avatarColor?: UserAvatarColor | null;
     /** User deleted at */
     deletedAt: string | null;
     /** User email */
@@ -5796,7 +5828,7 @@ export type SyncUserMetadataV1 = {
     };
 };
 export type SyncUserV1 = {
-    avatarColor?: (UserAvatarColor) | null;
+    avatarColor?: UserAvatarColor | null;
     /** User deleted at */
     deletedAt: string | null;
     /** User email */
@@ -5921,6 +5953,32 @@ export function getAdminConfigDefaults(opts?: Oazapfts.RequestOpts) {
     }>("/admin/config/defaults", {
         ...opts
     }));
+}
+/**
+ * Get storage template options
+ */
+export function getAdminStorageTemplateOptions(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: StorageTemplateOptionsResponseDto;
+    }>("/admin/config/storage-template", {
+        ...opts
+    }));
+}
+/**
+ * Preview a storage template
+ */
+export function previewStorageTemplate({ storageTemplatePreviewDto }: {
+    storageTemplatePreviewDto: StorageTemplatePreviewDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: StorageTemplatePreviewResponseDto;
+    }>("/admin/config/storage-template/preview", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: storageTemplatePreviewDto
+    })));
 }
 /**
  * Delete database backup
@@ -6380,6 +6438,19 @@ export function getNotificationTemplateAdmin({ name, templateDto }: {
         status: 200;
         data: TemplateResponseDto;
     }>(`/admin/notifications/templates/${encodeURIComponent(name)}`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: templateDto
+    })));
+}
+/**
+ * Preview email template
+ */
+export function previewNotificationTemplateAdmin({ name, templateDto }: {
+    name: EmailTemplate;
+    templateDto: TemplateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/admin/notifications/templates/${encodeURIComponent(name)}/preview`, oazapfts.json({
         ...opts,
         method: "POST",
         body: templateDto
@@ -11833,7 +11904,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
     tagIds?: string[];
     takenAfter?: string;
     takenBefore?: string;
-    timeBuckets?: string[];
+    timeBuckets: string[];
     $type?: AssetTypeEnum;
     userId?: string;
     visibility?: AssetVisibility;
@@ -12554,6 +12625,12 @@ export enum Colorspace {
     Srgb = "srgb",
     P3 = "p3"
 }
+export enum ImageEffort {
+    Low = "low",
+    Medium = "medium",
+    High = "high",
+    Max = "max"
+}
 export enum ImageFormat {
     Jpeg = "jpeg",
     Jxl = "jxl",
@@ -12623,6 +12700,13 @@ export enum NotificationType {
     AlbumUpdate = "AlbumUpdate",
     ClusterGroupRequest = "ClusterGroupRequest",
     Custom = "Custom"
+}
+export enum EmailTemplate {
+    Test = "test",
+    Welcome = "welcome",
+    ResetPassword = "reset-password",
+    AlbumInvite = "album-invite",
+    AlbumUpdate = "album-update"
 }
 export enum UserStatus {
     Active = "active",
@@ -13186,8 +13270,7 @@ export enum QueueJobStatus {
     Failed = "failed",
     Completed = "completed",
     Delayed = "delayed",
-    Waiting = "waiting",
-    Paused = "paused"
+    Waiting = "waiting"
 }
 export enum LibraryView {
     Personal = "personal",

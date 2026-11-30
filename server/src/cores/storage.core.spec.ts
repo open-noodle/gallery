@@ -159,7 +159,10 @@ describe('StorageCore', () => {
       });
 
       it('getPersonThumbnailPath should still return absolute path', () => {
-        const result = StorageCore.getPersonThumbnailPath({ personGroupId: 'person-1', ownerId: 'user-1' });
+        const result = StorageCore.getPersonThumbnailPath(
+          { personGroupId: 'person-1', ownerId: 'user-1' },
+          ImageFormat.Jpeg,
+        );
         expect(result.startsWith('/data/')).toBe(true);
       });
     });

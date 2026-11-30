@@ -30,7 +30,6 @@ import {
   type AssetResponseDto,
   type AssetStatsResponseDto,
   type AuthStatusResponseDto,
-  type ClusterGroupRequestResponseDto,
   type CreateAlbumDto,
   type DownloadInfoDto,
   type DuplicateResolveDto,
@@ -211,7 +210,6 @@ export class MockData {
   private readonly passkeys = new Map<string, PasskeyResponseDto>();
   private readonly pluginMethods = new Map<string, PluginMethodResponseDto>();
   private readonly queueStates = new Map<QueueName, QueueResponseDto>();
-  private readonly clusterGroupRequests = new Map<string, ClusterGroupRequestResponseDto>();
   private readonly integrityReportItems = new Map<string, IntegrityReportItem>();
   private readonly partners: Record<PartnerDirection, Map<string, PartnerResponseDto>> = {
     [PartnerDirection.SharedBy]: new Map(),
@@ -711,51 +709,6 @@ export class MockData {
     const updated = { ...partner, inTimeline };
     this.partners[PartnerDirection.SharedWith].set(id, updated);
     return updated;
-  }
-
-  addClusterGroupRequests(requests: MaybeArray<ClusterGroupRequestResponseDto>) {
-    for (const request of toList(requests)) {
-      this.clusterGroupRequests.set(request.id, request);
-    }
-    return this;
-  }
-
-  clusterGroupRequestList(filter: { clusterGroupId?: string; userId?: string }) {
-    return [...this.clusterGroupRequests.values()].filter(
-      (request) =>
-        (filter.clusterGroupId === undefined || request.clusterGroupId === filter.clusterGroupId) &&
-        (filter.userId === undefined || request.userId === filter.userId),
-    );
-  }
-
-  createClusterGroupRequest(clusterGroupId: string, userId: string) {
-    const request = factory.clusterGroupRequest({ clusterGroupId, userId });
-    this.clusterGroupRequests.set(request.id, request);
-    return request;
-  }
-
-  acceptClusterGroupRequest(id: string) {
-    const request = this.clusterGroupRequests.get(id);
-    const user = request && this.users.get(request.userId);
-    if (!request || !user) {
-      return false;
-    }
-    user.clusterGroupId = request.clusterGroupId;
-    this.clusterGroupRequests.delete(id);
-    return true;
-  }
-
-  deleteClusterGroupRequest(id: string) {
-    return this.clusterGroupRequests.delete(id);
-  }
-
-  leaveClusterGroup(userId: string) {
-    const user = this.users.get(userId);
-    if (!user) {
-      return false;
-    }
-    user.clusterGroupId = crypto.randomUUID();
-    return true;
   }
 
   updateUser(id: string, dto: UserAdminUpdateDto) {

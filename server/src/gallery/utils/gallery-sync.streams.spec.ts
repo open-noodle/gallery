@@ -1,4 +1,5 @@
 import { Writable } from 'node:stream';
+import { TransactionHandle } from 'src/database.js';
 import { SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { GallerySyncStreams } from 'src/gallery/utils/gallery-sync.streams.js';
@@ -139,7 +140,7 @@ const streamHandler = async (type: SyncRequestType) => {
   const handlers = GallerySyncStreams.handlers({
     repository,
     upsertBackfillCheckpoint: () => Promise.resolve(),
-    options: { nowId: 'now-id', userId: 'user-id' },
+    options: { trx: {} as TransactionHandle, nowId: 'now-id', userId: 'user-id' },
     response,
     checkpointMap,
     sessionId: 'session-id',

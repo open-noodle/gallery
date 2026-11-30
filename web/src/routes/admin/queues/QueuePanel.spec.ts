@@ -7,17 +7,12 @@ import QueuePanel from './QueuePanel.svelte';
 
 const mocks = vi.hoisted(() => ({
   showDialog: vi.fn(),
-  refresh: vi.fn(),
 }));
 
 vi.mock(import('@immich/sdk'), async (importOriginal) => {
   const actual = await importOriginal();
   return { ...actual, runQueueCommandLegacy: vi.fn() };
 });
-
-vi.mock(import('#lib/managers/queue-manager.svelte.js'), () => ({
-  queueManager: { refresh: mocks.refresh } as never,
-}));
 
 vi.mock(import('#lib/managers/feature-flags-manager.svelte.js'), () => ({
   featureFlagsManager: {

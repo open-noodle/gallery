@@ -1,4 +1,4 @@
-import { createZodDto } from 'nestjs-zod';
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { AlbumResponseSchema } from 'src/dtos/album.dto.js';
 import { SharedSpaceRole, UserAvatarColor, UserAvatarColorSchema } from 'src/enum.js';

@@ -1,20 +1,14 @@
 <script lang="ts">
   import { ADMIN_VISIBLE_QUEUES, type AdminVisibleQueue } from '#lib/constants.ts';
-  import { queueManager } from '#lib/managers/queue-manager.svelte.ts';
-  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { galleryQueueForcePrompts } from '#lib/gallery/utils/queue-jobs.ts';
+  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
+  import { runQueueCommandLegacyMutation } from '#lib/queries/queue.query.ts';
   import { asQueueItem } from '#lib/services/queue.service.ts';
-  import { handleError } from '#lib/utils/handle-error.ts';
-  import {
-    QueueCommand,
-    QueueName,
-    runQueueCommandLegacy,
-    type QueueCommandDto,
-    type QueueResponseDto,
-  } from '@immich/sdk';
-  import { modalManager, toastManager } from '@immich/ui';
+  import { QueueCommand, QueueName, type QueueCommandDto, type QueueResponseDto } from '@immich/sdk';
+  import { toastManager } from '@immich/ui';
   import type { Component } from 'svelte';
-  import { t } from 'svelte-i18n';
+  import { t, type Translations } from 'svelte-i18n';
   import QueueCard from './QueueCard.svelte';
   import QueueStorageMigrationDescription from './QueueStorageMigrationDescription.svelte';
 
@@ -119,66 +113,25 @@
 
   const queueList = $derived(ADMIN_VISIBLE_QUEUES.map((name) => [name, queueDetails[name]] as const));
 
+  const forcePrompts: Partial<Record<QueueName, Translations>> = {
+    [QueueName.FaceDetection]: 'admin.confirm_reprocess_all_faces',
+    [QueueName.FacialRecognition]: 'admin.confirm_reprocess_all_faces',
+    ...galleryQueueForcePrompts,
+  };
+
   const handleCommand = async (name: QueueName, dto: QueueCommandDto) => {
     const item = asQueueItem($t, { name });
 
-    switch (name) {
-      case QueueName.FaceDetection:
-      case QueueName.FacialRecognition: {
-        if (dto.force) {
-          const confirmed = await modalManager.showDialog({ prompt: $t('admin.confirm_reprocess_all_faces') });
-          if (!confirmed) {
-            return;
-          }
-        }
-        break;
-      }
+    const forcePrompt = dto.force && forcePrompts[name];
 
-      case QueueName.PetDetection: {
-        if (dto.force) {
-          const confirmed = await modalManager.showDialog({ prompt: $t('admin.confirm_reprocess_all_pets') });
-          if (!confirmed) {
-            return;
-          }
-        }
-        break;
-      }
-
-      case QueueName.PetRecognition: {
-        if (dto.force) {
-          const confirmed = await modalManager.showDialog({
-            prompt: $t('admin.confirm_reprocess_all_pet_recognition'),
-          });
-          if (!confirmed) {
-            return;
-          }
-        }
-        break;
-      }
-
-      case QueueName.PersonCover: {
-        if (dto.force && !(await modalManager.showDialog({ prompt: $t('admin.confirm_person_cover_all') }))) {
-          return;
-        }
-        break;
-      }
-      // no default
-    }
-
-    try {
-      await runQueueCommandLegacy({ name, queueCommandDto: dto });
-      await queueManager.refresh();
-
-      switch (dto.command) {
-        case QueueCommand.Empty: {
+    await executeMutation(runQueueCommandLegacyMutation, [{ name, queueCommandDto: dto }], {
+      confirm: !!forcePrompt && { prompt: $t(forcePrompt) },
+      onSuccess: () => {
+        if (dto.command === QueueCommand.Empty) {
           toastManager.primary($t('admin.cleared_jobs', { values: { job: item.title } }));
-          break;
         }
-        // no default
-      }
-    } catch (error) {
-      handleError(error, $t('admin.failed_job_command', { values: { command: dto.command, job: item.title } }));
-    }
+      },
+    });
   };
 </script>
 

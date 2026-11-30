@@ -90,11 +90,11 @@ void main() {
         final container = makeContainer();
         container.listen(memoryLaneProvider, (_, _) {});
         async.flushMicrotasks();
-        verify(() => memoryRepository.getAll('user-1')).called(1);
+        verify(() => memoryApiRepository.getMemoryLane()).called(1);
 
         changes.add(null);
         async.elapse(Duration.zero);
-        verify(() => memoryRepository.getAll('user-1')).called(1);
+        verify(() => memoryApiRepository.getMemoryLane()).called(1);
         unawaited(changes.close());
       });
     });

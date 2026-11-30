@@ -1,4 +1,4 @@
-import { matchesShortcut, shortcuts } from '#lib/actions/shortcut.ts';
+import { matchesShortcut, shortcuts } from '@immich/ui';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isEditableTarget, searchShortcuts } from './search-shortcut';
 
@@ -152,9 +152,9 @@ describe('searchShortcuts wired through the real shortcuts action', () => {
     document.body.replaceChildren();
     const root = document.createElement('div');
     document.body.append(root);
-    const action = shortcuts(root, searchShortcuts(open));
+    const destroyAction = shortcuts(searchShortcuts(open))(root) as () => void;
     cleanup = () => {
-      action.destroy?.();
+      destroyAction();
       root.remove();
     };
     return root;

@@ -1,4 +1,5 @@
 import { Kysely, sql } from 'kysely';
+import { TransactionHandle } from 'src/database.js';
 import { GallerySyncRepository, accessibleLibraries } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { DB } from 'src/schema/index.js';
 import { SyncTestContext } from 'test/medium.factory.js';
@@ -12,6 +13,9 @@ import { getKyselyDB } from 'test/utils.js';
 // regression guards that must pass against the rewrite.
 
 let defaultDatabase: Kysely<DB>;
+
+// Runs the sync queries outside a transaction.
+const trx = { unwrap: () => defaultDatabase } as TransactionHandle;
 
 // A uuid_v7 value effectively at infinity — used as `nowId` so the query's
 // `createId < nowId` clause never filters anything out.
@@ -32,7 +36,7 @@ describe('LibrarySync.getCreatedAfter', () => {
     const { user } = await ctx.newUser();
     const { library } = await ctx.newLibrary({ ownerId: user.id });
 
-    const rows = await sut.getCreatedAfter({ nowId: NOW_ID, userId: user.id, afterCreateId: undefined });
+    const rows = await sut.getCreatedAfter({ trx, nowId: NOW_ID, userId: user.id, afterCreateId: undefined });
     expect(rows.map((r) => r.id)).toContain(library.id);
   });
 
@@ -45,14 +49,14 @@ describe('LibrarySync.getCreatedAfter', () => {
     await ctx.newSharedSpaceLibrary({ spaceId: space.id, libraryId: library.id });
     await ctx.newSharedSpaceMember({ spaceId: space.id, userId: peer.id });
 
-    const rows = await sut.getCreatedAfter({ nowId: NOW_ID, userId: peer.id, afterCreateId: undefined });
+    const rows = await sut.getCreatedAfter({ trx, nowId: NOW_ID, userId: peer.id, afterCreateId: undefined });
     expect(rows.map((r) => r.id)).toContain(library.id);
   });
 
   it('returns empty for a user with no library access', async () => {
     const { ctx, sut } = setup();
     const { user } = await ctx.newUser();
-    const rows = await sut.getCreatedAfter({ nowId: NOW_ID, userId: user.id, afterCreateId: undefined });
+    const rows = await sut.getCreatedAfter({ trx, nowId: NOW_ID, userId: user.id, afterCreateId: undefined });
     expect(rows).toHaveLength(0);
   });
 
@@ -63,7 +67,7 @@ describe('LibrarySync.getCreatedAfter', () => {
 
     await db.updateTable('library').set({ deletedAt: new Date() }).where('id', '=', library.id).execute();
 
-    const rows = await sut.getCreatedAfter({ nowId: NOW_ID, userId: user.id, afterCreateId: undefined });
+    const rows = await sut.getCreatedAfter({ trx, nowId: NOW_ID, userId: user.id, afterCreateId: undefined });
     expect(rows.find((r) => r.id === library.id)).toBeUndefined();
   });
 
@@ -78,7 +82,7 @@ describe('LibrarySync.getCreatedAfter', () => {
 
     await db.updateTable('library').set({ deletedAt: new Date() }).where('id', '=', library.id).execute();
 
-    const rows = await sut.getCreatedAfter({ nowId: NOW_ID, userId: peer.id, afterCreateId: undefined });
+    const rows = await sut.getCreatedAfter({ trx, nowId: NOW_ID, userId: peer.id, afterCreateId: undefined });
     expect(rows.map((r) => r.id)).toContain(library.id);
   });
 
@@ -100,6 +104,7 @@ describe('LibrarySync.getCreatedAfter', () => {
     await ctx.newSharedSpaceMember({ spaceId: space.id, userId: user.id });
 
     const getCreatedAfterRows = await sut.getCreatedAfter({
+      trx,
       nowId: NOW_ID,
       userId: user.id,
       afterCreateId: undefined,
@@ -137,6 +142,7 @@ describe('LibrarySync.getCreatedAfter', () => {
     await ctx.newSharedSpaceMember({ spaceId: space.id, userId: peer.id });
 
     const rows = await sut.getCreatedAfter({
+      trx,
       nowId: NOW_ID,
       userId: peer.id,
       afterCreateId: preFixCheckpoint,

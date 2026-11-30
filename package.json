@@ -1,13 +1,13 @@
 {
   "name": "immich-monorepo",
-  "version": "4.0.0-rc.0",
+  "version": "3.4.2",
   "description": "Monorepo for Immich",
   "private": true,
   "scripts": {
     "format": "prettier --cache --check i18n/",
     "format:fix": "prettier --cache --write --list-different i18n"
   },
-  "packageManager": "pnpm@12.23.0",
+  "packageManager": "pnpm@12.22.0",
   "engines": {
     "pnpm": ">=10.0.0"
   },

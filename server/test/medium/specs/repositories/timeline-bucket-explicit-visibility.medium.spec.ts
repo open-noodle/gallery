@@ -73,7 +73,7 @@ const makeBucketAsset = async (
   return asset.id;
 };
 
-const countBuckets = (buckets: Array<{ count: number }>) => buckets.reduce((sum, b) => sum + Number(b.count), 0);
+const countBuckets = (buckets: Array<{ count: number }>) => buckets.reduce((sum, b) => sum + b.count, 0);
 
 // getTimeBucket returns a pre-jsonified `{ assets: string }` — parse the id array out of it.
 const bucketAssetIds = async (

@@ -164,7 +164,7 @@ export class StorageMigrationRepository {
       .$if(direction === 'toDisk', (qb) => qb.where('asset.originalPath', 'not like', '/%'))
       .executeTakeFirstOrThrow();
 
-    return Number(result.totalSize);
+    return result.totalSize;
   }
 
   async getFileCounts(direction: StorageMigrationDirection): Promise<StorageMigrationFileCounts> {
@@ -234,12 +234,12 @@ export class StorageMigrationRepository {
       originals: originals.count,
       thumbnails: assetFiles.thumbnails,
       // depth maps move with the previews they were made from
-      previews: Number(assetFiles.previews) + Number(depthMaps.count),
+      previews: assetFiles.previews + depthMaps.count,
       fullsize: assetFiles.fullsize,
       sidecars: assetFiles.sidecars,
-      encodedVideos: Number(encodedVideos.count) + Number(dataSaverVideos.count),
+      encodedVideos: encodedVideos.count + dataSaverVideos.count,
       // video face frames move with the person thumbnails cut from them
-      personThumbnails: Number(personThumbnails.count) + Number(videoFaceFrames.count),
+      personThumbnails: personThumbnails.count + videoFaceFrames.count,
       profileImages: profileImages.count,
     };
   }

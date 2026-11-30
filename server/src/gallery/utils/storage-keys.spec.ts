@@ -89,7 +89,7 @@ describe('storage keys', () => {
 
   describe('getRelativePersonThumbnailPath', () => {
     it('should return relative path for person thumbnail', () => {
-      const result = getRelativePersonThumbnailPath({ personGroupId: 'person-1', ownerId: 'user-1' });
+      const result = getRelativePersonThumbnailPath({ personGroupId: 'person-1', ownerId: 'user-1' }, ImageFormat.Jpeg);
       expect(result.startsWith('/')).toBe(false);
       expect(result).toContain('thumbs/');
       expect(result).toContain('person-1.jpeg');

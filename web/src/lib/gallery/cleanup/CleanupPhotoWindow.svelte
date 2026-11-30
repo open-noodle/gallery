@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { shortcuts, type ShortcutOptions } from '#lib/actions/shortcut.ts';
   import Thumbhash from '#lib/components/Thumbhash.svelte';
   import AssetContextDetails from '#lib/gallery/asset-context/asset-context-details.svelte';
   import ShortcutKeycap from '#lib/gallery/components/shortcut-keycap.svelte';
   import { duration, ease, slideFrom } from '#lib/gallery/motion/index.ts';
   import { prefersReducedMotion } from '#lib/gallery/motion/tokens.ts';
+  import { documentShortcuts } from '#lib/gallery/utils/document-shortcuts.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { AssetMediaSize, AssetTypeEnum, type CleanupAssetDto } from '@immich/sdk';
-  import { Button, Icon, IconButton, Modal, ModalBody } from '@immich/ui';
+  import { Button, Icon, IconButton, Modal, ModalBody, type ShortcutOptions } from '@immich/ui';
   import {
     mdiCheck,
     mdiCheckboxBlankOutline,
@@ -232,7 +232,7 @@
   });
 </script>
 
-<svelte:document use:shortcuts={windowShortcuts} />
+<svelte:document {@attach documentShortcuts(windowShortcuts)} />
 
 <Modal title={$t('cleanup_photo_details')} size="giant" onClose={close}>
   <ModalBody>

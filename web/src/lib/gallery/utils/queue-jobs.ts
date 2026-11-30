@@ -10,9 +10,16 @@ import {
   mdiTagFaces,
   mdiTagMultipleOutline,
 } from '@mdi/js';
-import type { MessageFormatter } from 'svelte-i18n';
+import type { MessageFormatter, Translations } from 'svelte-i18n';
 
 export type QueueJobTypeCounts = QueueJobTypeCountsDto;
+
+/** Asked before a Gallery queue reprocesses everything; merged into upstream's own prompts in QueuePanel. */
+export const galleryQueueForcePrompts: Partial<Record<QueueName, Translations>> = {
+  [QueueName.PetDetection]: 'admin.confirm_reprocess_all_pets',
+  [QueueName.PetRecognition]: 'admin.confirm_reprocess_all_pet_recognition',
+  [QueueName.PersonCover]: 'admin.confirm_person_cover_all',
+};
 
 export const formatSampledJobTypeCount = (count: number, formatNumber: (count: number) => string) => {
   return count > 1000 ? `${formatNumber(1000)}+` : formatNumber(count);
