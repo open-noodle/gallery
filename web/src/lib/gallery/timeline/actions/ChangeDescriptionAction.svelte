@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import { getEditableAssetsWithWarning } from '#lib/gallery/utils/editable-assets.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
@@ -9,7 +10,6 @@
   import { modalManager } from '@immich/ui';
   import { mdiText } from '@mdi/js';
   import { t } from 'svelte-i18n';
-  import MenuOption from '../../shared-components/context-menu/MenuOption.svelte';
 
   interface Props {
     menuItem?: boolean;

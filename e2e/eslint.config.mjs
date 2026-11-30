@@ -54,6 +54,7 @@ export default typescriptEslint.config([
       'unicorn/no-top-level-side-effects': 'off',
       'unicorn/no-top-level-assignment-in-function': 'off',
       'unicorn/no-break-in-nested-loop': 'off',
+      'unicorn/prefer-options-parameter': 'off',
       curly: 2,
       'prettier/prettier': 0,
       'unicorn/name-replacements': 'off',

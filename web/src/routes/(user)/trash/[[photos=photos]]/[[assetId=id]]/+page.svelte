@@ -37,15 +37,6 @@
     handlePromiseError(goto(Route.photos()));
   }
 
-  const handleEscape = () => {
-    if (!assetMultiSelectManager.selectionActive) {
-      return;
-    }
-
-    assetMultiSelectManager.clear();
-    return;
-  };
-
   const { Empty, RestoreAll } = $derived(getTrashActions($t, timelineManager?.assetCount ?? 0));
 </script>
 
@@ -62,7 +53,6 @@
       bind:timelineManager
       {options}
       assetInteraction={assetMultiSelectManager}
-      onEscape={handleEscape}
       {...timelineGrouping.timelineProps}
     >
       <p class="p-4 font-medium text-gray-500/60 dark:text-gray-300/60">

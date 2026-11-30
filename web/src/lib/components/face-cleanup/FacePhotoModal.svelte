@@ -1,8 +1,8 @@
 <script lang="ts">
   import type { FacePhotoFace } from '#lib/components/face-cleanup/face-photo.ts';
   import { dateFormats } from '#lib/constants.ts';
+  import { getContentMetrics, type ContentMetrics } from '#lib/gallery/utils/content-metrics.ts';
   import { frameAroundFace } from '#lib/gallery/utils/face-frame.ts';
-  import { getContentMetrics, type ContentMetrics } from '#lib/utils/container-utils.ts';
   import {
     clampFaceBoxToImage,
     getAdminFacePreviewUrl,

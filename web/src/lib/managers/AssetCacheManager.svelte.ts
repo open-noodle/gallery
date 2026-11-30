@@ -55,7 +55,7 @@ class AssetCacheManager {
     updateCache = true,
   ) {
     if (spaceId) {
-      return getAssetInfo({ id, key, slug, spaceId });
+      return queryClient.query(getAssetInfoQuery({ id, key, slug, spaceId }));
     }
     return this.#assetCache.getOrFetch({ id, key, slug }, updateCache);
   }

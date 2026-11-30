@@ -20,7 +20,6 @@ class TrashPage extends StatelessWidget {
 
   // Soft scrubber-snapping hint, not a measured height (the rendered banner is ~48 px;
   // this 24 px delta is the value the old combined constant always encoded).
-  static const trashInfoBannerTopSliverHeight = 24.0;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +53,6 @@ class TrashPage extends StatelessWidget {
             );
           },
         ),
-        topSliverWidgetHeight: TrashPage.trashInfoBannerTopSliverHeight,
         bottomSheet: const TrashBottomBar(),
       ),
     );

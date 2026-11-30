@@ -27,6 +27,8 @@
     ViewportTopMonth,
   } from '#lib/managers/timeline-manager/types.ts';
   import { assetsSnapshot } from '#lib/managers/timeline-manager/utils.svelte.ts';
+  import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
+  import { queryClient } from '#lib/queries/client.ts';
   import { keyboardManager } from '#lib/stores/keyboard-manager.svelte.ts';
   import { mediaQueryManager } from '#lib/stores/media-query-manager.svelte.ts';
   import { lang } from '#lib/stores/preferences.store.ts';
@@ -34,7 +36,6 @@
   import { getTimes, toTimelineAsset, type ScrubberListener } from '#lib/utils/timeline-util.ts';
   import type { ActivatableTimelineBucket } from '#lib/utils/timeline-zoom-navigation.ts';
   import {
-    getAssetInfo,
     type AlbumResponseDto,
     type AssetResponseDto,
     type PersonResponseDto,
@@ -109,7 +110,7 @@
     spaceId,
     space,
     onSelect = () => {},
-    onEscape = () => {},
+    onEscape = () => assetInteraction.clear(),
     onScroll,
     onTimelineBucketActivate,
     grouping = 'day',
@@ -130,7 +131,9 @@
 
   const onAssetReturn = async (asset: AssetResponseDto) => {
     timelineManager.upsertAssets([toTimelineAsset(asset)]);
-    assetViewerManager.setAsset(await getAssetInfo({ ...authManager.params, id: asset.id, spaceId }));
+    assetViewerManager.setAsset(
+      await queryClient.query(getAssetInfoQuery({ ...authManager.params, id: asset.id, spaceId })),
+    );
     await navigate({ targetRoute: 'current', assetId: asset.id });
   };
 

@@ -44,8 +44,7 @@ vi.mock('@immich/ui', async (importOriginal) => {
   return {
     ...original,
     toastManager: mocks.toast,
-    modalManager: { ...original.modalManager, showDialog: mocks.showDialog },
-    isModalOpen: mocks.isModalOpen,
+    modalManager: { ...original.modalManager, showDialog: mocks.showDialog, isOpen: mocks.isModalOpen },
   };
 });
 vi.mock('$app/navigation', async () => ({
