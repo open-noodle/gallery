@@ -1,4 +1,4 @@
-# User Settings
+# User settings
 
 Gallery gives each user the ability to manage their own settings. This includes being able to update their profile, toggle certain feature, generate API keys, manage the logged in devices, a view of account usage statistics, and more.
 
@@ -44,6 +44,6 @@ Hidden sections keep any filter you had already applied. When that happens a dot
 The admin can reset a user password through the [User Management](/administration/user-management.mdx) screen.
 :::
 
-:::tip Reset Admin Password
-The admin password can be reset using a [Server Command](/administration/server-commands.md)
+:::tip Reset admin password
+The admin password can be reset using a [server command](/administration/server-commands.md)
 :::

@@ -100,8 +100,11 @@ export class TimelineService extends BaseService {
     // After the tag check: it folds tagId into tagIds.
     await galleryTimeBucketChecks(this.accessRepository, auth, dto);
 
-    if (isMetadataHidden(auth)) {
-      dto.withCoordinates = false;
+    if (!isMetadataHidden(auth)) {
+      return;
     }
+
+    dto.withCoordinates = false;
+    dto.hasCoordinates = undefined;
   }
 }

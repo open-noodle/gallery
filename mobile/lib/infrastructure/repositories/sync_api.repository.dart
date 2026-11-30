@@ -3,12 +3,11 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:immich_mobile/constants/constants.dart';
-import 'package:immich_mobile/domain/models/server_capability.model.dart';
 import 'package:immich_mobile/domain/models/sync_event.model.dart';
 import 'package:immich_mobile/infrastructure/repositories/gallery_sync_stream.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/network.repository.dart';
+import 'package:immich_mobile/models/server_info/server_version.model.dart';
 import 'package:immich_mobile/services/api.service.dart';
-import 'package:immich_mobile/utils/semver.dart';
 import 'package:logging/logging.dart';
 import 'package:openapi/api.dart';
 
@@ -68,7 +67,7 @@ class SyncApiRepository {
 
   Future<void> streamChanges(
     Future<void> Function(List<SyncEvent>, Function() abort, Function() reset) onData, {
-    required SemVer serverVersion,
+    required ServerVersion serverVersion,
     Set<String>? supportedSyncTypes,
     Function()? onReset,
     int batchSize = kSyncEventBatchSize,
@@ -97,16 +96,16 @@ class SyncApiRepository {
         types: [
           declares(SyncRequestType.authUsersV2) ? SyncRequestType.authUsersV2 : SyncRequestType.authUsersV1,
           SyncRequestType.usersV1,
-          serverVersion.supports(.syncV2) ? SyncRequestType.assetsV2 : SyncRequestType.assetsV1,
+          SyncRequestType.assetsV2,
           SyncRequestType.assetExifsV1,
-          if (serverVersion.supports(.syncAssetEditsV1)) SyncRequestType.assetEditsV1,
+          SyncRequestType.assetEditsV1,
           SyncRequestType.assetMetadataV1,
           SyncRequestType.partnersV1,
-          serverVersion.supports(.syncV2) ? SyncRequestType.partnerAssetsV2 : SyncRequestType.partnerAssetsV1,
+          SyncRequestType.partnerAssetsV2,
           SyncRequestType.partnerAssetExifsV1,
-          serverVersion.supports(.syncV2) ? SyncRequestType.albumsV2 : SyncRequestType.albumsV1,
+          SyncRequestType.albumsV2,
           SyncRequestType.albumUsersV1,
-          serverVersion.supports(.syncV2) ? SyncRequestType.albumAssetsV2 : SyncRequestType.albumAssetsV1,
+          SyncRequestType.albumAssetsV2,
           SyncRequestType.albumAssetExifsV1,
           SyncRequestType.albumToAssetsV1,
           declares(SyncRequestType.memoriesV2) ? SyncRequestType.memoriesV2 : SyncRequestType.memoriesV1,
@@ -117,19 +116,16 @@ class SyncApiRepository {
           SyncRequestType.partnerStacksV1,
           SyncRequestType.userMetadataV1,
           SyncRequestType.peopleV1,
-          declares(SyncRequestType.assetFacesV3)
-              ? SyncRequestType.assetFacesV3
-              : serverVersion.supports(.syncAssetFacesV2)
-              ? SyncRequestType.assetFacesV2
-              : SyncRequestType.assetFacesV1,
-          if (serverVersion.supports(.syncAssetOcrV1)) SyncRequestType.assetOcrV1,
+          declares(SyncRequestType.assetFacesV3) ? SyncRequestType.assetFacesV3 : SyncRequestType.assetFacesV2,
+          SyncRequestType.assetOcrV1,
+          if (declares(SyncRequestType.pendingResetV1)) SyncRequestType.pendingResetV1,
           // --- gallery-fork: shared-space + library sync types ---
           //
           // A stock Immich server 400s the WHOLE /sync/stream request on any of these, so they ride
           // the same declaration-or-version gate as the legacy space-album types below.
           if (supportedSyncTypes != null)
             ...(_forkSyncTypes.where((type) => supportedSyncTypes.contains(type.toJson())))
-          else if (serverVersion > const SemVer(major: 5, minor: 0, patch: 0))
+          else if (serverVersion > const ServerVersion(major: 5, minor: 0, patch: 0))
             ..._forkSyncTypes,
           // --- gallery-fork: shared-space album sync types (Phase 2B) ---
           //
@@ -171,7 +167,7 @@ class SyncApiRepository {
           // not the full _spaceAlbumSyncTypes list.
           if (supportedSyncTypes != null)
             ...(_spaceAlbumSyncTypes.where((type) => supportedSyncTypes.contains(type.toJson())))
-          else if (serverVersion > const SemVer(major: 5, minor: 0, patch: 0))
+          else if (serverVersion > const ServerVersion(major: 5, minor: 0, patch: 0))
             ..._legacySpaceAlbumSyncTypes,
           // #763 per-user favorites stream. AssetFavoritesV1 was introduced AFTER capability
           // signalling shipped (v5.7.0), so — exactly like SharedSpaceAlbumFoldersV1 above — it
@@ -312,6 +308,7 @@ const _kResponseMap = <SyncEntityType, Function(Object)>{
   SyncEntityType.albumToAssetDeleteV1: SyncAlbumToAssetDeleteV1.fromJson,
   SyncEntityType.syncAckV1: _SyncEmptyDto.fromJson,
   SyncEntityType.syncResetV1: _SyncEmptyDto.fromJson,
+  SyncEntityType.syncPendingResetV1: SyncPendingResetV1.fromJson,
   SyncEntityType.memoryV1: SyncMemoryV2.fromJson,
   SyncEntityType.memoryV2: SyncMemoryV2.fromJson,
   SyncEntityType.memoryDeleteV1: SyncMemoryDeleteV1.fromJson,

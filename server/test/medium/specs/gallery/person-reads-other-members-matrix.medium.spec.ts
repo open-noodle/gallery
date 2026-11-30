@@ -64,13 +64,20 @@ const isSpaceMember = (actor: Actor) => (Object.values(SharedSpaceRole) as strin
 
 type PersonRead =
   | 'denied'
-  | { name: string; birthDate: string | null; isFavorite: boolean; thumbnailPath: string; opensSpaceProfile: boolean };
-type FaceRead = 'denied' | 'no-face' | 'no-person' | { name: string; birthDate: string | null };
+  | {
+      name: string | null;
+      birthDate: string | null;
+      isFavorite: boolean;
+      thumbnailPath: string | null;
+      opensSpaceProfile: boolean;
+    };
+type FaceRead = 'denied' | 'no-face' | 'no-person' | { name: string | null; birthDate: string | null };
 type ThumbnailRead = 'denied' | 'stored' | 'crop-of-shared-face';
 type PickerRead = 'denied' | 'shared-face-only' | 'every-face';
 type FaceThumbnailRead = 'denied' | 'served';
 type StatisticsRead = 'denied' | { assets: number };
-type CoverWrite = 'denied' | { name: string; birthDate: string | null; isFavorite: boolean; thumbnailPath: string };
+type CoverWrite =
+  'denied' | { name: string | null; birthDate: string | null; isFavorite: boolean; thumbnailPath: string | null };
 type Reads = {
   person: PersonRead;
   face: FaceRead;

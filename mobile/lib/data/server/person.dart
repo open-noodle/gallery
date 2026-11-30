@@ -63,7 +63,7 @@ class PersonApiRepository extends ApiRepository {
     final spaceId = profile?.type == ScopedPrimaryProfileTypeEnum.spacePerson ? profile?.spaceId.orElse(null) : null;
     return Person(
       id: dto.id,
-      name: dto.name,
+      name: dto.name ?? '',
       updatedAt: dto.updatedAt.orElse(null),
       birthDate: dto.birthDate,
       spaceId: spaceId,
@@ -106,7 +106,7 @@ class PersonApiRepository extends ApiRepository {
     final isSpacePerson = spacePersonId != null && resolvedSpaceId != null;
     return Person(
       id: isSpacePerson ? spacePersonId : dto.id,
-      name: dto.name,
+      name: dto.name ?? '',
       updatedAt: dto.updatedAt.orElse(null),
       birthDate: dto.birthDate,
       spaceId: isSpacePerson ? resolvedSpaceId : null,

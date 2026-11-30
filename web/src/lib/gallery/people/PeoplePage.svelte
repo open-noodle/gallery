@@ -361,8 +361,8 @@
 
   const toManagedPerson = (person: PersonResponseDto): ManagedPerson => ({
     id: person.id,
-    displayName: person.name,
-    canonicalName: person.name,
+    displayName: person.name ?? '',
+    canonicalName: person.name ?? '',
     thumbnailUrl: getPersonThumbnail(person),
     href: getPersonHref(person),
     isHidden: person.isHidden,
@@ -418,7 +418,7 @@
   // rather than renaming to the suggestion's name the way a typed exact match does.
   const onSuggestionSelect = async (suggestion: PersonResponseDto, targetPerson: PersonResponseDto) => {
     editingPerson = targetPerson;
-    newName = suggestion.name;
+    newName = suggestion.name ?? '';
     personMerge1 = targetPerson;
     personMerge2 = suggestion;
     potentialMergePeople = [];

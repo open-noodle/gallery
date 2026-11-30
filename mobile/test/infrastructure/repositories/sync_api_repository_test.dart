@@ -10,7 +10,7 @@ import 'package:immich_mobile/domain/models/sync_event.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/sync_api.repository.dart';
-import 'package:immich_mobile/utils/semver.dart';
+import 'package:immich_mobile/models/server_info/server_version.model.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openapi/api.dart';
 
@@ -73,7 +73,7 @@ void main() {
 
   Future<void> streamChanges(
     Future<void> Function(List<SyncEvent>, Function() abort, Function() reset) onDataCallback,
-    SemVer serverVersion, {
+    ServerVersion serverVersion, {
     Set<String>? supportedSyncTypes,
   }) {
     return sut.streamChanges(
@@ -89,7 +89,7 @@ void main() {
   // reads back the request body the SUT sent so we can assert on `types`.
   // The request is populated (body set) before client.send, and the mock
   // captures the object by reference, so reading .body afterwards is valid.
-  Future<List<String>> capturedRequestTypes(SemVer serverVersion, {Set<String>? supportedSyncTypes}) async {
+  Future<List<String>> capturedRequestTypes(ServerVersion serverVersion, {Set<String>? supportedSyncTypes}) async {
     final future = streamChanges((_, _, _) async {}, serverVersion, supportedSyncTypes: supportedSyncTypes);
     await Future.delayed(const Duration(milliseconds: 50));
     await responseStreamController.close();
@@ -111,32 +111,32 @@ void main() {
     ];
 
     test('v5.0.0 (last pre-feature release): EXCLUDES all 5 album types', () async {
-      final types = await capturedRequestTypes(const SemVer(major: 5, minor: 0, patch: 0));
+      final types = await capturedRequestTypes(const ServerVersion(major: 5, minor: 0, patch: 0));
       expect(albumTypes.any(types.contains), isFalse, reason: 'v5.0.0 has no SharedSpaceAlbum enum values');
     });
 
     test('old upstream-numbered fork server (3.0.1): EXCLUDES all 5 album types (fail-safe to old)', () async {
-      final types = await capturedRequestTypes(const SemVer(major: 3, minor: 0, patch: 1));
+      final types = await capturedRequestTypes(const ServerVersion(major: 3, minor: 0, patch: 1));
       expect(albumTypes.any(types.contains), isFalse);
     });
 
     test('v5.0.1 (first possible post-release): INCLUDES all 5 album types', () async {
-      final types = await capturedRequestTypes(const SemVer(major: 5, minor: 0, patch: 1));
+      final types = await capturedRequestTypes(const ServerVersion(major: 5, minor: 0, patch: 1));
       expect(albumTypes.every(types.contains), isTrue);
     });
 
     test('feature release v5.1.0 (at/above the feature boundary): INCLUDES all 5 album types', () async {
-      final types = await capturedRequestTypes(const SemVer(major: 5, minor: 1, patch: 0));
+      final types = await capturedRequestTypes(const ServerVersion(major: 5, minor: 1, patch: 0));
       expect(albumTypes.every(types.contains), isTrue);
     });
 
     test('feature release-candidate v5.1.0-rc.0: INCLUDES all 5 album types (RC validation)', () async {
-      final types = await capturedRequestTypes(const SemVer(major: 5, minor: 1, patch: 0, prerelease: 0));
+      final types = await capturedRequestTypes(const ServerVersion(major: 5, minor: 1, patch: 0, prerelease: 0));
       expect(albumTypes.every(types.contains), isTrue);
     });
 
     test('far-future v6.0.0: INCLUDES all 5 album types', () async {
-      final types = await capturedRequestTypes(const SemVer(major: 6, minor: 0, patch: 0));
+      final types = await capturedRequestTypes(const ServerVersion(major: 6, minor: 0, patch: 0));
       expect(albumTypes.every(types.contains), isTrue);
     });
 
@@ -145,7 +145,7 @@ void main() {
       // Guards the invariant the tests above only spot-check with the hardcoded `albumTypes`
       // list: derives the "must be gated" set from the generated SyncRequestType.values enum
       // itself, so a future fork-only SharedSpaceAlbum* type landing in the enum without being
-      // added to the `serverVersion > SemVer(5, 0, 0)` gate in sync_api.repository.dart fails
+      // added to the `serverVersion > ServerVersion(5, 0, 0)` gate in sync_api.repository.dart fails
       // here even if `albumTypes` above is never updated to match — the exact regression class
       // the mobile-1 gate exists to prevent (a whole-stream 400 outage on an older server).
       //
@@ -157,14 +157,14 @@ void main() {
           .where((v) => v.startsWith('SharedSpaceAlbum') && v != 'SharedSpaceAlbumFoldersV1')
           .toSet();
 
-      final ungated = (await capturedRequestTypes(const SemVer(major: 5, minor: 0, patch: 0))).toSet();
+      final ungated = (await capturedRequestTypes(const ServerVersion(major: 5, minor: 0, patch: 0))).toSet();
       expect(
         ungated.intersection(forkAlbumTypes),
         isEmpty,
         reason: 'every legacy SharedSpaceAlbum* SyncRequestType must be inside the version gate',
       );
 
-      final gated = (await capturedRequestTypes(const SemVer(major: 6, minor: 0, patch: 0))).toSet();
+      final gated = (await capturedRequestTypes(const ServerVersion(major: 6, minor: 0, patch: 0))).toSet();
       expect(
         forkAlbumTypes.difference(gated),
         isEmpty,
@@ -184,7 +184,7 @@ void main() {
       // null and this fallback fires. Sending SharedSpaceAlbumFoldersV1 here made these
       // servers 400 the WHOLE /sync/stream request (unknown zod enum value), a total sync
       // outage. The fallback must send only the five legacy types.
-      final types = await capturedRequestTypes(const SemVer(major: 5, minor: 2, patch: 0));
+      final types = await capturedRequestTypes(const ServerVersion(major: 5, minor: 2, patch: 0));
       expect(albumTypes.every(types.contains), isTrue, reason: 'legacy album types still sync');
       expect(
         types,
@@ -207,7 +207,10 @@ void main() {
       // An RC image stamps the bare base version (5.0.0-rc.N reports 5.0.0) and an
       // unbranded dev server reports the upstream version — both lie below the
       // version gate while fully supporting the feature. The declaration must win.
-      for (final version in [const SemVer(major: 5, minor: 0, patch: 0), const SemVer(major: 3, minor: 0, patch: 3)]) {
+      for (final version in [
+        const ServerVersion(major: 5, minor: 0, patch: 0),
+        const ServerVersion(major: 3, minor: 0, patch: 3),
+      ]) {
         final types = await capturedRequestTypes(version, supportedSyncTypes: {...albumTypes, 'AssetsV1'});
         expect(albumTypes.every(types.contains), isTrue, reason: 'declared capability must open the gate at $version');
         clearInteractions(mockHttpClient);
@@ -216,7 +219,7 @@ void main() {
 
     test('a declaring server WITHOUT the album types EXCLUDES them even far above the version gate', () async {
       final types = await capturedRequestTypes(
-        const SemVer(major: 6, minor: 0, patch: 0),
+        const ServerVersion(major: 6, minor: 0, patch: 0),
         supportedSyncTypes: {'AssetsV1'},
       );
       expect(albumTypes.any(types.contains), isFalse, reason: 'the declaration is authoritative in both directions');
@@ -225,7 +228,7 @@ void main() {
     test('a partial declaration sends exactly the declared album types', () async {
       final declared = {'SharedSpaceAlbumsV1', 'SharedSpaceAlbumLinksV1'};
       final types = await capturedRequestTypes(
-        const SemVer(major: 5, minor: 0, patch: 0),
+        const ServerVersion(major: 5, minor: 0, patch: 0),
         supportedSyncTypes: declared,
       );
       expect(types.where(albumTypes.contains).toSet(), declared);
@@ -233,7 +236,7 @@ void main() {
 
     test('a declaring server WITH folder support includes SharedSpaceAlbumFoldersV1', () async {
       final types = await capturedRequestTypes(
-        const SemVer(major: 5, minor: 0, patch: 0),
+        const ServerVersion(major: 5, minor: 0, patch: 0),
         supportedSyncTypes: {...albumTypes, 'SharedSpaceAlbumFoldersV1', 'AssetsV1'},
       );
       expect(types, contains('SharedSpaceAlbumFoldersV1'), reason: 'declared folder support opens the gate');
@@ -246,7 +249,7 @@ void main() {
     // — a capability declaration that omits SharedSpaceAlbumFoldersV1.
     test('H-05: a server declaring album support without folder support omits SharedSpaceAlbumFoldersV1', () async {
       final types = await capturedRequestTypes(
-        const SemVer(major: 5, minor: 0, patch: 0),
+        const ServerVersion(major: 5, minor: 0, patch: 0),
         supportedSyncTypes: {...albumTypes, 'AssetsV1'},
       );
       expect(types, isNot(contains('SharedSpaceAlbumFoldersV1')), reason: 'no folder stream requested');
@@ -264,7 +267,7 @@ void main() {
       final received = <SyncEvent>[];
       final streamChangesFuture = streamChanges(
         (events, _, _) async => received.addAll(events),
-        const SemVer(major: 2, minor: 5, patch: 0),
+        const ServerVersion(major: 2, minor: 5, patch: 0),
       );
       await Future.delayed(const Duration(milliseconds: 50));
 
@@ -294,7 +297,7 @@ void main() {
       final received = <SyncEvent>[];
       final streamChangesFuture = streamChanges(
         (events, _, _) async => received.addAll(events),
-        const SemVer(major: 2, minor: 5, patch: 0),
+        const ServerVersion(major: 2, minor: 5, patch: 0),
       );
       await Future.delayed(const Duration(milliseconds: 50));
 
@@ -322,7 +325,7 @@ void main() {
       final received = <SyncEvent>[];
       final streamChangesFuture = streamChanges(
         (events, _, _) async => received.addAll(events),
-        const SemVer(major: 2, minor: 5, patch: 0),
+        const ServerVersion(major: 2, minor: 5, patch: 0),
       );
       await Future.delayed(const Duration(milliseconds: 50));
 
@@ -348,7 +351,7 @@ void main() {
     final received = <SyncEvent>[];
     final streamChangesFuture = streamChanges(
       (events, _, _) async => received.addAll(events),
-      const SemVer(major: 5, minor: 8, patch: 0),
+      const ServerVersion(major: 5, minor: 8, patch: 0),
     );
     await Future.delayed(const Duration(milliseconds: 50));
 
@@ -376,7 +379,7 @@ void main() {
 
   test('an undecodable line of any other type fails the sync', () async {
     final failed = expectLater(
-      streamChanges((_, _, _) async {}, const SemVer(major: 5, minor: 8, patch: 0)),
+      streamChanges((_, _, _) async {}, const ServerVersion(major: 5, minor: 8, patch: 0)),
       throwsA(anything),
     );
     await Future.delayed(const Duration(milliseconds: 50));
@@ -395,12 +398,12 @@ void main() {
     // know the type, and an unknown request type 400s the WHOLE /sync/stream request.
     test('no declaration: EXCLUDES AssetFavoritesV1 at every version', () async {
       for (final version in [
-        const SemVer(major: 3, minor: 0, patch: 1),
-        const SemVer(major: 5, minor: 2, patch: 0),
-        const SemVer(major: 5, minor: 2, patch: 1),
-        const SemVer(major: 5, minor: 6, patch: 3),
-        const SemVer(major: 5, minor: 7, patch: 1),
-        const SemVer(major: 6, minor: 0, patch: 0),
+        const ServerVersion(major: 3, minor: 0, patch: 1),
+        const ServerVersion(major: 5, minor: 2, patch: 0),
+        const ServerVersion(major: 5, minor: 2, patch: 1),
+        const ServerVersion(major: 5, minor: 6, patch: 3),
+        const ServerVersion(major: 5, minor: 7, patch: 1),
+        const ServerVersion(major: 6, minor: 0, patch: 0),
       ]) {
         final types = await capturedRequestTypes(version);
         expect(types, isNot(contains('AssetFavoritesV1')), reason: 'no declaration must never send it at $version');
@@ -411,7 +414,10 @@ void main() {
     test('a declaring server INCLUDES AssetFavoritesV1 regardless of its reported version', () async {
       // RC images stamp the bare upstream base version, unbranded dev servers the upstream
       // version: the declaration must win.
-      for (final version in [const SemVer(major: 3, minor: 2, patch: 2), const SemVer(major: 5, minor: 7, patch: 1)]) {
+      for (final version in [
+        const ServerVersion(major: 3, minor: 2, patch: 2),
+        const ServerVersion(major: 5, minor: 7, patch: 1),
+      ]) {
         final types = await capturedRequestTypes(version, supportedSyncTypes: {'AssetFavoritesV1', 'AssetsV1'});
         expect(types, contains('AssetFavoritesV1'), reason: 'declared capability must open the gate at $version');
         clearInteractions(mockHttpClient);
@@ -420,7 +426,7 @@ void main() {
 
     test('a declaring server WITHOUT AssetFavoritesV1 (released 5.7.x) EXCLUDES it', () async {
       final types = await capturedRequestTypes(
-        const SemVer(major: 6, minor: 0, patch: 0),
+        const ServerVersion(major: 6, minor: 0, patch: 0),
         supportedSyncTypes: {'AssetsV1', 'SharedSpaceAlbumFoldersV1'},
       );
       expect(types, isNot(contains('AssetFavoritesV1')), reason: 'the declaration is authoritative in both directions');
@@ -429,7 +435,7 @@ void main() {
 
   group('#1243: SharedSpaceStacksV1', () {
     test('is requested only when the server declares it', () async {
-      const version = SemVer(major: 5, minor: 9, patch: 0);
+      const version = ServerVersion(major: 5, minor: 9, patch: 0);
       expect(
         await capturedRequestTypes(version, supportedSyncTypes: {'SharedSpaceStacksV1'}),
         contains('SharedSpaceStacksV1'),
@@ -447,7 +453,7 @@ void main() {
       final received = <SyncEvent>[];
       final streamChangesFuture = streamChanges(
         (events, _, _) async => received.addAll(events),
-        const SemVer(major: 5, minor: 9, patch: 0),
+        const ServerVersion(major: 5, minor: 9, patch: 0),
       );
       await Future.delayed(const Duration(milliseconds: 50));
 
@@ -497,21 +503,21 @@ void main() {
     ];
 
     test('stock Immich server (no declaration, upstream version): sends no fork type', () async {
-      final types = await capturedRequestTypes(const SemVer(major: 3, minor: 3, patch: 1));
+      final types = await capturedRequestTypes(const ServerVersion(major: 3, minor: 3, patch: 1));
       expect(types.where(forkTypes.contains), isEmpty);
       expect(types.where((t) => t.startsWith('SharedSpace') || t.startsWith('Librar')), isEmpty);
       expect(types, containsAll(['AuthUsersV1', 'AssetsV2', 'AlbumsV2', 'PeopleV1']));
     });
 
     test('fork server predating capability signalling (no declaration, 5.6.0): sends every fork type', () async {
-      final types = await capturedRequestTypes(const SemVer(major: 5, minor: 6, patch: 0));
+      final types = await capturedRequestTypes(const ServerVersion(major: 5, minor: 6, patch: 0));
       expect(types, containsAll(forkTypes));
     });
 
     test('a full declaration sends every fork type, whatever the reported version', () async {
       final everything = SyncRequestType.values.map((t) => t.toJson()).toSet();
       final types = await capturedRequestTypes(
-        const SemVer(major: 3, minor: 3, patch: 1),
+        const ServerVersion(major: 3, minor: 3, patch: 1),
         supportedSyncTypes: everything,
       );
       expect(types, containsAll(forkTypes));
@@ -519,7 +525,7 @@ void main() {
 
     test('a declaration without the fork types sends none of them, even above the version gate', () async {
       final types = await capturedRequestTypes(
-        const SemVer(major: 6, minor: 0, patch: 0),
+        const ServerVersion(major: 6, minor: 0, patch: 0),
         supportedSyncTypes: {'AssetsV1', 'AlbumsV2'},
       );
       expect(types.where(forkTypes.contains), isEmpty);
@@ -534,9 +540,9 @@ void main() {
 
     test('no declaration: stays on the earlier version of every stream, at every version', () async {
       for (final version in [
-        const SemVer(major: 3, minor: 3, patch: 0),
-        const SemVer(major: 5, minor: 7, patch: 1),
-        const SemVer(major: 6, minor: 0, patch: 0),
+        const ServerVersion(major: 3, minor: 3, patch: 0),
+        const ServerVersion(major: 5, minor: 7, patch: 1),
+        const ServerVersion(major: 6, minor: 0, patch: 0),
       ]) {
         final types = await capturedRequestTypes(version);
         for (final MapEntry(key: newer, value: older) in upgraded.entries) {
@@ -554,7 +560,7 @@ void main() {
 
     test('a released 5.7.x server that does not declare them gets the earlier versions', () async {
       final types = await capturedRequestTypes(
-        const SemVer(major: 5, minor: 7, patch: 1),
+        const ServerVersion(major: 5, minor: 7, patch: 1),
         supportedSyncTypes: {'AuthUsersV1', 'MemoriesV1', 'MemoryToAssetsV1', 'AssetFacesV2', 'AssetsV1'},
       );
       expect(types, containsAll(['AuthUsersV1', 'MemoriesV1', 'MemoryToAssetsV1', 'AssetFacesV2']));
@@ -564,7 +570,10 @@ void main() {
     });
 
     test('a declaring server gets the newer versions regardless of its reported version', () async {
-      for (final version in [const SemVer(major: 3, minor: 3, patch: 0), const SemVer(major: 5, minor: 8, patch: 0)]) {
+      for (final version in [
+        const ServerVersion(major: 3, minor: 3, patch: 0),
+        const ServerVersion(major: 5, minor: 8, patch: 0),
+      ]) {
         final types = await capturedRequestTypes(
           version,
           supportedSyncTypes: {'AuthUsersV2', 'MemoriesV2', 'MemoryToAssetsV2', 'AssetFacesV3', 'AssetsV1'},
@@ -594,7 +603,7 @@ void main() {
       }
     }
 
-    final streamChangesFuture = streamChanges(onDataCallback, const SemVer(major: 2, minor: 5, patch: 0));
+    final streamChangesFuture = streamChanges(onDataCallback, const ServerVersion(major: 3, minor: 0, patch: 0));
 
     // Give the stream subscription time to start (longer delay to account for mock delay)
     await Future.delayed(const Duration(milliseconds: 50));
@@ -644,7 +653,7 @@ void main() {
       }
     }
 
-    final streamChangesFuture = streamChanges(onDataCallback, const SemVer(major: 2, minor: 5, patch: 0));
+    final streamChangesFuture = streamChanges(onDataCallback, const ServerVersion(major: 3, minor: 0, patch: 0));
 
     await Future.delayed(const Duration(milliseconds: 50));
 
@@ -695,7 +704,7 @@ void main() {
       }
     }
 
-    final streamChangesFuture = streamChanges(onDataCallback, const SemVer(major: 2, minor: 5, patch: 0));
+    final streamChangesFuture = streamChanges(onDataCallback, const ServerVersion(major: 3, minor: 0, patch: 0));
 
     await Future.delayed(const Duration(milliseconds: 50));
 
@@ -741,7 +750,7 @@ void main() {
       onDataCallCount++;
     }
 
-    final streamChangesFuture = streamChanges(onDataCallback, const SemVer(major: 2, minor: 5, patch: 0));
+    final streamChangesFuture = streamChanges(onDataCallback, const ServerVersion(major: 3, minor: 0, patch: 0));
 
     await Future.delayed(const Duration(milliseconds: 50));
 
@@ -767,7 +776,7 @@ void main() {
       onDataCallCount++;
     }
 
-    final future = streamChanges(onDataCallback, const SemVer(major: 2, minor: 5, patch: 0));
+    final future = streamChanges(onDataCallback, const ServerVersion(major: 3, minor: 0, patch: 0));
 
     errorBodyController.add(utf8.encode('{"error":"Unauthorized"}'));
     await errorBodyController.close();
@@ -783,4 +792,18 @@ void main() {
 
     expect(onDataCallCount, 0);
   });
+
+  for (final (supported, matcher) in [(true, contains('PendingResetV1')), (false, isNot(contains('PendingResetV1')))]) {
+    test('streamChanges pending reset opt-in when supported is $supported', () async {
+      final future = streamChanges(
+        (_, _, _) async {},
+        ServerVersion(major: 2, minor: 5, patch: 0, supportsSyncPendingReset: supported),
+      );
+      await responseStreamController.close();
+      await future;
+
+      final request = verify(() => mockHttpClient.send(captureAny())).captured.single as http.Request;
+      expect((jsonDecode(request.body) as Map)['types'], matcher);
+    });
+  }
 }

@@ -132,7 +132,7 @@ type AssetUrlOptions = {
   id: string;
   cacheKey?: string | null;
   edited?: boolean;
-  size?: AssetMediaSize;
+  size?: AssetMediaSize | 'original';
   download?: boolean;
 };
 
@@ -171,16 +171,14 @@ const forceUseOriginal = (asset: AssetResponseDto) => {
 
 const targetImageSize = (asset: AssetResponseDto, forceOriginal: boolean) => {
   if (forceOriginal || get(alwaysLoadOriginalFile) || forceUseOriginal(asset)) {
-    return asset.type === AssetTypeEnum.Video || isWebCompatibleImage(asset)
-      ? AssetMediaSize.Original
-      : AssetMediaSize.Fullsize;
+    return asset.type === AssetTypeEnum.Video || isWebCompatibleImage(asset) ? 'original' : AssetMediaSize.Fullsize;
   }
   return AssetMediaSize.Preview;
 };
 
 export const getAssetMediaUrl = (options: AssetUrlOptions) => {
   const { id, size, cacheKey: c, edited = true, download } = options;
-  const isOriginal = size === AssetMediaSize.Original;
+  const isOriginal = size === 'original';
   const path = isOriginal ? getAssetOriginalPath(id) : getAssetThumbnailPath(id);
   return createUrl(path, {
     ...authManager.params,
