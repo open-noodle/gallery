@@ -46,6 +46,24 @@ describe(GalleryFaceController.name, () => {
     });
   });
 
+  describe('GET /faces/:id/frame', () => {
+    it('should be an authenticated route with the face read permission', async () => {
+      await request(ctx.getHttpServer()).get('/faces/123e4567-e89b-12d3-a456-426614174000/frame');
+      expect(ctx.authenticate).toHaveBeenCalledWith(
+        expect.objectContaining({ metadata: expect.objectContaining({ permission: Permission.FaceRead }) }),
+      );
+    });
+
+    it('should require a UUID', async () => {
+      const { status } = await request(ctx.getHttpServer())
+        .get('/faces/not-a-uuid/frame')
+        .set('Authorization', 'Bearer token');
+
+      expect(status).toBe(400);
+      expect(service.getFaceFrame).not.toHaveBeenCalled();
+    });
+  });
+
   describe('GET /faces/:id/sightings', () => {
     it('should be an authenticated route with the face read permission', async () => {
       await request(ctx.getHttpServer()).get('/faces/123e4567-e89b-12d3-a456-426614174000/sightings');

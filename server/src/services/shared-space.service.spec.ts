@@ -7893,6 +7893,9 @@ describe(SharedSpaceService.name, () => {
             boundingBoxY1: 20,
             boundingBoxY2: 140,
             fileCreatedAt: new Date('2026-01-01T00:00:00.000Z'),
+            frameTimeSeconds: 42,
+            trimStart: 10,
+            trimEnd: 60,
           },
         ],
       });
@@ -7922,6 +7925,7 @@ describe(SharedSpaceService.name, () => {
             boundingBoxY1: 20,
             boundingBoxY2: 140,
             fileCreatedAt: '2026-01-01T00:00:00.000Z',
+            videoFrameTime: 32,
           },
         ],
       });

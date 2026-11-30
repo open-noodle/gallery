@@ -873,6 +873,30 @@ export const sightingsForPlayer = ({
 };
 
 /**
+When a face's best frame is on the player's timeline: undefined for a face with no frame of its own (a photo face, a
+poster face), null for a frame outside the current trim, which is no longer part of the video the viewer is shown.
+*/
+export const frameTimeForPlayer = ({
+  frameTimeSeconds,
+  trimStart,
+  trimEnd,
+}: {
+  frameTimeSeconds: number | null;
+  trimStart: number | null;
+  trimEnd: number | null;
+}): number | null | undefined => {
+  if (frameTimeSeconds === null) {
+    return undefined;
+  }
+
+  const start = trimStart ?? 0;
+  if (!isInTrim(frameTimeSeconds, start, trimEnd ?? Infinity)) {
+    return null;
+  }
+  return Math.max(0, toPlayerTime(frameTimeSeconds, start));
+};
+
+/**
 The stored sighting at `time` on the player's timeline, as sightingsForPlayer reported it, or undefined when no
 sighting is at that moment (a re-scan or a new trim moved them). Looked up by time rather than by position, so a
 cached URL can never show another moment's face.

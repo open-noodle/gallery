@@ -1,5 +1,6 @@
 <script lang="ts">
   import { dateFormats } from '#lib/constants.ts';
+  import { formatSightingTime } from '#lib/gallery/asset-viewer/video-seek.ts';
   import ShortcutKeycap from '#lib/gallery/components/shortcut-keycap.svelte';
   import { faceSuggestionContextExpanded as expanded } from '#lib/gallery/people/face-suggestion-context.store.ts';
   import { getSuggestionAssetHref } from '#lib/gallery/people/suggestion-asset-href.ts';
@@ -11,6 +12,8 @@
     assetId: string;
     /** Straight off the suggestion payload — no request needed to show the date. */
     fileCreatedAt?: string;
+    /** When in the video the face was found, in player seconds (#1363); none for a photo. */
+    videoFrameTime?: number | null;
     /**
     Set only when the review is running inside a Space. Not derived in here: the caller knows which
     surface it is on, and a space viewer's link target is not a variation of the personal one — it is a
@@ -19,7 +22,7 @@
     spaceId?: string;
   }
 
-  const { assetId, fileCreatedAt, spaceId }: Props = $props();
+  const { assetId, fileCreatedAt, videoFrameTime, spaceId }: Props = $props();
 
   // Luxon directly rather than fromISODateTimeUTC: that helper casts to `DateTime<true>`, which erases the
   // invalid case at the type level — and the invalid case is exactly what this guard is for. Fixed to UTC so
@@ -42,6 +45,12 @@
 <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-testid="suggestion-context">
   {#if summaryDate}
     <span class="font-medium" data-testid="suggestion-context-date">{summaryDate}</span>
+  {/if}
+
+  {#if typeof videoFrameTime === 'number'}
+    <span class="text-gray-500 dark:text-gray-400" data-testid="suggestion-context-video-time">
+      {$t('face_suggestion_video_time', { values: { time: formatSightingTime(videoFrameTime) } })}
+    </span>
   {/if}
 
   <button

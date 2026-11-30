@@ -692,6 +692,9 @@ describe(FaceSuggestionService.name, () => {
             boundingBoxY1: 3,
             boundingBoxY2: 4,
             fileCreatedAt: new Date('2026-01-01T00:00:00.000Z'),
+            frameTimeSeconds: null,
+            trimStart: null,
+            trimEnd: null,
           },
         ],
       });
@@ -721,6 +724,41 @@ describe(FaceSuggestionService.name, () => {
           },
         ],
       });
+    });
+
+    // #1363: a video face's box is measured on the best frame found for it, not on the poster.
+    it.each([
+      { name: 'a face with no frame', frameTimeSeconds: null, trimStart: null, trimEnd: null, expected: undefined },
+      { name: 'a video face', frameTimeSeconds: 42, trimStart: null, trimEnd: null, expected: 42 },
+      { name: 'a trimmed video', frameTimeSeconds: 42, trimStart: 10, trimEnd: 60, expected: 32 },
+      { name: 'a moment trimmed away', frameTimeSeconds: 42, trimStart: 50, trimEnd: 60, expected: null },
+    ])('reports the frame time of $name', async ({ frameTimeSeconds, trimStart, trimEnd, expected }) => {
+      mocks.systemMetadata.get.mockResolvedValue(enabled);
+      mocks.access.galleryPerson.checkOwnerAccess.mockResolvedValue(new Set(['person-1']));
+      mocks.facePersonVerdict.getPendingForPerson.mockResolvedValue({
+        total: 1,
+        items: [
+          {
+            assetFaceId: 'face-1',
+            distance: 0.62,
+            assetId: 'asset-1',
+            imageWidth: 4000,
+            imageHeight: 3000,
+            boundingBoxX1: 1,
+            boundingBoxX2: 2,
+            boundingBoxY1: 3,
+            boundingBoxY2: 4,
+            fileCreatedAt: new Date('2026-01-01T00:00:00.000Z'),
+            frameTimeSeconds,
+            trimStart,
+            trimEnd,
+          },
+        ],
+      });
+
+      const { items } = await sut.getFaceSuggestions(AuthFactory.create(), 'person-1', { page: 1, size: 50 });
+
+      expect(items[0].videoFrameTime).toBe(expected);
     });
 
     it('returns an empty page without querying the repository when the band is inverted (edge 7)', async () => {
