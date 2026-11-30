@@ -7,7 +7,6 @@ import {
 } from '#lib/gallery/asset-actions.ts';
 import { resetLibraryView } from '#lib/gallery/library-view/library-view.svelte.ts';
 import { animateRemoval, celebrate } from '#lib/gallery/motion/index.ts';
-import { notifyTagAssets } from '#lib/gallery/utils/tag-assets-result.ts';
 import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
 import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';

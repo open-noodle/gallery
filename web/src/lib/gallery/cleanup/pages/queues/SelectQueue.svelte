@@ -304,7 +304,7 @@
             onclick={() => setReason(option.reason)}
           >
             {$t(option.label)}
-            {#if counts[option.reason]}<span>{counts[option.reason]?.count}</span>{/if}
+            {#if counts[option.reason] !== undefined}<span>{counts[option.reason]?.count}</span>{/if}
           </button>
         {/each}
       </div>
