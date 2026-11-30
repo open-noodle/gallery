@@ -24,6 +24,21 @@ describe('suggestion-asset-summary', () => {
     await expect.element(page.getByTestId('suggestion-context-date')).toMatchTextContent('Aug 12, 2015');
   });
 
+  it('says when in the video the face was found, the very start included', async () => {
+    await render(SuggestionAssetSummary, { props: { assetId: ASSET_ID, videoFrameTime: 0 } });
+
+    await expect.element(page.getByTestId('suggestion-context-video-time')).toBeInTheDocument();
+  });
+
+  it.each([{ videoFrameTime: undefined }, { videoFrameTime: null }])(
+    'says no time when there is none to show ($videoFrameTime)',
+    async ({ videoFrameTime }) => {
+      await render(SuggestionAssetSummary, { props: { assetId: ASSET_ID, videoFrameTime } });
+
+      await expect.element(page.getByTestId('suggestion-context-video-time')).not.toBeInTheDocument();
+    },
+  );
+
   it('omits the date row entirely when the suggestion carries no fileCreatedAt', async () => {
     await render(SuggestionAssetSummary, { props: { assetId: ASSET_ID } });
 

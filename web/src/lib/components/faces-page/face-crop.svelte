@@ -1,18 +1,25 @@
 <script lang="ts">
+  import { getVideoFaceCropUrl } from '#lib/gallery/people/video-face-crop.ts';
   import { getAssetMediaUrl } from '#lib/utils.ts';
   import { getFaceCropTransform, type FaceBox } from '#lib/utils/people-utils.ts';
   import { AssetMediaSize } from '@immich/sdk';
 
   interface Props {
-    face: FaceBox & { assetId: string };
+    /** `videoFrameTime` is set, or null, only for a video face, whose box is on a frame of its own (#1363). */
+    face: FaceBox & { assetId: string; assetFaceId?: string; videoFrameTime?: number | null };
     label: string;
     class?: string;
   }
 
   let { face, label, class: className = '' }: Props = $props();
 
-  const url = $derived(getAssetMediaUrl({ id: face.assetId, size: AssetMediaSize.Preview }));
-  const transform = $derived(getFaceCropTransform(face));
+  const serverCrop = $derived(
+    face.assetFaceId && face.videoFrameTime !== undefined ? getVideoFaceCropUrl(face.assetFaceId, face) : undefined,
+  );
+  const url = $derived(serverCrop ?? getAssetMediaUrl({ id: face.assetId, size: AssetMediaSize.Preview }));
+  const transform = $derived(
+    serverCrop ? { backgroundSize: 'cover', backgroundPosition: 'center' } : getFaceCropTransform(face),
+  );
 </script>
 
 <div

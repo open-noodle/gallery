@@ -6,6 +6,7 @@
   import { faceSuggestionContextExpanded } from '#lib/gallery/people/face-suggestion-context.store.ts';
   import { getSuggestionAssetHref } from '#lib/gallery/people/suggestion-asset-href.ts';
   import SuggestionAssetSummary from '#lib/gallery/people/suggestion-asset-summary.svelte';
+  import { getVideoFaceFrameUrl } from '#lib/gallery/people/video-face-crop.ts';
   import { frameAroundFace } from '#lib/gallery/utils/face-frame.ts';
   import type { Faces } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import ShortcutsModal from '#lib/modals/ShortcutsModal.svelte';
@@ -80,7 +81,15 @@
 
   const current = $derived(items[index]);
   const currentActed = $derived(!!current && actedFaceIds.has(current.assetFaceId));
-  const photoUrl = $derived(current ? getAssetMediaUrl({ id: current.assetId, size: AssetMediaSize.Preview }) : '');
+  // #1363: a face found by sampling a video has its box on the frame it was found in, not on the video's poster.
+  const photoUrl = $derived.by(() => {
+    if (!current) {
+      return '';
+    }
+    return typeof current.videoFrameTime === 'number'
+      ? getVideoFaceFrameUrl(current.assetFaceId, current)
+      : getAssetMediaUrl({ id: current.assetId, size: AssetMediaSize.Preview });
+  });
   // S11.6: the queue is empty — either it started that way or reviewing drained it — and the initial load has
   // settled. `onClose` still fires (unchanged, see advance()/onMount below); this only controls what renders
   // in the instant before/around that.
@@ -94,7 +103,8 @@
   const displayTotal = $derived(total + actedFaceIds.size);
 
   const frame = $derived.by(() => {
-    if (!current || !imgReady || !imgEl) {
+    // Null: the moment is trimmed away, so the poster is shown, and the box would frame something else on it.
+    if (!current || !imgReady || !imgEl || current.videoFrameTime === null) {
       return undefined;
     }
     return frameAroundFace(
@@ -401,6 +411,7 @@
             <SuggestionAssetSummary
               assetId={current.assetId}
               fileCreatedAt={current.fileCreatedAt}
+              videoFrameTime={current.videoFrameTime}
               spaceId={page.params.spaceId}
             />
 
