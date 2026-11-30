@@ -813,7 +813,11 @@ describe(LibraryService.name, () => {
 
       const asset = await ctx.getAsset(assetPath);
       expect(jobs).toEqual([{ name: JobName.SidecarCheck, data: { id: asset.id, source: 'upload' } }]);
-      expect(events).toEqual([['AssetCreate', { asset: { id: asset.id, ownerId: library.ownerId } }]]);
+      expect(events).toEqual([
+        ['AssetCreate', { asset: { id: asset.id, ownerId: library.ownerId } }],
+        // Gallery: one event per batch, for Spaces linked to the library.
+        ['LibraryAssetsCreate', { libraryId: library.id, assetIds: [asset.id] }],
+      ]);
     });
 
     it('should not queue jobs or emit events for an unchanged asset', async () => {
