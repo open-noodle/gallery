@@ -214,11 +214,19 @@ describe('FamilyTreePage', () => {
     await expect.poll(() => sdkMock.changeFamilyTree.mock.calls.length).toBe(1);
     sdkMock.undoFamilyTreeChange.mockRejectedValueOnce(new Error('network'));
     sdkMock.undoFamilyTreeChange.mockResolvedValue({ changeId: null, tree } as never);
-    const undo = page.getByRole('button', { name: 'undo' }).first();
-    await undo.click();
-    await expect.poll(() => sdkMock.undoFamilyTreeChange.mock.calls.length).toBe(1);
-    await undo.click();
-    await expect.poll(() => sdkMock.undoFamilyTreeChange.mock.calls.length).toBe(2);
+    // By keyboard: a toast of an earlier test may still offer an undo button of its own. Pressed until it is taken,
+    // since nothing is undone while a change is being saved.
+    const undoUntil = (calls: number) =>
+      expect
+        .poll(async () => {
+          if (sdkMock.undoFamilyTreeChange.mock.calls.length < calls) {
+            await userEvent.keyboard('{Control>}z{/Control}');
+          }
+          return sdkMock.undoFamilyTreeChange.mock.calls.length;
+        })
+        .toBe(calls);
+    await undoUntil(1);
+    await undoUntil(2);
     expect(sdkMock.undoFamilyTreeChange.mock.calls[1][0]).toMatchObject({ changeId: 'change-1' });
   });
 
@@ -226,8 +234,6 @@ describe('FamilyTreePage', () => {
     await show(three(FamilyTreeRole.Editor));
     await open('Anna');
     await page.getByRole('button', { name: 'family_edit_partnership' }).click();
-    await expect
-      .element(page.getByTestId('family-popover').getByText('family_status', { exact: true }))
-      .toBeInTheDocument();
+    await expect.element(page.getByTestId('family-popover').getByRole('combobox')).toBeInTheDocument();
   });
 });
