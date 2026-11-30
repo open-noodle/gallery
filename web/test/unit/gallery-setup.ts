@@ -61,7 +61,10 @@ beforeEach(async () => {
   if (typeof queryClient?.clear !== 'function') {
     return;
   }
-  // One query client serves the whole test file; start every test from an empty cache.
+  // One query client serves the whole test file; start every test from an empty cache. The previous test's page goes
+  // first (like upstream's mock): still mounted, it would read the signed-in user from the emptied cache and throw.
+  const { cleanup } = await import('vitest-browser-svelte');
+  cleanup();
   queryClient.clear();
   queryClient.setQueryData(getUserConfigQuery().queryKey, defaultUserConfig);
   queryClient.setQueryData(getPublicConfigQuery().queryKey, defaultPublicConfig);
