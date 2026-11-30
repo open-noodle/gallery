@@ -229,6 +229,10 @@ export const FORK_DELETED_PATHS: { path: string; why: string }[] = [
     why: "upstream's map page requests; Gallery's map page loads filtered markers, see map-page.spec.ts",
   },
   {
+    path: 'web/test/medium/specs/purchase/purchase-settings.spec.ts',
+    why: 'product key activation; Gallery shows community links instead (PurchaseContent.svelte)',
+  },
+  {
     path: 'web/src/routes/(user)/people/PeopleCard.svelte',
     why: PEOPLE_PAGE,
   },
