@@ -9,6 +9,7 @@ import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
@@ -52,7 +53,7 @@ const setup = () => {
       SharedSpaceRepository,
       UserRepository,
     ],
-    mock: [EventRepository, LoggingRepository, JobRepository, StorageRepository],
+    mock: [ResourceRepository, EventRepository, LoggingRepository, JobRepository, StorageRepository],
   });
   // The owned-asset path emits AlbumUpdate / AlbumAssetsAdd; give the auto-mock a no-op resolution.
   result.ctx.getMock(EventRepository).emit.mockResolvedValue(void 0);
@@ -304,7 +305,7 @@ describe('AlbumService — cross-owner contribution permission matrix (#764)', (
         newMediumService(GalleryAlbumService, {
           database: db,
           real: [AccessRepository, SharedSpaceRepository],
-          mock: [LoggingRepository],
+          mock: [ResourceRepository, LoggingRepository],
         }).sut.getAddTargets(...args),
     };
 

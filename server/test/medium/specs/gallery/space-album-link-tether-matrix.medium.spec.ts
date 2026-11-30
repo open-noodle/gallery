@@ -27,6 +27,7 @@ import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { CryptoRepository } from 'src/repositories/crypto.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
@@ -72,7 +73,7 @@ const setup = () => {
       SystemMetadataRepository,
       UserRepository,
     ],
-    mock: [EventRepository, LoggingRepository],
+    mock: [ResourceRepository, EventRepository, LoggingRepository],
   });
   ctx.getMock(EventRepository).emit.mockResolvedValue();
   return ctx;
