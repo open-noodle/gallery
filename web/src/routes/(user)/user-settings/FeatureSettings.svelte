@@ -4,15 +4,17 @@
   import { createPreloadedQuery } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
-  import { handleError } from '#lib/utils/handle-error.ts';
-  import { AssetOrder, updateMyPreferences } from '@immich/sdk';
-  import { Button, Field, NumberInput, Select, Switch, toastManager } from '@immich/ui';
+  import { updateMyPreferencesMutation } from '#lib/queries/user.query.ts';
+  import { AssetOrder } from '@immich/sdk';
+  import { Button, Field, NumberInput, Select, Switch } from '@immich/ui';
+  import { createMutation } from '@tanstack/svelte-query';
   import { t, type Translations } from 'svelte-i18n';
   import { fade } from 'svelte/transition';
 
   const query = createPreloadedQuery(getUserConfigQuery);
   const config = $derived(query.data);
   const serverConfigQuery = createPreloadedQuery(getServerConfigQuery);
+  const updatePreferences = createMutation(() => updateMyPreferencesMutation());
 
   // Albums
   let defaultAssetOrder = $state(authManager.preferences.albums?.defaultAssetOrder ?? AssetOrder.Desc);
@@ -59,9 +61,9 @@
   // Recently added
   let recentlyAddedSidebar = $state(authManager.preferences.recentlyAdded?.sidebarWeb ?? false);
 
-  const handleSave = async () => {
-    try {
-      const response = await updateMyPreferences({
+  const handleSave = () =>
+    updatePreferences.mutate([
+      {
         userPreferencesUpdateDto: {
           albums: { defaultAssetOrder },
           folders: { enabled: foldersEnabled, sidebarWeb: foldersSidebar },
@@ -78,14 +80,8 @@
           cast: { gCastEnabled },
           recentlyAdded: { sidebarWeb: recentlyAddedSidebar },
         },
-      });
-
-      authManager.setPreferences(response);
-      toastManager.primary($t('saved_settings'));
-    } catch (error) {
-      handleError(error, $t('errors.unable_to_update_settings'));
-    }
-  };
+      },
+    ]);
 
   const onsubmit = (event: Event) => {
     event.preventDefault();

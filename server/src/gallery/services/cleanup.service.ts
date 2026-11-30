@@ -493,7 +493,7 @@ export class CleanupService extends BaseService {
       }
 
       const pending = await this.jobRepository.searchJobs(QueueName.QualityAnalysis, {
-        status: [QueueJobStatus.Active, QueueJobStatus.Delayed, QueueJobStatus.Paused, QueueJobStatus.Waiting],
+        status: [QueueJobStatus.Active, QueueJobStatus.Delayed, QueueJobStatus.Waiting],
       });
       if (pending.some((job) => job.name === JobName.AssetAnalyzeQualityQueueAll)) {
         return;

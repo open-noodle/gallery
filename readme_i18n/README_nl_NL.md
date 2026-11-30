@@ -9,7 +9,9 @@
 </p>
 
 <p align="center">
-<img src="../design/gallery-logo-stacked-light.svg" width="300" title="Login met aangepaste URL">
+  <a href="#">
+    <img src="../design/gallery-logo-stacked-light.svg" width="300" alt="Noodle Gallery Logo">
+  </a>
 </p>
 <h3 align="center">Noodle Gallery - Hoogwaardige, self-hosted back-up oplossing voor foto's en video's</h3>
 <br/>

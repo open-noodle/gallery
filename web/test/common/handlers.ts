@@ -293,19 +293,8 @@ export const createHandlers = (data: MockData): Handlers => {
       const person = data.getPerson(params.id);
       return person ? { json: person } : notFound;
     },
-    getPersonStatistics: ({ params }) => ({ json: data.personStatistics(params.id) }),
+    getPersonStatistics: ({ params }) => ({ json: { ...data.personStatistics(params.id), faces: 0 } }),
     getClusterGroupUsers: ({ params }) => ({ json: data.clusterGroupUsers(params.id) }),
-    getClusterGroupRequests: () => ({ json: data.clusterGroupRequestList({ userId: data.user.id }) }),
-    getClusterGroupRequestsForGroup: ({ params }) => ({
-      json: data.clusterGroupRequestList({ clusterGroupId: params.id }),
-    }),
-    createClusterGroupRequest: ({ params, body }) => ({
-      json: data.createClusterGroupRequest(params.id, body.userId),
-    }),
-    acceptClusterGroupRequest: ({ params }) => (data.acceptClusterGroupRequest(params.id) ? { status: 204 } : notFound),
-    deleteClusterGroupRequest: ({ params }) => (data.deleteClusterGroupRequest(params.id) ? { status: 204 } : notFound),
-    leaveClusterGroup: () => (data.leaveClusterGroup(data.user.id) ? { status: 204 } : notFound),
-    clusterGroupRegeneratePeople: () => ({ status: 204 }),
     updatePerson: ({ params, body }) => {
       const person = data.updatePerson(params.id, body);
       return person ? { json: person } : notFound;

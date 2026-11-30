@@ -103,22 +103,22 @@ export class AppMetricsRepository {
     return {
       assetsByType: assetsByType.map((item) => ({
         type: item.type,
-        count: Number(item.count),
-        storageBytes: Number(item.storageBytes),
+        count: item.count,
+        storageBytes: item.storageBytes,
       })),
       usersByType: usersByType.map((item) => ({
         userId: item.userId,
         type: item.type,
-        count: Number(item.count),
-        storageBytes: Number(item.storageBytes),
+        count: item.count,
+        storageBytes: item.storageBytes,
       })),
       search: {
-        eligibleAssets: Number(search.eligibleAssets),
-        embeddedAssets: Number(search.embeddedAssets),
+        eligibleAssets: search.eligibleAssets,
+        embeddedAssets: search.embeddedAssets,
       },
       state: {
-        externalAssets: Number(state.externalAssets),
-        trashAssets: Number(state.trashAssets),
+        externalAssets: state.externalAssets,
+        trashAssets: state.trashAssets,
       },
     };
   }
@@ -142,8 +142,8 @@ export class AppMetricsRepository {
       .executeTakeFirstOrThrow();
 
     return {
-      faces: Number(result.faces),
-      people: Number(result.people),
+      faces: result.faces,
+      people: result.people,
     };
   }
 }

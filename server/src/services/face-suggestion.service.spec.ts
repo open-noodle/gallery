@@ -836,7 +836,7 @@ describe(FaceSuggestionService.name, () => {
       // (204, no-op) side of the same signal.
       await expect(sut.confirmFaceSuggestion(AuthFactory.create(), person.personGroupId, face.id)).resolves.toBe(true);
 
-      // Both writes run inside `databaseRepository.transaction`, so each call carries a trailing trx arg — the
+      // Both writes run inside `databaseRepository.runInTransaction`, so each call carries a trailing trx arg — the
       // test/utils.ts passthrough default makes `trx === mocks.database`.
       // Slice 3 (S3.9): claimPending now also takes the eligibility band, read from the same config lookup.
       expect(mocks.facePersonVerdict.claimPending).toHaveBeenCalledWith(

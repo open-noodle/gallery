@@ -8,6 +8,7 @@
 import { Kysely } from 'kysely';
 import { DateTime } from 'luxon';
 import { v4 } from 'uuid';
+import { TransactionHandle } from 'src/database.js';
 import { AssetVisibility, SharedSpaceRole, SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
@@ -17,6 +18,9 @@ import { SyncTestContext } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
 let defaultDatabase: Kysely<DB>;
+
+// Runs the sync queries outside a transaction.
+const trx = { unwrap: () => defaultDatabase } as TransactionHandle;
 
 const NOW_ID = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
 
@@ -501,7 +505,7 @@ describe('contribution visibility parity (album_space_asset)', () => {
       .execute();
     expect(audit).toHaveLength(1);
 
-    const deletes: any[] = await Array.fromAsync(toAsset.getDeletes({ nowId: NOW_ID, userId: member.id }));
+    const deletes: any[] = await Array.fromAsync(toAsset.getDeletes({ trx, nowId: NOW_ID, userId: member.id }));
     expect(deletes.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
   });
 
@@ -541,6 +545,7 @@ describe('contribution visibility parity (album_space_asset)', () => {
     // to a member who acked BEFORE the restore (ack = pre-restore updateId).
     const upserts: any[] = await Array.fromAsync(
       toAsset.getUpserts({
+        trx,
         nowId: NOW_ID,
         userId: member.id,
         ack: { type: SyncEntityType.SharedSpaceAlbumToAssetV1, updateId: before.updateId },
@@ -578,11 +583,11 @@ describe('contribution visibility parity (album_space_asset)', () => {
     expect(remaining).toHaveLength(0);
 
     // getDeletes delivers (L, X) to the member (via the album_space_asset_audit delete trigger).
-    const deletes: any[] = await Array.fromAsync(toAsset.getDeletes({ nowId: NOW_ID, userId: member.id }));
+    const deletes: any[] = await Array.fromAsync(toAsset.getDeletes({ trx, nowId: NOW_ID, userId: member.id }));
     expect(deletes.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(true);
 
     // No resurrection — the row is deleted, so getUpserts must not re-emit it (matches owned-Locked A8).
-    const upserts: any[] = await Array.fromAsync(toAsset.getUpserts({ nowId: NOW_ID, userId: member.id }));
+    const upserts: any[] = await Array.fromAsync(toAsset.getUpserts({ trx, nowId: NOW_ID, userId: member.id }));
     expect(upserts.some((r) => r.albumId === album.id && r.assetId === asset.id)).toBe(false);
   });
 });

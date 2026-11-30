@@ -9,7 +9,9 @@
 </p>
 
 <p align="center">
-<img src="../design/gallery-logo-stacked-light.svg" width="300" title="Accedi con url personalizzato">
+  <a href="#">
+    <img src="../design/gallery-logo-stacked-light.svg" width="300" alt="Noodle Gallery Logo">
+  </a>
 </p>
 <h3 align="center">Soluzione ad alte prestazioni per la gestione self-hosted di foto e video</h3>
 <br/>

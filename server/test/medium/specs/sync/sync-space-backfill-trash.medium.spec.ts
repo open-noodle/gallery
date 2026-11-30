@@ -6,6 +6,7 @@
 // an already-synced device learns to hide/purge a newly-trashed asset (the asset.updateId bump
 // rides through). Sync-side sibling of H-1.
 import { Kysely } from 'kysely';
+import { TransactionHandle } from 'src/database.js';
 import { AssetVisibility, SharedSpaceRole, SyncEntityType } from 'src/enum.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -13,6 +14,9 @@ import { SyncTestContext } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
 let defaultDatabase: Kysely<DB>;
+
+// Runs the sync queries outside a transaction.
+const trx = { unwrap: () => defaultDatabase } as TransactionHandle;
 
 const NOW_ID = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
 const BEFORE_UPDATE_ID = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
@@ -45,7 +49,7 @@ describe('M-2: SharedSpaceAlbumAssetSync — backfill/getCreates exclude trashed
     await trash(defaultDatabase, trashed.id);
 
     const rows = await collect(
-      sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id),
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id),
     );
     const ids = rows.map((r) => r.id);
 
@@ -68,7 +72,7 @@ describe('M-2: SharedSpaceAlbumAssetSync — backfill/getCreates exclude trashed
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
     await trash(defaultDatabase, trashed.id);
 
-    const rows = await collect(sut.getCreates({ nowId: NOW_ID, userId: member.id }));
+    const rows = await collect(sut.getCreates({ trx, nowId: NOW_ID, userId: member.id }));
     const ids = rows.map((r) => r.id);
 
     expect(ids).toContain(live.id);
@@ -90,7 +94,7 @@ describe('M-2: SharedSpaceAlbumAssetSync — backfill/getCreates exclude trashed
 
     const rows = await collect(
       sut.getUpdates(
-        { nowId: NOW_ID, userId: member.id },
+        { trx, nowId: NOW_ID, userId: member.id },
         { type: SyncEntityType.AlbumToAssetV1, updateId: BEFORE_UPDATE_ID },
       ),
     );
@@ -116,7 +120,7 @@ describe('M-2: SharedSpaceAlbumAssetExifSync — backfill excludes trashed EXIF 
     await trash(defaultDatabase, trashed.id);
 
     const rows = await collect(
-      sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id),
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id),
     );
     const ids = rows.map((r) => r.assetId);
 
@@ -140,7 +144,7 @@ describe('M-2: SharedSpaceAssetSync (direct) — backfill excludes trashed', () 
     await trash(defaultDatabase, trashed.id);
 
     const rows = await collect(
-      sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, space.id, member.id),
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, space.id, member.id),
     );
     const ids = rows.map((r) => r.id);
 
@@ -177,7 +181,7 @@ describe('M-2: LibraryAssetSync — non-owner backfill excludes trashed; owner k
     const { member, library, live, trashed } = await seedLibraryInSpace(ctx);
 
     const rows = await collect(
-      sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, library.id, member.id),
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, library.id, member.id),
     );
     const ids = rows.map((r) => r.id);
 
@@ -191,7 +195,7 @@ describe('M-2: LibraryAssetSync — non-owner backfill excludes trashed; owner k
     const { owner, library, trashed } = await seedLibraryInSpace(ctx);
 
     const rows = await collect(
-      sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, library.id, owner.id),
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, library.id, owner.id),
     );
     const ids = rows.map((r) => r.id);
 
@@ -223,7 +227,7 @@ describe('M-2 (P2-8): contributed arms — backfill/creates exclude trashed; upd
     const sut = new GallerySyncRepository(ctx.database).sharedSpaceAlbumToAsset;
     const { member, album, live, trashed } = await seedContributionInSpace(ctx);
     const rows = await collect(
-      sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id),
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id),
     );
     const ids = rows.map((r) => r.assetId);
     expect(ids).toContain(live.id);
@@ -241,7 +245,7 @@ describe('M-2 (P2-8): contributed arms — backfill/creates exclude trashed; upd
     await ctx.newAlbumAsset({ albumId: album.id, assetId: trashed.id });
     await trash(defaultDatabase, trashed.id);
     const rows = await collect(
-      sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id),
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, owner.id),
     );
     expect(rows.map((r) => r.assetId)).not.toContain(trashed.id);
   });
@@ -251,11 +255,11 @@ describe('M-2 (P2-8): contributed arms — backfill/creates exclude trashed; upd
     const sut = new GallerySyncRepository(ctx.database).sharedSpaceAlbumAsset;
     const { member, album, live, trashed } = await seedContributionInSpace(ctx);
     const backfill = await collect(
-      sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id),
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id),
     );
     expect(backfill.map((r) => r.id)).toContain(live.id);
     expect(backfill.map((r) => r.id)).not.toContain(trashed.id);
-    const creates = await collect(sut.getCreates({ nowId: NOW_ID, userId: member.id }));
+    const creates = await collect(sut.getCreates({ trx, nowId: NOW_ID, userId: member.id }));
     expect(creates.map((r) => r.id)).toContain(live.id);
     expect(creates.map((r) => r.id)).not.toContain(trashed.id);
   });
@@ -265,7 +269,7 @@ describe('M-2 (P2-8): contributed arms — backfill/creates exclude trashed; upd
     const sut = new GallerySyncRepository(ctx.database).sharedSpaceAlbumAssetExif;
     const { member, album, live, trashed } = await seedContributionInSpace(ctx);
     const rows = await collect(
-      sut.getBackfill({ nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id),
+      sut.getBackfill({ trx, nowId: NOW_ID, beforeUpdateId: BEFORE_UPDATE_ID }, album.id, member.id),
     );
     expect(rows.map((r) => r.assetId)).toContain(live.id);
     expect(rows.map((r) => r.assetId)).not.toContain(trashed.id);
@@ -277,7 +281,7 @@ describe('M-2 (P2-8): contributed arms — backfill/creates exclude trashed; upd
     const { member, trashed } = await seedContributionInSpace(ctx);
     const rows = await collect(
       sut.getUpdates(
-        { nowId: NOW_ID, userId: member.id },
+        { trx, nowId: NOW_ID, userId: member.id },
         { type: SyncEntityType.AlbumToAssetV1, updateId: BEFORE_UPDATE_ID },
       ),
     );

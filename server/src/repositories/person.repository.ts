@@ -759,8 +759,8 @@ export class PersonRepository {
 
     const row = result.rows[0];
     return {
-      total: Number(row?.total ?? 0),
-      hidden: Number(row?.hidden ?? 0),
+      total: row?.total ?? 0,
+      hidden: row?.hidden ?? 0,
     };
   }
 

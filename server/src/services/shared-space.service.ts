@@ -2003,7 +2003,7 @@ export class SharedSpaceService extends BaseService {
     // every cleanup scan, with no repair path (processSpaceFaceMatch early-returns on `!face.personId`). One
     // transaction makes the whole confirm all-or-nothing, mirroring the personal confirm path. Every call
     // below threads `trx` — never `this.db` inside this callback (issue #595).
-    const claimed = await this.databaseRepository.transaction(async (trx) => {
+    const claimed = await this.databaseRepository.runInTransaction(async (trx) => {
       // Ensured up front, before the claim, so claimPendingForSpacePerson's own negative-verdict
       // exclusion (matched by identityId as well as spacePersonId) has a non-null identityId to join
       // against even when this confirm turns out to be a no-op below.
@@ -2142,7 +2142,7 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Face not found');
     }
 
-    return this.databaseRepository.transaction(async (trx) => {
+    return this.databaseRepository.runInTransaction(async (trx) => {
       // F-37: lock first, before any read below, so a second concurrent attach on this SAME face
       // waits for this transaction to commit rather than racing its own read of who holds the
       // face right now.
@@ -2248,7 +2248,7 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Face not found');
     }
 
-    return this.databaseRepository.transaction(async (trx) => {
+    return this.databaseRepository.runInTransaction(async (trx) => {
       // §6.7: read before the face's projection row is removed below, for the asset owner id it
       // carries. Since §6.3.1 was revised the personGroupId/identityId half is used too -- see the
       // owner-layer clear at the end of this transaction.
@@ -2362,7 +2362,7 @@ export class SharedSpaceService extends BaseService {
     // mocked out never exercises it). Re-drive the whole transaction rather than surface a 500 or
     // silently drop the create.
     const person = await retryOnDeadlock(() =>
-      this.databaseRepository.transaction(async (trx) => {
+      this.databaseRepository.runInTransaction(async (trx) => {
         // Mirrors attachFaceToSpacePerson's F-37 lock: two concurrent creates seeded from the SAME
         // face must not both succeed with two different new people each holding a projection row.
         await this.facePersonVerdictRepository.lockFaceForAssignment(assetFaceId, trx);
@@ -2514,7 +2514,7 @@ export class SharedSpaceService extends BaseService {
     const boundingBoxX2 = Math.round(bottomRight.x);
     const boundingBoxY2 = Math.round(bottomRight.y);
 
-    const faceId = await this.databaseRepository.transaction(async (trx) => {
+    const faceId = await this.databaseRepository.runInTransaction(async (trx) => {
       const faceId = await this.personRepository.createAssetFace(
         {
           assetId,
@@ -2581,7 +2581,7 @@ export class SharedSpaceService extends BaseService {
       throw new BadRequestException('Face not found');
     }
 
-    await this.databaseRepository.transaction(async (trx) => {
+    await this.databaseRepository.runInTransaction(async (trx) => {
       const personIds = await this.sharedSpaceRepository.getPersonIdsHoldingFace(assetFaceId, trx);
       await this.personRepository.deleteAssetFace(assetFaceId, trx);
       if (personIds.length > 0) {
@@ -3126,7 +3126,7 @@ export class SharedSpaceService extends BaseService {
   and enqueue grant reconciliation.
   */
   private async removeMemberAndOwnedAlbumsAtomically(spaceId: string, userId: string): Promise<string[]> {
-    return this.databaseRepository.transaction(async (trx) => {
+    return this.databaseRepository.runInTransaction(async (trx) => {
       await this.sharedSpaceRepository.removeMember(spaceId, userId, trx);
       return (await this.sharedSpaceRepository.removeOwnedAlbumLinksAddedBy(spaceId, userId, trx)) ?? [];
     });
@@ -3505,7 +3505,7 @@ export class SharedSpaceService extends BaseService {
       if (precedenceDelta !== 0) {
         return precedenceDelta;
       }
-      const faceDelta = Number(y.faceCount) - Number(x.faceCount);
+      const faceDelta = y.faceCount - x.faceCount;
       if (faceDelta !== 0) {
         return faceDelta;
       }
@@ -4422,7 +4422,7 @@ export class SharedSpaceService extends BaseService {
     // is empty, `evidence.some(...)` is false, so the old code took this same
     // branch and threw identically.
     const strongestEvidenceIdentityId = evidence.toSorted((a, b) => {
-      const supportDelta = Number(b.supportingFaceCount) - Number(a.supportingFaceCount);
+      const supportDelta = b.supportingFaceCount - a.supportingFaceCount;
       return supportDelta === 0 ? a.identityId.localeCompare(b.identityId) : supportDelta;
     })[0].identityId;
     const targetIdentityId =
@@ -4613,7 +4613,7 @@ export class SharedSpaceService extends BaseService {
         if (assetAdderDelta !== 0) {
           return assetAdderDelta;
         }
-        const faceDelta = Number(b.candidate.supportingFaceCount) - Number(a.candidate.supportingFaceCount);
+        const faceDelta = b.candidate.supportingFaceCount - a.candidate.supportingFaceCount;
         if (faceDelta !== 0) {
           return faceDelta;
         }
@@ -4630,7 +4630,7 @@ export class SharedSpaceService extends BaseService {
       (item) =>
         getSharedSpaceRoleScore(item.candidate.role) === getSharedSpaceRoleScore(best.role) &&
         item.candidate.isAssetAdder === best.isAssetAdder &&
-        Number(item.candidate.supportingFaceCount) === Number(best.supportingFaceCount) &&
+        item.candidate.supportingFaceCount === best.supportingFaceCount &&
         getMetadataSourceScore(item.candidate.sourceProfileType) === getMetadataSourceScore(best.sourceProfileType),
     );
     const values = new Set(topCandidates.map((item) => item.value));

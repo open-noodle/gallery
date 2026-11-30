@@ -54,13 +54,13 @@ const expectStats = (
     unassignedFaceCount: number;
   },
 ) => {
-  expect(Number(result.detectedFaceCount)).toBe(expected.detectedFaceCount);
-  expect(Number(result.assignedVisibleFaceCount)).toBe(expected.assignedVisibleFaceCount);
+  expect(result.detectedFaceCount).toBe(expected.detectedFaceCount);
+  expect(result.assignedVisibleFaceCount).toBe(expected.assignedVisibleFaceCount);
   if (expected.namedVisiblePersonCount !== undefined) {
     expect(Number(result.namedVisiblePersonCount)).toBe(expected.namedVisiblePersonCount);
   }
-  expect(Number(result.assignedHiddenFaceCount)).toBe(expected.assignedHiddenFaceCount);
-  expect(Number(result.unassignedFaceCount)).toBe(expected.unassignedFaceCount);
+  expect(result.assignedHiddenFaceCount).toBe(expected.assignedHiddenFaceCount);
+  expect(result.unassignedFaceCount).toBe(expected.unassignedFaceCount);
 };
 
 const createIdentityBackedFace = async (
@@ -3061,9 +3061,9 @@ describe(SharedSpaceRepository.name, () => {
 
       const result = await sut.countPersonsBySpaceId(space.id, { name: 'Ali', petsEnabled: false });
 
-      expect(Number(result.total)).toBe(2);
-      expect(Number(result.hidden)).toBe(1);
-      expect(Number(result.detectedFaceCount)).toBe(2);
+      expect(result.total).toBe(2);
+      expect(result.hidden).toBe(1);
+      expect(result.detectedFaceCount).toBe(2);
     });
 
     it('should return zero counts for an empty shared space', async () => {
@@ -3073,9 +3073,9 @@ describe(SharedSpaceRepository.name, () => {
 
       const result = await sut.countPersonsBySpaceId(space.id, {});
 
-      expect(Number(result.total)).toBe(0);
-      expect(Number(result.hidden)).toBe(0);
-      expect(Number(result.detectedFaceCount)).toBe(0);
+      expect(result.total).toBe(0);
+      expect(result.hidden).toBe(0);
+      expect(result.detectedFaceCount).toBe(0);
     });
 
     it('should isolate people and faces to the selected shared space', async () => {
@@ -3105,9 +3105,9 @@ describe(SharedSpaceRepository.name, () => {
 
       const result = await sut.countPersonsBySpaceId(targetSpace.id, {});
 
-      expect(Number(result.total)).toBe(1);
-      expect(Number(result.hidden)).toBe(0);
-      expect(Number(result.detectedFaceCount)).toBe(1);
+      expect(result.total).toBe(1);
+      expect(result.hidden).toBe(0);
+      expect(result.detectedFaceCount).toBe(1);
     });
 
     it('should count direct and linked-library asset faces in the selected space', async () => {
@@ -3136,9 +3136,9 @@ describe(SharedSpaceRepository.name, () => {
 
       const result = await sut.countPersonsBySpaceId(space.id, {});
 
-      expect(Number(result.total)).toBe(1);
-      expect(Number(result.hidden)).toBe(0);
-      expect(Number(result.detectedFaceCount)).toBe(2);
+      expect(result.total).toBe(1);
+      expect(result.hidden).toBe(0);
+      expect(result.detectedFaceCount).toBe(2);
     });
 
     it('should count one identity person and two faces from multiple space assets', async () => {
@@ -3172,9 +3172,9 @@ describe(SharedSpaceRepository.name, () => {
 
       const result = await sut.countPersonsBySpaceId(space.id, {});
 
-      expect(Number(result.total)).toBe(1);
-      expect(Number(result.hidden)).toBe(0);
-      expect(Number(result.detectedFaceCount)).toBe(2);
+      expect(result.total).toBe(1);
+      expect(result.hidden).toBe(0);
+      expect(result.detectedFaceCount).toBe(2);
     });
 
     it('should count unnamed space persons only when they meet the minimum face count', async () => {
@@ -3218,9 +3218,9 @@ describe(SharedSpaceRepository.name, () => {
 
       const result = await sut.countPersonsBySpaceId(space.id, { minimumFaceCount: 3 });
 
-      expect(Number(result.total)).toBe(2);
-      expect(Number(result.hidden)).toBe(0);
-      expect(Number(result.detectedFaceCount)).toBe(6);
+      expect(result.total).toBe(2);
+      expect(result.hidden).toBe(0);
+      expect(result.detectedFaceCount).toBe(6);
     });
 
     it('should count a face reachable directly and through a linked library once', async () => {
@@ -3241,9 +3241,9 @@ describe(SharedSpaceRepository.name, () => {
 
       const result = await sut.countPersonsBySpaceId(space.id, {});
 
-      expect(Number(result.total)).toBe(1);
-      expect(Number(result.hidden)).toBe(0);
-      expect(Number(result.detectedFaceCount)).toBe(1);
+      expect(result.total).toBe(1);
+      expect(result.hidden).toBe(0);
+      expect(result.detectedFaceCount).toBe(1);
     });
 
     it('should exclude invalid assets and non-visible or deleted face rows from detected face count', async () => {
@@ -3277,9 +3277,9 @@ describe(SharedSpaceRepository.name, () => {
 
       const result = await sut.countPersonsBySpaceId(space.id, {});
 
-      expect(Number(result.total)).toBe(1);
-      expect(Number(result.hidden)).toBe(0);
-      expect(Number(result.detectedFaceCount)).toBe(1);
+      expect(result.total).toBe(1);
+      expect(result.hidden).toBe(0);
+      expect(result.detectedFaceCount).toBe(1);
     });
 
     it('should count only assigned matching-person faces for a name filter', async () => {
@@ -3303,9 +3303,9 @@ describe(SharedSpaceRepository.name, () => {
 
       const result = await sut.countPersonsBySpaceId(space.id, { name: 'Ali' });
 
-      expect(Number(result.total)).toBe(1);
-      expect(Number(result.hidden)).toBe(0);
-      expect(Number(result.detectedFaceCount)).toBe(1);
+      expect(result.total).toBe(1);
+      expect(result.hidden).toBe(0);
+      expect(result.detectedFaceCount).toBe(1);
     });
 
     it('should count assigned and unassigned faces on assets matching a taken-date filter', async () => {
@@ -3347,9 +3347,9 @@ describe(SharedSpaceRepository.name, () => {
         takenBefore: new Date('2024-04-01T00:00:00.000Z'),
       });
 
-      expect(Number(result.total)).toBe(1);
-      expect(Number(result.hidden)).toBe(0);
-      expect(Number(result.detectedFaceCount)).toBe(2);
+      expect(result.total).toBe(1);
+      expect(result.hidden).toBe(0);
+      expect(result.detectedFaceCount).toBe(2);
     });
 
     // countPersonsBySpaceId type filter — the count arm's raw-SQL twin of the getPersonsBySpaceId
@@ -4035,18 +4035,16 @@ describe(SharedSpaceRepository.name, () => {
       const result = await sut.getPeopleFaceStatisticsBySpaceId(space.id, {});
       const overview = await sut.countPersonsBySpaceId(space.id, {});
 
-      expect(Number(result.detectedFaceCount)).toBe(Number(overview.detectedFaceCount));
+      expect(result.detectedFaceCount).toBe(overview.detectedFaceCount);
       expectStats(result, {
         detectedFaceCount: 3,
         assignedVisibleFaceCount: 1,
         assignedHiddenFaceCount: 1,
         unassignedFaceCount: 1,
       });
-      expect(
-        Number(result.assignedVisibleFaceCount) +
-          Number(result.assignedHiddenFaceCount) +
-          Number(result.unassignedFaceCount),
-      ).toBe(Number(result.detectedFaceCount));
+      expect(result.assignedVisibleFaceCount + result.assignedHiddenFaceCount + result.unassignedFaceCount).toBe(
+        result.detectedFaceCount,
+      );
     });
 
     it('getPeopleFaceStatisticsBySpaceId returns zeroes for an empty shared space', async () => {

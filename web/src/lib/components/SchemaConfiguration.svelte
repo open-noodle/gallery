@@ -84,7 +84,9 @@
 {:else if schema.uiHint?.type === 'AlbumId'}
   <SchemaAlbumPicker {label} {description} array={schema.array} bind:albumIds={getUiHintValue, setUiHintValue} />
 {:else if schema.uiHint?.type === 'TagId'}
-  <SchemaTagPicker bind:tagIds={getUiHintValue, setUiHintValue} />
+  <SchemaTagPicker {label} {description} bind:selectedTags={getUiHintValue, setUiHintValue} type="ids" />
+{:else if schema.uiHint?.type === 'TagValue'}
+  <SchemaTagPicker {label} {description} bind:selectedTags={getUiHintValue, setUiHintValue} type="values" />
 {:else if schema.uiHint?.type === 'SpaceId'}
   <SchemaSpacePicker {label} {description} array={schema.array} bind:spaceIds={getUiHintValue, setUiHintValue} />
   <!-- `config` here is the parent object, so a sibling `SpaceId` property is readable by name and

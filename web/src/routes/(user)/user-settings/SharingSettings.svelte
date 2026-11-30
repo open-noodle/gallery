@@ -9,121 +9,65 @@
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import PartnerSelectionModal from '#lib/modals/PartnerSelectionModal.svelte';
-  import { handleError } from '#lib/utils/handle-error.ts';
+  import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import {
-    PartnerDirection,
-    createPartner,
-    getPartners,
-    removePartner,
-    updatePartner,
-    type PartnerResponseDto,
-    type UserResponseDto,
-  } from '@immich/sdk';
+    createPartnerMutation,
+    getPartnersQuery,
+    removePartnerMutation,
+    updatePartnerMutation,
+  } from '#lib/queries/partner.query.ts';
+  import { PartnerDirection, type PartnerResponseDto } from '@immich/sdk';
   import { Button, Icon, IconButton, Text, modalManager } from '@immich/ui';
   import { mdiCheck, mdiClose } from '@mdi/js';
-  import { onMount } from 'svelte';
+  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   type PartnerSharing = {
-    user: UserResponseDto;
+    user: PartnerResponseDto;
     sharedByMe: boolean;
     sharedWithMe: boolean;
-    inTimeline: boolean;
   };
 
-  // a request is sent to someone outside of the group, so they come from elsewhere
+  const queries = {
+    sharedBy: createQuery(
+      () => ({ ...getPartnersQuery(PartnerDirection.SharedBy), staleTime: 0 }),
+      () => queryClient,
+    ),
+    sharedWith: createQuery(
+      () => ({ ...getPartnersQuery(PartnerDirection.SharedWith), staleTime: 0 }),
+      () => queryClient,
+    ),
+  };
 
-  let partners: Array<PartnerSharing> = $state([]);
-
-  onMount(async () => {
-    await refreshPartners();
+  const partners = $derived.by(() => {
+    const partners: Record<string, PartnerSharing> = {};
+    for (const user of queries.sharedBy.data ?? []) {
+      partners[user.id] = { user, sharedByMe: true, sharedWithMe: false };
+    }
+    for (const user of queries.sharedWith.data ?? []) {
+      partners[user.id] = { user, sharedByMe: Object.hasOwn(partners, user.id), sharedWithMe: true };
+    }
+    return Object.values(partners);
   });
 
-  const refreshPartners = async () => {
-    partners = [];
-
-    const [sharedBy, sharedWith] = await Promise.all([
-      getPartners({ direction: PartnerDirection.SharedBy }),
-      getPartners({ direction: PartnerDirection.SharedWith }),
-    ]);
-
-    for (const candidate of sharedBy) {
-      partners = [
-        ...partners,
-        {
-          user: candidate,
-          sharedByMe: true,
-          sharedWithMe: false,
-          inTimeline: candidate.inTimeline ?? false,
-        },
-      ];
-    }
-
-    for (const candidate of sharedWith) {
-      const existIndex = partners.findIndex((p) => candidate.id === p.user.id);
-
-      if (existIndex === -1) {
-        partners = [
-          ...partners,
-          {
-            user: candidate,
-            sharedByMe: false,
-            sharedWithMe: true,
-            inTimeline: candidate.inTimeline ?? false,
-          },
-        ];
-      } else {
-        partners[existIndex].sharedWithMe = true;
-        partners[existIndex].inTimeline = candidate.inTimeline ?? false;
-      }
-    }
-  };
-
-  const handleRemovePartner = async (partner: PartnerResponseDto) => {
-    const isConfirmed = await modalManager.showDialog({
-      title: $t('stop_photo_sharing'),
-      prompt: $t('stop_photo_sharing_description', { values: { partner: partner.name } }),
+  const handleRemovePartner = (partner: PartnerResponseDto) =>
+    executeMutation(removePartnerMutation, [{ id: partner.id }], {
+      confirm: {
+        title: $t('stop_photo_sharing'),
+        prompt: $t('stop_photo_sharing_description', { values: { partner: partner.name } }),
+      },
     });
-
-    if (!isConfirmed) {
-      return;
-    }
-
-    try {
-      await removePartner({ id: partner.id });
-      await refreshPartners();
-    } catch (error) {
-      handleError(error, $t('errors.unable_to_remove_partner'));
-    }
-  };
 
   const handleCreatePartners = async () => {
     const users = await modalManager.show(PartnerSelectionModal, {});
 
-    if (!users) {
-      return;
-    }
-
-    try {
-      for (const user of users) {
-        await createPartner({ partnerCreateDto: { sharedWithId: user.id } });
-      }
-
-      await refreshPartners();
-    } catch (error) {
-      handleError(error, $t('errors.unable_to_add_partners'));
+    for (const user of users ?? []) {
+      await executeMutation(createPartnerMutation, [{ partnerCreateDto: { sharedWithId: user.id } }]);
     }
   };
 
-  const handleShowOnTimelineChanged = async (partner: PartnerSharing, inTimeline: boolean) => {
-    try {
-      await updatePartner({ id: partner.user.id, partnerUpdateDto: { inTimeline } });
-
-      partner.inTimeline = inTimeline;
-    } catch (error) {
-      handleError(error, $t('errors.unable_to_update_timeline_display_status'));
-    }
-  };
+  const handleShowOnTimelineChanged = (partner: PartnerSharing, inTimeline: boolean) =>
+    executeMutation(updatePartnerMutation, [{ id: partner.user.id, partnerUpdateDto: { inTimeline } }]);
 </script>
 
 <section class="my-4">
@@ -190,7 +134,7 @@
             <SettingSwitch
               title={$t('show_in_timeline')}
               subtitle={$t('show_in_timeline_setting_description')}
-              bind:checked={partner.inTimeline}
+              checked={partner.user.inTimeline ?? false}
               onToggle={(isChecked) => handleShowOnTimelineChanged(partner, isChecked)}
             />
           {/if}

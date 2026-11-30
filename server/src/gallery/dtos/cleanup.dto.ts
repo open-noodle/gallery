@@ -1,4 +1,4 @@
-import { createZodDto } from 'nestjs-zod';
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 import { AssetTypeSchema, CleanupQueue } from 'src/enum.js';
 import { CLEANUP_MAX_IDS, CLEANUP_PAGE_LIMIT, isValidMonthDay, isValidTimeZone } from 'src/gallery/utils/cleanup.js';

@@ -1,5 +1,4 @@
 import { Kysely } from 'kysely';
-import mockfs from 'mock-fs';
 import fs, { mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -15,15 +14,11 @@ describe(StorageUsageRepository.name, () => {
   });
 
   afterEach(() => {
-    // eslint-disable-next-line import-x/no-named-as-default-member
-    mockfs.restore();
     vi.restoreAllMocks();
   });
 
   describe('getFolderSize', () => {
     it('sums nested file sizes recursively', async () => {
-      // eslint-disable-next-line import-x/no-named-as-default-member
-      mockfs.restore();
       const testDir = join(tmpdir(), `immich-storage-repo-${Date.now()}`);
       try {
         await mkdir(join(testDir, 'aa'), { recursive: true });
@@ -39,14 +34,10 @@ describe(StorageUsageRepository.name, () => {
     });
 
     it('returns zero when the folder does not exist', async () => {
-      mockfs({});
-
-      await expect(sut.getFolderSize('/data/upload/missing')).resolves.toBe(0);
+      await expect(sut.getFolderSize(join(tmpdir(), 'immich-storage-repo-missing'))).resolves.toBe(0);
     });
 
     it('skips files rejected by the filter', async () => {
-      // eslint-disable-next-line import-x/no-named-as-default-member
-      mockfs.restore();
       const testDir = join(tmpdir(), `immich-storage-filter-${Date.now()}`);
       try {
         await mkdir(join(testDir, 'aa'), { recursive: true });
@@ -64,8 +55,6 @@ describe(StorageUsageRepository.name, () => {
       // can vanish between `opendir` and `stat`. Uses a real temp dir (not mock-fs) because
       // mock-fs does not intercept `fs.promises.opendir`'s async iterator, so a mock-fs-only
       // version of this test would never reach the `stat` call it's meant to exercise.
-      // eslint-disable-next-line import-x/no-named-as-default-member
-      mockfs.restore();
       const testDir = join(tmpdir(), `immich-storage-enoent-${Date.now()}`);
       try {
         await mkdir(join(testDir, 'aa'), { recursive: true });

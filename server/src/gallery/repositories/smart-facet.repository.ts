@@ -502,7 +502,7 @@ export class SmartFacetRepository {
         scoped()
           .select(count)
           .executeTakeFirstOrThrow()
-          .then((row) => ({ total: Number(row.count) })),
+          .then((row) => ({ total: row.count })),
       );
     }
 
@@ -516,7 +516,7 @@ export class SmartFacetRepository {
           .orderBy(bucket, 'desc')
           .execute()
           .then((rows) => ({
-            timeBuckets: rows.map((row) => ({ timeBucket: row.timeBucket, count: Number(row.count) })),
+            timeBuckets: rows.map((row) => ({ timeBucket: row.timeBucket, count: row.count })),
           })),
       );
     }
@@ -571,7 +571,7 @@ export class SmartFacetRepository {
           .groupBy('facet_exif.rating')
           .orderBy('facet_exif.rating')
           .execute()
-          .then((rows) => ({ ratings: rows.map((row) => ({ rating: row.rating!, count: Number(row.count) })) })),
+          .then((rows) => ({ ratings: rows.map((row) => ({ rating: row.rating!, count: row.count })) })),
       );
     }
 
@@ -583,7 +583,7 @@ export class SmartFacetRepository {
           .groupBy('asset.type')
           .orderBy('asset.type')
           .execute()
-          .then((rows) => ({ mediaTypes: rows.map((row) => ({ type: row.type, count: Number(row.count) })) })),
+          .then((rows) => ({ mediaTypes: rows.map((row) => ({ type: row.type, count: row.count })) })),
       );
     }
 
@@ -604,7 +604,7 @@ export class SmartFacetRepository {
               .map((row) => ({
                 id: row.id,
                 value: row.value,
-                count: Number(row.count),
+                count: row.count,
                 isSelected: tagIds.has(row.id),
               }))
               .toSorted((a, b) => b.count - a.count || a.value.localeCompare(b.value)),
@@ -871,7 +871,7 @@ export class SmartFacetRepository {
             filterId: row.id,
             name: row.name,
             primaryProfile: { type: 'space-person' as const, id: row.id, spaceId: scope.spaceId },
-            count: Number(row.count),
+            count: row.count,
             isSelected: spacePersonIds.has(row.id),
             isPet: row.type === 'pet',
           }))
@@ -922,7 +922,7 @@ export class SmartFacetRepository {
           filterId: row.id,
           name: row.name,
           primaryProfile: { type: 'user-person' as const, id: row.id },
-          count: Number(row.count),
+          count: row.count,
           isSelected: personIds.has(row.id),
           isPet: !!row.isPet,
         }))
@@ -1046,7 +1046,7 @@ export class SmartFacetRepository {
       .selectFrom(this.buildSmartFacetFilteredAssetIds(trx, options).as('filtered'))
       .select((eb) => eb.fn.countAll<number>().as('count'))
       .executeTakeFirstOrThrow();
-    return Number(row.count);
+    return row.count;
   }
 
   private async getSmartFacetTimeBuckets(

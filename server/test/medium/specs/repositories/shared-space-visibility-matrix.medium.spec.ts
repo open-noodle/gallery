@@ -21,6 +21,7 @@ DO NOT weaken the assertion; report it.
 */
 
 import { Kysely } from 'kysely';
+import { TransactionHandle } from 'src/database.js';
 import { AlbumUserRole, AssetVisibility, TimeBucketSize } from 'src/enum.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
@@ -51,6 +52,9 @@ import { factory, newEmbedding } from 'test/small.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
 let defaultDatabase: Kysely<DB>;
+
+// Runs the sync queries outside a transaction.
+const trx = { unwrap: () => defaultDatabase } as TransactionHandle;
 
 // Max UUIDv7-style value — used as nowId/beforeUpdateId to include ALL rows in backfill.
 const NOW_ID = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
@@ -111,7 +115,7 @@ async function collectDownloadIds(stream: AsyncIterable<{ id: string }>): Promis
 // Surface 18 helpers (timeline explicit-visibility)
 const BUCKET_WHEN = new Date('2024-07-10T12:00:00.000Z');
 
-const countTimeBuckets = (buckets: Array<{ count: number }>) => buckets.reduce((s, b) => s + Number(b.count), 0);
+const countTimeBuckets = (buckets: Array<{ count: number }>) => buckets.reduce((s, b) => s + b.count, 0);
 
 const makeBucketReadyAsset = async (
   ctx: ReturnType<typeof setup>['ctx'],
@@ -599,7 +603,7 @@ describe('matrix: SharedSpaceAssetSync backfill (direct path)', () => {
     }
 
     const stream = syncRepo.sharedSpaceAsset.getBackfill(
-      { nowId: NOW_ID, beforeUpdateId: NOW_ID },
+      { trx, nowId: NOW_ID, beforeUpdateId: NOW_ID },
       space.id,
       viewer.id,
     );
@@ -651,7 +655,7 @@ describe('matrix: SharedSpaceAlbumAssetSync backfill (album path)', () => {
     await ctx.newAlbumAsset({ albumId: albumHidden.id, assetId: hiddenAlbumTl.id });
 
     const stream1 = syncRepo.sharedSpaceAlbumAsset.getBackfill(
-      { nowId: NOW_ID, beforeUpdateId: NOW_ID },
+      { trx, nowId: NOW_ID, beforeUpdateId: NOW_ID },
       albumShown.id,
       viewer.id,
     );
@@ -666,7 +670,7 @@ describe('matrix: SharedSpaceAlbumAssetSync backfill (album path)', () => {
     expect(shownIds.has(lo.id)).toBe(false);
 
     const stream2 = syncRepo.sharedSpaceAlbumAsset.getBackfill(
-      { nowId: NOW_ID, beforeUpdateId: NOW_ID },
+      { trx, nowId: NOW_ID, beforeUpdateId: NOW_ID },
       albumHidden.id,
       viewer.id,
     );
@@ -1244,7 +1248,7 @@ describe('matrix: timeline (getTimeBuckets)', () => {
       bucketSize: TimeBucketSize.Year,
     };
     const buckets = await assetRepo.getTimeBuckets(opts, factory.auth());
-    const total = buckets.reduce((sum, b) => sum + Number(b.count), 0);
+    const total = buckets.reduce((sum, b) => sum + b.count, 0);
 
     // Timeline direct + Timeline album(shown) = 2 assets
     // Archive direct → excluded (space timeline is Timeline-only)
@@ -1278,7 +1282,7 @@ describe('matrix: timeline (getTimeBuckets)', () => {
       bucketSize: TimeBucketSize.Year,
     };
     const before = await assetRepo.getTimeBuckets(opts, factory.auth());
-    const beforeCount = before.reduce((sum, b) => sum + Number(b.count), 0);
+    const beforeCount = before.reduce((sum, b) => sum + b.count, 0);
     expect(beforeCount).toBeGreaterThanOrEqual(1);
 
     await defaultDatabase
@@ -1288,7 +1292,7 @@ describe('matrix: timeline (getTimeBuckets)', () => {
       .execute();
 
     const after = await assetRepo.getTimeBuckets(opts, factory.auth());
-    const afterCount = after.reduce((sum, b) => sum + Number(b.count), 0);
+    const afterCount = after.reduce((sum, b) => sum + b.count, 0);
     expect(afterCount).toBe(beforeCount - 1);
   });
 });
@@ -1628,7 +1632,7 @@ describe('matrix: timeline explicit-visibility (spaceId + visibility=HIDDEN/LOCK
 // ─────────────────────────────────────────────────────────────────────────────
 
 describe('matrix: LibraryAssetSync — space-linked library visibility gate', () => {
-  const BACKFILL: SyncBackfillOptions = { nowId: NOW_ID, beforeUpdateId: NOW_ID };
+  const BACKFILL: SyncBackfillOptions = { trx, nowId: NOW_ID, beforeUpdateId: NOW_ID };
 
   it("viewer's backfill omits another owner's Hidden+Locked library assets; includes Timeline+Archive", async () => {
     const { syncRepo, ctx } = setup();
@@ -1696,7 +1700,7 @@ describe('matrix: LibraryAssetSync — space-linked library visibility gate', ()
 });
 
 describe('matrix: LibraryAssetExifSync — space-linked library visibility gate', () => {
-  const BACKFILL: SyncBackfillOptions = { nowId: NOW_ID, beforeUpdateId: NOW_ID };
+  const BACKFILL: SyncBackfillOptions = { trx, nowId: NOW_ID, beforeUpdateId: NOW_ID };
 
   it("viewer's EXIF backfill omits another owner's Hidden+Locked library assets; includes Timeline+Archive", async () => {
     const { syncRepo, ctx } = setup();
@@ -1850,8 +1854,8 @@ describe('matrix: activity.search — space-linked album hides Hidden/Locked ass
 
     const stats = await activityRepo.getStatistics({ albumId: album.id });
     // Only the Timeline comment should count
-    expect(Number(stats.comments)).toBe(1);
-    expect(Number(stats.likes)).toBe(0);
+    expect(stats.comments).toBe(1);
+    expect(stats.likes).toBe(0);
   });
 });
 

@@ -905,7 +905,7 @@ describe('Switching from Immich 3.3 with people shared between users', { timeout
             .where('asset_face.deletedAt', 'is', null)
             .where('asset_face.isVisible', '=', true)
             .executeTakeFirstOrThrow();
-          expect(assets, personGroupId).toBe(Number(expected.count));
+          expect(assets, personGroupId).toBe(expected.count);
         }
         const { people: listed } = await personService.getAll(auth, { withHidden: true, page: 1, size: 1000 } as any);
         expect(new Set(listed.map(({ id }) => id)).size).toBe(listed.length);

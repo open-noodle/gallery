@@ -466,7 +466,6 @@ BRANDED_SPINNER_FILES=(
   'routes/(user)/user-settings/OAuthSettings.svelte'
   'routes/(user)/utilities/geolocation/+page.svelte'
   'routes/admin/queues/[name]/QueueGraph.svelte'
-  'routes/admin/system-settings/TemplateSettings.svelte'
 )
 
 patch_loading_spinner() {

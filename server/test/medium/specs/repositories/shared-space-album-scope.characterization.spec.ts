@@ -60,7 +60,7 @@ const yearBucketCount = async (asset: AssetRepository, spaceId: string): Promise
     },
     factory.auth(),
   );
-  return buckets.reduce((sum, b) => sum + Number(b.count), 0);
+  return buckets.reduce((sum, b) => sum + b.count, 0);
 };
 
 beforeAll(async () => {

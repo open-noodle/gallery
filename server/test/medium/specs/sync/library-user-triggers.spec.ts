@@ -1,4 +1,5 @@
 import { Kysely, sql } from 'kysely';
+import { TransactionHandle } from 'src/database.js';
 import { SyncEntityType } from 'src/enum.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -6,6 +7,9 @@ import { SyncTestContext } from 'test/medium.factory.js';
 import { getKyselyDB } from 'test/utils.js';
 
 let defaultDatabase: Kysely<DB>;
+
+// Runs the sync queries outside a transaction.
+const trx = { unwrap: () => defaultDatabase } as TransactionHandle;
 
 const setup = () => {
   const ctx = new SyncTestContext(defaultDatabase);
@@ -224,6 +228,7 @@ describe('library_user triggers', () => {
       // updateId. The new updateId is > ack, so the upsert stream should
       // include this library.
       const upsertStream = syncRepo.library.getUpserts({
+        trx,
         nowId: 'ffffffff-ffff-7fff-bfff-ffffffffffff',
         userId: newMember.id,
         ack: { type: SyncEntityType.LibraryV1, updateId: preBump.updateId },

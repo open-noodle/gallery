@@ -159,7 +159,7 @@ describe(DataSaverVideoRepository.name, () => {
       expect(toS3).not.toContain(onS3.id);
       expect(toS3).not.toContain(none.id);
       await expect(migration.getFileCounts('toS3')).resolves.toMatchObject({
-        encodedVideos: Number(before.encodedVideos) + 1,
+        encodedVideos: before.encodedVideos + 1,
       });
 
       await expect(migration.updateDataSaverVideoPath(onDisk.id, '/elsewhere.mp4', 'moved.mp4')).resolves.toBe(false);

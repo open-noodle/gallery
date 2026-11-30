@@ -71,7 +71,7 @@ class MemoryData {
 
 /// A specialized collection of assets with some novel display mechanism
 // TODO(agg23): MemoryRepository currently mutates `assets`
-@Freezed(makeCollectionsUnmodifiable: false)
+@freezed
 abstract class Memory with _$Memory {
   const factory Memory({
     required String id,

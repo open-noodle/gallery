@@ -13,8 +13,8 @@ import { describe, expect, it } from 'vitest';
 //
 // Two invariants:
 //  1. generate-dart-sdk.sh keeps applying the nullable-items template patch.
-//  2. For every array property with `items.nullable: true` in the OpenAPI spec,
-//     the committed generated Dart model declares the item type as nullable.
+//  2. For every array property whose items allow null in the OpenAPI spec (3.1:
+//     `type: [T, 'null']`), the generated Dart model declares the item type as nullable.
 
 const REPO_ROOT = path.resolve(process.cwd(), '../..');
 const GENERATE_SCRIPT = path.join(
@@ -28,9 +28,9 @@ const DART_MODEL_DIR = path.join(
 );
 
 interface SpecProperty {
-  type?: string;
+  type?: string | string[];
   format?: string;
-  items?: SpecProperty & { nullable?: boolean; $ref?: string };
+  items?: SpecProperty & { $ref?: string };
 }
 
 interface Spec {
@@ -38,6 +38,8 @@ interface Spec {
     schemas: Record<string, { properties?: Record<string, SpecProperty> }>;
   };
 }
+
+const typesOf = (property: SpecProperty) => [property.type ?? []].flat();
 
 // Mirrors openapi-generator's underscore() for model file names.
 function snakeCase(name: string): string {
@@ -51,7 +53,7 @@ function dartItemType(items: SpecProperty & { $ref?: string }): string {
   if (items.$ref) {
     return items.$ref.split('/').at(-1)!;
   }
-  switch (items.type) {
+  switch (typesOf(items).find((type) => type !== 'null')) {
     case 'string': {
       return 'String';
     }
@@ -88,10 +90,11 @@ function nullableItemArrays(
   for (const [model, schema] of Object.entries(spec.components.schemas)) {
     for (const [property, value] of Object.entries(schema.properties ?? {})) {
       if (
-        value.type === 'array' &&
-        (value.items as { nullable?: boolean } | undefined)?.nullable === true
+        typesOf(value).includes('array') &&
+        value.items &&
+        typesOf(value.items).includes('null')
       ) {
-        results.push({ model, property, itemType: dartItemType(value.items!) });
+        results.push({ model, property, itemType: dartItemType(value.items) });
       }
     }
   }

@@ -509,7 +509,7 @@ describe(MemoryService.name, () => {
       // countAll comes back from Postgres as a bigint string; compare numerically.
       const total = async (searchAuth: typeof auth) => {
         const statistics = await sut.statistics(searchAuth, {});
-        return Number(statistics.total);
+        return statistics.total;
       };
 
       await expect(ids(auth)).resolves.toEqual([onThisDay.id, birthday.id, savedBirthday.id].toSorted());
