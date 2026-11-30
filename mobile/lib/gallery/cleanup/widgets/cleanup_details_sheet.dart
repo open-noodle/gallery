@@ -443,7 +443,7 @@ class _Rows {
   static String? _people(AssetResponseDto? full) {
     final named = [
       for (final person in full?.people.orElse(null) ?? const <PersonResponseDto>[])
-        if (person.name.trim().isNotEmpty) person.name.trim(),
+        if (person.name?.trim() case final name? when name.isNotEmpty) name,
     ];
     return named.isEmpty ? null : named.join(', ');
   }

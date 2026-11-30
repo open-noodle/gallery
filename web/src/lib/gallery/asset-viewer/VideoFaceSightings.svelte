@@ -352,7 +352,7 @@
     if (!person) {
       return;
     }
-    const target = { kind: 'person', id: person.id, name: person.name } as const;
+    const target = { kind: 'person', id: person.id, name: person.name ?? '' } as const;
     const existing = faceOf(person.id);
     if (existing && (await joinFace(sighting, existing, target)) !== undefined) {
       return;

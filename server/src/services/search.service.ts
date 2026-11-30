@@ -677,6 +677,8 @@ export class SearchService extends BaseService {
     return {
       albums: { total: 0, count: 0, items: [], facets: [] },
       assets: {
+        // Gallery: kept for installed apps, see GallerySearchAssetResponseExtension.
+        total: assets.length,
         count: assets.length,
         items: assets.map((asset) => mapAsset(asset, options)),
         facets: [],

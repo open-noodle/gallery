@@ -32,7 +32,7 @@
 
   const getScopedThumbnailUrl = (person: PersonResponseDto) => getGlobalPersonThumbnailUrl(person);
 
-  const getMergeDisplayName = (person: PersonResponseDto) => person.name;
+  const getMergeDisplayName = (person: PersonResponseDto) => person.name ?? '';
 
   const loadMergePeople = async (sortFaces: boolean, person: PersonResponseDto) => {
     const data = await getAllPeople({

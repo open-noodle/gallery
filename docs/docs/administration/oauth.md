@@ -1,4 +1,4 @@
-# OAuth Authentication
+# OAuth authentication
 
 This page contains details about using OAuth in Gallery.
 
@@ -100,12 +100,12 @@ The Issuer URL should look something like the following, and return a valid json
 The `.well-known/openid-configuration` part of the url is optional and will be automatically added during discovery.
 :::
 
-## Auto Launch
+## Auto launch
 
 When Auto Launch is enabled, the login page will automatically redirect the user to the OAuth authorization url, to login with OAuth. To access the login screen again, use the browser's back button, or navigate directly to `/auth/login?autoLaunch=0`.
 Auto Launch can also be enabled on a per-request basis by navigating to `/auth/login?autoLaunch=1`, this can be useful in situations where Gallery is called from e.g. Nextcloud using the _External sites_ app and the _oidc_ app so as to enable users to directly interact with a logged-in instance of Gallery.
 
-## Mobile Redirect URI
+## Mobile redirect URI
 
 The mobile app currently sends `app.immich:///oauth-callback` as its redirect URI, which is a [Custom Scheme](https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app). If this custom scheme is an invalid redirect URI for your OAuth Provider, you can work around this by doing the following:
 
@@ -124,9 +124,9 @@ The Android app registers both `app.immich` and `de.opennoodle.gallery` as callb
 ## Example Configuration
 
 <details>
-<summary>Authelia Example</summary>
+<summary>Authelia example</summary>
 
-### Authelia Example
+### Authelia example
 
 Here's an example of OAuth configured for Authelia:
 
@@ -210,9 +210,9 @@ Configuration of OAuth in Gallery System Settings
 </details>
 
 <details>
-<summary>Authentik Example</summary>
+<summary>Authentik example</summary>
 
-### Authentik Example
+### Authentik example
 
 Here's an example of OAuth configured for Authentik:
 
@@ -241,9 +241,9 @@ Configuration of OAuth in Gallery System Settings
 </details>
 
 <details>
-<summary>Google Example</summary>
+<summary>Google example</summary>
 
-### Google Example
+### Google example
 
 Here's an example of OAuth configured for Google:
 
@@ -272,9 +272,9 @@ Configuration of OAuth in Gallery System Settings
 </details>
 
 <details>
-<summary>Keycloak Example</summary>
+<summary>Keycloak example</summary>
 
-### Keycloak Example
+### Keycloak example
 
 Here's an example of OAuth configured for Keycloak:
 

@@ -26,7 +26,7 @@
   const visibilityPeople: VisibilityPerson[] = $derived(
     sortedPeople.map((person) => ({
       id: person.id,
-      displayName: person.name,
+      displayName: person.name ?? '',
       thumbnailUrl: getPeopleThumbnailUrl(person),
       isHidden: person.isHidden,
       type: person.type,
