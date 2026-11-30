@@ -188,6 +188,18 @@ const buildWorld = async (ctx: FamilyCtx, label: Actor) => {
       await repository.unlinkSpace(tree.id, formerSpace.id);
       break;
     }
+    case 'owner who left the space': {
+      // The tree was in a space they belonged to, and went out of it with them.
+      await join(formerSpace.id, SharedSpaceRole.Editor);
+      await repository.linkSpace(tree.id, formerSpace.id, owner.id);
+      await ctx.database
+        .deleteFrom('shared_space_member')
+        .where('spaceId', '=', formerSpace.id)
+        .where('userId', '=', actor.id)
+        .execute();
+      await repository.unlinkOwnedFromSpace(formerSpace.id, owner.id, ctx.database);
+      break;
+    }
     case 'partner of the owner': {
       await ctx.newPartner({ sharedById: owner.id, sharedWithId: actor.id });
       break;
@@ -456,20 +468,23 @@ describe('family tree role matrix', () => {
     grid[label] = row;
   });
 
-  it('answers 404 to everyone on every route when the feature is off', { timeout: 240_000 }, async () => {
-    for (const label of ['owner', 'direct editor', 'space viewer', 'non-member', 'server admin'] as Actor[]) {
+  it.each(Object.keys(ACTORS) as Actor[])(
+    'feature off, %s: 404 on every route',
+    { timeout: 240_000 },
+    async (label) => {
+      const ctx = setupFamily(database);
+      await setFeature(ctx, true);
+      // Nothing is written while the feature is off, so one world serves every route.
+      const world = await buildWorld(ctx, label);
+      await setFeature(ctx, false);
+      const before = await dumpFamily(ctx);
       for (const [name, route] of Object.entries(ALL)) {
-        const ctx = setupFamily(database);
-        await setFeature(ctx, true);
-        const world = await buildWorld(ctx, label);
-        await setFeature(ctx, false);
-        const before = await dumpFamily(ctx);
         expect(await outcomeOf(() => route.call(familyController(ctx), world)), `${label} / ${name}`).toBe('404');
-        expect(await dumpFamily(ctx)).toEqual(before);
       }
-    }
-    await setFeature(setupFamily(database), true);
-  });
+      expect(await dumpFamily(ctx)).toEqual(before);
+      await setFeature(ctx, true);
+    },
+  );
 
   it('outcome grid', () => {
     expect(Object.keys(grid).toSorted()).toEqual(Object.keys(ACTORS).toSorted());
