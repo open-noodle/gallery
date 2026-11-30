@@ -10,6 +10,7 @@ import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { MapRepository } from 'src/repositories/map.repository.js';
 import { OcrRepository } from 'src/repositories/ocr.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedLinkAssetRepository } from 'src/repositories/shared-link-asset.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StackRepository } from 'src/repositories/stack.repository.js';
@@ -48,6 +49,7 @@ const setupAssetService = (db?: Kysely<DB>) => {
       UserRepository,
     ],
     mock: [
+      ResourceRepository,
       EventRepository,
       LoggingRepository,
       JobRepository,
