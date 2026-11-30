@@ -18,14 +18,12 @@ import 'package:immich_mobile/providers/infrastructure/space_album.provider.dart
 import 'package:immich_mobile/providers/infrastructure/space_album_actions.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/shared_space.provider.dart';
-import 'package:immich_mobile/providers/sync_status.provider.dart';
 import 'package:immich_mobile/providers/user.provider.dart';
 import 'package:immich_mobile/repositories/shared_space_api.repository.dart';
 import 'package:immich_mobile/routing/router.dart';
 import 'package:immich_mobile/utils/space_face_recognition.dart';
 import 'package:immich_mobile/utils/space_permissions.dart';
 import 'package:immich_mobile/widgets/common/immich_toast.dart';
-import 'package:immich_mobile/widgets/spaces/sync_status_banner.dart';
 import 'package:openapi/api.dart';
 
 // The space timeline is served directly by the Drift
@@ -40,9 +38,6 @@ class SpaceDetailPage extends ConsumerStatefulWidget {
   const SpaceDetailPage({super.key, required this.spaceId});
 
   // ignore: unused-code
-  static double syncBannerTopSliverHeight({required bool isRemoteSyncing}) =>
-      isRemoteSyncing ? kSyncStatusBannerSliverHeight : 0;
-
   @override
   ConsumerState<SpaceDetailPage> createState() => _SpaceDetailPageState();
 }
@@ -458,8 +453,6 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
       );
     }
 
-    final isRemoteSyncing = ref.watch(syncStatusProvider.select((s) => s.isRemoteSyncing));
-
     return TimelineRouteScope(
       timelineServiceBuilder: (ref, scope, groupBy) => ref
           .watch(timelineFactoryProvider)
@@ -491,12 +484,6 @@ class _SpaceDetailPageState extends ConsumerState<SpaceDetailPage> {
               ),
             ),
           ),
-        ),
-        topSliverWidgetHeight: computeTopSliverHeight(
-          ref: ref,
-          spaceId: widget.spaceId,
-          canEdit: _canEdit,
-          isRemoteSyncing: isRemoteSyncing,
         ),
         appBar: SliverAppBar(
           title: Text(_space!.name),

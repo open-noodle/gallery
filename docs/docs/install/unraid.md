@@ -40,7 +40,7 @@ For more information about setting up the community image see [here](https://git
 
 :::
 
-## Installation Steps
+## Installation steps
 
 1. Go to "**Plugins**" and click on "**Compose.Manager**"
 2. Click "**Add New Stack**" and when prompted for a label enter "**Gallery**"

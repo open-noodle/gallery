@@ -14,7 +14,7 @@
   import { handleError } from '#lib/utils/handle-error.ts';
   import { navigate } from '#lib/utils/navigation.ts';
   import { getCleanupQueueCount, type CleanupBurstGroupDto, type CleanupCountResponseDto } from '@immich/sdk';
-  import { Button, isModalOpen } from '@immich/ui';
+  import { Button, modalManager } from '@immich/ui';
   import { onMount } from 'svelte';
   import { locale, t } from 'svelte-i18n';
   import { flip } from 'svelte/animate';
@@ -291,7 +291,7 @@
           }
         },
       },
-      () => assetViewerManager.isViewing || isModalOpen() || photoWindow !== null,
+      () => assetViewerManager.isViewing || modalManager.isOpen() || photoWindow !== null,
     ),
   )}
 />

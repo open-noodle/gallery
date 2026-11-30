@@ -18,7 +18,7 @@
     type CleanupAssetDto,
     type CleanupCountResponseDto,
   } from '@immich/sdk';
-  import { Button, Card, isModalOpen } from '@immich/ui';
+  import { Button, Card, modalManager } from '@immich/ui';
   import { onMount } from 'svelte';
   import { t } from 'svelte-i18n';
   import { SvelteSet } from 'svelte/reactivity';
@@ -249,7 +249,7 @@
         clear: () => selected.clear(),
         open: () => openWindow(focusedId ?? pager.items[0]?.id ?? null),
       },
-      () => assetViewerManager.isViewing || isModalOpen() || photoWindow !== null,
+      () => assetViewerManager.isViewing || modalManager.isOpen() || photoWindow !== null,
     ),
   )}
 />

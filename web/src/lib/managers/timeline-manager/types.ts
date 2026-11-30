@@ -56,22 +56,22 @@ export interface Viewport {
   height: number;
 }
 
-export interface AddAsset {
+interface AddAsset {
   type: 'add';
   values: TimelineAsset[];
 }
 
-export interface UpdateAsset {
+interface UpdateAsset {
   type: 'update';
   values: TimelineAsset[];
 }
 
-export interface DeleteAsset {
+interface DeleteAsset {
   type: 'delete';
   values: string[];
 }
 
-export interface TrashAssets {
+interface TrashAssets {
   type: 'trash';
   values: string[];
 }

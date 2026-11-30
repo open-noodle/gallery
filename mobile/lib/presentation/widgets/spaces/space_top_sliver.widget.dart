@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:immich_mobile/presentation/widgets/spaces/space_albums_shelf.widget.dart';
-import 'package:immich_mobile/providers/infrastructure/space_album.provider.dart';
 import 'package:immich_mobile/widgets/spaces/sync_status_banner.dart';
 
 /// Combined top sliver: sync banner stacked above the Albums shelf.
@@ -49,45 +47,4 @@ class SpaceTopSliver extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Computes the combined top-sliver height for Timeline's scrubber offset.
-///
-/// **Height strategy (trade-off documented per RULES):**
-/// The scrubber uses `topSliverWidgetHeight` to know how many px to offset
-/// the snap-to-month calculation. It is consumed synchronously at layout time.
-///
-/// The shelf height depends on async album data (from [spaceAlbumsProvider]).
-/// We resolve this with a **size-stable reservation approach**:
-///
-///  - We watch [spaceAlbumsProvider] inside this function (called from
-///    [SpaceDetailPage.build] where `ref` is available) to get the current
-///    album count synchronously (Riverpod caches the last-emitted value).
-///  - When [canEdit] is true, the shelf is always shown (either tiles or the
-///    Link tile) → reserve [kSpaceAlbumsShelfHeight].
-///  - When [canEdit] is false and no albums are loaded yet (`loading` / empty)
-///    → reserve 0 (viewer sees no shelf for empty space).
-///  - Trade-off: on first frame (loading), editors see the height reservation
-///    even before albums arrive, which may leave a brief empty space. This is
-///    acceptable because (a) the sync banner is usually also shown on first
-///    load, and (b) the reservation is required for the scrubber math to be
-///    correct once albums appear — a height jitter on first render is better
-///    than a permanently wrong scrubber snap point.
-double computeTopSliverHeight({
-  required WidgetRef ref,
-  required String spaceId,
-  required bool canEdit,
-  required bool isRemoteSyncing,
-}) {
-  final bannerHeight = isRemoteSyncing ? kSyncStatusBannerSliverHeight : 0.0;
-
-  // Resolve the shelf height synchronously from cached Riverpod state.
-  final albumsAsync = ref.watch(spaceAlbumsProvider(spaceId));
-  final shelfHeight = albumsAsync.when(
-    loading: () => canEdit ? kSpaceAlbumsShelfHeight : 0.0,
-    error: (_, _) => 0.0,
-    data: (albums) => (albums.isNotEmpty || canEdit) ? kSpaceAlbumsShelfHeight : 0.0,
-  );
-
-  return bannerHeight + shelfHeight;
 }

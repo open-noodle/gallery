@@ -4,7 +4,6 @@ import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import {
   ImmichStartupError,
   clamp,
-  createLibraryMatcher,
   getCLIPModelInfo,
   getExternalDomain,
   getKeyByValue,
@@ -112,53 +111,6 @@ describe('unsetDeep', () => {
 
   it('should clean up an empty property', () => {
     expect(unsetDeep({ foo: 'bar', nested: { enabled: true } }, 'nested.enabled')).toEqual({ foo: 'bar' });
-  });
-});
-
-const matches = (glob: string, value: string) =>
-  !createLibraryMatcher({ importPaths: ['/'], exclusionPatterns: [glob] })(value);
-
-describe('createLibraryMatcher', () => {
-  it.each([
-    { path: '/photos/a.jpg', importPaths: ['/photos/'], isInLibrary: true },
-    { path: '/other/a.jpg', importPaths: ['/photos/'], isInLibrary: false },
-    { path: '/other/a.jpg', importPaths: ['/photos/', '/other/'], isInLibrary: true },
-    // unlike SQL `LIKE`, `_` and `%` are literal
-    { path: '/photosX2020/a.jpg', importPaths: ['/photos_2020/'], isInLibrary: false },
-    { path: '/photos/2020/a.jpg', importPaths: ['/photos%/'], isInLibrary: false },
-  ])(
-    'should report $path as in library: $isInLibrary, with import paths $importPaths',
-    ({ path, importPaths, isInLibrary }) => {
-      expect(createLibraryMatcher({ importPaths, exclusionPatterns: [] })(path)).toBe(isInLibrary);
-    },
-  );
-
-  const testCases: [string, string, boolean][] = [
-    ['**/Raw/**', '/foo/Raw/bar.jpg', true],
-    ['**/Raw/**', '/foo/bar.jpg', false],
-    ['**/abc/*.tif', '/foo/abc/scan.tif', true],
-    ['**/abc/*.tif', '/foo/abc/sub/scan.tif', false],
-    ['**/*.tif', '/foo/bar.tif', true],
-    ['**/*.jp?', '/foo/bar.jpg', true],
-    ['**/@eaDir/**', '/foo/@eaDir/thumb.jpg', true],
-    ['**/._*', '/foo/._resource', true],
-    ['/absolute/path/**', '/absolute/path/photo.jpg', true],
-    ['/absolute/path/**', '/other/path/photo.jpg', false],
-    // a bare `*` must not cross a path separator, unlike SQL `LIKE`'s `%`
-    ['/path/*.*', '/path/photo.jpg', true],
-    ['/path/*.*', '/path/2020/photo.jpg', false],
-    // matching is case-insensitive
-    ['**/raw/**', '/foo/RAW/bar.jpg', true],
-    ['**/*.ARW', '/foo/bar.arw', true],
-    // Postgres regexes disagreed with picomatch on these, or rejected them
-    ['**/İstanbul/**', '/foo/istanbul/a.jpg', false],
-    ['**/ΚΎΠΡΟΣ/**', '/foo/Κύπρος/a.jpg', true],
-    [String.raw`**/a\y/**`, '/foo/a/b.jpg', false],
-    [String.raw`**/a\k/**`, '/foo/ak/b.jpg', true],
-  ];
-
-  it.each(testCases)('should match %s against %s as %s', (glob, value, expected) => {
-    expect(matches(glob, value)).toEqual(expected);
   });
 });
 

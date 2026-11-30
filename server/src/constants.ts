@@ -1,3 +1,4 @@
+import { Duration } from 'luxon';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { SemVer } from 'semver';
@@ -46,6 +47,7 @@ export const PET_RECOGNITION_MODEL_NAMES = [
 
 export const MANIFEST_PAGE_SIZE = 1000;
 export const MANIFEST_SCHEMA_VERSION = 1;
+export const UTF16_SURROGATE_OR_ABOVE = /[\u{D800}-\u{10FFFF}]/u;
 
 export const EXTENSION_NAMES: Record<DatabaseExtension, string> = {
   cube: 'cube',
@@ -67,6 +69,7 @@ export const VECTORCHORD_LIST_SLACK_FACTOR = 1.2;
 export const SALT_ROUNDS = 10;
 // Syntactically valid bcrypt hash used in login() preventing timing-based user enumeration.
 export const LOGIN_DUMMY_HASH = '$2b$10$abcdefghijklmnopqrstuuABCDEFGHIJKLMNOPQRSTUVWXYZabcde';
+export const AUTH_CODE_TTL = Duration.fromObject({ minutes: 1 });
 
 export const IWorker = 'IWorker';
 

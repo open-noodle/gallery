@@ -2,7 +2,7 @@
 title: Directories
 ---
 
-# Repository Folder Structure
+# Repository folder structure
 
 Our [GitHub Repository](https://github.com/open-noodle/gallery) is a [monorepo](https://en.wikipedia.org/wiki/Monorepo) and includes the following folders:
 
