@@ -496,17 +496,13 @@ export class QueueMaintenanceRepository {
       return action.options;
     }
     if (options.jobId) {
-      if (this.isSharedSpaceFacePipelineJob(item.name)) {
-        // Failed pipeline and reconciliation jobs stay parked under their id on purpose, see SharedSpaceService.onBootstrap.
-        await this.removePausedStableJob(queue, options.jobId);
-      } else if (
-        item.name !== JobName.SharedSpaceIdentityReconciliation &&
-        !options.removeOnFail &&
-        this.getJobOptions(item)
-      ) {
-        // A handler that throws fails its job (immich-32860), and a kept failed job holds its id: BullMQ would ignore
-        // this add. Upstream's own jobs are left to upstream.
+      // A handler that throws fails its job (immich-32860), and a kept failed job holds its id: BullMQ would ignore this
+      // add. The failure stays visible until the same work is queued again. Upstream's own jobs are left to upstream.
+      if (!options.removeOnFail && this.getJobOptions(item)) {
         await this.removeFailedStableJob(queue, options.jobId);
+      }
+      if (this.isSharedSpaceFacePipelineJob(item.name)) {
+        await this.removePausedStableJob(queue, options.jobId);
       }
     }
 
