@@ -57,7 +57,7 @@ export class FaceAssignmentService {
       return [];
     }
     if (!trx) {
-      return this.deps.databaseRepository.transaction((trx) => this.assignFaces(input, trx));
+      return this.deps.databaseRepository.runInTransaction((trx) => this.assignFaces(input, trx));
     }
 
     const { personGroupId, from, strength } = input;

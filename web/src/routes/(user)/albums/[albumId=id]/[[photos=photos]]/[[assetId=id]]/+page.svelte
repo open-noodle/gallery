@@ -33,13 +33,19 @@
   import AlbumStackBulkActions from '#lib/gallery/stack/AlbumStackBulkActions.svelte';
   import AlbumStackEvents from '#lib/gallery/stack/AlbumStackEvents.svelte';
   import AlbumStackMenuOptions from '#lib/gallery/stack/AlbumStackMenuOptions.svelte';
-  import { activityManager } from '#lib/managers/activity-manager.svelte.ts';
   import { AssetMultiSelectManager, assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { registerAlbumContext } from '#lib/managers/command-context-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
   import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
+  import {
+    createActivityMutation,
+    deleteActivityMutation,
+    getActivityStatisticsQuery,
+    getMyLikeQuery,
+    invalidateActivities,
+  } from '#lib/queries/activity.query.ts';
   import {
     deleteAlbumMutation,
     getAlbumInfoQuery,
@@ -55,9 +61,8 @@
   import { SlideshowNavigation, SlideshowState, slideshowStore } from '#lib/stores/slideshow.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
   import { buildAlbumAssetPickerOptions } from '#lib/utils/album-filter-options.ts';
-  import { handleError } from '#lib/utils/handle-error.ts';
   import { isAlbumsRoute, navigate, type AssetGridRouteSearchParams } from '#lib/utils/navigation.ts';
-  import { AlbumUserRole } from '@immich/sdk';
+  import { AlbumUserRole, ReactionType } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Icon, IconButton } from '@immich/ui';
   import {
     mdiAccountEye,
@@ -71,7 +76,7 @@
     mdiPlus,
     mdiPresentationPlay,
   } from '@mdi/js';
-  import { onDestroy } from 'svelte';
+  import { createQuery, type MutationMeta } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';
   import { goto, onNavigate } from '$app/navigation';
@@ -79,15 +84,24 @@
 
   let { params }: PageProps = $props();
 
+  const albumQuery = createPreloadedQuery(() => getAlbumInfoQuery(params.albumId));
+  const album = $derived(albumQuery.data);
+  let viewMode: AlbumPageViewMode = $state(AlbumPageViewMode.VIEW);
+  const isShared = $derived(viewMode !== AlbumPageViewMode.SELECT_ASSETS && album.albumUsers.length > 1);
+
   const queries = {
     config: createPreloadedQuery(getUserConfigQuery),
-    album: createPreloadedQuery(() => getAlbumInfoQuery(params.albumId)),
+    activityStatistics: createQuery(() => ({
+      ...getActivityStatisticsQuery({ albumId: album.id }),
+      enabled: isShared,
+    })),
+    myLike: createQuery(() => ({ ...getMyLikeQuery({ albumId: album.id }), enabled: isShared })),
   };
   const config = $derived(queries.config.data);
-  const album = $derived(queries.album.data);
+  const commentCount = $derived(queries.activityStatistics.data?.comments ?? 0);
+  const myLike = $derived(queries.myLike.data ?? null);
   let { slideshowState, slideshowNavigation } = slideshowStore;
   let oldAt: AssetGridRouteSearchParams | null | undefined = $state();
-  let viewMode: AlbumPageViewMode = $state(AlbumPageViewMode.VIEW);
   let timelineManager = $state<TimelineManager>() as TimelineManager;
   let showAlbumUsers = $derived(timelineManager?.showAssetOwners ?? false);
 
@@ -102,11 +116,13 @@
   const picker = createAlbumPickerFilters();
 
   const handleFavorite = async () => {
-    try {
-      await activityManager.toggleLike();
-    } catch (error) {
-      handleError(error, $t('errors.cant_change_asset_favorite'));
-    }
+    const meta: MutationMeta = { error: { toast: 'errors.cant_change_asset_favorite' } };
+    await (myLike
+      ? executeMutation(() => deleteActivityMutation(meta), [{ id: myLike.id }])
+      : executeMutation(
+          () => createActivityMutation(meta),
+          [{ activityCreateDto: { albumId: album.id, type: ReactionType.Like } }],
+        ));
   };
 
   const handleStartSlideshow = async () => {
@@ -171,6 +187,7 @@
 
   const onAlbumRemoveAssets = async ({ assetIds, albumIds }: { assetIds: string[]; albumIds: string[] }) => {
     if (albumIds.includes(album.id)) {
+      await invalidateActivities({ albumId: album.id });
       await handleRemoveAssets(assetIds);
     }
   };
@@ -264,7 +281,7 @@
   const albumUsers = $derived(showAlbumUsers && containsEditors ? album.albumUsers.map(({ user }) => user) : []);
 
   $effect(() => {
-    if (!album.isActivityEnabled && activityManager.commentCount === 0) {
+    if (!album.isActivityEnabled && commentCount === 0) {
       assetViewerManager.closeActivityPanel();
     }
   });
@@ -276,24 +293,10 @@
     return filtered.options;
   });
 
-  const isShared = $derived(viewMode !== AlbumPageViewMode.SELECT_ASSETS && album.albumUsers.length > 1);
-
-  $effect(() => {
-    if (assetViewerManager.isViewing || !isShared) {
-      return;
-    }
-
-    handlePromiseError(activityManager.init(album.id));
-  });
-
-  onDestroy(() => activityManager.reset());
-
   const isOwned = $derived(isAlbumOwner(album));
 
   let showActivityStatus = $derived(
-    album.albumUsers.length > 1 &&
-      !assetViewerManager.isViewing &&
-      (album.isActivityEnabled || activityManager.commentCount > 0),
+    album.albumUsers.length > 1 && !assetViewerManager.isViewing && (album.isActivityEnabled || commentCount > 0),
   );
   const isEditor = $derived(isAlbumEditor(album));
 
@@ -335,7 +338,11 @@
   });
 </script>
 
-<OnEvents {onAlbumAddAssets} {onAlbumRemoveAssets} onAssetsDelete={() => refreshAlbum()} />
+<OnEvents
+  {onAlbumAddAssets}
+  {onAlbumRemoveAssets}
+  onAssetsDelete={() => Promise.all([refreshAlbum(), invalidateActivities({ albumId: album.id })])}
+/>
 <AlbumStackEvents albumId={album.id} {timelineManager} />
 
 <CommandPaletteDefaultProvider name={$t('album')} actions={[AddAssets, Upload, Close, ...Object.values(Actions)]} />
@@ -458,8 +465,8 @@
           <div class="absolute inset-e-0 bottom-0 z-2 me-12 mb-6">
             <ActivityStatus
               disabled={!album.isActivityEnabled}
-              isLiked={activityManager.isLiked}
-              numberOfComments={activityManager.commentCount}
+              isLiked={myLike}
+              numberOfComments={commentCount}
               numberOfLikes={undefined}
               onFavorite={handleFavorite}
             />

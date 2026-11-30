@@ -1,4 +1,5 @@
 import { Kysely } from 'kysely';
+import { TransactionHandle } from 'src/database.js';
 import { SharedSpaceRole, SyncEntityType } from 'src/enum.js';
 import { GallerySyncRepository } from 'src/gallery/repositories/gallery-sync.repository.js';
 import { DB } from 'src/schema/index.js';
@@ -14,6 +15,9 @@ import { getKyselyDB } from 'test/utils.js';
 // This mirrors LibrarySync.getDeletes reading library_audit (a per-user access-revocation log).
 
 let defaultDatabase: Kysely<DB>;
+
+// Runs the sync queries outside a transaction.
+const trx = { unwrap: () => defaultDatabase } as TransactionHandle;
 
 const NOW_ID = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
 
@@ -38,7 +42,7 @@ describe('SharedSpaceAlbumSync.getCreatedAfter', () => {
     // Link triggers A2 grant trigger which inserts into shared_space_album_user
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id, addedById: owner.id });
 
-    const rows = await sut.getCreatedAfter({ nowId: NOW_ID, userId: member.id, afterCreateId: undefined });
+    const rows = await sut.getCreatedAfter({ trx, nowId: NOW_ID, userId: member.id, afterCreateId: undefined });
     expect(rows.map((r) => r.id)).toContain(album.id);
   });
 
@@ -54,7 +58,7 @@ describe('SharedSpaceAlbumSync.getCreatedAfter', () => {
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: a1.id, addedById: owner.id });
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: a2.id, addedById: owner.id });
 
-    const all = await sut.getCreatedAfter({ nowId: NOW_ID, userId: member.id, afterCreateId: undefined });
+    const all = await sut.getCreatedAfter({ trx, nowId: NOW_ID, userId: member.id, afterCreateId: undefined });
     expect(all.length).toBeGreaterThanOrEqual(2);
     // All rows should be ordered by createId asc
     for (let i = 1; i < all.length; i++) {
@@ -62,7 +66,7 @@ describe('SharedSpaceAlbumSync.getCreatedAfter', () => {
     }
     // Using afterCreateId = last createId returns only that one (or more at same value)
     const lastCreateId = all.at(-1)!.createId;
-    const last = await sut.getCreatedAfter({ nowId: NOW_ID, userId: member.id, afterCreateId: lastCreateId });
+    const last = await sut.getCreatedAfter({ trx, nowId: NOW_ID, userId: member.id, afterCreateId: lastCreateId });
     expect(last.length).toBeGreaterThanOrEqual(1);
     expect(last.map((r) => r.id)).toContain(all.at(-1)!.id);
   });
@@ -75,7 +79,7 @@ describe('SharedSpaceAlbumSync.getCreatedAfter', () => {
     const { space } = await ctx.newSharedSpace({ createdById: owner.id });
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id, addedById: owner.id });
 
-    const rows = await sut.getCreatedAfter({ nowId: NOW_ID, userId: stranger.id, afterCreateId: undefined });
+    const rows = await sut.getCreatedAfter({ trx, nowId: NOW_ID, userId: stranger.id, afterCreateId: undefined });
     expect(rows).toHaveLength(0);
   });
 
@@ -90,13 +94,13 @@ describe('SharedSpaceAlbumSync.getCreatedAfter', () => {
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id, addedById: owner.id });
 
     // Confirm grant is visible before soft-delete
-    const rowsBefore = await sut.getCreatedAfter({ nowId: NOW_ID, userId: member.id, afterCreateId: undefined });
+    const rowsBefore = await sut.getCreatedAfter({ trx, nowId: NOW_ID, userId: member.id, afterCreateId: undefined });
     expect(rowsBefore.map((r) => r.id)).toContain(album.id);
 
     // Soft-delete the album
     await db.updateTable('album').set({ deletedAt: new Date() }).where('id', '=', album.id).execute();
 
-    const rowsAfter = await sut.getCreatedAfter({ nowId: NOW_ID, userId: member.id, afterCreateId: undefined });
+    const rowsAfter = await sut.getCreatedAfter({ trx, nowId: NOW_ID, userId: member.id, afterCreateId: undefined });
     expect(rowsAfter.map((r) => r.id)).not.toContain(album.id);
   });
 });
@@ -113,7 +117,7 @@ describe('SharedSpaceAlbumSync.getUpserts', () => {
 
     const nowId = NOW_ID;
     // Direct stream() call — collect via for-await
-    const stream = sut.getUpserts({ nowId, userId: member.id });
+    const stream = sut.getUpserts({ trx, nowId, userId: member.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result.map((r: any) => r.id)).toContain(album.id);
   });
@@ -130,7 +134,7 @@ describe('SharedSpaceAlbumSync.getUpserts', () => {
     // Soft-delete the album
     await db.updateTable('album').set({ deletedAt: new Date() }).where('id', '=', album.id).execute();
 
-    const stream = sut.getUpserts({ nowId: NOW_ID, userId: member.id });
+    const stream = sut.getUpserts({ trx, nowId: NOW_ID, userId: member.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result.map((r: any) => r.id)).not.toContain(album.id);
   });
@@ -143,7 +147,7 @@ describe('SharedSpaceAlbumSync.getUpserts', () => {
     const { space } = await ctx.newSharedSpace({ createdById: owner.id });
     await ctx.newSharedSpaceAlbum({ spaceId: space.id, albumId: album.id });
 
-    const stream = sut.getUpserts({ nowId: NOW_ID, userId: stranger.id });
+    const stream = sut.getUpserts({ trx, nowId: NOW_ID, userId: stranger.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result.map((r: any) => r.id)).not.toContain(album.id);
   });
@@ -158,7 +162,7 @@ describe('SharedSpaceAlbumSync.getDeletes (hybrid-clone: reads shared_space_albu
     // Insert a grant-revocation audit row directly (this is what the A3 delete triggers write)
     await db.insertInto('shared_space_album_user_audit').values({ albumId: album.id, userId: user.id }).execute();
 
-    const stream = sut.getDeletes({ nowId: NOW_ID, userId: user.id });
+    const stream = sut.getDeletes({ trx, nowId: NOW_ID, userId: user.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result.map((r: any) => r.albumId)).toContain(album.id);
   });
@@ -172,7 +176,7 @@ describe('SharedSpaceAlbumSync.getDeletes (hybrid-clone: reads shared_space_albu
     // Audit row for u1, querying as u2
     await db.insertInto('shared_space_album_user_audit').values({ albumId: album.id, userId: u1.id }).execute();
 
-    const stream = sut.getDeletes({ nowId: NOW_ID, userId: u2.id });
+    const stream = sut.getDeletes({ trx, nowId: NOW_ID, userId: u2.id });
     const result: any[] = await Array.fromAsync(stream);
     expect(result).toHaveLength(0);
   });
@@ -195,7 +199,7 @@ describe('accessibleSpaceAlbums set-equality guard', () => {
     // Soft-delete one album
     await db.updateTable('album').set({ deletedAt: new Date() }).where('id', '=', softDeleted.id).execute();
 
-    const stream = sut.getUpserts({ nowId: NOW_ID, userId: member.id });
+    const stream = sut.getUpserts({ trx, nowId: NOW_ID, userId: member.id });
     const upsertRows: any[] = await Array.fromAsync(stream);
     const upsertIds = new Set(upsertRows.map((r: any) => r.id));
 
@@ -255,6 +259,7 @@ describe('SharedSpaceAlbumSync.getUpserts post-grant re-delivery (E3)', () => {
     // album.updateId is now > ack.updateId, the upsert stream MUST include
     // the album — this is the re-delivery contract.
     const stream = sut.getUpserts({
+      trx,
       nowId: NOW_ID,
       userId: member.id,
       ack: { type: SyncEntityType.SharedSpaceAlbumV1, updateId: preBump.updateId },

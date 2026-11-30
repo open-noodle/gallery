@@ -1,9 +1,8 @@
 <script lang="ts">
-  import { shortcuts } from '#lib/actions/shortcut.ts';
   import AdjustPanel from '#lib/gallery/edit/AdjustPanel.svelte';
   import { imageAdjustManager } from '#lib/gallery/edit/image-adjust-manager.svelte.ts';
   import { transformManager } from '#lib/managers/edit/transform-manager.svelte.ts';
-  import { Button, HStack, IconButton } from '@immich/ui';
+  import { Button, HStack, IconButton, shortcuts } from '@immich/ui';
   import { mdiFlipHorizontal, mdiFlipVertical, mdiRotateLeft, mdiRotateRight } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
@@ -70,11 +69,11 @@
   }
 </script>
 
-<svelte:document
-  use:shortcuts={[
+<svelte:window
+  {@attach shortcuts([
     { shortcut: { key: ']' }, onShortcut: () => rotateImage(90) },
     { shortcut: { key: '[' }, onShortcut: () => rotateImage(-90) },
-  ]}
+  ])}
 />
 
 <div class="mt-3 px-4">

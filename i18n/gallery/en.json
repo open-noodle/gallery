@@ -868,6 +868,7 @@
   "editor_trim_timeline_label": "Video timeline",
   "editor_trim_trimmed_duration": "Trimmed Duration",
   "errors": {
+    "cant_get_faces": "Can't get faces",
     "error_adding_assets_to_space": "Error adding assets to space",
     "error_loading_activities": "Could not load more activity",
     "error_removing_assets_from_space": "Error removing assets from space",

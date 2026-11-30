@@ -54,7 +54,7 @@
   clicks inside the node, which is why a second cog click closes via the button's own handler below
   and there is no double-handling to guard against.
 -->
-<div class="relative" use:clickOutside={{ onOutclick: () => (open = false), onEscape: closeAndRefocus }}>
+<div class="relative" {@attach clickOutside({ onOutclick: () => (open = false), onEscape: closeAndRefocus })}>
   <button
     type="button"
     bind:this={trigger}

@@ -51,7 +51,7 @@ export class GalleryAlbumService extends BaseService {
         deniedIds,
       );
       for (const { albumId, count } of contributable) {
-        acceptedByAlbum.set(albumId, (acceptedByAlbum.get(albumId) ?? 0) + Number(count));
+        acceptedByAlbum.set(albumId, (acceptedByAlbum.get(albumId) ?? 0) + count);
       }
     }
 

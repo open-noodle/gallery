@@ -1,8 +1,9 @@
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
+import { mapMarkersQueryKey } from '#lib/queries/map.query.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
-import { getAllSpaces, getSharedSpaceAlbums } from '@immich/sdk';
+import { getAllSpaces, getSharedSpaceAlbums, getSpaceMapMarkers } from '@immich/sdk';
 import { queryOptions } from '@tanstack/svelte-query';
 
 /**
@@ -33,6 +34,14 @@ export const getSpaceAlbumsQuery = (spaceId: string) =>
     queryKey: [...spacesQueryKey, spaceId, 'albums'],
     queryFn: ({ signal }) => getSharedSpaceAlbums({ id: spaceId }, { signal }),
     select: (albums) => [...albums].sort((a, b) => b.linkedAt.localeCompare(a.linkedAt)),
+  });
+
+/** A space's map, under upstream's marker key so its cancellation covers it. */
+export const getSpaceMapMarkersQuery = (spaceId: string) =>
+  queryOptions({
+    queryKey: [...mapMarkersQueryKey, 'space', spaceId],
+    queryFn: ({ signal }) => getSpaceMapMarkers({ id: spaceId }, { signal }),
+    staleTime: 0,
   });
 
 export const invalidateSpaces = () => queryClient.invalidateQueries({ queryKey: spacesQueryKey, exact: true });

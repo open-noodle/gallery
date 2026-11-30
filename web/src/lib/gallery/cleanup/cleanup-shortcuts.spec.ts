@@ -1,10 +1,10 @@
-import { shortcuts } from '#lib/actions/shortcut.ts';
 import {
   cleanupShortcuts,
   queueShortcuts,
   type CleanupShortcutHandlers,
   type QueueShortcutHandlers,
 } from '#lib/gallery/cleanup/cleanup-shortcuts.ts';
+import { shortcuts } from '@immich/ui';
 
 const makeHandlers = (): CleanupShortcutHandlers => ({
   keep: vi.fn(),
@@ -40,11 +40,8 @@ describe('cleanupShortcuts', () => {
   });
 
   const bind = (handlers: CleanupShortcutHandlers) => {
-    const action = shortcuts(
-      root,
-      cleanupShortcuts(handlers, () => false),
-    );
-    destroy = action?.destroy;
+    const destroyAction = shortcuts(cleanupShortcuts(handlers, () => false))(root) as () => void;
+    destroy = destroyAction;
   };
 
   it('returns no shortcuts while the asset viewer is open', () => {
@@ -176,10 +173,7 @@ describe('queueShortcuts', () => {
     root.append(input);
     document.body.append(root);
     const handlers = makeQueueHandlers();
-    const action = shortcuts(
-      root,
-      queueShortcuts(handlers, () => false),
-    );
+    const destroyAction = shortcuts(queueShortcuts(handlers, () => false))(root) as () => void;
 
     const pressed = press(root, 'Delete');
     press(root, 'k');
@@ -194,7 +188,7 @@ describe('queueShortcuts', () => {
     expect(handlers.selectAll).toHaveBeenCalledTimes(1);
     expect(handlers.clear).toHaveBeenCalledTimes(1);
     expect(handlers.open).toHaveBeenCalledTimes(1);
-    action?.destroy?.();
+    destroyAction();
     root.remove();
   });
 });
@@ -237,10 +231,7 @@ describe('Space on a focused control', () => {
       'cleanupShortcuts (rewind)',
       () => {
         const handlers = makeHandlers();
-        destroy = shortcuts(
-          root,
-          cleanupShortcuts(handlers, () => false),
-        )?.destroy;
+        destroy = shortcuts(cleanupShortcuts(handlers, () => false))(root) as () => void;
         return handlers;
       },
     ],
@@ -254,10 +245,7 @@ describe('Space on a focused control', () => {
           clear: vi.fn(),
           open: vi.fn(),
         };
-        destroy = shortcuts(
-          root,
-          queueShortcuts(handlers, () => false),
-        )?.destroy;
+        destroy = shortcuts(queueShortcuts(handlers, () => false))(root) as () => void;
         return handlers;
       },
     ],

@@ -312,7 +312,7 @@ export class QueueMaintenanceRepository {
         'waiting',
       )) as unknown as Partial<Record<QueueTelemetryStatus, number>>;
       for (const status of countStatuses) {
-        counts.push({ queue, status, count: Number(queueCounts[status] ?? 0) });
+        counts.push({ queue, status, count: queueCounts[status] ?? 0 });
       }
 
       for (const status of stalenessStatuses) {

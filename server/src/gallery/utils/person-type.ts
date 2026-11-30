@@ -14,7 +14,7 @@ const updatePersonType = async (
   person: Updateable<PersonTable> & PersonId,
   type: 'person' | 'pet',
 ) =>
-  databaseRepository.transaction(async (db) => {
+  databaseRepository.runInTransaction(async (db) => {
     const { ownerId, personGroupId } = person;
     const current = await db
       .selectFrom('person')

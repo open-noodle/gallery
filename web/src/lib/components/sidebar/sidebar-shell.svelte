@@ -116,8 +116,8 @@
     const next = event.relatedTarget;
     sidebarModeStore.focusInside = next instanceof Node && event.currentTarget.contains(next);
   }}
-  use:clickOutside={{ onOutclick: handleOutclick, onEscape: collapse }}
-  use:focusTrap={{ active: isOverlay && sidebarStore.isOpen }}
+  {@attach clickOutside({ onOutclick: handleOutclick, onEscape: collapse })}
+  {@attach focusTrap({ active: isOverlay && sidebarStore.isOpen })}
 >
   <!--
     The nav is the grid item and carries no width of its own, so nothing here can resize

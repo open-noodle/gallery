@@ -1,3 +1,4 @@
+import '#lib/gallery/people/person-cache.ts';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import RepresentativeFacePickerModal from '#lib/modals/RepresentativeFacePickerModal.svelte';
 import { getSpaceProfile } from '#lib/utils/global-person-route.ts';

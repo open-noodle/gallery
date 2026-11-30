@@ -9,7 +9,9 @@
 </p>
 
 <p align="center">
-<img src="../design/gallery-logo-stacked-light.svg" width="150" title="Noodle Gallery Logo">
+  <a href="#">
+    <img src="../design/gallery-logo-stacked-light.svg" width="150" alt="Noodle Gallery Logo">
+  </a>
 </p>
 <h3 align="center">Solução self-hosted de alta performance para backup de fotos e vídeos</h3>
 <br/>

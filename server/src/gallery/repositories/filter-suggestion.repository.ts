@@ -166,7 +166,7 @@ export async function getFilteredIdentityPeopleWithCounts(
     people: rows
       .map((row) => ({
         ...toFilterSuggestionPerson(row),
-        count: Number(row.count ?? 0),
+        count: row.count ?? 0,
         identityId: row.identityId,
         isPet: !!row.isPet,
       }))

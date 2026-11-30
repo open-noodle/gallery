@@ -37,7 +37,7 @@
   data-motion-lift-group
   onmouseenter={() => (showActions = true)}
   onmouseleave={hideActionsUnlessFocused}
-  use:focusOutside={{ onFocusOut: () => (showActions = false) }}
+  {@attach focusOutside({ onFocusOut: () => (showActions = false) })}
 >
   <a href={person.href} draggable="false" aria-label={person.displayName} onfocus={() => (showActions = true)}>
     <div class="size-full rounded-xl brightness-95 filter" data-motion-lift="flat">
