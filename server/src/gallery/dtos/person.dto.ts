@@ -168,6 +168,15 @@ const PersonFaceSuggestionResponseSchema = z
     boundingBoxY1: z.int().describe('Bounding box Y1 coordinate'),
     boundingBoxY2: z.int().describe('Bounding box Y2 coordinate'),
     fileCreatedAt: z.string().meta({ format: 'date-time' }).optional().describe('Asset creation date'),
+    videoFrameTime: z
+      .number()
+      .meta({ format: 'double' })
+      .min(0)
+      .nullable()
+      .optional()
+      .describe(
+        "When the frame the bounding box refers to was seen, in seconds on the player's timeline, for a face found by sampling a video; GET /faces/{id}/frame serves it. Null when that moment is outside the current trim; absent for a face whose bounding box refers to the asset's preview",
+      ),
   })
   .meta({ id: 'PersonFaceSuggestionResponseDto' });
 
