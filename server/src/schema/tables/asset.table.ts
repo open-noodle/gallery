@@ -85,7 +85,10 @@ import { ASSET_CHECKSUM_CONSTRAINT } from 'src/utils/database.js';
 })
 // Gallery-fork: backs the filter panel's taken range (src/utils/asset-filter.ts).
 @Index({ name: 'asset_localDateTime_range_idx', columns: ['localDateTime'] })
-@Index({ columns: ['originalPath', 'libraryId'] })
+@Index({
+  name: 'asset_libraryId_originalPath_idx',
+  columns: ['libraryId', 'originalPath', 'id', 'isOffline', 'isExternal', 'status', 'fileModifiedAt'],
+})
 @Index({ columns: ['id', 'stackId'] })
 @Index({ columns: ['ownerId', 'updateId'] })
 @Index({

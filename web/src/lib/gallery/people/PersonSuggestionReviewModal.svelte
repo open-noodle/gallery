@@ -5,11 +5,11 @@
   import { faceSuggestionContextExpanded } from '#lib/gallery/people/face-suggestion-context.store.ts';
   import { getSuggestionAssetHref } from '#lib/gallery/people/suggestion-asset-href.ts';
   import SuggestionAssetSummary from '#lib/gallery/people/suggestion-asset-summary.svelte';
+  import { getContentMetrics } from '#lib/gallery/utils/content-metrics.ts';
   import { frameAroundFace } from '#lib/gallery/utils/face-frame.ts';
   import type { Faces } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import ShortcutsModal from '#lib/modals/ShortcutsModal.svelte';
   import { getAssetMediaUrl } from '#lib/utils.ts';
-  import { getContentMetrics } from '#lib/utils/container-utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { getBoundingBox } from '#lib/utils/people-utils.ts';
   import {

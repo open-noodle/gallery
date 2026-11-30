@@ -2,12 +2,13 @@
   import HeaderActionButton from '#lib/components/HeaderActionButton.svelte';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { executeMutation } from '#lib/queries/client.ts';
+  import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
+  import { executeMutation, queryClient } from '#lib/queries/client.ts';
   import { untagAssetsMutation } from '#lib/queries/tag.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetActions } from '#lib/services/asset.service.ts';
   import { buildContextualFilterUrl } from '#lib/utils/filter-target.ts';
-  import { getAssetInfo, type AssetResponseDto } from '@immich/sdk';
+  import { type AssetResponseDto } from '@immich/sdk';
   import { Badge, IconButton, Link, Text } from '@immich/ui';
   import { mdiOpenInNew } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -45,12 +46,14 @@
   const handleRemove = (tagId: string) =>
     executeMutation(untagAssetsMutation, [{ id: tagId, bulkIdsDto: { ids: [asset.id] } }], {
       onSuccess: () =>
-        void getAssetInfo({ id: asset.id, spaceId: effectiveSpaceId }).then((updated) => (asset = updated)),
+        void queryClient
+          .query(getAssetInfoQuery({ id: asset.id, spaceId: effectiveSpaceId }))
+          .then((updated) => (asset = updated)),
     });
 
   const onAssetsTag = async (ids: string[]) => {
     if (ids.includes(asset.id)) {
-      asset = await getAssetInfo({ id: asset.id, spaceId: effectiveSpaceId });
+      asset = await queryClient.query(getAssetInfoQuery({ id: asset.id, spaceId: effectiveSpaceId }));
     }
   };
 

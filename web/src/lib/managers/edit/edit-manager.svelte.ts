@@ -13,7 +13,7 @@ import { ConfirmModal, modalManager, toastManager } from '@immich/ui';
 import { mdiContentCut, mdiCropRotate } from '@mdi/js';
 import type { Component } from 'svelte';
 
-type EditAction = AssetEditsCreateDto['edits'][number];
+export type EditAction = AssetEditsCreateDto['edits'][number];
 export type EditActions = EditAction[];
 
 export interface EditToolManager {
@@ -39,7 +39,7 @@ interface EditTool {
   manager: EditToolManager;
 }
 
-class EditManager {
+export class EditManager {
   tools: EditTool[] = [
     {
       type: EditToolType.Transform,

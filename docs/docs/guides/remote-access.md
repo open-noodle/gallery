@@ -4,7 +4,7 @@ This page gives a few pointers on how to access your Gallery instance from outsi
 You can read the [full discussion in Discord](https://discord.gg/cxBfbuxyG4)
 
 :::danger
-Never forward port 2283 directly to the internet without additional configuration. This will expose the web interface via http to the internet, making you susceptible to [man in the middle](https://en.wikipedia.org/wiki/Man-in-the-middle_attack) attacks.
+Never forward port 2283 directly to the internet without additional configuration. This will expose the web interface via HTTP to the internet, making you susceptible to [man in the middle](https://en.wikipedia.org/wiki/Man-in-the-middle_attack) attacks.
 :::
 
 ## Option 1: VPN to home network
@@ -25,7 +25,7 @@ You may use a VPN service to open an encrypted connection to your Gallery instan
 
 ## Option 2: Tailscale
 
-If you are unable to open a port on your router for Wireguard or OpenVPN to your server, [Tailscale](https://tailscale.com/) is a good option. Tailscale mediates a peer-to-peer wireguard tunnel between your server and remote device, even if one or both of them are behind a [NAT firewall](https://en.wikipedia.org/wiki/Network_address_translation).
+If you are unable to open a port on your router for WireGuard or OpenVPN to your server, [Tailscale](https://tailscale.com/) is a good option. Tailscale mediates a peer-to-peer WireGuard tunnel between your server and remote device, even if one or both of them are behind a [NAT firewall](https://en.wikipedia.org/wiki/Network_address_translation).
 
 :::tip Video tutorial
 You can learn how to set up Tailscale together with Gallery with the [tutorial video](https://www.youtube.com/watch?v=Vt4PDUXB_fg) they created.
@@ -38,7 +38,7 @@ You can learn how to set up Tailscale together with Gallery with the [tutorial v
 
 ### Cons
 
-- The Tailscale client usually needs to run as root on your devices and it increases the attack surface slightly compared to a minimal Wireguard server. e.g., an [RCE vulnerability](https://github.com/tailscale/tailscale/security/advisories/GHSA-vqp6-rc3h-83cp) was discovered in the Windows Tailscale client in November 2022.
+- The Tailscale client usually needs to run as root on your devices and it increases the attack surface slightly compared to a minimal WireGuard server. e.g., an [RCE vulnerability](https://github.com/tailscale/tailscale/security/advisories/GHSA-vqp6-rc3h-83cp) was discovered in the Windows Tailscale client in November 2022.
 - Tailscale is a paid service. However, there is a generous [free tier](https://tailscale.com/pricing/) suitable for personal use.
 - Tailscale needs to be installed and running on both server-side and client-side.
 
