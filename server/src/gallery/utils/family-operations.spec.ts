@@ -17,7 +17,11 @@ import {
   parentKey,
   parentsOf,
   removeSparePlaceholders,
+  settlePlaceholder,
   type FamilyGraph,
+  type FamilyParentEdge,
+  type FamilyPhotoLink,
+  type FamilyPortrait,
 } from 'src/gallery/utils/family-graph.js';
 import { applyFamilyOperations, type FamilyOperationContext } from 'src/gallery/utils/family-operations.js';
 import { assertUntouched, inverseOf, previousPhotos, restoreFamilyGraph } from 'src/gallery/utils/family-undo.js';
@@ -358,7 +362,7 @@ describe('family operations', () => {
       return Array.from({ length: 1 + Math.floor(next() * 4) }, (_, index): FamilyOperationDto => {
         const a = pick(ids);
         const b = pick(ids);
-        switch (Math.floor(next() * 11)) {
+        switch (Math.floor(next() * 15)) {
           case 0: {
             return person(`${tag}-${index}`);
           }
@@ -394,6 +398,16 @@ describe('family operations', () => {
               keepReplaced: next() > 0.5,
             };
           }
+          case 10:
+          case 11: {
+            return { type: Op.PhotoLink, memberId: a, version: version(a) };
+          }
+          case 12: {
+            return { type: Op.PhotoUnlink, memberId: a, version: version(a) };
+          }
+          case 13: {
+            return { type: Op.PersonUpdate, memberId: a, version: version(a), notes: tag, died: '1980' };
+          }
           case 9: {
             return { type: Op.OpeningSet, memberId: next() > 0.3 ? a : undefined };
           }
@@ -402,6 +416,19 @@ describe('family operations', () => {
           }
         }
       });
+    };
+
+    /** Takes away people without parents until none is left; a loop is what never goes. Independent of the rule itself. */
+    const isAcyclic = (graph: FamilyGraph, follow: (edge: FamilyParentEdge) => boolean) => {
+      let edges = graph.parents.values().filter(follow).toArray();
+      for (;;) {
+        const children = new Set(edges.map((edge) => edge.childId));
+        const left = edges.filter((edge) => children.has(edge.parentId));
+        if (left.length === edges.length) {
+          return edges.length === 0;
+        }
+        edges = left;
+      }
     };
 
     const plain = (graph: FamilyGraph) => ({
@@ -419,10 +446,43 @@ describe('family operations', () => {
         .map(([key, { version: _, ...row }]) => ({ key, ...row }))
         .toSorted((a, b) => a.key.localeCompare(b.key)),
       opening: graph.openingMemberId,
+      photos: Object.fromEntries(graph.photos),
+      portraits: Object.fromEntries([...graph.portraits].map(([id, { checksum }]) => [id, checksum])),
     });
+
+    /** A batch with photo links behind its operations, and now and then a portrait set or removed with it. */
+    const applyRandom = (graph: FamilyGraph, operations: FamilyOperationDto[], next: () => number, tag: string) => {
+      const after = cloneFamilyGraph(graph);
+      const photos = new Map(
+        operations.map((operation, index): [number, FamilyPhotoLink] => [
+          index,
+          { identityId: `identity-${tag}-${index}`, linkedById: 'actor', viaSpace: false, spaceId: null },
+        ]),
+      );
+      for (const [index, operation] of operations.entries()) {
+        if (operation.type === Op.PersonAdd && next() > 0.5) {
+          photos.delete(index);
+        }
+      }
+      applyFamilyOperations(after, operations, context({ photos }));
+      const ids = after.members.keys().toArray();
+      const id = ids[Math.floor(next() * ids.length)];
+      if (id !== undefined && next() > 0.6) {
+        if (after.portraits.has(id)) {
+          after.portraits.delete(id);
+        } else {
+          after.portraits.set(id, { checksum: `portrait-${tag}`, contentType: 'image/jpeg', data: Buffer.from(tag) });
+          settlePlaceholder(after, id);
+        }
+      }
+      assertFamilyRules(after);
+      return after;
+    };
 
     it('restores any batch exactly, and no accepted batch breaks a rule', () => {
       let accepted = 0;
+      let withPhotos = 0;
+      let withPortraits = 0;
       for (let seed = 1; seed <= 400; seed++) {
         const next = random(seed);
         let graph = family();
@@ -430,7 +490,7 @@ describe('family operations', () => {
           const operations = randomBatch(graph, next, `s${step}`);
           let after: FamilyGraph;
           try {
-            after = apply(graph, operations);
+            after = applyRandom(graph, operations, next, `s${step}`);
           } catch (error) {
             expect(error instanceof FamilyRuleError || error instanceof FamilyConflictError, `seed ${seed}`).toBe(true);
             continue;
@@ -439,9 +499,13 @@ describe('family operations', () => {
           const diff = diffFamilyGraph(graph, after);
           const inverse = inverseOf(diff);
           const touched = touchedRows(diff, step);
-          for (const [id, change] of diff.members) {
-            if (change.after) {
-              after.members.get(id)!.version = step;
+          withPhotos += diff.photos.size > 0 ? 1 : 0;
+          withPortraits += diff.portraits.size > 0 ? 1 : 0;
+          // As the write does: the row of a person whose photo or portrait changed counts as changed too.
+          for (const id of [...diff.members.keys(), ...diff.photos.keys(), ...diff.portraits.keys()]) {
+            const row = after.members.get(id);
+            if (row) {
+              row.version = step;
             }
           }
           for (const id of diff.partnerships.keys()) {
@@ -458,7 +522,12 @@ describe('family operations', () => {
           }
           assertUntouched(after, touched);
           const back = cloneFamilyGraph(after);
-          restoreFamilyGraph(back, JSON.parse(JSON.stringify(inverse)), previousPhotos(diff), new Map());
+          const keptPortraits = new Map(
+            [...diff.portraits]
+              .filter(([, change]) => change.before)
+              .map(([id, change]): [string, FamilyPortrait] => [id, change.before!]),
+          );
+          restoreFamilyGraph(back, JSON.parse(JSON.stringify(inverse)), previousPhotos(diff), keptPortraits);
           assertFamilyRules(back);
           expect(plain(back), `seed ${seed} step ${step}`).toEqual(plain(graph));
 
@@ -466,10 +535,52 @@ describe('family operations', () => {
           for (const id of after.members.keys()) {
             expect(mains(after, id).length).toBeLessThanOrEqual(2);
           }
+          expect(
+            isAcyclic(after, (edge) => edge.isMain),
+            `seed ${seed} step ${step}`,
+          ).toBe(true);
+          const blood = new Set<unknown>([null, FamilyParentKind.Birth, FamilyParentKind.Adoptive]);
+          expect(
+            isAcyclic(after, (edge) => blood.has(edge.kind)),
+            `seed ${seed} step ${step}`,
+          ).toBe(true);
+          // and nothing points at somebody who is not in the tree
+          const ends = [
+            ...after.parents.values().flatMap((edge) => [edge.childId, edge.parentId]),
+            ...after.partnerships.values().flatMap((edge) => [edge.memberAId, edge.memberBId]),
+            ...after.photos.keys(),
+            ...after.portraits.keys(),
+          ];
+          expect(ends.filter((id) => !after.members.has(id))).toEqual([]);
           graph = after;
         }
       }
       expect(accepted).toBeGreaterThan(500);
+      expect(withPhotos).toBeGreaterThan(100);
+      expect(withPortraits).toBeGreaterThan(100);
+    });
+
+    it('refuses a person who is not in the tree, wherever an operation names one', () => {
+      const graph = family();
+      const elsewhere = 'member-of-another-tree';
+      const version = 0;
+      const operations: FamilyOperationDto[] = [
+        { type: Op.PersonUpdate, memberId: elsewhere, version, name: 'x' },
+        { type: Op.PersonRemove, memberId: elsewhere, version },
+        { type: Op.PlaceholderTake, memberId: 'theo', otherMemberId: elsewhere },
+        { type: Op.PlaceholderTake, memberId: elsewhere, otherMemberId: 'theo' },
+        couple('new', 'theo', elsewhere),
+        couple('new', elsewhere, 'theo'),
+        parent('theo', elsewhere),
+        parent(elsewhere, 'theo'),
+        { type: Op.MainParentsSet, memberId: 'theo', expectedParentIds: [], parentIds: [elsewhere] },
+        { type: Op.OpeningSet, memberId: elsewhere },
+        { type: Op.PhotoLink, memberId: elsewhere, version },
+        { type: Op.PhotoUnlink, memberId: elsewhere, version },
+      ];
+      for (const operation of operations) {
+        expect(() => apply(graph, [operation]), JSON.stringify(operation)).toThrow();
+      }
     });
 
     it('is refused when a touched row changed, or somebody built on an added person', () => {
