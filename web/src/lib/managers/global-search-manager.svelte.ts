@@ -1946,7 +1946,7 @@ export class GlobalSearchManager {
             lastUsed: now,
           });
         }
-        this.navigateToPersonResults(p);
+        this.navigateToPersonResults({ ...p, name: p.name ?? undefined });
         break;
       }
       case 'place': {

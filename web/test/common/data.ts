@@ -1533,7 +1533,8 @@ export class MockData {
     const items = matches.slice((page - 1) * size, page * size);
     const nextPage = matches.length > page * size ? String(page + 1) : null;
     return {
-      assets: { count: items.length, items, nextPage, nextCursor: null },
+      albums: { total: 0, count: 0, items: [], facets: [] },
+      assets: { total: items.length, count: items.length, items, facets: [], nextPage, nextCursor: null },
     };
   }
 

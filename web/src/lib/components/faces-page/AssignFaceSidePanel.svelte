@@ -132,7 +132,7 @@
         .filter((person) => !editedFace.person || person.id !== editedFace.person.id)
         .map((person) => ({
           id: person.id,
-          name: person.name,
+          name: person.name ?? '',
           isHidden: person.isHidden,
           thumbnailUrl: getPeopleThumbnailUrl(person),
           title: $getPersonNameWithHiddenValue(person.name, person.isHidden),

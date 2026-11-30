@@ -76,8 +76,11 @@ describe('EditManager', () => {
   });
 
   describe('applyEdits', () => {
+    const save: Parameters<EditManager['applyEdits']>[0] = (id, edits) =>
+      edits.length === 0 ? removeAssetEdits({ id }) : editAsset({ id, assetEditsCreateDto: { edits } });
+
     it('should return false if no current asset', async () => {
-      const result = await editManager.applyEdits();
+      const result = await editManager.applyEdits(save);
       expect(result).toBe(false);
     });
 
@@ -88,7 +91,7 @@ describe('EditManager', () => {
       vi.mocked(getAssetInfo).mockResolvedValue(refreshedAsset);
 
       editManager.currentAsset = asset;
-      const result = await editManager.applyEdits();
+      const result = await editManager.applyEdits(save);
 
       expect(result).toBe(true);
       expect(getAssetInfo).toHaveBeenCalledWith({ id: asset.id });
@@ -109,7 +112,7 @@ describe('EditManager', () => {
       }) as typeof eventManager.emit);
 
       editManager.currentAsset = asset;
-      await editManager.applyEdits();
+      await editManager.applyEdits(save);
 
       expect(emitCalls).toEqual(['AssetUpdate', 'AssetEditsApplied']);
     });
@@ -122,7 +125,7 @@ describe('EditManager', () => {
 
       editManager.currentAsset = asset;
       // tools have empty edits by default from the mock
-      const result = await editManager.applyEdits();
+      const result = await editManager.applyEdits(save);
 
       expect(result).toBe(true);
       expect(removeAssetEdits).toHaveBeenCalledWith({ id: asset.id });
@@ -141,7 +144,7 @@ describe('EditManager', () => {
       };
 
       editManager.currentAsset = asset;
-      const result = await editManager.applyEdits();
+      const result = await editManager.applyEdits(save);
 
       expect(result).toBe(true);
       expect(save).toHaveBeenCalledWith(asset.id);
@@ -154,7 +157,7 @@ describe('EditManager', () => {
       vi.mocked(removeAssetEdits).mockRejectedValue(new Error('fail'));
 
       editManager.currentAsset = asset;
-      const result = await editManager.applyEdits();
+      const result = await editManager.applyEdits(save);
 
       expect(result).toBe(false);
       expect(toastManager.danger).toHaveBeenCalled();
@@ -170,7 +173,7 @@ describe('EditManager', () => {
       editManager.currentAsset = asset;
       expect(editManager.hasAppliedEdits).toBe(false);
 
-      await editManager.applyEdits();
+      await editManager.applyEdits(save);
       expect(editManager.hasAppliedEdits).toBe(true);
     });
 
@@ -183,7 +186,7 @@ describe('EditManager', () => {
       editManager.currentAsset = asset;
       expect(editManager.isApplyingEdits).toBe(false);
 
-      const promise = editManager.applyEdits();
+      const promise = editManager.applyEdits(save);
       expect(editManager.isApplyingEdits).toBe(true);
 
       await promise;

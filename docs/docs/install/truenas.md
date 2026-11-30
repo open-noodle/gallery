@@ -12,7 +12,7 @@ This is a community contribution and not officially supported by the Gallery tea
 
 Community support can be found in the dedicated channel on the [Discord Server](https://discord.gg/cxBfbuxyG4).
 
-**Please report app issues to the corresponding [GitHub Repository](https://github.com/truenas/apps/tree/master/trains/community/immich).**
+**Please report app issues to the corresponding [GitHub repository](https://github.com/truenas/apps/tree/master/trains/community/immich).**
 :::
 
 :::warning
@@ -26,9 +26,9 @@ If you are using an older version of TrueNAS, we ask that you upgrade to the lat
 Gallery can easily be installed on TrueNAS Community Edition via the **Community** train application.
 Consider reviewing the TrueNAS [Apps resources](https://apps.truenas.com/getting-started/) if you have not previously configured applications on your system.
 
-## First Steps
+## First steps
 
-### Setting up Storage Datasets
+### Setting up storage datasets
 
 Before beginning app installation, [create the datasets](https://www.truenas.com/docs/scale/scaletutorials/storage/datasets/datasetsscale/) to use in the **Storage Configuration** section during installation.
 
@@ -102,7 +102,7 @@ className="border rounded-xl"
 Application configuration settings are presented in several sections, each explained below.
 To find specific fields, click in the **Search Input Fields** search field, scroll down to a particular section, or click on the section heading on the navigation area in the upper-right corner.
 
-### Application Name and Version
+### Application name and version
 
 <img
 src={require('./img/truenas/truenas03.webp').default}
@@ -166,7 +166,7 @@ Some examples are: `IMMICH_VERSION`, `UPLOAD_LOCATION`, `DB_DATA_LOCATION`, `TZ`
 
 </details>
 
-### User and Group Configuration
+### User and group configuration
 
 Application in TrueNAS runs as a specific user and group. Gallery uses the default user `apps` (UID 568) and the default group `apps` (GID 568).
 
@@ -185,7 +185,7 @@ className="border rounded-xl"
 If you change the user or group, make sure that the datasets you created for Gallery data storage have the correct permissions set for that user and group as specified in the [Setting up Storage Datasets](#setting-up-storage-datasets) section above.
 :::
 
-### Network Configuration
+### Network configuration
 
 <img
 src={require('./img/truenas/truenas07.webp').default}
@@ -200,7 +200,7 @@ className="border rounded-xl"
 
 - **Host IPs**: Leave the default blank value.
 
-### Storage Configuration
+### Storage configuration
 
 :::danger Default Settings (Not recommended)
 The default setting for datasets is **ixVolume (dataset created automatically by the system)**. This is not recommended as this results in your data being harder to access manually and can result in data loss if you delete the gallery app. It is also harder to manage snapshots and replication tasks. It is recommended to use the **Host Path (Path that already exists on the system)** option instead.
@@ -226,7 +226,7 @@ For the Postgres Data Storage, select **Host Path (Path that already exists on t
 Once **Host Path** is selected, a checkbox appears with **_Automatic Permissions_**. If you have not set the ownership of the **pgData** dataset to `netdata` (UID 999), tick this box as it will set the user ownership to `netdata` (UID 999) and the group ownership to `docker` (GID 999) automatically. If you have set the ownership of the **pgData** dataset to `netdata` (UID 999), you can leave this box unticked.
 :::
 
-### Additional Storage (Advanced Users)
+### Additional storage (advanced users)
 
 <details>
 <summary>External Libraries</summary>
@@ -295,7 +295,7 @@ className="border rounded-xl"
 
 <!-- A section for Labels could be added, but I don't think it is needed as they are of no use for Gallery. -->
 
-### Resources Configuration
+### Resources configuration
 
 <img
 src={require('./img/truenas/truenas11.webp').default}
@@ -335,7 +335,7 @@ After that, you can start using Gallery to upload and manage your photos and vid
 For more information on how to use the application once installed, please refer to the [Post Install](/install/post-install.mdx) guide.
 :::
 
-## Edit App Settings
+## Edit app settings
 
 - Go to the **Installed Applications** screen and select Gallery from the list of installed applications.
 - Click **Edit** on the **Application Info** widget to open the **Edit Gallery** screen.
@@ -344,7 +344,7 @@ For more information on how to use the application once installed, please refer 
 - Click **Update** at the very bottom of the page to save changes.
   - TrueNAS automatically updates, recreates, and redeploys the Gallery container with the updated settings.
 
-## Updating the App
+## Updating the app
 
 :::danger
 Make sure to read the general [upgrade instructions](/install/upgrading.md).
@@ -369,7 +369,7 @@ Perform a backup of your Gallery data before proceeding with the migration steps
 The migration should also be performed when the Gallery app is not running to ensure no data is being written while you are copying the data.
 :::
 
-### Migration from Old Storage Configuration
+### Migration from old storage configuration
 
 There are two ways to migrate from the old storage configuration to the new one, depending on whether you want to keep the old multiple datasets or if you want to move to a double dataset configuration with a single dataset for Gallery data storage and a single dataset for Postgres data storage.
 

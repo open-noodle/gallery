@@ -101,15 +101,15 @@ describe(SyncRequestType.AlbumsV2, () => {
     const albumRepo = ctx.get(AlbumRepository);
     const { album } = await ctx.newAlbum({ ownerId: auth.user.id });
 
-    const initial = await ctx.syncStream(auth, [SyncRequestType.AlbumsV1]);
+    const initial = await ctx.syncStream(auth, [SyncRequestType.AlbumsV2]);
     await ctx.syncAckAll(auth, initial);
-    await ctx.assertSyncIsComplete(auth, [SyncRequestType.AlbumsV1]);
+    await ctx.assertSyncIsComplete(auth, [SyncRequestType.AlbumsV2]);
 
     const createdAt = new Date('1996-06-15T14:30:00.000Z');
     await albumRepo.update(album.id, { createdAt }, auth.user.id);
 
-    const response = await ctx.syncStream(auth, [SyncRequestType.AlbumsV1]);
-    const entry = response.find((item) => item.type === SyncEntityType.AlbumV1);
+    const response = await ctx.syncStream(auth, [SyncRequestType.AlbumsV2]);
+    const entry = response.find((item) => item.type === SyncEntityType.AlbumV2);
 
     expect(entry).toBeDefined();
     expect(entry!.data).toEqual(expect.objectContaining({ id: album.id }));
@@ -120,7 +120,7 @@ describe(SyncRequestType.AlbumsV2, () => {
     );
 
     await ctx.syncAckAll(auth, response);
-    await ctx.assertSyncIsComplete(auth, [SyncRequestType.AlbumsV1]);
+    await ctx.assertSyncIsComplete(auth, [SyncRequestType.AlbumsV2]);
   });
 
   describe('shared albums', () => {

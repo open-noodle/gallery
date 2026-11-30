@@ -165,11 +165,11 @@ void main() {
         LibraryCleanupServerKind.gallery,
       );
       expect(
-        libraryCleanupServerKind(galleryVersion, {SyncRequestType.assetsV1.toJson()}),
+        libraryCleanupServerKind(galleryVersion, {SyncRequestType.assetsV2.toJson()}),
         LibraryCleanupServerKind.stock,
       );
       expect(
-        libraryCleanupServerKind(placeholder, {SyncRequestType.assetsV1.toJson()}),
+        libraryCleanupServerKind(placeholder, {SyncRequestType.assetsV2.toJson()}),
         LibraryCleanupServerKind.stock,
       );
     });

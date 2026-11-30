@@ -80,7 +80,7 @@ export async function resolveFilterNames(
       resolveOnce(`user:${ownerId}`, async () => {
         try {
           const user = await getUser({ id: ownerId });
-          return user?.name;
+          return user?.name ?? undefined;
         } catch {
           // Fail soft — the chip keeps showing the id.
           return undefined;

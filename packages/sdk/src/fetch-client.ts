@@ -21,11 +21,11 @@ export type UserResponseDto = {
     /** User ID */
     id: string;
     /** User name */
-    name: string;
+    name: string | null;
     /** Profile change date */
     profileChangedAt: string;
     /** Profile image path */
-    profileImagePath: string;
+    profileImagePath: string | null;
 };
 export type ActivityResponseDto = {
     /** Asset ID (if activity is for an asset) */
@@ -1038,13 +1038,13 @@ export type UserAdminResponseDto = {
     isAdmin: boolean;
     license: UserLicense | null;
     /** User name */
-    name: string;
+    name: string | null;
     /** OAuth ID */
-    oauthId: string;
+    oauthId: string | null;
     /** Profile change date */
     profileChangedAt: string;
     /** Profile image path */
-    profileImagePath: string;
+    profileImagePath: string | null;
     /** Storage quota in bytes */
     quotaSizeInBytes: number | null;
     /** Storage usage in bytes */
@@ -1064,7 +1064,7 @@ export type UserAdminCreateDto = {
     /** Grant admin privileges */
     isAdmin?: boolean;
     /** User name */
-    name: string;
+    name: string | null;
     /** Send notification email */
     notify?: boolean;
     /** User password (required unless OAuth is enabled) */
@@ -1089,7 +1089,7 @@ export type UserAdminUpdateDto = {
     /** Grant admin privileges */
     isAdmin?: boolean;
     /** User name */
-    name?: string;
+    name?: string | null;
     /** User password */
     password?: string;
     /** PIN code */
@@ -1348,9 +1348,9 @@ export type SessionResponseDto = {
     /** Is current session */
     current: boolean;
     /** Device OS */
-    deviceOS: string;
+    deviceOS: string | null;
     /** Device type */
-    deviceType: string;
+    deviceType: string | null;
     /** Expiration date */
     expiresAt?: string;
     /** Session ID */
@@ -1401,7 +1401,7 @@ export type AlbumResponseDto = {
     /** Creation date */
     createdAt: string;
     /** Album description */
-    description: string;
+    description: string | null;
     /** UTC representation of (local) end date (latest asset) */
     endDate?: string;
     /** Has shared link */
@@ -1569,7 +1569,7 @@ export type ExifResponseDto = {
 };
 export type PersonOtherResponseDto = {
     birthDate: string | null;
-    name: string;
+    name: string | null;
     role: PersonUserRole;
     sharedById: string;
 };
@@ -1585,11 +1585,11 @@ export type PeopleUserResponseDto = {
     /** User ID */
     id: string;
     /** User name */
-    name: string;
+    name: string | null;
     /** Profile change date */
     profileChangedAt: string;
     /** Profile image path */
-    profileImagePath: string;
+    profileImagePath: string | null;
     /** Access role */
     role: PersonUserRole;
 };
@@ -1607,7 +1607,7 @@ export type PersonResponseDto = {
     /** Is hidden */
     isHidden: boolean;
     /** Person name */
-    name: string;
+    name: string | null;
     /** Accessible asset count for this grouped person */
     numberOfAssets?: number;
     otherPeople: PersonOtherResponseDto[];
@@ -1622,7 +1622,7 @@ export type PersonResponseDto = {
     /** Pet species (e.g. dog, cat) */
     species?: string | null;
     /** Thumbnail path */
-    thumbnailPath: string;
+    thumbnailPath: string | null;
     /** Entity type (person or pet) */
     "type"?: string;
     /** Last update date */
@@ -1700,8 +1700,6 @@ export type AssetResponseDto = {
     /** Owner user ID */
     ownerId: string;
     people?: PersonResponseDto[];
-    /** Is resized */
-    resized?: boolean;
     /** Resolved space ID (when server auto-detects space context) */
     resolvedSpaceId?: string;
     /** Whether the viewer offers Spatial Scene for this photo: it has a depth map and the admin offers it on every photo, or the photo counts as suitable. Present only on single-asset reads. */
@@ -1866,7 +1864,7 @@ export type AssetBulkUpdateDto = {
     /** Relative time offset in minutes */
     dateTimeRelative?: number;
     /** Asset description */
-    description?: string;
+    description?: string | null;
     /** Duplicate ID */
     duplicateId?: string | null;
     /** Asset IDs to update */
@@ -1996,7 +1994,7 @@ export type UpdateAssetDto = {
     /** Original date and time */
     dateTimeOriginal?: string;
     /** Asset description */
-    description?: string;
+    description?: string | null;
     /** Mark as favorite. Deprecated: use PUT /assets/favorites instead (favorites are per-user). */
     isFavorite?: boolean;
     /** Latitude coordinate */
@@ -2130,7 +2128,7 @@ export type SignUpDto = {
     /** User email */
     email: string;
     /** User name */
-    name: string;
+    name: string | null;
     /** User password */
     password: string;
 };
@@ -2156,9 +2154,9 @@ export type LoginResponseDto = {
     /** Is onboarded */
     isOnboarded: boolean;
     /** User name */
-    name: string;
+    name: string | null;
     /** Profile image path */
-    profileImagePath: string;
+    profileImagePath: string | null;
     /** Should change password */
     shouldChangePassword: boolean;
     /** User email */
@@ -2805,11 +2803,11 @@ export type PartnerResponseDto = {
     /** Show in timeline */
     inTimeline?: boolean;
     /** User name */
-    name: string;
+    name: string | null;
     /** Profile change date */
     profileChangedAt: string;
     /** Profile image path */
-    profileImagePath: string;
+    profileImagePath: string | null;
 };
 export type PartnerCreateDto = {
     /** User ID to share with */
@@ -2884,7 +2882,7 @@ export type PersonCreateDto = {
     /** Person visibility (hidden) */
     isHidden?: boolean;
     /** Person name */
-    name?: string;
+    name?: string | null;
 };
 export type PeopleUpdateItem = {
     /** Person date of birth */
@@ -2900,7 +2898,7 @@ export type PeopleUpdateItem = {
     /** Person visibility (hidden) */
     isHidden?: boolean;
     /** Person name */
-    name?: string;
+    name?: string | null;
     "type"?: PersonType;
     /** Restrict the update to the person record of this User ID */
     userId?: string;
@@ -3000,7 +2998,7 @@ export type PersonUpdateDto = {
     /** Person visibility (hidden) */
     isHidden?: boolean;
     /** Person name */
-    name?: string;
+    name?: string | null;
     "type"?: PersonType;
     /** Restrict the update to the person record of this User ID */
     userId?: string;
@@ -4293,9 +4291,9 @@ export type ServerVersionHistoryResponseDto = {
 };
 export type SessionCreateDto = {
     /** Device OS */
-    deviceOS?: string;
+    deviceOS?: string | null;
     /** Device type */
-    deviceType?: string;
+    deviceType?: string | null;
     /** Session duration in seconds */
     duration?: number;
 };
@@ -4307,9 +4305,9 @@ export type SessionCreateResponseDto = {
     /** Is current session */
     current: boolean;
     /** Device OS */
-    deviceOS: string;
+    deviceOS: string | null;
     /** Device type */
-    deviceType: string;
+    deviceType: string | null;
     /** Expiration date */
     expiresAt?: string;
     /** Session ID */
@@ -4596,7 +4594,7 @@ export type SharedSpaceLinkedAlbumDto = {
     /** Creation date */
     createdAt: string;
     /** Album description */
-    description: string;
+    description: string | null;
     /** UTC representation of (local) end date (latest asset) */
     endDate?: string;
     /** Folder this album sits in within the space, or null for the root */
@@ -5011,7 +5009,7 @@ export type UserUpdateMeDto = {
     /** User email */
     email?: string;
     /** User name */
-    name?: string;
+    name?: string | null;
     /** User password (deprecated, use change password endpoint) */
     password?: string;
 };
@@ -5635,6 +5633,10 @@ export type SyncPartnerV1 = {
     sharedById: string;
     /** Shared with ID */
     sharedWithId: string;
+};
+export type SyncPendingResetV1 = {
+    /** Sync request type to reset */
+    "type": SyncRequestType;
 };
 export type SyncPersonDeleteV1 = {
     /** Person ID */
@@ -8892,20 +8894,6 @@ export function removePartner({ id }: {
     }));
 }
 /**
- * Create a partner
- */
-export function createPartnerDeprecated({ id }: {
-    id: string;
-}, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 201;
-        data: PartnerResponseDto;
-    }>(`/partners/${encodeURIComponent(id)}`, {
-        ...opts,
-        method: "POST"
-    }));
-}
-/**
  * Update a partner
  */
 export function updatePartner({ id, partnerUpdateDto }: {
@@ -11776,7 +11764,7 @@ export function tagAssets({ id, bulkIdsDto }: {
 /**
  * Get time bucket
  */
-export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, country, description, isFavorite, isInAlbum, isNotInAlbum, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBucket, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBucket, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -11784,6 +11772,7 @@ export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, 
     city?: string;
     country?: string;
     description?: string;
+    hasCoordinates?: boolean;
     isFavorite?: boolean;
     isInAlbum?: boolean;
     isNotInAlbum?: boolean;
@@ -11831,6 +11820,7 @@ export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, 
         city,
         country,
         description,
+        hasCoordinates,
         isFavorite,
         isInAlbum,
         isNotInAlbum,
@@ -11873,7 +11863,7 @@ export function getTimeBucket({ albumId, aspectClasses, bbox, bucketSize, city, 
 /**
  * Get time bucket covers
  */
-export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, city, country, description, isFavorite, isInAlbum, isNotInAlbum, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, timeBuckets, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -11881,6 +11871,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
     city?: string;
     country?: string;
     description?: string;
+    hasCoordinates?: boolean;
     isFavorite?: boolean;
     isInAlbum?: boolean;
     isNotInAlbum?: boolean;
@@ -11928,6 +11919,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
         city,
         country,
         description,
+        hasCoordinates,
         isFavorite,
         isInAlbum,
         isNotInAlbum,
@@ -11970,7 +11962,7 @@ export function getTimeBucketCovers({ albumId, aspectClasses, bbox, bucketSize, 
 /**
  * Get time buckets
  */
-export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city, country, description, isFavorite, isInAlbum, isNotInAlbum, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
+export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city, country, description, hasCoordinates, isFavorite, isInAlbum, isNotInAlbum, isTrashed, key, lensModel, libraryView, make, model, ocr, order, orderBy, originalFileName, ownerId, personId, personIds, rating, slug, spaceId, spacePersonId, spacePersonIds, stackCountInAlbum, state, tagId, tagIds, takenAfter, takenBefore, $type, userId, visibility, withCoordinates, withPartners, withSharedSpaces, withStacked }: {
     albumId?: string;
     aspectClasses?: AssetAspectClass[];
     bbox?: string;
@@ -11978,6 +11970,7 @@ export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city,
     city?: string;
     country?: string;
     description?: string;
+    hasCoordinates?: boolean;
     isFavorite?: boolean;
     isInAlbum?: boolean;
     isNotInAlbum?: boolean;
@@ -12024,6 +12017,7 @@ export function getTimeBuckets({ albumId, aspectClasses, bbox, bucketSize, city,
         city,
         country,
         description,
+        hasCoordinates,
         isFavorite,
         isInAlbum,
         isNotInAlbum,
@@ -12999,7 +12993,6 @@ export enum MirrorAxis {
     Vertical = "vertical"
 }
 export enum AssetMediaSize {
-    Original = "original",
     Fullsize = "fullsize",
     Preview = "preview",
     Thumbnail = "thumbnail"
@@ -13442,17 +13435,15 @@ export enum SyncEntityType {
     SharedSpaceAlbumAssetExifBackfillV1 = "SharedSpaceAlbumAssetExifBackfillV1",
     SyncAckV1 = "SyncAckV1",
     SyncResetV1 = "SyncResetV1",
-    SyncCompleteV1 = "SyncCompleteV1"
+    SyncCompleteV1 = "SyncCompleteV1",
+    SyncPendingResetV1 = "SyncPendingResetV1"
 }
 export enum SyncRequestType {
-    AlbumsV1 = "AlbumsV1",
     AlbumsV2 = "AlbumsV2",
     AlbumUsersV1 = "AlbumUsersV1",
     AlbumToAssetsV1 = "AlbumToAssetsV1",
-    AlbumAssetsV1 = "AlbumAssetsV1",
     AlbumAssetsV2 = "AlbumAssetsV2",
     AlbumAssetExifsV1 = "AlbumAssetExifsV1",
-    AssetsV1 = "AssetsV1",
     AssetsV2 = "AssetsV2",
     AssetExifsV1 = "AssetExifsV1",
     AssetEditsV1 = "AssetEditsV1",
@@ -13466,17 +13457,16 @@ export enum SyncRequestType {
     MemoryToAssetsV1 = "MemoryToAssetsV1",
     MemoryToAssetsV2 = "MemoryToAssetsV2",
     PartnersV1 = "PartnersV1",
-    PartnerAssetsV1 = "PartnerAssetsV1",
     PartnerAssetsV2 = "PartnerAssetsV2",
     PartnerAssetExifsV1 = "PartnerAssetExifsV1",
     PartnerStacksV1 = "PartnerStacksV1",
     StacksV1 = "StacksV1",
     UsersV1 = "UsersV1",
     PeopleV1 = "PeopleV1",
-    AssetFacesV1 = "AssetFacesV1",
     AssetFacesV2 = "AssetFacesV2",
     AssetFacesV3 = "AssetFacesV3",
     UserMetadataV1 = "UserMetadataV1",
+    PendingResetV1 = "PendingResetV1",
     SharedSpacesV1 = "SharedSpacesV1",
     SharedSpaceMembersV1 = "SharedSpaceMembersV1",
     SharedSpaceAssetsV1 = "SharedSpaceAssetsV1",
@@ -13524,7 +13514,8 @@ export enum ReleaseType {
 }
 export enum ServerFeatureLevel {
     FeatureLevel = 1,
-    Passkeys = 2
+    Passkeys = 2,
+    SyncPendingReset = 3
 }
 export enum UserMetadataKey {
     Preferences = "preferences",

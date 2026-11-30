@@ -14,6 +14,7 @@ import {
   inSharedAlbum,
   tokenizeForSearch,
   withAnyTagId,
+  withCoordinatesFilter,
   withDefaultVisibility,
 } from 'src/utils/database.js';
 import { favoriteExistsFor } from 'src/utils/favorite.js';
@@ -128,6 +129,7 @@ export function withTimeBucketAssetFilters<O>(
 
         return q;
       })
+      .$if(options.hasCoordinates !== undefined, (qb) => withCoordinatesFilter(qb, options.hasCoordinates!))
       .$if(options.visibility === undefined, withDefaultVisibility)
       .$if(!!options.visibility, (qb) => qb.where('asset.visibility', '=', options.visibility!))
       .$call((qb) => withOwnArchiveOnly(qb, options))

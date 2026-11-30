@@ -74,7 +74,7 @@ export const createAlbumTimeline = ({
     queryModeProviders: false,
     resolveNames: ownerNamesFromAlbumUsers,
     // An `?ownerId=` chip on an album is all but always one of its users, already in scope.
-    ownerNameSeed: () => getAlbum().albumUsers.map(({ user }) => ({ id: user.id, name: user.name })),
+    ownerNameSeed: () => getAlbum().albumUsers.map(({ user }) => ({ id: user.id, name: user.name ?? '' })),
     isTimelineEmpty: (controller) =>
       controller.isLoadedEmpty && controller.activeFilterCount === 0 && !controller.showSearchResults,
     // The bar prints the SEARCH total, so the collector has to run the same search; without the
