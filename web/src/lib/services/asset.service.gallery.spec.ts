@@ -11,6 +11,7 @@ import { getAssetActions, getAssetBulkActions, handleDownloadAsset } from '#lib/
 import { downloadUrl, setSharedLink } from '#lib/utils.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { factory } from '#test/unit/factories.ts';
+import { resetAuth } from '#test/unit/gallery-auth.ts';
 import { LibraryView, updateAsset, updateAssetFavorites, type AssetResponseDto, type UserConfigDto } from '@immich/sdk';
 import { modalManager, toastManager } from '@immich/ui';
 import { vitest } from 'vitest';
@@ -135,7 +136,10 @@ describe('view in timeline', () => {
 });
 
 describe('add to album/space entry points', () => {
-  beforeEach(() => vitest.mocked(modalManager.show).mockClear());
+  beforeEach(() => {
+    vitest.mocked(modalManager.show).mockClear();
+    authManager.setUser(factory.user({ id: 'me' }));
+  });
 
   it('timeline bulk "+" opens the unified collection modal with the selected ids', () => {
     const action = getAssetBulkActions(((k: string) => k) as never).AddToAlbum;
@@ -160,7 +164,7 @@ describe('add to album/space entry points', () => {
     // user and the preferences are set, so setting only the user would make every case look
     // non-owned and the assertions unfalsifiable.
     beforeEach(() => authManager.setPreferences(factory.preferences()));
-    afterEach(() => queryClient.clear());
+    afterEach(() => resetAuth());
 
     it('opens the same picker as the timeline when a space editor opens a photo they do not own (#1119)', () => {
       authManager.setUser(factory.user({ id: 'editor-1' }));
@@ -233,7 +237,7 @@ describe('bulk CreateSharedLink action', () => {
     authManager.setUser(factory.user({ id: 'me' }));
   });
   afterEach(() => {
-    queryClient.clear();
+    resetAuth();
     delete selection.ownedAssets;
   });
 
@@ -268,7 +272,7 @@ describe('bulk Tag action', () => {
     selection.isAllUserOwned = false;
   });
   afterEach(() => {
-    queryClient.clear();
+    resetAuth();
     delete selection.isAllUserOwned;
   });
 
@@ -300,14 +304,14 @@ describe('favorite actions — per-user, un-gated from ownership (#763 slice 5)'
   let emitSpy: ReturnType<typeof vitest.spyOn>;
 
   beforeEach(() => {
-    queryClient.clear();
+    resetAuth();
     setSharedLink(undefined);
     emitSpy = vitest.spyOn(eventManager, 'emit');
   });
 
   afterEach(() => {
     emitSpy.mockRestore();
-    queryClient.clear();
+    resetAuth();
     setSharedLink(undefined);
   });
 

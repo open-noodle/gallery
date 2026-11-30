@@ -1331,7 +1331,9 @@ describe('+page.svelte (manual face-review page)', () => {
   });
 
   it('shows the unnamed fallback in the trail until metadata resolves', async () => {
-    vi.mocked(getFaceRepairPersonMetadata).mockResolvedValue(makeMetadata({ name: 'Aurelia' }));
+    const metadata = makeMetadata({ name: 'Aurelia' });
+    const { promise, resolve } = Promise.withResolvers<typeof metadata>();
+    vi.mocked(getFaceRepairPersonMetadata).mockReturnValue(promise);
 
     await render(Page, { props: { data: makePageData() } });
 
@@ -1339,6 +1341,8 @@ describe('+page.svelte (manual face-review page)', () => {
     expect(
       page.getByTestId('breadcrumbs').getByText('admin.face_cleanup_unnamed', { exact: true }).element(),
     ).toBeInTheDocument();
+
+    resolve(metadata);
 
     await vi.waitFor(() => {
       expect(page.getByTestId('breadcrumbs').getByText('Aurelia', { exact: true }).element()).toBeInTheDocument();
