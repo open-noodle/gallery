@@ -13,6 +13,7 @@ import { DuplicateRepository } from 'src/repositories/duplicate.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
@@ -78,7 +79,7 @@ describe('upstream owner-only favorite writes', () => {
         SharedLinkRepository,
         UserRepository,
       ],
-      mock: [EventRepository, LoggingRepository, JobRepository, StorageRepository],
+      mock: [ResourceRepository, EventRepository, LoggingRepository, JobRepository, StorageRepository],
     });
     serviceCtx.getMock(StorageRepository).utimes.mockResolvedValue();
     serviceCtx.getMock(EventRepository).emit.mockResolvedValue();
@@ -100,7 +101,7 @@ describe('upstream owner-only favorite writes', () => {
     const { sut } = newMediumService(AssetService, {
       database: defaultDatabase,
       real: [AccessRepository, AssetRepository, GalleryAssetRepository, AssetFavoriteRepository],
-      mock: [LoggingRepository],
+      mock: [ResourceRepository, LoggingRepository],
     });
     const { asset: source } = await ctx.newAsset({ ownerId: user.id, isFavorite: true });
     const { asset: target } = await ctx.newAsset({ ownerId: user.id });
@@ -139,7 +140,7 @@ describe('upstream owner-only favorite writes', () => {
         SystemMetadataRepository,
         TagRepository,
       ],
-      mock: [EventRepository, JobRepository, LoggingRepository],
+      mock: [ResourceRepository, EventRepository, JobRepository, LoggingRepository],
     });
     serviceCtx.getMock(EventRepository).emit.mockResolvedValue();
     serviceCtx.getMock(JobRepository).queueAll.mockResolvedValue();
