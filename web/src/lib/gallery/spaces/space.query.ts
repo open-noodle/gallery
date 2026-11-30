@@ -51,7 +51,6 @@ const onSpaceAlbumsChange = (spaceId: string) =>
 
 // Asset and album-link changes move a space's activity and album counts. The query client already
 // drops every cached query on logout.
-// eslint-disable-next-line unicorn/no-top-level-side-effects
 eventManager.on({
   SpaceAddAssets: () => void invalidateSpaces(),
   SpaceRemoveAssets: () => void invalidateSpaces(),
