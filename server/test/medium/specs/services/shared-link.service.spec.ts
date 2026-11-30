@@ -6,6 +6,7 @@ import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AlbumRepository } from 'src/repositories/album.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedLinkAssetRepository } from 'src/repositories/shared-link-asset.repository.js';
 import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
@@ -29,7 +30,7 @@ const setup = (db?: Kysely<DB>) => {
       SharedLinkAssetRepository,
       SpaceAlbumRepository,
     ],
-    mock: [LoggingRepository, StorageRepository],
+    mock: [ResourceRepository, LoggingRepository, StorageRepository],
   });
 };
 

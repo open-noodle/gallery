@@ -34,10 +34,13 @@ const isRoute = (path: string[]) => routes.some((route) => route.length === path
 
 const isRoutePrefix = (path: string[]) => routes.some((route) => route.length > path.length && startsWith(route, path));
 
-const entries = Object.entries(Resource).map(([name, resource]) => ({
-  name: name as ResourceName,
-  path: (resource as (sample: typeof params) => string)(params),
-}));
+// Gallery: the cluster group routes are not mounted.
+const entries = Object.entries(Resource)
+  .filter(([name]) => !name.startsWith('clusterGroup'))
+  .map(([name, resource]) => ({
+    name: name as ResourceName,
+    path: (resource as (sample: typeof params) => string)(params),
+  }));
 
 describe('Resource', () => {
   it.each(entries.filter(({ name }) => !prefixOnly.has(name)))('$name ($path) is a GET route', ({ path }) => {

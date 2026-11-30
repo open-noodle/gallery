@@ -20,9 +20,11 @@ import type { ArgOf } from 'src/repositories/event.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { ProcessRepository } from 'src/repositories/process.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
+import { Resource } from 'src/resource-paths.js';
 import { getConfig } from 'src/utils/config.js';
 import {
   UnsupportedPostgresError,
@@ -70,6 +72,8 @@ export class DatabaseBackupService {
     // Gallery-fork: all backup file IO goes through storage backends, so the destination is
     // configuration rather than a hardcoded path. See src/gallery/utils/backup-store.ts.
     private readonly backupStore: BackupStoreResolver,
+    @Optional()
+    private readonly resourceRepository?: ResourceRepository,
   ) {
     this.logger.setContext(this.constructor.name);
   }
@@ -441,6 +445,10 @@ export class DatabaseBackupService {
       throw error;
     }
     await this.promoteToRemote(store, filename);
+    this.resourceRepository?.send({
+      userIds: await this.userRepository.getAdminIds(),
+      changed: [Resource.databaseBackups()],
+    });
   }
 
   /**
@@ -555,6 +563,10 @@ export class DatabaseBackupService {
         await Promise.all([deleteLocal(), ...(remote ? [remote.backend.delete(key)] : [])]);
       }),
     );
+    this.resourceRepository?.send({
+      userIds: await this.userRepository.getAdminIds(),
+      changed: [Resource.databaseBackups()],
+    });
   }
 
   async cleanupDatabaseBackups() {
