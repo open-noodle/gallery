@@ -20,7 +20,6 @@ import { websocketMock } from '#lib/gallery/__mocks__/websocket.mock.ts';
 */
 // this module exists precisely to register the websocket mock on import
 // (documented usage above)
-// eslint-disable-next-line unicorn/no-top-level-side-effects
 vi.mock('#lib/stores/websocket.js', async () => {
   // imported here: the factory is hoisted above this module's imports
   const { writable } = await import('svelte/store');

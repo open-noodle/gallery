@@ -54,7 +54,6 @@
     currentFolderId = null,
     canManage,
     members = [],
-    // eslint-disable-next-line no-useless-assignment -- a $bindable output, written for the parent
     groupIds = $bindable([]),
     searchQuery = '',
     onUnlink,
