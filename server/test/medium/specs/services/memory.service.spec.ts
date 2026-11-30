@@ -22,6 +22,7 @@ import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { MemoryRepository } from 'src/repositories/memory.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
@@ -52,7 +53,7 @@ const setup = (db?: Kysely<DB>) => {
       PartnerRepository,
       PersonRepository,
     ],
-    mock: [JobRepository, LoggingRepository],
+    mock: [ResourceRepository, JobRepository, LoggingRepository],
   });
   // The nightly run end to end: MemoryGenerate queues the rule-memory job, run inline here.
   const ruleSut = ctx.getService(RuleMemoryService);

@@ -16,6 +16,7 @@ import { checkAssetEditAccess } from 'src/gallery/utils/access-grants.js';
 import { logCrossOwnerEdit } from 'src/gallery/utils/cross-owner-edit.js';
 import { AccessRepository } from 'src/repositories/access.repository.js';
 import { AssetFavoriteRepository } from 'src/repositories/asset-favorite.repository.js';
+import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { requireAccess } from 'src/utils/access.js';
 import { isPanorama } from 'src/utils/asset.util.js';
@@ -85,8 +86,10 @@ export class GalleryAssetService extends BaseService {
     return { assets: [...spaceIds].map(([assetId, ids]) => ({ assetId, spaceIds: ids })) };
   }
 
-  updateFavorites(auth: AuthDto, dto: AssetFavoriteUpdateDto): Promise<void> {
-    return updateAssetFavorites(this.accessRepository, this.assetFavoriteRepository, auth, dto);
+  async updateFavorites(auth: AuthDto, dto: AssetFavoriteUpdateDto): Promise<void> {
+    await updateAssetFavorites(this.accessRepository, this.assetFavoriteRepository, auth, dto);
+    // Favorites are per user, so only the caller's own tabs change (upstream sends the same from updateAssets).
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.assets(), Resource.mapMarkers()] });
   }
 
   async getTrim(auth: AuthDto, id: string): Promise<AssetVideoTrimResponseDto> {
