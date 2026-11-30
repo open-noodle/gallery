@@ -166,7 +166,6 @@ class SpaceBadges {
 
 export const spaceBadges = new SpaceBadges();
 
-// eslint-disable-next-line unicorn/no-top-level-side-effects
 eventManager.on({
   SpaceAddAssets: ({ assetIds }) => {
     spaceBadges.spacesChanged();
