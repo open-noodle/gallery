@@ -57,6 +57,8 @@ const ACTORS = {
   'viewer promoted to editor': { role: 'editor', s1: 'editor' },
   'editor demoted to viewer': { role: 'viewer', s1: 'viewer' },
   'editor of an ownerless tree': { role: 'editor', s1: 'none', direct: true },
+  'editor here, with a link they cannot follow': { role: 'editor', s1: 'none', direct: true },
+  'maker of a link who lost the other tree': { role: 'editor', s1: 'none', direct: true },
   'removed space member': { role: 'none', s1: 'none' },
   'removed direct share': { role: 'none', s1: 'none' },
   'member of a space it was unlinked from': { role: 'none', s1: 'none' },
@@ -198,6 +200,22 @@ const buildWorld = async (ctx: FamilyCtx, label: Actor) => {
         .where('userId', '=', actor.id)
         .execute();
       await repository.unlinkOwnedFromSpace(formerSpace.id, owner.id, ctx.database);
+      break;
+    }
+    case 'editor here, with a link they cannot follow':
+    case 'maker of a link who lost the other tree': {
+      await share(ctx, tree.id, actor, FamilyTreeRole.Editor);
+      const elsewhere = await newTree(ctx, outsider, ['a elsewhere'], 'Elsewhere');
+      const isMaker = label === 'maker of a link who lost the other tree';
+      const maker = isMaker ? actor : outsider;
+      // Edits both trees when the link is made; the actor then loses the other one.
+      await share(ctx, isMaker ? elsewhere.id : tree.id, maker, FamilyTreeRole.Editor);
+      await ctx.database
+        .transaction()
+        .execute((trx) => repository.addSync(tree.ids.a, elsewhere.ids['a elsewhere'], maker.id, trx));
+      if (isMaker) {
+        await repository.unshareWithUser(elsewhere.id, actor.id);
+      }
       break;
     }
     case 'partner of the owner': {
