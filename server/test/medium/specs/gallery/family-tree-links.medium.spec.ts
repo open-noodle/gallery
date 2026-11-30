@@ -635,6 +635,37 @@ describe('at the same time', () => {
     expect((await memberOf(ctx, a, ruthA)).name).toBe((await memberOf(ctx, b, ruthB)).name);
   });
 
+  it('a link made while a change was taking its locks is included: it starts over with the larger set', async () => {
+    const { ctx, alice, eve, a, ruthA } = await world();
+    await share(ctx, a, eve, FamilyTreeRole.Editor);
+    const c = await newTree(ctx, eve, ['Ruth'], 'C');
+    const repository = ctx.get(FamilyTreeRepository);
+    const lock = FamilyTreeRepository.prototype.lockTrees;
+    const sets: string[][] = [];
+    const spy = vi.spyOn(FamilyTreeRepository.prototype, 'lockTrees').mockImplementation(async function (
+      this: FamilyTreeRepository,
+      ids,
+      trx,
+    ) {
+      sets.push([...ids]);
+      const locked = await lock.call(this, ids, trx);
+      if (sets.length === 1) {
+        // Somebody else links Ruth into a third tree just after the first set was read.
+        await ctx.database.transaction().execute((other) => repository.addSync(ruthA, c.ids.Ruth, eve.id, other));
+      }
+      return locked;
+    });
+    const { version } = await memberOf(ctx, a, ruthA);
+    await familyService(ctx).change(authOf(alice), a, {
+      operations: [{ type: Op.PersonUpdate, memberId: ruthA, version, name: 'Ruth, renamed' }],
+    });
+    spy.mockRestore();
+    expect(sets).toHaveLength(2);
+    expect(sets[0]).not.toContain(c.id);
+    expect(sets[1]).toContain(c.id);
+    expect((await memberOf(ctx, c.id, c.ids.Ruth)).name).toBe('Ruth, renamed');
+  });
+
   it('two batches cannot add up to a loop or a third main parent', async () => {
     const ctx = setupFamily(database);
     const { user } = await ctx.newUser();
