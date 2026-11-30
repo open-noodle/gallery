@@ -1,3 +1,4 @@
+import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { getFilteredMapMarkers } from '@immich/sdk';
 import { keepPreviousData, queryOptions } from '@tanstack/svelte-query';
 
@@ -10,7 +11,7 @@ not refetch, a superseded request is dropped, and the previous markers stay up w
 */
 export const getFilteredAlbumMapMarkersQuery = (albumId: string, options: FilteredMapMarkerOptions) =>
   queryOptions({
-    queryKey: ['album', albumId, 'map-markers', 'filtered', options],
+    queryKey: [...QueryKeys.albumMapMarkers({ id: albumId }), 'filtered', options],
     queryFn: ({ signal }) => getFilteredMapMarkers(options, { signal }),
     placeholderData: keepPreviousData,
   });
