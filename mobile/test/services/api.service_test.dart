@@ -3,8 +3,20 @@ import 'package:http/http.dart';
 import 'package:http/testing.dart';
 import 'package:immich_mobile/infrastructure/repositories/network.repository.dart';
 import 'package:immich_mobile/services/api.service.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 void main() {
+  // Gallery: ApiService reads the app version for its x-gallery-app header.
+  setUpAll(
+    () => PackageInfo.setMockInitialValues(
+      appName: 'Gallery',
+      packageName: 'app',
+      version: '5.0.0',
+      buildNumber: '1',
+      buildSignature: '',
+    ),
+  );
+
   List<Request> redirect(String from, String to) {
     final requests = <Request>[];
     NetworkRepository.client = MockClient((request) async {
