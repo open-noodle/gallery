@@ -35,50 +35,32 @@ export const getScopedPersonNames = async (personIds: string[]) => {
 };
 
 type SearchSelectionOptions = {
-  getAssets: () => AssetResponseDto[];
-  setAssets: (assets: AssetResponseDto[]) => void;
+  updateAssets: (update: (assets: AssetResponseDto[]) => AssetResponseDto[]) => void;
   getVisibility: () => AssetVisibility | undefined;
   onDelete: (assetIds: string[]) => void;
-  reload: () => Promise<void>;
+  reload: () => void;
 };
 
 /**
 Hands the page's selection to the command palette, and returns the result-list updates the
 favorite and archive actions share with it. Call during component init.
 */
-export const registerSearchSelection = ({
-  getAssets,
-  setAssets,
-  getVisibility,
-  onDelete,
-  reload,
-}: SearchSelectionOptions) => {
-  const onFavorite = (ids: string[], isFavorite: boolean) => {
-    for (const id of ids) {
-      const asset = getAssets().find((asset) => asset.id === id);
-      if (asset) {
-        asset.isFavorite = isFavorite;
-      }
-    }
+export const registerSearchSelection = ({ updateAssets, getVisibility, onDelete, reload }: SearchSelectionOptions) => {
+  const patch = (ids: string[], changes: Partial<AssetResponseDto>) => {
+    const idSet = new Set(ids);
+    updateAssets((assets) => assets.map((asset) => (idSet.has(asset.id) ? { ...asset, ...changes } : asset)));
   };
+
+  const onFavorite = (ids: string[], isFavorite: boolean) => patch(ids, { isFavorite });
 
   const onArchive = (ids: string[], visibility: AssetVisibility) => {
-    const idSet = new Set(ids);
     const termsVisibility = getVisibility();
     if (termsVisibility && termsVisibility !== visibility) {
-      setAssets(getAssets().filter((asset) => !idSet.has(asset.id)));
+      const idSet = new Set(ids);
+      updateAssets((assets) => assets.filter(({ id }) => !idSet.has(id)));
       return;
     }
-    for (const id of ids) {
-      const asset = getAssets().find((asset) => asset.id === id);
-      if (asset) {
-        asset.visibility = visibility;
-      }
-    }
-  };
-
-  const onUndoDelete = () => {
-    void reload();
+    patch(ids, { visibility });
   };
 
   registerSelectionContext({
@@ -88,7 +70,7 @@ export const registerSearchSelection = ({
     getOnFavorite: () => onFavorite,
     getOnArchive: () => onArchive,
     getOnDelete: () => onDelete,
-    getOnUndoDelete: () => onUndoDelete,
+    getOnUndoDelete: () => reload,
   });
 
   return { onFavorite, onArchive };

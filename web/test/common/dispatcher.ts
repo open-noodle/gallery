@@ -9,6 +9,7 @@ const mutationMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const readOperations = new Set<OperationId>([
   'searchAssets',
   'searchSmart',
+  'searchLargeAssets',
   'getDownloadInfo',
   'downloadArchive',
   'checkBulkUpload',
@@ -25,6 +26,7 @@ export type Response = {
   body?: Uint8Array<ArrayBuffer> | string;
   contentType?: string;
   headers?: Record<string, string>;
+  networkError?: boolean;
 };
 
 export class OperationSpy<K extends OperationId> extends Spy<Call<K>> {
@@ -140,6 +142,9 @@ export class Dispatcher {
       const message = error instanceof Error ? (error.stack ?? error.message) : String(error);
       this.failures.push(`${operation.operationId}: ${message}`);
       return { status: 500, json: { message: `Mock handler for ${operation.operationId} threw` } };
+    }
+    if (result && 'networkError' in result) {
+      return { status: 0, networkError: true };
     }
     if (result && 'body' in result && result.body !== undefined) {
       return {

@@ -28,7 +28,12 @@ export const createApp = (page: Page, data: MockData) => {
     dialog,
     dialogButton: (name: string) => dialog.getByRole('button', { name, exact: true }),
     toast: (text: string | RegExp) => page.getByText(text),
+    text: (text: string | RegExp) => page.getByText(text, { exact: true }),
     undoButton: page.getByRole('button', { name: 'undo', exact: true }),
+
+    errorPage: {
+      title: page.getByRole('heading', { name: 'error_title' }),
+    },
 
     maintenanceMode: {
       title: page.getByRole('heading', { name: 'maintenance_title', exact: true }),
@@ -112,6 +117,8 @@ export const createApp = (page: Page, data: MockData) => {
       child: (name: string) => page.getByRole('main').getByRole('button', { name, exact: true }),
     },
 
+    folders: createFolders(page),
+
     workflow: {
       nameInput: labelled('name'),
     },
@@ -121,6 +128,7 @@ export const createApp = (page: Page, data: MockData) => {
       summary: page.getByTestId('album-details'),
       selectPhotosButton: button('select_photos'),
       mapButton: labelled('map'),
+      slideshowButton: labelled('slideshow'),
       mapDialog: page.getByRole('dialog'),
       mapMarkers: page.getByRole('dialog').locator('.maplibregl-marker'),
       optionsMenuButton: labelled('album_options'),
@@ -138,6 +146,11 @@ export const createApp = (page: Page, data: MockData) => {
 
     memories: {
       card: () => page.getByTestId('memory-card'),
+      cover: (index: number) => page.getByTestId('memory-card').nth(index).getByRole('img'),
+      filtersButton: labelled('filters'),
+      onlyFavoritesSwitch: dialog.getByRole('switch', { name: 'only_favorites' }),
+      showUpcomingSwitch: dialog.getByRole('switch', { name: 'memories_show_upcoming' }),
+      saveFiltersButton: dialog.getByRole('button', { name: 'save', exact: true }),
     },
 
     person: {
@@ -162,6 +175,18 @@ export const createApp = (page: Page, data: MockData) => {
 
     memory: {
       root: memoryRoot,
+      photo: memoryRoot.locator('.main-view img'),
+      favoriteButton: memoryRoot.getByRole('button', { name: 'favorite', exact: true }),
+      unfavoriteButton: memoryRoot.getByRole('button', { name: 'unfavorite', exact: true }),
+      removeMemory: async () => {
+        await memoryRoot.getByRole('button', { name: 'menu', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'remove_memory', exact: true }).click();
+      },
+      removePhoto: async () => {
+        await memoryRoot.getByRole('button', { name: 'menu', exact: true }).click();
+        await page.getByRole('menuitem', { name: 'remove_photo_from_memory', exact: true }).click();
+      },
+      currentMemoryId: () => new URL(page.url()).pathname.match(/\/memories\/([^/]+)/)?.[1],
       gallery: {
         root: memoryGallery,
         thumbnail: (asset: Asset) =>
@@ -246,8 +271,19 @@ export const createApp = (page: Page, data: MockData) => {
 
     timeline: createTimeline(page, data),
 
+    largeFiles: {
+      thumbnails: page.locator('[data-asset]'),
+      thumbnail: (asset: { id: string }) => page.locator(`[data-asset="${asset.id}"]`),
+    },
     duplicates: {
       viewButton: button('view'),
+    },
+    geolocation: {
+      chooseOnMapButton: button('location_picker_choose_on_map'),
+      applyButton: button('apply_count'),
+      unselectAllButton: button('unselect_all'),
+      gpsBadge: (asset: Asset) => page.locator(`[data-asset-id="${asset.id}"]`).getByText('gps', { exact: true }),
+      locationPicker: createLocationPicker(page),
     },
 
     viewer,
@@ -268,6 +304,7 @@ const createTimeline = (page: Page, data: MockData) => {
   const grid = page.locator('#asset-grid');
   const thumbnails = page.locator('[data-thumbnail-focus-container]');
   const thumbnail = (asset: Asset) => page.locator(`[data-thumbnail-focus-container][data-asset="${asset.id}"]`);
+  const currentScrollTop = () => grid.evaluate((element) => element.scrollTop);
   const menuItem = async (name: string) => {
     await page.getByLabel('menu', { exact: true }).click();
     await page.getByRole('menuitem', { name, exact: true }).click();
@@ -288,6 +325,7 @@ const createTimeline = (page: Page, data: MockData) => {
     grid,
     thumbnails,
     thumbnail,
+    thumbnailImage: (asset: Asset) => thumbnail(asset).locator('img').first(),
     selected: page.locator('[data-thumbnail-focus-container][data-selected]'),
     addPhotosButton: page.getByLabel('add_photos', { exact: true }),
     albumPicker: {
@@ -314,6 +352,11 @@ const createTimeline = (page: Page, data: MockData) => {
       unlinkLivePhoto: () => menuItem('unlink_motion_video'),
       stack: () => menuItem('stack'),
       unstack: () => menuItem('unstack'),
+
+      moveOffLockedFolder: async () => {
+        await page.getByRole('button', { name: 'move_off_locked_folder', exact: true }).click();
+        await page.getByRole('dialog').getByRole('button', { name: 'move', exact: true }).click();
+      },
 
       moveToLockedFolder: async () => {
         await menuItem('move_to_locked_folder');
@@ -374,10 +417,11 @@ const createTimeline = (page: Page, data: MockData) => {
       await page.getByRole('button', { name: 'confirm', exact: true }).click();
     },
 
+    currentScrollTop,
+
     scrollTop: async () => {
-      const read = () => grid.evaluate((element) => element.scrollTop);
-      await expect.poll(read).toBeGreaterThan(0);
-      return read();
+      await expect.poll(currentScrollTop).toBeGreaterThan(0);
+      return currentScrollTop();
     },
 
     renderedMonths: async () => {
@@ -402,6 +446,20 @@ const createTimeline = (page: Page, data: MockData) => {
 
     expectAtTop: (asset: Asset) => alignedWith(asset, 'top'),
     expectAtBottom: (asset: Asset) => alignedWith(asset, 'bottom'),
+  };
+};
+
+const createFolders = (page: Page) => {
+  const content = page.locator('section', { has: page.locator('[data-thumbnail-focus-container]') }).last();
+  const currentScrollTop = () => content.evaluate((element) => element.scrollTop);
+
+  return {
+    currentScrollTop,
+
+    scrollTop: async () => {
+      await expect.poll(currentScrollTop).toBeGreaterThan(0);
+      return currentScrollTop();
+    },
   };
 };
 
@@ -445,6 +503,7 @@ const createViewer = (page: Page) => {
       .getByRole('navigation')
       .filter({ has: page.getByLabel('exit_slideshow', { exact: true }) })
       .getByRole('button', { name: /^(play|pause)$/ }),
+    slideshowNextButton: page.getByLabel('next', { exact: true }),
     description: page.getByPlaceholder('add_a_description'),
     rating: page.getByTestId('star-container'),
     editDateButton: page.getByTestId('detail-panel-edit-date-button'),
@@ -489,6 +548,7 @@ const createViewer = (page: Page) => {
     },
     media,
     video: content.locator('video'),
+    isVideoPaused: () => content.locator('video').evaluate((element: HTMLVideoElement) => element.paused),
     image: (quality: 'thumbnail' | 'preview' | 'original') => content.getByTestId(quality).filter({ visible: true }),
     stackThumbnail: (asset: Asset) => stack.locator(`[data-asset="${asset.id}"]`),
     stackAssets: stack.locator('[data-asset]'),
@@ -528,11 +588,16 @@ const createViewer = (page: Page) => {
 
     openSlideshow: () => moreMenuItem('slideshow'),
     download: () => moreMenuItem('download'),
+    viewInTimeline: () => moreMenuItem('view_in_timeline'),
     archive: () => moreMenuItem('to_archive'),
     unarchive: () => moreMenuItem('unarchive'),
     unstack: () => moreMenuItem('unstack'),
     setStackPrimary: () => moreMenuItem('set_stack_primary_asset'),
     removeFromStack: () => moreMenuItem('viewer_remove_from_stack'),
+    keepThisDeleteOthers: async () => {
+      await moreMenuItem('keep_this_delete_others');
+      await page.getByRole('dialog').getByRole('button', { name: 'delete_others', exact: true }).click();
+    },
     restore: () => moreMenuItem('restore'),
     setFeaturedPhoto: () => moreMenuItem('set_as_featured_photo'),
     personThumbnail: (name: string) => detailPanel.getByRole('img', { name, exact: true }),
@@ -541,6 +606,11 @@ const createViewer = (page: Page) => {
 
     moveToLockedFolder: async () => {
       await moreMenuItem('move_to_locked_folder');
+      await page.getByRole('dialog').getByRole('button', { name: 'move', exact: true }).click();
+    },
+
+    moveOffLockedFolder: async () => {
+      await moreMenuItem('move_off_locked_folder');
       await page.getByRole('dialog').getByRole('button', { name: 'move', exact: true }).click();
     },
 

@@ -758,7 +758,7 @@ describe(QueueService.name, () => {
 
     it('should handle a clear failed command', async () => {
       mocks.job.getJobCounts.mockResolvedValue(factory.queueStatistics());
-      mocks.job.clear.mockResolvedValue([]);
+      mocks.job.clear.mockResolvedValue(0);
 
       await sut.runCommandLegacy(QueueName.MetadataExtraction, { command: QueueCommand.ClearFailed, force: false });
 
