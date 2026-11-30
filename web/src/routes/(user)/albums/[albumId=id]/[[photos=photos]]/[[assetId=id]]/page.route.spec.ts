@@ -1,6 +1,6 @@
-import TestWrapper from '#lib/components/TestWrapper.svelte';
 import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-page.mock.svelte.ts';
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
+import TestWrapper from '#lib/gallery/components/query-test-wrapper.svelte';
 import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { getAlbumInfoQuery } from '#lib/queries/album.query.ts';

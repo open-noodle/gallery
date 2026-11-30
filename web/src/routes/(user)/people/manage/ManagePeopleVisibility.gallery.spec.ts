@@ -1,8 +1,9 @@
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
+import { queryClient } from '#lib/queries/client.ts';
+import { getAllPeoplePagesQuery } from '#lib/queries/person.query.ts';
 import { factory } from '#test/unit/factories.ts';
 import { renderWithTooltips } from '#test/unit/helpers.ts';
 import type { PersonResponseDto } from '@immich/sdk';
-import type { ComponentProps } from 'svelte';
 import { expect, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import ManagePeoplePage from './+page.svelte';
@@ -24,20 +25,18 @@ vi.mock('@immich/ui', async (importOriginal) => {
   };
 });
 
-const getData = (
-  people: PersonResponseDto[],
-  hasNextPage = false,
-): ComponentProps<typeof ManagePeoplePage>['data'] => ({
-  error: undefined,
-  meta: { title: 'Manage people visibility' },
-  asset: undefined,
-  people: {
-    people,
-    total: people.length,
-    hidden: people.filter((person) => person.isHidden).length,
-    hasNextPage,
-  },
-});
+const loadPeople = (people: PersonResponseDto[]) =>
+  queryClient.setQueryData(getAllPeoplePagesQuery({ withHidden: true }).queryKey, {
+    pages: [
+      {
+        people,
+        total: people.length,
+        hidden: people.filter((person) => person.isHidden).length,
+        hasNextPage: false,
+      },
+    ],
+    pageParams: [undefined],
+  });
 
 describe('People manage page', () => {
   beforeEach(() => {
@@ -55,7 +54,8 @@ describe('People manage page', () => {
       { id: 'a', success: true },
       { id: 'b', success: false },
     ]);
-    await renderWithTooltips(ManagePeoplePage, { data: getData(people) });
+    loadPeople(people);
+    await renderWithTooltips(ManagePeoplePage, {});
 
     await userEvent.click(page.getByTestId('visibility-person-a'));
     await userEvent.click(page.getByTestId('visibility-person-b'));

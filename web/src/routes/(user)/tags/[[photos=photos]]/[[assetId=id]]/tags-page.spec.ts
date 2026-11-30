@@ -1,5 +1,7 @@
+import { queryClient } from '#lib/queries/client.ts';
+import { getAllTagsQuery } from '#lib/queries/tag.query.ts';
 import { renderWithTooltips } from '#test/unit/helpers.ts';
-import { AssetVisibility, type TagResponseDto } from '@immich/sdk';
+import { AssetVisibility, getAllTags, type TagResponseDto } from '@immich/sdk';
 import { expect } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import TagsPage from './+page.svelte';
@@ -169,9 +171,11 @@ function makeTag(overrides: Partial<TagResponseDto> = {}): TagResponseDto {
 
 function renderPage(overrides: { tags?: TagResponseDto[]; path?: string; title?: string } = {}) {
   const title = overrides.title ?? 'Trips';
+  const tags = overrides.tags ?? [makeTag()];
+  queryClient.setQueryData(getAllTagsQuery().queryKey, tags);
+  vi.mocked(getAllTags).mockResolvedValue(tags);
   const props = {
     data: {
-      tags: overrides.tags ?? [makeTag()],
       path: overrides.path ?? 'Trips',
       meta: { title },
     },

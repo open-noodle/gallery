@@ -1,6 +1,6 @@
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-import { queryClient } from '#lib/queries/client.ts';
 import { factory } from '#test/unit/factories.ts';
+import { resetAuth } from '#test/unit/gallery-auth.ts';
 import { LibraryView, type SharedSpaceResponseDto } from '@immich/sdk';
 import {
   librarySpaces,
@@ -22,7 +22,7 @@ describe('library view', () => {
   afterEach(() => {
     libraryView.current = 'both';
     librarySpaces.list = undefined;
-    queryClient.clear();
+    resetAuth();
   });
 
   it('leaves the timeline query alone on both', () => {

@@ -1,8 +1,8 @@
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-import { queryClient } from '#lib/queries/client.ts';
 import { Route } from '#lib/route.ts';
 import { manualReviewOwnerId } from '#lib/stores/face-cleanup-manual-review.store.ts';
 import { factory } from '#test/unit/factories.ts';
+import { resetAuth } from '#test/unit/gallery-auth.ts';
 import { getFaceRepairOwnerPeople, type FaceRepairOwnerPeopleResponseDto } from '@immich/sdk';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
@@ -154,7 +154,7 @@ describe('+page.svelte (manual face-cleanup people browser)', () => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-    queryClient.clear();
+    resetAuth();
   });
 
   // ---- 1. owner selector lists users from the load data ----

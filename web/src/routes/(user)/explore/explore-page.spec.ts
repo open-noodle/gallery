@@ -1,4 +1,7 @@
 import TestWrapper from '#lib/components/TestWrapper.svelte';
+import { queryClient } from '#lib/queries/client.ts';
+import { getAllPeopleQuery } from '#lib/queries/person.query.ts';
+import { getExploreDataQuery } from '#lib/queries/search.query.ts';
 import { factory } from '#test/unit/factories.ts';
 import { Type, type PersonResponseDto, type SearchExploreResponseDto } from '@immich/sdk';
 import type { Component } from 'svelte';
@@ -23,15 +26,15 @@ function makePerson(overrides: Partial<PersonResponseDto> = {}): PersonResponseD
 }
 
 async function renderPage(people: PersonResponseDto[] = [makePerson()], items: SearchExploreResponseDto[] = []) {
+  queryClient.setQueryData(getExploreDataQuery().queryKey, items);
+  queryClient.setQueryData(getAllPeopleQuery({ withHidden: false, withSharedSpaces: true }).queryKey, {
+    people,
+    total: people.length,
+    hidden: 0,
+    hasNextPage: false,
+  });
   const props = {
     data: {
-      explore: items,
-      people: {
-        people,
-        total: people.length,
-        hidden: 0,
-        hasNextPage: false,
-      },
       memories: [],
       meta: { title: 'Explore' },
     },
