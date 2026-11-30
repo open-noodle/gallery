@@ -2,15 +2,15 @@
 sidebar_position: 15
 ---
 
-# Environment Variables
+# Environment variables
 
 :::caution
 
 To change environment variables, you must recreate the Gallery containers.
 Just restarting the containers does not replace the environment within the container!
 
-In order to recreate the container using docker compose, run `docker compose up -d`.
-In most cases docker will recognize that the `.env` file has changed and recreate the affected containers.
+In order to recreate the container using Docker Compose, run `docker compose up -d`.
+In most cases Docker will recognize that the `.env` file has changed and recreate the affected containers.
 If this does not work, try running `docker compose up -d --force-recreate`.
 
 :::
@@ -96,7 +96,7 @@ Information on the current workers can be found [here](/administration/jobs-work
 
 \*2: If not provided, the appropriate extension to use is auto-detected at startup by inspecting the database. When multiple extensions are installed, the order of preference is VectorChord, pgvector.
 
-\*3: Uses either [`postgresql.ssd.conf`](https://github.com/immich-app/base-images/blob/main/postgres/postgresql.ssd.conf) or [`postgresql.hdd.conf`](https://github.com/immich-app/base-images/blob/main/postgres/postgresql.hdd.conf) which mainly controls the Postgres `effective_io_concurrency` setting to allow for concurrenct IO on SSDs and sequential IO on HDDs.
+\*3: Uses either [`postgresql.ssd.conf`](https://github.com/immich-app/base-images/blob/main/postgres/postgresql.ssd.conf) or [`postgresql.hdd.conf`](https://github.com/immich-app/base-images/blob/main/postgres/postgresql.hdd.conf) which mainly controls the Postgres `effective_io_concurrency` setting to allow for concurrent IO on SSDs and sequential IO on HDDs.
 
 :::info
 

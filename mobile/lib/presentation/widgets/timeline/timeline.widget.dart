@@ -28,23 +28,18 @@ import 'package:immich_mobile/presentation/widgets/timeline/timeline_pinch_zoom.
 import 'package:immich_mobile/providers/infrastructure/readonly_mode.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
+import 'package:immich_mobile/providers/system_occlusions.provider.dart';
 import 'package:immich_mobile/providers/timeline/multiselect.provider.dart';
 import 'package:immich_mobile/providers/timeline/timeline_grouping.provider.dart';
 import 'package:immich_mobile/routing/app_navigation_observer.dart';
 import 'package:immich_mobile/utils/debounce.dart';
 import 'package:immich_mobile/widgets/common/immich_sliver_app_bar.dart';
-import 'package:immich_mobile/widgets/common/mesmerizing_sliver_app_bar.dart';
 import 'package:immich_mobile/widgets/common/selection_sliver_app_bar.dart';
-
-double timelineScrubberSnappingOffset({required double? topSliverWidgetHeight, required double appBarExpandedHeight}) {
-  return (topSliverWidgetHeight ?? 0) + appBarExpandedHeight;
-}
 
 class Timeline extends ConsumerWidget {
   const Timeline({
     super.key,
     this.topSliverWidget,
-    this.topSliverWidgetHeight,
     this.bottomSliverWidget,
     this.showStorageIndicator = false,
     this.withStack = false,
@@ -62,7 +57,6 @@ class Timeline extends ConsumerWidget {
   });
 
   final Widget? topSliverWidget;
-  final double? topSliverWidgetHeight;
   final Widget? bottomSliverWidget;
   final bool showStorageIndicator;
   final Widget? appBar;
@@ -97,7 +91,6 @@ class Timeline extends ConsumerWidget {
       builder: (_, constraints) {
         final sliverTimeline = _SliverTimeline(
           topSliverWidget: topSliverWidget,
-          topSliverWidgetHeight: topSliverWidgetHeight,
           bottomSliverWidget: bottomSliverWidget,
           appBar: appBar,
           bottomSheet: bottomSheet,
@@ -153,7 +146,6 @@ class _AlwaysReadOnlyNotifier extends ReadOnlyModeNotifier {
 class _SliverTimeline extends ConsumerStatefulWidget {
   const _SliverTimeline({
     this.topSliverWidget,
-    this.topSliverWidgetHeight,
     this.bottomSliverWidget,
     this.appBar,
     this.bottomSheet,
@@ -168,7 +160,6 @@ class _SliverTimeline extends ConsumerStatefulWidget {
   });
 
   final Widget? topSliverWidget;
-  final double? topSliverWidgetHeight;
   final Widget? bottomSliverWidget;
   final Widget? appBar;
   final Widget? bottomSheet;
@@ -315,6 +306,27 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
     _scrollController.jumpTo(target.clamp(0.0, position.maxScrollExtent));
   }
 
+  void _scrollSegmentToTop(Segment segment) {
+    if (segment.firstIndex == 0) {
+      _scrollController.jumpTo(0);
+      return;
+    }
+
+    final list = _segmentedListKey.currentContext?.findRenderObject() as RenderSliver?;
+    if (list == null) {
+      return;
+    }
+
+    final header = Rect.fromLTWH(0, segment.startOffset, 0, 0);
+    final headerBelowPinnedBars = RenderAbstractViewport.of(list).getOffsetToReveal(list, 0, rect: header).offset;
+    final headerTop = list.constraints.precedingScrollExtent + segment.startOffset;
+    final headerBelowTopBars = headerTop - math.max(list.constraints.overlap, context.padding.top);
+    final headerBelowStatusBar = headerTop - context.padding.top;
+    final scrollsUp = headerBelowTopBars < _scrollController.position.pixels;
+    final target = math.min(headerBelowPinnedBars, scrollsUp ? headerBelowTopBars : headerBelowStatusBar);
+    _scrollController.jumpTo(target.clamp(0.0, _scrollController.position.maxScrollExtent));
+  }
+
   void _onMultiSelectionToggled(_, bool isEnabled) {
     EventStream.shared.emit(MultiSelectToggleEvent(isEnabled));
   }
@@ -378,6 +390,7 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
     final maxHeight = ref.watch(timelineArgsProvider.select((args) => args.maxHeight));
     final isSelectionMode = ref.watch(multiSelectProvider.select((s) => s.forceEnable));
     final isMultiSelectEnabled = ref.watch(multiSelectProvider.select((s) => s.isEnabled));
+    final systemOcclusions = ref.watch(systemOcclusionsProvider);
     final isMultiSelectStatusVisible = !isSelectionMode && isMultiSelectEnabled;
     final isBottomWidgetVisible =
         widget.bottomSheet != null && (isMultiSelectStatusVisible || widget.persistentBottomBar);
@@ -435,10 +448,11 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
                     ],
                   );
                 }
-                final double appBarExpandedHeight = widget.appBar != null && widget.appBar is MesmerizingSliverAppBar
-                    ? 200
-                    : 0;
-                final topPadding = context.padding.top + (widget.appBar == null ? 0 : kToolbarHeight) + 10;
+                final systemUiOverScrubber = _systemUiOverScrubber(context, systemOcclusions, maxHeight);
+                final topPadding = math.max(
+                  context.padding.top + (widget.appBar == null ? 0 : kToolbarHeight) + 10,
+                  systemUiOverScrubber.top,
+                );
 
                 const bottomSheetOpenModifier = 120.0;
                 final pillClearance = widget.withGroupingPill
@@ -446,7 +460,8 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
                     : 0.0;
                 final contentBottomPadding =
                     context.padding.bottom + pillClearance + (isMultiSelectEnabled ? bottomSheetOpenModifier : 0);
-                final scrubberBottomPadding = contentBottomPadding + kScrubberThumbHeight;
+                final scrubberBottomPadding =
+                    math.max(contentBottomPadding, systemUiOverScrubber.bottom) + kScrubberThumbHeight;
 
                 return TimelinePinchZoom(
                   onColumnCountWillChange: () {
@@ -495,10 +510,7 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
                           timelineHeight: maxHeight,
                           topPadding: topPadding,
                           bottomPadding: scrubberBottomPadding,
-                          monthSegmentSnappingOffset: timelineScrubberSnappingOffset(
-                            topSliverWidgetHeight: widget.topSliverWidgetHeight,
-                            appBarExpandedHeight: appBarExpandedHeight,
-                          ),
+                          scrollSegmentToTop: _scrollSegmentToTop,
                           hasAppBar: widget.appBar != null,
                           child: grid,
                         );
@@ -533,6 +545,33 @@ class _SliverTimelineState extends ConsumerState<_SliverTimeline> with WidgetsBi
           ),
         ),
       ),
+    );
+  }
+
+  /// An offset of system UI separate from safe area
+  ///
+  /// iPhone Duo puts the status bar and cameras outside of Flutter 3.47.9 safe area
+  ({double top, double bottom}) _systemUiOverScrubber(
+    BuildContext context,
+    List<Rect> systemOcclusions,
+    double timelineHeight,
+  ) {
+    final screen = MediaQuery.sizeOf(context);
+    final isScrubberOnLeft = Directionality.of(context) == TextDirection.rtl;
+
+    // Connected to the side
+    final onScrubberEdge = systemOcclusions.where(
+      (occlusion) => isScrubberOnLeft ? occlusion.left <= 0 : occlusion.right >= screen.width,
+    );
+
+    return (
+      top: onScrubberEdge
+          .where((occlusion) => occlusion.top <= 0)
+          .fold(0.0, (inset, occlusion) => math.max(inset, occlusion.bottom)),
+
+      bottom: onScrubberEdge
+          .where((occlusion) => occlusion.bottom >= screen.height)
+          .fold(0.0, (inset, occlusion) => math.max(inset, timelineHeight - occlusion.top)),
     );
   }
 }

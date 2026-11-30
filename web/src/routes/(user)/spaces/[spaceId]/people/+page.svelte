@@ -11,6 +11,7 @@
   import SearchBar from '#lib/elements/SearchBar.svelte';
   import { confirmAndMergeSpacePerson, findSpacePersonNamed } from '#lib/gallery/people/space-person-name-merge.ts';
   import { PeopleFilterBy, PeopleSortBy, peopleViewSettings } from '#lib/gallery/stores/preferences.store.ts';
+  import { clearQueryParam } from '#lib/gallery/utils/clear-query-param.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
   import PersonEditBirthDateModal from '#lib/modals/PersonEditBirthDateModal.svelte';
@@ -19,7 +20,6 @@
   import { createCrossOwnerMergeHandlers, runMergeWithCrossOwnerConfirmation } from '#lib/utils/cross-owner-merge.ts';
   import { getSpacePersonThumbnailUrl } from '#lib/utils/global-person-route.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
-  import { clearQueryParam } from '#lib/utils/navigation.ts';
   import { peopleFilterToTypeParam as filterToTypeParam, resolvePeopleFilterBy } from '#lib/utils/people-filter.ts';
   import { formatPeopleHeaderDescription } from '#lib/utils/people-statistics.ts';
   import { appendUniqueById, sortPeople } from '#lib/utils/people-utils.ts';
@@ -639,8 +639,10 @@
               onclick={openVisibilityModal}
               size="small"
               variant="ghost"
-              color="secondary">{$t('show_and_hide_people')}</Button
+              color="secondary"
             >
+              {$t('show_and_hide_people')}
+            </Button>
           {/if}
         </div>
       {/if}

@@ -3,9 +3,6 @@
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
-  import ChangeDate from '#lib/components/timeline/actions/ChangeDateAction.svelte';
-  import ChangeDescription from '#lib/components/timeline/actions/ChangeDescriptionAction.svelte';
-  import ChangeLocation from '#lib/components/timeline/actions/ChangeLocationAction.svelte';
   import DeleteAssets from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
   import FavoriteAction from '#lib/components/timeline/actions/FavoriteAction.svelte';
@@ -14,7 +11,11 @@
   import SelectAllAssets from '#lib/components/timeline/actions/SelectAllAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
+  import type { OnArchive } from '#lib/gallery/actions/on-archive.ts';
   import AlbumStackBulkActions from '#lib/gallery/stack/AlbumStackBulkActions.svelte';
+  import ChangeDate from '#lib/gallery/timeline/actions/ChangeDateAction.svelte';
+  import ChangeDescription from '#lib/gallery/timeline/actions/ChangeDescriptionAction.svelte';
+  import ChangeLocation from '#lib/gallery/timeline/actions/ChangeLocationAction.svelte';
   import type { AssetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import type {
@@ -26,7 +27,7 @@
   import { getSelectionCapabilities } from '#lib/managers/selection-capabilities.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
-  import type { OnArchive, OnDelete, OnFavorite, OnSetVisibility, OnUndoDelete } from '#lib/utils/actions.ts';
+  import type { OnDelete, OnFavorite, OnSetVisibility, OnUndoDelete } from '#lib/utils/actions.ts';
   import { resolveEditableAssetIds } from '#lib/utils/asset-editability.ts';
   import {
     AlbumUserRole,

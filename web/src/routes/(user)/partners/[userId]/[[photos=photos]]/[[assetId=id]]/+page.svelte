@@ -31,15 +31,6 @@
     withStacked: true,
     grouping: timelineGrouping.grouping,
   });
-
-  const handleEscape = () => {
-    if (!assetMultiSelectManager.selectionActive) {
-      return;
-    }
-
-    assetMultiSelectManager.clear();
-    return;
-  };
 </script>
 
 <main class="relative h-dvh overflow-hidden px-2 pt-(--control-bar-height) max-md:pt-(--control-bar-height-md) md:px-6">
@@ -49,7 +40,6 @@
     bind:timelineManager
     {options}
     assetInteraction={assetMultiSelectManager}
-    onEscape={handleEscape}
     {...timelineGrouping.timelineProps}
   />
 </main>

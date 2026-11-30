@@ -55,7 +55,6 @@ class _MainTimelinePageState extends ConsumerState<MainTimelinePage> {
       sharedGrouping: true,
       child: Timeline(
         topSliverWidget: showMemories ? const SliverToBoxAdapter(child: MemoryLane()) : null,
-        topSliverWidgetHeight: showMemories ? 200 : 0,
         showStorageIndicator: true,
         appBar: const PhotosTimelineAppBar(),
         emptyWidget: const TimelineEmptyState(),
