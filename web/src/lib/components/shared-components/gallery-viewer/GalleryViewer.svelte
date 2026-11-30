@@ -1,10 +1,9 @@
 <script lang="ts">
+  import OnEvents from '#lib/components/OnEvents.svelte';
   import type { AssetCursor } from '#lib/components/asset-viewer/AssetViewer.svelte';
-  import type { Action } from '#lib/components/asset-viewer/actions/action.ts';
   import Thumbnail from '#lib/components/assets/thumbnail/Thumbnail.svelte';
   import TimelineBucketCard from '#lib/components/timeline/TimelineBucketCard.svelte';
   import TimelineRouteGroupingBar from '#lib/components/timeline/TimelineRouteGroupingBar.svelte';
-  import { AssetAction } from '#lib/constants.ts';
   import Portal from '#lib/elements/Portal.svelte';
   import { retryOnAnimationFrames } from '#lib/gallery/timeline/timeline-anchor.ts';
   import type { AssetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
@@ -18,7 +17,6 @@
   } from '#lib/managers/timeline-manager/types.ts';
   import AssetDeleteConfirmModal from '#lib/modals/AssetDeleteConfirmModal.svelte';
   import ShortcutsModal from '#lib/modals/ShortcutsModal.svelte';
-  import { Route } from '#lib/route.ts';
   import { keyboardManager } from '#lib/stores/keyboard-manager.svelte.ts';
   import { showDeleteModal } from '#lib/stores/preferences.store.ts';
   import { handlePromiseError } from '#lib/utils.ts';
@@ -37,7 +35,6 @@
   import { modalManager, shortcuts, type ShortcutOptions } from '@immich/ui';
   import { debounce } from 'lodash-es';
   import { t } from 'svelte-i18n';
-  import { goto } from '$app/navigation';
 
   const {
     TIMELINE: { INTERSECTION_EXPAND_TOP, INTERSECTION_EXPAND_BOTTOM },
@@ -344,26 +341,27 @@
     }
   };
 
-  const handleAction = async (action: Action) => {
-    switch (action.type) {
-      case AssetAction.ARCHIVE:
-      case AssetAction.DELETE:
-      case AssetAction.TRASH: {
-        const nextAsset = assetCursor.nextAsset ?? assetCursor.previousAsset;
-        assets.splice(
-          assets.findIndex((currentAsset) => currentAsset.id === action.asset.id),
-          1,
-        );
-        if (assets.length === 0) {
-          await navigate({ targetRoute: 'current', assetId: null });
-        } else if (nextAsset) {
-          await navigateToAsset(nextAsset);
-        }
-        onAssetRemove?.(action.asset.id);
-        break;
-      }
-      // no default
+  const onAssetsRemove = async (assetIds: string[]) => {
+    if (assetIds.includes(assetCursor.current.id)) {
+      await removeViewedAsset();
     }
+  };
+
+  const onAssetUpdate = async ({ id, isArchived }: AssetResponseDto) => {
+    const listedAsset = assets.find((asset) => asset.id === id);
+    if (id === assetCursor.current.id && isArchived && listedAsset && !listedAsset.isArchived) {
+      await removeViewedAsset();
+    }
+  };
+
+  const removeViewedAsset = async () => {
+    const { current, nextAsset, previousAsset } =
+      listedCursor?.current.id === assetCursor.current.id ? listedCursor : assetCursor;
+    assets = assets.filter(({ id }) => id !== current.id);
+    await (assets.length === 0
+      ? navigate({ targetRoute: 'current', assetId: null })
+      : navigateToAsset(nextAsset ?? previousAsset));
+    onAssetRemove?.(current.id);
   };
 
   const assetMouseEventHandler = (asset: TimelineAsset | null) => {
@@ -479,6 +477,12 @@
   // Mounting the viewer through `{#await}` leaves it permanently unreactive on reopen.
   // See lazyComponent().
   const LazyAssetViewer = lazyComponent(() => import('#lib/components/asset-viewer/AssetViewer.svelte'));
+  let listedCursor = $state<AssetCursor>();
+  $effect(() => {
+    if (navigationAssets.some(({ id }) => id === assetCursor.current?.id)) {
+      listedCursor = assetCursor;
+    }
+  });
 </script>
 
 <svelte:window {@attach shortcuts(shortcutList)} />
@@ -568,9 +572,9 @@
   <Portal target="body">
     {#if LazyAssetViewer.current}
       {const AssetViewer = $derived(LazyAssetViewer.current)}
+      <OnEvents onAssetsDelete={onAssetsRemove} onAssetsArchive={onAssetsRemove} {onAssetUpdate} />
       <AssetViewer
         cursor={assetCursor}
-        onAction={handleAction}
         onRandom={handleRandom}
         onAssetChange={updateCurrentAsset}
         onClose={() => {

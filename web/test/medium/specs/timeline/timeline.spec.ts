@@ -32,7 +32,7 @@ const selectOne = async (app: App, asset: AssetResponseDto, run: () => Promise<v
 const failedActions: FailedAction[] = [
   {
     action: 'favorite',
-    operation: 'updateAssets',
+    operation: 'updateAssetFavorites',
     toast: 'errors.unable_to_add_remove_favorites',
     act: (app, { photo }) => selectOne(app, photo, () => app.timeline.selectionBar.favoriteButton.click()),
   },

@@ -104,3 +104,16 @@ Backup `backup/rolling-v40-pre-165-1130`. Chunk 2's CI: green (`e8cffe7953`).
 - **test.skip**: archiving and adding to an album on the search page. `e2e/test-assets` follows upstream (a descendant of ours).
 
 Local: server tsc, build, unit (8,481), selected medium, web tsc, svelte-check, touched web specs, mobile analyze and tests.
+
+## Chunk 4: immich-33529 to immich-33548 (7 commits, up to `821e1ef1d57`)
+
+Backup `backup/rolling-v40-pre-172-1130`. The viewer's archive, delete, restore and lock components are gone; they are items of
+`getAssetActions`, and the timeline reacts to `AssetLeave` / `AssetReturn`.
+
+- Gallery's overlay (`asset-actions.ts`) replaces its items as before. Kept in upstream files: `spaceId` on the read after an
+  undo, the album-stack successor, the space props, quick rotate, and the removal animations. `undoArchiveAssets` is exported.
+- Cleanup's viewer listens to `AssetLeave`; the bulk favorite uses `updateAssetFavoritesMutation` (`gallery/favorites`).
+- `celebrate('favorite')` left upstream's `handleFavorite`, which Gallery's overlay never calls.
+- A description or rating edit now emits `AssetUpdate` with the server's answer, read without the Space being viewed. `canEdit`
+  and `resolvedSpaceId` are resolved by the server for a non-owner; people can resolve to another Space of the viewer's.
+- **test.skip**: three cases on upstream's command palette.

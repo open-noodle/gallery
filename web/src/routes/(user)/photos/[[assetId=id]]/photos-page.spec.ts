@@ -1,7 +1,7 @@
-import TestWrapper from '#lib/components/TestWrapper.svelte';
 import type { FilterState } from '#lib/components/filter-panel/filter-panel.ts';
 import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-page.mock.svelte.ts';
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
+import TestWrapper from '#lib/gallery/components/query-test-wrapper.svelte';
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { lang } from '#lib/stores/preferences.store.ts';
 import { buildPhotosTimelineOptions } from '#lib/utils/photos-filter-options.ts';
@@ -36,7 +36,6 @@ const {
     user: { id: 'cccccccc-cccc-4ccc-cccc-cccccccccccc' },
   },
   mockMemoryManager: {
-    memories: [] as unknown[],
     // The page scopes the timeline lane to today via upstream's manager filters (immich-28675).
     setFilters: vi.fn(),
   },
@@ -234,7 +233,6 @@ describe('Photos page search URL state', () => {
     lang.set('de');
     mockAssetMultiSelectManager.selectionActive = false;
     mockAssetMultiSelectManager.assets = [];
-    mockMemoryManager.memories = [];
     // Shared object across the whole file, and nothing else puts it back - the memories test
     // below turns it on and every test after it would otherwise render the strip too.
     mockAuthManager.preferences.memories.enabled = false;
@@ -1216,7 +1214,7 @@ describe('Photos page search URL state', () => {
   it('drops the memories strip top margin the grouping bar now provides', async () => {
     mockPage.url = new URL('https://gallery.test/photos');
     mockAuthManager.preferences.memories.enabled = true;
-    mockMemoryManager.memories = [factory.memory({ assets: [factory.asset()] })];
+    sdkMock.searchMemories.mockResolvedValue([factory.memory({ assets: [factory.asset()] })]);
 
     await renderPage();
 
@@ -1369,7 +1367,6 @@ describe('Photos page — SpaceAddAssets timeline reload (#1041)', () => {
     lang.set('en');
     mockAssetMultiSelectManager.selectionActive = false;
     mockAssetMultiSelectManager.assets = [];
-    mockMemoryManager.memories = [];
     mockAuthManager.preferences.memories.enabled = false;
     mockRegisterSearchablePageFilters.mockReturnValue(vi.fn());
     sessionStorage.clear();
@@ -1430,7 +1427,6 @@ describe('Photos page — empty state under active filters (#763)', () => {
     lang.set('en');
     mockAssetMultiSelectManager.selectionActive = false;
     mockAssetMultiSelectManager.assets = [];
-    mockMemoryManager.memories = [];
     mockAuthManager.preferences.memories.enabled = false;
     mockRegisterSearchablePageFilters.mockReturnValue(vi.fn());
     sessionStorage.clear();
