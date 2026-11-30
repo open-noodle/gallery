@@ -8,7 +8,7 @@ import { systemConfigStub } from 'test/fixtures/system-config.stub.js';
 import { ServiceMocks, makeStream, newTestService } from 'test/utils.js';
 
 const probeStub = (duration: number): VideoInfo => ({
-  format: { formatName: 'mov,mp4', formatLongName: 'QuickTime / MOV', duration, bitrate: 0 },
+  format: { formatName: 'mov,mp4', formatLongName: 'QuickTime / MOV', duration, bitrate: 0, isFragmented: false },
   videoStreams: [],
   audioStreams: [],
 });

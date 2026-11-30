@@ -25,6 +25,7 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { memoryManager } from '#lib/managers/memory-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
+  import { searchMemoriesQuery } from '#lib/queries/memory.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { getStackBulkActions } from '#lib/services/stack.service.ts';
@@ -35,6 +36,7 @@
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
   import { ActionButton, CommandPaletteDefaultProvider, ImageCarousel } from '@immich/ui';
   import { mdiDotsVertical } from '@mdi/js';
+  import { createQuery } from '@tanstack/svelte-query';
   import { DateTime } from 'luxon';
   import { t } from 'svelte-i18n';
 
@@ -78,8 +80,12 @@
     filtered.onSetVisibility(assetIds);
   };
 
+  const memoryLaneFilters = { $for: DateTime.now().toISODate() };
+  memoryManager.setFilters(memoryLaneFilters);
+  const memoryLane = createQuery(() => searchMemoriesQuery(memoryLaneFilters));
+
   const items = $derived(
-    memoryManager.memories.map((memory) => ({
+    (memoryLane.data ?? []).map((memory) => ({
       id: memory.id,
       title: $memoryLaneTitle(memory),
       href: Route.viewMemory({ id: memory.id, assetId: memory.assets[0].id }),
@@ -88,8 +94,6 @@
       type: memory.type,
     })),
   );
-
-  memoryManager.setFilters({ $for: DateTime.now().toISODate() });
 </script>
 
 <FilteredTimelinePage

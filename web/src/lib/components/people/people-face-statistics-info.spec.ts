@@ -1,6 +1,6 @@
 import TestWrapper from '#lib/components/TestWrapper.svelte';
 import { clearPeopleFaceStatisticsInfoCache } from '#lib/components/people/people-face-statistics-info-cache.ts';
-import { locale } from '#lib/stores/preferences.store.ts';
+import { localeSetting } from '#lib/stores/preferences.store.ts';
 import type { PeopleFaceStatisticsResponseDto } from '@immich/sdk';
 import type { Component } from 'svelte';
 import { init, register, waitLocale } from 'svelte-i18n';
@@ -65,7 +65,7 @@ describe('PeopleFaceStatisticsInfo', () => {
 
   beforeEach(() => {
     clearPeopleFaceStatisticsInfoCache();
-    locale.set('en-US');
+    localeSetting.set('en-US');
   });
 
   it('renders an accessible icon button trigger without loading statistics on initial render', async () => {
