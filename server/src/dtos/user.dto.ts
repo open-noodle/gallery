@@ -4,6 +4,7 @@ import { User, UserAdmin } from 'src/database.js';
 import { HistoryBuilder } from 'src/decorators.js';
 import { pinCodeRegex } from 'src/dtos/auth.dto.js';
 import { UserAvatarColor, UserAvatarColorSchema, UserMetadataKey, UserStatusSchema } from 'src/enum.js';
+import { GalleryUserUpdateMeExtension } from 'src/gallery/dtos/user.dto.js';
 import type { MaybeDehydrated, UserMetadataItem } from 'src/types.js';
 import { asDateTimeString } from 'src/utils/date.js';
 import {
@@ -23,6 +24,7 @@ export const UserUpdateMeSchema = z
       .describe('User name')
       .meta(new HistoryBuilder().noMoreMrEmptyString().getExtensions()),
     avatarColor: UserAvatarColorSchema.nullish(),
+    ...GalleryUserUpdateMeExtension,
   })
   .meta({ id: 'UserUpdateMeDto' });
 
