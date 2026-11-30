@@ -5,7 +5,7 @@ export const galleryInitScript = () => {
   }
 
   // A sandboxed frame (the email template preview) has an opaque origin: no cookie, no storage.
-  if (globalThis.origin === 'null') {
+  if (origin === 'null') {
     return;
   }
 
