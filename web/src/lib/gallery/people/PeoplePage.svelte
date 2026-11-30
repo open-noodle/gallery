@@ -98,11 +98,10 @@
     }
 
     return websocketEvents.on('on_person_thumbnail', (personId: string) => {
-      for (const person of people) {
-        if (person.id === personId) {
-          person.updatedAt = new Date().toISOString();
-        }
-      }
+      // `people` is a $derived, so its rows are not deeply reactive: replace the row instead of mutating it.
+      people = people.map((person) =>
+        person.id === personId ? { ...person, updatedAt: new Date().toISOString() } : person,
+      );
     });
   });
 
