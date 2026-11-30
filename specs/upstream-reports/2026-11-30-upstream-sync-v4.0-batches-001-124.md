@@ -82,3 +82,25 @@ Design: `specs/2026-11-30-resource-updates-design.md` (A0). Replayed onto `5eed0
 Local: server tsc, build, unit (8,402), medium services and oracles (snapshots unchanged), web tsc, svelte-check, lint of the
 touched files, build, medium specs of the touched areas. The plugin workflow medium specs need the built plugins, so they run
 in CI only.
+
+## Chunk 3: immich-33324 to immich-33528 (38 commits, up to `33d25865661`)
+
+Backup `backup/rolling-v40-pre-165-1130`. Chunk 2's CI: green (`e8cffe7953`).
+
+- **Server migration** `1795125596774-AddAssetVideoIsFragmented` (upstream). **Mobile Drift**: upstream's v36 (`unsupported`
+  on local assets) is Gallery's v43; installed apps upgrade 42 -> 43.
+- **Failed jobs** (immich-32860): a handler that throws now fails its job. Gallery jobs with a fixed id and no `removeOnFail`
+  would then block their own requeue, so `prepareStableJobAdd` clears the failed job when the same work is queued again. This
+  includes shared-space face matching and identity reconciliation, which used to stay parked (decided 2026-11-30: a temporary
+  error recovers by itself; a photo that always fails retries on every trigger). `queue-maintenance-fail.gallery.spec.ts`
+  covers every job name.
+- **Birth dates** (immich-33250): strict `YYYY-MM-DD`. The web sends `null` instead of `''` when one is cleared. The space
+  person DTO keeps its looser validation.
+- **Upstream defaults that change**: new shared links do not allow uploads (immich-32622), thumbnails are 360p (immich-33376),
+  memories load in one page of 250 (immich-33497), downloads use the library file name when the storage template is on
+  (immich-32853).
+- **Search page** (immich-33508): upstream's infinite query, with Gallery's shared-space default and selection hooks.
+- `job.repository.spec.ts` is upstream's; Gallery's moved to `job.repository.gallery.spec.ts`.
+- **test.skip**: archiving and adding to an album on the search page. `e2e/test-assets` follows upstream (a descendant of ours).
+
+Local: server tsc, build, unit (8,481), selected medium, web tsc, svelte-check, touched web specs, mobile analyze and tests.
