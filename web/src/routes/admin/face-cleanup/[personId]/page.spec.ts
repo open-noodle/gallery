@@ -2082,9 +2082,8 @@ describe('+page.svelte (face-cleanup review — Model B)', () => {
   });
 
   it('shows the unnamed fallback in the trail until the scan resolves', async () => {
-    vi.mocked(getLatestScan).mockResolvedValue(
-      makeCompletedScan([makeScanPerson({ personName: 'Aurelia' })]) as unknown as object,
-    );
+    const { promise, resolve } = Promise.withResolvers<object>();
+    vi.mocked(getLatestScan).mockReturnValue(promise);
 
     await render(Page, { props: { data: makePageData() } });
 
@@ -2093,6 +2092,8 @@ describe('+page.svelte (face-cleanup review — Model B)', () => {
     expect(
       page.getByTestId('breadcrumbs').getByText('admin.face_cleanup_review_unnamed', { exact: true }).element(),
     ).toBeInTheDocument();
+
+    resolve(makeCompletedScan([makeScanPerson({ personName: 'Aurelia' })]));
 
     await vi.waitFor(() => {
       expect(page.getByTestId('breadcrumbs').getByText('Aurelia', { exact: true }).element()).toBeInTheDocument();

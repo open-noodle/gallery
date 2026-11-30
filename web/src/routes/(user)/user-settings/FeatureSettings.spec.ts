@@ -1,3 +1,4 @@
+import QueryTestWrapper from '#lib/gallery/components/query-test-wrapper.svelte';
 import { queryClient } from '#lib/queries/client.ts';
 import { getServerConfigQuery } from '#lib/queries/server-info.query.ts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -36,6 +37,8 @@ vi.mock(import('#lib/managers/accordion-manager.svelte.js'), () => ({
   } as never,
 }));
 
+const renderSettings = () => render(QueryTestWrapper, { component: FeatureSettings, componentProps: {} });
+
 describe('FeatureSettings memory types', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -50,7 +53,7 @@ describe('FeatureSettings memory types', () => {
   });
 
   it('renders a toggle per available memory type reflecting the preference', async () => {
-    await render(FeatureSettings);
+    await renderSettings();
 
     await expect.element(page.getByRole('switch', { name: 'memory_type_on_this_day' })).toBeChecked();
     await expect.element(page.getByRole('switch', { name: 'memory_type_month_recap' })).not.toBeChecked();
@@ -58,7 +61,7 @@ describe('FeatureSettings memory types', () => {
   });
 
   it('saves memory type changes without altering enabled or duration', async () => {
-    await render(FeatureSettings);
+    await renderSettings();
 
     await userEvent.click(page.getByRole('switch', { name: 'memory_type_month_recap' }));
     await userEvent.click(page.getByRole('button', { name: 'save' }));
@@ -79,7 +82,7 @@ describe('FeatureSettings memory types', () => {
   it('does not render a toggle for an unavailable memory type', async () => {
     mocks.serverConfig = { availableMemoryTypes: ['on_this_day', 'month_recap'] };
     queryClient.setQueryData(getServerConfigQuery().queryKey, mocks.serverConfig as never);
-    await render(FeatureSettings);
+    await renderSettings();
 
     await expect.element(page.getByRole('switch', { name: 'memory_type_on_this_day' })).toBeInTheDocument();
     expect(page.getByRole('switch', { name: 'memory_type_recent_trip' }).query()).toBeNull();
@@ -102,7 +105,7 @@ describe('memories preference payload', () => {
     queryClient.setQueryData(getServerConfigQuery().queryKey, mocks.serverConfig as never);
     mocks.updateMyPreferences.mockResolvedValue(mocks.preferences);
 
-    await render(FeatureSettings);
+    await renderSettings();
     await userEvent.click(page.getByRole('button', { name: 'save' }));
     await expect.poll(() => mocks.updateMyPreferences.mock.calls.length).toBeGreaterThan(0);
 

@@ -5,10 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page, userEvent } from 'vitest/browser';
 
-vi.mock('svelte-i18n', () => ({
-  t: { subscribe: (run: (f: (k: string) => string) => void) => (run((k) => k), () => {}) },
-}));
-
 // Snooze is keyed per signed-in user (D17) — the banner drives isSuggestionSnoozed/snoozeSuggestions through
 // a real (unmocked) face-suggestion-snooze module, which needs a stable authenticated user to key against.
 vi.mock('#lib/managers/auth-manager.svelte.js', () => ({

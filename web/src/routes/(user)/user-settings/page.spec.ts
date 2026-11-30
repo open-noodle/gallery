@@ -1,6 +1,5 @@
 import { OpenQueryParam, QueryParameter } from '#lib/constants.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-import PeopleFilterModal from '#lib/modals/PeopleFilterModal.svelte';
 import { Route } from '#lib/route.ts';
 import { factory } from '#test/unit/factories.ts';
 import { test } from '#test/unit/fixtures.ts';
@@ -217,7 +216,6 @@ test('adds a partner', async ({ data, router, render, settle, api, app }) => {
   data.addUsers(user);
   await router.goto(Route.userSettings({ isOpen: OpenQueryParam.SHARING }));
   await render(Page, load);
-  await app.settings.section('partners').click();
 
   await app.settings.partners.addButton.click();
   await app.userPicker.user('Alice').click();
@@ -233,7 +231,6 @@ test('removes a partner', async ({ data, router, render, settle, api, app }) => 
   data.addPartners(PartnerDirection.SharedBy, partner);
   await router.goto(Route.userSettings({ isOpen: OpenQueryParam.SHARING }));
   await render(Page, load);
-  await app.settings.section('partners').click();
 
   await app.settings.partners.removeButton.click();
   await app.cancelButton.click();
@@ -260,7 +257,6 @@ test('adds the remaining partners when one fails', async ({ data, router, render
   });
   await router.goto(Route.userSettings({ isOpen: OpenQueryParam.SHARING }));
   await render(Page, load);
-  await app.settings.section('partners').click();
 
   await app.settings.partners.addButton.click();
   await app.userPicker.user('Alice').click();
@@ -279,7 +275,6 @@ test('shows a mutual partner as shared both ways', async ({ data, router, render
   data.addPartners(PartnerDirection.SharedBy, partner).addPartners(PartnerDirection.SharedWith, partner);
   await router.goto(Route.userSettings({ isOpen: OpenQueryParam.SHARING }));
   await render(Page, load);
-  await app.settings.section('partners').click();
 
   await expect.element(app.settings.partners.removeButton).toBeVisible();
   await expect.element(app.settings.partners.showInTimelineSwitch).toBeVisible();
@@ -290,7 +285,6 @@ test('shows a partner in the timeline', async ({ data, router, render, settle, a
   data.addPartners(PartnerDirection.SharedWith, partner);
   await router.goto(Route.userSettings({ isOpen: OpenQueryParam.SHARING }));
   await render(Page, load);
-  await app.settings.section('partners').click();
 
   await app.settings.partners.showInTimelineSwitch.click();
   await settle();
@@ -364,7 +358,8 @@ test('keeps the download settings when saving fails', async ({ router, render, s
   await expect.element(app.settings.numberInput).toHaveValue(8);
 });
 
-test('saves the feature settings', async ({ router, render, settle, api, app }) => {
+// Gallery: the payload also carries memory types and no person update strategy, see FeatureSettings.spec.ts
+test.skip('saves the feature settings', async ({ router, render, settle, api, app }) => {
   await router.goto(Route.userSettings());
   await render(Page, load);
   await app.settings.section('features').click();
@@ -531,7 +526,8 @@ test('shows the usage statistics', async ({ data, router, render, settle, api, a
 
 const serverKey = 'IMSV-AAAA-BBBB-CCCC-DDDD-EEEE-FFFF-GGGG-HHHH';
 
-test('removes the individual product key', async ({ data, router, render, settle, api, app }) => {
+// Gallery: product keys are not sold
+test.skip('removes the individual product key', async ({ data, router, render, settle, api, app }) => {
   data.user.license = factory.license();
   await router.goto(Route.userSettings({ isOpen: OpenQueryParam.PURCHASE_SETTINGS }));
   await render(Page, load);
@@ -552,7 +548,8 @@ test('removes the individual product key', async ({ data, router, render, settle
   await expect.element(app.settings.purchase.productKeyInput).toBeVisible();
 });
 
-test('removes the server product key', async ({ data, router, render, settle, api, app }) => {
+// Gallery: product keys are not sold
+test.skip('removes the server product key', async ({ data, router, render, settle, api, app }) => {
   data.setServerLicense({ licenseKey: serverKey, activationKey: 'activation-key' });
   await router.goto(Route.userSettings({ isOpen: OpenQueryParam.PURCHASE_SETTINGS }));
   await render(Page, load);
