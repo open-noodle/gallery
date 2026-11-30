@@ -725,7 +725,7 @@ describe(JobRepository.name, () => {
     expect(queue.add).not.toHaveBeenCalled();
   });
 
-  it('does not remove failed stable shared-space jobs while queueing duplicates', async () => {
+  it('removes a failed stable shared-space job when the same work is queued again', async () => {
     const { sut, queue } = setup();
     const failedJob = {
       getState: vi.fn().mockResolvedValue('failed'),
@@ -738,7 +738,7 @@ describe(JobRepository.name, () => {
 
     expect(queue.getJob).toHaveBeenCalledWith('shared-space-face-match-page/space-1/start');
     expect(failedJob.getState).toHaveBeenCalled();
-    expect(failedJob.remove).not.toHaveBeenCalled();
+    expect(failedJob.remove).toHaveBeenCalledOnce();
     expect(queue.add).toHaveBeenCalledWith(
       JobName.SharedSpaceFaceMatchPage,
       { spaceId: 'space-1' },
@@ -878,7 +878,7 @@ describe(JobRepository.name, () => {
     );
   });
 
-  it('does not remove failed from-backfill shared-space jobs while queueing duplicates', async () => {
+  it('removes a failed from-backfill shared-space job when the same work is queued again', async () => {
     const { sut, queue } = setup();
     const failedJob = {
       getState: vi.fn().mockResolvedValue('failed'),
@@ -894,7 +894,7 @@ describe(JobRepository.name, () => {
 
     expect(queue.getJob).toHaveBeenCalledWith('shared-space-face-match/from-backfill/space-1/asset-1');
     expect(failedJob.getState).toHaveBeenCalled();
-    expect(failedJob.remove).not.toHaveBeenCalled();
+    expect(failedJob.remove).toHaveBeenCalledOnce();
     expect(queue.add).toHaveBeenCalledWith(
       JobName.SharedSpaceFaceMatchFromBackfill,
       { spaceId: 'space-1', assetId: 'asset-1' },
