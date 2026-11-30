@@ -250,16 +250,23 @@ const STATES: Record<string, { seen: boolean; arrange: (world: World) => Promise
 };
 
 describe('family tree photo privacy', () => {
-  for (const role of [FamilyTreeRole.Viewer, FamilyTreeRole.Editor] as const) {
+  for (const role of [FamilyTreeRole.Viewer, FamilyTreeRole.Editor, FamilyTreeRole.Owner] as const) {
     it.each(Object.keys(STATES))(`${role}: %s`, async (state) => {
       const world = await build();
       const { ctx, actor, treeId, memberId } = world;
-      await share(ctx, treeId, actor, role);
+      await (role === FamilyTreeRole.Owner
+        ? ctx.database.updateTable('family_tree').set({ ownerId: actor.id }).where('id', '=', treeId).execute()
+        : share(ctx, treeId, actor, role));
       const service = familyService(ctx);
       const unlinked = await service.get(authOf(actor), treeId);
       const unlinkedList = await service.list(authOf(actor), {});
 
       const recognised = await STATES[state].arrange(world);
+      if (role !== FamilyTreeRole.Viewer && !STATES[state].seen) {
+        // Nor offered to add, nor found by their name.
+        expect(await service.getPeople(authOf(actor), treeId, {})).toEqual([]);
+        expect(await service.getPeople(authOf(actor), treeId, { query: 'person' })).toEqual([]);
+      }
       await link(world, recognised);
       const linked = await service.get(authOf(actor), treeId);
       const member = linked.members.find((item) => item.id === memberId)!;
@@ -519,7 +526,25 @@ describe('family tree identity events', () => {
     expect((await ctx.get(FamilyTreeRepository).getSelf(owner.id))!.identityId).toBe(person.identityId);
   });
 
-  it('follows a space person that is detached, also after another profile of it was merged away', async () => {
+  it('follows a person who was merged into somebody else and detached again', async () => {
+    const world = await build();
+    const { ctx, owner, memberId } = world;
+    const mine = await newRecognised(ctx, owner);
+    const { user: otherOwner } = await ctx.newUser();
+    const theirs = await newRecognised(ctx, otherOwner);
+    await link(world, mine);
+    await ctx.get(FaceIdentityRepository).mergeIdentities({
+      targetIdentityId: theirs.identityId,
+      sourceIdentityIds: [mine.identityId],
+      source: 'manual',
+    });
+    expect(await identityOf(ctx, memberId)).toBe(theirs.identityId);
+    const fresh = await ctx.get(FaceIdentityRepository).detachScopedProfile({ type: 'person', id: mine.personId });
+    expect(fresh).not.toBe(theirs.identityId);
+    expect(await identityOf(ctx, memberId)).toBe(fresh);
+  });
+
+  it('follows a space person that is detached', async () => {
     const { ctx, owner, space, memberId } = await build();
     const person = await newRecognised(ctx, owner);
     const spacePerson = await showInSpace(ctx, person, space, owner);
