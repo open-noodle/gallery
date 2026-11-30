@@ -58,7 +58,7 @@ void main() {
     // #997 moved the memory lane onto the server, falling back to the local table only on
     // failure — so the API repository, not `getAll`, is what a successful refresh calls.
     when(() => memoryApiRepository.getMemoryLane()).thenAnswer((_) async => []);
-    when(() => memoryRepository.getAll('user-1')).thenAnswer((_) async => []);
+    when(() => memoryRepository.getAll('user-1', birthdaysFirst: true)).thenAnswer((_) async => []);
     when(() => memoryRepository.watchChanges()).thenAnswer((_) => const Stream.empty());
     when(() => userService.tryGetMyUser()).thenReturn(user());
     when(() => userService.watchMyUser()).thenAnswer((_) => const Stream.empty());
@@ -125,7 +125,7 @@ void main() {
         async.elapse(const Duration(hours: 25));
         async.flushMicrotasks();
 
-        verifyNever(() => memoryRepository.getAll(any()));
+        verifyNever(() => memoryRepository.getAll(any(), birthdaysFirst: true));
       });
     });
   });

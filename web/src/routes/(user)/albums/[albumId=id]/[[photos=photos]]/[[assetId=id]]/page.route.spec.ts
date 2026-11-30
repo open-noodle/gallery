@@ -545,7 +545,7 @@ describe('album detail filter panel route', () => {
 
     await renderPage(album);
 
-    await expect.element(page.getByTestId('active-filters-bar')).toMatchTextContent(owner.name);
+    await expect.element(page.getByTestId('active-filters-bar')).toMatchTextContent(owner.name!);
     await expect.element(page.getByTestId('active-filters-bar')).not.toMatchTextContent(owner.id);
     expect(sdkMock.getUser).not.toHaveBeenCalled();
   });

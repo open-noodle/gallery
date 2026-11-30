@@ -38,7 +38,7 @@ export const lensFilter = ({ exifInfo }: AssetResponseDto) =>
 
 /** Offered even for an empty name: the owner id is the filter, not the name. */
 export const ownerFilter = ({ owner }: AssetResponseDto): ValueFilter | undefined =>
-  owner && { value: owner.name, patch: { ownerId: owner.id } };
+  owner && { value: owner.name ?? '', patch: { ownerId: owner.id } };
 
 /**
 #767 class — the embedded map's "open in map view" control used to call Route.map({...latlng})
