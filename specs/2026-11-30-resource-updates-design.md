@@ -11,9 +11,12 @@ three with as few lines in upstream files as possible, so later batches conflict
 ## Goals
 
 - Upstream's `send` calls, query keys and resource manager, as upstream has them.
-- Gallery's query keys follow the API paths they request, pinned by a Gallery test.
+- Gallery's query keys start with a path whose changes they should follow, pinned by `query-keys.gallery.spec.ts`: their own
+  endpoint, or the upstream resource they are part of (a Space's map under `/map/markers`, so upstream's cancellation covers
+  it; the album stack strip under its `/stacks/{id}`, so a stack change refetches it).
 - Where Gallery's person service differs from upstream's, events go only to an audience that is clear from the code: the
-  acting user and the owner. An event carries ids, so it never goes to someone who cannot see the item.
+  acting user, who owns every record that service writes. A merge that reaches other owners' people tells the acting user
+  only. `PUT /assets/favorites` tells the caller. An event carries ids, so it never goes to someone who cannot see the item.
 
 ## Non-goals
 
