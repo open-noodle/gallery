@@ -3020,7 +3020,9 @@ export class SharedSpaceService extends BaseService {
   // they permanently occupy their stable dedup jobIds — BullMQ silently ignores any later add()
   // with the same id, so identity maintenance could never re-queue exactly the crashed work.
   // Deliberately NOT `removeOnFail: true` on the job options: jobs that fail *after* this cleanup
-  // should park visibly in the failed set instead of being retried on every trigger forever.
+  // stay visible in the failed set until the same work is queued again, which clears them
+  // (QueueMaintenanceRepository.prepareStableJobAdd). They used to stay parked, but since immich-32860
+  // any thrown error fails a job, and one temporary error must not stop a photo's matching for good.
   // The flag is written after the sweep so a crash mid-cleanup retries on the next boot
   // (removals are idempotent), and only a non-zero cleanup kicks identity maintenance.
   @OnEvent({ name: 'AppBootstrap', workers: [ImmichWorker.Microservices] })

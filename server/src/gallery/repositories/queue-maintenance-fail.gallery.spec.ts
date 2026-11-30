@@ -29,14 +29,6 @@ const stableJobs = Object.values(JobName).flatMap((name) =>
     .map(({ name, item, options }) => ({ name, item, options: options!, jobId: options!.jobId! })),
 );
 
-// Parked visibly when they fail, by decision (SharedSpaceService.onBootstrap); everything else must free its id.
-const parked = new Set<JobName>([
-  JobName.SharedSpaceFaceMatch,
-  JobName.SharedSpaceFaceMatchFromBackfill,
-  JobName.SharedSpaceFaceMatchPage,
-  JobName.SharedSpaceIdentityReconciliation,
-]);
-
 describe('Gallery jobs with a fixed id', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -50,13 +42,10 @@ describe('Gallery jobs with a fixed id', () => {
   });
 
   // A kept failed job holds its id, and BullMQ silently ignores every later add of it.
-  it.each(stableJobs)(
-    '$name ($jobId) frees its id after a failure, unless it is parked',
-    async ({ name, item, options }) => {
-      const added = await sut.prepareStableJobAdd(QueueName.BackgroundTask, item, options);
+  it.each(stableJobs)('$name ($jobId) can be queued again after it failed', async ({ item, options }) => {
+    const added = await sut.prepareStableJobAdd(QueueName.BackgroundTask, item, options);
 
-      expect(added).toBeDefined();
-      expect(options.removeOnFail === true || failedJob.remove.mock.calls.length > 0).toBe(!parked.has(name));
-    },
-  );
+    expect(added).toBeDefined();
+    expect(options.removeOnFail === true || failedJob.remove.mock.calls.length > 0).toBe(true);
+  });
 });
