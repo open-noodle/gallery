@@ -11,8 +11,7 @@ import {
   PartnerDirection,
   PersonUpdateStrategy,
 } from '@immich/sdk';
-import { expect, vi } from 'vitest';
-import { render as renderModal } from 'vitest-browser-svelte';
+import { expect } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import Page from './+page.svelte';
 import { load } from './+page.ts';

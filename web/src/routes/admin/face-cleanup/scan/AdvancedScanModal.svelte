@@ -29,13 +29,8 @@
   onMount(loadDefaults);
 
   const onSubmit = () => {
-    // Coerce to numbers — the API rejects string params (z.number()). Native numeric inputs already bind as
-    // numbers; Number() is a no-op safety net.
-    onRun({
-      maxDistance: Number(maxDistance),
-      minFaces: Number(minFaces),
-      maxFlaggedFraction: Number(maxFlaggedFraction),
-    });
+    // Native number inputs bind numbers, which is what the API wants.
+    onRun({ maxDistance, minFaces, maxFlaggedFraction });
     onClose();
   };
 </script>
