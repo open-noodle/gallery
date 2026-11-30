@@ -41,11 +41,12 @@ final timelineGroupingSpecProvider = Provider<TimelineGroupingSpec>((ref) {
   };
   // timelineOverviewModeProvider must be listed so the auto-scoped copy of this provider
   // inside a TimelineRouteScope resolves the ROUTE-LOCAL mode rather than the root one.
-}, dependencies: [timelineOverviewModeProvider]);
+}, dependencies: [timelineOverviewModeProvider, timelineGridGroupingProvider]);
 
 /// The persisted "Photo Grid" -> "Group by" setting: how coarse the headers on the photo
 /// grid are. Only [GroupAssetsBy.day] (month + day headers) and [GroupAssetsBy.month]
 /// (month-only headers) are reachable; everything else falls back to day.
 final timelineGridGroupingProvider = Provider<GroupAssetsBy>(
   (ref) => normalizeGridGrouping(ref.watch(appConfigProvider.select((config) => config.timeline.groupAssetsBy))),
+  dependencies: [appConfigProvider],
 );

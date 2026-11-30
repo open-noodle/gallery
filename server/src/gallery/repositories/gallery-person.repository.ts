@@ -635,9 +635,9 @@ export class GalleryPersonRepository {
 
     const row = result.rows[0];
     return {
-      total: Number(row?.total ?? 0),
-      hidden: Number(row?.hidden ?? 0),
-      detectedFaceCount: Number(row?.detectedFaceCount ?? 0),
+      total: row?.total ?? 0,
+      hidden: row?.hidden ?? 0,
+      detectedFaceCount: row?.detectedFaceCount ?? 0,
     };
   }
 
@@ -701,11 +701,11 @@ export class GalleryPersonRepository {
 
     const row = result.rows[0];
     return {
-      detectedFaceCount: Number(row?.detectedFaceCount ?? 0),
-      assignedVisibleFaceCount: Number(row?.assignedVisibleFaceCount ?? 0),
-      namedVisiblePersonCount: Number(row?.namedVisiblePersonCount ?? 0),
-      assignedHiddenFaceCount: Number(row?.assignedHiddenFaceCount ?? 0),
-      unassignedFaceCount: Number(row?.unassignedFaceCount ?? 0),
+      detectedFaceCount: row?.detectedFaceCount ?? 0,
+      assignedVisibleFaceCount: row?.assignedVisibleFaceCount ?? 0,
+      namedVisiblePersonCount: row?.namedVisiblePersonCount ?? 0,
+      assignedHiddenFaceCount: row?.assignedHiddenFaceCount ?? 0,
+      unassignedFaceCount: row?.unassignedFaceCount ?? 0,
     };
   }
 

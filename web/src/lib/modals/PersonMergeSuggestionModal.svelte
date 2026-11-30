@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { executeMutation } from '#lib/queries/client.ts';
+  import { mergePeopleMutation } from '#lib/queries/person.query.ts';
   import {
     createCrossOwnerMergeHandlers,
     runMergeWithCrossOwnerConfirmation,

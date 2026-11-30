@@ -1,4 +1,4 @@
-import { createZodDto } from 'nestjs-zod';
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 
 // -100..100 with 0 as "unchanged", the slider range of the web editor's Adjust panel. Each maps onto the CSS filter

@@ -28,6 +28,8 @@ class _MockDriftMemoryService extends Mock implements MemoryService {}
 
 class _MockSharedSpaceApiRepository extends Mock implements SharedSpaceApiRepository {}
 
+class MockPlatformDeepLink extends Mock implements PlatformDeepLink {}
+
 class _MockWidgetRef extends Mock implements WidgetRef {}
 
 class _MockAssetViewerStateNotifier extends Mock implements AssetViewerStateNotifier {}
@@ -87,6 +89,8 @@ void main() {
     debugDefaultTargetPlatformOverride = null;
   });
 
+  setUpAll(() => registerFallbackValue(TimelineOrigin.main));
+
   setUp(() async {
     timelineFactory = _MockTimelineFactory();
     betaAssetService = _MockBetaAssetService();
@@ -95,12 +99,12 @@ void main() {
     ref = _MockWidgetRef();
     createdTimelineServices = [];
 
-    when(() => timelineFactory.fromAssets(any(), TimelineOrigin.deepLink)).thenAnswer((invocation) {
+    when(() => timelineFactory.fromAssets(any(), any())).thenAnswer((invocation) {
       final assets = List<BaseAsset>.from(invocation.positionalArguments[0] as List<BaseAsset>);
       final timelineService = TimelineService((
         assetSource: (index, count) async => assets.skip(index).take(count).toList(),
         bucketSource: () => Stream.value([Bucket(assetCount: assets.length)]),
-        origin: TimelineOrigin.deepLink,
+        origin: invocation.positionalArguments[1] as TimelineOrigin,
       ));
       createdTimelineServices.add(timelineService);
       return timelineService;
@@ -199,5 +203,26 @@ void main() {
       expect((route!.args! as AssetViewerRouteArgs).currentAlbum, isNull);
       verifyNever(() => remoteAlbumService.get(any()));
     });
+  });
+
+  test('locked photo link opens nothing', () async {
+    when(
+      () => betaAssetService.getRemoteAsset(_assetId),
+    ).thenAnswer((_) async => _asset.copyWith(visibility: AssetVisibility.locked));
+
+    final route = await sut.handleMyImmichApp(_deepLinkFor('https://my.immich.app/photos/$_assetId'), ref);
+
+    expect(route, isNull);
+  });
+
+  test('trashed photo link opens the viewer on a trash timeline', () async {
+    when(
+      () => betaAssetService.getRemoteAsset(_assetId),
+    ).thenAnswer((_) async => _asset.copyWith(deletedAt: DateTime(2026, 6, 13)));
+
+    final route = await sut.handleMyImmichApp(_deepLinkFor('https://my.immich.app/photos/$_assetId'), ref);
+
+    expect(route, isA<AssetViewerRoute>());
+    expect((route!.args! as AssetViewerRouteArgs).timelineService.origin, TimelineOrigin.trash);
   });
 }

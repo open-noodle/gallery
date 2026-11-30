@@ -640,11 +640,11 @@
       >
         <div
           class="relative p-4 pt-12 sm:px-6"
-          use:clickOutside={{
+          {@attach clickOutside({
             onOutclick: () => void saveName(),
             onEscape: cancelEditingName,
-          }}
-          use:listNavigation={suggestionContainer}
+          })}
+          {@attach listNavigation(suggestionContainer)}
         >
           <div class="flex flex-wrap items-center gap-4" data-testid="person-timeline-header">
             <section class="flex w-fit place-items-center border-black" data-testid="person-timeline-identity">

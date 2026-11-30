@@ -119,7 +119,7 @@ export class SpatialSceneRepository {
       .selectFrom('asset_spatial_scene_offer')
       .select((eb) => eb.fn.countAll<number>().as('count'))
       .executeTakeFirstOrThrow();
-    return Number(count);
+    return count;
   }
 
   /** Removes every per-photo choice, so every photo follows the automatic choice; returns how many there were. */

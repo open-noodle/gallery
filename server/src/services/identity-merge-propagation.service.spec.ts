@@ -519,7 +519,7 @@ const makeService = (profiles: MergeProfile[], options: { unrepairableSpaceIds?:
   const unrepairableSpaceIds = new Set(options.unrepairableSpaceIds);
   const transaction = { transaction: true };
   const databaseRepository = {
-    transaction: vi.fn((callback: (db: typeof transaction) => Promise<unknown>) => callback(transaction)),
+    runInTransaction: vi.fn((callback: (db: typeof transaction) => Promise<unknown>) => callback(transaction)),
   };
   const personRepository = {
     lockPeopleForMerge: vi.fn().mockResolvedValue(void 0),
@@ -2240,7 +2240,7 @@ describe('IdentityMergePropagationService', () => {
         { actorUserId: 'owner-1' },
       );
 
-      expect(mocks.database.transaction).toHaveBeenCalledTimes(1);
+      expect(mocks.database.runInTransaction).toHaveBeenCalledTimes(1);
       expect(mocks.person.mergePersonProfile).toHaveBeenCalledWith(expect.anything(), transaction);
       expect(mocks.faceIdentity.linkPersonFaces).toHaveBeenCalledWith(expect.anything(), transaction);
       expect(mocks.sharedSpace.mergeSpacePersonProfile).toHaveBeenCalledWith(expect.anything(), transaction);
@@ -2286,7 +2286,7 @@ describe('IdentityMergePropagationService', () => {
         ),
       ).rejects.toThrow('collapse failed');
 
-      expect(mocks.database.transaction).toHaveBeenCalledTimes(1);
+      expect(mocks.database.runInTransaction).toHaveBeenCalledTimes(1);
       expect(mocks.job.queue).not.toHaveBeenCalled();
     });
 
@@ -2302,7 +2302,7 @@ describe('IdentityMergePropagationService', () => {
         sut.mergePersonalPeople({ user: { id: 'owner-1' } } as never, 'person-x', ['person-y']),
       ).resolves.toEqual([{ id: 'person-y', success: true }]);
 
-      expect(mocks.database.transaction).toHaveBeenCalledTimes(1);
+      expect(mocks.database.runInTransaction).toHaveBeenCalledTimes(1);
       expect(mocks.person.mergePersonProfile).toHaveBeenCalled();
       expect(mocks.faceIdentity.mergeIdentitiesAfterProfileResolution).toHaveBeenCalled();
       expect(mocks.sharedSpace.logActivity).toHaveBeenCalledWith(

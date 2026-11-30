@@ -244,7 +244,7 @@ export class IdentityMergePropagationService {
   */
   private async runMergeTransaction<T>(fn: (db: Transaction<DB>) => Promise<T>): Promise<T> {
     try {
-      return await this.deps.databaseRepository.transaction(fn);
+      return await this.deps.databaseRepository.runInTransaction(fn);
     } catch (error: unknown) {
       const code = (error as { code?: string })?.code;
       const message = error instanceof Error ? error.message : '';
@@ -866,7 +866,7 @@ export class IdentityMergePropagationService {
       identityId: person.identityId ?? null,
       type: person.type,
       name: person.name ?? '',
-      faceCount: Number(person.faceCount ?? 0),
+      faceCount: person.faceCount ?? 0,
     };
   }
 

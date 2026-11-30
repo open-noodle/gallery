@@ -209,6 +209,14 @@ export const FORK_DELETED_PATHS: { path: string; why: string }[] = [
     why: CLUSTER_GROUPS_UI,
   },
   {
+    path: 'web/src/lib/modals/ClusterGroupUsersModal.spec.ts',
+    why: CLUSTER_GROUPS_UI,
+  },
+  {
+    path: 'web/src/lib/queries/cluster-group.query.ts',
+    why: CLUSTER_GROUPS_UI,
+  },
+  {
     path: 'web/src/routes/(user)/people/PeopleCard.svelte',
     why: PEOPLE_PAGE,
   },

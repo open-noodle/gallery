@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { shortcuts } from '#lib/actions/shortcut.ts';
   import OnEvents from '#lib/components/OnEvents.svelte';
   import CleanupPhotoWindow from '#lib/gallery/cleanup/CleanupPhotoWindow.svelte';
   import QueueSelectGrid from '#lib/gallery/cleanup/QueueSelectGrid.svelte';
@@ -8,6 +7,7 @@
   import { queueShortcuts } from '#lib/gallery/cleanup/cleanup-shortcuts.ts';
   import { CLEANUP_SDK_QUEUES } from '#lib/gallery/cleanup/cleanup.ts';
   import { TILE_SIZES, tileSize, type TileSize } from '#lib/gallery/cleanup/tile-size.ts';
+  import { documentShortcuts } from '#lib/gallery/utils/document-shortcuts.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { navigate } from '#lib/utils/navigation.ts';
@@ -236,19 +236,21 @@
 </script>
 
 <svelte:document
-  use:shortcuts={queueShortcuts(
-    {
-      trash: () => void onTrash(),
-      keep: () => void onKeep(),
-      selectAll: () => {
-        for (const item of pager.items) {
-          selected.add(item.id);
-        }
+  {@attach documentShortcuts(
+    queueShortcuts(
+      {
+        trash: () => void onTrash(),
+        keep: () => void onKeep(),
+        selectAll: () => {
+          for (const item of pager.items) {
+            selected.add(item.id);
+          }
+        },
+        clear: () => selected.clear(),
+        open: () => openWindow(focusedId ?? pager.items[0]?.id ?? null),
       },
-      clear: () => selected.clear(),
-      open: () => openWindow(focusedId ?? pager.items[0]?.id ?? null),
-    },
-    () => assetViewerManager.isViewing || isModalOpen() || photoWindow !== null,
+      () => assetViewerManager.isViewing || isModalOpen() || photoWindow !== null,
+    ),
   )}
 />
 

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { shortcuts } from '#lib/actions/shortcut.ts';
   import FaceCrop from '#lib/components/faces-page/face-crop.svelte';
   import SuggestionAssetDetails from '#lib/gallery/asset-context/asset-context-details.svelte';
   import ShortcutKeycap from '#lib/gallery/components/shortcut-keycap.svelte';
@@ -19,7 +18,7 @@
     type PersonFaceSuggestionResponseDto,
     type PersonResponseDto,
   } from '@immich/sdk';
-  import { Button, IconButton, Modal, ModalBody, ModalFooter, modalManager, toastManager } from '@immich/ui';
+  import { Button, IconButton, Modal, ModalBody, ModalFooter, modalManager, shortcuts, toastManager } from '@immich/ui';
   import {
     mdiAccountCheckOutline,
     mdiAccountRemoveOutline,
@@ -260,18 +259,20 @@
 </script>
 
 <svelte:document
-  use:shortcuts={loading || shortcutsOpen
-    ? []
-    : [
-        { shortcut: { key: 's' }, onShortcut: () => void act('confirm') },
-        { shortcut: { key: 'd' }, onShortcut: () => void act('dismiss') },
-        { shortcut: { key: 'i' }, onShortcut: () => void act('ignore') },
-        { shortcut: { key: 'ArrowRight' }, onShortcut: () => step(1) },
-        { shortcut: { key: 'ArrowLeft' }, onShortcut: () => step(-1) },
-        { shortcut: { key: 'm' }, onShortcut: () => faceSuggestionContextExpanded.update((open) => !open) },
-        { shortcut: { key: 'o' }, onShortcut: openPhoto },
-        { shortcut: { key: '?', shift: true }, onShortcut: () => void showShortcuts() },
-      ]}
+  {@attach shortcuts(
+    loading || shortcutsOpen
+      ? []
+      : [
+          { shortcut: { key: 's' }, onShortcut: () => void act('confirm') },
+          { shortcut: { key: 'd' }, onShortcut: () => void act('dismiss') },
+          { shortcut: { key: 'i' }, onShortcut: () => void act('ignore') },
+          { shortcut: { key: 'ArrowRight' }, onShortcut: () => step(1) },
+          { shortcut: { key: 'ArrowLeft' }, onShortcut: () => step(-1) },
+          { shortcut: { key: 'm' }, onShortcut: () => faceSuggestionContextExpanded.update((open) => !open) },
+          { shortcut: { key: 'o' }, onShortcut: openPhoto },
+          { shortcut: { key: '?', shift: true }, onShortcut: () => void showShortcuts() },
+        ],
+  )}
 />
 
 {#snippet faceComparison(face: PersonFaceSuggestionResponseDto)}

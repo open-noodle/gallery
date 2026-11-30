@@ -637,7 +637,7 @@
 {#if variant === 'dropdown'}
   <div
     class="relative min-w-0 flex-1"
-    use:clickOutside={{
+    {@attach clickOutside({
       onOutclick: () => {
         if (manager.presentation === 'dropdown') {
           manager.close();
@@ -648,7 +648,7 @@
           manager.close();
         }
       },
-    }}
+    })}
   >
     <span class="sr-only" id="global-search-dropdown-label">{$t('global_search')}</span>
     <Command.Root

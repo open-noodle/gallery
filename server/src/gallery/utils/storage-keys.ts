@@ -6,7 +6,7 @@ import {
   StorageCore,
   ThumbnailPathEntity,
 } from 'src/cores/storage.core.js';
-import { StorageFolder } from 'src/enum.js';
+import { ImageFormat, StorageFolder } from 'src/enum.js';
 
 // Relative key builders (for S3 / backend-agnostic paths)
 
@@ -38,8 +38,8 @@ export function getRelativeEditedEncodedVideoPath(asset: ThumbnailPathEntity): s
   return getRelativeNestedPath(StorageFolder.EncodedVideo, asset.ownerId, getEditedEncodedVideoFilename(asset));
 }
 
-export function getRelativePersonThumbnailPath(person: PersonThumbnailPathEntity): string {
-  return getRelativeNestedPath(StorageFolder.Thumbnails, person.ownerId, `${person.personGroupId}.jpeg`);
+export function getRelativePersonThumbnailPath(person: PersonThumbnailPathEntity, format: ImageFormat): string {
+  return getRelativeNestedPath(StorageFolder.Thumbnails, person.ownerId, `${person.personGroupId}.${format}`);
 }
 
 export function getRelativeProfileImagePath(userId: string, filename: string): string {

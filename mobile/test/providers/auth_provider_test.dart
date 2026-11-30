@@ -52,6 +52,8 @@ void main() {
     await Store.clear();
     await Store.put(StoreKey.serverEndpoint, 'https://demo.opennoodle.de/api');
     await Store.put(StoreKey.deviceId, 'device-id');
+    // The store cache is rebuilt from each watch event, so let the one for the clear above arrive first.
+    await pumpEventQueue();
 
     authService = MockAuthService();
     apiService = MockApiService();

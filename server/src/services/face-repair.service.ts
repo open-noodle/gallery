@@ -1069,7 +1069,7 @@ export class FaceRepairService extends BaseService {
       // markRejectedMany's own chunk loop) could record a partial "keep here". Same shape as `lock` and
       // `detach` below. `markRejectedMany` threads `trx` through every one of its internal chunks, so the
       // whole multi-chunk write is one atomic unit, not just its last statement.
-      await this.databaseRepository.transaction(async (trx) => {
+      await this.databaseRepository.runInTransaction(async (trx) => {
         // One chunked multi-row upsert, not one round-trip per face: `stay` is bounded by the resolve DTO's
         // 25 000-face cap, and a per-face loop at that size is a request that times out rather than applies.
         declined = await this.facePersonVerdictRepository.markRejectedMany(
@@ -1126,7 +1126,7 @@ export class FaceRepairService extends BaseService {
     // must clear iff the detach itself commits.
     const detachedIds =
       detach.length > 0
-        ? await this.databaseRepository.transaction(async (trx) => {
+        ? await this.databaseRepository.runInTransaction(async (trx) => {
             const ids = await this.faceRepairRepository.detachFaces(personGroupId, detach, trx);
             if (ids.length > 0) {
               await this.facePersonVerdictRepository.drainPendingForFaces(ids, trx);

@@ -143,8 +143,8 @@ describe('ActivityRepository — visibility gate', () => {
     const stats = await activityRepo.getStatistics({ albumId: album.id });
 
     // Only the visible asset comment should count
-    expect(Number(stats.comments)).toBe(1);
-    expect(Number(stats.likes)).toBe(0);
+    expect(stats.comments).toBe(1);
+    expect(stats.likes).toBe(0);
   });
 
   it('getStatistics() excludes Locked asset activity from counts', async () => {
@@ -165,8 +165,8 @@ describe('ActivityRepository — visibility gate', () => {
     const stats = await activityRepo.getStatistics({ albumId: album.id });
 
     // Only the visible asset like should count
-    expect(Number(stats.likes)).toBe(1);
-    expect(Number(stats.comments)).toBe(0);
+    expect(stats.likes).toBe(1);
+    expect(stats.comments).toBe(0);
   });
 
   // I2: excludeAlbumLevel drops assetId-IS-NULL (album-level) rows from the counts — used for
@@ -191,11 +191,11 @@ describe('ActivityRepository — visibility gate', () => {
     await activityRepo.create({ albumId: album.id, assetId: null, userId: owner.id, isLiked: true });
 
     const fullStats = await activityRepo.getStatistics({ albumId: album.id });
-    expect(Number(fullStats.comments)).toBe(1);
-    expect(Number(fullStats.likes)).toBe(1); // positive control: album-level like counted by default
+    expect(fullStats.comments).toBe(1);
+    expect(fullStats.likes).toBe(1); // positive control: album-level like counted by default
 
     const scopedStats = await activityRepo.getStatistics({ albumId: album.id, excludeAlbumLevel: true });
-    expect(Number(scopedStats.comments)).toBe(1); // asset-level comment still counted
-    expect(Number(scopedStats.likes)).toBe(0); // album-level like excluded
+    expect(scopedStats.comments).toBe(1); // asset-level comment still counted
+    expect(scopedStats.likes).toBe(0); // album-level like excluded
   });
 });

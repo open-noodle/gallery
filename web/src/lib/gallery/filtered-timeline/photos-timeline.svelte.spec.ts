@@ -22,7 +22,7 @@ describe('photos timeline library view', () => {
     libraryView.current = 'both';
     librarySpaces.list = undefined;
     queryClient.removeQueries({ queryKey: spacesQueryKey });
-    authManager.reset();
+    queryClient.clear();
   });
 
   it('narrows the timeline and the add-all replay, but not a text search', () => {

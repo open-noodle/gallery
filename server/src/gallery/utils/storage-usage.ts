@@ -27,7 +27,7 @@ export const getDerivativeAssetId = (filename: string): string | null => {
   }
 
   const separator = filename[UUID_LENGTH];
-  if (separator !== undefined && separator !== '_' && separator !== '.') {
+  if (separator !== undefined && !['_', '.'].includes(separator)) {
     return null;
   }
 

@@ -5,6 +5,7 @@ import {
   CQMode,
   Colorspace,
   HlsVideoResolution,
+  ImageEffort,
   ImageFormat,
   LogLevel,
   OAuthTokenEndpointAuthMethod,
@@ -271,7 +272,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     roleClaim: 'immich_role',
   },
   passkey: {
-    enabled: false,
+    enabled: true,
     domain: null,
     additionalDomains: [],
   },
@@ -300,14 +301,16 @@ const updatedConfig = Object.freeze<SystemConfig>({
       format: ImageFormat.Webp,
       quality: 80,
       progressive: false,
+      effort: ImageEffort.Medium,
     },
     preview: {
       size: 1440,
       format: ImageFormat.Jpeg,
       quality: 80,
       progressive: false,
+      effort: ImageEffort.Medium,
     },
-    fullsize: { enabled: false, format: ImageFormat.Jpeg, quality: 80, progressive: false },
+    fullsize: { enabled: false, format: ImageFormat.Jpeg, quality: 80, progressive: false, effort: ImageEffort.Medium },
     colorspace: Colorspace.P3,
     extractEmbedded: false,
   },
@@ -759,21 +762,6 @@ describe(SystemConfigService.name, () => {
 
       const config = await sut.getAdminConfig();
       expect(config.ffmpeg.acceptedAudioCodecs).toContain(AudioCodec.Aac);
-    });
-
-    it('should disable passkeys when enabled in the database', async () => {
-      mocks.systemMetadata.get.mockResolvedValue({ passkey: { enabled: true } });
-
-      const config = await sut.getAdminConfig();
-      expect(config.passkey.enabled).toBe(false);
-    });
-
-    it('should disable passkeys when enabled in the config file', async () => {
-      mocks.config.getEnv.mockReturnValue(mockEnvData({ configFile: 'immich-config.json' }));
-      mocks.systemMetadata.readFile.mockResolvedValue(JSON.stringify({ passkey: { enabled: true } }));
-
-      const config = await sut.getAdminConfig();
-      expect(config.passkey.enabled).toBe(false);
     });
 
     it('should allow underscores in the machine learning url', async () => {

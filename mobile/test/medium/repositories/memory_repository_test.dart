@@ -143,18 +143,9 @@ void main() {
         showAt: DateTime.utc(2025, 11, 5),
         memoryAt: DateTime.utc(2025, 1, 1),
       );
-      final nullShowAt = await ctx.newMemory(
-        id: 'null-showat',
-        ownerId: user.id,
-        memoryAt: DateTime.utc(2027, 1, 1),
-      );
+      final nullShowAt = await ctx.newMemory(id: 'null-showat', ownerId: user.id, memoryAt: DateTime.utc(2027, 1, 1));
 
-      for (final memory in [
-        newestShowAtOlderMemory,
-        newestShowAtNewerMemory,
-        olderShowAt,
-        nullShowAt,
-      ]) {
+      for (final memory in [newestShowAtOlderMemory, newestShowAtNewerMemory, olderShowAt, nullShowAt]) {
         final asset = await ctx.newRemoteAsset(ownerId: user.id);
         await ctx.newMemoryAsset(memoryId: memory.id, assetId: asset.id);
       }

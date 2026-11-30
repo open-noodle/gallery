@@ -1478,7 +1478,7 @@ async function phaseContentVerify(): Promise<void> {
   }
   if (user2Token && savedState.user2AssetIds) {
     for (const id of savedState.user2AssetIds as string[]) {
-      const res = await fetch(`${BASE_URL}/assets/${id}/thumbnail`, {
+      const res: Response = await fetch(`${BASE_URL}/assets/${id}/thumbnail`, {
         headers: { Authorization: `Bearer ${user2Token}` },
       });
       assert.ok(res.status === 200, `Expected 200 for user2 asset ${id} thumbnail, got ${res.status}`);

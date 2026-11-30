@@ -1,7 +1,7 @@
 import { getQueueToken } from '@nestjs/bullmq';
 import { Injectable } from '@nestjs/common';
 import { ModuleRef, Reflector } from '@nestjs/core';
-import { JobType, JobsOptions, Queue, Worker } from 'bullmq';
+import { JobsOptions, Queue, Worker } from 'bullmq';
 import { JobConfig } from 'src/decorators.js';
 import { QueueJobResponseDto, QueueJobSearchDto } from 'src/dtos/queue.dto.js';
 import { ImmichWorker, JobName, JobStatus, MetadataKey, QueueCleanType, QueueJobStatus, QueueName } from 'src/enum.js';
@@ -249,12 +249,7 @@ export class JobRepository {
       await this.queueMaintenanceRepository.removeDanglingActiveJobs(name);
     }
 
-    const items = new Set<QueueJobStatus>(dto.status ?? Object.values(QueueJobStatus));
-    if (items.delete(QueueJobStatus.Paused)) {
-      items.add(QueueJobStatus.Waiting);
-    }
-
-    const jobs = await this.getQueue(name).getJobs([...items] as JobType[], 0, 1000);
+    const jobs = await this.getQueue(name).getJobs(dto.status ?? Object.values(QueueJobStatus), 0, 1000);
     return jobs.filter(Boolean).map((job) => {
       const { id, name, timestamp, data } = job;
       return { id, name: name as JobName, timestamp, data };

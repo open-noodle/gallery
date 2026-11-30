@@ -1,4 +1,4 @@
-import { createZodDto } from 'nestjs-zod';
+import { createZodDto } from '@immich/nestjs-standard-schema/zod';
 import z from 'zod';
 
 // Spread into GalleryAssetResponseExtension (src/gallery/dtos/asset-response.dto.ts). A leaf module: it must not import from src/dtos.

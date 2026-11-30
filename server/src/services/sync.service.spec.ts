@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { Writable } from 'node:stream';
+import { TransactionHandle } from 'src/database.js';
 import { AlbumUserRole, AssetVisibility, MemoryType, SyncEntityType, SyncRequestType } from 'src/enum.js';
 import { GallerySyncStreams } from 'src/gallery/utils/gallery-sync.streams.js';
 import { SYNC_TYPES_ORDER, SyncService } from 'src/services/sync.service.js';
@@ -264,6 +265,12 @@ describe('isForkAwareClient', () => {
   });
 });
 
+// Streams read through this handle; the mocked repositories ignore it.
+const trx = {
+  commit: vi.fn(),
+  [Symbol.asyncDispose]: () => Promise.resolve(),
+} as unknown as TransactionHandle;
+
 describe(SyncService.name, () => {
   let sut: SyncService;
   let mocks: ServiceMocks;
@@ -271,6 +278,7 @@ describe(SyncService.name, () => {
 
   beforeEach(() => {
     ({ sut, mocks } = newTestService(SyncService));
+    mocks.database.transaction.mockResolvedValue(trx);
     syncSubs = setupSyncMocks(mocks);
     // These strict mocks need implementations since they're called in test paths
     mocks.syncCheckpoint.upsertAll.mockResolvedValue(undefined as any);
@@ -670,7 +678,7 @@ describe(SyncService.name, () => {
       mocks.syncCheckpoint.getAll.mockResolvedValue([]);
       mocks.syncCheckpoint.getNow.mockResolvedValue({ nowId: 'now-id' });
       syncSubs.album.getDeletes.mockReturnValue(makeStream([{ id: deleteId, albumId: 'alb-1' }]));
-      syncSubs.album.getUpserts.mockReturnValue(
+      syncSubs.album.getUpsertsV1.mockReturnValue(
         makeStream([{ updateId, id: 'alb-1', albumName: 'My Album', ownerId: 'u1' }]),
       );
 

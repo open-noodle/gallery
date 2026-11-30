@@ -67,7 +67,7 @@ describe(FaceIdentityRepository.name, () => {
             identityId: 'identity-1',
             type: 'person',
             name: 'Alice',
-            faceCount: '4',
+            faceCount: 4,
           },
           {
             personGroupId: 'person-2',
@@ -124,7 +124,7 @@ describe(FaceIdentityRepository.name, () => {
             identityId: 'identity-1',
             type: 'person',
             name: 'Alice Space',
-            faceCount: '5',
+            faceCount: 5,
           },
           {
             id: 'space-person-2',

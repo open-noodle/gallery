@@ -7,6 +7,8 @@
   import { timelineGroupingProps } from '#lib/gallery/filtered-timeline/timeline-grouping.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
+  import { createPreloadedQuery } from '#lib/queries/client.ts';
+  import { getUserQuery } from '#lib/queries/user.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAssetBulkActions } from '#lib/services/asset.service.ts';
   import { AssetVisibility } from '@immich/sdk';
@@ -14,18 +16,17 @@
   import { mdiArrowLeft } from '@mdi/js';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
-  import type { PageData } from './$types';
+  import type { PageProps } from './$types';
 
-  interface Props {
-    data: PageData;
-  }
+  let { params }: PageProps = $props();
 
-  let { data }: Props = $props();
+  const query = createPreloadedQuery(() => getUserQuery(params.userId));
+  const partner = $derived(query.data);
 
   let timelineManager = $state<TimelineManager>() as TimelineManager;
   const timelineGrouping = timelineGroupingProps(() => timelineManager);
   const options = $derived({
-    userId: data.partner.id,
+    userId: partner.id,
     visibility: AssetVisibility.Timeline,
     withStacked: true,
     grouping: timelineGrouping.grouping,
@@ -66,7 +67,7 @@
   <ControlAppBar backIcon={mdiArrowLeft} onClose={() => goto(Route.sharing())}>
     {#snippet leading()}
       <p class="whitespace-nowrap text-immich-fg dark:text-immich-dark-fg">
-        {$t('partner_list_user_photos', { values: { user: data.partner.name } })}
+        {$t('partner_list_user_photos', { values: { user: partner.name } })}
       </p>
     {/snippet}
   </ControlAppBar>
