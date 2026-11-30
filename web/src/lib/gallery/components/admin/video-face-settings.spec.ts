@@ -32,18 +32,7 @@ const makeConfig = (
     },
   }) as unknown as AdminConfigDto;
 
-/**
-The number field whose `<label for>` reads `label`. SettingInputField also sets `aria-labelledby` to an
-id nothing carries, which Chromium's accessible-name computation honours, so the field has no
-accessible name and `getByRole('spinbutton', { name })` cannot find it. Reach it through the label's
-`for` target instead, and check it is the number input the role query used to match.
-*/
-const numberField = (label: string) => {
-  const input = document.querySelector<HTMLLabelElement>(`label[for="${CSS.escape(label)}"]`)?.control;
-  expect(input).toBeInstanceOf(HTMLInputElement);
-  expect((input as HTMLInputElement).type).toBe('number');
-  return page.elementLocator(input!);
-};
+const numberField = (label: string) => page.getByRole('spinbutton', { name: label });
 
 describe('VideoFaceSettings', () => {
   it('shows the switch and keeps the tuning fields disabled until the feature is on', async () => {

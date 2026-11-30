@@ -217,6 +217,18 @@ export const FORK_DELETED_PATHS: { path: string; why: string }[] = [
     why: CLUSTER_GROUPS_UI,
   },
   {
+    path: 'web/src/routes/(user)/people/page.spec.ts',
+    why: PEOPLE_PAGE,
+  },
+  {
+    path: 'web/src/routes/(user)/people/[personId]/[[photos=photos]]/[[assetId=id]]/page.spec.ts',
+    why: PEOPLE_PAGE,
+  },
+  {
+    path: 'web/src/routes/(user)/map/[[photos=photos]]/[[assetId=id]]/page.spec.ts',
+    why: "upstream's map page requests; Gallery's map page loads filtered markers, see map-page.spec.ts",
+  },
+  {
     path: 'web/src/routes/(user)/people/PeopleCard.svelte',
     why: PEOPLE_PAGE,
   },

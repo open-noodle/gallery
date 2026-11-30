@@ -6,11 +6,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 
-vi.mock('svelte-i18n', () => ({
-  t: { subscribe: (run: (f: (k: string) => string) => void) => (run((k) => k), () => {}) },
-  locale: { subscribe: (run: (v: string) => void) => (run('en-US'), () => {}) },
-}));
-
 const getAssetMock = vi.hoisted(() => vi.fn());
 vi.mock('#lib/managers/AssetCacheManager.svelte.js', () => ({ assetCacheManager: { getAsset: getAssetMock } }));
 

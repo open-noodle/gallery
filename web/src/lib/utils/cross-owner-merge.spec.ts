@@ -18,15 +18,6 @@ vi.mock('@immich/ui', () => ({
 }));
 
 // A minimal readable store whose value is a passthrough translator, so `get(t)(key)` returns the key.
-vi.mock('svelte-i18n', () => ({
-  t: {
-    subscribe: (run: (value: (key: string) => string) => void) => {
-      run((key: string) => key);
-      return () => {};
-    },
-  },
-}));
-
 const httpError = (status: number, data: Record<string, unknown>) => ({ __http: true, status, data, message: 'raw' });
 
 // Void endpoints (e.g. /people/same-person) return the body unparsed, so `data` is a raw string.

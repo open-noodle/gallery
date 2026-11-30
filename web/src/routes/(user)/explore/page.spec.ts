@@ -60,5 +60,5 @@ test('lists people without asking for hidden ones', async ({ data, router, rende
   await settle();
 
   await expect.element(app.explore.person('Alice')).toBeVisible();
-  expect(api.getAllPeople).toHaveBeenCalledWith({ params: { withHidden: false } });
+  expect(api.getAllPeople).toHaveBeenCalledWith({ params: { withHidden: false, withSharedSpaces: true } });
 });
