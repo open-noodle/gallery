@@ -12,6 +12,7 @@ import { CreateProfileImageResponseDto } from 'src/dtos/user-profile.dto.js';
 import { UserAdminResponseDto, UserResponseDto, UserUpdateMeDto, mapUser, mapUserAdmin } from 'src/dtos/user.dto.js';
 import { CacheControl, JobName, JobStatus, QueueName, StorageFolder, UserMetadataKey } from 'src/enum.js';
 import { getDeletableUserS3Prefixes } from 'src/gallery/utils/storage-usage.js';
+import { getPasswordUpdate } from 'src/gallery/utils/update-me-password.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import { UserFindOptions } from 'src/repositories/user.repository.js';
 import { Resource } from 'src/resource-paths.js';
@@ -71,6 +72,7 @@ export class UserService extends BaseService {
       email: dto.email,
       name: dto.name,
       avatarColor: dto.avatarColor,
+      ...(await getPasswordUpdate(this.cryptoRepository, dto)),
     };
 
     const updatedUser = await this.userRepository.update(user.id, update);
