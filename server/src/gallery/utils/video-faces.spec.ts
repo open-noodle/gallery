@@ -8,6 +8,7 @@ import {
   findAgain,
   findAgainAll,
   findSightingAt,
+  frameTimeForPlayer,
   isSharpenTimeFor,
   liveSightings,
   matchExistingFaces,
@@ -933,5 +934,27 @@ describe('detectionAt', () => {
   it('finds nothing when no detection overlaps the box enough', () => {
     expect(detectionAt([{ boundingBox: { x1: 180, y1: 180, x2: 280, y2: 280 } }], sightingBox)).toBeUndefined();
     expect(detectionAt([], sightingBox)).toBeUndefined();
+  });
+});
+
+describe('frameTimeForPlayer', () => {
+  it('is undefined for a face with no frame of its own', () => {
+    expect(frameTimeForPlayer({ frameTimeSeconds: null, trimStart: null, trimEnd: null })).toBeUndefined();
+  });
+
+  it('is the frame time when the video is not trimmed, the very start included', () => {
+    expect(frameTimeForPlayer({ frameTimeSeconds: 12.5, trimStart: null, trimEnd: null })).toBe(12.5);
+    expect(frameTimeForPlayer({ frameTimeSeconds: 0, trimStart: null, trimEnd: null })).toBe(0);
+  });
+
+  it('counts from the trim start', () => {
+    expect(frameTimeForPlayer({ frameTimeSeconds: 12.5, trimStart: 10, trimEnd: 20 })).toBe(2.5);
+    expect(frameTimeForPlayer({ frameTimeSeconds: 10, trimStart: 10, trimEnd: 20 })).toBe(0);
+  });
+
+  it('is null outside the trim', () => {
+    expect(frameTimeForPlayer({ frameTimeSeconds: 9, trimStart: 10, trimEnd: 20 })).toBeNull();
+    expect(frameTimeForPlayer({ frameTimeSeconds: 21, trimStart: 10, trimEnd: 20 })).toBeNull();
+    expect(frameTimeForPlayer({ frameTimeSeconds: 21, trimStart: null, trimEnd: 20 })).toBeNull();
   });
 });

@@ -690,6 +690,8 @@ export class FacePersonVerdictRepository {
     const totalRow = await base.select((eb) => eb.fn.countAll<string>().as('total')).executeTakeFirstOrThrow();
 
     const items = await base
+      .leftJoin('asset_face_video_frame', 'asset_face_video_frame.faceId', 'af.id')
+      .leftJoin('asset_video_trim', 'asset_video_trim.assetId', 'af.assetId')
       .select([
         'fpv.assetFaceId as assetFaceId',
         'fpv.distance as distance',
@@ -701,6 +703,9 @@ export class FacePersonVerdictRepository {
         'af.boundingBoxY1 as boundingBoxY1',
         'af.boundingBoxY2 as boundingBoxY2',
         'asset.fileCreatedAt as fileCreatedAt',
+        'asset_face_video_frame.timeSeconds as frameTimeSeconds',
+        'asset_video_trim.startTime as trimStart',
+        'asset_video_trim.endTime as trimEnd',
       ])
       .orderBy('fpv.distance', 'asc')
       .limit(opts.size)
@@ -785,6 +790,8 @@ export class FacePersonVerdictRepository {
     const totalRow = await base.select((eb) => eb.fn.countAll<string>().as('total')).executeTakeFirstOrThrow();
 
     const items = await base
+      .leftJoin('asset_face_video_frame', 'asset_face_video_frame.faceId', 'af.id')
+      .leftJoin('asset_video_trim', 'asset_video_trim.assetId', 'af.assetId')
       .select([
         'fpv.assetFaceId as assetFaceId',
         'fpv.distance as distance',
@@ -796,6 +803,9 @@ export class FacePersonVerdictRepository {
         'af.boundingBoxY1 as boundingBoxY1',
         'af.boundingBoxY2 as boundingBoxY2',
         'asset.fileCreatedAt as fileCreatedAt',
+        'asset_face_video_frame.timeSeconds as frameTimeSeconds',
+        'asset_video_trim.startTime as trimStart',
+        'asset_video_trim.endTime as trimEnd',
       ])
       .orderBy('fpv.distance', 'asc')
       .limit(opts.size)

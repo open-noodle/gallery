@@ -364,6 +364,15 @@ request fails (an older server without the route, or no access), it falls back t
 the person side panels (own and shared space), the detail panel's people row and the "use as feature photo" action in
 the assign panel. Photos keep their in-browser crop from the full image already on screen.
 
+The face suggestion review (issue 1363) drew a video face's box on the poster, so it framed whatever was there at
+another moment. Each suggestion now carries `videoFrameTime`: the best frame's time on the player timeline, null when
+the current trim leaves that moment out, absent for a face with no frame row. With a time, the review shows
+`GET /faces/{id}/frame`, the whole best frame, and frames the face on it. The route asks for `AssetView`, since a frame
+is the video's content, and is 404 outside the trim, because a trim does not re-detect and the stored frame would show
+what was trimmed away. With null the review shows the poster with no box. In both cases the small crop is the server's
+face crop, which the trim does not change (as on every other crop surface). Without the field (a photo, or an older
+server) the review works as before; an older client ignores it. Stock Immich has no suggestion review.
+
 ## Recognition of video faces
 
 Recognition runs per face, as upstream's does, with one fork filter (`excludeOtherFacesOfVideo` on

@@ -74,6 +74,7 @@ import {
   type ServerMemberPermissionSettings,
   type SpaceMemberPermissionSettings,
 } from 'src/gallery/utils/space-member-management.js';
+import { frameTimeForPlayer } from 'src/gallery/utils/video-faces.js';
 import { AlbumAssetCount } from 'src/repositories/album.repository.js';
 import type { ArgOf } from 'src/repositories/event.repository.js';
 import {
@@ -1968,6 +1969,7 @@ export class SharedSpaceService extends BaseService {
         boundingBoxY1: item.boundingBoxY1,
         boundingBoxY2: item.boundingBoxY2,
         fileCreatedAt: item.fileCreatedAt?.toISOString(),
+        videoFrameTime: frameTimeForPlayer(item),
       })),
     };
   }

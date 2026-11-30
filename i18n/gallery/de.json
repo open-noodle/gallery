@@ -911,6 +911,7 @@
   "face_suggestion_same": "Gleiche Person",
   "face_suggestion_toggle_details": "Fotodetails ein- oder ausblenden",
   "face_suggestion_unnamed_faces": "{count, plural, one {# unbenanntes Gesicht} other {# unbenannte Gesichter}}",
+  "face_suggestion_video_time": "Bei {time} im Video",
   "faces": "Gesichter",
   "faces_count": "{count, plural, one {# Gesicht} other {# Gesichter}}",
   "failed_to_load_albums": "Alben konnten nicht geladen werden",

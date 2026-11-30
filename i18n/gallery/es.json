@@ -909,6 +909,7 @@
   "face_suggestion_same": "La misma persona",
   "face_suggestion_toggle_details": "Mostrar u ocultar los detalles de la foto",
   "face_suggestion_unnamed_faces": "{count, plural, one {# cara sin nombre} other {# caras sin nombre}}",
+  "face_suggestion_video_time": "En {time} del vídeo",
   "faces": "caras",
   "faces_count": "{count, plural, one {# cara} other {# caras}}",
   "failed_to_load_albums": "No se pudieron cargar los álbumes",

@@ -4,6 +4,7 @@ import { OnJob } from 'src/decorators.js';
 import { AuthDto } from 'src/dtos/auth.dto.js';
 import { PersonFaceSuggestionPageQueryDto, PersonFaceSuggestionPageResponseDto } from 'src/dtos/person.dto.js';
 import { JobName, JobStatus, Permission, QueueName, SystemMetadataKey } from 'src/enum.js';
+import { frameTimeForPlayer } from 'src/gallery/utils/video-faces.js';
 import { PersonId } from 'src/repositories/person.repository.js';
 import { BaseService } from 'src/services/base.service.js';
 import { JobItem, type JobOf } from 'src/types.js';
@@ -97,6 +98,7 @@ export class FaceSuggestionService extends BaseService {
         boundingBoxY1: item.boundingBoxY1,
         boundingBoxY2: item.boundingBoxY2,
         fileCreatedAt: asDateTimeString(item.fileCreatedAt) ?? undefined,
+        videoFrameTime: frameTimeForPlayer(item),
       })),
     };
   }
