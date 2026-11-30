@@ -29,6 +29,7 @@ import { FacePersonVerdictRepository } from 'src/repositories/face-person-verdic
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
@@ -79,7 +80,7 @@ const setup = () => {
       SystemMetadataRepository,
       UserRepository,
     ],
-    mock: [EventRepository, JobRepository, LoggingRepository, StorageRepository],
+    mock: [ResourceRepository, EventRepository, JobRepository, LoggingRepository, StorageRepository],
   });
   ctx.getMock(EventRepository).emit.mockResolvedValue();
   ctx.getMock(JobRepository).queue.mockResolvedValue();

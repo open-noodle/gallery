@@ -9,6 +9,7 @@ import { AssetRepository } from 'src/repositories/asset.repository.js';
 import { DatabaseRepository } from 'src/repositories/database.repository.js';
 import { EventRepository } from 'src/repositories/event.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { TagRepository } from 'src/repositories/tag.repository.js';
 import { UserRepository } from 'src/repositories/user.repository.js';
@@ -28,7 +29,7 @@ const setup = async () => {
   const { sut, ctx } = newMediumService(TagService, {
     database: defaultDatabase,
     real: [AccessRepository, AssetRepository, DatabaseRepository, SharedSpaceRepository, TagRepository, UserRepository],
-    mock: [EventRepository, LoggingRepository],
+    mock: [ResourceRepository, EventRepository, LoggingRepository],
   });
   ctx.getMock(EventRepository).emit.mockResolvedValue();
 

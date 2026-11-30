@@ -41,6 +41,7 @@ import { MapRepository } from 'src/repositories/map.repository.js';
 import { MemoryRepository } from 'src/repositories/memory.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import { SharedLinkAssetRepository } from 'src/repositories/shared-link-asset.repository.js';
 import { SharedLinkRepository } from 'src/repositories/shared-link.repository.js';
@@ -109,7 +110,7 @@ const seed = async () => {
       UserRepository,
       ViewRepository,
     ],
-    mock: [EventRepository, JobRepository, LoggingRepository, StorageRepository],
+    mock: [EventRepository, JobRepository, LoggingRepository, ResourceRepository, StorageRepository],
   });
 
   const labels = new Map<string, string>();
