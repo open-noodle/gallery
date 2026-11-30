@@ -47,6 +47,7 @@ import { crossOwnerMergeAuthorizer, resolveMinimumFaceCount } from 'src/gallery/
 import { updatePersonWithType } from 'src/gallery/utils/person-type.js';
 import { BoundingBox } from 'src/repositories/machine-learning.repository.js';
 import { PersonId } from 'src/repositories/person.repository.js';
+import { Resource } from 'src/resource-paths.js';
 import { DB } from 'src/schema/index.js';
 import { AssetFaceTable } from 'src/schema/tables/asset-face.table.js';
 import { FaceSearchTable } from 'src/schema/tables/face-search.table.js';
@@ -62,7 +63,6 @@ import { batched, findOrFail, isFaceSuggestionEnabled, isFacialRecognitionEnable
 import { applyResolvedIdentityMetadata } from 'src/utils/person-identity.js';
 
 const personKey = ({ ownerId, personGroupId }: PersonId) => `${ownerId}/${personGroupId}`;
-
 /**
 S9 (F19): upper bound on how long a forced `handleQueueRecognizeFaces` run waits for the
 concurrency-1 PeopleBackfill queue before giving up and proceeding anyway. PeopleBackfill also
@@ -177,6 +177,7 @@ export class PersonService extends BaseService {
     await this.requireAccess({ auth, permission: Permission.PersonUpdate, ids: [personGroupId] });
     const person = await this.findOrFail(auth, personGroupId);
     const result: PersonResponseDto[] = [];
+    const changedGroupIds = new Set<string>();
     const changeFeaturePhoto = new Map<string, PersonId>();
     const faceIds: string[] = [];
     for (const data of dto.data) {
@@ -200,6 +201,7 @@ export class PersonService extends BaseService {
         }
 
         faceIds.push(face.id);
+        changedGroupIds.add(person.personGroupId).add(data.personId);
       }
 
       result.push(mapPerson(person));
@@ -208,6 +210,15 @@ export class PersonService extends BaseService {
     if (changeFeaturePhoto.size > 0) {
       await this.createNewFeaturePhoto(changeFeaturePhoto.values().toArray());
     }
+
+    if (changedGroupIds.size > 0) {
+      this.resourceRepository.send({
+        userIds: [auth.user.id],
+        changed: [Resource.people()],
+      });
+      this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
+    }
+
     return result;
   }
 
@@ -228,6 +239,13 @@ export class PersonService extends BaseService {
     if (face.person && face.person.faceAssetId === face.id) {
       await this.createNewFeaturePhoto([face.person]);
     }
+
+    const groupIds = [...new Set([personGroupId, face.personGroupId])].filter((id) => id !== null);
+    this.resourceRepository.send({
+      userIds: [auth.user.id],
+      changed: groupIds.map((id) => Resource.person({ id })),
+    });
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
 
     return mapPerson(await this.findOrFail(auth, personGroupId));
   }
@@ -377,6 +395,7 @@ export class PersonService extends BaseService {
       isFavorite: dto.isFavorite,
       color: dto.color,
     });
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.people(), Resource.searchPerson()] });
 
     return mapPerson(person);
   }
@@ -433,6 +452,11 @@ export class PersonService extends BaseService {
       await this.jobRepository.queue({ name: JobName.PersonSuggestionScan, data: { id: personGroupId } });
     }
 
+    this.resourceRepository.send({
+      userIds: [auth.user.id],
+      changed: [Resource.person({ id: personGroupId }), Resource.searchPerson()],
+    });
+
     return mapPerson(person);
   }
 
@@ -461,6 +485,7 @@ export class PersonService extends BaseService {
         results.push({ id: person.id, success: false, error: BulkIdErrorReason.UNKNOWN });
       }
     }
+
     return results;
   }
 
@@ -471,6 +496,11 @@ export class PersonService extends BaseService {
     if (ids.length > 0) {
       await this.faceIdentity.queueSpacePersonMetadataBackfill();
     }
+    this.resourceRepository.send({
+      userIds: [auth.user.id],
+      changed: [Resource.searchPerson()],
+      deleted: ids.map((id) => Resource.person({ id })),
+    });
   }
 
   @Chunked()
@@ -1014,12 +1044,20 @@ export class PersonService extends BaseService {
     // Same cross-owner policy as every other merge path (#733): a merge of your own two people can still
     // reach into someone else's library through a shared identity, and if it would combine two of THEIR
     // people it needs the instance toggle and an explicit acknowledgement. Re-pointing is free.
-    return this.identityMergePropagationService.mergePersonalPeople(
+    const results = await this.identityMergePropagationService.mergePersonalPeople(
       auth,
       id,
       dto.ids,
       await this.crossOwnerMergeAuthorizer(dto),
     );
+    if (results.some(({ success }) => success)) {
+      // Only the acting user: the merge can reach other owners' people, who are not told here (A0, resource updates design).
+      this.resourceRepository.send({
+        userIds: [auth.user.id],
+        changed: [Resource.people(), Resource.searchPerson(), Resource.faces()],
+      });
+    }
+    return results;
   }
 
   // Upstream looks the person up owner-scoped (`getByGroupId({ ownerId, personGroupId })`) because it has
@@ -1076,6 +1114,12 @@ export class PersonService extends BaseService {
     if (!person.faceAssetId) {
       await this.createNewFeaturePhoto([person]);
     }
+
+    this.resourceRepository.send({
+      userIds: [auth.user.id],
+      changed: [Resource.person({ id: person.personGroupId })],
+    });
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.faces()] });
   }
 
   async deleteFace(auth: AuthDto, id: string, dto: AssetFaceDeleteDto): Promise<void> {
@@ -1083,6 +1127,7 @@ export class PersonService extends BaseService {
 
     await (dto.force ? this.personRepository.deleteAssetFace(id) : this.personRepository.softDeleteAssetFaces(id));
     await this.faceIdentityRepository.unlinkFaces([id]);
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.people(), Resource.faces()] });
   }
 
   getUsersForPeople(_auth: AuthDto, _dto: PersonUsersSearchDto): Promise<PersonUsersResponseDto> {

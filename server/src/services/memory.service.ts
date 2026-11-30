@@ -20,6 +20,7 @@ import {
 import { getOnThisDayUsers } from 'src/gallery/services/rule-memory.service.js';
 import { GallerySyncStreams } from 'src/gallery/utils/gallery-sync.streams.js';
 import { type YearMonthDay } from 'src/repositories/asset.repository.js';
+import { Resource } from 'src/resource-paths.js';
 import { BaseService } from 'src/services/base.service.js';
 import { addAssets, removeAssets } from 'src/utils/asset.util.js';
 import { findOrFail } from 'src/utils/misc.js';
@@ -230,6 +231,7 @@ export class MemoryService extends BaseService {
       allowedAssetIds,
       auth.user.id,
     );
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.memories()] });
 
     return mapMemory(memory, auth);
   }
@@ -246,6 +248,7 @@ export class MemoryService extends BaseService {
       },
       auth.user.id,
     );
+    this.sendMemoryChange(auth, id);
 
     return mapMemory(memory, auth);
   }
@@ -253,6 +256,7 @@ export class MemoryService extends BaseService {
   async remove(auth: AuthDto, id: string): Promise<void> {
     await this.requireAccess({ auth, permission: Permission.MemoryDelete, ids: [id] });
     await this.memoryRepository.delete(id);
+    this.resourceRepository.send({ userIds: [auth.user.id], deleted: [Resource.memory({ id })] });
   }
 
   async addAssets(auth: AuthDto, id: string, dto: BulkIdsDto): Promise<BulkIdResponseDto[]> {
@@ -268,6 +272,7 @@ export class MemoryService extends BaseService {
     const hasSuccess = results.some(({ success }) => success);
     if (hasSuccess) {
       await this.memoryRepository.update(id, { updatedAt: new Date() });
+      this.sendMemoryChange(auth, id);
     }
 
     return results;
@@ -286,9 +291,14 @@ export class MemoryService extends BaseService {
     const hasSuccess = results.some(({ success }) => success);
     if (hasSuccess) {
       await this.memoryRepository.update(id, { id, updatedAt: new Date() });
+      this.sendMemoryChange(auth, id);
     }
 
     return results;
+  }
+
+  private sendMemoryChange(auth: AuthDto, id: string) {
+    this.resourceRepository.send({ userIds: [auth.user.id], changed: [Resource.memory({ id })] });
   }
 
   private async findOrFail(auth: AuthDto, id: string) {

@@ -6,9 +6,19 @@ import { SystemConfig, defaults } from 'src/dtos/config.dto.js';
 import { ImmichWorker, JobStatus } from 'src/enum.js';
 import { BackupStore } from 'src/gallery/utils/backup-store.js';
 import { MaintenanceHealthRepository } from 'src/maintenance/maintenance-health.repository.js';
+import { Resource } from 'src/resource-paths.js';
 import { DatabaseBackupService } from 'src/services/database-backup.service.js';
 import { systemConfigStub } from 'test/fixtures/system-config.stub.js';
-import { AutoMocked, ServiceMocks, automock, getMocks, mockDuplex, mockSpawn } from 'test/utils.js';
+import { mockAdmins } from 'test/repositories/user.repository.mock.js';
+import {
+  AutoMocked,
+  ServiceMocks,
+  automock,
+  expectResourceEvents,
+  getMocks,
+  mockDuplex,
+  mockSpawn,
+} from 'test/utils.js';
 
 /**
 Every backup file operation now goes through a storage backend, so these are the seams the service is
@@ -110,6 +120,8 @@ describe(DatabaseBackupService.name, () => {
     remote = fakeBackend();
     store = { staging: staging as never, key: (filename) => `backups/${filename}`, prefix: 'backups/' };
     resolver = { resolve: () => Promise.resolve(store) };
+
+    mocks.user.getAdminIds.mockResolvedValue([]);
     maintenanceHealthRepositoryMock = automock(MaintenanceHealthRepository, {
       args: [mocks.logger],
       strict: false,
@@ -126,6 +138,7 @@ describe(DatabaseBackupService.name, () => {
       mocks.job as never,
       maintenanceHealthRepositoryMock as never,
       resolver as never,
+      mocks.resource as never,
     );
   });
 
@@ -1107,6 +1120,7 @@ describe(DatabaseBackupService.name, () => {
       await expect(sut.uploadBackup({ originalname: 'invalid backup' } as never)).rejects.toThrowError(
         new BadRequestException('Invalid backup name!'),
       );
+      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
     it('should write file', async () => {
@@ -1199,6 +1213,14 @@ describe(DatabaseBackupService.name, () => {
         contentType: 'application/gzip',
       });
       expect(staging.delete).toBeCalledWith('backups/uploaded-path.sql.gz');
+    });
+
+    it('should tell every admin', async () => {
+      const adminIds = mockAdmins(mocks.user);
+
+      await sut.uploadBackup({ originalname: 'path.sql.gz', buffer: 'buffer' } as never);
+
+      expectResourceEvents(mocks, { userIds: adminIds, changed: [Resource.databaseBackups()] });
     });
   });
 
@@ -1352,6 +1374,15 @@ describe(DatabaseBackupService.name, () => {
       await expect(sut.deleteBackup(['filename'])).rejects.toThrowError(
         new BadRequestException('Invalid backup name!'),
       );
+      expect(mocks.resource.send).not.toHaveBeenCalled();
+    });
+
+    it('should tell every admin', async () => {
+      const adminIds = mockAdmins(mocks.user);
+
+      await sut.deleteBackup(['filename.sql']);
+
+      expectResourceEvents(mocks, { userIds: adminIds, changed: [Resource.databaseBackups()] });
     });
 
     it('should delete the target file', async () => {

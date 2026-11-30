@@ -1,10 +1,11 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { AssetType, JobName } from 'src/enum.js';
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
+import { Resource } from 'src/resource-paths.js';
 import { AuthFactory } from 'test/factories/auth.factory.js';
 import { authStub } from 'test/fixtures/auth.stub.js';
 import { newUuid } from 'test/small.factory.js';
-import { ServiceMocks, newTestService } from 'test/utils.js';
+import { ServiceMocks, expectResourceEvents, newTestService } from 'test/utils.js';
 
 const video = (overrides: Record<string, unknown> = {}) => ({
   type: AssetType.Video,
@@ -60,6 +61,7 @@ describe(GalleryAssetService.name, () => {
       );
 
       expect(mocks.assetFavorite.addAll).not.toHaveBeenCalled();
+      expect(mocks.resource.send).not.toHaveBeenCalled();
     });
 
     it('calls addAll for the CALLER only when isFavorite is true', async () => {
@@ -70,6 +72,7 @@ describe(GalleryAssetService.name, () => {
 
       expect(mocks.assetFavorite.addAll).toHaveBeenCalledWith(auth.user.id, ['asset-1', 'asset-2']);
       expect(mocks.assetFavorite.removeAll).not.toHaveBeenCalled();
+      expectResourceEvents(mocks, { userIds: [auth.user.id], changed: [Resource.assets(), Resource.mapMarkers()] });
     });
 
     it('calls removeAll for the CALLER only when isFavorite is false', async () => {

@@ -14,8 +14,10 @@ import { EventRepository } from 'src/repositories/event.repository.js';
 import { IntegrityRepository } from 'src/repositories/integrity.repository.js';
 import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
+import { UserRepository } from 'src/repositories/user.repository.js';
 import { DB } from 'src/schema/index.js';
 import { IntegrityService } from 'src/services/integrity.service.js';
 import { newMediumService } from 'test/medium.factory.js';
@@ -28,6 +30,7 @@ const setup = (db?: Kysely<DB>) => {
   return newMediumService(IntegrityService, {
     database: db || defaultDatabase,
     real: [
+      UserRepository,
       IntegrityRepository,
       AssetRepository,
       ConfigRepository,
@@ -36,7 +39,7 @@ const setup = (db?: Kysely<DB>) => {
       DataSaverVideoRepository,
       VideoFaceRepository,
     ],
-    mock: [LoggingRepository, EventRepository, StorageRepository, JobRepository],
+    mock: [ResourceRepository, LoggingRepository, EventRepository, StorageRepository, JobRepository],
   });
 };
 

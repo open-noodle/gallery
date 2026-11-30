@@ -18,11 +18,6 @@ import {
 } from '#lib/queries/asset.query.ts';
 import { getAuthStatusQuery } from '#lib/queries/auth.query.ts';
 import {
-  getClusterGroupRequestsForGroupQuery,
-  getClusterGroupRequestsQuery,
-  getClusterGroupUsersQuery,
-} from '#lib/queries/cluster-group.query.ts';
-import {
   getAdminConfigDefaultsQuery,
   getAdminConfigFieldQuery,
   getAdminConfigFieldsQuery,
@@ -145,9 +140,6 @@ const queries: Record<string, QueryFactory> = {
   getAssetOcrQuery: () => getAssetOcrQuery(id),
   getAssetEditsQuery: () => getAssetEditsQuery(id),
   getAuthStatusQuery: () => getAuthStatusQuery(),
-  getClusterGroupRequestsQuery: () => getClusterGroupRequestsQuery(),
-  getClusterGroupRequestsForGroupQuery: () => getClusterGroupRequestsForGroupQuery(id),
-  getClusterGroupUsersQuery: () => getClusterGroupUsersQuery(id),
   getAdminConfigQuery: () => getAdminConfigQuery(),
   getAdminConfigDefaultsQuery: () => getAdminConfigDefaultsQuery(),
   getAdminConfigFieldQuery: () => getAdminConfigFieldQuery('ffmpeg.crf'),
