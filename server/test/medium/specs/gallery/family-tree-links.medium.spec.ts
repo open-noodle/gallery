@@ -1,7 +1,7 @@
 /* eslint-disable unicorn/consistent-function-scoping, unicorn/no-await-expression-member -- one-line reads of a reply, and helpers kept beside the tests that use them */
 /**
 Family trees: LINKS between trees, REVOCATION and UNDO across them (specs/2026-11-29-family-trees-design.md, access
-tests 6 and 9). Three trees with every combination of link makers and editors; what a write may carry, and what stops
+tests 6 and 9). Three trees with every combination of link makers and of the tree one of them lost; what a write may carry, and what stops
 when somebody loses access.
 
 Mutation-checked: with `holding` answering every agreement, with diverged values overwritten, and with undo not asking
@@ -276,6 +276,48 @@ describe('three trees', () => {
   });
 });
 
+describe('every combination of makers and of what one of them lost', () => {
+  const CELLS = (['x', 'y'] as const).flatMap((makerOfAB) =>
+    (['x', 'y'] as const).flatMap((makerOfAC) =>
+      (['nothing', 'A', 'B', 'C'] as const).map((lost) => ({ makerOfAB, makerOfAC, lost })),
+    ),
+  );
+
+  it.each(CELLS)('A-B by $makerOfAB, A-C by $makerOfAC, y lost $lost', async ({ makerOfAB, makerOfAC, lost }) => {
+    const ctx = setupFamily(database);
+    const [owner, x, y] = [(await ctx.newUser()).user, (await ctx.newUser()).user, (await ctx.newUser()).user];
+    const trees = {
+      A: await newTree(ctx, owner, ['Ruth'], 'A'),
+      B: await newTree(ctx, owner, ['Ruth'], 'B'),
+      C: await newTree(ctx, owner, ['Ruth'], 'C'),
+    };
+    for (const tree of Object.values(trees)) {
+      await share(ctx, tree.id, x, FamilyTreeRole.Editor);
+      await share(ctx, tree.id, y, FamilyTreeRole.Editor);
+    }
+    const repository = ctx.get(FamilyTreeRepository);
+    const users = { x, y };
+    await ctx.database.transaction().execute(async (trx) => {
+      await repository.addSync(trees.A.ids.Ruth, trees.B.ids.Ruth, users[makerOfAB].id, trx);
+      await repository.addSync(trees.A.ids.Ruth, trees.C.ids.Ruth, users[makerOfAC].id, trx);
+      // Always holds. A name that reaches B must not go on from there to C.
+      await repository.addSync(trees.B.ids.Ruth, trees.C.ids.Ruth, x.id, trx);
+    });
+    if (lost !== 'nothing') {
+      await repository.unshareWithUser(trees[lost].id, y.id);
+    }
+    const notes = async (tree: keyof typeof trees) => (await memberOf(ctx, trees[tree].id, trees[tree].ids.Ruth)).notes;
+    await update(ctx, owner, trees.A.id, trees.A.ids.Ruth, { name: 'From A', notes: 'of A only' });
+
+    // A link works only while the one who made it edits both of its trees.
+    const reachesB = makerOfAB === 'x' || (lost !== 'A' && lost !== 'B');
+    const reachesC = makerOfAC === 'x' || (lost !== 'A' && lost !== 'C');
+    expect((await memberOf(ctx, trees.B.id, trees.B.ids.Ruth)).name).toBe(reachesB ? 'From A' : 'Ruth');
+    expect((await memberOf(ctx, trees.C.id, trees.C.ids.Ruth)).name).toBe(reachesC ? 'From A' : 'Ruth');
+    expect([await notes('B'), await notes('C')]).toEqual(['', '']);
+  });
+});
+
 describe('losing access', () => {
   const LOSSES: Record<string, (w: Awaited<ReturnType<typeof world>>) => Promise<() => Promise<unknown>>> = {
     'the share is removed': async ({ ctx, a, eve, alice }) => {
@@ -313,6 +355,21 @@ describe('losing access', () => {
     expect((await memberOf(again.ctx, again.b, again.ruthB)).name).toBe('Ruth');
     expect(await syncCount(again.ctx)).toBe(0);
     void alice;
+  });
+
+  it('a portrait can no longer be read, nor a change undone, once the share is gone', async () => {
+    const { ctx, alice, eve, a, ruthA } = await world();
+    const service = familyService(ctx);
+    const image = await sharp({ create: { width: 9, height: 7, channels: 3, background: '#789' } })
+      .png()
+      .toBuffer();
+    const { version } = await memberOf(ctx, a, ruthA);
+    const { changeId } = await service.setPortrait(authOf(eve), a, ruthA, version, image);
+    await expect(service.getPortrait(authOf(eve), a, ruthA)).resolves.toBeDefined();
+    await service.unshareWithUser(authOf(alice), a, eve.id);
+    await expect(service.getPortrait(authOf(eve), a, ruthA)).rejects.toThrow('Family tree not found');
+    await expect(service.undo(authOf(eve), a, changeId!)).rejects.toThrow('Family tree not found');
+    await expect(service.getPortrait(authOf(alice), a, ruthA)).resolves.toBeDefined();
   });
 
   it.each(Object.keys(LOSSES))('%s: a lapsed agreement is not shown as in step', async (name) => {
