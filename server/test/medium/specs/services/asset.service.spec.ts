@@ -58,6 +58,7 @@ const setup = (db?: Kysely<DB>) => {
       SystemMetadataRepository,
     ],
     mock: [
+      ResourceRepository,
       EventRepository,
       LoggingRepository,
       JobRepository,
