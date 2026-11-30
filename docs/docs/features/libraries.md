@@ -35,7 +35,7 @@ Sometimes, an external library will not scan correctly. This can happen if Galle
 - In the docker-compose file, are the volumes mounted correctly?
 - Are the volumes also mounted to any worker containers?
 - Are the import paths set correctly, and do they match the path set in docker-compose file?
-- Make sure you don't use symlinks in your import libraries, and that you aren't linking across docker mounts.
+- Make sure you don't use symlinks in your import libraries, and that you aren't linking across Docker mounts.
 - Are the permissions set correctly?
 - Make sure you are using forward slashes (`/`) and not backward slashes.
 
@@ -99,13 +99,13 @@ Let's show a concrete example where we add an existing gallery to Gallery. Here,
 - `/mnt/nas/christmas-trip`: photos from a christmas trip. The subfolder `/mnt/nas/christmas-trip/Raw` contains the raw files directly from the DSLR. We don't want to import the raw files to Gallery
 - `/mnt/media/videos`: Videos from the same christmas trip.
 
-First, we need to plan how we want to organize the libraries. The christmas trip photos should belong to its own library since we want to exclude the raw files. The videos and old photos can be in the same library since we want to import all files. We could also add all three folders to the same library if there are no files matching the Raw exclusion pattern in the other folders.
+First, we need to plan how we want to organize the libraries. The Christmas trip photos should belong to its own library since we want to exclude the raw files. The videos and old photos can be in the same library since we want to import all files. We could also add all three folders to the same library if there are no files matching the Raw exclusion pattern in the other folders.
 
 ### Mount Docker volumes
 
 <ComposeBuilder query="storage.externalLibraries.0.path=&storage.externalLibraries.0.readOnly=true" />
 
-The `immich-server` container will need access to the gallery. Modify your docker compose file as follows
+The `immich-server` container will need access to the gallery. Modify your Docker Compose file as follows
 
 ```diff title="docker-compose.yml"
   immich-server:
@@ -151,7 +151,7 @@ Next, we'll add an exclusion pattern to filter out raw files.
 - Enter `**/Raw/**` and click Add.
 - Click on `Scan`
 
-The christmas trip library will now be scanned in the background. In the meantime, let's add the videos and old photos to another library.
+The Christmas trip library will now be scanned in the background. In the meantime, let's add the videos and old photos to another library.
 
 - Go back to `Administration -> External Libraries`.
 - Click on `Create Library`.

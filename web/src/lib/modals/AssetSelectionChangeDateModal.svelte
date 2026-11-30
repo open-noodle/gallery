@@ -16,11 +16,17 @@
     initialDate?: DateTime;
     initialTimeZone?: string;
     assets: TimelineAsset[];
-    /** #734: which of `assets` the caller may edit — send only these. */
-    editableAssetIds: string[];
+    /** #734: which of `assets` the caller may edit — send only these. Defaults to all of them. */
+    editableAssetIds?: string[];
     onClose: (success: boolean) => void;
   }
-  let { initialDate = DateTime.now(), initialTimeZone, assets, editableAssetIds, onClose }: Props = $props();
+  let {
+    initialDate = DateTime.now(),
+    initialTimeZone,
+    assets,
+    editableAssetIds = assets.map(({ id }) => id),
+    onClose,
+  }: Props = $props();
 
   let showRelative = $state(false);
   let selectedDuration = $state(0);
