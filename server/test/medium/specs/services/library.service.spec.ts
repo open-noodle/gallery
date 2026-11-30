@@ -72,6 +72,7 @@ class LibraryTestContext extends MediumTestContext<typeof LibraryService> {
         UserRepository,
       ],
       mock: [
+        ResourceRepository,
         CronRepository,
         DatabaseRepository,
         EventRepository,
@@ -98,7 +99,7 @@ class LibraryTestContext extends MediumTestContext<typeof LibraryService> {
     this.metadataService = newMediumService(MetadataService, {
       database,
       real: [AssetRepository, AssetJobRepository, StorageRepository],
-      mock: [LoggingRepository],
+      mock: [ResourceRepository, LoggingRepository],
     }).sut;
   }
 

@@ -21,6 +21,7 @@ import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { SystemMetadataRepository } from 'src/repositories/system-metadata.repository.js';
@@ -64,7 +65,14 @@ const setup = (db?: Kysely<DB>) => {
       SmartFacetRepository,
       SharedSpaceRepository,
     ],
-    mock: [JobRepository, LoggingRepository, QueueMaintenanceRepository, SystemMetadataRepository, UserRepository],
+    mock: [
+      ResourceRepository,
+      JobRepository,
+      LoggingRepository,
+      QueueMaintenanceRepository,
+      SystemMetadataRepository,
+      UserRepository,
+    ],
   });
   const metadata = ctx.getMock(SystemMetadataRepository);
   metadata.get.mockResolvedValue({ machineLearning: { facialRecognition: { minFaces: 1 } } } as any);
@@ -106,7 +114,7 @@ const setupSharedSpace = (db?: Kysely<DB>) => {
       SharedSpaceRepository,
       SystemMetadataRepository,
     ],
-    mock: [JobRepository, LoggingRepository, QueueMaintenanceRepository],
+    mock: [ResourceRepository, JobRepository, LoggingRepository, QueueMaintenanceRepository],
   });
   const jobs = ctx.getMock(JobRepository);
   jobs.queue.mockResolvedValue();
@@ -170,7 +178,7 @@ const setupSearch = (db?: Kysely<DB>) => {
       SharedSpaceRepository,
       PartnerRepository,
     ],
-    mock: [LoggingRepository, SystemMetadataRepository],
+    mock: [ResourceRepository, LoggingRepository, SystemMetadataRepository],
   });
   const metadata = ctx.getMock(SystemMetadataRepository);
   metadata.get.mockResolvedValue({ machineLearning: { facialRecognition: { minFaces: 1 } } } as any);

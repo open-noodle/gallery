@@ -1,0 +1,65 @@
+# Upstream Sync Report — 2026-11-30 (rolling v4.0, batches 001–124)
+
+## Summary
+
+- **Branch**: `rebase/upstream-rolling-v4.0`, started from `origin/main` `63d69add575` (#1332). Upstream's main calls the next release v4.0.0; there is no v3.5.
+- **Upstream target of this chunk**: `034f0b451c1` (immich-33459), 242 commits after `v3.4.2`. The 125 commits from immich-33460 (resource updates) on are held back and taken in chunks, each after a brainstorm.
+- **Replay**: one rebase of `main`'s fork commits onto the target, end state from a three-way merge. Backup: `backup/rolling-v40-pre-124-1130`.
+- **Upstream migrations**: none in this chunk. **Mobile Drift**: none from upstream.
+- **Lands on `main`**: only with an upstream tag.
+
+## Decisions
+
+- **Passkeys** (immich): as upstream ships them.
+- **`UserUpdateMe.password`**: kept, for Gallery apps up to v5.6.0 (rule 6). `SearchAssetResponseDto.total` is owed when immich-33591 is taken. The `paused` queue status is dropped with upstream.
+- **Cluster groups** stay out, as decided earlier. Gallery's people, person and map pages stay; upstream's specs for them are listed in `fork-deletions.ts`.
+- **Sync transaction** (immich-32820): all 31 fork sync queries that ran on `this.db` run on the transaction, pinned by a guard test.
+- **ISO datetimes need seconds**: zod 4.6 rejects `1996-06-15T14:30Z` with a 400. Every Gallery and Immich client sends seconds; only a hand-written API caller can notice.
+- **Person thumbnails keep their extension** when re-pathed (immich-33333).
+
+## Fixes found on the way
+
+- The person page lost the typed name after a swapped merge suggestion. Ported immich-33368 (`handleMergeSuggestion` calls `updateName`).
+- The people page mutated rows of a `$derived` list, so a face did not refresh when its new thumbnail was ready. It replaces the row now. `main` has this too.
+- The person page read `person.primaryProfile` after `data` was emptied on leave, which logged an exception. Guarded. `main` has this too.
+
+## Spec changes to review
+
+- `test.skip` with a comment: search page (dormant search bar), three user-settings cases, timeline upload day (UTC), person-side panel search toggle, featured photo picker on the person page, stack removal behind a deep link. The last one fails in upstream's own build at `034f0b451c1` as well.
+- Deleted: upstream's people, person, map page specs and `purchase-settings.spec.ts` (Gallery shows community links, no product keys).
+
+## Layering
+
+Diff of upstream-shared source (`server/src`, `web/src`, `mobile/lib`, without specs, SQL docs and generated code) against the upstream base:
+
+| | Files | Added | Removed |
+| --- | --- | --- | --- |
+| `main` against `v3.4.2` | 480 | 14072 | 8735 |
+| this branch against `034f0b451c1` | 482 | 14325 | 8737 |
+
+Grew by 253 added lines: Gallery's copies of pages and services that upstream moved onto queries carry both sides now.
+
+## Verification
+
+Local: server tsc, build, unit (8,192), SQL docs (0 drift), medium sync, access and RBAC oracles (snapshots unchanged), ML gates, branding, i18n overlay, web tsc, svelte-check, lint of the files this branch changes against upstream, production build, `fork-patches`, `ci-invariants`, mobile Drift check, autolink check.
+
+The local post-rebase audit reports 94 Gallery migrations (its manifest expects 88) and three "lost" query blocks. Two of the blocks are already absent on `main`; `SyncRepository.album.getAlbumUsers` was removed by upstream. No migration file is missing.
+
+Remote (`8ffdd54f3e6` and its parents):
+
+| Workflow | Result |
+| --- | --- |
+| Static Code Analysis, ML Smoke, Rebase Smoke, Mobile Smoke | green |
+| Storage Migration Tests / E2E | green |
+| Build Mobile (Android, iOS) | green |
+| Docker | server and every ML variant green except OpenVINO, see below |
+| Test | REMOTE_TEST |
+
+**OpenVINO image not built.** Its Dockerfile clones `github.com/microsoft/onnxruntime`, which returned 404 on 2026-11-30. Skipped at the maintainer's request; it has to build before this branch ships.
+
+## Open
+
+- OpenVINO image.
+- Revert-to-Immich validation has not run (it needs an RC image).
+- Staging: several phones doing their first sync at once (the sync now holds one of 10 pool connections for its whole transaction).
+- Fork-surface review since `244b6a8f2b7`.

@@ -24,6 +24,7 @@ import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { MemoryRepository } from 'src/repositories/memory.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StackRepository } from 'src/repositories/stack.repository.js';
 import { StorageRepository } from 'src/repositories/storage.repository.js';
@@ -68,7 +69,7 @@ const setup = async () => {
       TagRepository,
       UserRepository,
     ],
-    mock: [EventRepository, JobRepository, LoggingRepository, StorageRepository],
+    mock: [ResourceRepository, EventRepository, JobRepository, LoggingRepository, StorageRepository],
   });
   ctx.getMock(EventRepository).emit.mockResolvedValue();
   ctx.getMock(JobRepository).queue.mockResolvedValue();
