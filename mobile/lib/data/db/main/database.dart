@@ -188,7 +188,7 @@ class Drift extends $Drift {
   }
 
   @override
-  int get schemaVersion => 42;
+  int get schemaVersion => 43;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -474,6 +474,10 @@ class Drift extends $Drift {
                 await m.addColumn(v42.localAssetEntity, v42.localAssetEntity.groupDate);
                 await m.createIndex(v42.idxRemoteAssetGroup);
                 await m.createIndex(v42.idxLocalAssetGroup);
+              },
+              // Upstream's v36 (immich-33320), renumbered: Gallery's v36 is taken.
+              from42To43: (m, v43) async {
+                await m.addColumn(v43.localAssetEntity, v43.localAssetEntity.unsupported);
               },
             ),
           );

@@ -1,5 +1,5 @@
-import TestWrapper from '#lib/components/TestWrapper.svelte';
 import { QueryParameter } from '#lib/constants.ts';
+import TestWrapper from '#lib/gallery/components/query-test-wrapper.svelte';
 import { AssetVisibility, type AssetResponseDto } from '@immich/sdk';
 import type { Component } from 'svelte';
 import { expect } from 'vitest';
@@ -272,9 +272,12 @@ describe('Search page cmdk selection context', () => {
     await renderPage();
 
     await vi.waitFor(() => {
-      expect(mockSearchSmart).toHaveBeenCalledWith({
-        smartSearchDto: expect.objectContaining({ queryAssetId: 'asset-1', withSharedSpaces: true }),
-      });
+      expect(mockSearchSmart).toHaveBeenCalledWith(
+        {
+          smartSearchDto: expect.objectContaining({ queryAssetId: 'asset-1', withSharedSpaces: true }),
+        },
+        expect.anything(),
+      );
     });
   });
 
@@ -287,9 +290,12 @@ describe('Search page cmdk selection context', () => {
     await renderPage();
 
     await vi.waitFor(() => {
-      expect(mockSearchSmart).toHaveBeenCalledWith({
-        smartSearchDto: expect.objectContaining({ query: 'beach' }),
-      });
+      expect(mockSearchSmart).toHaveBeenCalledWith(
+        {
+          smartSearchDto: expect.objectContaining({ query: 'beach' }),
+        },
+        expect.anything(),
+      );
     });
   });
 
@@ -300,9 +306,12 @@ describe('Search page cmdk selection context', () => {
     await renderPage();
 
     await vi.waitFor(() => {
-      expect(mockSearchSmart).toHaveBeenCalledWith({
-        smartSearchDto: expect.objectContaining({ query: '42' }),
-      });
+      expect(mockSearchSmart).toHaveBeenCalledWith(
+        {
+          smartSearchDto: expect.objectContaining({ query: '42' }),
+        },
+        expect.anything(),
+      );
     });
   });
 
@@ -313,9 +322,12 @@ describe('Search page cmdk selection context', () => {
     await renderPage();
 
     await vi.waitFor(() => {
-      expect(mockSearchAssets).toHaveBeenCalledWith({
-        metadataSearchDto: expect.objectContaining({ city: 'Berlin', withSharedSpaces: true }),
-      });
+      expect(mockSearchAssets).toHaveBeenCalledWith(
+        {
+          metadataSearchDto: expect.objectContaining({ city: 'Berlin', withSharedSpaces: true }),
+        },
+        expect.anything(),
+      );
     });
   });
 
@@ -339,9 +351,12 @@ describe('Search page cmdk selection context', () => {
     await renderPage();
 
     await vi.waitFor(() => {
-      expect(mockSearchAssets).toHaveBeenCalledWith({
-        metadataSearchDto: expect.objectContaining({ withSharedSpaces: false }),
-      });
+      expect(mockSearchAssets).toHaveBeenCalledWith(
+        {
+          metadataSearchDto: expect.objectContaining({ withSharedSpaces: false }),
+        },
+        expect.anything(),
+      );
     });
   });
 
@@ -362,12 +377,15 @@ describe('Search page cmdk selection context', () => {
     await renderPage();
 
     await vi.waitFor(() => {
-      expect(mockSearchAssets).toHaveBeenCalledWith({
-        metadataSearchDto: expect.objectContaining({
-          personIds: ['space-person:space-person-1'],
-          withSharedSpaces: true,
-        }),
-      });
+      expect(mockSearchAssets).toHaveBeenCalledWith(
+        {
+          metadataSearchDto: expect.objectContaining({
+            personIds: ['space-person:space-person-1'],
+            withSharedSpaces: true,
+          }),
+        },
+        expect.anything(),
+      );
     });
     await expect.element(page.getByText('Pierre')).toBeInTheDocument();
     await expect.element(page.getByText('withSharedSpaces')).not.toBeInTheDocument();

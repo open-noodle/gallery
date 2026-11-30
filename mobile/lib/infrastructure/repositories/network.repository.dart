@@ -2,6 +2,7 @@ import 'dart:ffi';
 import 'dart:io';
 
 import 'package:cupertino_http/cupertino_http.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:immich_mobile/gallery/gallery_app_header.dart';
 import 'package:immich_mobile/providers/infrastructure/platform.provider.dart';
