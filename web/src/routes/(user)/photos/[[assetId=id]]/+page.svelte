@@ -15,7 +15,6 @@
   import RotateAction from '#lib/components/timeline/actions/RotateAction.svelte';
   import SelectAllAssets from '#lib/components/timeline/actions/SelectAllAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
-  import { AssetAction } from '#lib/constants.ts';
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
   import FilteredTimelinePage from '#lib/gallery/filtered-timeline/FilteredTimelinePage.svelte';
   import { createPhotosTimeline } from '#lib/gallery/filtered-timeline/photos-timeline.ts';
@@ -108,7 +107,6 @@
     bind:timelineManager
     {options}
     assetInteraction={assetMultiSelectManager}
-    removeAction={AssetAction.ARCHIVE}
     onEscape={handleEscape}
     {...filtered.timelineProps}
     withStacked

@@ -27,9 +27,24 @@ export const createApp = (page: Page, data: MockData) => {
   return {
     dialog,
     dialogButton: (name: string) => dialog.getByRole('button', { name, exact: true }),
+    dialogCheckbox: (name: string) => dialog.getByLabel(name, { exact: true }),
     toast: (text: string | RegExp) => page.getByText(text),
     text: (text: string | RegExp) => page.getByText(text, { exact: true }),
     undoButton: page.getByRole('button', { name: 'undo', exact: true }),
+
+    commandPalette: {
+      open: () => page.keyboard.press('Control+k'),
+      search: (query: string) => dialog.getByRole('textbox').fill(query),
+      item: (title: string) => dialog.getByRole('button').filter({ has: page.getByText(title, { exact: true }) }),
+      pressEnterOn: async (title: string) => {
+        const titles = await dialog.getByRole('button').allInnerTexts();
+        const index = titles.findIndex((text) => text.split('\n', 1)[0] === title);
+        for (let step = 0; step < index; step++) {
+          await page.keyboard.press('ArrowDown');
+        }
+        await page.keyboard.press('Enter');
+      },
+    },
 
     errorPage: {
       title: page.getByRole('heading', { name: 'error_title' }),
@@ -176,6 +191,7 @@ export const createApp = (page: Page, data: MockData) => {
     memory: {
       root: memoryRoot,
       photo: memoryRoot.locator('.main-view img'),
+      progressSteps: memoryRoot.getByRole('link', { name: 'view', exact: true }),
       favoriteButton: memoryRoot.getByRole('button', { name: 'favorite', exact: true }),
       unfavoriteButton: memoryRoot.getByRole('button', { name: 'unfavorite', exact: true }),
       removeMemory: async () => {
@@ -271,6 +287,11 @@ export const createApp = (page: Page, data: MockData) => {
 
     timeline: createTimeline(page, data),
 
+    trash: {
+      emptyTrashButton: button('empty_trash'),
+      restoreAllButton: button('restore_all'),
+    },
+
     largeFiles: {
       thumbnails: page.locator('[data-asset]'),
       thumbnail: (asset: { id: string }) => page.locator(`[data-asset="${asset.id}"]`),
@@ -339,10 +360,13 @@ const createTimeline = (page: Page, data: MockData) => {
       unfavoriteButton: page.getByLabel('remove_from_favorites', { exact: true }),
       unarchiveButton: page.getByLabel('unarchive', { exact: true }),
       restoreButton: page.getByRole('button', { name: 'restore', exact: true }),
+      selectAllButton: page.getByLabel('select_all', { exact: true }),
+      permanentlyDeleteButton: page.getByLabel('permanently_delete', { exact: true }),
       // TODO: wire the app translations into the @immich/ui ControlBar so this can target the `close` key
       closeButton: page.getByTestId('control-bar').getByLabel('Close'),
 
       archive: () => menuItem('to_archive'),
+      unarchive: () => menuItem('unarchive'),
       trash: () => menuItem('delete'),
       changeDate: () => menuItem('change_date'),
       changeDescription: () => menuItem('change_description'),
@@ -498,6 +522,7 @@ const createViewer = (page: Page) => {
     unfavoriteButton: page.getByRole('button', { name: 'unfavorite', exact: true }),
     infoButton: page.getByLabel('info', { exact: true }),
     moreButton: page.getByLabel('more', { exact: true }),
+    menuItem: (name: string) => page.getByRole('menuitem', { name, exact: true }),
     exitSlideshowButton: page.getByLabel('exit_slideshow', { exact: true }),
     slideshowPlayPauseButton: page
       .getByRole('navigation')
@@ -612,6 +637,11 @@ const createViewer = (page: Page) => {
     moveOffLockedFolder: async () => {
       await moreMenuItem('move_off_locked_folder');
       await page.getByRole('dialog').getByRole('button', { name: 'move', exact: true }).click();
+    },
+
+    permanentlyDeleteWithShortcut: async () => {
+      await page.keyboard.press('Shift+Delete');
+      await page.getByRole('dialog').getByRole('button', { name: 'delete', exact: true }).click();
     },
 
     permanentlyDelete: async () => {

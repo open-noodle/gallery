@@ -1,9 +1,10 @@
 <script lang="ts">
   import { localizeCountry } from '#lib/gallery/utils/country-names.ts';
   import GeolocationPointPickerModal from '#lib/modals/GeolocationPointPickerModal.svelte';
+  import { updateAssetMutation } from '#lib/queries/asset.query.ts';
+  import { executeMutation } from '#lib/queries/client.ts';
   import { applyContextualFilter, buildContextualMapUrl } from '#lib/utils/filter-target.ts';
-  import { handleError } from '#lib/utils/handle-error.ts';
-  import { updateAsset, type AssetResponseDto } from '@immich/sdk';
+  import type { AssetResponseDto } from '@immich/sdk';
   import { Icon, IconButton, modalManager } from '@immich/ui';
   import { mdiMapMarkerOutline, mdiMapOutline, mdiPencil } from '@mdi/js';
   import { locale, t } from 'svelte-i18n';
@@ -45,14 +46,11 @@
       return;
     }
 
-    try {
-      asset = await updateAsset({
-        id: asset.id,
-        updateAssetDto: { latitude: point.lat, longitude: point.lng },
-      });
-    } catch (error) {
-      handleError(error, $t('errors.unable_to_change_location'));
-    }
+    await executeMutation(
+      () => updateAssetMutation({ error: { toast: 'errors.unable_to_change_location' } }),
+      [{ id: asset.id, updateAssetDto: { latitude: point.lat, longitude: point.lng } }],
+      { onSuccess: (response) => (asset = response) },
+    );
   };
 </script>
 

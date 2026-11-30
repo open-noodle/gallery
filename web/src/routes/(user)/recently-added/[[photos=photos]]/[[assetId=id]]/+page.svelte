@@ -13,7 +13,6 @@
   import LinkLivePhotoAction from '#lib/components/timeline/actions/LinkLivePhotoAction.svelte';
   import SelectAllAssets from '#lib/components/timeline/actions/SelectAllAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
-  import { AssetAction } from '#lib/constants.ts';
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
   import FilteredTimelinePage from '#lib/gallery/filtered-timeline/FilteredTimelinePage.svelte';
   import { createRecentlyAddedTimeline } from '#lib/gallery/filtered-timeline/recently-added-timeline.svelte.ts';
@@ -97,7 +96,6 @@
     bind:timelineManager
     {options}
     assetInteraction={assetMultiSelectManager}
-    removeAction={AssetAction.ARCHIVE}
     onEscape={handleEscape}
     {...filtered.timelineProps}
     withStacked

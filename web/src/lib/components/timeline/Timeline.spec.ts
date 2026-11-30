@@ -95,6 +95,7 @@ vi.mock('#lib/managers/asset-viewer-manager.svelte.js', () => ({
       return testState.isViewing;
     },
     gridScrollTarget: undefined,
+    on: () => () => {},
   },
 }));
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Action } from '#lib/components/asset-viewer/actions/action.ts';
+  import AssetViewerEvents from '#lib/components/AssetViewerEvents.svelte';
   import UserPageLayout from '#lib/components/layouts/UserPageLayout.svelte';
   import Portal from '#lib/elements/Portal.svelte';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
@@ -30,8 +30,8 @@
 
   // Trashing from the viewer removes the photo from the page through the AssetsDelete event; the viewer
   // has no neighbours to move to, so it simply closes.
-  const preAction = (payload: Action) => {
-    if (payload.type === 'trash') {
+  const onAssetLeave = ({ reason }: { reason: string }) => {
+    if (reason === 'trash') {
       closeViewer();
     }
   };
@@ -47,16 +47,13 @@
   {@render children()}
 </UserPageLayout>
 
+<AssetViewerEvents {onAssetLeave} />
+
 {#if assetViewerManager.isViewing && assetViewerManager.asset}
   {#if LazyAssetViewer.current}
     {const AssetViewer = $derived(LazyAssetViewer.current)}
     <Portal target="body">
-      <AssetViewer
-        cursor={{ current: assetViewerManager.asset }}
-        showNavigation={false}
-        {preAction}
-        onClose={closeViewer}
-      />
+      <AssetViewer cursor={{ current: assetViewerManager.asset }} showNavigation={false} onClose={closeViewer} />
     </Portal>
   {/if}
 {/if}
