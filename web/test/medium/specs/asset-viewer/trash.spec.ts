@@ -130,8 +130,9 @@ test.describe('trash from the viewer', () => {
     expect(api.restoreAssets).toHaveBeenCalledWith({ body: { ids: [asset.id] } });
   });
 
+  // Gallery: these drive upstream's command palette; Gallery opens its own search on Ctrl+K.
   for (const { name, select } of paletteSelections) {
-    test(`${name} the delete command palette item trashes the asset`, async ({ page, data, api, app }) => {
+    test.skip(`${name} the delete command palette item trashes the asset`, async ({ page, data, api, app }) => {
       const [asset, next] = data.addTimeline({ years: 1 });
       await page.goto(Route.viewAsset({ id: asset.id }));
       await app.viewer.waitForAsset(asset);

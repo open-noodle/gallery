@@ -12,7 +12,6 @@
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
   import SelectAllAssets from '#lib/components/timeline/actions/SelectAllAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
-  import { AssetAction } from '#lib/constants.ts';
   import { timelineGroupingProps } from '#lib/gallery/filtered-timeline/timeline-grouping.svelte.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
@@ -70,7 +69,6 @@
     {options}
     assetInteraction={assetMultiSelectManager}
     onEscape={handleEscape}
-    removeAction={AssetAction.SET_VISIBILITY_TIMELINE}
     {...timelineGrouping.timelineProps}
   >
     {#snippet empty()}

@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { updateAssetMutation } from '#lib/queries/asset.query.ts';
+  import { executeMutation } from '#lib/queries/client.ts';
   import { applyContextualFilter } from '#lib/utils/filter-target.ts';
-  import { handleError } from '#lib/utils/handle-error.ts';
-  import { updateAsset, type AssetResponseDto } from '@immich/sdk';
-  import { IconButton, Textarea, shortcut, toastManager } from '@immich/ui';
+  import type { AssetResponseDto } from '@immich/sdk';
+  import { IconButton, Textarea, shortcut } from '@immich/ui';
   import { mdiFilterOutline } from '@mdi/js';
   import { t } from 'svelte-i18n';
 
@@ -36,12 +37,14 @@
     if (description === currentDescription) {
       return;
     }
-    try {
-      await updateAsset({ id: asset.id, updateAssetDto: { description } });
-      toastManager.primary($t('asset_description_updated'));
-    } catch (error) {
-      handleError(error, $t('cannot_update_the_description'));
-    }
+    await executeMutation(
+      () =>
+        updateAssetMutation({
+          success: { toast: 'asset_description_updated' },
+          error: { toast: 'cannot_update_the_description' },
+        }),
+      [{ id: asset.id, updateAssetDto: { description } }],
+    );
   };
 </script>
 
