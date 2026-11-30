@@ -17,7 +17,8 @@ type Row = {
 const rows: Row[] = [
   {
     action: 'favorite',
-    operation: 'updateAsset',
+    // Gallery: favorites are per user and have their own endpoint.
+    operation: 'updateAssetFavorites',
     toast: 'errors.unable_to_add_remove_favorites',
     run: (app) => app.viewer.favoriteButton.click(),
   },
