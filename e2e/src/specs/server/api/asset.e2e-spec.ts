@@ -962,8 +962,8 @@ describe('/asset', () => {
           expect(type).toMatch(/^image\//);
 
           const metadata = await sharp(body).metadata();
-          expect(metadata.width).toBe(333);
-          expect(metadata.height).toBe(250);
+          expect(metadata.width).toBe(480);
+          expect(metadata.height).toBe(360);
         }
       },
       40_000,
