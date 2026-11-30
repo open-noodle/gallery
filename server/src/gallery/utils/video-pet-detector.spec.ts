@@ -109,7 +109,7 @@ describe('VideoPetDetector', () => {
     mocks.petFace.applyVideoPets.mockResolvedValue();
     mocks.videoFace.getPeopleRepresentedBy.mockResolvedValue([]);
     mocks.media.probe.mockResolvedValue({
-      format: { duration: 10, bitrate: 0 },
+      format: { duration: 10, bitrate: 0, isFragmented: false },
       videoStreams: [{ index: 0, width: 1920, height: 1080 } as any],
       audioStreams: [],
     });
@@ -268,7 +268,7 @@ describe('VideoPetDetector', () => {
   it('keeps a pet seen in every frame of a clip shorter than minSightings', async () => {
     mocks.systemMetadata.get.mockResolvedValue(config({ video: { minSightings: 2 } }));
     mocks.media.probe.mockResolvedValue({
-      format: { duration: 1, bitrate: 0 },
+      format: { duration: 1, bitrate: 0, isFragmented: false },
       videoStreams: [{ index: 0, width: 1920, height: 1080 } as any],
       audioStreams: [],
     });
@@ -332,7 +332,11 @@ describe('VideoPetDetector', () => {
   });
 
   it('falls back to the poster for a video without a readable stream, stamped so Missing does not retry it', async () => {
-    mocks.media.probe.mockResolvedValue({ format: { duration: 10, bitrate: 0 }, videoStreams: [], audioStreams: [] });
+    mocks.media.probe.mockResolvedValue({
+      format: { duration: 10, bitrate: 0, isFragmented: false },
+      videoStreams: [],
+      audioStreams: [],
+    });
     mocks.machineLearning.detectPets.mockResolvedValue({ imageWidth: 1920, imageHeight: 1080, pets: [] });
 
     await expect(sut.handlePetDetection({ id: 'asset-id' })).resolves.toBe(JobStatus.Success);

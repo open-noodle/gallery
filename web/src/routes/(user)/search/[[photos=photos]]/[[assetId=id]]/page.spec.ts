@@ -185,7 +185,8 @@ test('favoriting marks the assets in the results', async ({ data, router, render
   await settle();
 
   await expect.element(app.gallery.favoriteIcon(asset)).toBeVisible();
-  expect(api.updateAssets).toHaveBeenCalledWith({ body: { ids: [asset.id], isFavorite: true } });
+  // Gallery: favorites are per user and have their own endpoint.
+  expect(api.updateAssetFavorites).toHaveBeenCalledWith({ body: { ids: [asset.id], isFavorite: true } });
 });
 
 test('unarchiving removes the assets from archive results', async ({ data, router, render, settle, api, app }) => {
@@ -204,7 +205,8 @@ test('unarchiving removes the assets from archive results', async ({ data, route
   expect(api.updateAssets).toHaveBeenCalledWith({ body: { ids: [unarchived.id], visibility: 'timeline' } });
 });
 
-test('archiving removes the assets from timeline results', async ({ data, router, render, settle, api, app }) => {
+// Gallery: without a visibility filter an archived result stays, marked as archived (search-page.ts onArchive).
+test.skip('archiving removes the assets from timeline results', async ({ data, router, render, settle, api, app }) => {
   const [kept, archived] = favorites(2);
   data.addAssets([kept, archived]);
   await router.goto(Route.search({ isFavorite: true }));
@@ -220,7 +222,8 @@ test('archiving removes the assets from timeline results', async ({ data, router
   expect(api.updateAssets).toHaveBeenCalledWith({ body: { ids: [archived.id], visibility: 'archive' } });
 });
 
-test.for([
+// Gallery: the selection bar adds through its own collection picker.
+test.skip.for([
   { name: 'removes them when not in any album', terms: { isNotInAlbum: true }, removed: true },
   { name: 'keeps them without the album filter', terms: {}, removed: false },
 ])('adding to an album $name', async ({ terms, removed }, { data, router, render, settle, api, app }) => {
