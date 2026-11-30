@@ -1,6 +1,6 @@
 import { eventManager } from '#lib/managers/event-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
-import { mapMarkersQueryKey } from '#lib/queries/map.query.ts';
+import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { handleError } from '#lib/utils/handle-error.ts';
 import { getFormatter } from '#lib/utils/i18n.ts';
 import { getAllSpaces, getSharedSpaceAlbums, getSpaceMapMarkers } from '@immich/sdk';
@@ -11,7 +11,7 @@ The viewer's spaces list, shared by the sidebar's recent spaces and the People p
 viewer's role from `members`). Replaces the fork's `userInteraction.recentSpaces` store, the same move
 upstream made for its recent albums (album.query.ts). While a refetch runs, the last list stays up.
 */
-export const spacesQueryKey = ['spaces'];
+export const spacesQueryKey = ['shared-spaces'];
 
 export const getAllSpacesQuery = () =>
   queryOptions({
@@ -36,10 +36,10 @@ export const getSpaceAlbumsQuery = (spaceId: string) =>
     select: (albums) => [...albums].sort((a, b) => b.linkedAt.localeCompare(a.linkedAt)),
   });
 
-/** A space's map, under upstream's marker key so its cancellation covers it. */
+/** A space's map, under upstream's marker key: its cancellation covers it, and its marker events refetch it. */
 export const getSpaceMapMarkersQuery = (spaceId: string) =>
   queryOptions({
-    queryKey: [...mapMarkersQueryKey, 'space', spaceId],
+    queryKey: [...QueryKeys.mapMarkers(), 'space', spaceId],
     queryFn: ({ signal }) => getSpaceMapMarkers({ id: spaceId }, { signal }),
     staleTime: 0,
   });

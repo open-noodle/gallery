@@ -726,6 +726,7 @@ describe(AssetService.name, () => {
         paths: [Resource.assetStatistics(), ...visibilityPaths],
       },
     ])('should tell the owner about a changed $field', async ({ dto, paths }) => {
+      mocks.map.reverseGeocode.mockResolvedValue({ country: null, state: null, city: null });
       const auth = AuthFactory.create();
       const asset = AssetFactory.from().owner(auth.user).build();
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
@@ -738,6 +739,7 @@ describe(AssetService.name, () => {
     });
 
     it('should not tell anyone when nothing changes', async () => {
+      mocks.sharedSpace.findSpaceForAssetAndUser.mockResolvedValue(void 0 as any);
       const asset = AssetFactory.create();
       mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([asset.id]));
       mocks.asset.getById.mockResolvedValue(getForAsset(asset));
