@@ -12,7 +12,8 @@ test('searching shows only the matching people', async ({ page, data, api, app }
 
   await expect(app.people.thumbnail('Bob')).toBeHidden();
   await expect(app.people.thumbnail('Alice')).toBeVisible();
-  expect(api.getAllPeople).toHaveBeenCalledWith({ params: { withHidden: true, name: 'ali' } });
+  // Gallery: the people search also covers shared spaces.
+  expect(api.searchPerson).toHaveBeenCalledWith({ params: { name: 'ali', withSharedSpaces: true } });
 });
 
 const thumbnailPages = [

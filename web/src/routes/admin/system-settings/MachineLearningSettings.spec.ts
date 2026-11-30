@@ -114,7 +114,9 @@ vi.mock('@immich/ui', async (original) => {
 // The id is a dotted i18n key, so it must be matched as a quoted attribute value rather than a
 // (dot-sensitive) CSS id selector.
 const getSuggestionMaxDistanceInput = () =>
-  document.querySelector('[id="admin.machine_learning_suggestion_max_distance"]') as HTMLInputElement;
+  page
+    .getByRole('spinbutton', { name: 'admin.machine_learning_suggestion_max_distance', exact: true })
+    .element() as HTMLInputElement;
 
 /** Video pet sampling off, as the server's defaults send it (specs/2026-11-16-video-pet-detection-design.md). */
 const petVideo = {

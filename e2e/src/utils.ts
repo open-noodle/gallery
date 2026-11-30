@@ -1109,7 +1109,6 @@ export const utils = {
     });
   },
 
-  // eslint-disable-next-line unicorn/prefer-default-parameters
   waitForQueuePaused: (accessToken: string, queue: keyof QueuesResponseLegacyDto, ms?: number) => {
     // eslint-disable-next-line no-async-promise-executor
     return new Promise<void>(async (resolve, reject) => {
