@@ -17,6 +17,7 @@ import { JobRepository } from 'src/repositories/job.repository.js';
 import { LoggingRepository } from 'src/repositories/logging.repository.js';
 import { PartnerRepository } from 'src/repositories/partner.repository.js';
 import { PersonRepository } from 'src/repositories/person.repository.js';
+import { ResourceRepository } from 'src/repositories/resource.repository.js';
 import { SearchRepository } from 'src/repositories/search.repository.js';
 import { SharedSpaceRepository } from 'src/repositories/shared-space.repository.js';
 import { StackRepository } from 'src/repositories/stack.repository.js';
@@ -51,7 +52,7 @@ const setup = () => {
       StackRepository,
       UserRepository,
     ],
-    mock: [EventRepository, LoggingRepository, JobRepository, StorageRepository],
+    mock: [ResourceRepository, EventRepository, LoggingRepository, JobRepository, StorageRepository],
   });
   result.ctx.getMock(JobRepository).queue.mockResolvedValue();
   return result;
@@ -77,7 +78,14 @@ const setupWithFaceMatch = () => {
       SearchRepository,
       FaceSearchRepository,
     ],
-    mock: [EventRepository, LoggingRepository, JobRepository, QueueMaintenanceRepository, StorageRepository],
+    mock: [
+      ResourceRepository,
+      EventRepository,
+      LoggingRepository,
+      JobRepository,
+      QueueMaintenanceRepository,
+      StorageRepository,
+    ],
   });
   const jobs = result.ctx.getMock(JobRepository);
   jobs.queue.mockResolvedValue();
@@ -500,7 +508,7 @@ const setupTimeline = () =>
   newMediumService(TimelineService, {
     database: defaultDatabase,
     real: [AccessRepository, AssetRepository, GalleryAssetRepository, PartnerRepository, SharedSpaceRepository],
-    mock: [LoggingRepository],
+    mock: [ResourceRepository, LoggingRepository],
   });
 
 describe('SharedSpaceService — linked-album assets in space timeline', () => {
@@ -1189,7 +1197,7 @@ const setupWithAlbumDelete = () => {
       SharedSpaceRepository,
       UserRepository,
     ],
-    mock: [EventRepository, LoggingRepository, JobRepository, StorageRepository],
+    mock: [ResourceRepository, EventRepository, LoggingRepository, JobRepository, StorageRepository],
   });
   spaceResult.ctx.getMock(JobRepository).queue.mockResolvedValue();
   spaceResult.ctx.getMock(JobRepository).queueAll.mockResolvedValue();
@@ -1211,7 +1219,7 @@ const setupWithAlbumDelete = () => {
   const albumResult = newMediumService(AlbumService, {
     database: defaultDatabase,
     real: [SpaceAlbumRepository, AccessRepository, AlbumRepository, UserRepository],
-    mock: [EventRepository, LoggingRepository],
+    mock: [ResourceRepository, EventRepository, LoggingRepository],
   });
 
   // Swap the mocked eventRepository on AlbumService with our wired real one.
@@ -1453,7 +1461,7 @@ const setupWithUserDelete = () => {
       SharedSpaceRepository,
       UserRepository,
     ],
-    mock: [EventRepository, LoggingRepository, JobRepository, StorageRepository],
+    mock: [ResourceRepository, EventRepository, LoggingRepository, JobRepository, StorageRepository],
   });
   spaceResult.ctx.getMock(JobRepository).queue.mockResolvedValue();
   spaceResult.ctx.getMock(JobRepository).queueAll.mockResolvedValue();
@@ -1474,7 +1482,7 @@ const setupWithUserDelete = () => {
   const userResult = newMediumService(UserService, {
     database: defaultDatabase,
     real: [AlbumRepository, UserRepository, SystemMetadataRepository, ConfigRepository],
-    mock: [EventRepository, StorageRepository, LoggingRepository, JobRepository],
+    mock: [ResourceRepository, EventRepository, StorageRepository, LoggingRepository, JobRepository],
   });
 
   // handleUserDelete calls storageRepository.unlinkDir for each of five folder paths
@@ -1637,7 +1645,7 @@ const setupWithUserAdminDelete = () => {
       SharedSpaceRepository,
       UserRepository,
     ],
-    mock: [EventRepository, LoggingRepository, JobRepository, StorageRepository],
+    mock: [ResourceRepository, EventRepository, LoggingRepository, JobRepository, StorageRepository],
   });
   spaceResult.ctx.getMock(JobRepository).queue.mockResolvedValue();
   spaceResult.ctx.getMock(JobRepository).queueAll.mockResolvedValue();
@@ -1659,7 +1667,7 @@ const setupWithUserAdminDelete = () => {
   const userAdminResult = newMediumService(UserAdminService, {
     database: defaultDatabase,
     real: [AlbumRepository, UserRepository, SharedSpaceRepository],
-    mock: [EventRepository, JobRepository, LoggingRepository],
+    mock: [ResourceRepository, EventRepository, JobRepository, LoggingRepository],
   });
   const jobs = userAdminResult.ctx.getMock(JobRepository);
   jobs.queue.mockResolvedValue();
