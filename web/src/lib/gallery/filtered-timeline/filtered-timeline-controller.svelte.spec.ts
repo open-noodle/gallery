@@ -6,9 +6,9 @@ import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manage
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import type { TimelineManager } from '#lib/managers/timeline-manager/timeline-manager.svelte.ts';
 import type { TimelineManagerOptions } from '#lib/managers/timeline-manager/types.ts';
-import { queryClient } from '#lib/queries/client.ts';
 import { storeTypedSearchNames } from '#lib/utils/typed-search/typed-search-name-cache.ts';
 import { factory } from '#test/unit/factories.ts';
+import { resetAuth } from '#test/unit/gallery-auth.ts';
 import { LibraryView, type SmartSearchFacetsResponseDto } from '@immich/sdk';
 import type { ActionItem } from '@immich/ui';
 import { flushSync } from 'svelte';
@@ -150,7 +150,7 @@ describe('FilteredTimelineController', () => {
       cleanup();
     }
     assetMultiSelectManager.clear();
-    queryClient.clear();
+    resetAuth();
   });
 
   // 1

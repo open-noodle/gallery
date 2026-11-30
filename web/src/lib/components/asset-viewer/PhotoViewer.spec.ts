@@ -41,7 +41,7 @@ vi.mock('#lib/stores/ocr.svelte.js', () => ({
   ocrManager: { showOverlay: false, data: [] as unknown[] },
 }));
 
-vi.mock('#lib/actions/zoom-image.js', () => ({ zoomImageAction: () => ({}) }));
+vi.mock('#lib/actions/zoom-image.js', () => ({ zoomImageAction: () => () => {} }));
 
 vi.mock('#lib/components/AssetViewerEvents.svelte', async () => {
   const { default: MockComponent } = await import('#lib/gallery/__mocks__/noop-component.svelte');

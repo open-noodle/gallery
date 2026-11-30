@@ -346,6 +346,7 @@ describe('Spaces people page', () => {
     reactivePageMock.reset('http://localhost/spaces/space-1/people?searchedPeople=Ali', {
       routeId: '/(user)/spaces/[spaceId]/people',
     });
+    sdkMock.getSpacePeopleStatistics.mockReturnValue(deferred<SharedSpacePeopleStatisticsResponseDto>().promise);
 
     await renderPage({
       people: [makePerson({ id: 'p1', name: 'Alice' }), makePerson({ id: 'p2', name: 'Bob' })],

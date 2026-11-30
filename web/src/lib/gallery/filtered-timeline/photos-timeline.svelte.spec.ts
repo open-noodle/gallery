@@ -4,6 +4,7 @@ import { invalidateSpaces, spacesQueryKey } from '#lib/gallery/spaces/space.quer
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import { queryClient } from '#lib/queries/client.ts';
 import { factory } from '#test/unit/factories.ts';
+import { resetAuth } from '#test/unit/gallery-auth.ts';
 import { LibraryView, getAllSpaces, type SharedSpaceResponseDto } from '@immich/sdk';
 import { flushSync } from 'svelte';
 import { createPhotosTimeline, photosTimelineConfig } from './photos-timeline.ts';
@@ -22,7 +23,7 @@ describe('photos timeline library view', () => {
     libraryView.current = 'both';
     librarySpaces.list = undefined;
     queryClient.removeQueries({ queryKey: spacesQueryKey });
-    queryClient.clear();
+    resetAuth();
   });
 
   it('narrows the timeline and the add-all replay, but not a text search', () => {
