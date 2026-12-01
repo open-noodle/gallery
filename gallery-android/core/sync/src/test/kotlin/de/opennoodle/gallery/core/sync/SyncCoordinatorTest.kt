@@ -130,6 +130,23 @@ class SyncCoordinatorTest : SyncConformance() {
     hold.countDown()
   }
 
+  /** Found on an emulator: a job that synced ended, as if it had been cancelled, when the app was opened. */
+  @Test
+  fun `whoever waits for a sync that is stopped goes on without it`() = scene {
+    mine("a")
+    signIn()
+    core.front(true)
+    until("a") { names() == listOf("a") && !status().isRunning }
+    core.front(false)
+    val hold = server.holdStreams()
+    val waiting = CoroutineScope(Dispatchers.Default).async { core.sync.sync() }
+    until("hanging") { server.held > 0 }
+    server.holdStreams(null)
+    core.front(true)
+    assertFalse(waiting.await())
+    hold.countDown()
+  }
+
   @Test
   fun `progress counts lines`() = scene {
     mine("a", "b", "c")

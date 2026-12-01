@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import groovy.json.JsonSlurper
 import de.opennoodle.gallery.buildlogic.ApkSizeReport
 import de.opennoodle.gallery.buildlogic.LicenseList
 import de.opennoodle.gallery.buildlogic.NativeAlignmentCheck
@@ -25,7 +26,9 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     versionCode = env("GALLERY_ANDROID_VERSION_CODE").orElse("1").get().toInt()
     versionName = env("GALLERY_ANDROID_VERSION_NAME").orElse("0.1.0").get()
-    // Previews are numbered on their own; this is the Gallery release whose servers they are made for.
+    // Previews are numbered on their own; these are the Gallery release whose servers they are made for, and the Immich it is based on.
+    val branding = providers.fileContents(layout.settingsDirectory.file("../branding/config.json")).asText
+    buildConfigField("String", "IMMICH_VERSION", "\"${((JsonSlurper().parseText(branding.get()) as Map<*, *>)["upstream"] as Map<*, *>)["version"]}\"")
     buildConfigField("String", "GALLERY_VERSION", "\"${env("GALLERY_VERSION").orElse("5.11.1").get()}\"")
   }
   // Previews have their own key. Without one in the environment the debug key signs, so a build always installs.
@@ -161,6 +164,7 @@ dependencies {
   implementation(project(":feature:connect"))
   implementation(project(":feature:settings"))
   implementation(project(":feature:shell"))
+  implementation(project(":feature:widget"))
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
   implementation(project(":ui:timeline"))
@@ -171,6 +175,7 @@ dependencies {
   implementation(libs.profileinstaller)
   implementation(libs.serialization.json)
   implementation(libs.sqlite.bundled)
+  implementation(libs.work.runtime)
   baselineProfile(project(":bench"))
   debugImplementation(project(":bench:probe"))
   // benchmarkRelease is otherwise exactly what ships, so that startup is measured on what ships.

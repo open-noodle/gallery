@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-000000000008/people",
+    "query": {
+      "limit": "100",
+      "offset": "0",
+      "withHidden": false
+    }
+  },
+  "response": {
+    "status": 404,
+    "body": {
+      "message": "Cannot GET /api/shared-spaces/00000000-0000-4000-8000-000000000008/people?limit=100&offset=0&withHidden=false"
+    }
+  }
+}

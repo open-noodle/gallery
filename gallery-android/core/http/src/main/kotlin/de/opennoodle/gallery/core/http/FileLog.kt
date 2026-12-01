@@ -40,11 +40,16 @@ class FileLog(
         previous.delete()
         current.renameTo(previous)
       }
-      current.appendText("$time ${level.name[0]} $tag: ${redactor.redact(message)}\n")
+      current.appendText("$time ${level.name[0]} $tag: ${oneEntry(redactor.redact(message.take(LONGEST)))}\n")
     } catch (_: IOException) {
       // A full disk must not take the app down with it.
     }
   }
+
+  /** Whatever its text is, it does not look like another entry, nor turn the direction of text. */
+  private fun oneEntry(text: String): String = text.lineSequence().flatMap { it.split('\u2028', '\u2029', '\u0085', '\u000B', '\u000C') }
+    .joinToString("\n") { line -> line.filter { it == '\t' || !(it.isISOControl() || it.category == CharCategory.FORMAT) } }
+    .replace(Regex("\n(?=\\d)"), "\n  ")
 
   /** [about] goes first: app version, device, exit reasons. */
   @Synchronized
@@ -76,5 +81,9 @@ class FileLog(
   fun clear() {
     previous.delete()
     current.delete()
+  }
+
+  private companion object {
+    const val LONGEST = 30_000
   }
 }

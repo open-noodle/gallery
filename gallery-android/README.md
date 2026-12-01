@@ -31,6 +31,7 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 | `tools/offline-day.py emulator-5720` | the offline day of spec 4.12 |
 | `tools/overnight.sh prepare\|status\|collect\|clean` | a night on battery on a real phone (`docs/overnight.md`) |
 | `tools/soak-report take\|show` | the two weeks of slice 11 (`docs/soak.md`) |
+| `GNA_PORT_OFFSET=… tools/record_collections.py` | what the three test servers answer about albums and spaces: `contracts/collections`, for the contract tests |
 | `./gradlew :core:device:test -Psequences=3000` | more random sequences of what can happen to a phone |
 | `./gradlew :core:device:test --tests '*BenchmarkTest*' -Pbenchmark` | a scan of 50,000 |
 | `tools/compare-flutter.sh export.sqlite` | checksums and album choices of the debug app on the connected phone against an exported Flutter database |
@@ -70,6 +71,12 @@ git add bench/results/slice-N               # CI checks them: tools/compare.py c
 - **16 KB pages** (`nativeAlignmentCheckRelease`), Android lint and compiler warnings as errors.
 - **Strings**: `tr(S.some_key)`. `S` is generated from the merged and branded `i18n/`, so a missing key does not compile.
   New strings go in `i18n/gallery/` (see `AGENTS.md`, i18n), never in `res/values`.
+
+## What a server sends
+
+Not trusted, whoever it is. `HttpTransport`, `Discovery` and `fetchMedia` bound the size of an answer (`Most`) and the depth of its
+JSON (`ServerJson`); whoever reads a body another way does the same. Text of a server's goes to a screen, a notification or a log
+through `ServerText`. Saved state holds no secret (`SignIn.withoutPassword`). Attacks: the tests named `Hostile…`.
 
 ## Database
 
@@ -127,7 +134,7 @@ has no transfers, and its network constraint wants the internet.
 
 **Play.** No service in the foreground from Android 14 on (the component is switched off there, `FOREGROUND_SERVICE` ends with 33 and there is
 no `FOREGROUND_SERVICE_DATA_SYNC`), so there is nothing to declare for it. Transfers begin only by the user's doing: "Back up now", or
-turning backup on. Automatic backup uses regular jobs. Not asked for: exact alarms, wake locks, exemption from battery optimization
+turning backup on. Automatic backup uses regular jobs. Not asked for: exact alarms, wake locks of our own, exemption from battery optimization
 (its state is only read; the app's settings may link to Android's page). `RUN_USER_INITIATED_JOBS`, `RECEIVE_BOOT_COMPLETED` and
 `POST_NOTIFICATIONS` need no declaration; photos and videos do ("core functionality: backup").
 
@@ -166,8 +173,42 @@ into pages keyed by the photos on them, `Tiles` holds one picture per photo. All
 | `./gradlew :core:image:connectedDebugAndroidTest` | formats, pages and the media store on the connected emulator |
 | `./gradlew :core:sync:scaleTest` | includes an open timeline during a first sync of 100,000 |
 
+## Actions
+
+`eligibility` in `core:api` is the whole rule of what an action does to a selection (appendix B); a screen shows what `offeredActions`
+returns. `Selection` holds rows and what is known of them; before a mutation takes photos away it is told (`leaves`), afterwards what was
+done (`settled`). `AssetMutations` in `core:sync` asks the server in steps and writes what it confirmed with `core:db`'s `Patches.kt`,
+where a new field that sync also writes needs its case: a stream that began before a change must not take it back (`PatchTest` runs
+every field against every order). Mutations live in `Mutation`, what any core has to do with one in `MutationConformance`.
+
+No device file is deleted: `DeviceDeletion.Off` is the only implementation there is.
+
+## Albums and spaces
+
+`CollectionsPort` (implemented by `core:sync`'s `Collections`): lists come from the database and are there without the server;
+`start(change)` and `add(target, photos)` ask the server and then write what it confirmed. What a stream that was under way may still
+contradict is remembered as a patch (`Patches.kt`, `CollectionPatches.kt`); a change of a new table joins `RemoteTable.isPatched` and
+`CollectionPatchTest`'s list of cases. `albumAccess`, `spaceAccess` and `memberActions` say what each role is offered; a new operation
+fails `CollectionPolicyTest` until its row is there.
+
+What only the server knows is a `ServerList` from the one `ServerLists`: kept per account with its age, read when somebody looks and
+a change invalidated its topic (`CollectionTopics`), or with `eachVisit`. Later server lists are made the same way
+(`LiveCollectionLists`). The server's answers are read by hand: the generated models fail on what an older server leaves out.
+
+## Widgets
+
+`feature:widget`: `WidgetRefresher` chooses a photo from what was synced (`WidgetPhotos`), asks the server whether it may still be
+seen, and puts it into `WidgetStore`, which holds no address and no secret; `PhotoWidget` draws what is there. Requests and pictures
+go through the session like every other, and its end empties the store (`sessionEnd`). `WidgetWork` is one periodic job per widget,
+without the system's network constraint, which asks for the internet. The names of receivers and worker never change.
+`WidgetHost` is the application; WorkManager is made when a widget first wants it, with job numbers of its own.
+
+`./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.app.WidgetOnDeviceTest`
+binds them as a launcher does, on an emulator where nobody is signed in.
+
 ## Generated, never committed
 
 - `core:rest`: models and calls from `open-api/immich-openapi-specs.json`, by `build-logic`'s `OpenApi` (its comment says
   why not OpenAPI Generator).
-- `ui:design`: string catalogs from `tools/brand-i18n.sh`, which runs the Flutter build's own merge and branding.
+- `ui:design`: string catalogs from `tools/brand-i18n.sh`, which runs the Flutter build's own merge and branding. The few strings
+  the system shows without the app (widget names) become resources too: `systemStrings`.

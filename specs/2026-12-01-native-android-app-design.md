@@ -176,7 +176,7 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 6. `SyncResetV1` replaces remote and fork data and no device table. Existing rows are marked stale and **stay visible** until the resync's `SyncCompleteV1`, then whatever was not seen again is removed. Today the tables are emptied first, so after a month offline the timeline would go blank while it reloads. Rows marked stale never count as backed up. Links from device albums to server albums are stored per `AccountKey`, survive, are unusable until a complete sync, and are dropped only when a complete sync proves the album gone (today a reset loses them). What was not seen again goes in steps, so that other writes get in between. A stream asks the server to start over (`reset`) while nothing of this session has been stored: its checkpoints would be of rows that are not here.
 7. One writer at a time, one process. A new session for another account clears remote tables before its first stream.
 8. Websocket, foreground only: upload-ready batched (5 s, at most 10 s), edit-ready awaited by the editor, config updates refresh capabilities.
-9. **Sign-out** turns backup off and clears token, PIN, widget credentials, endpoint switching and its consent; it keeps hashes, server address, headers, certificate. Album choices are offered again only to the same `AccountKey`. **A 401** counts only from a host already verified as this account's server; another machine at the local address proves nothing. It ends the session and clears account data, PIN and widget token, but keeps backup on for the same account to resume. A late 401 for an old token changes nothing.
+9. **Sign-out** turns backup off and clears token, PIN, widget credentials, endpoint switching and its consent; it keeps hashes, server address, headers, certificate. Album choices are offered again only to the same `AccountKey`. **A 401** counts only from a host already verified as this account's server; another machine at the local address proves nothing, nor does a gateway that answers in JSON: the server numbers its answers (`X-Correlation-ID`; `x-immich-cid` before Gallery 5 and Immich 3), `GET /users/me` has to say it too, and a ping without the token still has to be answered. It ends the session and clears account data, PIN and widget token, but keeps backup on for the same account to resume. A late 401 for an old token changes nothing.
 10. Server config and the user's synced preferences drive the screens: trash on/off and days, external domain, map styles, update notices; ratings, tags, memories, minimum faces.
 
 ### 4.5 Backup
@@ -247,6 +247,7 @@ No automatic foreground service. Every job stop reason is stored and shown where
 ### 4.6 Network and secrets
 
 - OkHttp from `HttpClientManager.kt`: cookies, headers, mTLS, basic auth, punycode, `/.well-known/immich`. Video (media3) and images use the same client. Cleartext and user-installed certificates stay allowed, with a warning before credentials go over HTTP. http→https only to the same address. Errors and redirects are not cached. Validating another server never repoints the live client.
+- **What comes from outside has a size, a depth and a form.** Answers about one thing are at most 1 MB unpacked, lists 128 MB or an eighth of the heap, pictures a quarter of it, socket messages 1 MB, lines of the sync stream 16 MB; JSON is at most 64 deep (ART's stack ends at about 200). A line deeper than that is held back like any that cannot be read. Server text goes to a screen or a notification through `ServerText`. A token or cookie that could reach past itself is not used. What another host answers after a redirect says nothing about the server or the session. Questions name hosts in ASCII; elsewhere a host is shown in its own script only where no other can be taken for it.
 - `x-gallery-app` on every request and the socket; device model and type headers as today.
 - **Older servers:** the same gates as the Flutter app; no hard floor. If a server rejects the stream, say it is too old for sync and keep cached browsing. Features not yet loaded are not "unsupported".
 - Generated client; unknown fields and enum values decode; absent and `null` stay distinct.
@@ -279,7 +280,7 @@ No automatic foreground service. Every job stop reason is stored and shown where
 | Pairing | What happens |
 | --- | --- |
 | New app, older Gallery | Undeclared types not requested (or today's version rule), features hidden |
-| New app, stock Immich | Fork features hidden, everything else works |
+| New app, stock Immich | Fork features hidden, everything else works. Its version is compared with the Immich this app is based on and not with Gallery's, so it is not called too old (the Flutter app does) |
 | Older native app, newer server | Servers only add (`CLAUDE.md`, rule 6): unknown fields and features ignored |
 | Flutter and native on one phone | Separate sessions. Both could back up; the check and checksum prevent duplicates. The app says so and testers keep one off |
 

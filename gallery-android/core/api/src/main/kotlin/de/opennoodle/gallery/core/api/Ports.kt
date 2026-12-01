@@ -191,12 +191,6 @@ data class UnverifiedNetwork(val id: String) {
   override fun toString() = "UnverifiedNetwork"
 }
 
-/** Favorite, archive, trash and the rest. Slice 16. */
-interface AssetMutationsPort
-
-/** Albums, spaces, people. Slice 17. */
-interface CollectionsPort
-
 /** What is known to be here of what the server has. */
 data class SyncStatus(
   val isRunning: Boolean = false,

@@ -158,9 +158,18 @@ class SyncCoordinator(
     }
   }
 
-  override suspend fun sync(): Boolean = start()?.await() ?: false
+  override suspend fun sync(): Boolean = try {
+    start()?.await() ?: false
+  } catch (_: CancellationException) {
+    // It was stopped, and whoever waits for it was not.
+    currentCoroutineContext().ensureActive()
+    false
+  }
 
-  override fun request() = events.add(Unit)
+  override fun request() {
+    // One that does not fit any more is one of many that do.
+    events.add(Unit)
+  }
 
   override suspend fun resync(): Boolean {
     val session = active ?: return false
@@ -290,7 +299,8 @@ class SyncCoordinator(
         request()
         onServerChanged()
       }
-      UPLOAD_READY_V1, UPLOAD_READY_V2 -> uploads.add(event)
+      // The sync brings what is too much at once.
+      UPLOAD_READY_V1, UPLOAD_READY_V2 -> if (!uploads.add(event)) request()
       EDIT_READY_V1, EDIT_READY_V2 -> edit(session, event)
       "on_config_update" -> onServerChanged()
       "on_new_release" -> (event.data as? JsonObject)?.get("releaseVersion")?.let { onRelease(it) }

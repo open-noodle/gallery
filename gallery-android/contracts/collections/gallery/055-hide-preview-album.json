@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/albums/00000000-0000-4000-8000-000000000009/timeline-hide-preview"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "hiddenAssetCount": 0,
+      "retainedAssetCount": 0
+    }
+  }
+}

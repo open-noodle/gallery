@@ -27,6 +27,18 @@ class SnapshotBenchmark {
   }
 
   @Test
+  fun `500 rows out of 200,000`() {
+    val gone = List(500) { before.keyLow(it * 400) }.toSet()
+    PureBenchmark().assertWithin("500 rows out", 25.0) { before.without(2, gone) }
+  }
+
+  @Test
+  fun `what can be done with 10,000 photos`() {
+    val photos = List(10_000) { photo("photo $it", owner = if (it % 3 == 0) "peer" else "me", favorite = it % 2 == 0) }
+    PureBenchmark().assertWithin("actions of 10,000", 25.0) { offeredActions(photos, Surface.Photos(), flutter()) }
+  }
+
+  @Test
   fun `a day among thousands`() = PureBenchmark().assertWithin("1,000 days", 5.0) { repeat(1_000) { after.positionOfDay(18_000 + it) } }
 
   @Test

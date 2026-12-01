@@ -3,11 +3,11 @@ package de.opennoodle.gallery.core.http
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Session
+import de.opennoodle.gallery.core.http.ServerConnection.Companion.isElsewhere
 import kotlinx.coroutines.suspendCancellableCoroutine
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Response
-import okio.Buffer
 import java.io.IOException
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -42,15 +42,14 @@ suspend fun ServerConnection.fetchMedia(
 }
 
 private fun Response.picture(most: Long): ByteArray {
-  if (code !in 200..299) throw AppException(HttpTransport.errorFor(code, peekBody(ERROR_BODY).string()))
+  // Of another host only that it has no picture is known; of the server, why.
+  if (code !in 200..299) throw AppException(if (isElsewhere) AppError.Unreachable else HttpTransport.errorFor(code, refusal()))
   val type = body.contentType()?.type
   // The server sends what it has no type for as plain bytes.
   if (type == "text" || body.contentType()?.subtype == "json") throw AppException(AppError.Unreachable)
-  if (body.contentLength() > most) throw AppException(AppError.Validation("too large"))
-  val buffer = Buffer()
-  while (body.source().read(buffer, CHUNK) != -1L) if (buffer.size > most) throw AppException(AppError.Validation("too large"))
-  return buffer.readByteArray()
+  return try {
+    bytes(Most.picture(most)).readByteArray()
+  } catch (_: TooLarge) {
+    throw AppException(AppError.Validation("too large"))
+  }
 }
-
-private const val ERROR_BODY = 64 * 1024L
-private const val CHUNK = 64 * 1024L

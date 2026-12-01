@@ -11,6 +11,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -69,8 +71,11 @@ class ForegroundBackup(
         if (!trouble) pause = FIRST_PAUSE
         if (trouble) idle(news, null, pause) else idle(news, wake, result.nextAt?.let { (it - clock()).milliseconds })
         trouble
-      } catch (e: CancellationException) {
-        throw e
+      } catch (_: CancellationException) {
+        // The uploader's own end is none of this one's.
+        currentCoroutineContext().ensureActive()
+        idle(news, null, pause)
+        true
       } catch (_: Exception) {
         // The engine has it in its log.
         idle(news, null, pause)

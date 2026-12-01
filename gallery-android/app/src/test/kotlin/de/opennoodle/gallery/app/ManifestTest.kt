@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.app
 
+import androidx.work.Configuration
 import de.opennoodle.gallery.core.media.mediaPermissions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -70,11 +71,21 @@ class ManifestTest {
   }
 
   @Test
+  fun `WorkManager is made when a widget wants it, not at every start`() {
+    val startup = application.getElementsByTagName("meta-data").elements().single { it.getAttribute("android:name") == "androidx.work.WorkManagerInitializer" }
+    assertEquals("remove", startup.getAttribute("tools:node"))
+    assertTrue(Configuration.Provider::class.java.isAssignableFrom(GalleryApp::class.java))
+  }
+
+  @Test
   fun `other apps get only what is handed to them`() {
-    val provider = application.getElementsByTagName("provider").elements().single()
-    assertEquals("false", provider.getAttribute("android:exported"))
+    val providers = application.getElementsByTagName("provider").elements()
+    assertEquals(
+      listOf("androidx.startup.InitializationProvider", "androidx.core.content.FileProvider"), providers.map { it.getAttribute("android:name") },
+    )
+    for (provider in providers) assertEquals("false", provider.getAttribute("android:exported"))
     val paths = xml("res/xml/shared_files.xml").childNodes.elements()
-    assertEquals(listOf("cache-path" to "shared/"), paths.map { it.tagName to it.getAttribute("path") })
+    assertEquals(listOf("cache-path" to "shared/", "cache-path" to "outgoing/"), paths.map { it.tagName to it.getAttribute("path") })
   }
 
   private fun permissions() = xml("AndroidManifest.xml").getElementsByTagName("uses-permission").elements()

@@ -40,6 +40,8 @@ class RealServersTest(private val variant: String, private val address: String) 
     val session = Rig(folder.root).use { rig ->
       val server = (rig.signIn.find(address) as FindResult.Found).server
       assertTrue(server.facts.isComplete)
+      assertEquals("none of them is warned about", null, VersionMismatch.of(server.facts, AppVersions(ServerVersion(5, 11, 1), ServerVersion(3, 4, 2))))
+      assertEquals(variant == "immich", server.facts.isStockImmich)
       assertEquals(variant != "immich", Capability.SharedSpaces in server.facts.capabilities())
       assertEquals(variant == "gallery", Capability.DeclaredSyncTypes in server.facts.capabilities())
       assertEquals(SignInResult.Failed(AppError.Unauthorized), rig.signIn.withPassword(server, "alice@test.local", "wrong"))
@@ -66,6 +68,11 @@ class RealServersTest(private val variant: String, private val address: String) 
       val server = (rig.signIn.find(address) as FindResult.Found).server
       rig.signIn.withPassword(server, "bob@test.local", "password")
       val token = rig.sessions.secret!!.token
+      // What a 401 is known by: nothing in front of the server numbers its answers.
+      OkHttpClient().newCall(Request.Builder().url("$address/api/users/me").header("Authorization", "Bearer nobody").build()).execute().use {
+        assertEquals(401, it.code)
+        assertTrue(it.header("X-Correlation-ID") != null)
+      }
       OkHttpClient().newCall(
         Request.Builder().url("$address/api/auth/logout").header("Authorization", "Bearer $token").post(FormBody.Builder().build()).build(),
       ).execute().close()

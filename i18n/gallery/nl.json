@@ -1671,6 +1671,12 @@
   "view_person": "Bekijk persoon",
   "view_space": "Space bekijken",
   "view_tag": "Bekijk tag",
+  "widget_album_empty_hint": "Als je keuze geen foto's bevat, toont de widget een willekeurige foto van jou.",
+  "widget_random_description": "Een foto uit je bibliotheek, je favorieten of een album.",
+  "widget_random_title": "Willekeurige foto",
+  "widget_show_album_name": "Albumnaam tonen",
+  "widget_sign_in": "Log in om je foto's hier te zien",
+  "widget_unreachable": "De server is niet bereikbaar",
   "workflow_close_summary": "Samenvatting sluiten",
   "workflow_space_album_choose_space_first": "Kies eerst een Space",
   "workflow_space_unavailable": "Space niet beschikbaar"

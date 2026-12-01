@@ -35,8 +35,11 @@ Three more runs of the build the noise was measured with have to pass, with no l
 unlocked, plugged in and left alone; `HOST_APK` is the APK of the `slice-3` runs (its sha256 is in every run's first line):
 
 ```bash
-tools/bench.py slice-3-control-N $SERIAL --runs 3 --retries 1 --apk $HOST_APK; tools/compare.py check slice-3-control-N --only tablet
+tools/bench.py slice-3-control-N $SERIAL --runs 3 --retries 1 --apk $HOST_APK; tools/compare.py check slice-3-control-N --baseline slice-3-sessions --only tablet
 ```
+
+The control passes when no metric is worse than the baseline by more than the noise: no `WARN` (preliminary) and no `FAIL … noise`.
+A missed budget in it is the sample's, and is reported but not what the control is about.
 
 On the tablet the app stays installed: it asks the owner on screen before a new package is installed, not before `install -r`.
 
@@ -50,3 +53,17 @@ there a regression beyond the noise only warns, while budgets, stalls, missing s
   all three runs against 29 ms ± 33; fling days and pinch out just over 1% slow frames; the screen full after 607 ms against
   484 ms ± 100. The tablet's sessions differ by more than the runs within them, so ten runs in two sessions underestimate its
   noise. Nothing was adjusted; a failure on the tablet cannot be told from noise until it is measured over more sessions.
+
+## Tablet noise, 2026-12-01
+
+`slice-3-sessions`: eight sessions of two runs of one APK over three and a half hours, 15 minutes or more apart, with nobody
+else on the tablet. The noise is the larger of two numbers: how far medians of three runs are apart, and how far sessions are.
+What was recorded does not explain the differences. Thermal status was 0 and the display at 120 Hz in every run; battery went
+from 25 to 34 °C, skin from 28 to 40 °C, brightness from 9 to 227. Pinch in jumps between about 25 and 67 ms within six of the eight sessions, whole
+frames of one texture upload, whatever the temperature (rank correlation 0.0). Warmer sessions had a few more slow frames in
+pinch out (0.6) and fewer in fling days (-0.4); the fastest and the slowest pinch out came from the same conditions. So no
+precondition was added to `bench.py`: waiting for a cooler tablet would not have changed the result.
+
+`slice-3-control-3`, the control of this noise, failed by the rule above: one of 62 metrics, drag select's issue, at 6.50 ms
+against 5.83 ± 0.58. Nothing was adjusted and the tablet stays preliminary. With 62 metrics each held to its 99th percentile,
+one such miss is what chance alone would often give, so the rule needs a limit for all metrics together before it can pass.

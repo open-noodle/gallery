@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- For WidgetOnDeviceTest, which draws the widgets of the app as it is shipped. -->
+  <queries>
+    <package android:name="de.opennoodle.gallery.preview" />
+  </queries>
+
   <application>
     <!-- tools/compare-flutter.sh. Only the shell holds DUMP. -->
     <receiver

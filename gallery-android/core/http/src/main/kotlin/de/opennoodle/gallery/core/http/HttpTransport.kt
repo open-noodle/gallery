@@ -2,8 +2,8 @@ package de.opennoodle.gallery.core.http
 
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.ServerText
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -20,6 +20,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import java.io.IOException
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
@@ -37,6 +38,7 @@ fun galleryHttpClient(
     .addInterceptor(RequestLog(log))
     .addNetworkInterceptor(CredentialsInterceptor)
     .addNetworkInterceptor(NoStoredFailures)
+    .addNetworkInterceptor(PackedHead)
     .followRedirects(false)
     .followSslRedirects(false)
     .apply { if (tls != null) sslSocketFactory(tls.socketFactory, tls.trustManager) }
@@ -52,6 +54,8 @@ data class ApiRequest(
   val body: String? = null,
   /** Sent as a form instead of [body]. */
   val file: ApiFile? = null,
+  /** Of the answer; see [Most]. */
+  val most: Long = Most.LIST,
 )
 
 /** A small file, held in memory: a profile picture. Photos have an upload of their own. */
@@ -65,14 +69,18 @@ class HttpTransport(
   private val client: OkHttpClient,
   private val endpoint: () -> HttpUrl?,
   private val decorate: Request.Builder.() -> Unit = {},
+  private val most: Long = Most.LIST,
   private val isOffline: () -> Boolean = { false },
 ) {
   /** The response body. Fails with [AppException], never with a transport exception. */
   suspend fun execute(request: ApiRequest): String {
     val base = endpoint() ?: throw AppException(AppError.Unauthorized)
-    val response = failing(isOffline) { client.newCall(build(base, request)).answer() }
+    val response = failing(isOffline) { client.newCall(build(base, request)).within(LONGEST).answer(minOf(most, request.most)) }
     if (response.foreign || response.redirect != null) throw AppException(AppError.Unreachable)
-    return if (response.code in 200..299) response.body else throw AppException(errorFor(response.code, response.body))
+    if (response.code !in 200..299) throw AppException(errorFor(response.code, response.body))
+    // Whatever decodes it goes down the stack with it.
+    if (ServerJson.isTooDeep(response.body)) throw AppException(AppError.Bug(IllegalStateException("undecodable answer: too deep")))
+    return response.body
   }
 
   private fun build(base: HttpUrl, request: ApiRequest): Request {
@@ -106,6 +114,11 @@ class HttpTransport(
 
     private val JSON = "application/json".toMediaType()
 
+    /** For answers that begin and never go on. */
+    private val LONGEST = Duration.ofMinutes(10)
+
+    private fun Call.within(time: Duration) = apply { if (timeout().timeoutNanos() == 0L) timeout().timeout(time.toMillis(), TimeUnit.MILLISECONDS) }
+
     internal fun errorFor(code: Int, body: String): AppError {
       val message = message(body)
       return when {
@@ -123,9 +136,9 @@ class HttpTransport(
     private fun message(body: String): String? {
       return when (val message = parseObject(body)?.get("message")) {
         is JsonPrimitive -> message.contentOrNull
-        is JsonArray -> message.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.joinToString("\n")
+        is JsonArray -> message.take(20).mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.joinToString("\n")
         else -> null
-      }
+      }.let(ServerText::lines)
     }
   }
 }
@@ -142,19 +155,30 @@ internal inline fun <T> failing(isOffline: () -> Boolean, call: () -> T): T = tr
 }
 
 /** A whole answer. [foreign]: it is not the server's, such as a captive portal's or a proxy's sign-in page. */
-internal class Answer(val code: Int, val body: String, val foreign: Boolean, val redirect: HttpUrl?) {
+internal class Answer(val code: Int, val body: String, val foreign: Boolean, val redirect: HttpUrl?, private val isNumbered: Boolean) {
   /** Null for anything but a JSON object of the server's. */
   val json: JsonObject? by lazy { if (foreign) null else parseObject(body) }
+
+  /**
+   * A 401 of the server itself, which numbers every answer (`config.repository.ts`, `global-exception.filter.ts`), under
+   * another name before Gallery 5 and Immich 3. One of a gateway in front of it may be JSON with a message, too.
+   */
+  val isServersRefusal get() = code == 401 && isNumbered && json?.text("message") != null
 }
 
-private fun Response.answer() = use {
-  Answer(code, body.string(), with(HttpTransport) { isForeign() }, if (isRedirect) header("Location")?.let(request.url::resolve) else null)
+private fun Response.answer(most: Long) = use {
+  val redirect = if (isRedirect) header("Location")?.let(request.url::resolve) else null
+  // What is said with a refusal is not worth failing for.
+  val text = if (code in 200..299) text(most) else refusal()
+  Answer(code, text, with(HttpTransport) { isForeign() }, redirect, NUMBERS.any { header(it) != null })
 }
 
-internal fun Call.answerBlocking(): Answer = execute().answer()
+private val NUMBERS = listOf("X-Correlation-ID", "x-immich-cid")
+
+internal fun Call.answerBlocking(most: Long = Most.ONE): Answer = execute().answer(most)
 
 /** Reads the body on OkHttp's thread, so cancelling the coroutine also stops a download that is under way. */
-internal suspend fun Call.answer(): Answer = read { answer() }
+internal suspend fun Call.answer(most: Long = Most.ONE): Answer = read { answer(most) }
 
 internal suspend fun <T> Call.read(content: Response.() -> T): T = suspendCancellableCoroutine { continuation ->
   continuation.invokeOnCancellation { cancel() }
@@ -172,10 +196,6 @@ internal suspend fun <T> Call.read(content: Response.() -> T): T = suspendCancel
   })
 }
 
-internal fun parseObject(body: String): JsonObject? = try {
-  Json.parseToJsonElement(body) as? JsonObject
-} catch (_: Exception) {
-  null
-}
+internal fun parseObject(body: String): JsonObject? = ServerJson.parseOrNull(body) as? JsonObject
 
 internal fun JsonObject.text(name: String): String? = (get(name) as? JsonPrimitive)?.takeIf { it.isString }?.content
