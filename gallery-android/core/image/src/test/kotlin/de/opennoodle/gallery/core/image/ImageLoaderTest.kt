@@ -1,0 +1,224 @@
+package de.opennoodle.gallery.core.image
+
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.AppException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+/** Pictures are texts here: what they were decoded from, and how large. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ImageLoaderTest {
+  @get:Rule val folder = TemporaryFolder()
+
+  private inner class Scene(val test: TestScope) {
+    val asked = mutableListOf<String>()
+    var serverHas: suspend (ImageLocation.Server) -> ByteArray = { "${it.size} of the server".toByteArray() }
+    var deviceHas: suspend (ImageLocation.Device) -> String = { "device" }
+    var decode: (String, Int) -> String = { text, side -> "$text at $side" }
+    var preferRemote = false
+    val thumbnails = DiskCache(File(folder.root, "thumbs"), 1_000)
+    val previews = DiskCache(File(folder.root, "previews"), 1_000)
+    private val dispatcher = StandardTestDispatcher(test.testScheduler)
+    val loader = ImageLoader(
+      test.backgroundScope,
+      { location -> asked += location.size.name; serverHas(location) },
+      { location, _ -> asked += "device"; deviceHas(location) },
+      { bytes, side -> decode(bytes.decodeToString(), side) },
+      thumbnails, previews, { preferRemote }, dispatcher, dispatcher,
+    )
+
+    suspend fun load(request: ImageRequest = cell()) = loader.load(request)
+    suspend fun fails(request: ImageRequest = cell()): ImageError = runCatching { loader.load(request) }.exceptionOrNull() as ImageError
+    fun offline() {
+      serverHas = { throw AppException(AppError.Offline) }
+    }
+  }
+
+  private fun scene(block: suspend Scene.() -> Unit) = runTest { Scene(this).block() }
+
+  @Test
+  fun `the server is asked once, then the disk`() = scene {
+    assertEquals("Thumbnail of the server at 100", load().picture)
+    assertEquals("Thumbnail of the server at 100", load().picture)
+    assertEquals(listOf("Thumbnail"), asked)
+    assertTrue(load().isExact)
+    load(ImageRequest(photo(), ImagePurpose.Preview, 1_000))
+    assertEquals("each size has a cache of its own", listOf(true, true), listOf(thumbnails.size > 0, previews.size > 0))
+  }
+
+  @Test
+  fun `the phone's copy first, and the server when it is gone`() = scene {
+    val merged = cell(photo(device = deviceKey))
+    assertEquals("device", load(merged).picture)
+    assertEquals(listOf("device"), asked)
+    deviceHas = { throw ImageError.Missing() }
+    assertEquals("Thumbnail of the server at 100", load(merged).picture)
+    deviceHas = { throw ImageError.Undecodable("image/jxl") }
+    assertEquals("Thumbnail of the server at 100", load(merged).picture)
+  }
+
+  @Test
+  fun `offline it is the phone's copy, also for who prefers remote pictures`() = scene {
+    preferRemote = true
+    offline()
+    assertEquals("device", load(cell(photo(device = deviceKey))).picture)
+    assertEquals(listOf("Thumbnail", "device"), asked)
+  }
+
+  @Test
+  fun `offline another size is better than none, and says so`() = scene {
+    load(ImageRequest(photo(), ImagePurpose.Preview, 1_000))
+    offline()
+    val tile = load()
+    assertEquals("Preview of the server at 100" to false, tile.picture to tile.isExact)
+    assertTrue("a photo that was never here", fails(cell(photo(remote = de.opennoodle.gallery.core.model.RemoteId(5, 5)))) is ImageError.Unavailable)
+  }
+
+  @Test
+  fun `offline the thumbnail stands in for the preview and the original`() = scene {
+    load()
+    offline()
+    assertEquals("Thumbnail of the server at 900", load(ImageRequest(photo(), ImagePurpose.Preview, 900)).picture)
+    assertEquals("Thumbnail of the server at 900", load(ImageRequest(photo(), ImagePurpose.Original, 900)).picture)
+  }
+
+  @Test
+  fun `a server that says it has none is believed`() = scene {
+    load(ImageRequest(photo(), ImagePurpose.Preview, 1_000))
+    serverHas = { throw AppException(AppError.Gone) }
+    assertTrue(fails() is ImageError.Missing)
+  }
+
+  @Test
+  fun `a locked photo and an original are kept nowhere`() = scene {
+    repeat(2) { load(cell(photo(locked = true))) }
+    repeat(2) { load(ImageRequest(photo(locked = true), ImagePurpose.Preview, 1_000)) }
+    repeat(2) { load(ImageRequest(photo(), ImagePurpose.Original, 1_000)) }
+    assertEquals(6, asked.size)
+    assertEquals(0L, thumbnails.size + previews.size)
+    assertFalse(loader.keep(cell(photo(locked = true))))
+  }
+
+  @Test
+  fun `what cannot be decoded is fetched again once, and not kept`() = scene {
+    load()
+    decode = { _, _ -> throw ImageError.Undecodable("text") }
+    assertTrue(fails() is ImageError.Undecodable)
+    assertEquals(listOf("Thumbnail", "Thumbnail"), asked)
+    assertEquals(0L, thumbnails.size)
+    decode = { text, _ -> text }
+    assertEquals("Thumbnail of the server", load().picture)
+  }
+
+  @Test
+  fun `an empty answer is no picture`() = scene {
+    serverHas = { ByteArray(0) }
+    assertTrue(fails() is ImageError.Unavailable)
+    assertEquals(0L, thumbnails.size)
+  }
+
+  @Test
+  fun `those who want one picture share one request`() = scene {
+    val gate = CompletableDeferred<Unit>()
+    serverHas = { gate.await(); "x".toByteArray() }
+    val loads = List(5) { test.async { load() } }
+    test.runCurrent()
+    gate.complete(Unit)
+    assertEquals(List(5) { "x at 100" }, loads.map { it.await().picture })
+    assertEquals(1, asked.size)
+  }
+
+  @Test
+  fun `a request ends with the last who waits for it`() = scene {
+    var cancelled = false
+    serverHas = { try { awaitCancellation() } finally { cancelled = true } }
+    val one = test.launch { load() }
+    val two = test.launch { load() }
+    test.runCurrent()
+    one.cancelAndJoin()
+    test.runCurrent()
+    assertFalse(cancelled)
+    two.cancelAndJoin()
+    test.runCurrent()
+    assertTrue(cancelled)
+    serverHas = { "again".toByteArray() }
+    assertEquals("again at 100", load().picture)
+  }
+
+  @Test
+  fun `cancelling ends the phone's work too`() = scene {
+    var cancelled = false
+    deviceHas = { try { awaitCancellation() } finally { cancelled = true } }
+    val job = test.launch { load(cell(photo(device = deviceKey))) }
+    test.runCurrent()
+    job.cancelAndJoin()
+    assertTrue(cancelled)
+    assertEquals("and does not try elsewhere", listOf("device"), asked)
+  }
+
+  @Test
+  fun `at most eight requests at a time, the others wait their turn`() = scene {
+    var open = 0
+    var most = 0
+    val gate = CompletableDeferred<Unit>()
+    serverHas = {
+      most = maxOf(most, ++open)
+      gate.await()
+      open--
+      "x".toByteArray()
+    }
+    val loads = List(20) { i -> test.async { load(cell(photo(remote = de.opennoodle.gallery.core.model.RemoteId(9, i.toLong())))) } }
+    test.runCurrent()
+    assertEquals(8, open)
+    gate.complete(Unit)
+    loads.forEach { it.await() }
+    assertEquals(8, most)
+  }
+
+  @Test
+  fun `clearing leaves nothing, not even of what was on its way`() = scene {
+    load()
+    val gate = CompletableDeferred<Unit>()
+    serverHas = { gate.await(); "late".toByteArray() }
+    val waiting = test.async(start = CoroutineStart.UNDISPATCHED) { fails(ImageRequest(photo(), ImagePurpose.Preview, 1_000)) }
+    test.runCurrent()
+    loader.clear()
+    gate.complete(Unit)
+    assertTrue(waiting.await() is ImageError.Unavailable)
+    assertEquals(0L, thumbnails.size + previews.size)
+  }
+
+  @Test
+  fun `a picture can be fetched ahead, once`() = scene {
+    assertTrue(loader.keep(cell()))
+    assertFalse(loader.keep(cell()))
+    assertEquals(listOf("Thumbnail"), asked)
+    offline()
+    assertEquals("Thumbnail of the server at 100", load().picture)
+    assertFalse("only of the phone", loader.keep(cell(photo(remote = null, device = deviceKey))))
+  }
+
+  @Test
+  fun `faces are kept with the thumbnails`() = scene {
+    val face = cell(ImageSubject.Face(remoteId))
+    load(face)
+    offline()
+    assertEquals("Thumbnail of the server at 100", load(face).picture)
+  }
+}
