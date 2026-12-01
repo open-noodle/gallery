@@ -22,6 +22,7 @@ let package = Package(
     )
   } + [
     .testTarget(name: "CoreModelTests", dependencies: ["CoreModel"]),
+    .testTarget(name: "CoreRESTTests", dependencies: ["CoreREST", "CoreHTTP", "CoreModel"]),
     .testTarget(name: "FixtureTests", dependencies: ["CoreModel"]),
     .testTarget(name: "GraphTests"),
   ]
