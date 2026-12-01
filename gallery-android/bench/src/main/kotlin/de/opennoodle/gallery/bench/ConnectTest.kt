@@ -294,7 +294,9 @@ class ConnectTest(private val variant: String, private val version: String, priv
     tap("back")
     tap("advanced")
     tap("level:Debug")
+    type("for-server", address)
     tap("headers")
+    find(By.textStartsWith(address))
     type("header-name:0", "X-Left-Behind")
     tap("back")
     tap("headers")
@@ -302,7 +304,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     type("header-name:0", "X-Test-Header")
     type("header-value:0", "open sesame")
     tap("header-save")
-    tag("level:Debug")
+    tag("for-server")
     tap("back")
     tap("back")
     type("address", address)
@@ -345,6 +347,39 @@ class ConnectTest(private val variant: String, private val version: String, priv
     forwarder.mode = Forwarder.Mode.Forward
     password("alice@test.local", "password", warned = false)
     assertSignedIn("Alice")
+  }
+
+  @Test
+  fun aNewNetworkIsSentNothingBeforeTheUserSaysYes() {
+    // The emulator's name for this machine: a private address that is not the device itself.
+    val lan = "http://10.0.2.2:$server"
+    launch()
+    type("address", lan)
+    tap("next")
+    tag("password")
+    password("alice@test.local", "password", warned = false)
+    tag("link:Reachable")
+    assertFalse("home is known", device.hasObject(By.res("approve")))
+    try {
+      shell("svc wifi disable")
+      tag("approve", 30_000)
+      assertFalse("and it does not count as online", device.hasObject(By.res("link:Reachable")))
+      shell("am force-stop $APP")
+      launch()
+      tag("approve", 30_000)
+      assertSignedIn("Alice")
+      tap("approve")
+      tag("link:Reachable", 20_000)
+      assertFalse(device.hasObject(By.res("approve")))
+      shell("am force-stop $APP")
+      launch()
+      tag("link:Reachable", 20_000)
+    } finally {
+      shell("svc wifi enable")
+    }
+    device.wait(Until.gone(By.res("link:Unreachable")), 30_000)
+    tag("link:Reachable", 30_000)
+    assertFalse("home is still known", device.hasObject(By.res("approve")))
   }
 
   companion object {

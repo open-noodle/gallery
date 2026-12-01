@@ -1,7 +1,6 @@
 package de.opennoodle.gallery.core.rest.connect
 
 import de.opennoodle.gallery.core.api.SessionEnd
-import de.opennoodle.gallery.core.http.ApiRequest
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.SessionState
@@ -42,7 +41,7 @@ class RealServersTest(private val variant: String, private val address: String) 
     Rig(folder.root).use { rig ->
       assertEquals(session, rig.sessions.state.value)
       assertEquals("Alice", rig.sessions.secret?.user?.name)
-      assertTrue("alice@test.local" in rig.connection.transport.execute(ApiRequest("GET", listOf("users", "me"))))
+      assertTrue("alice@test.local" in rig.call(listOf("users", "me")))
       val token = rig.sessions.secret!!.token
       rig.signIn.signOut()
       assertEquals("the server forgot it too", 401, me(token))
@@ -62,7 +61,7 @@ class RealServersTest(private val variant: String, private val address: String) 
       OkHttpClient().newCall(
         Request.Builder().url("$address/api/auth/logout").header("Authorization", "Bearer $token").post(FormBody.Builder().build()).build(),
       ).execute().close()
-      runCatching { rig.connection.transport.execute(ApiRequest("GET", listOf("server", "about"))) }
+      runCatching { rig.call(listOf("server", "about")) }
       withTimeout(10_000) { rig.sessions.state.first { it is SessionState.Expired } }
       withTimeout(5_000) { while (rig.ended.isEmpty()) delay(10) }
       assertEquals(SessionEnd.Expired, rig.ended.single().second)
@@ -75,13 +74,12 @@ class RealServersTest(private val variant: String, private val address: String) 
     Rig(folder.root).use { rig ->
       val server = (rig.signIn.find(address) as FindResult.Found).server
       assertEquals("Sign in with Test IdP", server.facts.config?.oauthButtonText)
-      val denied = (rig.signIn.startOAuth(server) as OAuthStart.Ready).request
-      assertEquals(SignInResult.Cancelled, rig.signIn.finishOAuth(server, denied, decide(denied.url, "deny")))
-      val request = (rig.signIn.startOAuth(server) as OAuthStart.Ready).request
-      val callback = decide(request.url, "allow")
-      assertEquals(SignInResult.SignedIn, rig.signIn.finishOAuth(server, request, callback))
+      val denied = (rig.signIn.startOAuth(server) as OAuthStart.Ready).url
+      assertEquals(SignInResult.Cancelled, rig.signIn.finishOAuth(decide(denied, "deny")))
+      val callback = decide((rig.signIn.startOAuth(server) as OAuthStart.Ready).url, "allow")
+      assertEquals(SignInResult.SignedIn, rig.signIn.finishOAuth(callback))
       assertEquals("oliver@oauth.test", rig.sessions.secret?.user?.email)
-      assertTrue("a code works once", rig.signIn.finishOAuth(server, request, callback) is SignInResult.Failed)
+      assertEquals("an answer works once", SignInResult.NotOurs, rig.signIn.finishOAuth(callback))
     }
   }
 

@@ -39,6 +39,17 @@ class MainViewModel(
     )
   }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+  init {
+    viewModelScope.launch {
+      var before: SessionState? = null
+      session.await().state.collect {
+        // Where someone wanted to go is not where the next one is taken.
+        if (before is SessionState.Active && it !is SessionState.Active) saved[PENDING] = null
+        before = it
+      }
+    }
+  }
+
   fun open(link: String) {
     viewModelScope.launch {
       val signedIn = session.await().state.value is SessionState.Active

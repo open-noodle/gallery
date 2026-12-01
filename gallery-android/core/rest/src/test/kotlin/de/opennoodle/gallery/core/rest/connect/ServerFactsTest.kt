@@ -1,6 +1,5 @@
 package de.opennoodle.gallery.core.rest.connect
 
-import de.opennoodle.gallery.core.http.ApiRequest
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.Capability.DeclaredSyncTypes
 import de.opennoodle.gallery.core.model.Capability.Map
@@ -85,12 +84,22 @@ class ServerFactsTest {
   @Test
   fun `versions are read and compared as the Flutter app does`() {
     assertEquals(ServerVersion(1, 2, 3), ServerVersion.parse("1.2.3"))
-    assertEquals(ServerVersion(5, 11, 0), ServerVersion.parse("5.11.0-rc.1"))
+    for (text in listOf("v1.2.3", "V1.2.3", "1.2.3-debug", "1.2.3+build.5", "1.2.3-rc4")) {
+      assertEquals(text, ServerVersion(1, 2, 3), ServerVersion.parse(text))
+    }
+    for (text in listOf("1.2.3-rc.2", "v1.2.3-rc.2", "1.2.3-rc.2+build.5")) assertEquals(text, ServerVersion(1, 2, 3, 2), ServerVersion.parse(text))
     for (text in listOf("1.2", "a.b.c", "1.2.3.4", "")) assertNull(text, ServerVersion.parse(text))
+    assertEquals(listOf("1.2.3", "1.151.0-rc.2"), listOf(ServerVersion(1, 2, 3), ServerVersion(1, 151, 0, 2)).map { "$it" })
     assertTrue(ServerVersion(2, 0, 0) > ServerVersion(1, 9, 9))
     assertTrue(ServerVersion(1, 3, 0) > ServerVersion(1, 2, 9))
     assertTrue(ServerVersion(1, 2, 4) > ServerVersion(1, 2, 3))
     assertEquals(0, ServerVersion(1, 2, 3).compareTo(ServerVersion(1, 2, 3)))
+    assertTrue("a later candidate", ServerVersion(1, 2, 3, 2) > ServerVersion(1, 2, 3, 1))
+    assertTrue("the release after its candidates", ServerVersion(1, 2, 3) > ServerVersion(1, 2, 3, 9))
+    assertTrue("a major beats any candidate", ServerVersion(2, 0, 0) > ServerVersion(1, 2, 3, 9))
+    assertEquals(0, ServerVersion(1, 2, 3, 3).compareTo(ServerVersion(1, 2, 3, 3)))
+    val candidate = ApiCaller.json.decodeFromString<ServerVersion>("""{"major":5,"minor":12,"patch":0,"prerelease":1,"featureLevel":2}""")
+    assertEquals(ServerVersion(5, 12, 0, 1), candidate)
   }
 
   @Test
@@ -126,7 +135,7 @@ class ServerFactsTest {
       up = false
       rig.facts.refresh()
       assertTrue("kept", rig.facts.state.value.isComplete)
-      rig.connection.transport.execute(ApiRequest("GET", listOf("users", "me")))
+      rig.call(listOf("users", "me"))
       rig.signIn.signOut()
       withTimeout(5_000) { rig.facts.state.first { it == ServerFacts() } }
     }

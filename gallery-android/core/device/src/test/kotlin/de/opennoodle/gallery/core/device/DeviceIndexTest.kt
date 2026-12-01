@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.device
 
+import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.DeviceAccess
 import de.opennoodle.gallery.core.api.DeviceAlbumId
@@ -9,13 +10,19 @@ import de.opennoodle.gallery.core.api.HashPhase
 import de.opennoodle.gallery.core.api.IndexPhase
 import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.api.MediaReadException
+import de.opennoodle.gallery.core.api.SessionEnd
+import de.opennoodle.gallery.core.api.clears
+import de.opennoodle.gallery.core.db.linkAlbum
+import de.opennoodle.gallery.core.db.wipeRemote
 import de.opennoodle.gallery.core.device.Phone.Companion.CARD
 import de.opennoodle.gallery.core.device.Phone.Companion.PRIMARY
 import de.opennoodle.gallery.core.device.Rig.Companion.hex
 import de.opennoodle.gallery.core.device.Rig.Companion.sha1
 import de.opennoodle.gallery.core.model.DeviceKey
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
+import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,7 +39,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.util.concurrent.atomic.AtomicInteger
 
 /** When the index looks and when the hasher runs (4.5, 4.12), with everything but the phone itself. */
 class DeviceIndexTest {
@@ -228,6 +234,40 @@ class DeviceIndexTest {
     until { rig.row("a.jpg").state == "hashed" }
     assertEquals(AlbumSelection.None, index.albums(null).first().single().selection)
     assertEquals(DeviceAlbumId(PRIMARY, Phone.bucket("Pictures/Trip/")), album.id)
+  }
+
+  @Test
+  fun `choices, links and checksums survive every end of a session and wait for their account`() = app {
+    val other = Session(rig.account.copy(userId = RemoteId(2, 2)), 2)
+    val trip = DeviceAlbumId(PRIMARY, Phone.bucket("Pictures/Trip/"))
+    phone.add("0.jpg", "Pictures/Trip/")
+    signIn()
+    open()
+    index.choose(rig.account, mapOf(trip to AlbumSelection.Selected))
+    rig.db.write { linkAlbum(rig.account, trip.volume, trip.bucketId, RemoteId(9, 9)) }
+    suspend fun links() = rig.db.read { long("SELECT count(*) FROM device_album_link") }
+    for ((i, reason) in SessionEnd.entries.withIndex()) {
+      until { rig.index().all { it.state == "hashed" } }
+      assertEquals("$reason", emptySet<AccountData>(), reason.clears.intersect(setOf(AccountData.AlbumChoices, AccountData.DeviceAlbumLinks, AccountData.Hashes)))
+      session.value = when (reason) {
+        SessionEnd.SignedOut -> SessionState.SignedOut
+        SessionEnd.Expired -> SessionState.Expired(rig.account)
+        SessionEnd.Replaced -> SessionState.Active(other)
+      }
+      // What a hook may do with this database.
+      if (AccountData.RemoteTables in reason.clears) rig.db.write { wipeRemote() }
+      phone.add("${i + 1}.jpg", "Pictures/Trip/")
+      changed()
+      until { rig.names().size == i + 2 }
+      delay(200)
+      // Nobody who is signed in now chose it.
+      assertEquals("$reason", "pending", rig.row("${i + 1}.jpg").state)
+      assertEquals("$reason", AlbumSelection.None, index.albums(other.account).first().single().selection)
+      assertEquals("$reason", AlbumSelection.Selected, index.albums(rig.account).first().single().selection)
+      assertEquals("$reason", 1L, links())
+      signIn()
+    }
+    until { rig.index().all { it.state == "hashed" } }
   }
 
   @Test
