@@ -34,14 +34,18 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
@@ -91,7 +95,7 @@ class BackupEngine(
 ) {
   private val uploads = BackupServer.uploads(connection.client)
   private val settler = Settler(facts, device, sync, journal, clock, steps, log)
-  internal val gates = Gates(sessions, connection, device, sync, journal, conditions)
+  internal val gates = Gates(sessions, connection, device, sync, journal, conditions, clock)
   private val factsVersion = AtomicLong()
   private val running = MutableStateFlow<Map<Source, UploadingFile>>(emptyMap())
   private val tileStates = MutableStateFlow<Map<RowKey, TileUpload>>(emptyMap())
@@ -101,6 +105,16 @@ class BackupEngine(
 
   /** By row. A row that is not here shows what sync says. */
   val tiles: StateFlow<Map<RowKey, TileUpload>> = tileStates.asStateFlow()
+
+  private val results = MutableSharedFlow<RunResult>(extraBufferCapacity = 16, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+  /** What each run came to that nobody cut short. */
+  val finished: SharedFlow<RunResult> = results.asSharedFlow()
+
+  /** The last of them, and for whom. */
+  @Volatile
+  var lastResult: Pair<AccountKey, RunResult>? = null
+    private set
 
   private val lastStop = MutableStateFlow<Stop?>(null)
   val stopped: StateFlow<Stop?> = lastStop.asStateFlow()
@@ -166,8 +180,14 @@ class BackupEngine(
     }
   }
 
+  private val reasons = MutableStateFlow<Set<RunReason>>(emptySet())
+
+  /** Why it runs, for all who want it to. */
+  val heldFor: StateFlow<Set<RunReason>> = reasons.asStateFlow()
+
   private fun whoRuns() {
-    gates.inBackground.value = holders.isNotEmpty() && holders.all { it.reason == RunReason.Job }
+    reasons.value = holders.map { it.reason }.toSet()
+    gates.inBackground.value = if (holders.isEmpty()) null else holders.all { it.reason == RunReason.Job }
   }
 
   private fun start(session: Session): Loop {
@@ -184,6 +204,8 @@ class BackupEngine(
       running.value = emptyMap()
       result.onSuccess { done ->
         lastStop.value = done.stop
+        lastResult = session.account to done
+        results.tryEmit(done)
         notifier.onStopped(done)
         waiting.forEach { it.result.complete(done) }
       }.onFailure { e ->
@@ -335,8 +357,11 @@ class BackupEngine(
         stopping(Stop.Blocked(GlobalReason.QuotaFull))
       }
       val again = if (journal.accepted(account).any { it.relation != Relation.Other }) clock() + CONFIRM else null
-      RunResult(stop ?: Stop.Done, uploaded, failures, listOfNotNull(nothing?.nextAt, again).minOrNull())
+      val pause = if (stop == Stop.Blocked(GlobalReason.Paused)) settings().pausedUntil else null
+      RunResult(stop ?: Stop.Done, uploaded, failures, listOfNotNull(nothing?.nextAt, again, pause).minOrNull())
     }
+
+    private suspend fun settings() = journal.settingsNow(account)
 
     /** When the server cannot be asked what it wants, what is on its way goes on all the same. */
     private suspend fun next(): Next = try {
@@ -556,7 +581,7 @@ class BackupEngine(
       val item = key?.let { facts.find(it) }
       return when {
         !asked && job.kind != UploadKind.Automatic -> GaveUp.Withdrawn
-        reason == GlobalReason.Off || reason == GlobalReason.NoUnmeteredNetwork -> GaveUp.Withdrawn
+        reason == GlobalReason.Off || reason == GlobalReason.Paused || reason == GlobalReason.NoUnmeteredNetwork -> GaveUp.Withdrawn
         key != null && item == null -> GaveUp.Gone
         item != null && (item.size != job.version.size || item.modifiedAt != job.version.modifiedAt) -> GaveUp.Changed
         else -> null
@@ -791,6 +816,11 @@ class BackupEngine(
   fun settings(account: AccountKey) = journal.settings(account)
 
   suspend fun choose(account: AccountKey, settings: BackupSettings) = journal.choose(account, settings)
+
+  /** Automatic backup rests until then, and goes on by itself; null: now. What the user asked for goes on. */
+  suspend fun pause(until: Long?) {
+    active?.let { journal.pause(it.account, until) }
+  }
 
   /** Everything that failed, at once. */
   suspend fun retryFailed() {

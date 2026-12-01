@@ -18,8 +18,18 @@ import kotlinx.coroutines.flow.map
 import java.util.UUID
 import kotlin.coroutines.CoroutineContext
 
-/** What the user chose about backup, for one account. */
-data class BackupSettings(val enabled: Boolean = false, val rules: NetworkRules = NetworkRules())
+/**
+ * What the user chose about backup, for one account. [chargingOnly] and [delaySeconds] are about what runs without a screen:
+ * [delaySeconds] is how long to wait for more photos after a new one. [pausedUntil] ends by itself.
+ */
+data class BackupSettings(
+  val enabled: Boolean = false, val rules: NetworkRules = NetworkRules(), val chargingOnly: Boolean = false, val delaySeconds: Int = DELAYS[1],
+  val pausedUntil: Long? = null,
+) {
+  companion object {
+    val DELAYS = listOf(5, 30, 120, 600)
+  }
+}
 
 enum class Relation { Same, Other, Unknown }
 
@@ -96,22 +106,81 @@ class Journal private constructor(private val db: JournalDatabase, private val s
   fun settings(account: AccountKey): Flow<BackupSettings> = db.version.map { settingsNow(account) }.distinctUntilChanged()
 
   suspend fun settingsNow(account: AccountKey): BackupSettings = db.read {
-    single("SELECT enabled, mobile_photos, mobile_videos FROM account WHERE user_id = ?1 AND local = ?2", account.userId, account.local) {
-      BackupSettings(it.boolean(0), NetworkRules(it.boolean(1), it.boolean(2)))
+    single(
+      "SELECT enabled, mobile_photos, mobile_videos, charging_only, delay_seconds, paused_until FROM account WHERE user_id = ?1 AND local = ?2",
+      account.userId, account.local,
+    ) {
+      BackupSettings(it.boolean(0), NetworkRules(it.boolean(1), it.boolean(2)), it.boolean(3), it.int(4), it.longOrNull(5))
     } ?: BackupSettings()
   }
 
   suspend fun choose(account: AccountKey, settings: BackupSettings) = write("choose") {
     execute(
-      "UPDATE account SET enabled = ?2, mobile_photos = ?3, mobile_videos = ?4 WHERE id = ?1",
-      account(account), settings.enabled, settings.rules.photosOnMobileData, settings.rules.videosOnMobileData,
+      "UPDATE account SET enabled = ?2, mobile_photos = ?3, mobile_videos = ?4, charging_only = ?5, delay_seconds = ?6, paused_until = ?7 WHERE id = ?1",
+      account(account), settings.enabled, settings.rules.photosOnMobileData, settings.rules.videosOnMobileData, settings.chargingOnly,
+      settings.delaySeconds, settings.pausedUntil,
     )
   }
+
+  /** Null ends it. */
+  suspend fun pause(account: AccountKey, until: Long?) =
+    write("pause") { execute("UPDATE account SET paused_until = ?2 WHERE id = ?1", account(account), until) }
 
   /** What every upload of this installation names as its device. */
   suspend fun deviceId(): String = write("device id") {
     execute("INSERT INTO install VALUES (1, ?1) ON CONFLICT DO NOTHING", UUID.randomUUID().toString())
     single("SELECT device_id FROM install") { it.getText(0) }!!
+  }
+
+  // What ran without a screen
+
+  /** Returns the number of the run. */
+  suspend fun runBegan(account: AccountKey, kind: RunKind, conditions: String, now: Long): Long = write("run began") {
+    execute("DELETE FROM run WHERE id <= (SELECT max(id) FROM run) - $KEEP_RUNS")
+    single("INSERT INTO run (account, kind, began_at, conditions) VALUES (?1, ?2, ?3, ?4) RETURNING id", account(account), kind, now, conditions) { it.getLong(0) }!!
+  }
+
+  suspend fun runEnded(run: Long, end: RunEnd, uploaded: Int, failed: Int, now: Long) = write("run ended") {
+    execute(
+      "UPDATE run SET ended_at = ?2, ended = ?3, detail = ?4, uploaded = ?5, failed = ?6 WHERE id = ?1 AND ended_at IS NULL",
+      run, now, end.why, end.detail, uploaded, failed,
+    )
+  }
+
+  /** Those of a process that is no more. [at] and [detail] are what the system says about its end, where it does. */
+  suspend fun runsDied(before: Long, at: Long?, detail: String?) = write("runs died") {
+    execute(
+      "UPDATE run SET ended_at = max(began_at, coalesce(?2, began_at)), ended = ?3, detail = ?4 WHERE ended_at IS NULL AND began_at < ?1",
+      before, at, RunEnded.Died, detail,
+    )
+  }
+
+  /** The newest first. */
+  suspend fun runs(account: AccountKey, limit: Int): List<BackgroundRun> = db.read {
+    query("SELECT id, kind, began_at, conditions, ended_at, ended, detail, uploaded, failed FROM run WHERE account = ?1 ORDER BY id DESC LIMIT ?2", known(account), limit) {
+      BackgroundRun(
+        it.getLong(0), enumNamed(it.getText(1)), it.getLong(2), it.getText(3), it.longOrNull(4),
+        it.textOrNull(5)?.let { why -> RunEnd(enumNamed(why), it.textOrNull(6)) }, it.int(7), it.int(8),
+      )
+    }
+  }
+
+  suspend fun good(account: AccountKey, at: Long) = write("good") { execute("UPDATE account SET good_at = ?2 WHERE id = ?1", account(account), at) }
+
+  suspend fun goodAt(account: AccountKey): Long? = db.read { single("SELECT good_at FROM account WHERE id = ?1", known(account)) { it.longOrNull(0) } }
+
+  suspend fun watch(): Watch = db.read { watchRow() }
+
+  private fun JournalSql.watchRow(): Watch = single("SELECT armed_at, looked_at, interrupted_at, interrupted_by FROM watch") {
+    Watch(it.longOrNull(0), it.getLong(1), it.longOrNull(2)?.let { at -> Interruption(at, enumNamed(it.getText(3))) })
+  } ?: Watch()
+
+  suspend fun watch(change: (Watch) -> Watch) = write("watch") {
+    val next = change(watchRow())
+    execute(
+      "INSERT INTO watch VALUES (1, ?1, ?2, ?3, ?4) ON CONFLICT (one) DO UPDATE SET armed_at = ?1, looked_at = ?2, interrupted_at = ?3, interrupted_by = ?4",
+      next.armedAt, next.lookedAt, next.interruption?.at, next.interruption?.by,
+    )
   }
 
   // Attempts
@@ -374,6 +443,8 @@ class Journal private constructor(private val db: JournalDatabase, private val s
 
     /** How often a process may end during one upload before that upload has to wait. */
     private const val DEATHS = 3
+
+    private const val KEEP_RUNS = 500
 
     private const val ATTEMPT = "SELECT volume, store_version, media_id, size, modified_at, sha1, request_id, phase, tries, changes, failed_at, " +
       "next_at, error, detail FROM attempt"

@@ -42,6 +42,13 @@ class Places(private val network: NetworkState, private val dns: Dns) {
   @Throws(IOException::class)
   fun isPrivate(url: HttpUrl): Boolean = !isSafe(url) && (isPrivateHost(url.host) || dns.lookup(url.host).any(::isPrivate))
 
+  /** On the network the device is on rather than behind it, whatever proves who answers. This device itself is not. Asks a name server. */
+  fun isLocal(url: HttpUrl): Boolean = !url.isLoopback && try {
+    if (isPrivateHost(url.host)) true else dns.lookup(url.host).any(::isPrivate)
+  } catch (_: IOException) {
+    false
+  }
+
   /** How a verified address is remembered; null where it cannot be verified. */
   fun entry(url: HttpUrl, place: String?): String? = if (isSafe(url)) url.origin else place?.let { "${url.origin} $it" }
 

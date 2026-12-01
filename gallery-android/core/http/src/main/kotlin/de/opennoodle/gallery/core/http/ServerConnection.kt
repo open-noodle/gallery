@@ -156,6 +156,9 @@ class ServerConnection(
     return pinned.newWebSocket(request(session, path, query).tag(Places.Pin::class.java, pin).build(), pin.unread.listener(listener))
   }
 
+  /** The server is on the local network, which Android asks permission for. False while nobody is signed in. */
+  suspend fun isLocal(): Boolean = sessions.active?.secret?.endpoint?.toHttpUrl()?.let { url -> runInterruptible(Dispatchers.IO) { places.isLocal(url) } } ?: false
+
   /** Asks the server now, for work that runs without a screen. */
   suspend fun check(): Boolean = reachability.check()
 
