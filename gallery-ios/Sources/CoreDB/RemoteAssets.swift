@@ -54,7 +54,8 @@ extension Transaction {
     if assets.isEmpty { return }
     var next = try reserveRowKeys(assets.count)
     let motionParts = Set(assets.compactMap(\.livePhotoVideoId))
-    for asset in assets {
+    for line in assets {
+      let asset = try afterPatches(line)
       let stored = try single(storedAsset, asset.id, row: Stored.init)
       let sameBytes = stored.map {
         $0.owner == asset.ownerId && $0.library == asset.libraryId && $0.checksum == asset.checksum
@@ -95,6 +96,7 @@ extension Transaction {
 
   /// The viewer's favorite. An asset that is not here yet brings its own flag when it comes.
   public func setFavorite(_ asset: RemoteId, _ favorite: Bool) throws {
+    guard try mayFavorite(asset, favorite) else { return }
     let other = "SELECT row_key FROM remote_asset WHERE id = ?1 AND is_favorite <> ?2"
     guard let row = try single(other, asset, favorite, row: { $0.long(0) }) else { return }
     try run("UPDATE remote_asset SET is_favorite = ?2 WHERE row_key = ?1", row, favorite)

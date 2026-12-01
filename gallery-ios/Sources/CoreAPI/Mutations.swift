@@ -1,0 +1,147 @@
+import CoreModel
+import Foundation
+
+/// A change the user asks for, and the photos it is to act on: what the plans of `CoreModel/Actions` gave (4.2).
+public enum Mutation: Hashable, Sendable {
+  /// Of the viewer, for anyone's photos.
+  case favorite([RemoteId], Bool)
+  /// `copies` of them on this device go first: who declines that declines the whole.
+  case trash([RemoteId], copies: [DeviceKey] = [])
+  case restore([RemoteId])
+  /// The server first, so that nothing goes from this device when it refuses.
+  case deleteForGood([RemoteId], copies: [DeviceKey] = [])
+  case archive([RemoteId])
+  case unarchive([RemoteId])
+  /// The photo library would still show `copies`.
+  case lock([RemoteId], copies: [DeviceKey] = [])
+  /// The server asks for the PIN first.
+  case unlock([RemoteId])
+  /// The first becomes the cover.
+  case stack([RemoteId])
+  case unstack([RemoteId], stacks: [RemoteId])
+  /// Copies on this device alone: those the server has, or photos that are nowhere else.
+  case removeCopies([DeviceKey])
+  case deleteDevicePhotos([DeviceKey])
+
+  /// On the server. Empty where only this device is concerned.
+  public var assets: [RemoteId] {
+    switch self {
+    case let .favorite(ids, _), let .trash(ids, _), let .restore(ids), let .deleteForGood(ids, _), let .archive(ids),
+         let .unarchive(ids), let .lock(ids, _), let .unlock(ids), let .stack(ids), let .unstack(ids, _): ids
+    case .removeCopies, .deleteDevicePhotos: []
+    }
+  }
+
+  public var copies: [DeviceKey] {
+    switch self {
+    case let .trash(_, copies), let .deleteForGood(_, copies), let .lock(_, copies), let .removeCopies(copies),
+         let .deleteDevicePhotos(copies): copies
+    default: []
+    }
+  }
+
+  /// For the log.
+  public var name: String { String(describing: self).prefix { $0 != "(" }.description }
+}
+
+/// What came of it. What failed is as it was, as far as the server said.
+public struct MutationResult: Sendable {
+  public var done: [RemoteId]
+  public var failed: [RemoteId: AppError]
+  /// Takes back what was `done`. Only archiving, the trash, restoring and unlocking can be (16.4).
+  public var undo: Mutation?
+  /// The user declined the system's question about the copies on this device, so nothing was done.
+  public var declined: Bool
+  public var copiesDeleted: Int
+  public var copiesKept: Int
+  /// The first reason of what failed.
+  public var error: AppError?
+
+  public init(
+    done: [RemoteId] = [], failed: [RemoteId: AppError] = [:], undo: Mutation? = nil, declined: Bool = false, copiesDeleted: Int = 0,
+    copiesKept: Int = 0, error: AppError? = nil
+  ) {
+    self.done = done
+    self.failed = failed
+    self.undo = undo
+    self.declined = declined
+    self.copiesDeleted = copiesDeleted
+    self.copiesKept = copiesKept
+    self.error = error
+  }
+
+  public var isSuccess: Bool { error == nil && !declined }
+}
+
+/// Favorite, archive, trash and the rest.
+public protocol AssetMutations: Sendable {
+  /// Begins at once and goes on whatever becomes of the caller. The server is told in steps, and what it confirmed shows at
+  /// once. Without the server it fails at once, and nothing is kept for later (4.12). Those that share photos run in the order
+  /// they came.
+  func start(_ mutation: Mutation) -> Task<MutationResult, Never>
+}
+
+/// Why a copy on this device stays.
+public enum CopyRefusal: String, CaseIterable, Sendable {
+  /// Edited since it was read, or not what the server has.
+  case differs
+  /// The server does not have it, has it only in its trash, or could not say.
+  case notOnServer
+  /// The video of a Live Photo is nowhere else.
+  case incomplete
+  /// Only in iCloud: it takes no room here, and its bytes cannot be compared.
+  case inCloud
+  case gone
+  case unreadable
+}
+
+public struct CopyDeletion: Sendable {
+  public var deleted: Set<DeviceKey>
+  public var kept: [DeviceKey: CopyRefusal]
+  /// The user declined the system's question.
+  public var declined: Bool
+
+  public init(deleted: Set<DeviceKey> = [], kept: [DeviceKey: CopyRefusal] = [:], declined: Bool = false) {
+    self.deleted = deleted
+    self.kept = kept
+    self.declined = declined
+  }
+}
+
+/// Deletes photos of this device. No build does before the backup was proven (spec 10, slice 11), see `DeviceDeletionSwitch`.
+public protocol DeviceDeletion: Sendable {
+  var isAllowed: Bool { get }
+
+  /// The user was told that they go everywhere, so no copy has to stay anywhere.
+  func deleteEverywhere(_ copies: [DeviceKey]) async -> CopyDeletion
+
+  /// Only those that the server has byte for byte, as it says now and not as it was last synced (33.4).
+  func removeCopies(_ copies: [DeviceKey]) async -> CopyDeletion
+}
+
+/// Between every plan that lists photos of this device and the photo library. Off in all builds; nothing in the app turns it on.
+public enum DeviceDeletionSwitch {
+  public static let isOn = false
+}
+
+/// What there is while it is off.
+public struct NoDeviceDeletion: DeviceDeletion {
+  public init() {}
+  public var isAllowed: Bool { false }
+  public func deleteEverywhere(_: [DeviceKey]) async -> CopyDeletion { CopyDeletion() }
+  public func removeCopies(_: [DeviceKey]) async -> CopyDeletion { CopyDeletion() }
+}
+
+/// Whether the server has these bytes now. `video` is of a Live Photo.
+public protocol CopyCheck: Sendable {
+  func refusals(_ copies: [DeviceKey: CopyDigest]) async -> [DeviceKey: CopyRefusal]
+}
+
+public struct CopyDigest: Hashable, Sendable {
+  public let photo: Data
+  public let video: Data?
+  public init(photo: Data, video: Data? = nil) {
+    self.photo = photo
+    self.video = video
+  }
+}
