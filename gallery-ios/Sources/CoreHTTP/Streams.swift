@@ -109,9 +109,9 @@ extension Wire {
 
 extension ServerConnection {
   /// The body of a successful answer, read while it comes. Throws `AppError` until it begins.
-  public func stream(_ session: Session, _ request: ApiRequest, accept: String) async throws -> BodyStream {
+  public func stream(_ session: Session, _ request: ApiRequest, accept: String, at address: String? = nil) async throws -> BodyStream {
     do {
-      let ready = try await prepare(session)
+      let ready = try await prepare(session, at: address)
       var outgoing = Outgoing(
         url: ready.endpoint.appending(request.path, query: request.query).clean, method: request.method, body: request.body,
         scope: ready.scope
@@ -121,9 +121,15 @@ extension ServerConnection {
       do {
         let judged = try judge(answer, ready.active)
         if (200..<300).contains(judged.code) { return body }
-        // What an error says about itself is short.
+        // What an error says about itself is short, and comes at once.
+        let enough = Task {
+          try await Task.sleep(for: .seconds(3))
+          body.cancel()
+        }
+        defer { enough.cancel() }
         var said = Data()
-        while said.count < 64 * 1024, let piece = try await body.next() { said.append(piece) }
+        while said.count < 64 * 1024, let piece = try? await body.next() { said.append(piece) }
+        try Task.checkCancellation()
         throw judged.isRedirect ? .unreachable : AppError(code: judged.code, body: said)
       } catch {
         body.cancel()

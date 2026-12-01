@@ -4,82 +4,46 @@ import CoreModel
 import CoreREST
 import FeatureConnect
 import FeatureSettings
-import Observation
 import SwiftUI
 import UIDesign
 
 /// Wires everything; the only place that sees implementations (spec 4.1).
 @main
 struct GalleryApp: App {
-  @State private var startup = Startup()
+  @State private var base: AppBase
+  @State private var startup: Startup<AppCore>
   @Environment(\.scenePhase) private var phase
+
+  init() {
+    let base = AppBase()
+    _base = State(initialValue: base)
+    _startup = State(initialValue: Startup(
+      saysLocked: { $0 as? VaultError == .locked }, isUnlocked: { UIApplication.shared.isProtectedDataAvailable },
+      onFailure: { base.log.error("start", "failed", $0) }, clear: { try base.clear() }
+    ) { try await AppCore(base) })
+  }
 
   var body: some Scene {
     WindowGroup {
-      RootView(startup: startup)
+      RootView(base: base, startup: startup)
         .onAppear { startup.start() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in startup.unlocked() }
     }
     .onChange(of: phase, initial: true) {
       // A system sheet in front leaves the screen up.
-      startup.base.foreground.set(phase != .background)
+      base.foreground.set(phase != .background)
       if phase == .active { startup.unlocked() }
     }
   }
 }
 
-/// Comes up in the end: a start that fails waits to be retried, and one before the first unlock tries again by itself.
-@MainActor @Observable
-final class Startup {
-  enum State {
-    case starting
-    case failed(any Error)
-    case ready(AppCore)
-  }
-
-  private(set) var state = State.starting
-  @ObservationIgnored let base = AppBase()
-  @ObservationIgnored private var isRunning = false
-  @ObservationIgnored private var isLocked = false
-
-  func start() {
-    if case .ready = state { return }
-    guard !isRunning else { return }
-    isRunning = true
-    isLocked = false
-    state = .starting
-    Task {
-      defer { isRunning = false }
-      do {
-        state = .ready(try await AppCore(base))
-      } catch VaultError.locked {
-        isLocked = true
-      } catch {
-        base.log.error("start", "failed", error)
-        state = .failed(error)
-      }
-    }
-  }
-
-  func unlocked() { if isLocked { start() } }
-
-  func clear() {
-    do {
-      try base.clear()
-      start()
-    } catch {
-      base.log.error("start", "clearing failed", error)
-      state = .failed(error)
-    }
-  }
-}
-
 private struct RootView: View {
-  let startup: Startup
+  let base: AppBase
+  let startup: Startup<AppCore>
   @SceneStorage("connect") private var saved = ""
 
   /// As the log has it: it is shown, copied and shared.
-  private func text(_ error: any Error) -> String { startup.base.redactor.redact("\(error)") }
+  private func text(_ error: any Error) -> String { base.redactor.redact("\(error)") }
 
   var body: some View {
     switch startup.state {
@@ -88,7 +52,7 @@ private struct RootView: View {
     case let .failed(error):
       StartupFailureScreen(
         failure: text(error),
-        log: SharedText(name: "gallery-log.txt") { [log = startup.base.log] in
+        log: SharedText(name: "gallery-log.txt") { [log = base.log] in
           await log.export(about: ["start failed: \(text(error))"] + AppBase.about())
         },
         retry: startup.start, copy: { UIPasteboard.general.string = text(error) },

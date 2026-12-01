@@ -40,7 +40,8 @@ final class ConnectionRig: Sendable {
 
   init(
     certificates: (any ClientIdentities)? = nil, anchors: [SecCertificate] = [], cookies: ProxyCookies? = nil,
-    resolve: @escaping Resolve = { _ in [IPAddress("127.0.0.1")!] }, denied: @escaping LocalNetworkDenied = { _ in false }
+    resolve: @escaping Resolve = { _ in [IPAddress("127.0.0.1")!] }, denied: @escaping LocalNetworkDenied = { _ in false },
+    configure: @escaping @Sendable (URLSessionConfiguration) -> Void = { _ in }
   ) async throws {
     server = try await LocalServer()
     other = try await LocalServer()
@@ -48,7 +49,10 @@ final class ConnectionRig: Sendable {
     self.names = names
     log = FileLog(folder: folder.url, redactor: Redactor())
     sessions = try await SessionManager.restore(store, hooks: []) { _ in }
-    wire = Wire(ClientIdentity(version: "1", deviceModel: "m"), log, certificates, network, anchors: .init(certificates: anchors)) { names.apply($0) }
+    wire = Wire(ClientIdentity(version: "1", deviceModel: "m"), log, certificates, network, anchors: .init(certificates: anchors)) {
+      names.apply($0)
+      configure($0)
+    }
     connection = ServerConnection(
       sessions, wire, network, foreground: foreground, log: log, cookies: cookies, resolve: resolve, localNetworkDenied: denied,
       headers: { [headers] _ in headers.value }, onServer: { [origins] _, key in origins.add(key) }

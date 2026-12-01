@@ -41,8 +41,9 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # The Gallery version this app speaks, for the warning about older and newer servers.
         GalleryVersion: "5.11.1"
-        # An app group is a keychain group too; the widgets and extensions read the token from it.
-        KeychainGroup: $(GROUP_ID)
+        # The app's alone: certificate, headers and cookies are no extension's. The slice that brings one hands it what it
+        # needs, in a group of their own.
+        KeychainGroup: $(AppIdentifierPrefix)$(APP_ID)
         NSLocalNetworkUsageDescription: Gallery connects to a photo server in your home network.
         # The app's locales, or the system lays nothing out from right to left and offers no language for the app in Settings.
         CFBundleLocalizations: [en, ar, eu, be, bn, pt-BR, bg, ca, yue-Hant, zh-Hans, zh-Hant, hr, cs, da, nl, en-GB, et, fil, tl, fi, fr, gl, de, el, he, hi, hu, id, it, ja, kab, kxm, ko, lv, lt, lmo, mn, mi, ne, nb-NO, pl, pt, ro, ru, sr-Cyrl, sr-Latn, sk, sl, es, swg, sw, sv, ta, te, th, tr, uk, vi]
@@ -58,9 +59,9 @@ targets:
         CFBundleURLTypes: [{ CFBundleURLName: Deep link, CFBundleURLSchemes: [noodle-gallery-preview] }]
     entitlements:
       path: App/GalleryPreview.entitlements
-      properties: &shared
+      properties:
         com.apple.security.application-groups: [$(GROUP_ID)]
-        keychain-access-groups: [$(AppIdentifierPrefix)$(GROUP_ID)]
+        keychain-access-groups: [$(AppIdentifierPrefix)$(APP_ID)]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID) } }
   Widgets:
     type: app-extension
@@ -72,7 +73,7 @@ targets:
       properties:
         CFBundleDisplayName: Gallery Preview
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
-    entitlements: { path: Extensions/Widgets/Widgets.entitlements, properties: *shared }
+    entitlements: { path: Extensions/Widgets/Widgets.entitlements, properties: &extension { com.apple.security.application-groups: [$(GROUP_ID)] } }
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).widgets } }
   Share:
     type: app-extension
@@ -88,7 +89,7 @@ targets:
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
           NSExtensionAttributes:
             NSExtensionActivationRule: { NSExtensionActivationSupportsImageWithMaxCount: 100, NSExtensionActivationSupportsMovieWithMaxCount: 100 }
-    entitlements: { path: Extensions/Share/Share.entitlements, properties: *shared }
+    entitlements: { path: Extensions/Share/Share.entitlements, properties: *extension }
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).share } }
   BackgroundUpload:
     type: extensionkit-extension
@@ -105,7 +106,7 @@ targets:
         # their own server.
         BackgroundUploadURLBase: "https://opennoodle.de"
         EXAppExtensionAttributes: { EXExtensionPointIdentifier: com.apple.photos.background-upload }
-    entitlements: { path: Extensions/BackgroundUpload/BackgroundUpload.entitlements, properties: *shared }
+    entitlements: { path: Extensions/BackgroundUpload/BackgroundUpload.entitlements, properties: *extension }
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).upload } }
 schemes:
   GalleryPreview:

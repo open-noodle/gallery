@@ -13,6 +13,30 @@ public protocol NetworkState: Sendable {
 
   /// The same on every visit to the same network, as far as that can be told, and current when asked; nil without one.
   func fingerprint() -> String?
+
+  /// What the network in use is.
+  var use: NetworkUse { get }
+}
+
+/// What the system can keep a request away from. `isExpensive` is also somebody's hotspot, `isConstrained` one with low data
+/// mode.
+public struct NetworkUse: Hashable, Sendable {
+  var isCellular: Bool
+  var isExpensive: Bool
+  var isConstrained: Bool
+
+  static let unknown = NetworkUse(isCellular: true, isExpensive: true, isConstrained: true)
+
+  func and(_ other: NetworkUse) -> NetworkUse {
+    NetworkUse(
+      isCellular: isCellular && other.isCellular, isExpensive: isExpensive && other.isExpensive,
+      isConstrained: isConstrained && other.isConstrained
+    )
+  }
+}
+
+extension NetworkState {
+  public var use: NetworkUse { .unknown }
 }
 
 /// What tells one network from another without the location permission.
@@ -112,6 +136,16 @@ public final class SystemNetwork: NetworkState {
       let counts = ([path] + [.wifi, .wiredEthernet].compactMap { seen.fixed[$0] }).compactMap(\.availableInterfaces.first?.name)
       guard counts.allSatisfy({ Self.subnets(now[$0]) == Self.subnets(seen.addresses[$0]) }) else { return nil }
       return Self.fingerprint(seen)
+    }
+  }
+
+  public var use: NetworkUse {
+    seen.withLock { seen in
+      guard let path = seen.path, path.status == .satisfied else { return .unknown }
+      // Below a VPN, as in the fingerprint: the phone network counts only without another.
+      let isFixed = [.wifi, .wiredEthernet].contains { seen.fixed[$0]?.status == .satisfied }
+      let isCellular = path.usesInterfaceType(.other) ? !isFixed : path.usesInterfaceType(.cellular)
+      return NetworkUse(isCellular: isCellular, isExpensive: path.isExpensive, isConstrained: path.isConstrained)
     }
   }
 

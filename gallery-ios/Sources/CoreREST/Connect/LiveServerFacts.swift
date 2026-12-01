@@ -62,15 +62,13 @@ public final class LiveServerFacts: Sendable {
   }
 
   private func remember(_ session: Session) async {
-    let first = following.withLock { following in
-      defer { following.remembered = true }
-      return !following.remembered
-    }
-    guard first, let text = try? await cache?.read(session.account, Self.key),
+    guard !following.withLock({ $0.remembered }), let text = try? await cache?.read(session.account, Self.key),
           let known = try? JSONDecoder().decode(ServerFacts.self, from: Data(text.utf8)) else { return }
     following.withLock { following in
       // What the server has said meanwhile counts more.
-      if following.account == session.account { state.set(known.updated(by: state.value)) }
+      guard following.account == session.account else { return }
+      following.remembered = true
+      state.set(known.updated(by: state.value))
     }
   }
 

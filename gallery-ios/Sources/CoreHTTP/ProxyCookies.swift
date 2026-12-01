@@ -36,8 +36,8 @@ public final class ProxyCookies: Sendable {
   private let state = Mutex(State())
   static let name = "cookies"
   private static let limit = 100
-  /// Of one, as browsers have it, and of all. Servers refuse longer headers than that.
-  private static let largestOne = 4096, largest = 8192
+  /// Of one, as browsers have it, and of all as they are sent. Servers take a line of 8192, and the session's own go with them.
+  private static let largestOne = 4096, largest = 7680
 
   public convenience init(_ vault: any SecretVault, onProblem: @escaping @Sendable (any Error) -> Void = { _ in }) {
     self.init(SealedValue(vault, Self.name, onProblem: onProblem))
@@ -90,7 +90,7 @@ public final class ProxyCookies: Sendable {
         Stored(origin: url.origin, name: $0.name, value: $0.value, path: $0.path, expiresAt: $0.expiresDate, secure: $0.isSecure)
       }
       cookies = cookies.suffix(Self.limit)
-      while cookies.reduce(0, { $0 + $1.name.utf8.count + $1.value.utf8.count }) > Self.largest { cookies.removeFirst() }
+      while cookies.reduce(0, { $0 + $1.name.utf8.count + $1.value.utf8.count + 3 }) > Self.largest { cookies.removeFirst() }
       guard cookies != state.cookies else { return }
       state.cookies = cookies
       // They are asked for again after the next start.
