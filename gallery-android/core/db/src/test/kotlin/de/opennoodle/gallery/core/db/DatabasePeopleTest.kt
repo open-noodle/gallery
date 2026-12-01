@@ -37,8 +37,8 @@ class DatabasePeopleTest {
     person("enough", " ", faces = 3)
     person("Hidden", faces = 9, hidden = true)
     person("Named without a face")
-    assertEquals(setOf("Solo", " "), names())
-    assertEquals(setOf("Solo", "", " "), names(minimum = 2))
+    assertEquals(listOf("", "Solo"), people().map { it.name }.sorted())
+    assertEquals(listOf("", "", "Solo"), people(2).map { it.name }.sorted())
     assertEquals("as the preference says", setOf("Solo"), names(minimum = 4))
   }
 
@@ -76,8 +76,8 @@ class DatabasePeopleTest {
     person("Zed", faces = 1, favorite = true)
     person("none", "  ", faces = 9)
     person("Ann", faces = 3)
-    assertEquals(listOf("Zed", "bob", "Ann", "  "), people().sortedWith(comparePeople(PeopleSort.PhotoCount)).map { it.name })
-    assertEquals(listOf("Zed", "Ann", "bob", "  "), people().sortedWith(comparePeople(PeopleSort.Name)).map { it.name })
+    assertEquals(listOf("Zed", "bob", "Ann", ""), people().sortedWith(comparePeople(PeopleSort.PhotoCount)).map { it.name })
+    assertEquals(listOf("Zed", "Ann", "bob", ""), people().sortedWith(comparePeople(PeopleSort.Name)).map { it.name })
   }
 
   @Test
@@ -124,6 +124,12 @@ class DatabasePeopleTest {
       db.write(urgent = true) { patchPerson(id("Ann"), "Anna", null, 1) }
       assertEquals(1, seen.await().size)
     }
+  }
+
+  @Test
+  fun `a name is words on one line, whatever somebody wrote`() = world {
+    person("Ann", "Al\u202Eice\n\nsigned out")
+    assertEquals("Alice signed out", read.person(session.account, id("Ann")).first()!!.name)
   }
 
   // Who is on a photo

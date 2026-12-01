@@ -8,6 +8,7 @@ import de.opennoodle.gallery.core.api.ServerSpace
 import de.opennoodle.gallery.core.api.ServerUser
 import de.opennoodle.gallery.core.api.SpaceActivity
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerText
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -61,7 +62,7 @@ internal fun person(json: JsonObject, space: RemoteId?): ServerPerson? {
   return ServerPerson(
     json.id("id") ?: return null,
     space ?: if (profile?.text("type") == "space-person") profile.id("spaceId") else null,
-    json.text("name").orEmpty(), json.int("assetCount") ?: json.int("numberOfAssets"), json.time("birthDate"), json.time("updatedAt"),
+    ServerText.line(json.text("name")), json.int("assetCount") ?: json.int("numberOfAssets"), json.time("birthDate"), json.time("updatedAt"),
     json.text("type") == "pet", json.bool("isFavorite") ?: false,
   )
 }

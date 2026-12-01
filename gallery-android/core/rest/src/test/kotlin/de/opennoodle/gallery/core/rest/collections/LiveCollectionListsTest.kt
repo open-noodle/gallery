@@ -334,11 +334,11 @@ class LiveCollectionListsTest {
   }
 
   @Test
-  fun `a profile of a space says so, anything else is the viewer's own, and nobody hidden is listed`() = runBlocking {
+  fun `a profile of a space says so, anything else is the viewer's own, nobody hidden is listed, and a name is words`() = runBlocking {
     val lists = answering {
       200 to everybody(
         """{"id":"$rex","name":"Rex","type":"pet","isFavorite":true,"numberOfAssets":7,"birthDate":"2020-02-03","updatedAt":"2026-01-01T00:00:00.000Z","primaryProfile":{"type":"space-person","id":"$rex","spaceId":"$space"}}""",
-        """{"id":"00000000-0000-4000-8000-000000000001","name":"own","primaryProfile":{"type":"user-person","id":"00000000-0000-4000-8000-000000000001"}}""",
+        """{"id":"00000000-0000-4000-8000-000000000001","name":"o\u202Ewn","primaryProfile":{"type":"user-person","id":"00000000-0000-4000-8000-000000000001"}}""",
         """{"id":"00000000-0000-4000-8000-000000000002","name":null,"primaryProfile":null,"isHidden":false}""",
         """{"id":"00000000-0000-4000-8000-000000000003","name":"hidden","isHidden":true}""",
         """{"name":"nobody"}""",

@@ -327,13 +327,14 @@ class PeopleTest {
     fun row(name: String, vararg more: Pair<String, Any?>) = data("id" to "${id(name)}", "name" to name, *more)
     var space: String? = "${id("space")}"
     answer = { SyncServerModel.json(JsonObject(data("id" to "${id("bens")}", "resolvedSpaceId" to space) + ("people" to JsonArray(listOf(
-      row("ben", "spacePersonId" to "${id("space ben")}", "birthDate" to "1990-01-02", "isHidden" to false), row("own", "type" to "pet"), row("secret", "isHidden" to true),
+      row("ben", "spacePersonId" to "${id("space ben")}", "birthDate" to "1990-01-02", "isHidden" to false), row("ow\u202En", "type" to "pet"), row("secret", "isHidden" to true),
     ))))) }
     val found = people.on(id("bens"), id("ben"))
     assertEquals(listOf("GET /assets/${id("bens")}"), calls.toList())
-    assertEquals(listOf(PersonRef(id("space ben"), id("space")), PersonRef(id("own"))), found.map { it.ref })
+    assertEquals(listOf(PersonRef(id("space ben"), id("space")), PersonRef(id("ow\u202En"))), found.map { it.ref })
     assertEquals(LocalDate.of(1990, 1, 2), found[0].birthDate)
     assertEquals(listOf(false, true), found.map { it.isPet })
+    assertEquals("words, and nothing that turns them", "own", found[1].name)
     space = null
     assertEquals("without both there is no profile of a space", PersonRef(id("ben")), people.on(id("bens"), id("ben"))[0].ref)
   }

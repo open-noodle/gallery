@@ -203,7 +203,7 @@ internal class CollectionServer(private val transport: HttpTransport) {
       val inSpace = person.idOrNull("spacePersonId").takeIf { space != null }
       Person(
         if (inSpace != null) PersonRef(inSpace, space) else PersonRef(person.idOrNull("id") ?: return@mapNotNull null),
-        person.text("name"), person.timeOrNull("birthDate")?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY)) }, person.timeOrNull("updatedAt"),
+        ServerText.line(person.text("name")), person.timeOrNull("birthDate")?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY)) }, person.timeOrNull("updatedAt"),
         isPet = person.text("type") == "pet",
       )
     }

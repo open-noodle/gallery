@@ -19,6 +19,7 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AlbumRole
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.SpaceRole
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -104,7 +105,7 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
     db.version.value.let { now -> now to (version == null || db.changesSince(version).touch(PEOPLE_TABLES)) }
 
   private fun Row.person(photos: Int?) = Person(
-    PersonRef(id(0)), text(1), longOrNull(2)?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY)) }, long(3), photos, boolean(4),
+    PersonRef(id(0)), ServerText.line(text(1)), longOrNull(2)?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY)) }, long(3), photos, boolean(4),
   )
 
   private fun <T> observe(statements: List<String>, query: suspend Sql.() -> T): Flow<T> = reading(statements, query).map { it.second }
