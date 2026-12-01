@@ -105,10 +105,12 @@ class DatabaseMemoriesTest {
     assertEquals(listOf("mine"), names(lane()))
     assertNull(read.memory(session.account, id("ben's")))
     assertEquals("mine", nameOf(read.memory(session.account, id("mine"))!!.id))
-    val other = AccountKey(id("another"), "here")
-    assertEquals(0, read.lane(other, today).first().size)
-    assertNull(read.memory(other, id("mine")))
-    assertEquals(0, read.memoryPhotosNow(other, listOf(id("photo"))).shown.size)
+    for (other in listOf(AccountKey(id("another"), "here"), AccountKey(id(viewer), "elsewhere"))) {
+      assertEquals(0, read.lane(other, today).first().size)
+      assertEquals(0, read.memories(other, today, false).first().size)
+      assertNull(read.memory(other, id("mine")))
+      assertEquals(0, read.memoryPhotosNow(other, listOf(id("photo"))).shown.size)
+    }
   }
 
   @Test

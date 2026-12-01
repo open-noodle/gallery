@@ -207,7 +207,8 @@ class LiveMemoryListsTest {
 
   @Test
   fun `a page with nothing the viewer sees is passed over`() = answering(paged(250) { if (it == 3) many(it, 4) else emptyList() }) { server, lists ->
-    assertEquals(4, lists.read().size)
+    assertNull(lists.all(false).refresh())
+    assertEquals("at once, so that nothing empty is shown", 4, lists.all(false).state.value.value!!.memories.size)
     assertEquals(listOf(1, 2, 3), server.pages)
   }
 

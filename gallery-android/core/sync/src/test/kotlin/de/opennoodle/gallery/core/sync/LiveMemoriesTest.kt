@@ -183,10 +183,11 @@ class LiveMemoriesTest {
   fun `nobody sees another's`() = world {
     says("shared")
     laneIs("shared")
+    // What was read for the one is still held when the other looks.
     account.value = AccountKey(id("other"), "here")
-    assertTrue(memories.lane.first { it != null && it.isEmpty() || it == null || it.any { one -> one.id == id("shared") } }.orEmpty().none { it.id == id("own") })
+    assertTrue(memories.lane.first().orEmpty().isEmpty())
     account.value = null
-    assertEquals(emptyList<Memory>(), memories.lane.filterNotNull().first { it.isEmpty() })
+    assertEquals(emptyList<Memory>(), memories.lane.filterNotNull().first())
   }
 
   @Test
