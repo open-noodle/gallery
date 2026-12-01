@@ -25,8 +25,8 @@ Wraps a zod schema so that empty strings are coerced to null before validation.
 Use when an API accepts "" from a client to mean "clear this nullable field".
 
 @example
-emptyStringToNull(z.string().nullable()).optional()
+withEmptyStringAsNull(z.string().nullable()).optional()
 */
-export function emptyStringToNull<T extends z.ZodType>(schema: T) {
+export function withEmptyStringAsNull<T extends z.ZodType>(schema: T) {
   return z.preprocess((val) => (val === '' ? null : val), schema);
 }
