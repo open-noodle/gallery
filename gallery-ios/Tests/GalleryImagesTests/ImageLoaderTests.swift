@@ -105,6 +105,7 @@ private final class Fake: DevicePictures {
     var device: Result<Int, ImageError> = .failure(.missing)
     var holds = false
     var network: [Bool] = []
+    var deviceHolds = false
   }
 
   let state = Mutex(State())
@@ -129,6 +130,7 @@ private final class Fake: DevicePictures {
       $0.network.append(network)
       return try $0.device.get()
     }
+    while state.withLock({ $0.deviceHolds }) { try await Task.sleep(for: .milliseconds(1)) }
     return Bitmap.context(side, side)!.makeImage()!
   }
 
@@ -353,12 +355,13 @@ struct PhotoCatalogTests {
   private final class Rows: Sendable {
     let state = Mutex((rows: [RowKey: PhotoFacts](), asked: [[RowKey]](), fails: false, holds: false))
     func read(_ keys: [RowKey]) async throws -> [RowKey: PhotoFacts] {
-      state.withLock { $0.asked.append(keys) }
-      while state.withLock({ $0.holds }) { try await Task.sleep(for: .milliseconds(1)) }
-      return try state.withLock { state in
+      let found = try state.withLock { state in
+        state.asked.append(keys)
         if state.fails { throw AppError.unreachable }
         return state.rows.filter { keys.contains($0.key) }
       }
+      while state.withLock({ $0.holds }) { try await Task.sleep(for: .milliseconds(1)) }
+      return found
     }
   }
 
@@ -447,7 +450,12 @@ struct PhotoCatalogTests {
     for _ in 0..<500 where rows.state.withLock({ $0.asked.isEmpty }) { try? await Task.sleep(for: .milliseconds(1)) }
     catalog.clear()
     rows.state.withLock { $0.holds = false; $0.rows = [:] }
-    for _ in 0..<500 where !isMissing(catalog.facts(key(1))) { try? await Task.sleep(for: .milliseconds(1)) }
+    for _ in 0..<500 {
+      let now = catalog.facts(key(1))
+      #expect(!isFacts(now))
+      if isMissing(now) { break }
+      try? await Task.sleep(for: .milliseconds(1))
+    }
     #expect(isMissing(catalog.facts(key(1))))
   }
 
@@ -585,6 +593,27 @@ struct LibraryPicturesTests {
     rig.heard.withLock { $0 = [] }
     rig.catalog.refresh()
     for _ in 0..<2_000 where rig.heard.withLock({ $0.isEmpty }) { try? await Task.sleep(for: .milliseconds(1)) }
+    #expect(width(await rig.answer(key, side: 200)) == 50)
+  }
+
+  @Test func oneThatWasUnderWayWhenThePhotoWasEditedIsNotGivenOutEither() async {
+    let rig = Rig(), key = rig.add(facts(remote: nil, device: "x", hash: nil, deviceVersion: 1))
+    rig.fake.set {
+      $0.device = .success(100)
+      $0.deviceHolds = true
+    }
+    while rig.fake.asked.isEmpty {
+      _ = rig.pictures.square(key, side: 200)
+      try? await Task.sleep(for: .milliseconds(1))
+    }
+    _ = rig.add(facts(remote: nil, device: "x", hash: nil, deviceVersion: 2))
+    rig.heard.withLock { $0 = [] }
+    rig.catalog.refresh()
+    for _ in 0..<2_000 where rig.heard.withLock({ $0.isEmpty }) { try? await Task.sleep(for: .milliseconds(1)) }
+    rig.fake.set {
+      $0.device = .success(50)
+      $0.deviceHolds = false
+    }
     #expect(width(await rig.answer(key, side: 200)) == 50)
   }
 

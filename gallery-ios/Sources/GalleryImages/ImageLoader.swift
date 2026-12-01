@@ -91,7 +91,9 @@ public final class ImageLoader: Sendable {
   public var sizes: (thumbnails: Int, previews: Int) { (thumbnails.size, previews.size) }
 
   /// Throws `ImageError` or `CancellationError`. `progress` only comes from iCloud.
-  public func load(_ request: ImageRequest, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> LoadedImage {
+  public func load(
+    _ request: ImageRequest, progress: @escaping @Sendable (Double) -> Void = { _ in }
+  ) async throws -> LoadedImage {
     var failure: ImageError?
     let places = locations(request, preferRemote: preferRemote())
     for place in places {
@@ -149,7 +151,9 @@ public final class ImageLoader: Sendable {
     }
   }
 
-  private func load(_ place: ImageLocation, _ request: ImageRequest, _ progress: @escaping @Sendable (Double) -> Void) async throws -> CGImage {
+  private func load(
+    _ place: ImageLocation, _ request: ImageRequest, _ progress: @escaping @Sendable (Double) -> Void
+  ) async throws -> CGImage {
     switch place {
     case let .device(picture):
       return try await device.picture(

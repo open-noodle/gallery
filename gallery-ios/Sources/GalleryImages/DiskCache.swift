@@ -97,7 +97,7 @@ final class DiskCache: Sendable {
       let time = now()
       state.total += data.count - (state.entries?[name]?.size ?? 0)
       state.entries?[name] = Entry(size: data.count, used: time)
-      trim(&state)
+      trim(&state, keeping: name)
     }
   }
 
@@ -120,12 +120,14 @@ final class DiskCache: Sendable {
     }
   }
 
-  private func trim(_ state: inout State) {
+  /// What has just arrived stays, also when the clock was set back since the others came.
+  private func trim(_ state: inout State, keeping kept: String? = nil) {
     guard state.total > state.limit, let entries = state.entries else { return }
     // A tenth more than needed, or every write from now on would sort all of them.
     let goal = state.limit - state.limit / 10
     for (name, entry) in entries.sorted(by: { $0.value.used < $1.value.used }) {
       if state.total <= goal { return }
+      if name == kept { continue }
       state.entries?[name] = nil
       state.total -= entry.size
       try? FileManager.default.removeItem(at: file(name))
@@ -135,6 +137,7 @@ final class DiskCache: Sendable {
   private func load(_ state: inout State) {
     guard state.entries == nil else { return }
     var read: [String: Entry] = [:]
+    let time = now()
     let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey, .isDirectoryKey]
     let walk = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: Array(keys))
     for case let found as URL in walk ?? FileManager.DirectoryEnumerator() {
@@ -145,7 +148,8 @@ final class DiskCache: Sendable {
           try? FileManager.default.removeItem(at: found)
         } else {
           let size = values.fileSize ?? 0
-          read[name] = Entry(size: size, used: values.contentModificationDate?.timeIntervalSince1970 ?? 0)
+          // Not in the future, or it would outlive everything once the clock was set back.
+          read[name] = Entry(size: size, used: min(values.contentModificationDate?.timeIntervalSince1970 ?? 0, time))
           state.total += size
         }
       }

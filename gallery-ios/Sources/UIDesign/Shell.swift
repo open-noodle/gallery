@@ -182,7 +182,8 @@ public struct SyncLine: View {
   public var body: some View {
     ZStack {
       if shell.isSyncing && isLate {
-        ProgressView().progressViewStyle(LinearProgressViewStyle()).frame(height: 2).transition(.opacity).accessibilityIdentifier("sync-line")
+        ProgressView().progressViewStyle(LinearProgressViewStyle()).frame(height: 2).transition(.opacity)
+          .accessibilityIdentifier("sync-line")
       }
     }
     .frame(maxWidth: .infinity)

@@ -45,7 +45,9 @@ public struct ShellBar: Equatable, Sendable {
   /// View only: nothing but the photos.
   public var readOnly: Bool
 
-  public init(registered: Set<ShellPlace>, isWide: Bool = false, spacesInBar: Bool = true, hasSpaces: Bool = true, readOnly: Bool = false) {
+  public init(
+    registered: Set<ShellPlace>, isWide: Bool = false, spacesInBar: Bool = true, hasSpaces: Bool = true, readOnly: Bool = false
+  ) {
     self.registered = registered
     self.isWide = isWide
     self.spacesInBar = spacesInBar
@@ -157,7 +159,8 @@ public final class ShellModel {
   }
 
   public var saved: Saved {
-    Saved(place: place.rawValue, paths: Dictionary(uniqueKeysWithValues: paths.filter { !$0.value.isEmpty }.map { ($0.key.rawValue, $0.value) }))
+    let open = paths.filter { !$0.value.isEmpty }.map { ($0.key.rawValue, $0.value) }
+    return Saved(place: place.rawValue, paths: Dictionary(uniqueKeysWithValues: open))
   }
 }
 

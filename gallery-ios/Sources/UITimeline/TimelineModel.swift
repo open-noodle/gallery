@@ -246,8 +246,9 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
 
   public var saved: Saved {
     let chosen = view?.chosen ?? []
+    let place = mode == .all ? view?.place : topKey.map { GridPlace(key: $0, y: (view?.head ?? 0) + 4) }
     return Saved(
-      place: mode == .all ? view?.place : topKey.map { GridPlace(key: $0, y: (view?.head ?? 0) + 4) }, density: view?.settled ?? Density.initial, mode: mode,
+      place: place, density: view?.settled ?? Density.initial, mode: mode,
       selected: chosen.count > Saved.mostSelected ? [] : chosen.sorted { ($0.high, $0.low) < ($1.high, $1.low) }
     )
   }

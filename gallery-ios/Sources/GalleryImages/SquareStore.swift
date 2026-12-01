@@ -112,7 +112,8 @@ final class SquareStore: Sendable {
   /// `square` is drawn smaller if it has to be.
   func put(_ id: SquareId, _ square: CGImage) {
     if contains(id) { return }
-    guard let context = Bitmap.context(Self.side, Self.side), context.bytesPerRow == Self.side * 4, let pixels = context.data else { return }
+    guard let context = Bitmap.context(Self.side, Self.side), context.bytesPerRow == Self.side * 4, let pixels = context.data
+    else { return }
     context.interpolationQuality = .medium
     context.draw(square, in: CGRect(x: 0, y: 0, width: Self.side, height: Self.side))
     state.withLock { state in

@@ -55,19 +55,42 @@ struct DiskCacheTests {
   @Test func whatTheLastProcessUsedIsRememberedByItsTime() throws {
     let scratch = Scratch(), time = Time()
     let first = DiskCache(scratch.url, limit: 100) { time.now }
-    for name in ["a", "b", "c"] {
-      first.put(name, bytes(30))
-      time.advance(10)
+    for (n, name) in ["a", "b", "c"].enumerated() { first.put(name, bytes(30, UInt8(n))) }
+    // The files' own times are of the Mac's clock, so they are set to what the test's says: the first is the oldest.
+    for file in scratch.files {
+      let n = Double(try Data(contentsOf: file)[0])
+      try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1_000 + n)], ofItemAtPath: file.path)
     }
-    time.advance(4_000)
-    _ = first.get("a")
-    // The files' own times are of the Mac's clock, so they are set to what the test's says.
-    for (n, file) in scratch.files.enumerated() where first.get("a") != (try? Data(contentsOf: file)) {
-      try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: Double(n))], ofItemAtPath: file.path)
-    }
+    let second = DiskCache(scratch.url, limit: 100) { time.now }
+    second.prepare()
+    #expect(second.get("a") != nil)
+    time.advance(10)
+    let third = DiskCache(scratch.url, limit: 100) { time.now }
+    third.put("d", bytes(30, 9))
+    #expect(third.get("a") != nil && third.get("b") == nil && third.get("d") != nil && third.size <= 100)
+  }
+
+  @Test func whatHasJustArrivedStaysThoughTheClockWasSetBack() {
+    let scratch = Scratch(), time = Time(), cache = DiskCache(scratch.url, limit: 100) { time.now }
+    for name in ["a", "b", "c"] { cache.put(name, bytes(30)) }
+    time.advance(-900_000)
+    cache.put("d", bytes(30))
+    #expect(cache.get("d") != nil && cache.size <= 100)
+  }
+
+  @Test func aFileOfTheFutureDoesNotOutliveWhatIsUsed() throws {
+    let scratch = Scratch(), time = Time()
+    let first = DiskCache(scratch.url, limit: 100) { time.now }
+    first.put("a", bytes(60))
+    let file = try #require(scratch.files.first)
+    try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSince1970: 9_000_000)], ofItemAtPath: file.path)
     let next = DiskCache(scratch.url, limit: 100) { time.now }
-    next.put("d", bytes(30))
-    #expect(next.get("d") != nil && next.size <= 100)
+    next.prepare()
+    time.advance(10)
+    next.put("b", bytes(30))
+    time.advance(10)
+    next.put("c", bytes(30))
+    #expect(next.get("a") == nil && next.get("b") != nil && next.get("c") != nil)
   }
 
   @Test func whatWasReadBeforeTheFolderWasIsNotTheFirstToGo() throws {

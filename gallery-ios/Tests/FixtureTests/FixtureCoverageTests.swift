@@ -134,8 +134,17 @@ struct FixtureCoverageTests {
     }
   }
 
-  @Test func iOSFixturesAreRunToo() {
-    #expect(Fixtures.files(in: Fixtures.iosRoot) == ["README.md", "actions.json"])
+  @Test func iOSFixturesAreRunToo() throws {
+    // Pictures are decoded by DecodeTests, which names each of them.
+    let files = Fixtures.files(in: Fixtures.iosRoot), pictures = files.filter { $0.hasPrefix("images/") }
+    #expect(files.filter { !$0.hasPrefix("images/") } == ["README.md", "actions.json"])
+    let decode = Fixtures.repo.appendingPathComponent("gallery-ios/Tests/GalleryImagesTests/DecodeTests.swift")
+    let source = try String(contentsOf: decode, encoding: .utf8)
+    #expect(!pictures.isEmpty)
+    for picture in pictures {
+      let name = picture.dropFirst("images/".count)
+      #expect(source.contains("\"\(name)\""), "\(picture)")
+    }
   }
 
   @Test func tagsAreFoundWhereverTheyAre() {

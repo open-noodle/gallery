@@ -17,7 +17,9 @@ public struct AccountRow: Identifiable {
   public let text: () -> String?
   public let open: () -> Void
 
-  public init(_ id: String, _ symbol: String, _ title: StringKey, text: @escaping () -> String? = { nil }, open: @escaping () -> Void) {
+  public init(
+    _ id: String, _ symbol: String, _ title: StringKey, text: @escaping () -> String? = { nil }, open: @escaping () -> Void
+  ) {
     self.id = id
     self.symbol = symbol
     self.title = title
@@ -148,7 +150,11 @@ public struct AccountSheet: View {
       let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))
       layout {
         PersonCircle(model.person, size: 64, isMuted: shell.readOnly)
-            .overlay { if model.isSettingPicture { ProgressView().tint(.white).frame(width: 64, height: 64).background(.black.opacity(0.4), in: .circle) } }
+            .overlay {
+              if model.isSettingPicture {
+                ProgressView().tint(.white).frame(width: 64, height: 64).background(.black.opacity(0.4), in: .circle)
+              }
+            }
             .overlay(alignment: .bottomTrailing) {
               if !shell.readOnly {
                 Image(systemName: "camera.fill").font(.system(size: 11)).frame(width: 24, height: 24).background(.background, in: .circle)

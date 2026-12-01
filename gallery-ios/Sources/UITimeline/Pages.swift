@@ -27,6 +27,8 @@ final class Page {
   fileprivate var retry: [Int] = []
   /// Cells there was no picture for.
   fileprivate var failed = Set<Int>()
+  /// Everything may work again, said while it was being published.
+  fileprivate var isDue = false
   fileprivate var dirty = false
   fileprivate var publishing = false
   fileprivate var published = 0.0
@@ -158,21 +160,26 @@ final class Pages: @unchecked Sendable {
         let now = p.waiting.filter { key == nil || p.keys[$0] == key }
         p.waiting.subtract(now)
         p.retry += now
-        // Everything may work now. What a page was drawn in is gone when it was finished, so it starts again, from the pictures
-        // it has.
-        guard key == nil, !p.failed.isEmpty, !p.publishing, !p.dead else { continue }
-        if p.complete {
-          p.complete = false
-          p.based = false
-          p.next = 0
-          p.left = p.keys.count
-        } else {
-          p.left += p.failed.count
-          p.retry += p.failed
-        }
-        p.failed = []
+        guard key == nil else { continue }
+        if p.publishing { p.isDue = true } else { restart(p) }
       }
     }
+  }
+
+  /// In the lock. Cells that failed are drawn again. What a page was drawn in is gone when it was finished, so it starts again,
+  /// from the pictures it has.
+  private func restart(_ p: Page) {
+    guard !p.failed.isEmpty, !p.dead else { return }
+    if p.complete {
+      p.complete = false
+      p.based = false
+      p.next = 0
+      p.left = p.keys.count
+    } else {
+      p.left += p.failed.count
+      p.retry += p.failed
+    }
+    p.failed = []
   }
 
   private enum Job { case base(Page), cell(Page, Int), publish(Page) }
@@ -289,6 +296,11 @@ final class Pages: @unchecked Sendable {
       if last {
         p.complete = true
         p.soft = nil
+      }
+      if p.isDue {
+        p.isDue = false
+        restart(p)
+        lock.broadcast()
       }
       let dead = p.dead
       lock.unlock()

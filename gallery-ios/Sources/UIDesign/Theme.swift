@@ -59,7 +59,9 @@ private struct PageColor: ViewModifier {
 
   func body(content: Content) -> some View {
     if isColorful {
-      content.scrollContentBackground(.hidden).background { Color(rgb: accent.rgb(scheme)).opacity(scheme == .dark ? 0.16 : 0.1).ignoresSafeArea() }
+      content.scrollContentBackground(.hidden).background {
+        Color(rgb: accent.rgb(scheme)).opacity(scheme == .dark ? 0.16 : 0.1).ignoresSafeArea()
+      }
     } else {
       content
     }
