@@ -1,4 +1,3 @@
-import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
 import {
   findPeopleNamed,
   isPeopleSearchComplete,
@@ -6,7 +5,16 @@ import {
   peopleSearchServerLimit,
   searchPersonAfterPause,
 } from '#lib/gallery/people/people-search-request.ts';
+import * as sdk from '@immich/sdk';
 import type { PersonResponseDto } from '@immich/sdk';
+
+// A spec-local mock of searchPerson: in browser mode a spec's static imports are linked before a vi.mock inside an
+// imported module (`sdk.mock.ts`) runs, so the shared SDK mock never reaches people-search-request.ts.
+vi.mock('@immich/sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@immich/sdk')>()),
+  searchPerson: vi.fn(),
+}));
+const sdkMock = vi.mocked(sdk);
 
 const person = (name: string) => ({ id: name, name }) as PersonResponseDto;
 
