@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.os.Process
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.WindowInsets
@@ -84,7 +85,7 @@ import kotlin.concurrent.thread
 import kotlin.random.Random
 
 /**
- * Years, Months and All in the shell, with its header and dock, in place of the grid while their scenes run: 200,000 photos, covers
+ * Years, Months and, as All, the grid in the shell, with its header and dock, while their scenes run: 200,000 photos, covers
  * by the app's own way from a server that answers at once.
  */
 class OverviewStage(private val activity: ComponentActivity, private val stage: FrameLayout, private val grid: View, private val photos: Photos, private val days: IntArray, private val meter: DrawMeter) {
@@ -122,7 +123,7 @@ class OverviewStage(private val activity: ComponentActivity, private val stage: 
   }
 
   fun show() {
-    grid.visibility = View.GONE
+    stage.removeView(grid)
     // Every run starts with nothing decoded; the previews are made before anything is measured.
     previews.jpeg(0)
     view = ComposeView(activity).also {
@@ -132,9 +133,13 @@ class OverviewStage(private val activity: ComponentActivity, private val stage: 
   }
 
   private fun hide() {
-    view?.let(stage::removeView)
+    view?.let {
+      stage.removeView(it)
+      it.disposeComposition()
+    }
     view = null
-    grid.visibility = View.VISIBLE
+    (grid.parent as? ViewGroup)?.removeView(grid)
+    stage.addView(grid, 0)
   }
 
   private val handle = object : ScrubHandle {
@@ -263,7 +268,7 @@ class OverviewStage(private val activity: ComponentActivity, private val stage: 
       state, index, years, months, "all", Modifier.fillMaxSize(),
       OverviewRoom(top, bottom, (host.room.top - top).coerceAtLeast(0.dp), (host.room.bottom - bottom).coerceAtLeast(0.dp)),
       flags, listener, host.isShown, CardsFrameHook { meter.draw(it) }, all,
-    ) { AndroidView({ GridView(it, photos, days, Slow.None) }, Modifier.fillMaxSize()) }
+    ) { AndroidView({ grid }, Modifier.fillMaxSize()) }
   }
 
   /** The sample's grid cannot be put anywhere; slice 13b's can. */
