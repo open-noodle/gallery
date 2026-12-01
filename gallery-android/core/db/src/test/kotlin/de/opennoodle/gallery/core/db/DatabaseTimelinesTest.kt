@@ -196,6 +196,7 @@ class DatabaseTimelinesTest {
     // The server row took the file's key, so a name lookup finds the server's name.
     val after = source.until("another", "photo")
     assertEquals(before.key(1), after.key(1))
+    assertEquals("nothing stands for itself", 0, after.successors.size)
     val merged = withTimeout(5_000) { told.receive() } as RowChange.Merged
     assertEquals(RowKey(0, file), merged.ref.row)
     assertEquals(world.id("photo"), merged.ref.remote)

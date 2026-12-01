@@ -184,6 +184,26 @@ class IndexFeedTest {
   }
 
   @Test
+  fun `patches rest too, and leave the rest of a build as it is`() = scene {
+    world.asset("a")
+    world.asset("b")
+    collect()
+    pass(400)
+    world.db.write { setFavorite(world.id("a"), true) }
+    pass(10)
+    world.db.write { setFavorite(world.id("b"), true) }
+    pass(180)
+    assertEquals("not at once", 1, feed.patches)
+    pass(20)
+    assertEquals(2, feed.patches)
+    world.asset("c")
+    pass(2_150)
+    assertEquals("after the build's own rest, and no sooner", 1, feed.builds)
+    pass(100)
+    assertEquals(3, latest.size)
+  }
+
+  @Test
   fun `a patch waits for nothing but a build, and a build in the same commits takes its place`() = scene {
     world.asset("a")
     collect()

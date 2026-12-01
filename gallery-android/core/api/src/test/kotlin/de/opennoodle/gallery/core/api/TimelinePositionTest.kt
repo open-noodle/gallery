@@ -41,8 +41,8 @@ class TimelinePositionTest {
 
   @Test
   fun `a device photo that turned out to be on the server already takes the anchor along`() {
-    val after = index(7 to 21, 2 to 20, 3 to 19, successors = successors(4 to 2))
-    assertEquals(1, after.positionOf(anchor(4, 20)))
+    val after = index(7 to 21, 8 to 20, 2 to 20, 3 to 19, successors = successors(4 to 2))
+    assertEquals(2, after.positionOf(anchor(4, 20)))
     // One that leads out of this timeline leads nowhere.
     val elsewhere = index(7 to 21, 3 to 19, successors = successors(4 to 2))
     assertEquals(1, elsewhere.positionOf(anchor(4, 20)))
@@ -100,6 +100,7 @@ class TimelinePositionTest {
     assertArrayEquals(intArrayOf(0), diff.removed)
     assertArrayEquals(intArrayOf(0), diff.inserted)
     assertEquals(1, index(5 to 20, -5 to 20).positionOf(RowKey(7, 5)))
+    assertEquals("also from a list without the one to a list without the other", 1, SnapshotDiff.between(index(-5 to 20), index(5 to 20)).removed.size)
   }
 
   @Test
