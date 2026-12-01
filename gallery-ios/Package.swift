@@ -44,7 +44,7 @@ let package = Package(
       exclude: ["README.md"],
       // Other people's code, taken as it is, so its warnings are not ours.
       cSettings: defines.sorted { $0.key < $1.key }.map { .define($0.key, to: $0.value) }
-        + ["shorten-64-to-32", "ambiguous-macro"].map { .disableWarning($0) }
+        + ["shorten-64-to-32", "ambiguous-macro", "#warnings"].map { .disableWarning($0) }
     )
   } + testFolders.map { name in
     .testTarget(name: name, dependencies: needs(name).sorted().map { .target(name: $0) })
