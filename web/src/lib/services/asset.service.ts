@@ -183,11 +183,12 @@ export const getAssetBulkActions = (
     onAction: () => modalManager.show(SharedLinkCreateModal, { assetIds }),
   };
 
+  // Gallery #763: favorites are per user, so these are not limited to the caller's own assets.
   const Favorite: ActionItem = {
     title: $t('to_favorite'),
     icon: mdiHeartOutline,
-    $if: () => assetMultiSelectManager.isAllUserOwned && !assetMultiSelectManager.isAllFavorite,
-    onAction: () => handleFavoriteAssets(ownedAssets, true),
+    $if: () => !assetMultiSelectManager.isAllFavorite,
+    onAction: () => handleFavoriteAssets(assetMultiSelectManager.assets, true),
   };
 
   const RemoveFromAlbum: ActionItem = {
@@ -221,8 +222,8 @@ export const getAssetBulkActions = (
   const Unfavorite: ActionItem = {
     title: $t('remove_from_favorites'),
     icon: mdiHeartMinusOutline,
-    $if: () => assetMultiSelectManager.isAllUserOwned && assetMultiSelectManager.isAllFavorite,
-    onAction: () => handleFavoriteAssets(ownedAssets, false),
+    $if: () => assetMultiSelectManager.isAllFavorite,
+    onAction: () => handleFavoriteAssets(assetMultiSelectManager.assets, false),
   };
 
   const RefreshFacesJob: ActionItem = {
