@@ -1685,6 +1685,12 @@
   "view_person": "查看人物",
   "view_space": "查看 Space",
   "view_tag": "查看标签",
+  "widget_album_empty_hint": "如果所选内容中没有照片，小组件会显示您的任意一张照片。",
+  "widget_random_description": "来自您的图库、收藏夹或某个相册的一张照片。",
+  "widget_random_title": "随机照片",
+  "widget_show_album_name": "显示相册名称",
+  "widget_sign_in": "登录后即可在此查看您的照片",
+  "widget_unreachable": "无法连接到服务器",
   "workflow_close_summary": "关闭摘要",
   "workflow_space_album_choose_space_first": "请先选择 Space",
   "workflow_space_unavailable": "Space 不可用"

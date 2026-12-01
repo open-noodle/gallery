@@ -1,0 +1,110 @@
+package de.opennoodle.gallery.feature.widget
+
+import android.app.Activity
+import android.appwidget.AppWidgetManager
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.theme.GalleryTheme
+import de.opennoodle.gallery.ui.design.theme.ThemeSettings
+import de.opennoodle.gallery.ui.motion.LocalHaptics
+import de.opennoodle.gallery.ui.motion.ProvideMotionPolicy
+import de.opennoodle.gallery.ui.motion.rememberHaptics
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+
+/** What the launcher opens for a random widget, when it is added and from its menu. */
+class WidgetConfigureActivity : ComponentActivity() {
+  override fun attachBaseContext(base: Context) = super.attachBaseContext((base.applicationContext as? WidgetHost)?.localized(base) ?: base)
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+    enableEdgeToEdge()
+    super.onCreate(savedInstanceState)
+    val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+    // Whoever leaves by going back has added nothing.
+    result(id, Activity.RESULT_CANCELED)
+    // Any app may start it, and for a widget that is not ours there is nothing to set.
+    if (boundWidgets(this)[id] != WidgetKind.Random) return finish()
+    setContent {
+      val widgets by produceState<Result<Widgets>?>(null) {
+        value = try {
+          Result.success((application as WidgetHost).widgets())
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          Result.failure(e)
+        }
+      }
+      val ready = widgets?.getOrNull()
+      val theme = ready?.theme?.collectAsStateWithLifecycle()?.value ?: ThemeSettings()
+      SystemBars(theme.isDark(isSystemInDarkTheme()))
+      val strings = remember(ready) { (application as WidgetHost).strings() }
+      CompositionLocalProvider(LocalStrings provides strings, LocalHaptics provides rememberHaptics { true }) {
+        ProvideMotionPolicy {
+          GalleryTheme(theme) {
+            if (widgets?.isFailure == true) LaunchedEffect(Unit) { finish() }
+            if (ready == null) ConfigureScreen(ConfigureState.Loading, WidgetSettings(), {}, {}, ::finish) else Configure(ready, id)
+          }
+        }
+      }
+    }
+  }
+
+  @Composable
+  private fun Configure(widgets: Widgets, id: Int) {
+    val session by widgets.session.collectAsStateWithLifecycle()
+    val account = (session as? SessionState.Active)?.session?.account
+    val albums by remember(account) { widgets.albums }.collectAsState(null)
+    // What was chosen and not kept yet is still there after the screen was turned.
+    var edited by rememberSaveable { mutableStateOf<String?>(null) }
+    val settings = edited?.let { Json.decodeFromString<WidgetSettings>(it) } ?: account?.let { widgets.store[id].settingsOf(it) } ?: WidgetSettings()
+    val scope = rememberCoroutineScope()
+    var saving by remember { mutableStateOf(false) }
+    ConfigureScreen(
+      configureState(account != null, albums), settings, { edited = Json.encodeToString(it) },
+      onDone = {
+        if (!saving) {
+          saving = true
+          scope.launch {
+            widgets.set(id, settings)
+            result(id, Activity.RESULT_OK)
+            finish()
+          }
+        }
+      },
+      onBack = ::finish,
+    )
+  }
+
+  private fun result(id: Int, code: Int) = setResult(code, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
+
+  @Composable
+  private fun SystemBars(dark: Boolean) {
+    LaunchedEffect(dark) {
+      WindowCompat.getInsetsController(window, window.decorView).apply {
+        isAppearanceLightStatusBars = !dark
+        isAppearanceLightNavigationBars = !dark
+      }
+    }
+  }
+}
