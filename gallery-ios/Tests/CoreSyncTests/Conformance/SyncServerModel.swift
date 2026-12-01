@@ -22,10 +22,12 @@ struct Gone: Error {}
 /// Writes an answer's body, one chunk of HTTP at a time.
 struct Sink: Sendable {
   fileprivate let connection: NWConnection
+  fileprivate var isChunked = true
 
   func write(_ text: String) async throws {
     let data = Data(text.utf8)
     guard !data.isEmpty else { return }
+    guard isChunked else { return try await raw(data) }
     try await raw(Data("\(String(data.count, radix: 16))\r\n".utf8) + data + Data("\r\n".utf8))
   }
 
@@ -35,6 +37,9 @@ struct Sink: Sendable {
 struct ModelAnswer: Sendable {
   var code = 200
   var type = "application/jsonlines+json"
+  var location: String?
+  /// Said to be, whatever comes; else the body is chunked.
+  var length: Int?
   /// Before the headers.
   var delay = Duration.zero
   /// Leaves the body without its end when it throws, and breaks the connection.
@@ -82,6 +87,8 @@ final class SyncServerModel: Sendable {
     var ping: ModelAnswer = alive
     var beforeAck: @Sendable ([String]) async -> ModelAnswer? = { _ in nil }
     var handshake = #"{"sid":"1","upgrades":[],"pingInterval":25000,"pingTimeout":20000}"#
+    /// Instead of the socket.
+    var refusal: ModelAnswer?
     /// Every other request.
     var other: @Sendable (Asked) -> ModelAnswer? = { _ in nil }
   }
@@ -225,11 +232,12 @@ final class SyncServerModel: Sendable {
       while let request = await reader.next() {
         guard let self else { break }
         state.withLock { $0.requests.append(request) }
-        if request.header("Upgrade") == "websocket", request.path == "/api/socket.io/" {
+        let refusal = request.header("Upgrade") == nil ? nil : settings.refusal
+        if refusal == nil, request.header("Upgrade") == "websocket", request.path == "/api/socket.io/" {
           await serve(request, reader, connection)
           break
         }
-        let answer = await answer(request)
+        let answer = if let refusal { refusal } else { await answer(request) }
         do { try await Self.write(answer, connection) } catch { break }
       }
       connection.cancel()
@@ -241,12 +249,15 @@ final class SyncServerModel: Sendable {
 
   private static func write(_ answer: ModelAnswer, _ connection: NWConnection) async throws {
     if answer.delay > .zero { try? await Task.sleep(for: answer.delay) }
-    let sink = Sink(connection: connection)
+    var sink = Sink(connection: connection)
+    sink.isChunked = answer.length == nil
     if answer.code == 204 { return try await sink.raw(Data("HTTP/1.1 204 X\r\n\r\n".utf8)) }
-    let head = "HTTP/1.1 \(answer.code) X\r\nContent-Type: \(answer.type)\r\nTransfer-Encoding: chunked\r\n\r\n"
-    try await sink.raw(Data(head.utf8))
+    let location = answer.location.map { "Location: \($0)\r\n" } ?? ""
+    let head = "HTTP/1.1 \(answer.code) X\r\nContent-Type: \(answer.type)\r\n\(location)"
+    let form = answer.length.map { "Content-Length: \($0)" } ?? "Transfer-Encoding: chunked"
+    try await sink.raw(Data("\(head)\(form)\r\n\r\n".utf8))
     try await answer.body(sink)
-    try await sink.raw(Data("0\r\n\r\n".utf8))
+    if sink.isChunked { try await sink.raw(Data("0\r\n\r\n".utf8)) }
   }
 
   private func answer(_ request: Asked) async -> ModelAnswer {

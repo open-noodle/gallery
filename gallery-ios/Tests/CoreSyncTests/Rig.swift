@@ -90,7 +90,7 @@ final class Rig: Sendable {
   /// Signs `user` in unless `stored` has a session, and nobody when there is neither.
   init(
     _ folder: URL, _ address: String, user: String? = uuid("viewer"), stored: StoredSession = StoredSession(),
-    durability: CoreDatabase.Durability = .none, faults: Faults = Faults(), limits: SyncServer.Limits = .init(), steps: Int = 3
+    store: KeptSession? = nil, durability: CoreDatabase.Durability = .none, faults: Faults = Faults(), limits: SyncServer.Limits = .init(), steps: Int = 3
   ) async throws {
     self.folder = folder
     self.limits = limits
@@ -98,9 +98,10 @@ final class Rig: Sendable {
     self.db = db
     let cache = DatabaseServerCache(db)
     self.cache = cache
-    store = KeptSession(stored)
+    let kept = store ?? KeptSession(stored)
+    self.store = kept
     sessions = try await SessionManager.restore(
-      store, hooks: [clearSyncedData(db, cache), SessionEndHook { [ended] _, why in ended.change { $0.append(why) } }]
+      kept, hooks: [clearSyncedData(db, cache), SessionEndHook { [ended] _, why in ended.change { $0.append(why) } }]
     ) { Issue.record($0) }
     log = FileLog(folder: folder.appendingPathComponent("log"), redactor: Redactor())
     wire = Wire(ClientIdentity(version: "5.12.0", deviceModel: "test"), log, nil, network, anchors: .init()) { _ in }
