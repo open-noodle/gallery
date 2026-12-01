@@ -181,8 +181,11 @@ class HostileSignInTest {
       val result = password()
       assertTrue("$login: $result", result is SignInResult.Failed)
       assertEquals(SessionState.SignedOut, rig.sessions.state.value)
-      val bad = "\"userId\":\"OTHER\"" !in login && "\"userId\":\"\"" !in login
-      for (request in requests) assertTrue(login.take(60), !bad || (request.headers["X-Injected"] == null && request.headers["Cookie"] == null))
+      // A good token of somebody else is given back.
+      for (request in requests) {
+        assertNull(request.headers["X-Injected"])
+        assertTrue(login.take(60), request.headers["Cookie"].let { it == null || it == "immich_access_token=t; immich_auth_type=password; immich_is_authenticated=true" })
+      }
     }
   }
 
@@ -267,7 +270,7 @@ class HostileSignInTest {
   @Test
   fun `a proxy's password and path, and an API that names a query, leave no trace`() {
     for (what in listOf("ping", "version", "features", "config")) answers["/hidden-place/api/server/$what"] = answers.getValue("/api/server/$what")
-    answers["/hidden-place/.well-known/immich"] = { json("""{"api":{"endpoint":"/api?key=hunter3#hunter3"}}""") }
+    answers["/hidden-place/.well-known/immich"] = { json("""{"api":{"endpoint":"http://127.0.0.1:${web.port}/hidden-place/api?key=hunter3#hunter3"}}""") }
     val server = runBlocking { (rig.signIn.find("http://me:hunter2pw@127.0.0.1:${web.port}/hidden-place?key=hunter2pw") as FindResult.Found).server }
     runCatching { runBlocking { rig.signIn.startOAuth(server) } }
     val log = rig.logText()

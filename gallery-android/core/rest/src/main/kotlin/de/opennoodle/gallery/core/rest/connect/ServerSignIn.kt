@@ -15,10 +15,14 @@ import de.opennoodle.gallery.core.http.RequestScope
 import de.opennoodle.gallery.core.http.ServerAddress
 import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.forDisplay
+import de.opennoodle.gallery.core.http.inAscii
+import de.opennoodle.gallery.core.http.CookieText
+import de.opennoodle.gallery.core.http.Most
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.ApiCaller
 import kotlinx.coroutines.CancellationException
@@ -30,6 +34,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.coroutines.runInterruptible
@@ -93,12 +99,12 @@ class ServerSignIn(
 
   override suspend fun find(text: String): FindResult {
     val address = ServerAddress.parse(text) ?: return FindResult.Failed(FindResult.Reason.InvalidAddress)
-    redactor.remember(address.url.host)
+    redactor.remember(address.url)
     return when (val found = discovery.resolve(address)) {
       is Discovered.Found -> FindResult.Found(refresh(FoundServer.of(found.endpoint)))
       is Discovered.Elsewhere -> {
-        redactor.remember(found.to.host)
-        FindResult.Redirects(address.url.forDisplay(), elsewhere(found.to).forDisplay())
+        redactor.remember(found.to)
+        FindResult.Redirects(address.url.inAscii(), elsewhere(found.to).inAscii())
       }
       Discovered.Unreachable -> FindResult.Failed(FindResult.Reason.Unreachable)
       Discovered.Handshake -> FindResult.Failed(FindResult.Reason.Handshake)
@@ -118,9 +124,9 @@ class ServerSignIn(
   override suspend fun withPassword(server: FoundServer, email: String, password: String): SignInResult = attempt {
     val place = places.place()
     val answer: Login = call(server, place, "auth", "login", body = ApiCaller.json.encodeToString(Credentials(email, password)))
-    redactor.remember(answer.accessToken)
+    remember(answer)
     if (answer.shouldChangePassword && !answer.isAdmin && server.facts.features?.passwordLogin != false) {
-      SignInResult.MustChangePassword(PendingPassword(server, answer.accessToken, answer.name.orEmpty(), place))
+      SignInResult.MustChangePassword(PendingPassword(server, answer.accessToken, ServerText.line(answer.name), place))
     } else {
       complete(server.url, place, answer)
     }
@@ -180,17 +186,20 @@ class ServerSignIn(
     waiting.value = false
   }
 
+  private val taking = Mutex()
+
   override suspend fun finishOAuth(callback: String): SignInResult {
-    val request = pending() ?: return SignInResult.NotOurs
     val url = normalizeCallback(callback)
     val answer = if (url.startsWith("${SignIn.CALLBACK}?")) queryOf(url) else emptyMap()
-    // Anyone can send one. Whoever does not know the state changes nothing, least of all the attempt.
-    if (answer["state"]?.singleOrNull() != request.state) return SignInResult.NotOurs
-    cancelOAuth()
+    // Several may come at once, and one is exchanged.
+    val request = taking.withLock {
+      // Anyone can send one. Whoever does not know the state changes nothing, least of all the attempt.
+      pending()?.takeIf { answer["state"]?.singleOrNull() == it.state }?.also { cancelOAuth() }
+    } ?: return SignInResult.NotOurs
     return attempt {
       when {
         answer["error"]?.first() == "access_denied" -> SignInResult.Cancelled
-        "error" in answer -> SignInResult.Failed(AppError.Validation((answer["error_description"] ?: answer.getValue("error")).first()))
+        "error" in answer -> SignInResult.Failed(AppError.Validation(ServerText.lines((answer["error_description"] ?: answer.getValue("error")).first())))
         else -> {
           answer["code"]?.forEach(redactor::remember)
           val endpoint = request.endpoint.toHttpUrl()
@@ -247,8 +256,14 @@ class ServerSignIn(
     return done
   }
 
-  private suspend fun complete(endpoint: HttpUrl, place: String?, login: Login, after: Long? = null): SignInResult {
+  /** It becomes a cookie, and nothing but its value. */
+  private fun remember(login: Login) {
+    if (!CookieText.isValue(login.accessToken)) throw AppException(AppError.Bug(IllegalStateException("not a token")))
     redactor.remember(login.accessToken)
+  }
+
+  private suspend fun complete(endpoint: HttpUrl, place: String?, login: Login, after: Long? = null): SignInResult {
+    remember(login)
     return orLogOut(endpoint, place, login.accessToken) {
       val me: Me = decode(transport(endpoint, place, login.accessToken).execute(ApiRequest("GET", listOf("users", "me"))))
       val id = RemoteId.parse(me.id)
@@ -263,7 +278,7 @@ class ServerSignIn(
         last == null -> activate(endpoint, place, login, me, store.newAccount(id), key, after)
         else -> SignInResult.SameServer(
           PendingAccount(
-            endpoint.forDisplay(), me.name.ifEmpty { me.email },
+            endpoint.inAscii(), ServerText.line(me.name).ifEmpty { ServerText.line(me.email) },
             complete = { same ->
               orLogOut(endpoint, place, login.accessToken) {
                 activate(endpoint, place, login, me, if (same) last else store.newAccount(id), key.takeIf { isStill(endpoint, place) }, after)
@@ -304,7 +319,7 @@ class ServerSignIn(
   ): SignInResult {
     key?.let { store.link(account, it) }
     val entry = places.entry(endpoint, place)?.takeIf { isStill(endpoint, place) }
-    val user = SignedInUser(me.name, me.email, me.isAdmin)
+    val user = SignedInUser(ServerText.line(me.name), ServerText.line(me.email), me.isAdmin)
     sessions.signIn(account, SessionSecret("$endpoint", login.accessToken, user, setOf(endpoint.origin), setOfNotNull(entry)), after)
     // It only saves typing the address next time.
     scope.launch {
@@ -349,7 +364,7 @@ class ServerSignIn(
   private fun transport(endpoint: HttpUrl, place: String?, token: String? = null): HttpTransport {
     val scope = RequestScope(endpoint, headers(endpoint), token, cookies.current(), places.guard(place, allowPrivate = true))
     val clean = endpoint.newBuilder().username("").password("").build()
-    return HttpTransport(client, { clean }, { tag(RequestScope::class.java, scope) }, isOffline = isOffline)
+    return HttpTransport(client, { clean }, { tag(RequestScope::class.java, scope) }, Most.ONE, isOffline)
   }
 
   private suspend inline fun <reified T> call(server: FoundServer, place: String?, vararg path: String, body: String? = null): T =
