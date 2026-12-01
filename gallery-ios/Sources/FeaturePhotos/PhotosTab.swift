@@ -94,15 +94,15 @@ public struct PhotosTab: View {
       let top = geo.safeAreaInsets.top
       ZStack(alignment: .top) {
         TimelineLayers(
-          grid, head: top + 78, foot: geo.safeAreaInsets.bottom + 20 + (width == .regular ? GroupingPill.height : 0),
-          overviewHead: top + 88, rtl: direction == .rightToLeft
+          grid, head: top + Approved.Shell.head, foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0),
+          overviewHead: top + Approved.Shell.overviewHead, rtl: direction == .rightToLeft
         ) { lane($0) }
         switch model.content {
-        case .loading: GridSkeleton(head: top + 78).transition(.opacity)
+        case .loading: GridSkeleton(head: top + Approved.Shell.head).transition(.opacity)
         case .photos: EmptyView()
-        case .failed, .empty: EmptyPhotos(page: page).padding(.top, 78).transition(.opacity)
+        case .failed, .empty: EmptyPhotos(page: page).padding(.top, Approved.Shell.head).transition(.opacity)
         }
-        Scrim(height: top + 92).ignoresSafeArea()
+        Scrim(height: top + Approved.Shell.scrim).ignoresSafeArea()
         if grid.selecting {
           SelectionHeader(grid).transition(.opacity)
         } else {

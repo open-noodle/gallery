@@ -101,7 +101,7 @@ public struct GridMenuButton: View {
 public struct GroupingPill: View {
   private let grid: TimelineModel
   @Environment(\.horizontalSizeClass) private var width
-  public static let height: CGFloat = 56
+  public static let height: CGFloat = Approved.Shell.pill
 
   public init(_ grid: TimelineModel) { self.grid = grid }
 
@@ -110,7 +110,7 @@ public struct GroupingPill: View {
       VStack {
         Spacer()
         GroupingRow(grid)
-          .frame(width: 412, height: 48)
+          .frame(width: Approved.Shell.pillWidth, height: Approved.Shell.pillHeight)
           .glassEffect(.regular.interactive(), in: .capsule)
           .padding(.bottom, 8)
       }
@@ -206,6 +206,7 @@ public struct SelectionHeader: View {
         Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.circle)
       }
       .glassEffect(.regular.interactive(), in: .circle)
+      .keyboardShortcut(.cancelAction)
       .accessibilityLabel(tr(S.deselect_all))
       .accessibilityIdentifier("clear-selection")
       Spacer()
@@ -224,6 +225,7 @@ public struct SelectionHeader: View {
           .contentShape(.capsule)
       }
       .glassEffect(.regular.interactive(), in: .capsule)
+      .keyboardShortcut("a")
       .accessibilityLabel(tr(S.select_all))
       .accessibilityIdentifier("select-all")
     }

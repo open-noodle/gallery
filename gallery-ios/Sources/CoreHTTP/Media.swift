@@ -38,3 +38,8 @@ extension ServerConnection {
     }
   }
 }
+
+extension NetworkUse {
+  /// For what nobody asked for.
+  public var costsNothing: Bool { !isCellular && !isExpensive && !isConstrained }
+}

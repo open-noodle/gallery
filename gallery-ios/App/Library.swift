@@ -8,6 +8,7 @@ import Foundation
 import GalleryImages
 import GalleryPhotos
 import Synchronization
+import UIKit
 
 /// The photos: timelines and facts from the database, pictures, and the photo library of this device.
 final class Library: Sendable {
@@ -17,9 +18,11 @@ final class Library: Sendable {
   let catalog: PhotoCatalog
   let loader: ImageLoader
   let pictures: LibraryPictures
+  private let network: any NetworkState
 
   init(_ db: CoreDatabase, _ sessions: SessionManager, _ connection: ServerConnection, _ settings: AppSettingsPort, _ base: AppBase) {
     let log = base.log, photos = SystemPhotoLibrary()
+    network = base.network
     device = DeviceIndex(
       photos, SystemPhotoReader(), DeviceStore(db), session: sessions.state, foreground: base.foreground.isUp,
       conditions: hashRules.conditions, freeSpace: freeSpace, onProblem: { log.error("device", $0, $1) }
@@ -67,6 +70,26 @@ final class Library: Sendable {
         was = isUp
       }
     }
+    Task { [loader, timelines, network] in
+      // Once a process is enough: after that what is new is looked at, or comes with the next start.
+      let prefetch = Prefetch(loader, facts: { try await timelines.facts($0) }, isAllowed: {
+        guard link.value?.isAvailable == true, link.value?.state == .reachable else { return false }
+        guard network.use.costsNothing else { return false }
+        return await MainActor.run { UIApplication.shared.applicationState == .active && Self.isCharging }
+      })
+      while !Task.isCancelled {
+        // Not while everything else starts.
+        try? await Task.sleep(for: .seconds(30))
+        guard link.value?.state == .reachable, await MainActor.run(body: { Self.isCharging }) else { continue }
+        for await state in timelines.open(.main(.both)).states() {
+          if case let .ready(snapshot) = state, snapshot.count > 0 {
+            _ = await prefetch.run(snapshot)
+            break
+          }
+        }
+        return
+      }
+    }
     Task { [pictures] in
       var was = settings.value.preferRemote
       for await now in settings.state.values() where now.preferRemote != was {
@@ -74,6 +97,13 @@ final class Library: Sendable {
         pictures.recovered()
       }
     }
+  }
+}
+
+extension Library {
+  @MainActor static var isCharging: Bool {
+    UIDevice.current.isBatteryMonitoringEnabled = true
+    return UIDevice.current.batteryState == .charging || UIDevice.current.batteryState == .full
   }
 }
 

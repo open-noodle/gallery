@@ -29,7 +29,12 @@ public final class PhotoCatalog: Sendable {
     var inFlight = Set<RowKey>()
     var running = false
     var epoch = 0
-    var tell: [@Sendable (News) -> Void] = []
+    var listeners: [Listener] = []
+  }
+
+  private struct Listener: @unchecked Sendable {  // Only asked whether it is still there, and whether it is the same.
+    weak var owner: AnyObject?
+    let tell: @Sendable (News) -> Void
   }
 
   static let batch = 400
@@ -42,8 +47,13 @@ public final class PhotoCatalog: Sendable {
 
   public init(_ fetch: @escaping @Sendable ([RowKey]) async throws -> [RowKey: PhotoFacts]) { self.fetch = fetch }
 
-  /// On whatever thread has the news.
-  public func listen(_ tell: @escaping @Sendable (News) -> Void) { state.withLock { $0.tell.append(tell) } }
+  /// On whatever thread has the news, for as long as `owner` is there. One per owner.
+  public func listen(_ owner: some AnyObject & Sendable, _ tell: @escaping @Sendable (News) -> Void) {
+    state.withLock { state in
+      state.listeners.removeAll { $0.owner == nil || $0.owner === owner }
+      state.listeners.append(Listener(owner: owner, tell: tell))
+    }
+  }
 
   /// Nil when it is not known yet; then it is being fetched.
   public func facts(_ key: RowKey) -> Known? {
@@ -140,7 +150,7 @@ public final class PhotoCatalog: Sendable {
         for key in state.order.prefix(state.order.count - Self.most) { state.known[key] = nil }
         state.order.removeFirst(state.order.count - Self.most)
       }
-      return (found == nil ? nil : News(keys: Set(keys), changed: changed), state.tell)
+      return (found == nil ? nil : News(keys: Set(keys), changed: changed), state.listeners.filter { $0.owner != nil }.map(\.tell))
     }
   }
 }

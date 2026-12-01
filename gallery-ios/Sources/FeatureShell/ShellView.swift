@@ -116,13 +116,20 @@ public struct ShellView: View {
   }
 }
 
-extension View {
-  /// The header's items on a page with the system's own bar.
-  public func shellToolbar() -> some View {
-    toolbar {
-      ToolbarItem(placement: .topBarTrailing) { OfflineMark(isShort: true) }
+private struct ShellToolbar: ViewModifier {
+  @Environment(ShellContext.self) private var shell
+
+  func body(content: Content) -> some View {
+    content.toolbar {
+      // An item without anything in it would be an empty piece of glass.
+      if shell.isOffline { ToolbarItem(placement: .topBarTrailing) { OfflineMark(isShort: true) } }
       ToolbarItem(placement: .topBarTrailing) { AvatarButton(size: 30) }
     }
   }
+}
+
+extension View {
+  /// The header's items on a page with the system's own bar.
+  public func shellToolbar() -> some View { modifier(ShellToolbar()) }
 }
 #endif

@@ -324,6 +324,14 @@ final class LevelLayer: Still {
     heads[s] = h
   }
 
+  /// What headings say may be known now.
+  @MainActor func refreshHeads(_ view: GridView) {
+    for (s, h) in heads where h.isWaiting && s < g.sections {
+      h.set(g, s, view.look, view.words, view.details)
+      h.mark(g, s, view.chosen, view.look)
+    }
+  }
+
   @MainActor private func addTile(_ view: GridView, _ key: Int, _ i: Int, _ col: Int, _ top: Double) {
     let t = pool.popLast() ?? Tile()
     t.begin(i, g.index, g.cell, radius, tier)

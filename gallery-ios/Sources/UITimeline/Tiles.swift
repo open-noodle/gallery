@@ -377,17 +377,22 @@ final class LabelLayer: Still {
 /// A section heading, drawn once as a picture.
 final class HeadLayer: Still {
   private(set) var title = ""
+  /// Something it says was not known yet.
+  private(set) var isWaiting = false
   private let ring = Still()
   private var ringOn = false
 
   @MainActor func set(_ g: GridLayout, _ s: Int, _ look: Look, _ words: DateText, _ details: (any TimelineDetails)?) {
     let index = g.index, i = g.starts[s], n = g.end(s) - i
     var sub = ""
+    isWaiting = false
     if g.group == .day {
       title = words.long(index.day(i))
       var places: [String] = []
       for k in i..<min(i + 60, g.end(s)) {
-        if let c = details?.detail(index.key(k))?.place, !places.contains(c) {
+        let detail = details?.detail(index.key(k))
+        if details != nil, detail == nil { isWaiting = true }
+        if let c = detail?.place, !places.contains(c) {
           places.append(c)
           if places.count == 2 { break }
         }

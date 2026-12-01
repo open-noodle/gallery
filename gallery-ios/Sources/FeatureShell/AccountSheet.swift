@@ -53,7 +53,6 @@ public struct AccountSheet: View {
   @State private var isPicking = false
   @State private var picked: PhotosPickerItem?
   @State private var isAsking = false
-  @State private var held = false
 
   public init(_ model: AccountModel, rows: [AccountRow], links: AccountLinks, openSettings: @escaping ([Route]) -> Void) {
     self.model = model
@@ -148,10 +147,7 @@ public struct AccountSheet: View {
     Section {
       let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12)) : AnyLayout(HStackLayout(spacing: 16))
       layout {
-        Button {
-          if held { held = false } else { isPicking = true }
-        } label: {
-          PersonCircle(model.person, size: 64, isMuted: shell.readOnly)
+        PersonCircle(model.person, size: 64, isMuted: shell.readOnly)
             .overlay { if model.isSettingPicture { ProgressView().tint(.white).frame(width: 64, height: 64).background(.black.opacity(0.4), in: .circle) } }
             .overlay(alignment: .bottomTrailing) {
               if !shell.readOnly {
@@ -160,18 +156,14 @@ public struct AccountSheet: View {
               }
             }
             .contentShape(.circle)
-        }
-        .buttonStyle(.plain)
-        .disabled(model.isSettingPicture)
-        .simultaneousGesture(
-          LongPressGesture().onEnded { _ in
-            held = true
-            toggleReadOnly()
-          }
-        )
-        .accessibilityLabel(tr(S.set_profile_picture))
-        .accessibilityAction(named: tr(S.advanced_settings_readonly_mode_title), toggleReadOnly)
-        .accessibilityIdentifier("picture")
+            .onTapGesture { if !model.isSettingPicture { isPicking = true } }
+            .onLongPressGesture(perform: toggleReadOnly)
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { if !model.isSettingPicture { isPicking = true } }
+            .accessibilityLabel(tr(S.set_profile_picture))
+            .accessibilityAction(named: tr(S.advanced_settings_readonly_mode_title), toggleReadOnly)
+            .accessibilityIdentifier("picture")
         VStack(alignment: .leading) {
           Text(model.name).font(.title3.weight(.bold))
           if !model.email.isEmpty {

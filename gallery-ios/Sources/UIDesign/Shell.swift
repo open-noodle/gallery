@@ -100,29 +100,23 @@ public struct AvatarButton: View {
   private let size: CGFloat
   @Environment(ShellContext.self) private var shell
   @Environment(\.strings) private var tr
-  @State private var held = false
 
-  public init(size: CGFloat = 38) { self.size = size }
+  public init(size: CGFloat = Approved.Shell.avatar) { self.size = size }
 
   public var body: some View {
-    Button {
-      // The end of holding it is no tap.
-      if held { held = false } else { shell.isAccountOpen = true }
-    } label: {
-      PersonCircle(shell.person, size: size, isMuted: shell.readOnly)
-        .overlay(alignment: .bottomTrailing) { badge }
-        .contentShape(.circle)
-    }
-    .buttonStyle(.plain)
-    .simultaneousGesture(
-      LongPressGesture().onEnded { _ in
-        held = true
-        toggle()
-      }
-    )
-    .accessibilityLabel(tr(S.account))
-    .accessibilityAction(named: tr(S.advanced_settings_readonly_mode_title), toggle)
-    .accessibilityIdentifier("account")
+    PersonCircle(shell.person, size: size, isMuted: shell.readOnly)
+      .overlay(alignment: .bottomTrailing) { badge }
+      .padding(3)
+      .contentShape(.circle)
+      // No button: the end of holding it would be a tap, too.
+      .onTapGesture { shell.isAccountOpen = true }
+      .onLongPressGesture(perform: toggle)
+      .accessibilityElement()
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { shell.isAccountOpen = true }
+      .accessibilityLabel(tr(S.account))
+      .accessibilityAction(named: tr(S.advanced_settings_readonly_mode_title), toggle)
+      .accessibilityIdentifier("account")
   }
 
   private func toggle() {
@@ -179,7 +173,6 @@ public struct OfflineMark: View {
 
 /// Fades in when a sync goes on for a moment, and never moves content.
 public struct SyncLine: View {
-  public static let patience = 0.4
   @Environment(ShellContext.self) private var shell
   @Environment(\.motionPolicy) private var policy
   @State private var isLate = false
@@ -197,7 +190,7 @@ public struct SyncLine: View {
     .task(id: shell.isSyncing) {
       let on = shell.isSyncing
       withAnimation(policy.fade(Motion.base)) { isLate = false }
-      guard on, (try? await Task.sleep(for: .seconds(Self.patience))) != nil else { return }
+      guard on, (try? await Task.sleep(for: .seconds(Approved.Shell.syncPatience))) != nil else { return }
       withAnimation(policy.fade(Motion.base)) { isLate = true }
     }
   }
@@ -266,7 +259,7 @@ public struct ToastView: View {
         }
       }
     }
-    .padding(.bottom, 128)
+    .padding(.bottom, Approved.Shell.toastBottom)
     .animation(policy.reduced ? policy.fade() : Motion.snappy.animation, value: shell.toast?.id)
   }
 }

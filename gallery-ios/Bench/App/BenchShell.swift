@@ -64,11 +64,11 @@ private struct BenchPhotos: View {
     GeometryReader { geo in
       ZStack(alignment: .top) {
         TimelineLayers(
-          s, head: geo.safeAreaInsets.top + 78,
-          foot: geo.safeAreaInsets.bottom + 20 + (width == .regular ? GroupingPill.height : 0),
-          overviewHead: geo.safeAreaInsets.top + 88, rtl: direction == .rightToLeft)
+          s, head: geo.safeAreaInsets.top + Approved.Shell.head,
+          foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0),
+          overviewHead: geo.safeAreaInsets.top + Approved.Shell.overviewHead, rtl: direction == .rightToLeft)
         if s.index.size == 0 { EmptyMessage("photo.badge.plus", "No Photos", "Take a photo.") }
-        UIDesign.Scrim(height: geo.safeAreaInsets.top + 92).ignoresSafeArea()
+        UIDesign.Scrim(height: geo.safeAreaInsets.top + Approved.Shell.scrim).ignoresSafeArea()
         if s.selecting {
           UITimeline.SelectionHeader(s).transition(.opacity)
         } else {

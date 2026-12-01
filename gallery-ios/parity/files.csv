@@ -36,7 +36,7 @@ mobile/test/domain/services/sync_linked_album_service_test.dart,a3761bb70f95,dat
 mobile/test/domain/services/sync_stream_service_test.dart,fca8ff1bf8b2,database,6,ported,,"swift_test: RemovalTests, SyncConformanceTests, SyncEngineTests, SyncEntityTests, SyncFixtureTests, SyncRequestsTests, SyncStreamTests"
 mobile/test/domain/services/timeline_factory_grouping_test.dart,28140cd3e467,service,14,todo,,
 mobile/test/domain/services/timeline_factory_temporal_scope_test.dart,24a6e11dff67,service,13,todo,,
-mobile/test/domain/services/user_service_test.dart,381ca4aae251,service,12,todo,,
+mobile/test/domain/services/user_service_test.dart,381ca4aae251,service,12,ported,,swift_test: LiveAccountTests
 mobile/test/domain/utils/background_sync_test.dart,bcc02db70f84,pure,6,changed,The device scan does not follow the server sync: it starts by itself (Android 4.12),
 mobile/test/drift/main/concurrent_migration_test.dart,91e04cd908da,database,6,na,Drift schema migrations: the native database has its own schema and migrations,
 mobile/test/drift/main/migration_test.dart,e321d0a737b6,database,6,na,Drift schema migrations: the native database has its own schema and migrations,
@@ -68,7 +68,7 @@ mobile/test/gallery/cleanup/rewind_grid_test.dart,af8efc945ea7,widget,39,todo,,
 mobile/test/gallery/cleanup/rewind_page_test.dart,4fce77fbe538,widget,39,todo,,
 mobile/test/gallery/dock/gallery_dock_test.dart,3ea4f459b965,widget,12,todo,,
 mobile/test/gallery/gallery_app_header_test.dart,49031de6b58f,pure,12,todo,,
-mobile/test/gallery/library_view_test.dart,e5c4a7a3683d,database,14,todo,,
+mobile/test/gallery/library_view_test.dart,e5c4a7a3683d,database,14,ported,,"swift_test: PhotosModelTests, AppSettingsTests, DatabaseTimelinesTests"
 mobile/test/gallery/location_disclosure_test.dart,a493dc47fe4c,widget,29,todo,,
 mobile/test/gallery/long_snackbar_test.dart,f40c0a91b054,widget,12,todo,,
 mobile/test/gallery/motion/pressable_test.dart,7b57d450d89b,widget,12,todo,,
@@ -129,7 +129,7 @@ mobile/test/infrastructure/db_watchers_test.dart,6a3bdca14c0e,pure,6,na,Drift wa
 mobile/test/infrastructure/loaders/remote_image_request_test.dart,dc51d62d2609,pure,15,todo,,
 mobile/test/infrastructure/repositories/local_album_repository_test.dart,91e7cb760eea,database,17,todo,,
 mobile/test/infrastructure/repositories/map_repository_test.dart,2f0ed6c2f4d8,database,24,todo,,
-mobile/test/infrastructure/repositories/merged_asset_drift_test.dart,d8ef62105793,database,13,todo,,
+mobile/test/infrastructure/repositories/merged_asset_drift_test.dart,d8ef62105793,database,13,ported,,swift_test: MainTimelineTests
 mobile/test/infrastructure/repositories/people_repository_test.dart,57ee130f0cbf,database,22,todo,,
 mobile/test/infrastructure/repositories/search_api_repository_test.dart,f8fadbd93f51,service,21,todo,,
 mobile/test/infrastructure/repositories/shared_space_repository_test.dart,2225ed15b77f,database,18,todo,,
@@ -188,7 +188,7 @@ mobile/test/policy/location_disclosure_copy_test.dart,876b27d067d5,pure,29,todo,
 mobile/test/presentation/actions/remove_from_album_nudge_test.dart,0b8a5022b158,database,17,todo,,
 mobile/test/presentation/memory/memory_title_test.dart,76b54d29dbbf,pure,25,todo,,
 mobile/test/presentation/pages/cleanup_preview_page_test.dart,efdfc214e4cd,widget,39,todo,,
-mobile/test/presentation/pages/common/gallery_tab_shell_test.dart,9071e2b53514,widget,12,todo,,
+mobile/test/presentation/pages/common/gallery_tab_shell_test.dart,9071e2b53514,widget,12,changed,The router and its guards are Flutter's; which page stands in a slot and where one stays after a swap are ported,"swift_test: ShellBarTests, ShellModelTests"
 mobile/test/presentation/pages/dev/main_timeline_infinite_scroll_test.dart,0f8a1c76c4f4,widget,13,todo,,
 mobile/test/presentation/pages/dev/main_timeline_memory_lane_test.dart,a0d6986b2083,widget,25,todo,,
 mobile/test/presentation/pages/dev/main_timeline_orientation_test.dart,39ec0c867cfe,database,13,todo,,
@@ -252,7 +252,7 @@ mobile/test/presentation/widgets/timeline/overview/timeline_overview_card_test.d
 mobile/test/presentation/widgets/timeline/scroll_drain_test.dart,bbec0ecd17e0,pure,13,fixture,,swift_test: ScrollDrainFixtureTests
 mobile/test/presentation/widgets/timeline/scrubber_segments_test.dart,07df5f1d6b72,pure,14,todo,,
 mobile/test/presentation/widgets/timeline/timeline_args_test.dart,e2868b85740b,widget,13,todo,,
-mobile/test/presentation/widgets/timeline/timeline_empty_state_integration_test.dart,70c4c941d4dd,database,13,todo,,
+mobile/test/presentation/widgets/timeline/timeline_empty_state_integration_test.dart,70c4c941d4dd,database,13,ported,,"swift_test: PhotosModelTests, EmptyTimelineTests"
 mobile/test/presentation/widgets/timeline/timeline_empty_state_test.dart,27bc4ab1fdee,widget,13,todo,,
 mobile/test/presentation/widgets/timeline/timeline_grouping_anchor_test.dart,c58b81d149b5,pure,14,todo,,
 mobile/test/presentation/widgets/timeline/timeline_grouping_bottom_pill_test.dart,9552144cc133,database,14,todo,,
@@ -274,10 +274,10 @@ mobile/test/providers/asset_viewer/view_in_timeline_action_test.dart,216cc797414
 mobile/test/providers/auth_provider_test.dart,bc658b2e7194,database,5,todo,,
 mobile/test/providers/backup/backup_provider_test.dart,97a8db5610cc,service,10,todo,,
 mobile/test/providers/folder_provider_test.dart,d8837dd1e0a6,service,36,todo,,
-mobile/test/providers/gallery_nav/bottom_nav_height_provider_test.dart,2159eeab4a47,pure,12,todo,,
-mobile/test/providers/gallery_nav/gallery_nav_destination_test.dart,243c1bb01517,pure,12,todo,,
+mobile/test/providers/gallery_nav/bottom_nav_height_provider_test.dart,2159eeab4a47,pure,12,na,The bar is the system's and pages get its height from the safe area (spec 4.8),
+mobile/test/providers/gallery_nav/gallery_nav_destination_test.dart,243c1bb01517,pure,12,ported,,swift_test: ShellBarTests
 mobile/test/providers/gallery_nav/gallery_search_action_test.dart,64036764cf4a,pure,12,todo,,
-mobile/test/providers/gallery_nav/gallery_tab_enum_test.dart,03bf517ed685,pure,12,todo,,
+mobile/test/providers/gallery_nav/gallery_tab_enum_test.dart,03bf517ed685,pure,12,ported,,"swift_test: ShellBarTests, ShellModelTests"
 mobile/test/providers/infrastructure/asset_provider_test.dart,692f3c15219d,service,13,todo,,
 mobile/test/providers/infrastructure/collection_dispatch_test.dart,5f8e3ac155bd,service,17,todo,,
 mobile/test/providers/infrastructure/invalidate_server_people_lists_test.dart,061979a488ea,widget,22,todo,,

@@ -67,16 +67,17 @@ public final class LibraryPictures: ThumbnailSource {
     self.width = width
     self.isWorthTrying = isWorthTrying
     retries = Retries(now: now)
+    catalog.listen(self) { [weak self] in self?.came($0) }
   }
 
-  /// `tell` says that a photo, or with nil everything, can be asked for again. Any thread.
-  public func listen(_ tell: @escaping @Sendable (RowKey?) -> Void) {
-    state.withLock { $0.tell = tell }
-    catalog.listen { [weak self] news in
-      guard let self else { return }
-      for key in news.changed { forget(key) }
-      for key in news.keys { tell(key) }
-    }
+  /// `tell` says that a photo, or with nil everything, can be asked for again. Any thread. For one grid's worth of pictures: the
+  /// last who asked is told.
+  public func listen(_ tell: @escaping @Sendable (RowKey?) -> Void) { state.withLock { $0.tell = tell } }
+
+  private func came(_ news: PhotoCatalog.News) {
+    for key in news.changed { forget(key) }
+    guard let tell = state.withLock({ $0.tell }) else { return }
+    for key in news.keys { tell(key) }
   }
 
   /// The server answers again, or may be read again.

@@ -112,7 +112,7 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     index = new
     periods = new.size > 0 ? Periods(new, details) { [thumbs] in thumbs.source.hash($0) } : nil
     if first {
-      topKey = nil
+      topKey = restored?.0?.key
       // What is restored waits for a view to restore it in.
       if let view {
         view.show(new, thumbs, at: restored?.0, density: restored?.1)
@@ -247,7 +247,7 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   public var saved: Saved {
     let chosen = view?.chosen ?? []
     return Saved(
-      place: view?.place, density: view?.settled ?? Density.initial, mode: mode,
+      place: mode == .all ? view?.place : topKey.map { GridPlace(key: $0, y: (view?.head ?? 0) + 4) }, density: view?.settled ?? Density.initial, mode: mode,
       selected: chosen.count > Saved.mostSelected ? [] : chosen.sorted { ($0.high, $0.low) < ($1.high, $1.low) }
     )
   }

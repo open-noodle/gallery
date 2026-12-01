@@ -257,7 +257,9 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   func relayout() {
     guard bounds.width > 0 else { return }
+    // What stands a third of the way down stays on its spot.
     let keep = index.size > 0 && offset > 30 && layouts[settled] != nil ? grid.at(0, offset + bounds.height / 3) : -1
+    let keptAt = keep >= 0 ? grid.top(keep) - offset : 0
     leads = [Int](repeating: 0, count: Density.cells.count)
     layouts = Array(repeating: nil, count: Density.cells.count)
     dropLevels()
@@ -270,7 +272,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     zoomSpring.snap(to: Double(settled))
     zoom = Double(settled)
     applySize()
-    if keep >= 0 && keep < index.size { setOffset(grid.top(keep) - bounds.height / 3) }
+    if keep >= 0 && keep < index.size { setOffset(grid.top(keep) - keptAt) }
     scrubber.reset()
     wake()
     render()
@@ -462,7 +464,10 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   /// What a tile shows beyond the snapshot has changed, or come.
   public func refreshTiles() {
-    for l in levels.values { for t in l.tiles.values { t.badgeIfNeeded(self) } }
+    for l in levels.values {
+      for t in l.tiles.values { t.badgeIfNeeded(self) }
+      l.refreshHeads(self)
+    }
   }
 
   public func reload() {

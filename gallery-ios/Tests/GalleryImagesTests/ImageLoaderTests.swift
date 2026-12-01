@@ -364,6 +364,7 @@ struct PhotoCatalogTests {
 
   private final class Heard: Sendable {
     let news = Mutex<[PhotoCatalog.News]>([])
+    func add(_ new: PhotoCatalog.News) { news.withLock { $0.append(new) } }
     func next() async -> PhotoCatalog.News? {
       for _ in 0..<2_000 {
         if let first = news.withLock({ $0.isEmpty ? nil : $0.removeFirst() }) { return first }
@@ -375,7 +376,7 @@ struct PhotoCatalogTests {
 
   private func catalog(_ rows: Rows) -> (PhotoCatalog, Heard) {
     let catalog = PhotoCatalog { try await rows.read($0) }, heard = Heard()
-    catalog.listen { news in heard.news.withLock { $0.append(news) } }
+    catalog.listen(heard) { [weak heard] news in heard?.add(news) }
     return (catalog, heard)
   }
 
@@ -641,5 +642,70 @@ struct LibraryPicturesTests {
     let card = await rig.pictures.picture(key, short: 40)
     #expect(card?.width == 60 && card?.height == 40)
     #expect(await rig.pictures.picture(RowKey(low: 99), short: 40) == nil)
+  }
+}
+
+struct PrefetchTests {
+  private func snapshot(_ count: Int, _ flags: TileFlags = .onServer) -> IndexSnapshot {
+    let keys = (0..<count).map { Int64($0 + 1) }
+    return IndexSnapshot(
+      version: 1, keysLow: keys, days: keys.map { _ in 0 }, colors: keys.map { _ in 0 }, flags: keys.map { _ in flags.rawValue },
+      sectionStarts: count == 0 ? [] : [0]
+    )
+  }
+
+  private func known(_ keys: [RowKey], device: String? = nil) -> [RowKey: PhotoFacts] {
+    Dictionary(uniqueKeysWithValues: keys.map { ($0, facts(remote: RemoteId(high: 1, low: UInt64($0.low)), device: device, row: $0.low)) })
+  }
+
+  private func prefetch(_ fake: Fake, device: String? = nil, allowed: @escaping @Sendable () async -> Bool = { true }) -> Prefetch {
+    Prefetch(fake.loader(), facts: { keys in self.known(keys, device: device) }, isAllowed: allowed)
+  }
+
+  @Test func theNewestComeAndThoseThatAreThereAreNotAskedForAgain() async throws {
+    let fake = Fake()
+    fake.set { $0.standard = Result { try Fake.picture() } }
+    #expect(await prefetch(fake).run(snapshot(5)) == 5)
+    #expect(await prefetch(fake).run(snapshot(7)) == 2 && fake.asked.count == 7)
+    #expect(await prefetch(fake).run(snapshot(0)) == 0)
+    #expect(await prefetch(fake).run(snapshot(3, .onDevice)) == 0 && fake.asked.count == 7)
+  }
+
+  @Test func whatTheDeviceHasIsNotFetched() async throws {
+    let fake = Fake()
+    fake.set { $0.standard = Result { try Fake.picture() } }
+    #expect(await prefetch(fake, device: "x").run(snapshot(5)) == 0 && fake.asked.isEmpty)
+    fake.preferRemote.withLock { $0 = true }
+    #expect(await prefetch(fake, device: "x").run(snapshot(5)) == 5)
+  }
+
+  @Test func itStopsWhenItIsNotAllowedAnyMore() async throws {
+    let fake = Fake(), left = Mutex(3)
+    fake.set { $0.standard = Result { try Fake.picture() } }
+    let came = await prefetch(fake, allowed: {
+      left.withLock {
+        $0 -= 1
+        return $0 >= 0
+      }
+    }).run(snapshot(50))
+    #expect(came == 6)
+  }
+
+  @Test func itStopsWhenTheServerDoesAndOneThatIsGoneStopsNothing() async throws {
+    let fake = Fake()
+    fake.set { $0.standard = .failure(AppError.gone) }
+    #expect(await prefetch(fake).run(snapshot(6)) == 0 && fake.asked.count == 6)
+    fake.set { $0.standard = .failure(AppError.unreachable) }
+    #expect(await prefetch(fake).run(snapshot(50)) == 0 && fake.asked.count <= 8)
+  }
+
+  @Test func noMoreThanTheNewest() async throws {
+    let asked = Mutex(0)
+    let prefetch = Prefetch(Fake().loader(), facts: { keys in
+      asked.withLock { $0 += keys.count }
+      return [:]
+    }, isAllowed: { true })
+    _ = await prefetch.run(snapshot(Prefetch.most + 500))
+    #expect(asked.withLock { $0 } == Prefetch.most)
   }
 }
