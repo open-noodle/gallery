@@ -41,4 +41,19 @@ class PolicyTest {
     }
     assertEquals(Policy(null), Policy.Denied)
   }
+
+  @Test
+  fun `read-only mode leaves Photos and looking`() {
+    for (role in listOf(null, SpaceRole.Viewer, SpaceRole.Editor, SpaceRole.Owner)) {
+      val free = Policy(role)
+      assertEquals(listOf(true, true, true), listOf(free.canSelect, free.canAct, free.canSearch))
+      assertEquals(Tab.entries, Tab.entries.filter(free::canOpen))
+      val locked = Policy(role, readOnly = true)
+      assertEquals(
+        "$role", List(5) { false },
+        listOf(locked.canSelect, locked.canAct, locked.canSearch, locked.canEditSpace, locked.canManageSpace),
+      )
+      assertEquals(listOf(Tab.Photos), Tab.entries.filter(locked::canOpen))
+    }
+  }
 }
