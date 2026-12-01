@@ -12,9 +12,26 @@ final class MemoryVault: SecretVault {
     var failsRead: VaultError?
     var failsWrite: VaultError?
     var failsDelete: VaultError?
+    var calls = 0
+    var before: (@Sendable (_ call: Int, _ what: String) throws -> Void)?
   }
 
   private let state = Mutex(State())
+
+  /// Runs in front of every call, which are counted from 1; what it throws is what the call throws.
+  func beforeCall(_ action: (@Sendable (_ call: Int, _ what: String) throws -> Void)?) {
+    state.withLock { ($0.before, $0.calls) = (action, 0) }
+  }
+
+  private func called(_ what: String) throws {
+    let (call, action) = state.withLock { state in
+      state.calls += 1
+      return (state.calls, state.before)
+    }
+    try action?(call, what)
+  }
+
+  var items: [String: Data] { state.withLock { $0.items } }
 
   func fail(_ error: VaultError?) { fail(read: error, write: error, delete: error) }
 
@@ -23,13 +40,15 @@ final class MemoryVault: SecretVault {
   }
 
   func read(_ name: String) throws -> Data? {
-    try state.withLock { state in
+    try called("read \(name)")
+    return try state.withLock { state in
       if let error = state.failsRead { throw error }
       return state.items[name]
     }
   }
 
   func write(_ name: String, _ value: Data) throws {
+    try called("write \(name)")
     try state.withLock { state in
       if let error = state.failsWrite { throw error }
       state.items[name] = value
@@ -37,6 +56,7 @@ final class MemoryVault: SecretVault {
   }
 
   func delete(_ name: String) throws {
+    try called("delete \(name)")
     try state.withLock { state in
       if let error = state.failsDelete { throw error }
       state.items[name] = nil

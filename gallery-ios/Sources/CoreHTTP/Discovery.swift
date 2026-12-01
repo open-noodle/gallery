@@ -102,12 +102,12 @@ public struct Discovery: Sendable {
   }
 
   /// The user's headers, user name and password go to `base`, the address they typed, and nowhere else.
-  private func get(_ url: ServerURL, _ base: ServerURL) async throws -> Answer {
+  func get(_ url: ServerURL, _ base: ServerURL) async throws -> Answer {
     guard url.sameOrigin(base) else { return try await call(url, nil) }
     return try await call(url, RequestScope(server: base, headers: headers(base), cookies: cookies?.epoch()))
   }
 
   private func call(_ url: ServerURL, _ scope: RequestScope?) async throws -> Answer {
-    try await wire.send(Outgoing(url: url.clean, scope: scope, deadline: Self.deadline))
+    try await wire.send(Outgoing(url: url.clean, scope: scope, deadline: Self.deadline, limit: Outgoing.small))
   }
 }

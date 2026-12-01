@@ -101,12 +101,18 @@ public struct ServerURL: Hashable, Sendable {
   var isLoopback: Bool { host == "localhost" || IPAddress(host)?.isLoopback == true }
 
   /// How an address is shown: the host in its own script, without user name, password and the `/api` every endpoint ends in.
-  public var forDisplay: String {
-    let shown = host.contains(":") ? authority : (URLComponents(string: "https://\(host)")?.host ?? host)
+  public var forDisplay: String { shown(host.contains(":") ? authority : (URLComponents(string: "https://\(host)")?.host ?? host)) }
+
+  /// The same with the host as machines read it, for an address that somebody else named: many scripts have letters that look
+  /// alike.
+  public var inASCII: String { shown(authority) }
+
+  private func shown(_ shown: String) -> String {
     var rest = path.hasSuffix("/") ? String(path.dropLast()) : path
     if rest.hasSuffix("/api") { rest.removeLast(4) }
     return "\(scheme)://\(shown)\(isDefaultPort ? "" : ":\(port)")\(rest)"
   }
+
 
   // MARK: Building
 
@@ -142,6 +148,12 @@ public struct ServerURL: Hashable, Sendable {
 
   private static let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
   private static let segmentCharacters = unreserved.union(CharacterSet(charactersIn: "!$&'()*+,;=:@"))
+}
+
+/// Printing or dumping it shows no user name or password.
+extension ServerURL: CustomStringConvertible, CustomReflectable {
+  public var description: String { clean.text }
+  public var customMirror: Mirror { Mirror(self, children: ["text": clean.text]) }
 }
 
 /// A server address as a user types it. `https` when no scheme is given.
@@ -185,16 +197,23 @@ public struct IPAddress: Hashable, Sendable {
     return stride(from: 0, to: 16, by: 2).map { String(UInt16(bytes[$0]) << 8 | UInt16(bytes[$0 + 1]), radix: 16) }.joined(separator: ":")
   }
 
-  /// The IPv4 address in an IPv6 one: mapped, or made by a network that has no IPv4 (64:ff9b::/96).
+  /// The IPv4 address an IPv6 one stands for on this device.
+  private var mapped: IPAddress? {
+    guard bytes.count == 16, Array(bytes[0..<12]) == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF] else { return nil }
+    return IPAddress(bytes: Array(bytes[12...]))
+  }
+
+  /// The IPv4 address somebody on the way makes of it: a network that has no IPv4 (64:ff9b::/96), 6to4, and the oldest form.
   private var inner: IPAddress? {
     guard bytes.count == 16 else { return nil }
+    if bytes[0] == 0x20, bytes[1] == 0x02 { return IPAddress(bytes: Array(bytes[2..<6])) }
     let head = Array(bytes[0..<12])
-    let mapped = head == [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xFF], made = head == [0, 0x64, 0xFF, 0x9B, 0, 0, 0, 0, 0, 0, 0, 0]
-    return mapped || made ? IPAddress(bytes: Array(bytes[12...])) : nil
+    let old = head.allSatisfy { $0 == 0 } && !bytes[12...14].allSatisfy { $0 == 0 }
+    return old || head == [0, 0x64, 0xFF, 0x9B, 0, 0, 0, 0, 0, 0, 0, 0] ? IPAddress(bytes: Array(bytes[12...])) : mapped
   }
 
   var isLoopback: Bool {
-    if let inner { return inner.isLoopback }
+    if let mapped { return mapped.isLoopback }
     return isIPv4 ? bytes[0] == 127 : bytes == [UInt8](repeating: 0, count: 15) + [1]
   }
 
@@ -213,7 +232,8 @@ public struct IPAddress: Hashable, Sendable {
       default: return false
       }
     }
-    // Unique local, the old site-local, and no address at all.
+    // What a network's own translator makes addresses of (RFC 8215), unique local, the old site-local, and no address at all.
+    if Array(bytes[0..<6]) == [0, 0x64, 0xFF, 0x9B, 0, 1] { return true }
     return bytes[0] & 0xFE == 0xFC || (bytes[0] == 0xFE && bytes[1] & 0xC0 == 0xC0) || bytes.allSatisfy { $0 == 0 }
   }
 }
