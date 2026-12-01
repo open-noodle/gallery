@@ -55,7 +55,7 @@ If both are silent, the Flutter app's behavior is the answer. **Target:** Flutte
 | 8 | Local identifiers do not survive a move to another phone | Databases and token never leave the device in backups |
 | 9 | The system ends a suspended app that holds a lock on a file in a shared container | No SQLite in the app group (4.1) |
 | 10 | `AVPlayer` does not do client certificates or basic auth. Today's app runs a local proxy for both | Same (4.6) |
-| 11 | The file name, adjustment time and "is current" of a resource are read through undocumented keys, in an app already in the store | Kept behind one type, with the public reading as fallback |
+| 11 | The file name of a photo and "is current" of a resource are read through undocumented keys, in an app already in the store (the adjustment time is public since iOS 18) | Kept behind one type, with the public reading as fallback |
 | 12 | About 4,000 lines of Swift exist under the Flutter app (scan, hashing, HTTP with client certificates, images, widgets). No tests | Reuse, tests first |
 | 13 | Two apps claiming one URL scheme: iOS picks one | The preview answers only `noodle-gallery-preview://`, for widgets and tests; public schemes and web hosts stay with the Flutter app until replacement; sign-in uses `ASWebAuthenticationSession`, which needs none registered |
 | 14 | Rolling v4.0 handles display areas reserved by the system on new hardware (iOS 27.1, `reservedRegions`) | Layout follows the window and its reserved regions, never the device model |
@@ -162,7 +162,7 @@ Android 4.5 applies **whole**, including its "Hash and upload" list (re-read the
 - An empty result after access was lost freezes the rows. Nothing is deleted or rehashed. A row that cannot be reached is **unavailable**: kept with its checksum, not planned, not hashed, not counted.
 - Hidden photos stay out, as today. So does the recovered album. iCloud shared albums take part as today: indexed, marked as cloud, rechecked in full because change history omits them.
 - Membership is many-to-many: a photo can be in several albums, unlike on Android. Include and exclude resolve per photo as today.
-- An edit, or a revert, changes the current resource: new version, new hash. The previous checksum is the one the server may hold: an edit of an edit that was never uploaded does not replace it.
+- An edit, or a revert, changes the current resource: new version, new hash (a revert has its own adjustment time; times are finer than a millisecond on a simulator). Everything that shows is hashed, selected albums first. The previous checksum is the one the server may hold: an edit of an edit that was never uploaded does not replace it.
 
 **What may be freed, on iOS.** Besides Android's table: every part must be on the server. A Live Photo needs its video there with the same checksum. A photo with parts that are never uploaded (the unedited original behind an edit, the RAW beside a JPEG) is not offered by Free up space, which says how many it skipped and why. Photos only in iCloud are never offered: they take almost no space, and deleting one removes it from iCloud. An explicit delete (16d) is allowed and its text names what goes.
 
@@ -171,7 +171,7 @@ Android 4.5 applies **whole**, including its "Hash and upload" list (re-read the
 - SHA-1 of the current resource, read by the same reader for hashing and sending; hashed again while sending. A mismatch stops before the last boundary.
 - **iCloud-only photos.** Hashing never downloads unless the upload rules allow it, at a bounded rate and only with free space (2 GB kept). They wait as "in iCloud", with a count, and progress while fetching. Today hashing downloads them for selected albums with no network condition in the call, skips them in others, and the backup page gives them no count.
 - **Live Photos:** video first, hidden, then the photo with its id, as today, as one journal entry with two phases. An edited Live Photo sends the edited pair. The video is hashed too. If the server has the photo without its video (today's app can leave it so), the photo **needs attention** and is repaired: the video is sent hidden and attached with `PUT /assets/{id}` (`livePhotoVideoId`, owner only). Today nothing is sent.
-- Fields: device favorite, original name with extension fallback, dates, duration, device id; cloud id, adjustment time and coordinates as metadata on the photo only.
+- Fields: device favorite, the original's name with the extension of the file that is sent, dates, duration, device id; cloud id, adjustment time and coordinates as metadata on the photo only.
 - A staged body on disk is written, sent, and deleted; staging is capped (1 GB to start) and swept at start. One file larger than the cap is staged alone if 2 GB stay free; otherwise it is sent in front or in a continued task, and waits as "open the app to upload". An iCloud file fetched for hashing is kept for sending.
 - Wi-Fi means not cellular, not expensive and not constrained. Photos and videos have their own cellular switches. iOS has no delay or charging option, as today.
 
