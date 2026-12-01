@@ -208,11 +208,19 @@ struct ShareFolderTests {
     let shared = try await share(files).prepare(
       [row(1, "a.jpg", motion: 9), row(2, "A.JPG"), row(3, "a.mov", video: true), row(4, "../../x/../y.jpg"), row(5, "")], .original
     ) { _ in }
-    #expect(shared.map(\.url.lastPathComponent) == ["a.jpg", "A (1).JPG", "a (2).mov", "....x..y.jpg", id(5).description].map {
-      $0 == "....x..y.jpg" ? "x..y.jpg" : $0
-    })
+    #expect(shared.map(\.url.lastPathComponent) == ["a.jpg", "A (1).JPG", "a (2).mov", "_.._x_.._y.jpg", id(5).description])
     let folder = try #require(shared.first).url.deletingLastPathComponent()
     #expect(shared.allSatisfy { $0.url.deletingLastPathComponent() == folder })
+  }
+
+  @Test func aNameIsFreeAgainWhenItsPhotoCannotBeHad() async throws {
+    let files = Files([original(2, edited: false): "2", preview(4): "4"])
+    let shared = try await share(files).prepare([row(1, "a.jpg"), row(2, "a.jpg")], .original) { _ in }
+    #expect(try texts(shared) == ["a.jpg 2"])
+    // A preview and a video may be called the same.
+    files.set { $0.files[original(5, edited: false)] = Data("5".utf8) }
+    let both = try await share(files).prepare([row(4, "b.jpg"), row(5, "b-preview.jpg", video: true)], .preview) { _ in }
+    #expect(try texts(both) == ["b-preview.jpg 4", "b-preview (1).jpg 5"])
   }
 
   @Test func onePhotoThatCannotBeHadTakesNoOtherAlongAndNoneIsNone() async throws {
@@ -287,6 +295,8 @@ struct PhotoDownloadsTests {
 
   private func over(_ downloads: PhotoDownloads) async throws {
     try await wait(downloads) { !$0.isEmpty && $0.allSatisfy(\.state.isOver) }
+    // Behind what it was doing.
+    await downloads.add([])
   }
 
   private var left: [String] {
@@ -431,8 +441,6 @@ struct PhotoDownloadsTests {
     await downloads.begin(session)
     await downloads.add([try row(1, "a.jpg")])
     try await over(downloads)
-    // Behind what it was doing.
-    await downloads.add([])
     let next = make(files, saver)
     await next.begin(session)
     #expect(next.all.value.isEmpty)

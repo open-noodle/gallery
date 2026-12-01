@@ -150,7 +150,6 @@ struct ProfileCropScreen: View {
         }
       }
     }
-    .preferredColorScheme(.dark)
     .task { await model.start() }
   }
 

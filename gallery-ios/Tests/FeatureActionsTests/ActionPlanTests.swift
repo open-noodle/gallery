@@ -22,7 +22,7 @@ func photo(
 let english = StringCatalog.shared.strings(AppLocale.choose(["en"], from: StringCatalog.shared.locales))
 
 /// What is asked of whom, and what is said about it (16.3, 16.4, 16.10, 16d).
-struct ActionPlanTests {
+struct PlannedActionTests {
   private func plan(
     _ action: PhotoAction, _ photos: [ActionPhoto], _ surface: ActionSurface = .photos, trash: Bool = true, deletes: Bool = false
   ) -> PlannedAction? {

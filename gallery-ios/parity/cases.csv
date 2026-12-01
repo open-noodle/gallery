@@ -460,14 +460,14 @@ mobile/test/medium/repositories/trashed_local_asset_repository_test.dart > getTo
 mobile/test/medium/repositories/trashed_local_asset_repository_test.dart > getToRestore > restores when the current user\'s own remote copy is live,cd495219f5cb,1,33,na,Device trash mirroring: Android only (spec 7),
 mobile/test/medium/repositories/trashed_local_asset_repository_test.dart > getToTrash > does not trash when only a partner\'s remote copy is deleted,04b520c9301c,1,33,na,Device trash mirroring: Android only (spec 7),
 mobile/test/medium/repositories/trashed_local_asset_repository_test.dart > getToTrash > trashes when the current user\'s own remote copy is deleted,7f9fa0a3a856,1,33,na,Device trash mirroring: Android only (spec 7),
-mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S1: the space album sheet offers the collection picker,7b1cb351ceb3,1,16,todo,,
+mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S1: the space album sheet offers the collection picker,7b1cb351ceb3,1,16,fixture,,swift_test: SelectionActionFixtureTests
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S2: the space album sheet does not exclude its own space,d63ba7e0012d,1,16,todo,,
-mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S3: an album the user does not own still offers the picker,0736ba17f267,1,16,todo,,
-mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S5: an album the user owns still offers the picker,5699fa824f64,1,16,todo,,
-mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > a selection in an on-device album offers spaces,bb4191425c61,1,16,todo,,
-mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > a selection in favorites offers spaces,7c3db02cb168,1,16,todo,,
-mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > a selection in the archive offers spaces,7d061c3530de,1,16,todo,,
-mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > a selection inside an owned album offers spaces,56642933f36e,1,16,todo,,
+mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S3: an album the user does not own still offers the picker,0736ba17f267,1,16,fixture,,swift_test: SelectionActionFixtureTests
+mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S5: an album the user owns still offers the picker,5699fa824f64,1,16,fixture,,swift_test: SelectionActionFixtureTests
+mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > a selection in an on-device album offers spaces,bb4191425c61,1,16,fixture,,swift_test: SelectionActionFixtureTests
+mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > a selection in favorites offers spaces,7c3db02cb168,1,16,fixture,,swift_test: SelectionActionFixtureTests
+mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > a selection in the archive offers spaces,7d061c3530de,1,16,fixture,,swift_test: SelectionActionFixtureTests
+mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > a selection inside an owned album offers spaces,56642933f36e,1,16,fixture,,swift_test: SelectionActionFixtureTests
 "mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > the asset viewer + button offers spaces, judged against the viewed asset",a3ce7d5ac95e,1,16,todo,,
 mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dart > a map move reaches the options stream without rebuilding the service,9ded30011238,1,24,todo,,
 mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dart > opens at All grouping with the grouping pill and no forced groupBy,e6237b4c25d2,1,24,todo,,
@@ -538,51 +538,51 @@ mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAc
 mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > is hidden for a local-only asset,2de6ba1f2554,1,17,todo,,
 mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > is hidden for more than one asset,a1ac70edf121,1,17,todo,,
 mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > sets the single selected asset as the cover,1b957de95057,1,17,todo,,
-mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > archives the eligible owned assets,7bb9824897bd,1,16,todo,,
-mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > clears the selection once the update succeeds,ecf897a3161e,1,16,todo,,
-mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > ignores assets owned by someone else,db20161f21eb,1,16,todo,,
-"mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > is hidden for locked assets, which belong to neither direction",d3b9b00fc4ba,1,16,todo,,
-mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > is hidden inside the locked folder view,27aa40ac48db,1,16,todo,,
-mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > is hidden when none of the selected assets are owned,d43dddac9813,1,16,todo,,
-mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > offers an undo that puts the archived assets back on the timeline,a0069b3bc3d2,1,16,todo,,
-mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > offers an undo that re-archives the unarchived assets,4da45f59c54f,1,16,todo,,
-mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > prioritizes archive when mixed state,4ee2812d879d,1,16,todo,,
-mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > skips owned assets already in the target state,60a3a47c08b3,1,16,todo,,
-mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > unarchive the eligible owned assets,727814696e0c,1,16,todo,,
+mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > archives the eligible owned assets,7bb9824897bd,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > clears the selection once the update succeeds,ecf897a3161e,1,16,ported,,swift_test: PhotoActionsTests (and ActionTests of the bench app)
+mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > ignores assets owned by someone else,db20161f21eb,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+"mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > is hidden for locked assets, which belong to neither direction",d3b9b00fc4ba,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > is hidden inside the locked folder view,27aa40ac48db,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > is hidden when none of the selected assets are owned,d43dddac9813,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > offers an undo that puts the archived assets back on the timeline,a0069b3bc3d2,1,16,ported,,"swift_test: MutationConformanceTests, PhotoActionsTests"
+mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > offers an undo that re-archives the unarchived assets,4da45f59c54f,1,16,ported,,"swift_test: MutationConformanceTests, PhotoActionsTests"
+mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > prioritizes archive when mixed state,4ee2812d879d,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > skips owned assets already in the target state,60a3a47c08b3,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > unarchive the eligible owned assets,727814696e0c,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart > AssetDebugAction > hidden for multiple assets,c4f3ad37603c,1,16,todo,,
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart > AssetDebugAction > hidden when advanced troubleshooting is off,9f03d13d670c,1,16,todo,,
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart > AssetDebugAction > visible for a single asset when advanced troubleshooting is on,1e0da9acba68,1,16,todo,,
 mobile/test/unit/presentation/actions/cast_action_test.dart > CastAction > offers to cast when nothing is connected,f51ac2069f3a,1,37,todo,,
 mobile/test/unit/presentation/actions/cast_action_test.dart > CastAction > switches back when casting stops,1aa75ce57bf7,1,37,todo,,
 mobile/test/unit/presentation/actions/cast_action_test.dart > CastAction > switches to the connected icon once casting starts,73afa24d3b08,1,37,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > CleanupLocalAction > asks before deleting on Android below API 30,2374da3c4972,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > CleanupLocalAction > deletes only backed up device copies,4c8736a7146d,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > CleanupLocalAction > is hidden when no backed up assets are selected,1d45460d241e,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > is hidden when nothing can be deleted,c44b2e22665b,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > local only > is labelled trash,047331d06225,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > local only > removes the device copy with no remote call,6fcf4008900e,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > does nothing when the confirmation is cancelled,0d449740f5e6,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > offers no undo for a permanent delete,671526c9550c,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > permanently deletes a merged asset and removes its device copy,c7fdd65086d4,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > permanently deletes already trashed assets even with trash enabled,f5d36d130cc8,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > permanently deletes locked folder assets even with trash enabled,bd189c1cf99d,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > permanently deletes when the trash feature is disabled,1815bc143750,1,16,todo,,
-"mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > backed up device copy below API 30 shows the delete prompt, not the backup warning",41682cec9609,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > local only delete on Android 30 shows no Flutter prompt,8d7cf681c9a0,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > local only delete on Android with MANAGE_MEDIA deletes nothing when cancelled,7e4685b59d30,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > local only delete on Android with MANAGE_MEDIA shows the prompt,3dbeab0cd0c3,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > mixed selection below API 30 warns about the local only asset,408221000844,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > permanent delete shows a single app dialog,619d1aab6213,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > does not trash a merged asset when the Android system prompt is cancelled,697e1f2435b5,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > does not trash a merged asset when the MANAGE_MEDIA prompt is cancelled,b646dd8ef02b,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > finishes trashing when the action context is disposed during local cleanup,4e4ee53edd5c,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > ignores assets owned by someone else,1398afbc2e2a,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > offers an undo that restores the trashed assets,1b094fe1ec19,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > trashes a merged asset and removes its device copy,b61c29145717,1,16,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > trashes a remote-only owned asset,98e6ac23bdac,1,16,todo,,
-mobile/test/unit/presentation/actions/download_tag_action_test.dart > DownloadAction > downloads every selected remote asset,2cda5c9ccf6c,1,16,todo,,
-"mobile/test/unit/presentation/actions/download_tag_action_test.dart > DownloadAction > ignores local-only assets, which are already on the device",5b5e0e8aa1e0,1,16,todo,,
-mobile/test/unit/presentation/actions/download_tag_action_test.dart > DownloadAction > is hidden when nothing remote is selected,9a65547aec05,1,16,todo,,
+mobile/test/unit/presentation/actions/delete_action_test.dart > CleanupLocalAction > asks before deleting on Android below API 30,2374da3c4972,1,16,na,Android only,
+mobile/test/unit/presentation/actions/delete_action_test.dart > CleanupLocalAction > deletes only backed up device copies,4c8736a7146d,1,16,ported,,"swift_test: PlannedActionTests, CheckedDeletionTests"
+mobile/test/unit/presentation/actions/delete_action_test.dart > CleanupLocalAction > is hidden when no backed up assets are selected,1d45460d241e,1,16,ported,,swift_test: PlannedActionTests
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > is hidden when nothing can be deleted,c44b2e22665b,1,16,ported,,swift_test: PlannedActionTests
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > local only > is labelled trash,047331d06225,1,16,changed,device deletion is behind a switch that is off until slice 11: not offered,swift_test: SelectionOfferTests
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > local only > removes the device copy with no remote call,6fcf4008900e,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > does nothing when the confirmation is cancelled,0d449740f5e6,1,16,ported,,swift_test: PhotoActionsTests
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > offers no undo for a permanent delete,671526c9550c,1,16,ported,,swift_test: MutationConformanceTests
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > permanently deletes a merged asset and removes its device copy,c7fdd65086d4,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > permanently deletes already trashed assets even with trash enabled,f5d36d130cc8,1,16,ported,,swift_test: PlannedActionTests
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > permanently deletes locked folder assets even with trash enabled,bd189c1cf99d,1,16,ported,,swift_test: PlannedActionTests
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > permanent > permanently deletes when the trash feature is disabled,1815bc143750,1,16,ported,,swift_test: PlannedActionTests
+"mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > backed up device copy below API 30 shows the delete prompt, not the backup warning",41682cec9609,1,16,na,Android only,
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > local only delete on Android 30 shows no Flutter prompt,8d7cf681c9a0,1,16,na,Android only,
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > local only delete on Android with MANAGE_MEDIA deletes nothing when cancelled,7e4685b59d30,1,16,na,Android only,
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > local only delete on Android with MANAGE_MEDIA shows the prompt,3dbeab0cd0c3,1,16,na,Android only,
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > mixed selection below API 30 warns about the local only asset,408221000844,1,16,na,Android only,
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > prompt handling > permanent delete shows a single app dialog,619d1aab6213,1,16,ported,,swift_test: PhotoActionsTests
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > does not trash a merged asset when the Android system prompt is cancelled,697e1f2435b5,1,16,ported,,swift_test: MutationConformanceTests
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > does not trash a merged asset when the MANAGE_MEDIA prompt is cancelled,b646dd8ef02b,1,16,na,Android only,
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > finishes trashing when the action context is disposed during local cleanup,4e4ee53edd5c,1,16,ported,,swift_test: MutationConformanceTests
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > ignores assets owned by someone else,1398afbc2e2a,1,16,ported,,swift_test: PlannedActionTests
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > offers an undo that restores the trashed assets,1b094fe1ec19,1,16,ported,,swift_test: MutationConformanceTests
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > trashes a merged asset and removes its device copy,b61c29145717,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/delete_action_test.dart > DeleteAction > trash > trashes a remote-only owned asset,98e6ac23bdac,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/download_tag_action_test.dart > DownloadAction > downloads every selected remote asset,2cda5c9ccf6c,1,16,changed,only photos without a device copy (16.6),swift_test: PhotoDownloadsTests
+"mobile/test/unit/presentation/actions/download_tag_action_test.dart > DownloadAction > ignores local-only assets, which are already on the device",5b5e0e8aa1e0,1,16,ported,,swift_test: PhotoDownloadsTests
+mobile/test/unit/presentation/actions/download_tag_action_test.dart > DownloadAction > is hidden when nothing remote is selected,9a65547aec05,1,16,ported,,swift_test: SelectionOfferTests
 mobile/test/unit/presentation/actions/download_tag_action_test.dart > TagAction > applies the picked tags and reports the count,d17789841977,1,16,todo,,
 mobile/test/unit/presentation/actions/download_tag_action_test.dart > TagAction > creates new tags first and applies them alongside the picked ones,a5ed1fb962f1,1,16,todo,,
 mobile/test/unit/presentation/actions/download_tag_action_test.dart > TagAction > does nothing when no tag was chosen or created,8de114160a94,1,16,todo,,
@@ -602,16 +602,16 @@ mobile/test/unit/presentation/actions/edit_action_test.dart > EditDateTimeAction
 mobile/test/unit/presentation/actions/edit_action_test.dart > EditLocationAction > is hidden without any owned remote asset,aa8562040ca9,1,34,todo,,
 mobile/test/unit/presentation/actions/edit_action_test.dart > EditLocationAction > offers to edit an owned remote asset,68a36e833c5a,1,34,todo,,
 mobile/test/unit/presentation/actions/edit_action_test.dart > EditLocationAction > saves the location against every owned asset and toasts the count,c6b6ced2258a,1,34,todo,,
-mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > E32: mixed ownership keeps direction and mutation set coherent,fa2b125aff78,1,16,todo,,
-mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > batches every eligible asset into a single call,defeaaefa449,1,16,todo,,
-mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > clears the selection once the update succeeds,7586c7b62156,1,16,todo,,
-mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > favorites the eligible assets,a627f7151fa0,1,16,todo,,
-mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > includes assets owned by someone else (un-gated),81b2698af833,1,16,todo,,
-mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > is actionable for a non-owned-only selection,92e35f731855,1,16,todo,,
-mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > is visible when none of the selected assets are owned,ba803de50a3f,1,16,todo,,
-mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > shows a confirmation snackbar on success,a6ba2bd88588,1,16,todo,,
-mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > skips assets already in the target state,33ee7d0ec57b,1,16,todo,,
-mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > unfavorite the eligible assets,e973ac491539,1,16,todo,,
+mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > E32: mixed ownership keeps direction and mutation set coherent,fa2b125aff78,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > batches every eligible asset into a single call,defeaaefa449,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > clears the selection once the update succeeds,7586c7b62156,1,16,changed,"the selection stays, as in the prototype",swift_test: PhotoActionsTests
+mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > favorites the eligible assets,a627f7151fa0,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > includes assets owned by someone else (un-gated),81b2698af833,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > is actionable for a non-owned-only selection,92e35f731855,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > is visible when none of the selected assets are owned,ba803de50a3f,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > shows a confirmation snackbar on success,a6ba2bd88588,1,16,changed,"the heart says it, as in the prototype; only a refusal has a message",swift_test: PhotoActionsTests
+mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > skips assets already in the target state,33ee7d0ec57b,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > unfavorite the eligible assets,e973ac491539,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
 mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > clears the selection once the update succeeds,53d8c0552e73,1,30,todo,,
 mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > does nothing when the warning is cancelled,cf78ef1d3c0c,1,30,todo,,
 mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > ignores assets owned by someone else,51e3c0172441,1,30,todo,,
@@ -625,8 +625,8 @@ mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > offer
 mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > prioritizes lock when mixed state,82a94a0d41d3,1,30,todo,,
 mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > removes the local copies of the assets it locks,bdc08df50161,1,30,todo,,
 mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > unlocks the eligible owned assets,2dfa6a51f586,1,30,todo,,
-"mobile/test/unit/presentation/actions/open_in_browser_action_test.dart > OpenInBrowserAction > always renders, since the kebab menu decides whether to offer it",5dcd7b9b0178,1,16,todo,,
-mobile/test/unit/presentation/actions/open_in_browser_action_test.dart > webPathFor > opens ${origin.name} on ${expected.isEmpty ? 'the main timeline' : expected},32c7f209f68a,1,16,todo,,
+"mobile/test/unit/presentation/actions/open_in_browser_action_test.dart > OpenInBrowserAction > always renders, since the kebab menu decides whether to offer it",5dcd7b9b0178,1,16,changed,shown only where there is a page,swift_test: PhotoActionsTests
+mobile/test/unit/presentation/actions/open_in_browser_action_test.dart > webPathFor > opens ${origin.name} on ${expected.isEmpty ? 'the main timeline' : expected},32c7f209f68a,1,16,ported,,swift_test: PhotoActionsTests
 mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerAddAction > creates a partner for the selected candidate,8a938f5a2faf,1,27,todo,,
 mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerAddAction > creates nothing when the selection dialog is dismissed,1a41cd1e9a4c,1,27,todo,,
 mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerRemoveAction > deletes nothing when the confirmation is cancelled,3cdba275f93b,1,27,todo,,
@@ -643,19 +643,19 @@ mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > Remov
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > stays visible when every selected asset belongs to another member,4e0a9ef18ef9,1,18,todo,,
 "mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > surfaces a translated error toast on failure, without throwing",be602edcdfc3,1,18,todo,,
 "mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > threads the action's own spaceId through to the service, not a different one",e75173a6e80d,1,18,todo,,
-mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > clears the selection once the restore succeeds,3ca5ca1544bb,1,16,todo,,
-mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > ignores assets owned by someone else,44bbd3aa9fce,1,16,todo,,
-mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > is hidden when no owned asset is trashed,d6956d98ab66,1,16,todo,,
-mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > offers an undo that puts the assets back in the trash,e3538d07ee95,1,16,todo,,
-mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > restores the eligible owned trashed assets,ed0db67a263c,1,16,todo,,
-mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > skips owned assets that are not trashed,e576e00a3e7b,1,16,todo,,
-mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > is hidden when nothing is selected,5e866c327b75,1,16,todo,,
-"mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > offers no preview option for a video, which has none to share",0717fca7ff0b,1,16,todo,,
-mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > quality picked there is a one-time choice and does not change the default,1c798dec6d67,1,16,todo,,
-mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > single press shares with the configured default quality,8a6bff783c35,1,16,todo,,
-mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > the secondary action shares with the quality picked in the dialog,a94da3c48303,1,16,todo,,
-mobile/test/unit/presentation/actions/share_action_test.dart > ShareLinkAction > is hidden for a local-only asset,27b523104c44,1,16,todo,,
-mobile/test/unit/presentation/actions/share_action_test.dart > ShareLinkAction > offers a link for a remote asset,7ed8ab8287d4,1,16,todo,,
+mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > clears the selection once the restore succeeds,3ca5ca1544bb,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > ignores assets owned by someone else,44bbd3aa9fce,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > is hidden when no owned asset is trashed,d6956d98ab66,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > offers an undo that puts the assets back in the trash,e3538d07ee95,1,16,ported,,swift_test: MutationConformanceTests
+mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > restores the eligible owned trashed assets,ed0db67a263c,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > skips owned assets that are not trashed,e576e00a3e7b,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > is hidden when nothing is selected,5e866c327b75,1,16,ported,,swift_test: SelectionOfferTests
+"mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > offers no preview option for a video, which has none to share",0717fca7ff0b,1,16,ported,,swift_test: PhotoActionsTests
+mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > quality picked there is a one-time choice and does not change the default,1c798dec6d67,1,16,ported,,swift_test: PhotoActionsTests
+mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > single press shares with the configured default quality,8a6bff783c35,1,16,ported,,swift_test: PhotoActionsTests
+mobile/test/unit/presentation/actions/share_action_test.dart > ShareAction > the secondary action shares with the quality picked in the dialog,a94da3c48303,1,16,ported,,swift_test: PhotoActionsTests
+mobile/test/unit/presentation/actions/share_action_test.dart > ShareLinkAction > is hidden for a local-only asset,27b523104c44,1,16,ported,,swift_test: SelectionOfferTests
+mobile/test/unit/presentation/actions/share_action_test.dart > ShareLinkAction > offers a link for a remote asset,7ed8ab8287d4,1,16,ported,,swift_test: SelectionOfferTests
 "mobile/test/unit/presentation/actions/share_link_action_test.dart > ShareLinkAction contributedCount > counts none off a space surface, where the link is narrowed to the caller anyway",ec9d9c334643,1,16,todo,,
 mobile/test/unit/presentation/actions/share_link_action_test.dart > ShareLinkAction contributedCount > counts none when the caller owns the whole selection,234d153742b0,1,16,todo,,
 mobile/test/unit/presentation/actions/share_link_action_test.dart > ShareLinkAction contributedCount > counts only the assets other members own,060d2c0ab60b,1,16,todo,,
@@ -663,21 +663,21 @@ mobile/test/unit/presentation/actions/similar_photos_action_test.dart > SimilarP
 "mobile/test/unit/presentation/actions/similar_photos_action_test.dart > SimilarPhotosAction > opens Photos search mode with the asset as reference photo, Photos only and Relevance, and navigates to the timeline (Slice 5 ""Similar photos"")",a6e3c56613c1,1,16,todo,,
 mobile/test/unit/presentation/actions/similar_photos_action_test.dart > SimilarPhotosAction > renders an action button for a valid asset,7b64d2da4ed2,1,16,todo,,
 mobile/test/unit/presentation/actions/similar_photos_action_test.dart > SimilarPhotosAction > sets the reference photo before navigation is requested,00b09e75077d,1,16,todo,,
-mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > clears the selection once the stack succeeds,97debae9df7a,1,16,todo,,
-mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > ignores assets owned by someone else,cfa022fec8cd,1,16,todo,,
-mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > is hidden when a unstacked asset has nothing to stack onto,9d504d689e74,1,16,todo,,
-mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > is hidden when none of the selected assets are owned,5fcc04db12fe,1,16,todo,,
-mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > prioritizes stack when mixed state,7562c1771531,1,16,todo,,
-mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > stacks the eligible owned assets,0b91814441a3,1,16,todo,,
-mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > unstacks the eligible owned assets,ecbaca6f6ea9,1,16,todo,,
-mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > ignores assets that are already backed up,55f5b1dc6511,1,16,todo,,
-"mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > is hidden for a remote asset, which has nothing to upload",4ea3ea6a5b0d,1,16,todo,,
-mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > is hidden when every local asset is already backed up,3dbd4bcc3445,1,16,todo,,
-mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > reports an error when an asset fails to upload,7266154b22e8,1,16,todo,,
+mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > clears the selection once the stack succeeds,97debae9df7a,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > ignores assets owned by someone else,cfa022fec8cd,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > is hidden when a unstacked asset has nothing to stack onto,9d504d689e74,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > is hidden when none of the selected assets are owned,5fcc04db12fe,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > prioritizes stack when mixed state,7562c1771531,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > stacks the eligible owned assets,0b91814441a3,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/stack_action_test.dart > StackAction > unstacks the eligible owned assets,ecbaca6f6ea9,1,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > ignores assets that are already backed up,55f5b1dc6511,1,16,ported,,swift_test: PhotoActionsTests
+"mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > is hidden for a remote asset, which has nothing to upload",4ea3ea6a5b0d,1,16,ported,,swift_test: SelectionOfferTests
+mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > is hidden when every local asset is already backed up,3dbd4bcc3445,1,16,ported,,swift_test: SelectionOfferTests
+mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > reports an error when an asset fails to upload,7266154b22e8,1,16,ported,,swift_test: PhotoActionsTests
 mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > shows no dialog when not asked to,578a99d221b8,1,16,todo,,
 mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > shows the progress dialog while uploading and closes it after,f18e95acd78d,1,16,todo,,
 "mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > treats a cancelled upload as deliberate, not a failure",cb8b08d05e12,1,16,todo,,
-mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > uploads the selected local assets,867f798bd884,1,16,todo,,
+mobile/test/unit/presentation/actions/upload_action_test.dart > UploadAction > uploads the selected local assets,867f798bd884,1,16,ported,,swift_test: PhotoActionsTests
 mobile/test/unit/presentation/actions/upload_action_test.dart > uploadAssets > clears the tracked progress once the upload settles,3d1a5434fb6a,1,16,todo,,
 mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > checks media location on the legacy storage path,b1bfbddab4e5,1,18,todo,,
 mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > checks media location when access is only partial,c28169b5171c,1,18,todo,,

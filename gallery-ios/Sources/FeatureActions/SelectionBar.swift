@@ -72,12 +72,9 @@ public struct SelectionBar: View {
       ForEach(offer.menu, id: \.self) { item in
         let off = model.actions.isDisabled(item)
         Button(role: offer.isDestructive(item) ? .destructive : nil) { model.perform(item) } label: {
-          Label {
-            Text(tr(offer.title(item)))
-            if off { Text(tr(S.offline)) }
-          } icon: {
-            Image(systemName: offer.symbol(item))
-          }
+          Text(tr(offer.title(item)))
+          if off { Text(tr(S.offline)) }
+          Image(systemName: offer.symbol(item))
         }
         .disabled(off)
         .accessibilityIdentifier("selection-\(SelectionModel.name(item))")

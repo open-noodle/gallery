@@ -9,7 +9,7 @@ import ImageIO
 import Testing
 import UniformTypeIdentifiers
 
-private let testServers = ProcessInfo.processInfo.environment["GNA_TESTSERVERS"].flatMap { Int($0) }
+let testServers = ProcessInfo.processInfo.environment["GNA_TESTSERVERS"].flatMap { Int($0) }
 private let testSet = ProcessInfo.processInfo.environment["GNA_SET"]
 
 /// Against the servers of `gallery-android/tools/testserver.sh up`, with a set and a port offset of its own:
@@ -85,14 +85,14 @@ struct SyncEndToEndTests {
     return data as Data
   }
 
-  private func login(_ server: Variant, _ email: String) async throws -> Api {
+  func login(_ server: Variant, _ email: String) async throws -> Api {
     let answer = try await Api(server: server).call("POST", "/auth/login", ["email": J(email), "password": "password"])
     return Api(server: server, token: answer["accessToken"]?.string, userId: answer["userId"]?.string ?? "")
   }
 
-  private func admin(_ server: Variant) async throws -> Api { try await login(server, "alice@test.local") }
+  func admin(_ server: Variant) async throws -> Api { try await login(server, "alice@test.local") }
 
-  private func newUser(_ server: Variant, _ name: String) async throws -> Api {
+  func newUser(_ server: Variant, _ name: String) async throws -> Api {
     let email = "\(name)-\(UUID().uuidString.lowercased())@test.local"
     try await admin(server).call(
       "POST", "/admin/users", ["email": J(email), "password": "password", "name": J(name), "shouldChangePassword": false]
@@ -144,7 +144,7 @@ struct SyncEndToEndTests {
   // MARK: The app of a user
 
   /// Signed in with a session of its own, so that what `user` does elsewhere is another device.
-  private func app(_ user: Api, _ folder: Folder, faults: Faults = Faults()) async throws -> Rig {
+  func app(_ user: Api, _ folder: Folder, faults: Faults = Faults()) async throws -> Rig {
     let rig = try await Rig(folder.url, user.server.address, user: nil, faults: faults)
     let token = try #require(try await own(user).token)
     try await Rig.signIn(rig.sessions, user.userId, user.server.address, token: token)
@@ -158,13 +158,13 @@ struct SyncEndToEndTests {
     try await login(user.server, try #require(try await user.call("GET", "/users/me")["email"]?.string))
   }
 
-  private func syncs(_ rig: Rig, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+  func syncs(_ rig: Rig, sourceLocation: SourceLocation = #_sourceLocation) async throws {
     let result = try await rig.sync()
     #expect(result == .complete(held: []), sourceLocation: sourceLocation)
   }
 
   /// Until the server has read what was uploaded, which it does when it gets to it.
-  private func settles(_ rig: Rig) async throws {
+  func settles(_ rig: Rig) async throws {
     for _ in 1...90 {
       try await Task.sleep(for: .seconds(1))
       try await syncs(rig)
@@ -174,7 +174,7 @@ struct SyncEndToEndTests {
     throw Refused(description: "the server never read the photos")
   }
 
-  private func assets(_ rig: Rig) async throws -> [String: J] {
+  func assets(_ rig: Rig) async throws -> [String: J] {
     Dictionary(try await rig.rows("remote_asset").map { ($0["id"]?.string ?? "", $0) }) { $1 }
   }
 

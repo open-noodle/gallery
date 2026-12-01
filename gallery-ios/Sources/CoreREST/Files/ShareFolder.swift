@@ -45,10 +45,13 @@ public final class ShareFolder: ShareFiles {
         try Task.checkCancellation()
         let whole = Progress(done: i, of: photos.count, tell: progress)
         whole.set(0)
+        // The name of one that could not be had is free again.
+        let before = names
         do {
           if let file = try await file(photo, quality, own, &names, whole) { out.append(file) }
         } catch {
           try Task.checkCancellation()
+          names = before
           log.warning("share", "a photo could not be had", error)
         }
       }
@@ -147,8 +150,9 @@ public final class ShareFolder: ShareFiles {
 enum ShareNames {
   /// No path, and something to call it by.
   static func clean(_ name: String, or other: String) -> String {
-    let kept = name.unicodeScalars.filter { $0 != "/" && $0 != "\\" && $0 != ":" && $0.value >= 32 }
+    let kept = name.unicodeScalars.filter { $0.value >= 32 }.map { "/\\:".unicodeScalars.contains($0) ? "_" : $0 }
     var text = String(String.UnicodeScalarView(kept)).trimmingCharacters(in: CharacterSet(charactersIn: ". "))
+    if text.allSatisfy({ $0 == "_" || $0 == "." }) { text = "" }
     // 255 bytes is the longest a file may be called; the extension matters more than the rest.
     if text.utf8.count > 200 {
       let suffix = (text as NSString).pathExtension.prefix(10)

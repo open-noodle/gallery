@@ -171,6 +171,7 @@ import UIMotion
     let model = CropModel { await picture(row) } send: { await actions.setProfilePicture($0) }
     let host = UIHostingController(rootView: ProfileCropScreen(model: model).environment(\.strings, strings))
     model.close = { [weak host] in host?.dismiss(animated: true) }
+    host.overrideUserInterfaceStyle = .dark
     host.modalPresentationStyle = .fullScreen
     top.present(host, animated: true)
   }

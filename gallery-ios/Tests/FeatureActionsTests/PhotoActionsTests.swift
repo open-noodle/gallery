@@ -426,6 +426,19 @@ func eventually(_ what: Comment = "", _ fits: @MainActor () -> Bool) async throw
     #expect(facts.offer.menu.isEmpty && facts.offer.bar == [.addTo])
   }
 
+  @Test func whatWasDoneIsKnownWhenItReturns() async throws {
+    let w = World(), facts = facts(w)
+    await facts.reread()
+    fill(w, 1)
+    facts.select(keys(1))
+    try await eventually { facts.known(self.keys(1)) != nil }
+    var now = w.row(1)
+    now.isFavorite = true
+    w.library.state.withLock { $0.rows[RowKey(low: 1)] = now }
+    await facts.reread()
+    #expect(facts.known(keys(1))?.first?.isFavorite == true && facts.isRead)
+  }
+
   @Test func whatChangedElsewhereIsReadAgain() async throws {
     let w = World(), facts = facts(w)
     fill(w, 1)

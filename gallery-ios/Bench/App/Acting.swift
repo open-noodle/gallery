@@ -174,7 +174,7 @@ private struct BenchShare: ShareFiles {
 }
 
 /// The real downloads, with files that come slowly and a photo library that keeps nothing. Every fourth is refused.
-private enum BenchDownloads {
+enum BenchDownloads {
   struct Slow: FileSource {
     func part(_: [String], query _: [(String, [String])], from start: Int64) async throws -> FilePart {
       let sent = Mutex(Int(start))

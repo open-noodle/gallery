@@ -49,6 +49,13 @@ import Observation
   /// Something else that decides what is offered has changed.
   public func refresh() { if !keys.isEmpty { read() } }
 
+  /// Something was done with the photos. Returns when what they offer now is known.
+  public func reread() async {
+    guard !keys.isEmpty else { return }
+    read(again: true)
+    await task?.value
+  }
+
   /// All of `keys` that are still there, read again: what is shown may be a moment old.
   public func all(_ keys: Set<RowKey>) async -> [ViewerRow] {
     let known = keys.compactMap { rows[$0] }

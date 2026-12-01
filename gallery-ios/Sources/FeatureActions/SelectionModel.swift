@@ -96,9 +96,9 @@ import UITimeline
       if let plan = actions.plan(action, rows, in: place) {
         if action == .favorite, case let .favorite(_, on) = plan.mutation { pendingHeart = on }
         Task {
-          await actions.perform(plan, item, on: self)
+          // Until the photos say it themselves; a refused one is at once what it was.
+          if await actions.perform(plan, item, on: self) { await facts.reread() } else { facts.refresh() }
           pendingHeart = nil
-          facts.refresh()
         }
       } else {
         actions.hooks.others[action]?(rows, place, done)
