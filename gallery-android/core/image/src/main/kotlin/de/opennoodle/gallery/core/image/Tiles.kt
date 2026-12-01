@@ -132,10 +132,7 @@ class Tiles<B : Any>(
         is Done.Picture -> if (take(next)) taken++
       }
     }
-    synchronized(queue) {
-      // The ones nobody asks for any more. Loads under way are found through their entries.
-      queue.removeAll { (frame - it.entry.asked > FORGOTTEN).also { old -> if (old) it.entry.busy[it.tier.ordinal] = false } }
-    }
+    dropForgotten()
     cancelForgotten()
     if (taken > 0) trim()
     if (entries.size > MOST_ENTRIES) dropEntries()
@@ -258,6 +255,18 @@ class Tiles<B : Any>(
       }
     }
     return true
+  }
+
+  /** Loads that have not begun. Those under way are found through their entries. */
+  private fun dropForgotten() = synchronized(queue) {
+    var i = 0
+    while (i < queue.size) {
+      val work = queue[i]
+      if (frame - work.entry.asked > FORGOTTEN) {
+        work.entry.busy[work.tier.ordinal] = false
+        queue.removeAt(i)
+      } else i++
+    }
   }
 
   private fun cancelForgotten() {

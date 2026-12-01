@@ -4,7 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Rect
-import android.media.ExifInterface
+import androidx.exifinterface.media.ExifInterface
 import java.io.BufferedInputStream
 import java.io.ByteArrayInputStream
 import java.io.IOException
