@@ -98,6 +98,7 @@ class Places(private val network: NetworkState, private val dns: Dns) {
     internal class Where(val url: HttpUrl, val place: String?, val allowPrivate: Boolean)
 
     @Volatile internal var where: Where? = null
+    internal val unread = Unread()
   }
 
   /** For a web socket, which no network interceptor sees: connects where [pin] says, on its network, or not at all. */

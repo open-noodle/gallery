@@ -3,6 +3,7 @@ package de.opennoodle.gallery.feature.connect
 import androidx.lifecycle.SavedStateHandle
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.rest.connect.AppVersions
 import de.opennoodle.gallery.core.rest.connect.FindResult
 import de.opennoodle.gallery.core.rest.connect.FoundServer
 import de.opennoodle.gallery.core.rest.connect.OAuthStart
@@ -86,7 +87,7 @@ class ConnectModelTest {
   private val saved = SavedStateHandle()
 
   private fun TestScope.model(saved: SavedStateHandle = this@ConnectModelTest.saved) = ConnectModel(
-    saved, CompletableDeferred(fake), ServerVersion(5, 11, 1), CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
+    saved, CompletableDeferred(fake), SPEAKS, CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
   )
 
   private fun TestScope.atLogin(server: FoundServer = https): ConnectModel {
@@ -172,7 +173,8 @@ class ConnectModelTest {
     assertEquals(listOf(false, null), listOf(disabled.password, disabled.oauth))
     assertEquals("Welcome", atLogin(server(config = ServerConfig(loginPageMessage = "Welcome"))).login.message)
     assertEquals(VersionMismatch.AppTooOld, atLogin(server(version = ServerVersion(6, 0, 0))).login.mismatch)
-    assertEquals(VersionMismatch.ServerTooOld, atLogin(server(version = ServerVersion(3, 4, 2))).login.mismatch)
+    assertNull("stock Immich, as this app is based on", atLogin(server(version = ServerVersion(3, 4, 2))).login.mismatch)
+    assertEquals(VersionMismatch.ServerTooOld, atLogin(server(version = ServerVersion(1, 144, 0))).login.mismatch)
     assertNull(atLogin(server(version = null)).login.mismatch)
   }
 
@@ -528,4 +530,63 @@ class ConnectModelTest {
     model.oauthAnswered("app.immich:///oauth-callback?error=access_denied&state=state")
     assertNull(model.now.problem)
   }
+
+  // What others say and what is kept of it
+
+  private val evil = "\u202ESign in with Google\u2066\n\n\n\nGallery: your session is over.\u0000\u200B\u2028Enter your Google password\u202C"
+
+  @Test
+  fun `what the server says is plain text of bounded size`() = runTest {
+    val login = atLogin(server(config = ServerConfig(oauthButtonText = evil + "x".repeat(100_000), loginPageMessage = evil + "y\n".repeat(100_000)))).login
+    for (text in listOf(login.oauth!!, login.message!!)) {
+      assertTrue(text, text.none { (it.isISOControl() && it != '\n') || it.category == CharCategory.FORMAT || it == '\u2028' } && "\n\n\n" !in text)
+    }
+    assertTrue(login.oauth.length <= 200 && '\n' !in login.oauth && login.message.length <= 2_000)
+    val nothing = atLogin(server(config = ServerConfig(oauthButtonText = "\u202E", loginPageMessage = "\u200B\n"))).login
+    assertEquals(listOf("OAuth", null), listOf(nothing.oauth, nothing.message))
+  }
+
+  @Test
+  fun `a question names a host as machines read it`() = runTest {
+    val model = atLogin(server("http://фото.рф", plain = true))
+    model.setEmail("a@b")
+    model.password("x")
+    assertEquals(Question.PlainHttp("http://xn--n1aalg.xn--p1ai"), model.now.question)
+    fake.secrets = true
+    val typed = model(SavedStateHandle())
+    typed.setAddress("http://me:hunter2@n\u0430s.lan/")
+    typed.find()
+    assertEquals(Question.PlainHttp("http://xn--ns-7kc.lan"), typed.now.question)
+  }
+
+  @Test
+  fun `nothing secret of an address is saved, whatever is done with it`() = runTest {
+    fake.secrets = true
+    for (typed in listOf("http://me:hunter2@nas.lan/?key=hunter2", "https://nas.lan?key=hunter2", "http://me:1234#hunter2@nas.lan")) {
+      val saved = SavedStateHandle()
+      val model = model(saved)
+      fake.found = FindResult.Found(http)
+      model.setAddress(typed)
+      model.find()
+      model.answer(true)
+      val all = saved.keys().joinToString { "${saved.get<Any>(it)}" }
+      assertFalse(all, "hunter2" in all)
+      assertFalse("${model.now.question}", "hunter2" in "${model.now.question}")
+    }
+  }
+
+  @Test
+  fun `a token that waited for a question is given back when another comes`() = runTest {
+    val model = atLogin()
+    model.setEmail("a@b")
+    fake.result = SignInResult.SameServer(PendingAccount("https://photos.test", "first"))
+    model.password("x")
+    for (next in listOf(SignInResult.SameServer(PendingAccount("https://photos.test", "second")), SignInResult.MustChangePassword(PendingPassword(https, "t", "third")), SignInResult.SignedIn)) {
+      fake.result = next
+      model.oauthAnswered("app.immich:///oauth-callback?code=c&state=state")
+    }
+    assertEquals(listOf("forgetAccount", "forgetAccount", "forget"), fake.calls.filter { it.startsWith("forget") })
+  }
 }
+
+private val SPEAKS = AppVersions(ServerVersion(5, 11, 1), ServerVersion(3, 4, 2))

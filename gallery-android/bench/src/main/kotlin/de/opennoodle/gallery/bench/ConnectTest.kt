@@ -358,7 +358,11 @@ class ConnectTest(private val variant: String, private val version: String, priv
     type("header-value:0", "open sesame")
     tap("header-save")
     tag("for-server")
+    // A tap on a page that is still moving is dropped.
+    Thread.sleep(1_000)
     tap("back")
+    tag("preferences")
+    Thread.sleep(1_000)
     tap("back")
     type("address", address)
     tap("next")

@@ -155,7 +155,7 @@ class OutgoingShares(
   private fun originalName(photo: AssetDetails) = fileName(photo.name) ?: fallback(photo)
 
   private fun previewName(photo: AssetDetails, type: String?): String {
-    val name = photo.name.replace('/', '_').replace('\\', '_')
+    val name = fileName(photo.name).orEmpty()
     val ending = if (type == "image/webp") "webp" else "jpg"
     return "${stem(name).ifBlank { fallback(photo) }}-preview.$ending"
   }

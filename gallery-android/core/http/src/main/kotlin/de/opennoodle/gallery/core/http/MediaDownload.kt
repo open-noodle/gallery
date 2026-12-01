@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.http
 
+import de.opennoodle.gallery.core.http.ServerConnection.Companion.isElsewhere
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Session
@@ -59,7 +60,7 @@ suspend fun ServerConnection.downloadMedia(
 }
 
 private fun Response.write(onProgress: (Long, Long?) -> Unit, to: (MediaHead) -> OutputStream): MediaHead {
-  if (code !in 200..299) throw AppException(HttpTransport.errorFor(code, peekBody(ERROR_BODY).string()))
+  if (code !in 200..299) throw AppException(if (isElsewhere) AppError.Unreachable else HttpTransport.errorFor(code, refusal()))
   val type = body.contentType()
   // A page where a file belongs.
   if (type?.type == "text" || type?.subtype == "json") throw AppException(AppError.Unreachable)
@@ -97,5 +98,4 @@ suspend fun ServerConnection.sendFile(session: Session, path: List<String>, fiel
   return answer.body
 }
 
-private const val ERROR_BODY = 64 * 1024L
 private const val CHUNK = 64 * 1024
