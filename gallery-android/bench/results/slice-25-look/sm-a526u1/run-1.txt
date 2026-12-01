@@ -1,0 +1,17 @@
+start {class=phone, window=1080x2400, density=420, hz=120, debuggable=false, cells=200000, variant=none}, p50/p95/max in ms
+1 memory lane      z2  120 fps gap     8 | total 8.0/9.5/17 | >33  0.0% >100 0 | wait 0.6/0.9/6 ui 1.4/2.0/3 sync 0.1/0.1/3 issue 1.0/1.4/10 swap 1.0/1.1/2 gpu 4.8/5.1/10 | gc 2 cpu 0.8 pss 190
+1 memory open      z2  112 fps gap    42 | total 8.1/26.7/65 | >33  3.9% >100 0 | wait 0.7/6.6/36 ui 1.2/1.7/35 sync 0.1/0.3/1 issue 1.3/2.7/33 swap 1.0/5.6/11 gpu 4.6/13.8/22 | gc 3 cpu 0.7 pss 192
+1 memory play      z2  120 fps gap    17 | total 11.8/13.6/26 | >33  0.0% >100 0 | wait 0.7/0.9/14 ui 1.1/1.4/8 sync 0.2/0.3/4 issue 3.8/4.7/10 swap 0.9/1.1/9 gpu 5.3/8.0/18 | gc 3 cpu 0.7 pss 234
+1 memory drag      z2  116 fps gap    42 | total 9.8/18.0/52 | >33  1.7% >100 0 | wait 0.7/2.4/37 ui 1.0/1.4/39 sync 0.1/0.2/1 issue 1.5/1.9/38 swap 0.9/3.2/8 gpu 6.2/11.1/18 | gc 3 cpu 0.8 pss 241
+1 memory back      z2  116 fps gap    42 | total 8.7/24.2/44 | >33  2.3% >100 0 | wait 0.7/5.6/34 ui 1.2/1.5/35 sync 0.1/0.2/0 issue 1.3/2.5/3 swap 1.0/5.6/9 gpu 5.1/15.0/19 | gc 0 cpu 0.5 pss 244
+2 memory lane      z2  120 fps gap     8 | total 8.0/9.3/13 | >33  0.0% >100 0 | wait 0.6/0.9/4 ui 1.4/2.0/5 sync 0.1/0.1/0 issue 1.0/1.4/6 swap 1.0/1.1/2 gpu 4.7/5.0/10 | gc 2 cpu 0.8 pss 213
+2 memory open      z2  115 fps gap    42 | total 8.1/24.3/43 | >33  1.7% >100 0 | wait 0.7/5.0/34 ui 1.2/1.6/37 sync 0.1/0.2/1 issue 1.4/1.7/5 swap 1.0/4.6/13 gpu 4.7/12.7/23 | gc 3 cpu 0.7 pss 197
+2 memory play      z2  120 fps gap    25 | total 8.5/13.4/30 | >33  0.0% >100 0 | wait 0.7/0.9/17 ui 1.0/1.3/8 sync 0.2/0.3/1 issue 1.2/4.3/8 swap 0.9/1.1/7 gpu 5.1/7.6/14 | gc 3 cpu 0.7 pss 240
+2 memory drag      z2  118 fps gap    42 | total 9.9/13.2/48 | >33  0.8% >100 0 | wait 0.6/1.0/35 ui 1.0/1.4/37 sync 0.2/0.2/2 issue 1.5/1.9/4 swap 1.0/1.2/8 gpu 6.5/8.6/17 | gc 3 cpu 0.8 pss 245
+2 memory back      z2  116 fps gap    42 | total 8.1/24.2/45 | >33  2.3% >100 0 | wait 0.6/1.1/34 ui 1.2/1.5/36 sync 0.1/0.2/1 issue 1.4/1.8/4 swap 1.0/3.7/9 gpu 4.8/12.8/20 | gc 0 cpu 0.5 pss 248
+3 memory lane      z2  120 fps gap     8 | total 8.0/9.1/15 | >33  0.0% >100 0 | wait 0.6/0.9/4 ui 1.5/2.1/3 sync 0.1/0.1/0 issue 1.0/1.4/4 swap 1.0/1.2/2 gpu 4.7/5.0/10 | gc 2 cpu 0.8 pss 229 | allocations 0 in 0 frames, worst 0
+3 memory open      z2  113 fps gap    42 | total 8.4/24.5/58 | >33  2.1% >100 0 | wait 0.7/5.2/36 ui 1.1/1.7/39 sync 0.1/0.3/1 issue 1.3/1.7/3 swap 1.0/4.9/9 gpu 5.0/12.9/19 | gc 6 cpu 0.7 pss 202 | allocations 0 in 0 frames, worst 0
+3 memory play      z2  119 fps gap    33 | total 8.5/13.5/38 | >33  0.3% >100 0 | wait 0.7/0.9/30 ui 1.0/1.4/9 sync 0.2/0.3/2 issue 1.3/4.5/10 swap 0.9/1.1/9 gpu 5.2/7.9/19 | gc 7 cpu 0.7 pss 244 | allocations 0 in 0 frames, worst 0
+3 memory drag      z2  116 fps gap    42 | total 9.8/15.3/50 | >33  1.3% >100 0 | wait 0.7/1.8/36 ui 1.0/1.4/38 sync 0.2/0.2/3 issue 1.6/2.0/4 swap 1.0/1.8/10 gpu 6.3/8.9/19 | gc 4 cpu 0.8 pss 252 | allocations 0 in 0 frames, worst 0
+3 memory back      z2  115 fps gap    42 | total 7.7/25.2/45 | >33  2.8% >100 0 | wait 0.6/6.3/36 ui 1.2/1.5/37 sync 0.1/0.2/0 issue 1.3/1.7/2 swap 1.0/5.6/9 gpu 4.4/14.6/20 | gc 1 cpu 0.5 pss 249 | allocations 0 in 0 frames, worst 0
+done

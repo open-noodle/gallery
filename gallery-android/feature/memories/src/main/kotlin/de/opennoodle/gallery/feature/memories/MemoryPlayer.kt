@@ -24,7 +24,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
@@ -93,6 +92,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -153,9 +153,9 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
 
   val now: Reel? get() = play.now
   val landed get() = open > .995f && !closing
-  private val still get() = slide.value == Offset.Zero && drag.value == Offset.Zero && back.value == 0f
-  val running get() = landed && !touching && !paused && inFront && !covered && quiet.value == 0f && still && now != null
-  val isSolid get() = open > .999f && still && appear.value == 1f && !closing
+  val isStill get() = slide.value == Offset.Zero && drag.value == Offset.Zero && back.value == 0f
+  val running get() = landed && !touching && !paused && inFront && !covered && quiet.value == 0f && isStill && now != null
+  val isSolid get() = open > .999f && isStill && appear.value == 1f && !closing
 
   fun isFavorite(photo: AssetDetails) = photo.ref.remote?.let { favorites[it] } ?: photo.isFavorite
 
@@ -484,8 +484,8 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
       val shot = reel.shot
       if (shot.isFilm || shot.details.isMotion) ClipView(state, shot, muted, online) { state.step(1, auto = true) }
     }
-    val around by remember(state) { derivedStateOf { if (state.landed) (play.at - 1)..(play.at + 1) else play.at..play.at } }
-    for (k in around) if (k in 0..play.memories.size) key(k) {
+    val beside = rememberBeside(state)
+    for (k in play.at - 1..play.at + 1) if (k in 0..play.memories.size && (k == play.at || k in beside)) key(k) {
       val here = k == play.at
       Box(
         Modifier.fillMaxSize().graphicsLayer {
@@ -512,6 +512,28 @@ private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modif
     }
   }
   LaunchedEffect(view) { view.requestApplyInsets() }
+}
+
+/**
+ * The writing of the memories beside the current one, for when a finger brings them. Made and taken away only while nothing moves, and not
+ * two in one frame: it is the most work there is here.
+ */
+@Composable
+private fun rememberBeside(m: PlayerState): Set<Int> {
+  var beside by remember(m) { mutableStateOf(setOf(m.play.at)) }
+  LaunchedEffect(m) {
+    snapshotFlow { if (m.landed && m.isStill) m.play.at else -1 }.collectLatest { at ->
+      if (at < 0) return@collectLatest
+      for (k in listOf(at, at + 1, at - 1)) if (k !in beside) {
+        // After what else is done on landing.
+        repeat(4) { withFrameNanos { } }
+        beside = beside + k
+      }
+      withFrameNanos { }
+      beside = setOf(at, at + 1, at - 1)
+    }
+  }
+  return beside
 }
 
 /** Light writing on the bars, an awake screen while it plays, and nothing while nobody looks. */

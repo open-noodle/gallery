@@ -38,10 +38,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -100,6 +102,14 @@ internal fun Chrome(m: PlayerState, reel: Reel, words: MemoryWords, here: Boolea
     delay(MESSAGE_MS)
     message = null
   }
+  // In a few frames, while it is not yet seen: all of it at once is a frame that is missed.
+  var parts by remember { mutableIntStateOf(0) }
+  LaunchedEffect(Unit) {
+    while (parts < PARTS) {
+      withFrameNanos { }
+      parts++
+    }
+  }
   Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxWidth().height(170.dp).background(Brush.verticalGradient(listOf(Color.Black.copy(.6f), Color.Transparent))))
     Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(top = 8.dp)) {
@@ -112,7 +122,7 @@ internal fun Chrome(m: PlayerState, reel: Reel, words: MemoryWords, here: Boolea
         RoundButton(if (m.paused) MemoryIcons.Play else MemoryIcons.Pause, tr(if (m.paused) S.play_memories else S.pause_memories), "memory-pause") { m.paused = !m.paused }
       }
     }
-    Foot(m, reel, words, here, online, message, Modifier.align(Alignment.BottomCenter)) { message = it }
+    if (parts >= 1) Foot(m, reel, words, here, online, message, parts >= PARTS, Modifier.align(Alignment.BottomCenter)) { message = it }
   }
 }
 
@@ -136,7 +146,7 @@ private fun DrawScope.progress(reel: Reel, rtl: Boolean) {
 /** The title, the day and the place of this photo, and what can be done with it. Beside each other where there is room. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Foot(m: PlayerState, reel: Reel, words: MemoryWords, here: Boolean, online: Boolean, message: String?, modifier: Modifier, say: (String) -> Unit) {
+private fun Foot(m: PlayerState, reel: Reel, words: MemoryWords, here: Boolean, online: Boolean, message: String?, isWhole: Boolean, modifier: Modifier, say: (String) -> Unit) {
   val shot = reel.shot
   val policy = LocalMotionPolicy.current
   Column(
@@ -164,7 +174,7 @@ private fun Foot(m: PlayerState, reel: Reel, words: MemoryWords, here: Boolean, 
           )
         }
       }
-      Actions(m, shot, here, online, say)
+      if (isWhole) Actions(m, shot, here, online, say) else Spacer(Modifier.size(162.dp, 48.dp))
     }
   }
 }
@@ -329,5 +339,6 @@ private fun Covers(play: MemoryPlay, pictures: MemoryPictures, spread: () -> Flo
   }
 }
 
+private const val PARTS = 2
 private const val MESSAGE_MS = 4_000L
 private const val POP = 9f
