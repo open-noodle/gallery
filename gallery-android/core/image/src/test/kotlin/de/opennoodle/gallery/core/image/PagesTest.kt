@@ -69,6 +69,7 @@ internal class FakeGraphics : PageGraphics<FakePicture> {
     return picture(picture.text, minOf(side, picture.side))
   }
 
+  override fun toScreen(picture: FakePicture): FakePicture = picture(picture.text, picture.side).also { recycle(picture) }
   override fun shorterSide(picture: FakePicture) = picture.side
   override fun bytes(picture: FakePicture) = 8_192L
   override fun recycle(picture: FakePicture) {

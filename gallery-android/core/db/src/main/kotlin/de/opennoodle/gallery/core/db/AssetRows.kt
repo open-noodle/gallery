@@ -107,7 +107,7 @@ SELECT r.row_key, r.id, r.owner_id, r.type, r.name, r.created_at, r.local_date_t
   r.thumb_hash, NULL, d.volume, d.store_version, d.media_id, d.size, d.modified_at
 FROM json_each(?1) k CROSS JOIN remote_asset r ON r.row_key = k.value
 LEFT JOIN device_asset d ON d.row_key = (
-  SELECT e.row_key FROM device_asset e WHERE e.checksum = r.checksum ORDER BY e.row_key LIMIT 1
+  SELECT e.row_key FROM device_asset e WHERE e.checksum = r.checksum ORDER BY e.available DESC, e.row_key LIMIT 1
 )"""
 
 private const val FILE_COLUMNS = """d.row_key, d.volume, d.store_version, d.media_id, d.type, d.name, d.created_at, d.width, d.height,

@@ -16,6 +16,9 @@ interface PageGraphics<B : Any> {
   /** A copy of the middle of [picture], [side] pixels or fewer. */
   fun square(picture: B, side: Int): B
 
+  /** The same picture where it is drawn fastest. Takes [picture] over. Any thread. */
+  fun toScreen(picture: B): B
+
   fun shorterSide(picture: B): Int
 
   fun bytes(picture: B): Long

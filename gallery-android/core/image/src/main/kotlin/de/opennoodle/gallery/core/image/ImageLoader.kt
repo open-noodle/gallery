@@ -22,12 +22,12 @@ fun interface ServerImages {
 
 /** Pictures of this phone's files. Fails with an [ImageError]. Cancelling ends the work. */
 fun interface DeviceImages<B : Any> {
-  suspend fun load(location: ImageLocation.Device, side: Int): B
+  suspend fun load(location: ImageLocation.Device, side: Int, isSquare: Boolean): B
 }
 
-/** Blocking. Fails with [ImageError.Undecodable]. Never larger than the picture is. */
+/** Blocking. Fails with [ImageError.Undecodable]. Never larger than the picture is; [isSquare] takes the middle of it. */
 fun interface ImageDecode<B : Any> {
-  fun decode(bytes: ByteArray, side: Int): B
+  fun decode(bytes: ByteArray, side: Int, isSquare: Boolean): B
 }
 
 /** [isExact] is false for another size than asked for, shown because the server cannot be asked. */
@@ -67,7 +67,7 @@ class ImageLoader<B : Any>(
     var error: ImageError? = null
     for (location in locations(request, preferRemote())) {
       try {
-        return Loaded(load(location, request.side), isExact = true)
+        return Loaded(load(location, request), isExact = true)
       } catch (e: Exception) {
         if (e is CancellationException) currentCoroutineContext().ensureActive()
         error = preferred(error, ImageError.of(e))
@@ -79,7 +79,7 @@ class ImageLoader<B : Any>(
       val asked = locations(request, preferRemote()).filterIsInstance<ImageLocation.Server>().firstOrNull()
       for (other in asked?.let { otherSizes(photo, it) }.orEmpty()) {
         val bytes = cached(other) ?: continue
-        return Loaded(runCatching { decoded(other, bytes, request.side) }.getOrNull() ?: continue, isExact = false)
+        return Loaded(runCatching { decoded(other, bytes, request) }.getOrNull() ?: continue, isExact = false)
       }
     }
     throw error ?: ImageError.Missing()
@@ -104,16 +104,16 @@ class ImageLoader<B : Any>(
     }
   }
 
-  private suspend fun load(location: ImageLocation, side: Int): B = when (location) {
-    is ImageLocation.Device -> device.load(location, side)
+  private suspend fun load(location: ImageLocation, request: ImageRequest): B = when (location) {
+    is ImageLocation.Device -> device.load(location, request.side, request.isSquare)
     is ImageLocation.Server -> {
       val kept = cached(location)
       val fromCache = if (kept == null) null else try {
-        decoded(location, kept, side)
+        decoded(location, kept, request)
       } catch (_: ImageError.Undecodable) {
         null
       }
-      fromCache ?: decoded(location, fetched(location), side)
+      fromCache ?: decoded(location, fetched(location), request)
     }
   }
 
@@ -122,10 +122,10 @@ class ImageLoader<B : Any>(
     return withContext(io) { cache.get(location.cacheKey!!) }
   }
 
-  private suspend fun decoded(location: ImageLocation.Server, bytes: ByteArray, side: Int): B = decoding.withPermit {
+  private suspend fun decoded(location: ImageLocation.Server, bytes: ByteArray, request: ImageRequest): B = decoding.withPermit {
     withContext(cpu) {
       try {
-        decode.decode(bytes, side)
+        decode.decode(bytes, request.side, request.isSquare)
       } catch (e: ImageError.Undecodable) {
         // What cannot be decoded is not kept, whoever sent it.
         cacheOf(location)?.let { cache -> withContext(io) { cache.remove(location.cacheKey!!) } }
@@ -169,6 +169,8 @@ class ImageLoader<B : Any>(
 
   private suspend fun fetch(location: ImageLocation.Server): ByteArray =
     fetching.withPermit { server.fetch(location) }.also { if (it.isEmpty()) throw ImageError.Unavailable(null) }
+
+  private val ImageRequest.isSquare get() = purpose == ImagePurpose.Cell
 
   /** What may yet work says more than what will not. */
   private fun preferred(one: ImageError?, other: ImageError) = if (one is ImageError.Unavailable) one else other

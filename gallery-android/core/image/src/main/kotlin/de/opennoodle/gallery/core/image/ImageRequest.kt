@@ -23,6 +23,8 @@ sealed interface ImageSubject {
     /** Kept nowhere: not on disk, and not in memory past the screen that shows it. */
     val isLocked: Boolean = false,
     val deviceVersion: Long? = null,
+    /** A camera's raw file, whose preview the system hands out as it lies. */
+    val isRaw: Boolean = false,
   ) : ImageSubject {
     val key get() = PictureKey(ref.row, version)
 
@@ -36,6 +38,7 @@ sealed interface ImageSubject {
       fun of(details: AssetDetails) = Photo(
         details.ref, details.contentVersion, details.thumbHash?.let(Base64Text::encode), details.kind == AssetKind.Video,
         details.isEdited, details.isAnimated, details.visibility == AssetVisibility.Locked, details.deviceVersion,
+        details.name.substringAfterLast('.', "").lowercase() in RAW_EXTENSIONS,
       )
     }
   }
@@ -66,7 +69,7 @@ data class ImageRequest(val subject: ImageSubject, val purpose: ImagePurpose, va
 
 /** Where the bytes of a picture may be. */
 sealed interface ImageLocation {
-  data class Device(val key: DeviceKey, val isVideo: Boolean, val version: Long?) : ImageLocation
+  data class Device(val key: DeviceKey, val isVideo: Boolean, val version: Long?, val isRaw: Boolean = false) : ImageLocation
 
   data class Server(
     val path: List<String>,
@@ -88,7 +91,7 @@ enum class ServerSize { Thumbnail, Preview, Original }
 fun locations(request: ImageRequest, preferRemote: Boolean): List<ImageLocation> = when (val subject = request.subject) {
   is ImageSubject.Face -> listOf(faceLocation(subject))
   is ImageSubject.Photo -> {
-    val device = subject.ref.device?.let { ImageLocation.Device(it, subject.isVideo, subject.deviceVersion) }
+    val device = subject.ref.device?.let { ImageLocation.Device(it, subject.isVideo, subject.deviceVersion, subject.isRaw) }
     val server = subject.ref.remote?.let { serverLocation(it, subject, sizeFor(request)) }
     when {
       server == null -> listOfNotNull(device)
@@ -141,6 +144,12 @@ private fun faceLocation(face: ImageSubject.Face): ImageLocation.Server {
  */
 fun faceOf(filterId: String, space: RemoteId?): ImageSubject.Face? =
   RemoteId.parse(filterId.removePrefix("space-").removePrefix("person:"))?.let { ImageSubject.Face(it, space) }
+
+/** `server/src/utils/mime-types.ts`. */
+internal val RAW_EXTENSIONS = setOf(
+  "3fr", "ari", "arw", "cap", "cin", "cr2", "cr3", "crw", "dcr", "dng", "erf", "fff", "iiq", "k25", "kdc", "mrw", "nef", "nrw", "orf", "ori",
+  "pef", "psd", "raf", "raw", "rw2", "rwl", "sr2", "srf", "srw", "x3f",
+)
 
 internal object Base64Text {
   fun encode(bytes: ByteArray): String = java.util.Base64.getEncoder().encodeToString(bytes)

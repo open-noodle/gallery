@@ -1,7 +1,11 @@
 package de.opennoodle.gallery.core.db
 
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import de.opennoodle.gallery.core.api.DeviceFile
+import de.opennoodle.gallery.core.api.DeviceFileType
+import de.opennoodle.gallery.core.api.FileVersion
 import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.PlaybackStyle
 import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.RowKey
@@ -123,6 +127,28 @@ class IndexFeedTest {
     pass(400)
     assertEquals(listOf(400L, 900L), times())
     assertEquals("everything up to then is in it", 1, latest.size)
+  }
+
+  @Test
+  fun `nor does a photo that was just taken, while a sync goes on`() = scene {
+    collect()
+    pass(400)
+    world.asset("synced")
+    pass(100)
+    val store = DeviceStore(world.db) { world.zone }
+    fun file(id: Long) = DeviceFile(
+      id, "camera", "Camera", true, "IMG_$id.jpg", ".jpg", DeviceFileType.Image, PlaybackStyle.Image, FileVersion(1, 1, 1), World.millis(World.NOON),
+      4, 3, null, 0, false,
+    )
+    store.put("external_primary", "v1", listOf(file(1)))
+    pass(400)
+    assertEquals(listOf(400L, 900L), times())
+    assertEquals(2, latest.size)
+    store.put("external_primary", "v1", (2L..200L).map(::file))
+    pass(1_500)
+    assertEquals("a whole folder waits", 2, latest.size)
+    pass(1_000)
+    assertEquals(201, latest.size)
   }
 
   @Test

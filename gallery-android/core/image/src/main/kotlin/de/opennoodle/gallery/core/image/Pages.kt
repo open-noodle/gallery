@@ -180,6 +180,13 @@ class Pages<B : Any>(
   fun close() {
     scope.cancel()
     clear()
+    closed()
+  }
+
+  private var closed: () -> Unit = {}
+
+  internal fun onClose(block: () -> Unit) {
+    closed = block
   }
 
   private fun colors(geometry: PageGeometry, snapshot: IndexSnapshot, first: Int, until: Int): IntArray {

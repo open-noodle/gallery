@@ -118,7 +118,7 @@ class ImageRequestTest {
   @Test
   fun `a subject is made of what a timeline knows`() {
     val details = AssetDetails(
-      AssetRef(RowKey(0, 4), remoteId, deviceKey), RemoteId(1, 1), AssetKind.Video, "a.mp4", 0, null, 4, 3, 1_000, false, true, null, false, false,
+      AssetRef(RowKey(0, 4), remoteId, deviceKey), RemoteId(1, 1), AssetKind.Video, "a.MP4", 0, null, 4, 3, 1_000, false, true, null, false, false,
       AssetVisibility.Locked, null, null, null, null, byteArrayOf(1, 2, 3), 55, 0,
     )
     val photo = ImageSubject.Photo.of(details)
@@ -126,5 +126,7 @@ class ImageRequestTest {
     assertEquals("AQID", photo.thumbHash)
     assertTrue(photo.isVideo && photo.isEdited && photo.isLocked)
     assertEquals(55L, photo.deviceVersion)
+    assertFalse(photo.isRaw)
+    assertTrue(setOf("dng", "cr3", "raf").all { it in RAW_EXTENSIONS })
   }
 }

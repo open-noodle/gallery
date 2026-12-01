@@ -180,6 +180,13 @@ class Tiles<B : Any>(
   fun close() {
     scope.cancel()
     clear()
+    closed()
+  }
+
+  private var closed: () -> Unit = {}
+
+  internal fun onClose(block: () -> Unit) {
+    closed = block
   }
 
   private fun start(entry: Entry, tier: TileTier) {
@@ -317,6 +324,8 @@ class Tiles<B : Any>(
         picture = result.picture
         if (!result.isExact) error = ImageError.Unavailable(null)
         else if (!photo.isLocked && photo.key !in squares) squares.put(photo.key, graphics.square(picture, Squares.SIDE))
+        currentCoroutineContext().ensureActive()
+        picture = graphics.toScreen(picture)
       }
       currentCoroutineContext().ensureActive()
     } catch (e: CancellationException) {
