@@ -23,6 +23,12 @@ class IndexBenchmark {
       PureBenchmark().assertWithin("patch of 100", 20.0) { runBlocking { db.read { query.retiled(this, snapshot, rows, 2) } } }
       val keys = List(500) { snapshot.key(it * (snapshot.size / 500)) }
       PureBenchmark().assertWithin("details of 500", 60.0) { runBlocking { db.read { assetDetails(keys, seed.account) } } }
+      val some = runBlocking { db.read { query("SELECT id FROM remote_asset WHERE visibility = 'timeline' AND deleted_at IS NULL LIMIT 500") { it.id(0) } } }
+      var archive = false
+      PureBenchmark().assertWithin("500 archived, and back", 250.0) {
+        archive = !archive
+        runBlocking { db.write(urgent = true) { patchVisibility(some, if (archive) "archive" else "timeline", 1) } }
+      }
       runBlocking { db.close() }
     } finally {
       dir.deleteRecursively()

@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.AccountKey
 import java.time.ZoneId
+import java.util.SplittableRandom
 
 // The vocabulary of World for what the timelines other than the main one read.
 
@@ -37,4 +38,38 @@ suspend fun World.shows(scope: TimelineScope, account: AccountKey? = session.acc
 suspend fun World.names(snapshot: IndexSnapshot): List<String> {
   val remote = db.read { query("SELECT row_key, id FROM remote_asset") { it.long(0) to nameOf(it.id(1)) }.toMap() }
   return List(snapshot.size) { i -> snapshot.keyLow(i).let { remote[it] ?: runCatching { fileName(it) }.getOrDefault("gone") } }
+}
+
+/** Forty photos on every kind of path. */
+internal suspend fun World.everyPath(seed: Long) {
+  val random = SplittableRandom(seed)
+  fun chance(percent: Int) = random.nextInt(100) < percent
+  fun <T> List<T>.any() = this[random.nextInt(size)]
+  val owners = listOf(viewer, viewer, "partner", "shy", "peer")
+  partner("partner")
+  partner("shy", inTimeline = false)
+  for (album in 0 until 3) remoteAlbum("album $album")
+  for (space in 0 until 3) {
+    if (chance(75)) member("space $space", shown = chance(60))
+    if (chance(40)) linkLibrary("space $space", "library ${random.nextInt(2)}")
+    for (album in 0 until 3) if (chance(50)) {
+      linkAlbum("space $space", "linked $album", shown = chance(60))
+      if (chance(40)) hide("space $space", "linked $album")
+    }
+  }
+  for (i in 0 until 40) {
+    val name = "asset $i"
+    asset(
+      name, owner = owners.any(), at = "2024-01-0${1 + random.nextInt(3)}T12:00:0${random.nextInt(2)}Z", type = if (chance(40)) "video" else "image",
+      visibility = if (chance(70)) "timeline" else listOf("archive", "hidden", "locked").any(), deleted = chance(15),
+      stack = if (chance(40)) "stack ${random.nextInt(4)}" else null, library = if (chance(25)) "library ${random.nextInt(2)}" else null,
+      favorite = chance(50),
+    )
+    if (chance(35)) inSpace("space ${random.nextInt(3)}", name)
+    if (chance(35)) inAlbum("linked ${random.nextInt(3)}", name)
+    if (chance(50)) remoteAlbum("album ${random.nextInt(3)}", name)
+    if (chance(50)) city(name, listOf("Berlin", "Paris").any())
+    if (chance(50)) face("person ${random.nextInt(2)}", name)
+  }
+  for (i in 0 until 4) if (chance(80)) stack("stack $i", cover = if (chance(80)) "asset ${random.nextInt(40)}" else "never synced", owner = listOf(viewer, viewer, "peer").any())
 }

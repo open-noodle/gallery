@@ -133,6 +133,16 @@ into pages keyed by the photos on them, `Tiles` holds one picture per photo. All
 | `./gradlew :core:image:connectedDebugAndroidTest` | formats, pages and the media store on the connected emulator |
 | `./gradlew :core:sync:scaleTest` | includes an open timeline during a first sync of 100,000 |
 
+## Actions
+
+`eligibility` in `core:api` is the whole rule of what an action does to a selection (appendix B); a screen shows what `offeredActions`
+returns. `Selection` holds rows and what is known of them; before a mutation takes photos away it is told (`leaves`), afterwards what was
+done (`settled`). `AssetMutations` in `core:sync` asks the server in steps and writes what it confirmed with `core:db`'s `Patches.kt`,
+where a new field that sync also writes needs its case: a stream that began before a change must not take it back (`PatchTest` runs
+every field against every order). Mutations live in `Mutation`, what any core has to do with one in `MutationConformance`.
+
+No device file is deleted: `DeviceDeletion.Off` is the only implementation there is.
+
 ## Generated, never committed
 
 - `core:rest`: models and calls from `open-api/immich-openapi-specs.json`, by `build-logic`'s `OpenApi` (its comment says

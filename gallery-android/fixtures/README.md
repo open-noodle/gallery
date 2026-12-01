@@ -106,7 +106,7 @@ empty selection is what withholds Share); the one exception, Remove from album i
 
 `actions/viewer-eligibility.json` is the full truth table of `ActionButtonType.shouldShow` (`lib/utils/action_button.utils.dart`), the pure function
 behind the asset viewer menu: every combination of the inputs it reads (4 asset storage kinds, owner, archived, locked view, stacked, 5 album
-states, troubleshooting, casting, 7 timeline origins, 1 or 2 selected), 14,336 rows. `masks[i]` has bit `k` set when `buttons[k]` is shown for the
+states, troubleshooting, casting, 7 timeline origins, 1 or 2 selected), 17,920 rows. `masks[i]` has bit `k` set when `buttons[k]` is shown for the
 combination whose mixed-radix digits over `inputs` (first input most significant) are `i`.
 
 ## Can the fixtures fail?
@@ -130,7 +130,7 @@ combination whose mixed-radix digits over `inputs` (first input most significant
   `CollectionSortFixtureTest` and `ScrollDrainFixtureTest` run one JUnit test per case, named by the case id.
 - `FixtureCoverageTest` fails when a file has a suite no runner consumes and `Suites.pending` does not list, a step whose `fn` the runner lacks,
   a tag the runner does not handle (a tag is never skipped silently), or a `pending` entry that has a runner or no file by now.
-  A slice that adds a runner (the action matrix and viewer table in 15 and 16) removes its `pending` line.
+  A slice that adds a runner removes its `pending` line; a suite that a module runs itself is listed in `elsewhere`.
 - Re-recording a fixture in Dart therefore fails the Kotlin build in the same PR until the Kotlin side agrees.
 - `ContractServer` (also in that module) serves `mobile/test/fixtures/{search,cleanup}_contract` over MockWebServer with the strict rule of
   those READMEs; see `Contract.kt`.
@@ -138,7 +138,8 @@ combination whose mixed-radix digits over `inputs` (first input most significant
 - The sync scenarios run in `core:sync` (`SyncFixtureTest`): the engine against a server that answers as recorded, compared
   after every sync call. What it does instead where a scenario is tagged `native-differs` or `native-undefined` is written there.
 
-Still to build: the actions runners.
+- The action matrix and the viewer's table run in `core:api` (`ActionFixtureTest`, `ViewerFixtureTest`), row by row, with device deletion
+  allowed, as the Flutter app has it. What differs while it is off is `EligibilityTest`'s.
 
 Marking a ledger row `fixture` (`gallery-android/parity/files.csv`, `cases.csv`) happens when its case passes in both apps, with
 `kotlin_test: ClassName` in the note; then run `node gallery-android/parity/ledger.mjs check --slice N`. The Dart exporters

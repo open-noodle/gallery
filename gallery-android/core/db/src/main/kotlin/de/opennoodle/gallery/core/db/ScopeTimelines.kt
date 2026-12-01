@@ -26,14 +26,14 @@ internal fun indexQuery(scope: TimelineScope, account: AccountKey?, zone: ZoneId
     TimelineScope.Archive -> Listed(ARCHIVE, account)
     TimelineScope.Trash -> Listed(TRASH, account)
     // A row that changes its kind is only retiled.
-    TimelineScope.Videos -> Listed(VIDEOS, account, isPatchable = false)
-    TimelineScope.RecentlyTaken -> Listed(OWNED, account, account.userId)
-    is TimelineScope.Partner -> Listed(OWNED, account, scope.user)
+    TimelineScope.Videos -> Listed(VIDEOS, account, isPatchable = false, showsTimelineOnly = true)
+    TimelineScope.RecentlyTaken -> Listed(OWNED, account, account.userId, showsTimelineOnly = true)
+    is TimelineScope.Partner -> Listed(OWNED, account, scope.user, showsTimelineOnly = true)
     is TimelineScope.Album -> Listed(ALBUM, account, scope.album, orderedBy = ALBUM_ORDER)
     is TimelineScope.SpaceAlbum -> Listed(SPACE_ALBUM, account, scope.album)
     is TimelineScope.Space -> Listed(SPACE, account, scope.space)
-    is TimelineScope.Person -> Listed(PERSON, account, scope.person)
-    is TimelineScope.Place -> Listed(PLACE, account, scope.city)
+    is TimelineScope.Person -> Listed(PERSON, account, scope.person, showsTimelineOnly = true)
+    is TimelineScope.Place -> Listed(PLACE, account, scope.city, showsTimelineOnly = true)
     is TimelineScope.RemoteAssets -> Listed(NAMED, account, scope.assets.joinToString("\",\"", "[\"", "\"]") { it.toString().replace("-", "") })
     TimelineScope.RecentlyAdded -> RecentlyAdded(account, zone)
     is TimelineScope.Main, is TimelineScope.DeviceAlbum, is TimelineScope.Other -> null
@@ -46,6 +46,7 @@ private class Listed(
   private val account: AccountKey,
   private val argument: Any? = null,
   override val isPatchable: Boolean = true,
+  override val showsTimelineOnly: Boolean = false,
   /** Says whether the list is there at all, and 'asc' or 'desc'. */
   private val orderedBy: String? = null,
 ) : IndexQuery {

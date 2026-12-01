@@ -7,15 +7,14 @@ object Suites {
   val runners: List<SuiteRunner> = listOf(CollectionSortRunner, ScrollDrainRunner)
 
   /** Suite to the slice that adds its runner (spec 10). An entry goes when its runner lands: Coverage fails on a stale one. */
-  val pending = mapOf(
-    "actions" to "slice 16, appendix B as a fixture",
-    "viewer-eligibility" to "slice 15, the viewer menu",
-  )
+  val pending = emptyMap<String, String>()
 
   /** Suites that a module runs in its own tests, because they need more than pure functions. */
   val elsewhere = mapOf(
     "backup-queries" to "core:db, FlutterPlanTest",
     "sync" to "core:sync, SyncFixtureTest",
+    "actions" to "core:api, ActionFixtureTest",
+    "viewer-eligibility" to "core:api, ViewerFixtureTest",
     "sync-canonical-schema" to "core:db, CanonicalExportTest",
   )
 

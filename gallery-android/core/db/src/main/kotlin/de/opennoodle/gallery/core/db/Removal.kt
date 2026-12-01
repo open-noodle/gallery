@@ -17,6 +17,7 @@ fun Transaction.deleteAssets(ids: Collection<RemoteId>) {
     val bytes = id.toBytes()
     deleteAbout(bytes)
     execute("DELETE FROM remote_asset WHERE id = ?1", bytes)
+    forgetPatches(bytes, "remote_asset", "remote_exif")
   }
   val gone = ids as? Set ?: ids.toSet()
   query("SELECT id, thumbnail_asset_id FROM remote_album WHERE thumbnail_asset_id IS NOT NULL") { it.id(0) to it.id(1) }
