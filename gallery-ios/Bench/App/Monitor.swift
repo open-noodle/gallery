@@ -120,7 +120,7 @@ import UIKit
       pace.forget()
       try? await Task.sleep(for: .milliseconds(90))
       let end = v.offset < 4 || v.offset > Double(s.contentSize.height) + Double(s.contentInset.top) - Double(s.bounds.height) - 4
-      if !s.isTracking && !end && (abs(pace.speed) < abs(speed) / 2 || pace.speed * speed < 0) { report.stopped += 1 }
+      if !s.isTracking && !v.scrubbing && !end && (abs(pace.speed) < abs(speed) / 2 || pace.speed * speed < 0) { report.stopped += 1 }
     }
   }
 }
