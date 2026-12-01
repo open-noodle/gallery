@@ -1,0 +1,206 @@
+{
+  "format": 1,
+  "suite": "sync",
+  "id": "incomplete_stream",
+  "description": "The stream ends without SyncCompleteV1: nothing is pruned and parked memory links are not replayed.",
+  "tags": [
+    "native-differs"
+  ],
+  "server": {
+    "version": "5.12.0",
+    "syncRequestTypes": null
+  },
+  "currentUserId": "user-1",
+  "syncs": [
+    {
+      "streams": [
+        "sync-1-stream-1.ndjson"
+      ],
+      "tags": [
+        "native-differs"
+      ],
+      "note": "Flutter reports success (returned: true) for a stream with no SyncCompleteV1. Spec 4.4 rule 5: the native app treats it as incomplete, prunes nothing and does not report success. The tables are equal; the result is not.",
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV1",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV1",
+              "MemoryToAssetsV1",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV2",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1"
+            ],
+            "acks": [
+              "AuthUserV2|1",
+              "UserV1|4",
+              "AssetV2|6",
+              "MemoryToAssetV2|7",
+              "MemoryV2|8"
+            ]
+          }
+        ],
+        "ackDeletes": [
+          "albumV1",
+          "assetExifV1",
+          "partnerAssetExifV1",
+          "albumAssetExifCreateV1",
+          "albumAssetExifUpdateV1",
+          "assetV1",
+          "partnerAssetV1",
+          "albumAssetCreateV1",
+          "albumAssetUpdateV1",
+          "assetV1",
+          "assetV2"
+        ],
+        "tables": {
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "is_admin": false,
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary",
+                "quota_size_in_bytes": 0,
+                "quota_usage_in_bytes": 0,
+                "pin_code": null
+              }
+            ]
+          },
+          "memory": {
+            "rows": [
+              {
+                "id": "memory-1",
+                "created_at": 1767225600000,
+                "deleted_at": null,
+                "owner_id": "user-1",
+                "type": "onThisDay",
+                "data": {
+                  "year": 2020
+                },
+                "is_saved": false,
+                "memory_at": 1767225600000,
+                "seen_at": null,
+                "show_at": null,
+                "hide_at": null
+              }
+            ]
+          },
+          "remote_asset": {
+            "rows": [
+              {
+                "name": "asset-1.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-1",
+                "checksum": "checksum-asset-1",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": false
+              },
+              {
+                "name": "asset-orphan.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-orphan",
+                "checksum": "checksum-asset-orphan",
+                "is_favorite": false,
+                "owner_id": "user-3",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": false
+              }
+            ]
+          },
+          "user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary"
+              },
+              {
+                "id": "user-2",
+                "name": "User Two",
+                "email": "user2@example.com",
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary"
+              },
+              {
+                "id": "user-3",
+                "name": "User Three",
+                "email": "user3@example.com",
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

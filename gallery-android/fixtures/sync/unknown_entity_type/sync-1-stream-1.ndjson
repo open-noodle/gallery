@@ -1,0 +1,3 @@
+{"type":"AuthUserV2","data":{"id":"user-1","email":"user1@example.com","name":"User One","isAdmin":false,"hasProfileImage":false,"deletedAt":null,"oauthId":null,"pinCode":null,"profileChangedAt":"2026-01-01T00:00:00.000Z","quotaSizeInBytes":null,"quotaUsageInBytes":0,"storageLabel":null},"ack":"AuthUserV2|1"}
+{"type":"UserV1","data":{"id":"user-2","email":"user2@example.com","name":"User Two","hasProfileImage":false,"deletedAt":null,"profileChangedAt":"2026-01-01T00:00:00.000Z"},"ack":"UserV1|2"}
+{"type":"FutureThingV9","data":{},"ack":"FutureThingV9|99"}

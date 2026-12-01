@@ -1,0 +1,87 @@
+{
+  "format": 1,
+  "suite": "sync",
+  "id": "unknown_entity_type",
+  "description": "A line whose type this client does not know. Flutter aborts the whole sync with an error; there is no skip.",
+  "tags": [
+    "native-undefined"
+  ],
+  "server": {
+    "version": "5.12.0",
+    "syncRequestTypes": null
+  },
+  "currentUserId": "user-1",
+  "syncs": [
+    {
+      "streams": [
+        "sync-1-stream-1.ndjson"
+      ],
+      "tags": [
+        "native-undefined"
+      ],
+      "note": "FutureThingV9 is not a SyncEntityType this client knows. The parser null-checks the decoded type, so the call throws and the lines before it are lost for this run (the batch was never acked). Spec 4.4 rule 3 does not say what the native app does with an unknown type.",
+      "expected": {
+        "returned": false,
+        "thrown": "_TypeError",
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV1",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV1",
+              "MemoryToAssetsV1",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV2",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1"
+            ],
+            "acks": []
+          }
+        ],
+        "ackDeletes": [
+          "albumV1",
+          "assetExifV1",
+          "partnerAssetExifV1",
+          "albumAssetExifCreateV1",
+          "albumAssetExifUpdateV1",
+          "assetV1",
+          "partnerAssetV1",
+          "albumAssetCreateV1",
+          "albumAssetUpdateV1",
+          "assetV1",
+          "assetV2"
+        ],
+        "tables": {}
+      }
+    }
+  ]
+}

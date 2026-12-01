@@ -1,0 +1,156 @@
+{
+  "format": 1,
+  "suite": "sync",
+  "id": "request_types_gallery_rc_lying_version",
+  "description": "An RC image reporting the bare upstream version but declaring its types: the declaration wins.",
+  "tags": [
+    "request-types"
+  ],
+  "server": {
+    "version": "3.4.2",
+    "syncRequestTypes": [
+      "AlbumsV1",
+      "AlbumsV2",
+      "AlbumUsersV1",
+      "AlbumToAssetsV1",
+      "AlbumAssetsV1",
+      "AlbumAssetsV2",
+      "AlbumAssetExifsV1",
+      "AssetsV1",
+      "AssetsV2",
+      "AssetExifsV1",
+      "AssetEditsV1",
+      "AssetMetadataV1",
+      "AssetOcrV1",
+      "AssetFavoritesV1",
+      "AuthUsersV1",
+      "AuthUsersV2",
+      "MemoriesV1",
+      "MemoriesV2",
+      "MemoryToAssetsV1",
+      "MemoryToAssetsV2",
+      "PartnersV1",
+      "PartnerAssetsV1",
+      "PartnerAssetsV2",
+      "PartnerAssetExifsV1",
+      "PartnerStacksV1",
+      "StacksV1",
+      "UsersV1",
+      "PeopleV1",
+      "AssetFacesV1",
+      "AssetFacesV2",
+      "AssetFacesV3",
+      "UserMetadataV1",
+      "SharedSpacesV1",
+      "SharedSpaceMembersV1",
+      "SharedSpaceAssetsV1",
+      "SharedSpaceAssetExifsV1",
+      "SharedSpaceToAssetsV1",
+      "SharedSpaceStacksV1",
+      "LibrariesV1",
+      "LibraryAssetsV1",
+      "LibraryAssetExifsV1",
+      "SharedSpaceLibrariesV1",
+      "SharedSpaceAlbumsV1",
+      "SharedSpaceAlbumLinksV1",
+      "SharedSpaceAlbumFoldersV1",
+      "SharedSpaceAlbumToAssetsV1",
+      "SharedSpaceAlbumAssetsV1",
+      "SharedSpaceAlbumAssetExifsV1",
+      "SharedSpaceAlbumHiddensV1"
+    ]
+  },
+  "currentUserId": "user-1",
+  "syncs": [
+    {
+      "streams": [
+        "sync-1-stream-1.ndjson"
+      ],
+      "tags": [],
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV2",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV2",
+              "MemoryToAssetsV2",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV3",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1",
+              "SharedSpaceAlbumFoldersV1",
+              "AssetFavoritesV1",
+              "SharedSpaceStacksV1"
+            ],
+            "acks": [
+              "AuthUserV2|1",
+              "SyncCompleteV1|2"
+            ]
+          }
+        ],
+        "ackDeletes": [
+          "albumV1",
+          "assetExifV1",
+          "partnerAssetExifV1",
+          "albumAssetExifCreateV1",
+          "albumAssetExifUpdateV1",
+          "assetV1",
+          "partnerAssetV1",
+          "albumAssetCreateV1",
+          "albumAssetUpdateV1",
+          "assetV1",
+          "assetV2"
+        ],
+        "tables": {
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "is_admin": false,
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary",
+                "quota_size_in_bytes": 0,
+                "quota_usage_in_bytes": 0,
+                "pin_code": null
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

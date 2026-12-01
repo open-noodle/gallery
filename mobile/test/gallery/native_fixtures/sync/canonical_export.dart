@@ -9,6 +9,9 @@
 //    columns are the decoded JSON.
 //  - Rows are sorted by the primary key columns (all columns when there is no key): null first, then numbers, then
 //    strings by UTF-16 code unit order. Row order in storage never matters.
+//  - Columns the app fills from the database clock (CURRENT_TIMESTAMP defaults that sync never sets) are left out, because no
+//    recorded stream can pin them: `memory.updated_at`.
+//  - `memory.data` holds JSON text; it is exported decoded.
 //  - Tables the sync never writes (device albums and assets, trash mirror, store, settings) are left out.
 import 'dart:convert';
 
@@ -24,17 +27,36 @@ const _excluded = {
   'settings_entity',
 };
 
+const _clockColumns = {
+  'memory': {'updated_at'},
+};
+const _jsonTextColumns = {
+  'memory': {'data'},
+};
+
 String logicalTableName(String sqlName) =>
     sqlName.endsWith('_entity') ? sqlName.substring(0, sqlName.length - 7) : sqlName;
 
-Object? _canonicalValue(GeneratedColumn column, Object? raw) {
-  if (raw == null) return null;
-  final converter = column.typeConverter;
+Object? _canonicalValue(String table, GeneratedColumn column, Object? raw) {
+  if (raw == null) {
+    return null;
+  }
+  if (_jsonTextColumns[table]?.contains(column.$name) ?? false) {
+    return jsonDecode(raw as String);
+  }
+  // The app's clamped date-time column is a custom TEXT type holding an ISO string.
+  if (column.type is DialectAwareSqlType<DateTime>) {
+    return _epochMs(raw);
+  }
+  final converter = column is GeneratedColumnWithTypeConverter ? column.converter : null;
   if (converter != null) {
-    // ignore: avoid_dynamic_calls
     final converted = (converter as dynamic).fromSql(raw);
-    if (converted is Enum) return converted.name;
-    if (converted is DateTime) return converted.toUtc().millisecondsSinceEpoch;
+    if (converted is Enum) {
+      return converted.name;
+    }
+    if (converted is DateTime) {
+      return converted.toUtc().millisecondsSinceEpoch;
+    }
     if (converted is Map || converted is List || converted is num || converted is String || converted is bool) {
       return converted;
     }
@@ -44,22 +66,34 @@ Object? _canonicalValue(GeneratedColumn column, Object? raw) {
     case DriftSqlType.bool:
       return raw is bool ? raw : (raw as num) != 0;
     case DriftSqlType.dateTime:
-      if (raw is String)
-        return DateTime.parse(raw.endsWith('Z') || raw.contains('+') ? raw : '${raw}Z').toUtc().millisecondsSinceEpoch;
-      return DateTime.fromMillisecondsSinceEpoch((raw as int) * 1000, isUtc: true).millisecondsSinceEpoch;
+      return _epochMs(raw);
     default:
       return raw;
   }
+}
+
+int _epochMs(Object raw) {
+  if (raw is String) {
+    return DateTime.parse(raw.endsWith('Z') || raw.contains('+') ? raw : '${raw}Z').toUtc().millisecondsSinceEpoch;
+  }
+  return DateTime.fromMillisecondsSinceEpoch((raw as int) * 1000, isUtc: true).millisecondsSinceEpoch;
 }
 
 int _compare(Object? a, Object? b) {
   int rank(Object? v) => v == null ? 0 : (v is num || v is bool ? 1 : 2);
   final ra = rank(a);
   final rb = rank(b);
-  if (ra != rb) return ra.compareTo(rb);
-  if (ra == 0) return 0;
-  if (ra == 1) return (a is bool ? (a ? 1 : 0) : a as num).compareTo(b is bool ? (b ? 1 : 0) : b as num);
-  return (a as String).compareTo(b as String);
+  if (ra != rb) {
+    return ra.compareTo(rb);
+  }
+  if (ra == 0) {
+    return 0;
+  }
+  if (ra == 1) {
+    num asNum(Object? v) => v is bool ? (v ? 1 : 0) : v! as num;
+    return asNum(a).compareTo(asNum(b));
+  }
+  return (a! as String).compareTo(b! as String);
 }
 
 /// Every synced table as `{table: {columns, primaryKey, rows}}`, in table-name order.
@@ -68,24 +102,23 @@ Future<Map<String, Object?>> exportCanonicalTables(Drift db) async {
     ..sort((a, b) => a.actualTableName.compareTo(b.actualTableName));
   final out = <String, Object?>{};
   for (final table in tables) {
-    final columns = table.$columns.toList();
+    final logical = logicalTableName(table.actualTableName);
+    final columns = table.$columns.where((c) => !(_clockColumns[logical]?.contains(c.$name) ?? false)).toList();
     final pk = (table.$primaryKey.isEmpty ? columns : table.$primaryKey.toList()).map((c) => c.$name).toList();
     final raw = await db.customSelect('SELECT * FROM "${table.actualTableName}"').get();
     final rows = [
-      for (final r in raw) {for (final c in columns) c.$name: _canonicalValue(c, r.data[c.$name])},
+      for (final r in raw) {for (final c in columns) c.$name: _canonicalValue(logical, c, r.data[c.$name])},
     ];
     rows.sort((a, b) {
       for (final key in pk) {
         final c = _compare(a[key], b[key]);
-        if (c != 0) return c;
+        if (c != 0) {
+          return c;
+        }
       }
       return 0;
     });
-    out[logicalTableName(table.actualTableName)] = {
-      'columns': columns.map((c) => c.$name).toList(),
-      'primaryKey': pk,
-      'rows': rows,
-    };
+    out[logical] = {'columns': columns.map((c) => c.$name).toList(), 'primaryKey': pk, 'rows': rows};
   }
   return out;
 }

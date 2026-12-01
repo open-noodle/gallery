@@ -1,0 +1,736 @@
+{
+  "format": 1,
+  "suite": "sync",
+  "id": "reset_then_resync",
+  "description": "The server asks for a reset; the resync returns less. After SyncCompleteV1 the tables hold only the resync.",
+  "tags": [],
+  "server": {
+    "version": "5.12.0",
+    "syncRequestTypes": null
+  },
+  "currentUserId": "user-1",
+  "syncs": [
+    {
+      "streams": [
+        "sync-1-stream-1.ndjson"
+      ],
+      "tags": [],
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV1",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV1",
+              "MemoryToAssetsV1",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV2",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1"
+            ],
+            "acks": [
+              "AuthUserV2|1",
+              "UserV1|4",
+              "PartnerV1|5",
+              "AssetV2|8",
+              "AssetExifV1|10",
+              "AssetEditV1|11",
+              "AssetMetadataV1|12",
+              "PartnerAssetV2|13",
+              "PartnerAssetExifV1|14",
+              "AlbumV2|15",
+              "AlbumUserV1|16",
+              "AlbumAssetCreateV2|17",
+              "AlbumAssetExifCreateV1|18",
+              "AlbumToAssetV1|20",
+              "MemoryV2|21",
+              "MemoryToAssetV2|22",
+              "StackV1|23",
+              "UserMetadataV1|24",
+              "PersonV1|25",
+              "AssetFaceV3|26",
+              "AssetOcrV1|27",
+              "AssetFavoriteV1|28",
+              "SyncCompleteV1|29"
+            ]
+          }
+        ],
+        "ackDeletes": [
+          "albumV1",
+          "assetExifV1",
+          "partnerAssetExifV1",
+          "albumAssetExifCreateV1",
+          "albumAssetExifUpdateV1",
+          "assetV1",
+          "partnerAssetV1",
+          "albumAssetCreateV1",
+          "albumAssetUpdateV1",
+          "assetV1",
+          "assetV2"
+        ],
+        "tables": {
+          "asset_edit": {
+            "rows": [
+              {
+                "id": "edit-1",
+                "asset_id": "asset-1",
+                "action": "crop",
+                "parameters": {
+                  "height": 50,
+                  "width": 50,
+                  "x": 0,
+                  "y": 0
+                },
+                "sequence": 0
+              }
+            ]
+          },
+          "asset_face": {
+            "rows": [
+              {
+                "id": "face-1",
+                "asset_id": "asset-1",
+                "person_id": "person-1",
+                "image_width": 200,
+                "image_height": 100,
+                "bounding_box_x1": 10,
+                "bounding_box_y1": 10,
+                "bounding_box_x2": 60,
+                "bounding_box_y2": 60,
+                "source_type": "machine-learning",
+                "is_visible": true,
+                "deleted_at": null
+              }
+            ]
+          },
+          "asset_ocr": {
+            "rows": [
+              {
+                "id": "ocr-1",
+                "asset_id": "asset-1",
+                "x1": 0.1,
+                "y1": 0.1,
+                "x2": 0.9,
+                "y2": 0.1,
+                "x3": 0.9,
+                "y3": 0.2,
+                "x4": 0.1,
+                "y4": 0.2,
+                "box_score": 0.9,
+                "text_score": 0.8,
+                "recognized_text": "hello",
+                "is_visible": true
+              }
+            ]
+          },
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "is_admin": false,
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary",
+                "quota_size_in_bytes": 0,
+                "quota_usage_in_bytes": 0,
+                "pin_code": null
+              }
+            ]
+          },
+          "memory_asset": {
+            "rows": [
+              {
+                "asset_id": "asset-1",
+                "memory_id": "memory-1"
+              }
+            ]
+          },
+          "memory": {
+            "rows": [
+              {
+                "id": "memory-1",
+                "created_at": 1767225600000,
+                "deleted_at": null,
+                "owner_id": "user-1",
+                "type": "onThisDay",
+                "data": {
+                  "year": 2020
+                },
+                "is_saved": false,
+                "memory_at": 1767225600000,
+                "seen_at": null,
+                "show_at": null,
+                "hide_at": null
+              }
+            ]
+          },
+          "partner": {
+            "rows": [
+              {
+                "shared_by_id": "user-2",
+                "shared_with_id": "user-1",
+                "in_timeline": true
+              }
+            ]
+          },
+          "person": {
+            "rows": [
+              {
+                "id": "person-1",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "owner_id": "user-1",
+                "name": "Alice",
+                "face_asset_id": null,
+                "is_favorite": false,
+                "is_hidden": false,
+                "color": null,
+                "birth_date": null
+              }
+            ]
+          },
+          "remote_album_asset": {
+            "rows": [
+              {
+                "asset_id": "asset-1",
+                "album_id": "album-1"
+              },
+              {
+                "asset_id": "asset-a1",
+                "album_id": "album-1"
+              }
+            ]
+          },
+          "remote_album": {
+            "rows": [
+              {
+                "id": "album-1",
+                "name": "Album One",
+                "description": "",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "thumbnail_asset_id": null,
+                "is_activity_enabled": false,
+                "order": "desc"
+              }
+            ]
+          },
+          "remote_album_user": {
+            "rows": [
+              {
+                "album_id": "album-1",
+                "user_id": "user-1",
+                "role": "owner"
+              }
+            ]
+          },
+          "remote_asset_cloud_id": {
+            "rows": [
+              {
+                "asset_id": "asset-1",
+                "cloud_id": null,
+                "created_at": null,
+                "adjustment_time": null,
+                "latitude": null,
+                "longitude": null
+              }
+            ]
+          },
+          "remote_asset": {
+            "rows": [
+              {
+                "name": "asset-1.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-1",
+                "checksum": "checksum-asset-1",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": false
+              },
+              {
+                "name": "asset-2.jpg",
+                "type": "video",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": 12000,
+                "id": "asset-2",
+                "checksum": "checksum-asset-2",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": "stack-1",
+                "library_id": null,
+                "is_edited": false
+              },
+              {
+                "name": "asset-3.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-3",
+                "checksum": "checksum-asset-3",
+                "is_favorite": true,
+                "owner_id": "user-1",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": "stack-1",
+                "library_id": null,
+                "is_edited": false
+              },
+              {
+                "name": "asset-a1.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-a1",
+                "checksum": "checksum-asset-a1",
+                "is_favorite": false,
+                "owner_id": "user-3",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": false
+              },
+              {
+                "name": "asset-p1.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-p1",
+                "checksum": "checksum-asset-p1",
+                "is_favorite": false,
+                "owner_id": "user-2",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": false
+              }
+            ]
+          },
+          "remote_exif": {
+            "rows": [
+              {
+                "asset_id": "asset-1",
+                "city": "Berlin",
+                "state": null,
+                "country": "Germany",
+                "date_time_original": 1767225600000,
+                "description": "",
+                "height": 100,
+                "width": 200,
+                "exposure_time": "1/100",
+                "f_number": 2.8,
+                "file_size": 1234,
+                "focal_length": 35.0,
+                "latitude": 52.5,
+                "longitude": 13.4,
+                "iso": 100,
+                "make": "Acme",
+                "model": "Cam 1",
+                "lens": null,
+                "orientation": "1",
+                "time_zone": "UTC",
+                "rating": null,
+                "projection_type": null
+              },
+              {
+                "asset_id": "asset-2",
+                "city": "Berlin",
+                "state": null,
+                "country": "Germany",
+                "date_time_original": 1767225600000,
+                "description": "",
+                "height": 100,
+                "width": 200,
+                "exposure_time": "1/100",
+                "f_number": 2.8,
+                "file_size": 1234,
+                "focal_length": 35.0,
+                "latitude": 52.5,
+                "longitude": 13.4,
+                "iso": 100,
+                "make": "Acme",
+                "model": "Cam 1",
+                "lens": null,
+                "orientation": "1",
+                "time_zone": "UTC",
+                "rating": null,
+                "projection_type": null
+              },
+              {
+                "asset_id": "asset-a1",
+                "city": "Berlin",
+                "state": null,
+                "country": "Germany",
+                "date_time_original": 1767225600000,
+                "description": "",
+                "height": 100,
+                "width": 200,
+                "exposure_time": "1/100",
+                "f_number": 2.8,
+                "file_size": 1234,
+                "focal_length": 35.0,
+                "latitude": 52.5,
+                "longitude": 13.4,
+                "iso": 100,
+                "make": "Acme",
+                "model": "Cam 1",
+                "lens": null,
+                "orientation": "1",
+                "time_zone": "UTC",
+                "rating": null,
+                "projection_type": null
+              },
+              {
+                "asset_id": "asset-p1",
+                "city": "Berlin",
+                "state": null,
+                "country": "Germany",
+                "date_time_original": 1767225600000,
+                "description": "",
+                "height": 100,
+                "width": 200,
+                "exposure_time": "1/100",
+                "f_number": 2.8,
+                "file_size": 1234,
+                "focal_length": 35.0,
+                "latitude": 52.5,
+                "longitude": 13.4,
+                "iso": 100,
+                "make": "Acme",
+                "model": "Cam 1",
+                "lens": null,
+                "orientation": "1",
+                "time_zone": "UTC",
+                "rating": null,
+                "projection_type": null
+              }
+            ]
+          },
+          "stack": {
+            "rows": [
+              {
+                "id": "stack-1",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "owner_id": "user-1",
+                "primary_asset_id": "asset-2"
+              }
+            ]
+          },
+          "user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary"
+              },
+              {
+                "id": "user-2",
+                "name": "User Two",
+                "email": "user2@example.com",
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary"
+              },
+              {
+                "id": "user-3",
+                "name": "User Three",
+                "email": "user3@example.com",
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary"
+              }
+            ]
+          },
+          "user_metadata": {
+            "rows": [
+              {
+                "user_id": "user-1",
+                "key": "preferences",
+                "value": {
+                  "albums": {
+                    "defaultAssetOrder": "desc"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "streams": [
+        "sync-2-stream-1.ndjson",
+        "sync-2-stream-2.ndjson"
+      ],
+      "tags": [],
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV1",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV1",
+              "MemoryToAssetsV1",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV2",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1"
+            ],
+            "acks": [
+              "SyncResetV1|1"
+            ]
+          },
+          {
+            "types": [
+              "AuthUsersV1",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV1",
+              "MemoryToAssetsV1",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV2",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1"
+            ],
+            "acks": [
+              "AuthUserV2|1",
+              "UserV1|2",
+              "AssetV2|3",
+              "AssetExifV1|4",
+              "SyncCompleteV1|5"
+            ]
+          }
+        ],
+        "ackDeletes": [],
+        "tables": {
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "is_admin": false,
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary",
+                "quota_size_in_bytes": 0,
+                "quota_usage_in_bytes": 0,
+                "pin_code": null
+              }
+            ]
+          },
+          "remote_asset": {
+            "rows": [
+              {
+                "name": "asset-1.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-1",
+                "checksum": "checksum-asset-1",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": false
+              }
+            ]
+          },
+          "remote_exif": {
+            "rows": [
+              {
+                "asset_id": "asset-1",
+                "city": "Berlin",
+                "state": null,
+                "country": "Germany",
+                "date_time_original": 1767225600000,
+                "description": "",
+                "height": 100,
+                "width": 200,
+                "exposure_time": "1/100",
+                "f_number": 2.8,
+                "file_size": 1234,
+                "focal_length": 35.0,
+                "latitude": 52.5,
+                "longitude": 13.4,
+                "iso": 100,
+                "make": "Acme",
+                "model": "Cam 1",
+                "lens": null,
+                "orientation": "1",
+                "time_zone": "UTC",
+                "rating": null,
+                "projection_type": null
+              }
+            ]
+          },
+          "user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

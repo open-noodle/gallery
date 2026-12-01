@@ -66,6 +66,18 @@ void expectFixture(String relativePath, Object? actual) {
   );
 }
 
+/// Like [expectFixture] for a text file (NDJSON streams), byte for byte.
+void expectTextFixture(String relativePath, String actual) {
+  final file = File('${fixturesRoot.path}/$relativePath');
+  if (_recording) {
+    file.parent.createSync(recursive: true);
+    file.writeAsStringSync(actual);
+    return;
+  }
+  expect(file.existsSync(), isTrue, reason: 'missing fixture $relativePath; record it with NATIVE_FIXTURES_RECORD=1');
+  expect(file.readAsStringSync(), actual, reason: 'fixture $relativePath no longer matches what the exporter builds');
+}
+
 /// Names of the tests declared in a Dart test file, read from its source, so an exporter can prove it represents every
 /// one of them (adjacent string literals are joined, `$` templates stay as written).
 List<String> declaredTestNames(String sourcePath) {

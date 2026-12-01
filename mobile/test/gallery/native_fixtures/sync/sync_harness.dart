@@ -10,15 +10,13 @@ import 'package:drift/native.dart';
 import 'package:http/http.dart' as http;
 import 'package:immich_mobile/data/db/main/database.dart';
 import 'package:immich_mobile/domain/models/store.model.dart';
+import 'package:immich_mobile/domain/models/sync_event.model.dart';
 import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
 import 'package:immich_mobile/domain/services/sync_stream.service.dart';
-import 'package:immich_mobile/domain/models/sync_event.model.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
-import 'package:immich_mobile/infrastructure/repositories/gallery_sync_stream.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/sync_api.repository.dart';
-import 'package:immich_mobile/infrastructure/repositories/sync_stream.repository.dart';
 import 'package:immich_mobile/utils/semver.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openapi/api.dart';
@@ -109,8 +107,14 @@ ServerFeaturesDto _features(List<String>? syncRequestTypes) => ServerFeaturesDto
 
 /// What one `SyncStreamService.sync()` call did.
 class SyncCallResult {
-  SyncCallResult({required this.returned, required this.requests, required this.ackDeletes});
+  SyncCallResult({required this.returned, required this.requests, required this.ackDeletes, this.thrown, this.error});
   final bool returned;
+
+  /// The runtime type of the error the call failed with, when it failed (messages are not part of the contract).
+  final String? thrown;
+
+  /// The error text, for debugging a scenario; never written to a fixture.
+  final Object? error;
 
   /// One entry per HTTP request: the request types sent and the acks sent while that stream was processed.
   final List<Map<String, Object?>> requests;
@@ -118,8 +122,15 @@ class SyncCallResult {
   /// Types whose stored ack the pre-sync migration tasks deleted.
   final List<String> ackDeletes;
 
-  Map<String, Object?> toJson() => {'returned': returned, 'requests': requests, 'ackDeletes': ackDeletes};
+  Map<String, Object?> toJson() => {
+    'returned': returned,
+    'thrown': ?thrown,
+    'requests': requests,
+    'ackDeletes': ackDeletes,
+  };
 }
+
+Drift? _storeDb;
 
 class SyncHarness {
   SyncHarness._(this.db, this._api, this._syncApi, this._serverApi, this._apiClient);
@@ -134,7 +145,11 @@ class SyncHarness {
 
   static Future<SyncHarness> create({String currentUserId = 'user-1'}) async {
     final db = Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
-    await StoreService.init(storeRepository: StoreRepository(db), listenUpdates: false);
+    // `Store` is bound to the first StoreService of the process, so one preference store serves the whole file and is
+    // emptied per scenario.
+    _storeDb ??= Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
+    await StoreService.init(storeRepository: StoreRepository(_storeDb!), listenUpdates: false);
+    await Store.clear();
     await Store.put(
       StoreKey.currentUser,
       UserDto(
@@ -172,13 +187,13 @@ class SyncHarness {
   }
 
   Future<void> dispose() async {
-    await StoreService.I.dispose();
+    await Store.clear();
     await db.close();
   }
 
   /// One `sync()` call. [streams] are the NDJSON bodies of the HTTP requests it makes: normally one, two when the first
   /// contains SyncResetV1 (the service then asks again).
-  Future<SyncCallResult> sync(List<String> streams) async {
+  Future<SyncCallResult> sync(List<String> streams, {bool allowThrow = false}) async {
     final client = _FakeHttpClient(Queue.of(streams));
     final localAssets = MockLocalAssetRepository();
     final trashed = MockTrashedLocalAssetRepository();
@@ -188,7 +203,7 @@ class SyncHarness {
     final service = SyncStreamService(
       syncApiRepository: syncApi,
       syncStreamRepository: db.syncStreamRepository,
-      gallerySyncStreamRepository: GallerySyncStreamRepository(db),
+      gallerySyncStreamRepository: db.syncStreamRepository.gallery,
       localAssetRepository: localAssets,
       trashedLocalAssetRepository: trashed,
       assetMediaRepository: MockAssetMediaRepository(),
@@ -207,8 +222,19 @@ class SyncHarness {
       }
       perRequest[index].addAll(dto.acks);
     });
-    final returned = await service.sync();
-    if (client.responses.isNotEmpty) {
+    var returned = false;
+    String? thrown;
+    Object? failure;
+    try {
+      returned = await service.sync();
+    } catch (error) {
+      if (!allowThrow) {
+        rethrow;
+      }
+      thrown = error.runtimeType.toString();
+      failure = error;
+    }
+    if (thrown == null && client.responses.isNotEmpty) {
       throw StateError('${client.responses.length} recorded stream(s) were never requested');
     }
     return SyncCallResult(
@@ -221,6 +247,8 @@ class SyncHarness {
           },
       ],
       ackDeletes: List.of(_ackDeletes),
+      thrown: thrown,
+      error: failure,
     );
   }
 

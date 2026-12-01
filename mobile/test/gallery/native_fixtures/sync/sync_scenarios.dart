@@ -28,7 +28,7 @@ String ndjson(List<Line> lines) {
 }
 
 class SyncPlan {
-  SyncPlan(this.streams, {this.tags = const [], this.note, this.allowThrow = false});
+  SyncPlan(this.streams, {this.tags = const [], this.note, this.allowThrow = false, this.rawTail = const []});
 
   /// One list of lines per HTTP request the call is expected to make.
   final List<List<Line>> streams;
@@ -40,6 +40,9 @@ class SyncPlan {
 
   /// The call is expected to fail (an undecodable line); the fixture records that it threw, not the message.
   final bool allowThrow;
+
+  /// Raw NDJSON lines appended to the first stream as they are (used for lines no Dart type can describe).
+  final List<String> rawTail;
 }
 
 class Scenario {
@@ -63,8 +66,10 @@ class Scenario {
 
 SyncEntityType get _auth => SyncEntityType.authUserV2;
 
+/// The signed-in user (auth stream) and the user rows the server also streams, own row included.
 List<Line> _users() => [
   Line(_auth),
+  Line(SyncEntityType.userV1, {'id': 'user-1', 'email': 'user1@example.com', 'name': 'User One'}),
   Line(SyncEntityType.userV1),
   Line(SyncEntityType.userV1, {'id': 'user-3', 'email': 'user3@example.com', 'name': 'User Three'}),
 ];
@@ -111,11 +116,36 @@ List<Line> realisticStream() => [
 List<Line> everyTypeStream() {
   int phase(SyncEntityType t) {
     final n = t.name;
-    if (n.startsWith('sync')) return n == 'syncCompleteV1' ? 99 : 98;
-    if (n.contains('Delete')) return 90;
-    if (n.startsWith('authUser') || n.startsWith('user') || n.startsWith('partnerV') || n == 'partnerV1') return 0;
-    if (n.startsWith('library') || n.startsWith('sharedSpaceLibrary')) return 5;
-    if (n.contains('Exif')) return 20;
+    if (n.startsWith('sync')) {
+      return n == 'syncCompleteV1' ? 99 : 98;
+    }
+    if (n.contains('Delete')) {
+      return 90;
+    }
+    if (n.startsWith('userMetadata')) {
+      return 70;
+    }
+    if (n.startsWith('albumUser')) {
+      return 41;
+    }
+    if (RegExp(r'^sharedSpaceAlbum(Backfill)?V1$').hasMatch(n)) {
+      return 49;
+    }
+    if (n.startsWith('authUser') || n.startsWith('user')) {
+      return 0;
+    }
+    if (n == 'partnerV1') {
+      return 1;
+    }
+    if (n.startsWith('library')) {
+      return 5;
+    }
+    if (n.startsWith('sharedSpaceLibrary')) {
+      return 47;
+    }
+    if (n.contains('Exif')) {
+      return 20;
+    }
     if (n.contains('Asset') &&
         !n.startsWith('assetEdit') &&
         !n.startsWith('assetMeta') &&
@@ -128,21 +158,47 @@ List<Line> everyTypeStream() {
         !n.startsWith('partnerStack')) {
       return 10;
     }
-    if (n.startsWith('assetEdit') || n.startsWith('assetMeta') || n.startsWith('assetOcr')) return 30;
-    if (n.startsWith('album') && !n.contains('ToAsset') && !n.contains('Asset')) return 40;
-    if (n.startsWith('sharedSpaceV') || n.startsWith('sharedSpaceMember')) return 45;
-    if (n.startsWith('sharedSpaceAlbum') && !n.contains('Asset')) return 50;
-    if (n.startsWith('stack') || n.startsWith('partnerStack') || n.startsWith('sharedSpaceStack')) return 60;
-    if (n.startsWith('memory')) return 62;
-    if (n.startsWith('person')) return 64;
-    if (n.startsWith('assetFace')) return 66;
-    if (n.startsWith('assetFavorite')) return 68;
+    if (n.startsWith('assetEdit') || n.startsWith('assetMeta') || n.startsWith('assetOcr')) {
+      return 30;
+    }
+    if (n.startsWith('album') && !n.contains('ToAsset') && !n.contains('Asset')) {
+      return 40;
+    }
+    if (n.startsWith('sharedSpaceV')) {
+      return 45;
+    }
+    if (n.startsWith('sharedSpaceMember')) {
+      return 46;
+    }
+    if (n.startsWith('sharedSpaceAlbum') && !n.contains('Asset')) {
+      return 50;
+    }
+    if (n.startsWith('stack') || n.startsWith('partnerStack') || n.startsWith('sharedSpaceStack')) {
+      return 60;
+    }
+    if (n.startsWith('memory')) {
+      return 62;
+    }
+    if (n.startsWith('person')) {
+      return 64;
+    }
+    if (n.startsWith('assetFace')) {
+      return 66;
+    }
+    if (n.startsWith('assetFavorite')) {
+      return 68;
+    }
     return 70;
   }
 
   final types = SyncEntityType.values.toList()
     ..sort((a, b) => phase(a) != phase(b) ? phase(a).compareTo(phase(b)) : a.name.compareTo(b.name));
-  return [for (final t in types) Line(t, _isDelete(t) ? _gone(payloadFor(t)) : const {})];
+  return [
+    // The partner row needs both users; the own user's row is the one extra line.
+    Line(SyncEntityType.userV1, {'id': 'user-1', 'email': 'user1@example.com', 'name': 'User One'}),
+    for (final t in types)
+      if (t != SyncEntityType.syncResetV1) Line(t, _isDelete(t) ? _gone(payloadFor(t)) : const {}),
+  ];
 }
 
 bool _isDelete(SyncEntityType t) => t.name.contains('Delete');
@@ -172,6 +228,10 @@ List<Scenario> buildScenarios() {
       'One line of every SyncEntityType the generated client knows; the exporter fails when a type has no line. Deletes name missing rows.',
       [
         SyncPlan([everyTypeStream()]),
+        SyncPlan([
+          [reset()],
+          [complete()],
+        ], note: 'SyncResetV1 follows, then an empty complete stream: every synced table ends empty.'),
       ],
       server: ServerProfile(syncRequestTypes: fullDeclared),
       tags: const ['fork'],
@@ -309,7 +369,10 @@ List<Scenario> buildScenarios() {
         ]),
         SyncPlan([
           _pruneStep([
-            Line(SyncEntityType.sharedSpaceAlbumToAssetDeleteV1, {'assetId': 'asset-space-album'}),
+            Line(SyncEntityType.sharedSpaceAlbumToAssetDeleteV1, {
+              'albumId': 'album-space',
+              'assetId': 'asset-space-album',
+            }),
           ]),
         ]),
         SyncPlan([
@@ -407,8 +470,12 @@ List<Scenario> buildScenarios() {
             [..._users().take(1), Line(SyncEntityType.userV1)],
           ],
           allowThrow: true,
+          rawTail: ['{"type":"FutureThingV9","data":{},"ack":"FutureThingV9|99"}'],
           tags: const ['native-undefined'],
-          note: 'The stream is rewritten below to carry an unknown type string.',
+          note:
+              'FutureThingV9 is not a SyncEntityType this client knows. The parser null-checks the decoded type, so the call throws '
+              'and the lines before it are lost for this run (the batch was never acked). Spec 4.4 rule 3 does not say what the '
+              'native app does with an unknown type.',
         ),
       ],
       tags: const ['native-undefined'],
@@ -435,7 +502,7 @@ List<Line> _pruneWorld() => [
   _asset('asset-space-album', owner: 'user-3', type: SyncEntityType.sharedSpaceAlbumAssetCreateV1),
   Line(SyncEntityType.sharedSpaceAlbumToAssetV1, {'albumId': 'album-space', 'assetId': 'asset-space-album'}),
   Line(SyncEntityType.libraryV1),
-  _asset('asset-library', owner: 'user-2', type: SyncEntityType.libraryAssetCreateV1, more: {'libraryId': 'library-1'}),
+  _asset('asset-library', owner: 'user-3', type: SyncEntityType.libraryAssetCreateV1, more: {'libraryId': 'library-1'}),
   Line(SyncEntityType.sharedSpaceLibraryV1),
   _asset('asset-orphan', owner: 'user-3', type: SyncEntityType.albumAssetCreateV2),
   complete(),
@@ -445,7 +512,7 @@ List<Line> _pruneStep(List<Line> deletes) => [...deletes, complete()];
 
 List<Scenario> _favoriteScenarios(List<String> declared) {
   List<Line> stream({required bool favoriteViaPayload}) => [
-    _auth == SyncEntityType.authUserV2 ? Line(_auth) : Line(_auth),
+    Line(_auth),
     ..._users().skip(1),
     Line(SyncEntityType.partnerV1),
     _asset('asset-1'),
@@ -474,14 +541,16 @@ List<Scenario> _favoriteScenarios(List<String> declared) {
     ),
     Scenario(
       'favorites_viewer_b',
-      'The same assets for user-2, whose asset payloads carry their own favorite flags.',
+      'The same assets as user-2 sees them (a partner share from user-1): the payloads carry user-2\'s own favorite flags.',
       [
         SyncPlan([
           [
             Line(_auth, {'id': 'user-2', 'email': 'user2@example.com', 'name': 'User Two'}),
             Line(SyncEntityType.userV1, {'id': 'user-1', 'email': 'user1@example.com', 'name': 'User One'}),
-            _asset('asset-1', owner: 'user-1', more: {'isFavorite': false}),
-            _asset('asset-2', owner: 'user-1', more: {'isFavorite': true}),
+            Line(SyncEntityType.userV1),
+            Line(SyncEntityType.partnerV1, {'sharedById': 'user-1', 'sharedWithId': 'user-2'}),
+            _asset('asset-1', owner: 'user-1', type: SyncEntityType.partnerAssetV2, more: {'isFavorite': false}),
+            _asset('asset-2', owner: 'user-1', type: SyncEntityType.partnerAssetV2, more: {'isFavorite': true}),
             Line(SyncEntityType.assetFavoriteV1, {'assetId': 'asset-2'}),
             complete(),
           ],

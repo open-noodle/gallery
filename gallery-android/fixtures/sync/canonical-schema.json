@@ -1,0 +1,415 @@
+{
+  "format": 1,
+  "suite": "sync-canonical-schema",
+  "notes": "Table names drop the `_entity` suffix. Rows are sorted by primaryKey. In scenario files an absent table is empty.",
+  "tables": {
+    "asset_edit": {
+      "columns": [
+        "id",
+        "asset_id",
+        "action",
+        "parameters",
+        "sequence"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "asset_face": {
+      "columns": [
+        "id",
+        "asset_id",
+        "person_id",
+        "image_width",
+        "image_height",
+        "bounding_box_x1",
+        "bounding_box_y1",
+        "bounding_box_x2",
+        "bounding_box_y2",
+        "source_type",
+        "is_visible",
+        "deleted_at"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "asset_ocr": {
+      "columns": [
+        "id",
+        "asset_id",
+        "x1",
+        "y1",
+        "x2",
+        "y2",
+        "x3",
+        "y3",
+        "x4",
+        "y4",
+        "box_score",
+        "text_score",
+        "recognized_text",
+        "is_visible"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "auth_user": {
+      "columns": [
+        "id",
+        "name",
+        "email",
+        "is_admin",
+        "has_profile_image",
+        "profile_changed_at",
+        "avatar_color",
+        "quota_size_in_bytes",
+        "quota_usage_in_bytes",
+        "pin_code"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "library": {
+      "columns": [
+        "id",
+        "name",
+        "owner_id",
+        "created_at",
+        "updated_at"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "memory_asset": {
+      "columns": [
+        "asset_id",
+        "memory_id"
+      ],
+      "primaryKey": [
+        "asset_id",
+        "memory_id"
+      ]
+    },
+    "memory": {
+      "columns": [
+        "id",
+        "created_at",
+        "deleted_at",
+        "owner_id",
+        "type",
+        "data",
+        "is_saved",
+        "memory_at",
+        "seen_at",
+        "show_at",
+        "hide_at"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "partner": {
+      "columns": [
+        "shared_by_id",
+        "shared_with_id",
+        "in_timeline"
+      ],
+      "primaryKey": [
+        "shared_by_id",
+        "shared_with_id"
+      ]
+    },
+    "person": {
+      "columns": [
+        "id",
+        "created_at",
+        "updated_at",
+        "owner_id",
+        "name",
+        "face_asset_id",
+        "is_favorite",
+        "is_hidden",
+        "color",
+        "birth_date"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "remote_album_asset": {
+      "columns": [
+        "asset_id",
+        "album_id"
+      ],
+      "primaryKey": [
+        "asset_id",
+        "album_id"
+      ]
+    },
+    "remote_album": {
+      "columns": [
+        "id",
+        "name",
+        "description",
+        "created_at",
+        "updated_at",
+        "thumbnail_asset_id",
+        "is_activity_enabled",
+        "order"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "remote_album_user": {
+      "columns": [
+        "album_id",
+        "user_id",
+        "role"
+      ],
+      "primaryKey": [
+        "album_id",
+        "user_id"
+      ]
+    },
+    "remote_asset_cloud_id": {
+      "columns": [
+        "asset_id",
+        "cloud_id",
+        "created_at",
+        "adjustment_time",
+        "latitude",
+        "longitude"
+      ],
+      "primaryKey": [
+        "asset_id"
+      ]
+    },
+    "remote_asset": {
+      "columns": [
+        "name",
+        "type",
+        "created_at",
+        "updated_at",
+        "width",
+        "height",
+        "duration_ms",
+        "id",
+        "checksum",
+        "is_favorite",
+        "owner_id",
+        "local_date_time",
+        "group_date",
+        "thumb_hash",
+        "deleted_at",
+        "uploaded_at",
+        "live_photo_video_id",
+        "visibility",
+        "stack_id",
+        "library_id",
+        "is_edited"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "remote_exif": {
+      "columns": [
+        "asset_id",
+        "city",
+        "state",
+        "country",
+        "date_time_original",
+        "description",
+        "height",
+        "width",
+        "exposure_time",
+        "f_number",
+        "file_size",
+        "focal_length",
+        "latitude",
+        "longitude",
+        "iso",
+        "make",
+        "model",
+        "lens",
+        "orientation",
+        "time_zone",
+        "rating",
+        "projection_type"
+      ],
+      "primaryKey": [
+        "asset_id"
+      ]
+    },
+    "settings": {
+      "columns": [
+        "key",
+        "value",
+        "updated_at"
+      ],
+      "primaryKey": [
+        "key"
+      ]
+    },
+    "shared_space_album_asset": {
+      "columns": [
+        "album_id",
+        "asset_id"
+      ],
+      "primaryKey": [
+        "album_id",
+        "asset_id"
+      ]
+    },
+    "shared_space_album": {
+      "columns": [
+        "id",
+        "name",
+        "description",
+        "thumbnail_asset_id",
+        "created_at",
+        "updated_at",
+        "is_activity_enabled",
+        "order"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "shared_space_album_folder": {
+      "columns": [
+        "id",
+        "space_id",
+        "parent_id",
+        "name",
+        "created_at",
+        "updated_at"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "shared_space_album_hidden": {
+      "columns": [
+        "space_id",
+        "album_id",
+        "user_id"
+      ],
+      "primaryKey": [
+        "space_id",
+        "album_id",
+        "user_id"
+      ]
+    },
+    "shared_space_album_link": {
+      "columns": [
+        "space_id",
+        "album_id",
+        "show_in_timeline",
+        "folder_id",
+        "added_by_id",
+        "created_at",
+        "updated_at"
+      ],
+      "primaryKey": [
+        "space_id",
+        "album_id"
+      ]
+    },
+    "shared_space_asset": {
+      "columns": [
+        "space_id",
+        "asset_id"
+      ],
+      "primaryKey": [
+        "space_id",
+        "asset_id"
+      ]
+    },
+    "shared_space": {
+      "columns": [
+        "id",
+        "name",
+        "description",
+        "color",
+        "created_by_id",
+        "thumbnail_asset_id",
+        "thumbnail_crop_y",
+        "face_recognition_enabled",
+        "pets_enabled",
+        "last_activity_at",
+        "created_at",
+        "updated_at"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "shared_space_library": {
+      "columns": [
+        "space_id",
+        "library_id",
+        "added_by_id",
+        "created_at"
+      ],
+      "primaryKey": [
+        "space_id",
+        "library_id"
+      ]
+    },
+    "shared_space_member": {
+      "columns": [
+        "space_id",
+        "user_id",
+        "role",
+        "joined_at",
+        "show_in_timeline"
+      ],
+      "primaryKey": [
+        "space_id",
+        "user_id"
+      ]
+    },
+    "stack": {
+      "columns": [
+        "id",
+        "created_at",
+        "updated_at",
+        "owner_id",
+        "primary_asset_id"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "user": {
+      "columns": [
+        "id",
+        "name",
+        "email",
+        "has_profile_image",
+        "profile_changed_at",
+        "avatar_color"
+      ],
+      "primaryKey": [
+        "id"
+      ]
+    },
+    "user_metadata": {
+      "columns": [
+        "user_id",
+        "key",
+        "value"
+      ],
+      "primaryKey": [
+        "user_id",
+        "key"
+      ]
+    }
+  }
+}

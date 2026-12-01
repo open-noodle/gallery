@@ -11,7 +11,7 @@ const t1 = '2026-01-02T00:00:00.000Z';
 /// The DTO each entity type decodes to, by regular expression on the enum name. First match wins.
 final _kindRules = <(RegExp, String)>[
   (RegExp(r'^sync(Ack|Reset|Complete)V1$'), 'empty'),
-  (RegExp(r'^authUserV1$'), 'authUser'),
+  (RegExp(r'^authUserV1$'), 'authUserV1'),
   (RegExp(r'^authUserV2$'), 'authUser'),
   (RegExp(r'^userV1$'), 'user'),
   (RegExp(r'^userDeleteV1$'), 'userDelete'),
@@ -72,7 +72,9 @@ final _kindRules = <(RegExp, String)>[
 /// The payload kind of [type], or null when no rule covers it (the exporter test fails on that).
 String? kindOf(SyncEntityType type) {
   for (final (pattern, kind) in _kindRules) {
-    if (pattern.hasMatch(type.name)) return kind;
+    if (pattern.hasMatch(type.name)) {
+      return kind;
+    }
   }
   return null;
 }
@@ -125,6 +127,21 @@ final _faceDefaults = <String, Object?>{
 };
 
 /// Default `data` of each kind. A scenario overrides fields by name.
+const kindDefaultsAuthUser = <String, Object?>{
+  'id': 'user-1',
+  'email': 'user1@example.com',
+  'name': 'User One',
+  'isAdmin': false,
+  'hasProfileImage': false,
+  'deletedAt': null,
+  'oauthId': null,
+  'pinCode': null,
+  'profileChangedAt': t0,
+  'quotaSizeInBytes': null,
+  'quotaUsageInBytes': 0,
+  'storageLabel': null,
+};
+
 final Map<String, Map<String, Object?>> kindDefaults = {
   'empty': {},
   'authUser': {
@@ -141,6 +158,7 @@ final Map<String, Map<String, Object?>> kindDefaults = {
     'quotaUsageInBytes': 0,
     'storageLabel': null,
   },
+  'authUserV1': {...kindDefaultsAuthUser, 'oauthId': ''},
   'user': {
     'id': 'user-2',
     'email': 'user2@example.com',
@@ -327,8 +345,12 @@ final Map<String, Map<String, Object?>> kindDefaults = {
 /// The `data` object of a line of [type]: the kind's defaults with [overrides] on top.
 Map<String, Object?> payloadFor(SyncEntityType type, [Map<String, Object?> overrides = const {}]) {
   final kind = kindOf(type);
-  if (kind == null) throw StateError('no payload kind for ${type.name}');
+  if (kind == null) {
+    throw StateError('no payload kind for ${type.name}');
+  }
   final base = kindDefaults[kind];
-  if (base == null) throw StateError('no defaults for kind $kind (${type.name})');
+  if (base == null) {
+    throw StateError('no defaults for kind $kind (${type.name})');
+  }
   return {...base, ...overrides};
 }

@@ -1,0 +1,486 @@
+{
+  "format": 1,
+  "suite": "sync",
+  "id": "stacks",
+  "description": "Own, partner and space stacks, a backfilled stack, and a stack delete.",
+  "tags": [],
+  "server": {
+    "version": "5.12.0",
+    "syncRequestTypes": null
+  },
+  "currentUserId": "user-1",
+  "syncs": [
+    {
+      "streams": [
+        "sync-1-stream-1.ndjson"
+      ],
+      "tags": [],
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV1",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV1",
+              "MemoryToAssetsV1",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV2",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1"
+            ],
+            "acks": [
+              "AuthUserV2|1",
+              "UserV1|4",
+              "PartnerV1|5",
+              "AssetV2|7",
+              "PartnerAssetV2|9",
+              "StackV1|10",
+              "PartnerStackV1|11",
+              "PartnerStackBackfillV1|12",
+              "SyncCompleteV1|13"
+            ]
+          }
+        ],
+        "ackDeletes": [
+          "albumV1",
+          "assetExifV1",
+          "partnerAssetExifV1",
+          "albumAssetExifCreateV1",
+          "albumAssetExifUpdateV1",
+          "assetV1",
+          "partnerAssetV1",
+          "albumAssetCreateV1",
+          "albumAssetUpdateV1",
+          "assetV1",
+          "assetV2"
+        ],
+        "tables": {
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "is_admin": false,
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary",
+                "quota_size_in_bytes": 0,
+                "quota_usage_in_bytes": 0,
+                "pin_code": null
+              }
+            ]
+          },
+          "partner": {
+            "rows": [
+              {
+                "shared_by_id": "user-2",
+                "shared_with_id": "user-1",
+                "in_timeline": true
+              }
+            ]
+          },
+          "remote_asset": {
+            "rows": [
+              {
+                "name": "asset-1.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-1",
+                "checksum": "checksum-asset-1",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": "stack-1",
+                "library_id": null,
+                "is_edited": false
+              },
+              {
+                "name": "asset-2.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-2",
+                "checksum": "checksum-asset-2",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": "stack-1",
+                "library_id": null,
+                "is_edited": false
+              },
+              {
+                "name": "asset-p1.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-p1",
+                "checksum": "checksum-asset-p1",
+                "is_favorite": false,
+                "owner_id": "user-2",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": "stack-p1",
+                "library_id": null,
+                "is_edited": false
+              },
+              {
+                "name": "asset-p2.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-p2",
+                "checksum": "checksum-asset-p2",
+                "is_favorite": false,
+                "owner_id": "user-2",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": "stack-p1",
+                "library_id": null,
+                "is_edited": false
+              }
+            ]
+          },
+          "stack": {
+            "rows": [
+              {
+                "id": "stack-1",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "owner_id": "user-1",
+                "primary_asset_id": "asset-1"
+              },
+              {
+                "id": "stack-p0",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "owner_id": "user-2",
+                "primary_asset_id": "asset-p2"
+              },
+              {
+                "id": "stack-p1",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "owner_id": "user-2",
+                "primary_asset_id": "asset-p1"
+              }
+            ]
+          },
+          "user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary"
+              },
+              {
+                "id": "user-2",
+                "name": "User Two",
+                "email": "user2@example.com",
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary"
+              },
+              {
+                "id": "user-3",
+                "name": "User Three",
+                "email": "user3@example.com",
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "streams": [
+        "sync-2-stream-1.ndjson"
+      ],
+      "tags": [],
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV1",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV1",
+              "MemoryToAssetsV1",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV2",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1"
+            ],
+            "acks": [
+              "StackDeleteV1|1",
+              "PartnerStackDeleteV1|2",
+              "SyncCompleteV1|3"
+            ]
+          }
+        ],
+        "ackDeletes": [],
+        "tables": {
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "is_admin": false,
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary",
+                "quota_size_in_bytes": 0,
+                "quota_usage_in_bytes": 0,
+                "pin_code": null
+              }
+            ]
+          },
+          "partner": {
+            "rows": [
+              {
+                "shared_by_id": "user-2",
+                "shared_with_id": "user-1",
+                "in_timeline": true
+              }
+            ]
+          },
+          "remote_asset": {
+            "rows": [
+              {
+                "name": "asset-1.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-1",
+                "checksum": "checksum-asset-1",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": "stack-1",
+                "library_id": null,
+                "is_edited": false
+              },
+              {
+                "name": "asset-2.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-2",
+                "checksum": "checksum-asset-2",
+                "is_favorite": false,
+                "owner_id": "user-1",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": "stack-1",
+                "library_id": null,
+                "is_edited": false
+              },
+              {
+                "name": "asset-p1.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-p1",
+                "checksum": "checksum-asset-p1",
+                "is_favorite": false,
+                "owner_id": "user-2",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": "stack-p1",
+                "library_id": null,
+                "is_edited": false
+              },
+              {
+                "name": "asset-p2.jpg",
+                "type": "image",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "width": 200,
+                "height": 100,
+                "duration_ms": null,
+                "id": "asset-p2",
+                "checksum": "checksum-asset-p2",
+                "is_favorite": false,
+                "owner_id": "user-2",
+                "local_date_time": 1767225600000,
+                "group_date": "2026-01-01",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1767225600000,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": "stack-p1",
+                "library_id": null,
+                "is_edited": false
+              }
+            ]
+          },
+          "stack": {
+            "rows": [
+              {
+                "id": "stack-p0",
+                "created_at": 1767225600000,
+                "updated_at": 1767225600000,
+                "owner_id": "user-2",
+                "primary_asset_id": "asset-p2"
+              }
+            ]
+          },
+          "user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary"
+              },
+              {
+                "id": "user-2",
+                "name": "User Two",
+                "email": "user2@example.com",
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary"
+              },
+              {
+                "id": "user-3",
+                "name": "User Three",
+                "email": "user3@example.com",
+                "has_profile_image": false,
+                "profile_changed_at": 1767225600000,
+                "avatar_color": "primary"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
