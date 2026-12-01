@@ -846,6 +846,7 @@
   "connect_handshake": "Nie udało się nawiązać bezpiecznego połączenia. Jeśli serwer używa własnego urzędu certyfikacji, zainstaluj go w ustawieniach Androida. Jeśli wymaga certyfikatu klienta, wybierz go w ustawieniach zaawansowanych.",
   "connect_http_title": "Połączenie nieszyfrowane",
   "connect_http_warning": "Połączenie z {server} odbywa się przez nieszyfrowane http. Inne osoby w sieci mogą odczytać to, co tam wysyłasz, w tym hasło.",
+  "connect_needs_attention": "Połączenie wymaga Twojej uwagi",
   "connect_no_browser": "Nie znaleziono przeglądarki do logowania.",
   "connect_not_a_server": "Pod tym adresem nie odpowiada żaden serwer zdjęć.",
   "connect_oauth_failed": "Logowanie przez dostawcę tożsamości nie powiodło się.",

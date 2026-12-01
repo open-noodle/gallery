@@ -145,9 +145,9 @@ enum class VersionNotice {
   AppOutOfDate, ServerOutOfDate, Unknown;
 
   companion object {
-    /** [answered]: the server answers, so a version that is missing could not be read. */
-    fun of(facts: ServerFacts, app: ServerVersion, isAdmin: Boolean, answered: Boolean): VersionNotice? {
-      val server = facts.version ?: return if (answered) Unknown else null
+    fun of(facts: ServerFacts, app: ServerVersion, isAdmin: Boolean): VersionNotice? {
+      // Unknown when the server says other things. Before it says any it is only not read yet, or offline.
+      val server = facts.version ?: return Unknown.takeIf { facts.features != null || facts.config != null }
       val latest = facts.latest
       return when {
         // Only who can update the server is told, and only of a release there is.

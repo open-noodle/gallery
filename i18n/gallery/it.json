@@ -846,6 +846,7 @@
   "connect_handshake": "Impossibile stabilire una connessione sicura. Se il server usa una propria autorità di certificazione, installala nelle impostazioni di Android. Se richiede un certificato client, scegline uno nelle impostazioni avanzate.",
   "connect_http_title": "Connessione non crittografata",
   "connect_http_warning": "{server} viene raggiunto tramite http non crittografato. Altri nella rete potrebbero leggere ciò che invii, compresa la tua password.",
+  "connect_needs_attention": "La connessione richiede la tua attenzione",
   "connect_no_browser": "Nessun browser trovato per accedere.",
   "connect_not_a_server": "Nessun server di foto risponde a questo indirizzo.",
   "connect_oauth_failed": "L'accesso tramite il provider di identità non è riuscito.",

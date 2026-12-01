@@ -845,6 +845,7 @@
   "connect_handshake": "No secure connection could be made. If the server uses its own certificate authority, install it in Android's settings. If it asks for a client certificate, choose one in the advanced settings.",
   "connect_http_title": "Connection not encrypted",
   "connect_http_warning": "{server} is reached over plain http. Others on the network could read what you send there, including your password.",
+  "connect_needs_attention": "The connection needs your attention",
   "connect_no_browser": "No browser was found to sign in with.",
   "connect_not_a_server": "No photo server answers at this address.",
   "connect_oauth_failed": "Signing in with the identity provider did not work.",

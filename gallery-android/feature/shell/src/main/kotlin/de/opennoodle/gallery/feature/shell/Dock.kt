@@ -1,0 +1,253 @@
+package de.opennoodle.gallery.feature.shell
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.ColorProducer
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.ui.design.components.Press
+import de.opennoodle.gallery.ui.design.components.focusRing
+import de.opennoodle.gallery.ui.design.components.pressed
+import de.opennoodle.gallery.ui.design.shell.DisplayOptions
+import de.opennoodle.gallery.ui.design.shell.DisplayOptionsButton
+import de.opennoodle.gallery.ui.design.shell.GroupingControl
+import de.opennoodle.gallery.ui.design.shell.GroupingRow
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.motion.Duration
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.Spring
+import kotlin.math.roundToInt
+
+/**
+ * The tab bar, with the grouping row above it where [grouping] is there. Scrolling folds both into one row; all geometry
+ * hangs on one spring. [steady]: a tablet's bar is small enough to stay, so neither row folds and search is one of its places.
+ */
+@Composable
+internal fun Dock(
+  state: BarState,
+  grouping: GroupingControl?,
+  display: DisplayOptions?,
+  folded: Boolean,
+  steady: Boolean,
+  onTab: (Tab) -> Unit,
+  onSearch: () -> Unit,
+  /** The circle while folded, or in search. */
+  onCircle: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val policy = LocalMotionPolicy.current
+  val colors = MaterialTheme.colorScheme
+  val one = !steady && (folded || state.searching)
+  val at = state.at(searchHasPlace = steady)
+  val hasRow = grouping != null && !(steady && state.searching)
+  val fold = remember { Animatable(if (one) 1f else 0f) }
+  val row = remember { Animatable(if (hasRow) 1f else 0f) }
+  val search = remember { Animatable(if (state.searching && !steady) 1f else 0f) }
+  val pick = remember { Animatable(at.toFloat()) }
+  LaunchedEffect(one) { fold.animateTo(if (one) 1f else 0f, policy.movement(Spring.Dock)) }
+  LaunchedEffect(hasRow) { row.animateTo(if (hasRow) 1f else 0f, policy.movement(Spring.Dock)) }
+  LaunchedEffect(state.searching, steady) { search.animateTo(if (state.searching && !steady) 1f else 0f, policy.movement(Spring.Dock)) }
+  LaunchedEffect(at) { pick.animateTo(at.toFloat(), policy.movement(Spring.Dock)) }
+  // The row keeps its words while it fades.
+  var lastGrouping by remember { mutableStateOf(grouping) }
+  if (grouping != null) lastGrouping = grouping
+  var lastDisplay by remember { mutableStateOf(display) }
+  if (display != null || hasRow) lastDisplay = display
+
+  Box(modifier.fillMaxWidth().padding(horizontal = DockSide).testTag("dock"), Alignment.Center) {
+    BoxWithConstraints(Modifier.widthIn(max = if (steady) SteadyDockWidth else DockWidth).fillMaxWidth()) {
+      val density = LocalDensity.current
+      val places = state.places
+      val dock = remember(constraints.maxWidth, places.size, state.hasSearch, density) {
+        DockGeometry(constraints.maxWidth.toFloat(), places.size, state.hasSearch, density.density)
+      }
+      Box(Modifier.fillMaxWidth().height(with(density) { dock.height.toDp() })) {
+        // Under the tabs' pill until it comes out of it.
+        if (state.hasSearch) Glass({ dock.search(fold.value, search.value) }, { if (fold.value > .02f) (1 - search.value).coerceIn(0f, 1f) else 0f }, "dock-search")
+        Glass({ dock.tabs(fold.value) }, { 1f }, "dock-tabs")
+        Box(
+          Modifier.place { dock.highlight(pick.value, fold.value) }.graphicsLayer {
+            alpha = (1 - fold.value * 2.2f).coerceIn(0f, 1f)
+            val scale = mix(1f, .6f, fold.value)
+            scaleX = scale
+            scaleY = scale
+          }.background(colors.secondaryContainer, CircleShape),
+        )
+        Box(Modifier.fillMaxSize().selectableGroup()) {
+          places.forEachIndexed { index, place ->
+            key(place.tab) {
+              DockPlace(
+                place, selected = index == at, lit = index == at && (steady || place.tab != null), compact = one, searching = state.searching && !steady,
+                { dock.place(index, fold.value) }, { fold.value }, { search.value },
+              ) {
+                when {
+                  steady -> place.tab?.let(onTab) ?: onSearch()
+                  place.tab == null -> onSearch()
+                  one -> onCircle()
+                  else -> onTab(place.tab)
+                }
+              }
+            }
+          }
+        }
+        lastGrouping?.let { control ->
+          val tail = { if (lastDisplay == null) 0f else (1 - fold.value).coerceIn(0f, 1f) }
+          Glass({ dock.row(fold.value, search.value) }, { row.value.coerceIn(0f, 1f) }, "dock-row") {
+            GroupingRow(control, Modifier.fillMaxSize().then(if (hasRow) Modifier else Modifier.clearAndSetSemantics { }), tail)
+          }
+          // Apart from the row, so that its menu opens from it.
+          lastDisplay?.let { options ->
+            if (hasRow) Box(
+              Modifier.place { dock.row(fold.value, search.value).let { Rect(it.right - it.height, it.top, it.right, it.bottom) } }.graphicsLayer {
+                alpha = (row.value * (1 - fold.value * 2.4f)).coerceIn(0f, 1f)
+                val scale = mix(1f, .6f, fold.value)
+                scaleX = scale
+                scaleY = scale
+              }.then(if (one) Modifier.clearAndSetSemantics { } else Modifier),
+            ) { DisplayOptionsButton(options, enabled = !one) }
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun BoxScope.DockPlace(
+  place: Place,
+  selected: Boolean,
+  lit: Boolean,
+  /** The tabs are one circle. */
+  compact: Boolean,
+  searching: Boolean,
+  rect: () -> Rect,
+  fold: () -> Float,
+  search: () -> Float,
+  onTap: () -> Unit,
+) {
+  val policy = LocalMotionPolicy.current
+  val colors = MaterialTheme.colorScheme
+  val isSearch = place.tab == null
+  val source = remember { MutableInteractionSource() }
+  val on = animateFloatAsState(if (lit) 1f else 0f, policy.fade(Duration.Quick), label = "on")
+  // What has faded into the circle, or left for the row, cannot be pressed and is not read out.
+  val gone = compact && if (isSearch) searching else !selected
+  val circle = compact && !isSearch
+  val unfold = tr(S.expand)
+  Box(
+    Modifier.place(rect).graphicsLayer {
+      val hidden = if (!selected && !isSearch) (fold() * 2.4f).coerceIn(0f, 1f) else 0f
+      alpha = (1 - hidden) * (if (isSearch) (1 - search()).coerceIn(0f, 1f) else 1f) * (if (place.enabled) 1f else .35f)
+      val scale = 1 - .45f * hidden
+      scaleX = scale
+      scaleY = scale
+    }.then(
+      if (gone) Modifier.clearAndSetSemantics { } else Modifier.testTag("tab:${place.tab ?: "Search"}")
+        .selectable(selected, source, null, place.enabled, Role.Tab, onTap)
+        .semantics {
+          contentDescription = place.label
+          if (circle) onClick(unfold) { onTap(); true }
+        }.focusRing(source, CircleShape).pressed(source, Press.Control),
+    ),
+    Alignment.Center,
+  ) {
+    val ink = { lerp(colors.onSurfaceVariant, colors.onSecondaryContainer, on.value) }
+    Icon(if (selected) place.on else place.off, null, Modifier.size(24.dp).graphicsLayer { translationY = -9.dp.toPx() * (1 - fold()) }, tint = ink())
+    Label(
+      place.label, 11.5f, if (selected) FontWeight.Bold else FontWeight.Medium, ink,
+      Modifier.padding(horizontal = 4.dp).graphicsLayer {
+        translationY = 13.dp.toPx()
+        alpha = (1 - fold() * 2.6f).coerceIn(0f, 1f)
+        val scale = mix(1f, .8f, fold())
+        scaleX = scale
+        scaleY = scale
+      },
+    )
+  }
+}
+
+/** One line that shrinks before it is cut, and never grows out of its place, however large the font. The place says its name. */
+@Composable
+internal fun Label(text: String, size: Float, weight: FontWeight, ink: ColorProducer, modifier: Modifier = Modifier) {
+  Box(modifier.height(22.dp).clearAndSetSemantics { }, Alignment.Center) {
+    BasicText(
+      text, style = LocalTextStyle.current.copy(fontSize = size.sp, fontWeight = weight, lineHeight = size.sp * 1.2f), color = ink,
+      maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(6.sp, size.sp, .5.sp),
+    )
+  }
+}
+
+/** Sized and placed from a spring, in the layout phase. */
+internal fun Modifier.place(rect: () -> Rect) = layout { measurable, constraints ->
+  val r = rect()
+  val placeable = measurable.measure(Constraints.fixed(r.width.roundToInt().coerceAtLeast(1), r.height.roundToInt().coerceAtLeast(1)))
+  layout(constraints.maxWidth, constraints.maxHeight) { placeable.placeRelative(r.left.roundToInt(), r.top.roundToInt()) }
+}
+
+/** A tinted pill (D10). Takes the touches that miss what lies on it. Not placed while nothing of it shows. */
+@Composable
+private fun Glass(rect: () -> Rect, shown: () -> Float, tag: String, content: @Composable BoxScope.() -> Unit = {}) {
+  val colors = MaterialTheme.colorScheme
+  Box(
+    Modifier.layout { measurable, constraints ->
+      val r = rect()
+      val visible = shown() > 0f
+      val placeable = measurable.measure(Constraints.fixed(r.width.roundToInt().coerceAtLeast(1), r.height.roundToInt().coerceAtLeast(1)))
+      layout(constraints.maxWidth, constraints.maxHeight) { if (visible) placeable.placeRelative(r.left.roundToInt(), r.top.roundToInt()) }
+    }.testTag(tag).graphicsLayer {
+      alpha = shown()
+      shadowElevation = 9.dp.toPx() * shown()
+      shape = CircleShape
+      clip = true
+    }.drawBehind { drawRect(colors.surfaceContainerHigh) }
+      .border(1.dp, colors.outlineVariant.copy(alpha = .35f), CircleShape)
+      .pointerInput(Unit) { },
+    content = content,
+  )
+}

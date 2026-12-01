@@ -846,6 +846,7 @@
   "connect_handshake": "Er kon geen beveiligde verbinding worden gemaakt. Als de server een eigen certificeringsinstantie gebruikt, installeer die dan in de Android-instellingen. Als hij om een clientcertificaat vraagt, kies er dan een in de geavanceerde instellingen.",
   "connect_http_title": "Verbinding niet versleuteld",
   "connect_http_warning": "{server} wordt via onversleuteld http bereikt. Anderen op het netwerk kunnen meelezen wat je daarheen stuurt, ook je wachtwoord.",
+  "connect_needs_attention": "De verbinding vraagt je aandacht",
   "connect_no_browser": "Er is geen browser gevonden om mee in te loggen.",
   "connect_not_a_server": "Op dit adres antwoordt geen fotoserver.",
   "connect_oauth_failed": "Inloggen via de identiteitsprovider is niet gelukt.",

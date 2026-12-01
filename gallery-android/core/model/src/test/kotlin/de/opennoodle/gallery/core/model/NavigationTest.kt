@@ -119,4 +119,16 @@ class NavigationTest {
       Navigation().push(Route.Album(id)).push(Route.Settings).openSection(Route.Logs, beside = true).back(beside = true)!!.routes(),
     )
   }
+
+  @Test
+  fun `the list and its section are one page only side by side`() {
+    val deep = Navigation().push(Route.Album(id)).push(Route.Settings).openSection(Route.AdvancedSettings, beside = true).push(Route.HeaderSettings("https://a"))
+    val (album, list, section, headers) = deep.pages
+    assertEquals(listOf(ShownPage(album), ShownPage(list, section), ShownPage(headers)), deep.shown(beside = true))
+    assertEquals(deep.pages.map { ShownPage(it) }, deep.shown(beside = false))
+    val bare = Navigation().push(Route.Settings)
+    assertEquals(listOf(ShownPage(bare.pages.single())), bare.shown(beside = true))
+    val logs = Navigation().push(Route.Logs)
+    assertEquals("a section without its list", listOf(ShownPage(logs.pages.single())), logs.shown(beside = true))
+  }
 }

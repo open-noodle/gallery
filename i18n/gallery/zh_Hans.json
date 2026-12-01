@@ -850,6 +850,7 @@
   "connect_handshake": "无法建立安全连接。如果服务器使用自己的证书颁发机构，请在 Android 设置中安装它。如果服务器要求客户端证书，请在高级设置中选择一个。",
   "connect_http_title": "连接未加密",
   "connect_http_warning": "{server} 使用未加密的 http 连接。同一网络中的其他人可能会读取您发送的内容，包括您的密码。",
+  "connect_needs_attention": "连接需要你的处理",
   "connect_no_browser": "未找到可用于登录的浏览器。",
   "connect_not_a_server": "此地址没有照片服务器响应。",
   "connect_oauth_failed": "通过身份提供商登录失败。",

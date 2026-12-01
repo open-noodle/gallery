@@ -1,0 +1,319 @@
+package de.opennoodle.gallery.feature.shell
+
+import androidx.activity.BackEventCompat
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
+import androidx.compose.ui.zIndex
+import androidx.compose.foundation.shape.RoundedCornerShape
+import de.opennoodle.gallery.core.model.Capabilities
+import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.model.Navigation
+import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.model.ShownPage
+import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.ui.design.shell.BackGesture
+import de.opennoodle.gallery.ui.design.shell.BackLayer
+import de.opennoodle.gallery.ui.design.shell.BackOrder
+import de.opennoodle.gallery.ui.design.shell.DockFold
+import de.opennoodle.gallery.ui.design.shell.LocalBackOrder
+import de.opennoodle.gallery.ui.design.shell.LocalPolicy
+import de.opennoodle.gallery.ui.design.shell.OnBack
+import de.opennoodle.gallery.ui.design.shell.OnBackGesture
+import de.opennoodle.gallery.ui.design.shell.ShellRoom
+import de.opennoodle.gallery.ui.design.shell.TabHost
+import de.opennoodle.gallery.ui.design.shell.TabPage
+import de.opennoodle.gallery.ui.design.shell.TabTap
+import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.motion.Duration
+import de.opennoodle.gallery.ui.motion.Haptic
+import de.opennoodle.gallery.ui.motion.LocalHaptics
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.Spring
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
+
+class ShellState(
+  val navigation: Navigation,
+  val capabilities: Capabilities,
+  val policy: Policy,
+  val spacesInDock: Boolean,
+  val connection: Connection,
+  val syncing: Boolean,
+  val account: AccountMark,
+)
+
+interface ShellActions {
+  fun navigate(change: (Navigation) -> Navigation)
+  fun openAccount()
+  fun toggleReadOnly()
+}
+
+/** Search over whatever tab is shown. Slice 21 registers it; without one there is no search button. */
+class SearchPage(val content: @Composable (ShellRoom) -> Unit)
+
+/** Draws a page of the stack. The second argument: settings show a section beside their list. */
+typealias DrawPage = @Composable (ShownPage, Boolean) -> Unit
+
+/** What the slices have registered. */
+class ShellContent(val tabs: List<TabPage>, val search: SearchPage?, val page: DrawPage)
+
+/** Everything of a session: tabs, bar, header, and the pages above them. Keyed by the session, so nothing of one outlives it. */
+@Composable
+fun Shell(state: ShellState, content: ShellContent, actions: ShellActions, modifier: Modifier = Modifier) {
+  CompositionLocalProvider(LocalPolicy provides state.policy) {
+    Pages(state.navigation, actions::navigate, content.page, modifier.testTag("signed-in")) {
+      BoxWithConstraints(Modifier.fillMaxSize()) { Home(state, content, actions, ShellWindow.of(maxWidth, maxHeight), state.navigation.pages.isNotEmpty()) }
+    }
+  }
+}
+
+/** The pages of [navigation] above [beneath], and back through all of it in the order of 4.8. Before sign-in, too. */
+@Composable
+fun Pages(
+  navigation: Navigation,
+  navigate: ((Navigation) -> Navigation) -> Unit,
+  page: DrawPage,
+  modifier: Modifier = Modifier,
+  beneath: @Composable () -> Unit,
+) {
+  val order = remember { BackOrder() }
+  CompositionLocalProvider(LocalBackOrder provides order) {
+    PredictiveBackHandler(order.isWaited) { events -> order.go(events.map { BackGesture(it.progress, it.swipeEdge == BackEventCompat.EDGE_RIGHT) }) }
+    BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+      val beside = maxWidth >= TWO_PANES
+      val shown = remember(navigation, beside) { navigation.shown(beside) }
+      PageStack(
+        shown, onLeave = { id -> navigate { it.leave(id) } },
+        beneath = { covered ->
+          Box(
+            Modifier.fillMaxSize().layout { measurable, constraints ->
+              val placeable = measurable.measure(constraints)
+              layout(placeable.width, placeable.height) { if (!covered()) placeable.place(0, 0) }
+            },
+          ) { beneath() }
+        },
+      ) { page(it, beside) }
+    }
+  }
+}
+
+/** From here on the settings show a section beside their list. */
+private val TWO_PANES = 600.dp
+
+@Composable
+private fun Home(state: ShellState, content: ShellContent, actions: ShellActions, window: ShellWindow, hasPages: Boolean) {
+  val policy = LocalMotionPolicy.current
+  val haptics = LocalHaptics.current
+  val density = LocalDensity.current
+  val direction = LocalLayoutDirection.current
+  // Read-only mode shows Photos, whatever was saved before it was switched on.
+  val navigation = if (state.policy.readOnly) state.navigation.copy(tab = Tab.Photos, searching = false) else state.navigation
+  val fold = remember(density.density) { DockFold(density.density) }
+  val hosts = remember(fold) { Tab.entries.associateWith { tab -> TabHost(tab, fold) { route -> actions.navigate { it.push(route) } } } }
+  val tabs = Tab.shown(window.both, state.spacesInDock, state.capabilities)
+  val tab = navigation.tab.among(tabs)
+  val host = hosts.getValue(tab)
+  LaunchedEffect(tab) { fold.unfold() }
+
+  val bottom = dockBottom()
+  val top = topInset() + headerHeight() + HeaderGap
+  val navigationBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+  SideEffect {
+    for ((key, one) in hosts) {
+      val row = if (one.grouping == null) 0.dp else RowGap + RowHeight
+      one.room = ShellRoom(top, if (window.rail) 40.dp + navigationBar else bottom + TabHeight + row + 24.dp)
+      one.policy = state.policy
+      one.isShown = key == tab && !hasPages && !navigation.searching
+    }
+  }
+
+  fun tapped(target: Tab) {
+    fold.unfold()
+    val again = target == tab && !navigation.searching
+    if (!state.policy.canOpen(target)) return
+    if (!again) haptics.play(Haptic.Tick)
+    actions.navigate { it.select(target, state.policy) }
+    // A server without spaces is not asked for them.
+    if (target != Tab.Spaces || Capability.SharedSpaces in state.capabilities) hosts.getValue(target).tap(TabTap(again))
+  }
+
+  fun search() {
+    haptics.play(Haptic.Tick)
+    fold.unfold()
+    actions.navigate { it.search(true, state.policy) }
+  }
+
+  OnBack(BackLayer.Search, navigation.searching) { actions.navigate { it.search(false, state.policy) } }
+  val pull = remember { BackPull() }
+  val scope = rememberCoroutineScope()
+  OnBackGesture(BackLayer.Tab, tab != Tab.Photos && !navigation.searching) { gesture ->
+    try {
+      gesture.collect { pull.follow(it.progress, it.fromRight) }
+    } catch (e: CancellationException) {
+      pull.recoil(scope, policy)
+      throw e
+    }
+    fold.unfold()
+    actions.navigate { it.select(Tab.Photos, state.policy) }
+  }
+
+  val settle = rememberSettle()
+  val start = if (window.rail) RailWidth + WindowInsets.safeDrawing.asPaddingValues().calculateStartPadding(direction) else 0.dp
+  val bar = BarState(
+    tabs.map { it.place(state.policy.canOpen(it)) } + if (content.search != null) listOf(searchPlace(state.policy.canSearch)) else emptyList(), tab, navigation.searching,
+  )
+  Box(Modifier.fillMaxSize().graphicsLayer {
+    val scale = if (policy.reduced) 1f else 1.04f - .04f * settle.value
+    scaleX = scale
+    scaleY = scale
+  }) {
+    Box(Modifier.fillMaxSize().padding(start = start)) {
+      Tabs(tab, pull, hosts, content.tabs)
+      if (navigation.searching) content.search?.let { page -> Box(Modifier.fillMaxSize().zIndex(1f)) { page.content(host.room) } }
+      if (!navigation.searching) Header(host, tr(tab.label), state.connection, state.account, actions::openAccount, actions::toggleReadOnly, Modifier.zIndex(2f))
+      ReadOnlyBanner(state.policy.readOnly, Modifier.align(Alignment.TopCenter).padding(top = topInset() + headerHeight() + 6.dp).zIndex(3f))
+      SyncLine(state.syncing, Modifier.align(Alignment.TopCenter).padding(top = topInset()).zIndex(4f))
+    }
+    if (window.rail) {
+      Rail(bar, host.grouping.takeIf { !navigation.searching }, host.display, ::tapped, ::search, Modifier.align(Alignment.CenterStart))
+    } else {
+      val keyboard by rememberKeyboardUp()
+      val hidden = host.selecting || keyboard
+      AnimatedVisibility(
+        !hidden, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom).zIndex(5f),
+        enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it + 120 } + fadeIn(policy.fade()),
+        exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it + 120 } + fadeOut(policy.fade()),
+      ) {
+        Dock(bar, host.grouping, host.display, fold.folded, window.both, ::tapped, ::search, onCircle = {
+          haptics.play(Haptic.Tick)
+          if (navigation.searching) actions.navigate { it.search(false, state.policy) } else fold.unfold()
+        })
+      }
+    }
+  }
+}
+
+/** Each tab stays composed once it was shown, and is neither drawn nor touched while another one is. */
+@Composable
+private fun Tabs(tab: Tab, pull: BackPull, hosts: Map<Tab, TabHost>, pages: List<TabPage>) {
+  val policy = LocalMotionPolicy.current
+  val surface = MaterialTheme.colorScheme.surface
+  val states = rememberSaveableStateHolder()
+  val seen = remember { mutableStateMapOf<Tab, Boolean>() }
+  seen[tab] = true
+  // Back leads to Photos, which then has to be there under the finger.
+  if (pull.amount.value > 0f) seen[Tab.Photos] = true
+  for (page in pages) {
+    if (seen[page.tab] != true) continue
+    key(page.tab) {
+      val on = page.tab == tab
+      val shown = remember { Animatable(if (on) 1f else 0f) }
+      LaunchedEffect(on) {
+        if (on) {
+          policy.fading { shown.animateTo(1f, policy.fade(Duration.Base)) }
+        } else {
+          // Stays until the next one has faded in over it.
+          delay((if (policy.reduced) Duration.Quick else Duration.Base).millis.toLong())
+          shown.snapTo(0f)
+          // What the gesture left has gone with it.
+          pull.amount.snapTo(0f)
+        }
+      }
+      val drawn by remember { derivedStateOf { shown.value > 0f } }
+      val current by rememberUpdatedState(on)
+      Box(
+        Modifier.zIndex(if (on) 1f else if (page.tab == Tab.Photos) 0f else .5f).fillMaxSize()
+          .layout { measurable, constraints ->
+            val placeable = measurable.measure(constraints)
+            layout(placeable.width, placeable.height) {
+              if (drawn || current || (page.tab == Tab.Photos && pull.amount.value > 0f)) placeable.place(0, 0)
+            }
+          }
+          .graphicsLayer {
+            val leaving = page.tab != Tab.Photos
+            alpha = if (current) shown.value else 1f
+            val size = (if (policy.reduced || !current) 1f else .985f + .015f * shown.value) * if (leaving) pull.scale() else 1f
+            scaleX = size
+            scaleY = size
+            if (leaving && pull.amount.value > 0f) {
+              translationX = pull.shift(density)
+              shape = RoundedCornerShape((30 * pull.amount.value).dp)
+              clip = true
+            }
+          }
+          .background(surface).then(if (on) Modifier.pointerInput(Unit) { } else Modifier),
+      ) { states.SaveableStateProvider(page.tab) { page.content(hosts.getValue(page.tab)) } }
+    }
+  }
+}
+
+/** The shell settles once when the app starts, over what is already there. */
+@Composable
+private fun rememberSettle(): Animatable<Float, *> {
+  val policy = LocalMotionPolicy.current
+  var settled by rememberSaveable { mutableStateOf(false) }
+  val settle = remember { Animatable(if (settled) 1f else 0f) }
+  LaunchedEffect(Unit) {
+    settled = true
+    settle.animateTo(1f, policy.movement(Duration.Slow))
+  }
+  return settle
+}
+
+@Composable
+private fun rememberKeyboardUp(): androidx.compose.runtime.State<Boolean> {
+  val density = LocalDensity.current
+  val ime = WindowInsets.ime
+  return remember(ime, density) { derivedStateOf { ime.getBottom(density) > with(density) { KEYBOARD.toPx() } } }
+}
+
+/** Anything lower is a bar of the system's. */
+private val KEYBOARD = 80.dp
+
+/** Above the zone where a swipe up is the system's. */
+@Composable
+internal fun dockBottom(): Dp = max(26.dp, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())

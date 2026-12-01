@@ -6,6 +6,9 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class Page(val id: Int, val route: Route)
 
+/** A page as it is shown. [section]: the part of the settings beside their list, which is then one page with it. */
+data class ShownPage(val page: Page, val section: Page? = null)
+
 /**
  * Where the user is: a tab, perhaps searching, and the pages above it. Only what is saved; what lies within a page (a photo
  * zoomed, a selection) belongs to it and is closed before any of this (4.8).
@@ -41,6 +44,17 @@ data class Navigation(
 
   /** The list of settings, when the page on top is a section of it. */
   private fun sectionsList(): Page? = pages.getOrNull(pages.size - 2)?.takeIf { it.route == Route.Settings && pages.last().route in Route.sections }
+
+  fun shown(beside: Boolean): List<ShownPage> = buildList {
+    for (page in pages) {
+      val below = lastOrNull()
+      if (beside && below != null && below.section == null && below.page.route == Route.Settings && page.route in Route.sections) {
+        this[lastIndex] = below.copy(section = page)
+      } else {
+        add(ShownPage(page))
+      }
+    }
+  }
 
   /** Read-only mode shows photos and nothing else. */
   fun readOnly(): Navigation = Navigation(nextPage = nextPage)

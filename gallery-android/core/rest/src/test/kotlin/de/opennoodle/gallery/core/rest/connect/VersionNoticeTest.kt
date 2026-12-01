@@ -21,8 +21,8 @@ class VersionNoticeTest {
     )) assertEquals("$a $b", part, v(a).differenceTo(v(b)))
   }
 
-  private fun notice(server: String?, latest: String?, admin: Boolean, app: String = "5.11.1", answered: Boolean = true) =
-    VersionNotice.of(ServerFacts(version = server?.let(::v), latest = latest?.let(::v)), v(app), admin, answered)
+  private fun notice(server: String?, latest: String?, admin: Boolean, app: String = "5.11.1") =
+    VersionNotice.of(ServerFacts(version = server?.let(::v), latest = latest?.let(::v)), v(app), admin)
 
   @Test
   fun `an outdated server is the administrator's business, and only when there is a release`() {
@@ -50,8 +50,10 @@ class VersionNoticeTest {
 
   @Test
   fun `a version that cannot be read is said, except offline, which has its own mark`() {
-    assertEquals(VersionNotice.Unknown, notice(null, null, false))
-    assertNull(notice(null, null, false, answered = false))
+    for (facts in listOf(ServerFacts(features = ServerFeatures()), ServerFacts(config = ServerConfig()))) {
+      assertEquals(VersionNotice.Unknown, VersionNotice.of(facts, v("5.11.1"), isAdmin = false))
+    }
+    assertNull(VersionNotice.of(ServerFacts(), v("5.11.1"), isAdmin = true))
   }
 
   @Test
