@@ -1178,6 +1178,12 @@
   "open_in_app_banner_title": "Otwórz w Immich",
   "open_in_apple_maps": "Otwórz w Apple Maps",
   "open_in_google_maps": "Otwórz w Mapach Google",
+  "people_need_server": "Pojawią się tutaj, gdy tylko serwer odpowie.",
+  "people_offline_own": "Offline · tylko twoje osoby",
+  "people_offline_since": "Offline · stan na {date}",
+  "people_offline_unfiltered": "Offline · twoje osoby, bez filtra",
+  "people_server_unreachable": "Serwer jest nieosiągalny",
+  "person_photos_missing": "Nie udało się wczytać zdjęć",
   "person_picker_photo_count": {
     "few": "{count} zdjęcia",
     "many": "{count} zdjęć",

@@ -125,6 +125,19 @@ fun spaceCardActions(role: SpaceRole?, context: CollectionContext): List<SpaceOp
 /** Naming a person of a space. Where the space is not known the server decides (`space_editable_provider`). */
 fun mayEditSpacePerson(space: Space?): Boolean = space == null || space.role == SpaceRole.Editor || space.role == SpaceRole.Owner
 
+enum class PersonOperation { View, EditName, EditBirthday }
+
+/**
+ * The viewer's own person is theirs. One of a space belongs to it: its owners and editors name them, and others look. [space] is
+ * null while it is not known, which the server then decides. Choosing favorites, hiding and merging is not for phones.
+ */
+fun personAccess(operation: PersonOperation, person: PersonRef, space: Space?, context: CollectionContext): CollectionAccess = when {
+  operation == PersonOperation.View -> context.looking(true)
+  person.space == null -> context.access(true)
+  Capability.SharedSpaces !in context.capabilities -> CollectionAccess.Hidden
+  else -> context.access(mayEditSpacePerson(space?.takeIf { it.id == person.space }))
+}
+
 enum class MemberAction { MakeEditor, MakeViewer, Remove, Leave }
 
 /** What tapping [member] offers. An owner is never touched here, nor somebody whose role is not known. */

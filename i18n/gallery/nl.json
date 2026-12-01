@@ -1176,6 +1176,12 @@
   "open_in_app_banner_title": "Openen in Immich",
   "open_in_apple_maps": "Openen in Apple Maps",
   "open_in_google_maps": "Openen in Google Maps",
+  "people_need_server": "Ze verschijnen hier zodra de server antwoordt.",
+  "people_offline_own": "Offline · alleen je eigen mensen",
+  "people_offline_since": "Offline · stand van {date}",
+  "people_offline_unfiltered": "Offline · je eigen mensen, zonder filter",
+  "people_server_unreachable": "De server is niet bereikbaar",
+  "person_photos_missing": "De foto's konden niet worden geladen",
   "person_picker_photo_count": {
     "one": "{count} foto",
     "other": "{count} foto's"

@@ -1194,6 +1194,12 @@
   "open_in_app_banner_title": "在 Immich 中打开",
   "open_in_apple_maps": "在 Apple 地图中打开",
   "open_in_google_maps": "在 Google 地图中打开",
+  "people_need_server": "服务器响应后会立即显示在此处。",
+  "people_offline_own": "离线 · 仅显示你自己的人物",
+  "people_offline_since": "离线 · 截至 {date}",
+  "people_offline_unfiltered": "离线 · 你自己的人物，未筛选",
+  "people_server_unreachable": "无法连接服务器",
+  "person_photos_missing": "无法加载照片",
   "person_picker_photo_count": {
     "one": "{count} 张照片",
     "other": "{count} 张照片"
