@@ -30,7 +30,7 @@ class SmokeTest {
   fun stopped() {
     device.wakeUp()
     shell("wm dismiss-keyguard")
-    shell("am force-stop $APP")
+    shell("pm clear $APP") // signed out
   }
 
   @After

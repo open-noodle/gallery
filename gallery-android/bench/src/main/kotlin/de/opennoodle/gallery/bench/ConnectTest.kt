@@ -3,6 +3,7 @@ package de.opennoodle.gallery.bench
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -46,9 +47,8 @@ class ConnectTest(private val variant: String, private val version: String, priv
 
   @After
   fun stop() {
-    shell("screencap -p /sdcard/last.png")
     forwarder.close()
-    shell("am force-stop $APP")
+    shell("pm clear $APP")
   }
 
   // The app
@@ -89,7 +89,12 @@ class ConnectTest(private val variant: String, private val version: String, priv
 
   private fun tap(tag: String) {
     device.waitForIdle()
-    tag(tag).click()
+    try {
+      tag(tag).click()
+    } catch (_: StaleObjectException) {
+      // The page was replaced between finding and tapping.
+      tag(tag).click()
+    }
   }
 
   private fun toLogin() {
