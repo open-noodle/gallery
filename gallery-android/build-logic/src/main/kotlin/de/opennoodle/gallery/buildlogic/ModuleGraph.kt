@@ -65,11 +65,7 @@ object ModuleGraph {
   data class Edge(val to: String, val configuration: String) : java.io.Serializable
 
   /** Multiplatform libraries that run on a plain JVM too, each for one module. Nothing else of their group comes with them. */
-  private val plainExtras = mapOf(
-    ":core:db" to setOf("androidx.sqlite:sqlite", "androidx.sqlite:sqlite-bundled"),
-    // For its tests, which run on the database the app has.
-    ":core:sync" to setOf("androidx.sqlite:sqlite-bundled"),
-  )
+  private val plainExtras = mapOf(":core:db" to setOf("androidx.sqlite:sqlite", "androidx.sqlite:sqlite-bundled"))
 
   private val androidGroups = listOf("androidx.", "com.android.", "com.google.android.")
 

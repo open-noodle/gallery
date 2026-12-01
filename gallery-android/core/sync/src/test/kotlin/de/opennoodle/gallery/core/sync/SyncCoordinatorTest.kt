@@ -1,0 +1,156 @@
+package de.opennoodle.gallery.core.sync
+
+import de.opennoodle.gallery.core.api.StoredSession
+import de.opennoodle.gallery.core.db.RemoteAssetRow
+import de.opennoodle.gallery.core.db.refreshDays
+import de.opennoodle.gallery.core.db.startSession
+import de.opennoodle.gallery.core.db.upsertAssets
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.testing.conformance.CoreUnderTest
+import de.opennoodle.gallery.testing.conformance.SyncConformance
+import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.data
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.HttpUrl
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.time.Instant
+import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicInteger
+
+/** This core against the suite every core has to pass, and what is only its own. */
+class SyncCoordinatorTest : SyncConformance() {
+  private val stored = HashMap<File, StoredSession>()
+
+  private inner class Core(private val folder: File, server: HttpUrl) : CoreUnderTest {
+    val rig = Rig(folder, server, stored = stored[folder] ?: StoredSession())
+    val zone = MutableStateFlow(ZoneId.of("UTC"))
+    val serverChanges = AtomicInteger()
+    override val session get() = rig.sessions
+    override val sync = SyncCoordinator(
+      rig.scope, rig.sessions, rig.connection, rig.db, rig.cache, rig.foreground, zone, { level, text, e -> rig.logged += "$level $text $e" },
+    ) { serverChanges.incrementAndGet() }
+
+    override fun front(visible: Boolean) {
+      rig.foreground.value = visible
+    }
+
+    override suspend fun tables() = rig.tables()
+
+    override fun close() {
+      stored[folder] = rig.stored
+      rig.close()
+    }
+  }
+
+  override fun core(folder: File, server: HttpUrl): CoreUnderTest = Core(folder, server)
+
+  private val Scene.own get() = core as Core
+
+  @Test
+  fun `a config event and every new connection say that the server may have changed`() = scene {
+    signIn()
+    core.front(true)
+    until("connected") { own.serverChanges.get() == 1 }
+    until("connected") { server.sockets.isNotEmpty() }
+    server.emit("on_config_update", data())
+    until("config") { own.serverChanges.get() == 2 }
+  }
+
+  @Test
+  fun `the server's pings are answered, and a silent connection is made anew`() = scene {
+    server.handshake = """{"pingInterval":200,"pingTimeout":200}"""
+    signIn()
+    core.front(true)
+    until("connected") { server.sockets.isNotEmpty() }
+    server.sockets.forEach { it.send("2") }
+    until("pong") { "3" in server.received }
+    val connections = { server.received.count { it.startsWith("40") } }
+    val before = connections()
+    until("a new connection") { connections() > before }
+  }
+
+  @Test
+  fun `a failed sync is tried again by itself`() = scene {
+    mine("a")
+    broken()
+    signIn()
+    val core = own
+    val quick = SyncCoordinator(
+      core.rig.scope, core.rig.sessions, core.rig.connection, core.rig.db, core.rig.cache, core.rig.foreground, core.zone,
+      { _, _, _ -> }, SyncTimings(firstRetry = kotlin.time.Duration.parse("100ms")),
+    )
+    core.front(true)
+    until("it broke off") { quick.status.value.error != null }
+    model.transmit = de.opennoodle.gallery.testing.conformance.SyncServerModel::lines
+    until("again") { quick.status.value.completedAt != null }
+  }
+
+  @Test
+  fun `a cancelled sync is no error`() = scene {
+    mine("a")
+    signIn()
+    core.front(true)
+    until("a") { names() == listOf("a") && !status().isRunning }
+    val hold = server.holdStreams()
+    val running = CoroutineScope(Dispatchers.Default).async { core.sync.sync() }
+    until("hanging") { server.held > 0 }
+    core.session.signOut()
+    assertFalse(running.await())
+    assertNull(status().error)
+    assertFalse(status().isRunning)
+    hold.countDown()
+  }
+
+  @Test
+  fun `progress counts lines`() = scene {
+    mine("a", "b", "c")
+    signIn()
+    core.sync.sync()
+    // Three photos and the end.
+    assertEquals(4, status().received)
+  }
+
+  @Test
+  fun `days of photos without a wall clock follow the zone, now and at the start`() = scene {
+    val rig = own.rig
+    val session = signIn()
+    val late = Instant.parse("2024-01-01T23:30:00Z").toEpochMilli()
+    rig.db.write {
+      startSession(session)
+      refreshDays(ZoneId.of("UTC"))
+      upsertAssets(
+        listOf(RemoteAssetRow(RemoteId(1, 1), session.account.userId, byteArrayOf(1), "x", "image", "timeline", late, late, late, null)),
+        session.account.userId, 0, ZoneId.of("UTC"),
+      )
+    }
+    assertEquals("2024-01-01", day())
+    own.zone.value = ZoneId.of("Asia/Tokyo")
+    until("the day in Tokyo") { day() == "2024-01-02" }
+    // The phone lands while the app is not running.
+    restart()
+    until("the day in UTC") { day() == "2024-01-01" }
+  }
+
+  private suspend fun Scene.day() = (rows("remote_asset").single().getValue("group_date") as JsonPrimitive).content
+
+  /** Another session's upload must not show up here, and a read of it must not either. */
+  @Test
+  fun `an event of an ended session is not stored`() = scene {
+    signIn()
+    core.front(true)
+    until("connected") { server.sockets.isNotEmpty() }
+    server.emit("AssetUploadReadyV2", data("asset" to asset("late"), "exif" to data("assetId" to "x")))
+    core.session.signOut()
+    delay(6_000)
+    assertTrue(rows("remote_asset").isEmpty())
+  }
+}

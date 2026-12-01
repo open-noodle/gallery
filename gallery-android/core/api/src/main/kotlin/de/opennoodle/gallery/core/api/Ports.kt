@@ -203,4 +203,6 @@ interface ServerCache {
   suspend fun read(account: AccountKey, key: String): String?
 
   suspend fun write(account: AccountKey, key: String, value: String)
+
+  suspend fun clear(account: AccountKey)
 }

@@ -81,10 +81,17 @@ fun Sql.unsentAcks(): Map<String, String> =
 fun Sql.isComplete(session: Session): Boolean =
   long("SELECT count(*) $THIS_SESSION AND s.resetting = 0 AND s.completed_at IS NOT NULL", *session.bound()) == 1L
 
+/** When everything had last arrived in [session]. Null while a reset is under way, like [isComplete]. */
+fun Sql.completedAt(session: Session): Long? =
+  single("$COMPLETED_AT AND s.resetting = 0", *session.bound()) { it.longOrNull(0) }
+
 fun Sql.staleRows(table: RemoteTable): Long =
   long("SELECT count(*) FROM ${table.table} WHERE mark < $MARK")
 
 private const val THIS_SESSION =
   "FROM sync_state s JOIN account a ON a.id = s.account WHERE a.user_id = ?1 AND a.local = ?2 AND s.generation = ?3"
+
+/** What [completedAt] reads. */
+const val COMPLETED_AT = "SELECT s.completed_at $THIS_SESSION"
 
 private fun Session.bound(): Array<Any?> = arrayOf(account.userId, account.local, generation)

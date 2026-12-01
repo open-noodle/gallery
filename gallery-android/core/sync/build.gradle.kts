@@ -6,7 +6,7 @@ dependencies {
   implementation(project(":core:http"))
   implementation(libs.serialization.json)
   testImplementation(project(":testing:conformance"))
-  testImplementation(libs.sqlite.bundled)
+  testImplementation(testFixtures(project(":core:db")))
   testImplementation(libs.coroutines.test)
   testImplementation(libs.mockwebserver)
 }

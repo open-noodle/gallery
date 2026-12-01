@@ -10,11 +10,21 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
+import mockwebserver3.MockResponseBody
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import mockwebserver3.SocketEffect
 import okhttp3.HttpUrl
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.Buffer
+import okio.BufferedSink
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** As much of the server as a sync talks to. What it streams is [Script]ed or comes from a [Model]. */
 class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoCloseable {
@@ -28,12 +38,60 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
     json(syncRequestTypes?.let { JsonObject(mapOf("syncRequestTypes" to JsonArray(it.map(::JsonPrimitive)))) } ?: JsonObject(emptyMap()))
   }
 
-  var ping: () -> MockResponse = { json(JsonObject(mapOf("res" to JsonPrimitive("pong")))) }
+  val alive: () -> MockResponse = { json(JsonObject(mapOf("res" to JsonPrimitive("pong")))) }
+  var ping: () -> MockResponse = alive
 
   /** Every other request. */
   var other: (RecordedRequest) -> MockResponse = { json(JsonObject(mapOf("message" to JsonPrimitive("Cannot ${it.method} ${it.url.encodedPath}"))), 404) }
   var beforeAck: (List<String>) -> MockResponse? = { null }
   val requests = CopyOnWriteArrayList<RecordedRequest>()
+
+  @Volatile private var hold: CountDownLatch? = null
+  private val holding = AtomicInteger()
+
+  /** How many streams are open and silent. */
+  val held: Int get() = holding.get()
+
+  /** Streams opened from now on say nothing until the latch is open. */
+  fun holdStreams(latch: CountDownLatch? = CountDownLatch(1)): CountDownLatch = (latch ?: CountDownLatch(0)).also { hold = latch }
+
+  fun release() {
+    hold?.countDown()
+  }
+
+  /** Open event sockets. */
+  val sockets = CopyOnWriteArrayList<WebSocket>()
+
+  fun emit(event: String, data: JsonElement) =
+    sockets.forEach { it.send("42${JsonArray(listOf(JsonPrimitive(event), data))}") }
+
+  fun dropSockets() = sockets.forEach { it.close(1011, "restarting") }
+
+  var handshake = """{"sid":"1","upgrades":[],"pingInterval":25000,"pingTimeout":20000}"""
+  val received = CopyOnWriteArrayList<String>()
+
+  private val socket = object : WebSocketListener() {
+    override fun onOpen(webSocket: WebSocket, response: Response) {
+      webSocket.send("0$handshake")
+    }
+
+    override fun onMessage(webSocket: WebSocket, text: String) {
+      received += text
+      if (text.startsWith("40")) {
+        webSocket.send("40{\"sid\":\"2\"}")
+        sockets += webSocket
+      }
+    }
+
+    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+      sockets -= webSocket
+      webSocket.close(code, null)
+    }
+
+    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+      sockets -= webSocket
+    }
+  }
 
   fun start(): SyncServerModel = apply { web.start() }
 
@@ -54,11 +112,13 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
         JsonObject(mapOf("major" to JsonPrimitive(version.first), "minor" to JsonPrimitive(version.second), "patch" to JsonPrimitive(version.third))),
       )
       "/api/server/features" -> features()
+      "/api/socket.io/" -> MockResponse.Builder().webSocketUpgrade(socket).build()
       "/api/sync/stream" -> {
         val body = body(request)
-        streams.stream(
+        val answer = streams.stream(
           body.getValue("types").jsonArray.map { it.jsonPrimitive.content }, body["reset"]?.jsonPrimitive?.content == "true",
         )
+        hold?.let { held(answer, it) } ?: answer
       }
       "/api/sync/ack" -> {
         val acks = body(request).getValue("acks").jsonArray.map { it.jsonPrimitive.content }
@@ -68,8 +128,40 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
     }
   }
 
+  private fun held(answer: MockResponse, latch: CountDownLatch) = MockResponse.Builder().addHeader("Content-Type", "application/jsonlines+json")
+    .body(object : MockResponseBody {
+      override val contentLength = -1L
+
+      override fun writeTo(sink: BufferedSink) {
+        sink.writeUtf8("\n")
+        sink.flush()
+        holding.incrementAndGet()
+        try {
+          latch.await(30, TimeUnit.SECONDS)
+        } finally {
+          holding.decrementAndGet()
+        }
+        // As it was when the stream was opened. Sent unchunked: the connection ends with it.
+        val whole = Buffer()
+        answer.body!!.writeTo(whole)
+        sink.writeUtf8(unchunked(whole))
+        sink.flush()
+      }
+    }).onResponseEnd(SocketEffect.CloseSocket()).build()
+
+  private fun unchunked(body: Buffer): String {
+    val out = Buffer()
+    while (true) {
+      val size = body.readUtf8LineStrict().toLong(16)
+      if (size == 0L) return out.readUtf8()
+      out.write(body, size)
+      body.readUtf8LineStrict()
+    }
+  }
+
   override fun close() {
     super.close()
+    release()
     web.close()
   }
 

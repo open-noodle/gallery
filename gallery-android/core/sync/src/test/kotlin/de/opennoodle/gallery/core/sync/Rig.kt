@@ -8,9 +8,9 @@ import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.SessionStore
 import de.opennoodle.gallery.core.api.StoredSession
 import de.opennoodle.gallery.core.db.CoreDatabase
+import de.opennoodle.gallery.core.db.DatabaseServerCache
 import de.opennoodle.gallery.core.db.RawJson
 import de.opennoodle.gallery.core.db.canonicalExport
-import de.opennoodle.gallery.core.db.wipeRemote
 import de.opennoodle.gallery.core.http.ClientIdentity
 import de.opennoodle.gallery.core.http.FileLog
 import de.opennoodle.gallery.core.http.NetworkState
@@ -38,6 +38,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
 import java.io.File
 import java.time.ZoneId
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * A core over [folder], as the app wires it up to the coordinator. A new one over the same folder is the process starting again;
@@ -46,7 +47,7 @@ import java.time.ZoneId
 internal class Rig(
   folder: File,
   address: HttpUrl,
-  user: RemoteId,
+  private val user: RemoteId? = null,
   var stored: StoredSession = StoredSession(),
   val faults: Faults = Faults { },
   limits: SyncServer.Limits = SyncServer.Limits(),
@@ -59,21 +60,19 @@ internal class Rig(
   val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   val file = File(folder, "core.sqlite")
   val db = runBlocking { CoreDatabase.open(BundledSQLiteDriver(), file.path) }
-  val logged = java.util.concurrent.CopyOnWriteArrayList<String>()
+  val cache = DatabaseServerCache(db)
+  val logged = CopyOnWriteArrayList<String>()
   private val store = object : SessionStore {
     override suspend fun load() = stored
     override suspend fun save(stored: StoredSession) {
       this@Rig.stored = stored
     }
   }
-  val ended = java.util.concurrent.CopyOnWriteArrayList<SessionEnd>()
+  val ended = CopyOnWriteArrayList<SessionEnd>()
   val sessions = runBlocking {
     SessionManager.restore(
       scope, store,
-      listOf(SessionEndHook { _, why ->
-        db.write { wipeRemote() }
-        ended += why
-      }),
+      listOf(clearSyncedData(db, cache), SessionEndHook { _, why -> ended += why }),
     ) { throw it }
   }
   val foreground = MutableStateFlow(false)
@@ -84,12 +83,12 @@ internal class Rig(
   var now = 1_767_225_600_000L
   val engine = SyncEngine(db, { now }, { ZoneId.of("UTC") }, { level, text -> logged += "$level $text" }, faults, steps = 3)
 
-  val session: Session = (sessions.state.value as? SessionState.Active)?.session ?: runBlocking { signIn(user, address) }
+  val session: Session by lazy { (sessions.state.value as? SessionState.Active)?.session ?: runBlocking { signIn(user!!, address) } }
 
   suspend fun signIn(user: RemoteId, address: HttpUrl): Session =
     sessions.signIn(AccountKey(user, "here"), SessionSecret("$address", "token", SignedInUser("Viewer", "viewer@test.local")))
 
-  val server = SyncServer(connection, session, { level, text -> logged += "$level $text" }, limits)
+  val server by lazy { SyncServer(connection, session, { level, text -> logged += "$level $text" }, limits) }
 
   /** The engine alone, without the coordinator around it. */
   suspend fun sync(): SyncResult {
