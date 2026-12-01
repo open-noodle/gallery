@@ -630,7 +630,7 @@ On `main`: 372 test files, about 3,170 cases (v4.0 has slightly more). Dart cann
 | Cold start to first photos | from a Flutter baseline measured in slice 13; offline the same within 10% |
 | A new device photo visible | 2 s |
 | Grid and transitions **while** syncing, hashing and uploading | same as idle |
-| Backup | time, battery and memory for 1,000 photos; scan of 50,000. Baselines in 7 to 9 |
+| Backup | time, battery and memory for 1,000 photos; scan of 50,000. Baselines in 7 to 9. Slice 7, device pending: emulator (API 36, 20,000 files) first scan 4.4 s, a new photo 90 ms, nothing changed 5 ms, 4 threads hash 480 files/s of 20 KB, Java heap 2 MB after it; JVM (50,000, without the media store) first scan 1.0 to 1.5 s, a rebuilt store 1.4 to 1.8 s, one new photo 30 to 50 ms |
 | App size | recorded from slice 2 |
 
 **The prototype today** (latest run `6-months-density`): phone peak memory 631 MB; tablet day fling gap 58 to 75 ms; tablet pinch out 1.0 to 1.5% over 33 ms; Months and Years 2 to 12% over 33 ms. These miss the budgets. The earlier `5-grid-final` run also had 2 tablet stalls and a 108 ms gap.
