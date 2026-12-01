@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.db
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.RowChange
+import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.api.TimelineCapability
 import de.opennoodle.gallery.core.api.TimelineProvider
 import de.opennoodle.gallery.core.api.TimelineScope
@@ -193,8 +194,10 @@ class DatabaseTimelinesTest {
     // Undispatched: it has seen the snapshot of now when the next line runs.
     val job = app.launch(start = CoroutineStart.UNDISPATCHED) { source.changes.collect { told.send(it) } }
     world.asset("photo of the server", checksum = "bytes of photo")
-    // The server row took the file's key, so a name lookup finds the server's name.
-    val after = source.until("another", "photo of the server")
+    // A name would be found in the old snapshot too: the row is the same one.
+    val after = withTimeout(5_000) {
+      source.state.filterIsInstance<TimelineState.Ready>().first { it.snapshot.flags[1] and TileFlags.ON_SERVER != 0 }.snapshot
+    }
     assertEquals(before.key(1), after.key(1))
     assertEquals("nothing stands for itself", 0, after.successors.size)
     val merged = withTimeout(5_000) { told.receive() } as RowChange.Merged
