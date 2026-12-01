@@ -97,6 +97,11 @@ public func formatBytes(_ bytes: Int64) -> String {
 public struct AccountPicture: Hashable, Codable, Sendable {
   public let version: String
   public let data: Data
+
+  public init(version: String, data: Data) {
+    self.version = version
+    self.data = data
+  }
 }
 
 /// The signed-in user, as last known.

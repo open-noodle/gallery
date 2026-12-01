@@ -1,0 +1,93 @@
+import FeatureShell
+import GalleryStrings
+import SwiftUI
+import UIDesign
+import UIMotion
+import UITimeline
+
+/// The app's shell with all its places, over the bundled library, for looking at it beside the prototype. The places other slices
+/// bring are empty lists here.
+struct BenchShell: View {
+  let t: Timeline, o: Options
+  @State private var shell = ShellContext()
+  @State private var stage = GridStage()
+  @State private var model = ShellModel(ShellBar(registered: Set(ShellPlace.allCases), spacesInBar: !UserDefaults.standard.bool(forKey: "albums")))
+
+  var body: some View {
+    ShellView(
+      model,
+      tabs: [
+        ShellTab(
+          .photos, hasOwnHeader: true, root: { AnyView(BenchPhotos(t: t, o: o)) },
+          again: { if t.model.mode == .all { t.model.view?.toTop() } else { t.model.go(.all) } }),
+        stand(.albums, "Albums"), stand(.spaces, "Spaces"), stand(.library, "Library"), stand(.search, "Search"),
+      ],
+      destinations: []
+    )
+    .environment(shell)
+    .environment(stage)
+    .environment(\.accent, Accent(light: 0x007AFF, dark: 0x0A84FF))
+    .tint(Accent(light: 0x007AFF, dark: 0x0A84FF).color)
+    .environment(\.layoutDirection, o.rtl ? .rightToLeft : .leftToRight)
+    .preferredColorScheme(o.theme == 0 ? nil : o.theme == 1 ? .light : .dark)
+    .onAppear {
+      shell.person = ShellPerson(name: "Pierre")
+      shell.isOffline = UserDefaults.standard.bool(forKey: "offline")
+      shell.isSyncing = UserDefaults.standard.bool(forKey: "syncing")
+      shell.readOnly = UserDefaults.standard.bool(forKey: "readonly")
+      shell.backup = UserDefaults.standard.bool(forKey: "backedup") ? .done : .unknown
+      shell.onReadOnly = { on in
+        shell.readOnly = on
+        shell.say(t.model.strings(on ? S.readonly_mode_enabled : S.readonly_mode_disabled))
+      }
+    }
+    .task {
+      try? await Task.sleep(for: .seconds(0.6))
+      if let z = o.zoom { t.model.view?.zoomTo(z) }
+    }
+  }
+
+  private func stand(_ place: ShellPlace, _ name: String) -> ShellTab {
+    ShellTab(place, root: { AnyView(List(0..<40, id: \.self) { Text("\(name) \($0)") }.navigationTitle(name).shellToolbar()) })
+  }
+}
+
+private struct BenchPhotos: View {
+  let t: Timeline, o: Options
+  @Environment(GridStage.self) private var stage
+  @Environment(\.horizontalSizeClass) private var width
+  @Environment(\.verticalSizeClass) private var height
+  @Environment(\.layoutDirection) private var direction
+
+  var body: some View {
+    let s = t.model
+    GeometryReader { geo in
+      ZStack(alignment: .top) {
+        TimelineLayers(
+          s, head: geo.safeAreaInsets.top + 78,
+          foot: geo.safeAreaInsets.bottom + 20 + (width == .regular ? GroupingPill.height : 0),
+          overviewHead: geo.safeAreaInsets.top + 88, rtl: direction == .rightToLeft)
+        if s.index.size == 0 { EmptyMessage("photo.badge.plus", "No Photos", "Take a photo.") }
+        UIDesign.Scrim(height: geo.safeAreaInsets.top + 92).ignoresSafeArea()
+        if s.selecting {
+          UITimeline.SelectionHeader(s).transition(.opacity)
+        } else {
+          RollingTitle(s, name: "Photos") {
+            if height == .compact, width != .regular, s.grouped, let menu = s.menu { GridMenuButton(s, menu) }
+            OfflineMark()
+            AvatarButton()
+          }
+          .transition(.opacity)
+        }
+        SyncLine().padding(.top, 2)
+        GroupingPill(s)
+      }
+    }
+    .toolbarVisibility(s.selecting ? .hidden : .automatic, for: .tabBar)
+    .onAppear {
+      s.menu = { AnyView(Toggle("Day headings", isOn: Binding { s.headings } set: { s.headings = $0 })) }
+      stage.appear(s, in: ShellPlace.photos.rawValue)
+    }
+    .onDisappear { stage.disappear(s, in: ShellPlace.photos.rawValue) }
+  }
+}

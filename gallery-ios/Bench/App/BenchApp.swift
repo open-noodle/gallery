@@ -8,7 +8,9 @@ import UIMotion
 @main struct BenchApp: App {
   @State private var timeline = Timeline(Options())
   var body: some Scene {
-    WindowGroup { Root(t: timeline, o: Options()) }
+    WindowGroup {
+      if UserDefaults.standard.bool(forKey: "shell") { BenchShell(t: timeline, o: Options()) } else { Root(t: timeline, o: Options()) }
+    }
   }
 }
 

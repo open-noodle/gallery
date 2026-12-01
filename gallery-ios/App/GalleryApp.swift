@@ -123,7 +123,7 @@ private struct ReadyView: View {
     .sheet(isPresented: Binding { settingsPath != nil } set: { if !$0 { settingsPath = nil } }) {
       SettingsScreen(
         core.settings, server: link?.address ?? connect?.address ?? "", language: language, hasSpaces: active != nil && hasSpaces,
-        path: settingsPath ?? []
+        hasBarChoice: active != nil && hasSpaces && main?.nav.bar.registered.isSuperset(of: [.albums, .spaces]) == true, path: settingsPath ?? []
       ) { settingsPath = nil }
       .modifier(Look(accent: accent, settings: look))
     }

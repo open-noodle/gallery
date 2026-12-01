@@ -3,7 +3,8 @@ import XCTest
 /// Plays a script from the environment (tools/drive.sh) and saves screenshots. The prototype's steps, and it can drive the
 /// prototype too (tools/side.sh). Steps are separated by ";".
 ///   shot NAME | burst NAME N | wait S | up | down | flick | tap LABEL | at X Y | hold X Y | drag X1 Y1 X2 Y2 [hold] |
-///   slow X1 Y1 X2 Y2 | dragshot X1 Y1 X2 Y2 NAME | pinch SCALE | two | type TEXT | rotate l|p | tree
+///   slow X1 Y1 X2 Y2 | dragshot X1 Y1 X2 Y2 NAME | pinch SCALE | two | type TEXT | rotate l|p | tree |
+///   id IDENTIFIER | holdid IDENTIFIER | has IDENTIFIER | home | front | again | allow BUTTON
 /// Coordinates are fractions of the screen.
 final class Drive: XCTestCase {
   func testDrive() throws {
@@ -35,6 +36,24 @@ final class Drive: XCTestCase {
           $0.isHittable
         }
         if let e { e.tap() } else { print("DRIVE missing \(label)") }
+      case "id":
+        let e = app.descendants(matching: .any).matching(identifier: a[1]).allElementsBoundByIndex.last { $0.isHittable }
+        if let e { e.tap() } else { print("DRIVE missing id \(a[1])") }
+      case "holdid":
+        let e = app.descendants(matching: .any).matching(identifier: a[1]).allElementsBoundByIndex.last { $0.isHittable }
+        if let e { e.press(forDuration: 0.9) } else { print("DRIVE missing id \(a[1])") }
+      case "has":
+        let e = app.descendants(matching: .any).matching(identifier: a[1]).firstMatch
+        print("DRIVE \(a[1]) \(e.exists ? e.label : "none")")
+      case "home": XCUIDevice.shared.press(.home)
+      case "front": app.activate()
+      case "again":
+        app.terminate()
+        app.launch()
+      case "allow":
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let button = board.buttons.allElementsBoundByIndex.first { b in a.dropFirst().joined(separator: " ") == b.label }
+        if let button { button.tap() } else { print("DRIVE no alert: \(board.buttons.allElementsBoundByIndex.map(\.label))") }
       case "at": p(a[1], a[2]).tap()
       case "double": p(a[1], a[2]).doubleTap()
       case "hold": p(a[1], a[2]).press(forDuration: 0.8)

@@ -92,7 +92,6 @@ public struct GridMenuButton: View {
       Image(systemName: grid.isNarrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
         .font(.system(size: 17, weight: .semibold)).frame(minWidth: 44, minHeight: 40).contentShape(Rectangle())
     }
-    .tint(.primary)
     .accessibilityLabel(tr(S.display_options))
     .accessibilityIdentifier("display-options")
   }
@@ -206,7 +205,6 @@ public struct SelectionHeader: View {
       } label: {
         Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.circle)
       }
-      .buttonStyle(.plain)
       .glassEffect(.regular.interactive(), in: .circle)
       .accessibilityLabel(tr(S.deselect_all))
       .accessibilityIdentifier("clear-selection")
@@ -225,7 +223,6 @@ public struct SelectionHeader: View {
         Text(tr(S.all)).font(.body.weight(.semibold)).lineLimit(1).frame(minWidth: 28).padding(.horizontal, 10).frame(minHeight: 44)
           .contentShape(.capsule)
       }
-      .buttonStyle(.plain)
       .glassEffect(.regular.interactive(), in: .capsule)
       .accessibilityLabel(tr(S.select_all))
       .accessibilityIdentifier("select-all")

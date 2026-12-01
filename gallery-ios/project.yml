@@ -85,8 +85,10 @@ targets:
       - { package: GalleryKit, product: CoreModel }
       - { package: GalleryKit, product: GalleryImages }
       - { package: GalleryKit, product: GalleryStrings }
+      - { package: GalleryKit, product: UIDesign }
       - { package: GalleryKit, product: UIMotion }
       - { package: GalleryKit, product: UITimeline }
+      - { package: GalleryKit, product: FeatureShell }
     info:
       path: Bench/App/Info.plist
       properties:

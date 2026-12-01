@@ -23,18 +23,21 @@ public struct SettingsScreen: View {
   private let server: String
   private let language: AppLanguage
   private let hasSpaces: Bool
+  private let hasBarChoice: Bool
   private let done: () -> Void
   @State private var path: [Route]
   @Environment(\.strings) private var tr
 
-  /// `hasSpaces`: the server has them, so there is something to choose about them.
+  /// `hasSpaces`: the server has them, so there is something to choose about them. `hasBarChoice`: the bar may show them or albums.
   public init(
-    _ tools: SettingsTools, server: String, language: AppLanguage, hasSpaces: Bool = false, path: [Route] = [], done: @escaping () -> Void
+    _ tools: SettingsTools, server: String, language: AppLanguage, hasSpaces: Bool = false, hasBarChoice: Bool = false,
+    path: [Route] = [], done: @escaping () -> Void
   ) {
     self.tools = tools
     self.server = server
     self.language = language
     self.hasSpaces = hasSpaces
+    self.hasBarChoice = hasBarChoice
     self.done = done
     _path = State(initialValue: path)
   }
@@ -55,7 +58,7 @@ public struct SettingsScreen: View {
       .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr(S.done), action: done) } }
       .navigationDestination(for: Route.self) { route in
         switch route {
-        case .preferenceSettings: PreferencesScreen(tools.app, hasSpaces: hasSpaces)
+        case .preferenceSettings: PreferencesScreen(tools.app, hasBarChoice: hasBarChoice)
         case .gridSettings: GridScreen(tools.app, hasSpaces: hasSpaces)
         case .languageSettings: LanguageScreen(language: language)
         case .advancedSettings: AdvancedScreen(tools: tools, server: server)

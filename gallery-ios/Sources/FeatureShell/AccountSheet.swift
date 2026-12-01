@@ -49,6 +49,7 @@ public struct AccountSheet: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
   @Environment(\.dynamicTypeSize) private var type
+  @Environment(\.accent) private var accent
   @State private var isPicking = false
   @State private var picked: PhotosPickerItem?
   @State private var isAsking = false
@@ -226,7 +227,7 @@ public struct AccountSheet: View {
       HStack {
         Notice(tr(text))
         Spacer(minLength: 8)
-        Text(tr(S.view)).foregroundStyle(.tint)
+        Text(tr(S.view)).foregroundStyle(accent.color)
       }
     }
   }
@@ -234,7 +235,7 @@ public struct AccountSheet: View {
   private func storage(_ usage: StorageUsage) -> some View {
     Section(tr(S.backup_controller_page_server_storage)) {
       VStack(alignment: .leading, spacing: 10) {
-        ProgressView(value: usage.fraction).tint(.accentColor)
+        ProgressView(value: usage.fraction).tint(accent.color)
         Text(tr(S.backup_controller_page_storage_format, ["used": .text(usage.used), "total": .text(usage.total)]))
           .foregroundStyle(.secondary)
       }

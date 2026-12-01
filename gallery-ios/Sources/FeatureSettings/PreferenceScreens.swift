@@ -27,13 +27,13 @@ final class SettingsForm {
 
 /// How the app looks and feels.
 struct PreferencesScreen: View {
-  let hasSpaces: Bool
+  let hasBarChoice: Bool
   @State private var form: SettingsForm
   @Environment(\.strings) private var tr
   @Environment(\.colorScheme) private var scheme
 
-  init(_ settings: AppSettingsPort, hasSpaces: Bool) {
-    self.hasSpaces = hasSpaces
+  init(_ settings: AppSettingsPort, hasBarChoice: Bool) {
+    self.hasBarChoice = hasBarChoice
     _form = State(initialValue: SettingsForm(settings))
   }
 
@@ -58,7 +58,7 @@ struct PreferencesScreen: View {
         Text(tr(S.theme_setting_primary_color_subtitle))
       }
       // A server without spaces has nothing to switch to.
-      if hasSpaces {
+      if hasBarChoice {
         Section(tr(S.setting_nav_title)) {
           Toggle(isOn: form.binding(\.spacesInBar)) { line(S.setting_nav_show_spaces, S.setting_nav_show_spaces_subtitle) }
             .accessibilityIdentifier("spaces-in-bar")
