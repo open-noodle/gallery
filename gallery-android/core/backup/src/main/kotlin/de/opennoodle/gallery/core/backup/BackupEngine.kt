@@ -1,6 +1,8 @@
 package de.opennoodle.gallery.core.backup
 
+import de.opennoodle.gallery.core.api.BackupCursor
 import de.opennoodle.gallery.core.api.BackupFacts
+import de.opennoodle.gallery.core.api.BackupItem
 import de.opennoodle.gallery.core.api.BackupWork
 import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.DeviceFileType
@@ -108,6 +110,10 @@ class BackupEngine(
   private var resynced: Session? = null
   @Volatile private var deviceId: String? = null
 
+  /** What the account has left, once that mattered; as the server said last, less what was uploaded since. */
+  @Volatile private var room: Room? = null
+  private var roomOf: AccountKey? = null
+
   init {
     facts.changes.onEach { factsVersion.incrementAndGet() }.launchIn(scope)
   }
@@ -202,7 +208,6 @@ class BackupEngine(
     private var failures = 0
     private var inARow = 0
     private var stop: Stop? = null
-    private var room: Room? = null
     private var deviceId = ""
     private val finished = Channel<Finished>(Channel.UNLIMITED)
 
@@ -236,11 +241,20 @@ class BackupEngine(
       // What a full disk stopped before may be possible again.
       deviceId = this@BackupEngine.deviceId ?: journal.deviceId().also { this@BackupEngine.deviceId = it }
       gates.journalWritable.value = true
-      if (synchronized(recovered) { recovered.add(account) }) journal.recover(account, clock())
+      if (synchronized(recovered) { recovered.add(account) }) {
+        journal.recover(account, clock())
+        journal.prune(account, clock() - KEEP_ATTEMPTS)
+      }
       for (request in journal.manual(account)) show(request)
       // What did not answer may answer now: a run is often begun because of that.
       if (reason(UploadKind.Shared) == GlobalReason.ServerUnreachable) probe()
-      if (reason(UploadKind.Shared) == GlobalReason.QuotaFull) refreshRoom()
+      if (roomOf != account) {
+        room = null
+        roomOf = account
+        gates.quotaFull.value = false
+      } else if (room != null || gates.quotaFull.value) {
+        refreshRoom()
+      }
       reason(UploadKind.Shared)?.let { return stopping(Stop.Blocked(it)) }
       if (sync.status.value.completedAt == null && sync.sync()) {
         // It says so a moment later.
@@ -314,6 +328,11 @@ class BackupEngine(
         while (true) ended(finished.tryReceive().getOrNull() ?: break)
       }
       if (stop == null || stop is Stop.Blocked) afterwards()
+      // The quota is what all that is left is waiting for.
+      if (stop == null && nothing?.noRoom == true) {
+        gates.quotaFull.value = true
+        stopping(Stop.Blocked(GlobalReason.QuotaFull))
+      }
       val again = if (journal.accepted(account).any { it.relation != Relation.Other }) clock() + CONFIRM else null
       RunResult(stop ?: Stop.Done, uploaded, failures, listOfNotNull(nothing?.nextAt, again).minOrNull())
     }
@@ -574,7 +593,12 @@ class BackupEngine(
           failed(job, AttemptPhase.Checking, AttemptError.Failed, null) { tries, _ -> if (tries <= 1) 0 else Backoff.wait(tries - 1) }
           End.Trouble
         }
-        is Sent.GivenUp -> gaveUp(job, sent.why, AttemptPhase.Failed)
+        is Sent.GivenUp -> {
+          // An edit within the second that keeps the size moves nothing the media store reports: only this tells the index.
+          val key = (job.source as? Source.Device)?.key
+          if (sent.actual != null && key != null) device.storeChecksum(key, job.version, sent.actual.bytes)
+          gaveUp(job, sent.why, AttemptPhase.Failed)
+        }
         is Sent.Aborted -> gaveUp(job, sent.why, AttemptPhase.Checking)
         is Sent.Refused -> refused(job, sent)
       }
@@ -734,6 +758,23 @@ class BackupEngine(
 
   suspend fun status(): BackupStatus = backupStatus(active, gates.now(), facts, journal, sync.status.value, device.access.value, running.value.values.toList(), clock())
 
+  /** The photos of [BackupTotals.waiting], newest first, each with why. A page may be short; [WaitingPage.next] is null on the last. */
+  suspend fun waiting(after: BackupCursor?, limit: Int): WaitingPage {
+    val session = active ?: return WaitingPage(emptyList(), null)
+    val files = facts.selected(session, after, limit)
+    val accepted = journal.accepted(session.account, files.map { file -> file.item.sha1?.let(::Sha1) ?: NO_SHA1 })
+    val attempts = journal.attempts(session.account, files.map { Source.Device(it.item.device) })
+    val now = clock()
+    val waiting = files.indices.filter { i ->
+      val journaled = accepted[i]?.takeIf { files[i].item.sha1 != null }?.fact ?: JournalFact.None
+      standing(PhotoFacts(files[i].copy, journaled, files[i].isSupported, files[i].hash)) == Standing.Waiting
+    }.map { i ->
+      val attempt = attempts[i]?.takeIf { it.isOf(files[i].item.version) && !Backoff.isDue(now, it.failedAt, it.nextAt) }
+      WaitingPhoto(files[i].item, photoReason(files[i].hash, attempt, noRoom = room?.left?.let { files[i].item.size > it } == true))
+    }
+    return WaitingPage(waiting, files.lastOrNull()?.item?.takeIf { files.size == limit }?.let { BackupCursor(it.createdAt, it.row.low) })
+  }
+
   /** What there is to do, as far as it can be told without asking anybody. Equal as long as nothing about it changed. */
   internal suspend fun outlook(session: Session): Any {
     val top = (facts.work(session, null, OUTLOOK) as? BackupWork.Page)?.items?.map { it.row to it.sha1?.let(::Sha1) }
@@ -755,10 +796,12 @@ class BackupEngine(
     const val CONFIRM = 60_000L
 
     const val OUTLOOK = 20
+    const val KEEP_ATTEMPTS = 30 * Backoff.LONGEST
 
     /** How many bytes are worth telling anybody. */
     const val PROGRESS = 256 * 1024L
 
+    private val NO_SHA1 = Sha1(ByteArray(Sha1.SIZE))
     private val format = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC)
     private val earliest = Instant.parse("0001-01-01T00:00:00Z").toEpochMilli()
     private val latest = Instant.parse("9999-12-31T23:59:59.999Z").toEpochMilli()
@@ -766,6 +809,10 @@ class BackupEngine(
     fun timestamp(millis: Long): String = format.format(Instant.ofEpochMilli(millis.coerceIn(earliest, latest)))
   }
 }
+
+class WaitingPhoto(val item: BackupItem, val reason: PhotoReason)
+
+class WaitingPage(val photos: List<WaitingPhoto>, val next: BackupCursor?)
 
 /** [path] is our own copy of it. */
 data class SharedFile(val path: String, val name: String, val type: DeviceFileType, val createdAt: Long)

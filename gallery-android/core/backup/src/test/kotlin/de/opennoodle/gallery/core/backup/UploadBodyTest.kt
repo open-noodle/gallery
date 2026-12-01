@@ -76,6 +76,14 @@ class UploadBodyTest {
   fun `other bytes of the same size are noticed`() = assertGivesUp(GaveUp.Changed, body(file = { FileOf(bytes.clone().also { it[bytes.size - 1]++ }) }))
 
   @Test
+  fun `what the bytes are is known then, unless they changed on the way`() {
+    val others = bytes.clone().also { it[0]++ }
+    fun actual(stats: ArrayDeque<FileStat?>) = runCatching { body(file = { FileOf(others, stats) }).writeTo(Buffer()) }.exceptionOrNull().let { it as UploadGaveUp }.actual
+    assertEquals(Sha1(Sha1.digest().digest(others)), actual(ArrayDeque()))
+    assertEquals(null, actual(ArrayDeque(listOf(FileStat(bytes.size.toLong(), 1, 1), FileStat(bytes.size.toLong(), 2, 1)))))
+  }
+
+  @Test
   fun `a file that is shorter or longer than it was`() {
     assertGivesUp(GaveUp.Changed, body(file = { FileOf(bytes.copyOf(bytes.size - 1)) }))
     assertGivesUp(GaveUp.Changed, body(file = { FileOf(bytes + 1) }))

@@ -194,7 +194,10 @@ class UploadTest : BackupTest() {
     phone.add("another large.jpg", content = "z".repeat(1_000))
     val result = backUp()
     assertEquals("what fits goes", listOf("small.jpg"), names())
-    assertEquals(Stop.Done, result.stop)
+    assertEquals(Stop.Blocked(GlobalReason.QuotaFull), result.stop)
+    assertEquals(setOf(PhotoReason.NoRoom), engine.waiting(null, 10).photos.map { it.reason }.toSet())
+    phone.add("another small.jpg", content = "y2")
+    assertEquals("and goes on to", 1, backUp().uploaded)
     me.quota = 10
     phone.add("tiny.jpg", content = "t")
     assertEquals(Stop.Blocked(GlobalReason.QuotaFull), backUp().stop)
@@ -421,6 +424,10 @@ class UploadTest : BackupTest() {
     assertEquals(0, run().uploaded)
     assertEquals(emptyList<Any>(), uploads())
     assertEquals(1, journal.attempts(account).single().changes)
+    install.clock += Backoff.LONGEST
+    assertDone(1, backUp())
+    assertEquals("no scan can tell, so the upload did", "after!", String(cloud.of(me).single().bytes))
+    assertEquals(1, totals().backedUp)
   }
 
   @Test
@@ -570,6 +577,57 @@ class UploadTest : BackupTest() {
     syncs()
     phone.favorite(photo)
     assertDone(1, run())
+  }
+
+  @Test
+  fun `a motion photo is one file`() = app {
+    phone.add("motion.jpg", content = "photo and video")
+    phone.row = { defaultRow(it).copy(style = de.opennoodle.gallery.core.api.PlaybackStyle.LivePhoto) }
+    setUp(me)
+    assertDone(1, backUp())
+    val asset = cloud.of(me).single()
+    assertEquals("photo and video", String(asset.bytes))
+    assertEquals(setOf("deviceAssetId", "deviceId", "fileCreatedAt", "fileModifiedAt", "isFavorite", "duration"), asset.fields.keys)
+  }
+
+  @Test
+  fun `each photo that waits says why`() = app {
+    for (name in listOf("backed up", "changing", "large", "rejected", "failing", "next", "duplicate")) phone.add("$name.jpg")
+    phone.add("scan.tif")
+    cloud.store(me, "bytes of backed up.jpg".toByteArray())
+    cloud.resolve(cloud.store(me, "kept".toByteArray()), cloud.store(me, "bytes of duplicate.jpg".toByteArray()))
+    setUp(me)
+    index()
+    syncs()
+    phone.edit(phone.files.single { it.name == "changing.jpg" }, "x")
+    onUploads { request ->
+      val body = request.body!!.utf8()
+      when {
+        "large" in body -> MockResponse.Builder().code(413).build()
+        "rejected" in body -> Cloud.error(400, "no")
+        "failing" in body -> Cloud.error(500, "no")
+        "next" in body -> Cloud.error(401, "Invalid user token")
+        else -> null
+      }
+    }
+    repeat(3) { run() }
+    phone.add("unhashed.jpg")
+    phone.add("unreadable.jpg")
+    scan()
+    db.write { execute("UPDATE device_asset SET state = 'unreadable' WHERE name = 'unreadable.jpg'") }
+    val reasons = HashMap<String, PhotoReason>()
+    var cursor: de.opennoodle.gallery.core.api.BackupCursor? = null
+    do {
+      val page = engine.waiting(cursor, 3)
+      for (photo in page.photos) reasons[photo.item.name.substringBefore('.')] = photo.reason
+      cursor = page.next
+    } while (cursor != null)
+    assertEquals(setOf("changing", "large", "rejected", "failing", "next", "unhashed", "unreadable"), reasons.keys)
+    assertEquals(
+      listOf("Hashing", "Unreadable", "TooLarge", "Rejected", "Failed", "Next"),
+      listOf("unhashed", "unreadable", "large", "rejected", "failing", "next").map { reasons.getValue(it)::class.simpleName },
+    )
+    assertEquals(totals().waiting + totals().unreadable, reasons.size)
   }
 
   // Types

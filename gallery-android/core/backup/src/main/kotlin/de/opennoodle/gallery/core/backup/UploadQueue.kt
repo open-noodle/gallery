@@ -41,7 +41,7 @@ internal sealed interface Next {
   class Upload(val job: UploadJob) : Next
 
   /** [nextAt] is when something that failed may be tried again, [noRoom] whether something is too large for the account. */
-  data class Nothing(val nextAt: Long?) : Next
+  data class Nothing(val nextAt: Long?, val noRoom: Boolean) : Next
 
   data class Blocked(val reason: GlobalReason) : Next
 
@@ -86,6 +86,7 @@ internal class UploadQueue(
   private var again = false
   private var yielded = false
   private var nextAt: Long? = null
+  private var noRoom = false
 
   suspend fun next(): Next {
     while (true) {
@@ -124,7 +125,7 @@ internal class UploadQueue(
           restart()
           continue
         }
-        return Next.Nothing(nextAt)
+        return Next.Nothing(nextAt, noRoom)
       }
       yielded = true
       ask(batch.map { it.job(UploadKind.Automatic) })?.let { return it }
@@ -137,6 +138,7 @@ internal class UploadQueue(
     yielded = false
     again = false
     nextAt = null
+    noRoom = false
   }
 
   private fun retryAt(at: Long) {
@@ -159,7 +161,8 @@ internal class UploadQueue(
         // The same bytes once: the others are asked about when the server has them.
         sha1 in busy.values || ready.any { it.sha1 == sha1 } || batch.any { it.sha1.contentEquals(item.sha1) } -> again = true
         attempt != null && waits(attempt, item.version, now) -> retryAt(attempt.nextAt)
-        gate(UploadKind.Automatic, item.type) != null || !hasRoom(item.size) -> Unit
+        gate(UploadKind.Automatic, item.type) != null -> Unit
+        !hasRoom(item.size) -> noRoom = true
         batch.size == limits.check -> return items[i - 1].let { BackupCursor(it.createdAt, it.row.low) }
         else -> batch += item
       }
@@ -258,8 +261,9 @@ internal class UploadQueue(
       had(job, known)
       return null
     }
-    if (!hasRoom(job.version.size)) return null
-    return job
+    if (hasRoom(job.version.size)) return job
+    noRoom = true
+    return null
   }
 
   private suspend fun deviceJob(request: ManualRequest, source: Source.Device): UploadJob? {

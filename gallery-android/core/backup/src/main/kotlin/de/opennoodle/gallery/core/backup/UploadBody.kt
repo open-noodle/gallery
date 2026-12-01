@@ -25,7 +25,8 @@ enum class GaveUp {
   Withdrawn,
 }
 
-class UploadGaveUp(val why: GaveUp, cause: Throwable? = null) : RequestWithdrawn("the upload gave up: $why", cause)
+/** [actual] are the bytes of a file that did not change while it was read, and are not those it was hashed with. */
+class UploadGaveUp(val why: GaveUp, cause: Throwable? = null, val actual: Sha1? = null) : RequestWithdrawn("the upload gave up: $why", cause)
 
 /** An open file that is uploaded. */
 interface UploadFile : AutoCloseable {
@@ -99,7 +100,9 @@ internal class UploadBody(
       sink.write(buffer, 0, count)
       onProgress(sent)
     }
-    if (sent != size || local { file.stat() } != before || !digest.digest().contentEquals(sha1.bytes)) throw UploadGaveUp(GaveUp.Changed)
+    if (sent != size || local { file.stat() } != before) throw UploadGaveUp(GaveUp.Changed)
+    val actual = Sha1(digest.digest())
+    if (actual != sha1) throw UploadGaveUp(GaveUp.Changed, actual = actual)
     if (!isStillThere()) throw UploadGaveUp(GaveUp.Gone)
     if (isWithdrawn()) throw UploadGaveUp(GaveUp.Withdrawn)
     sink.write(tail)

@@ -185,6 +185,11 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     )
   }
 
+  /** Tries of long ago, of files that are gone or have another id since. One that still waits begins anew. */
+  suspend fun prune(account: AccountKey, before: Long) = write("prune") {
+    execute("DELETE FROM attempt WHERE account = ?1 AND phase <> 'sending' AND failed_at < ?2 AND next_at < ?2", known(account), before)
+  }
+
   suspend fun forget(account: AccountKey, source: Source) = write("forget") { deleteAttempt(known(account), source) }
 
   /** The user wants them tried again now. */
@@ -252,8 +257,9 @@ class Journal private constructor(private val db: JournalDatabase, private val s
   }
 
   /** Not in a complete sync that ended at [at]; null: it is there again. */
-  suspend fun absent(account: AccountKey, sha1: Sha1, at: Long?) = write("absent") {
-    execute("UPDATE accepted SET absent_at = ?3 WHERE account = ?1 AND sha1 = ?2", known(account), sha1, at)
+  suspend fun absent(account: AccountKey, sha1s: List<Sha1>, at: Long?) = write("absent") {
+    val id = known(account)
+    for (sha1 in sha1s) execute("UPDATE accepted SET absent_at = ?3 WHERE account = ?1 AND sha1 = ?2", id, sha1, at)
   }
 
   /** A sync says it, or the server does not have it any more. */
@@ -336,6 +342,9 @@ class Journal private constructor(private val db: JournalDatabase, private val s
   }
 
   suspend fun close() = db.close()
+
+  /** For tests: nothing is written to the file during [block]. */
+  internal suspend fun still(block: () -> Unit) = db.read { block() }
 
   /** As on a disk that is full from now on, for tests. */
   internal suspend fun fill() = db.limit(full = true)

@@ -133,9 +133,9 @@ A new database on a **bundled** SQLite. It keeps Flutter's entity vocabulary (th
  core:rest    plain server features (shared links, activity, cleanup, search options, …)
 ```
 
-`core:model`, `core:api`, `core:http`, `core:db`, `core:device` and `core:sync` hold no Android code. `core:device` is the device index and the hasher: what to scan, what may go, what to hash; reading the phone is `core:media`'s and storing `core:db`'s, both behind ports. A module-graph test fails the build on any other edge.
+`core:model`, `core:api`, `core:http`, `core:db`, `core:device`, `core:sync` and `core:backup` hold no Android code. `core:device` is the device index and the hasher: what to scan, what may go, what to hash; reading the phone is `core:media`'s and storing `core:db`'s, both behind ports. A module-graph test fails the build on any other edge.
 
-`core:api` is six ports, not one large interface: **Session, Timeline, AssetMutations, Collections** (albums, spaces, people), **DeviceCatalog, SyncStatus**. Features that only call the server use `core:rest` directly; a core swap would not touch them.
+`core:api` is six ports, not one large interface: **Session, Timeline, AssetMutations, Collections** (albums, spaces, people), **DeviceCatalog, SyncStatus**. Beside them, for `core:backup` and for no screen, `BackupFacts`: what device rows and synced rows together say about uploads. Features that only call the server use `core:rest` directly; a core swap would not touch them.
 
 ### 4.2 Shared types
 
@@ -217,11 +217,13 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 **Hash and upload**
 
 - SHA-1 of the unredacted original, read the same way for hash and upload (`setRequireOriginal`, and the original media format on API 31+). Without location permission the app says so and waits.
-- Re-read the file version just before sending. Hash while sending; on a mismatch stop before the final boundary so no server keeps a torn file. That and a checksum-mismatch 400 both return the photo to discovery, with a cap.
+- Re-read the file version just before sending. Hash while sending; on a mismatch stop before the final boundary so no server keeps a torn file. That and a checksum-mismatch 400 both return the photo to discovery, with a cap. When the file did not change while it was sent and its bytes are others than those that were hashed, the new checksum is stored there and then: nothing else tells the index of an edit within the second.
+- The HTTP client never sends a body again by itself, not even on a connection that had died: it would not ask first, and a lost answer would cost the whole file once more. The uploader asks and sends again at once the first time, then waits.
+- An id the server accepted is looked for in sync. Two complete syncs without it, of which the second began after the upload, and it is asked about: gone means "nothing". There says little at first, because servers leave out of a stream what they are changing at that moment (measured: new photos, for a sync or two); after an hour it means that everything is synced again, once per session.
 - Fields as today: device favorite, original name with extension fallback, dates without EXIF, duration, device id. Newest first. 200 and 201 both succeed.
 - One uploader. Manual and share uploads use the same engine, jump the queue and ignore network rules; a manual and an automatic upload of one version are one job. Deselecting an album lets a running upload finish. A file deleted mid-upload aborts and is dropped once the index confirms.
 - "Wi-Fi" means an **unmetered** network, as today, checked per upload and while running. In background the battery must not be low, as today. Jobs use a `NetworkRequest` without `VALIDATED` (plus `NOT_METERED` when the rule applies): it fires on Wi-Fi without internet on 11, 14 and 16 (measured), where `NETWORK_TYPE_*` never does. Reachability itself is checked by us.
-- Per-photo backoff, clamped so a clock change cannot stall it. If the journal cannot be written (device full), stop.
+- Per-photo backoff, clamped so a clock change cannot stall it. A photo during whose upload the process ended three times in a row waits like one that failed. After five failures of the server's in a row, of different photos, it is left alone for a while. If the journal cannot be written (device full), stop.
 - Accounts: every upload carries its session generation. After another user signs in, nothing of the previous account's queue is sent.
 - Backup off: nothing uploads, sync and hashing of selected albums continue, as today. Signed out: nothing runs. A setting takes effect at once (today the delay does nothing until charging is toggled).
 

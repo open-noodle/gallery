@@ -58,7 +58,7 @@ internal sealed interface Sent {
   data class Unknown(val error: AppError) : Sent
 
   /** The body stopped itself. The server does not have it. */
-  data class GivenUp(val why: GaveUp) : Sent
+  data class GivenUp(val why: GaveUp, val actual: Sha1? = null) : Sent
 
   /** Stopped from outside, at whatever point. The server may have it. */
   data class Aborted(val why: GaveUp) : Sent
@@ -150,7 +150,7 @@ internal class BackupServer(connection: ServerConnection, private val session: S
     return try {
       uploads.newCall(request).answer { code, text -> sent(code, text) }
     } catch (e: UploadGaveUp) {
-      Sent.GivenUp(e.why)
+      Sent.GivenUp(e.why, e.actual)
     } catch (e: IOException) {
       val error = (e as? ServerUnavailable)?.error ?: AppError.Unreachable
       if (body.started) Sent.Unknown(error) else Sent.NotSent(error)

@@ -11,6 +11,7 @@ gallery-android/fixtures/
   sync/<scenario>/scenario.json          recorded sync streams + expected acks and canonical tables
   sync/<scenario>/stream-N.ndjson        the stream bodies, exactly as the server sends them
   sync/canonical-schema.json             table names, columns, primary keys of the canonical export
+  backup/flutter_queries.json            the SQL of BackupRepository as it reaches SQLite, with its tables
   actions/appendix-b.json                the action matrix (spec appendix B)
 mobile/test/gallery/native_fixtures/     the Dart exporters (they are tests)
 ```

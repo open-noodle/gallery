@@ -44,13 +44,21 @@ class ForegroundBackup(
   @OptIn(FlowPreview::class)
   private suspend fun keepRunning(session: Session) = coroutineScope {
     val wake = Channel<Unit>(Channel.CONFLATED)
-    // What is in the way of uploads goes, or the user asks for something.
+    // What is in the way of uploads goes, or the user asks for something: worth a try whatever went wrong before.
+    val news = Channel<Unit>(Channel.CONFLATED)
     launch {
+      var before: List<Any?>? = null
       combine(engine.gates.facts, engine.journal.changes) { facts, _ ->
         // What the uploader itself finds out is no news to it.
         val gate = facts.copy(serverTrouble = false, quotaFull = false, journalWritable = true)
-        DeviceFileType.entries.flatMap { type -> UploadKind.entries.map { globalReason(gate, it, type) } } to engine.journal.manual(session.account).filterNot { it.failed }.map { it.id }
-      }.distinctUntilChanged().collect { wake.trySend(Unit) }
+        fun reasons(of: GateFacts) = DeviceFileType.entries.flatMap { type -> UploadKind.entries.map { globalReason(of, it, type) } }
+        // A server in trouble is seldom one that always answers: that it does again is worth a try, but not at once.
+        val chosen = reasons(gate.copy(link = null)) + engine.journal.manual(session.account).filterNot { it.failed }.map { it.id }
+        chosen to reasons(gate)
+      }.distinctUntilChanged().collect { (chosen, _) ->
+        (if (before == null || before == chosen) wake else news).trySend(Unit)
+        before = chosen
+      }
     }
     launch { facts.changes.debounce(QUIET).map { engine.outlook(session) }.distinctUntilChanged().collect { wake.trySend(Unit) } }
     var pause = FIRST_PAUSE
@@ -59,13 +67,13 @@ class ForegroundBackup(
         val result = engine.run(RunReason.App)
         val trouble = result.stop == Stop.SessionOver || (result.stop as? Stop.Blocked)?.reason in TROUBLE
         if (!trouble) pause = FIRST_PAUSE
-        idle(wake, if (trouble) pause else result.nextAt?.let { (it - clock()).milliseconds })
+        if (trouble) idle(news, null, pause) else idle(news, wake, result.nextAt?.let { (it - clock()).milliseconds })
         trouble
       } catch (e: CancellationException) {
         throw e
       } catch (_: Exception) {
         // The engine has it in its log.
-        idle(Channel(), pause)
+        idle(news, null, pause)
         true
       }
       if (failed) pause = minOf(pause * 2, LONGEST_PAUSE)
@@ -74,8 +82,9 @@ class ForegroundBackup(
 
   /** What happened while it ran counts. */
   @OptIn(ExperimentalCoroutinesApi::class)
-  private suspend fun idle(wake: Channel<Unit>, atMost: Duration?) = select {
-    wake.onReceive { }
+  private suspend fun idle(news: Channel<Unit>, wake: Channel<Unit>?, atMost: Duration?) = select {
+    news.onReceive { }
+    wake?.onReceive { }
     onTimeout((atMost ?: LONGEST_PAUSE).coerceIn(1.seconds, LONGEST_PAUSE)) { }
   }
 
@@ -85,6 +94,6 @@ class ForegroundBackup(
     val LONGEST_PAUSE = 10.minutes
 
     /** Only trying tells whether they are over. */
-    val TROUBLE = setOf(GlobalReason.ServerTrouble, GlobalReason.QuotaFull, GlobalReason.DeviceFull)
+    val TROUBLE = setOf(GlobalReason.ServerTrouble, GlobalReason.DeviceFull)
   }
 }

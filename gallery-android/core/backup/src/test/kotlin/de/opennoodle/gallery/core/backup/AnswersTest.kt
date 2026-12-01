@@ -100,6 +100,9 @@ class AnswersTest : BackupTest() {
     me.sync.remove("X", de.opennoodle.gallery.testing.conformance.SyncServerModel.data()) { _, row -> asset.id in "$row" }
     val resets = { me.sync.streamed.size }
     repeat(5) { run() }
+    assertEquals("a server that is busy with it leaves it out of a sync or two", 0, logged.count { "did not bring" in it })
+    install.clock += 3_600_000
+    repeat(5) { run() }
     assertEquals(1, totals().confirming)
     assertEquals("not sent again", 1, uploads().size)
     assertTrue("${resets()}", logged.count { "did not bring" in it } == 1)

@@ -136,6 +136,20 @@ class JournalTest {
   }
 
   @Test
+  fun `tries of long ago are forgotten, unless they are under way or still to come`() = journal {
+    sending(me, photo, ofFile, sha1, "r")
+    prune(me, 1_000)
+    assertEquals(1, attempts(me).size)
+    failed(me, photo, ofFile, sha1, AttemptPhase.Failed, AttemptError.Failed, null, 10, same(1_000))
+    prune(me, 1_000)
+    assertEquals("its time is still to come", 1, attempts(me).size)
+    prune(you, 5_000)
+    assertEquals(1, attempts(me).size)
+    prune(me, 5_000)
+    assertEquals(0, attempts(me).size)
+  }
+
+  @Test
   fun `accepting ends the try and writes down what is left to do, or none of it`() = journal {
     sending(me, photo, ofFile, sha1, "r1")
     accept(me, accepted(), listOf(photo), listOf(Followup.Stack(other), Followup.Remember(photo.key)))
@@ -165,7 +179,7 @@ class JournalTest {
   fun `accepted bytes are settled, looked at, and missed`() = journal {
     accept(me, accepted(relation = Relation.Unknown), emptyList(), emptyList())
     resolve(me, sha1, Relation.Other, true)
-    absent(me, sha1, 77)
+    absent(me, listOf(sha1), 77)
     assertEquals(accepted(relation = Relation.Other, trashed = true).copy(absentAt = 77), accepted(me).single())
     accept(me, accepted(), emptyList(), emptyList())
     assertNull("accepted anew", accepted(me).single().absentAt)
@@ -229,7 +243,7 @@ class JournalTest {
       recover(account, 1)
       retryFailed(account)
       settled(account, listOf(other))
-      absent(account, other, 5)
+      absent(account, listOf(other), 5)
       resolve(account, other, Relation.Other, true)
       withdrawn(account, photo)
       forget(account, photo)

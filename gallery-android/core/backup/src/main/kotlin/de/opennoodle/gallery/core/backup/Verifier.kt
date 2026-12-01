@@ -29,7 +29,7 @@ enum class VerifyGroup(internal val copy: ServerCopy?) {
 }
 
 /** [files] holds the photos of every group that is not simply backed up. */
-class VerifyResult(
+data class VerifyResult(
   val counts: Map<VerifyGroup, Int>,
   val files: Map<VerifyGroup, List<DeviceKey>>,
   val checkedAt: Long,

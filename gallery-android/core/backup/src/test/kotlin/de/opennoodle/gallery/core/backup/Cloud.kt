@@ -37,19 +37,22 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
   class User(val name: String) {
     val id = SyncServerModel.id(name)
     val key = AccountKey(RemoteId.parse(id)!!, "here")
-    val token = "token of $name"
+
+    /** What the token of each of its sign-ins begins with. */
+    val token = "token-$name"
     var quota: Long? = null
     val sync = SyncServerModel.Model()
   }
 
+  /** [client] is the token: one for each sign-in of a user. */
   sealed interface Event {
     val user: String
 
     /** Asked about, and what the answer was. */
-    data class Checked(override val user: String, val sha1: String, val wanted: Boolean) : Event
+    data class Checked(override val user: String, val client: String, val sha1: String, val wanted: Boolean) : Event
 
     /** A whole body came. [created] is false when it was a duplicate. */
-    data class Uploaded(override val user: String, val sha1: String, val created: Boolean, val name: String) : Event
+    data class Uploaded(override val user: String, val client: String, val sha1: String, val created: Boolean, val name: String) : Event
 
     data class Rejected(override val user: String, val why: String) : Event
     data class Stacked(override val user: String, val ids: List<String>) : Event
@@ -67,6 +70,9 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
   val events = CopyOnWriteArrayList<Event>()
   val requests = CopyOnWriteArrayList<String>()
   val headers = CopyOnWriteArrayList<String?>()
+
+  /** Tokens that are good no more. */
+  val ended = CopyOnWriteArrayList<String>()
   var types: List<String>? = listOf(".jpg", ".mp4", ".png")
   private var stacks = 0
 
@@ -151,7 +157,8 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
     if (path == "/server/ping") return ok("res" to "pong")
     if (path == "/server/version") return if (isGallery) ok("major" to 5, "minor" to 12, "patch" to 0) else ok("major" to 3, "minor" to 4, "patch" to 2)
     val credentials = request.headers["Cookie"].orEmpty() + request.headers["Authorization"].orEmpty()
-    val user = users.values.firstOrNull { it.token.replace(" ", "%20") in credentials || it.token in credentials } ?: return error(401, "Invalid user token")
+    val client = Regex("token-[a-z0-9-]+").find(credentials)?.value ?: return error(401, "Invalid user token")
+    val user = users.values.firstOrNull { client.startsWith("${it.token}-") && client !in ended } ?: return error(401, "Invalid user token")
     val parts = path.trim('/').split('/')
     return when {
       path == "/users/me" -> json(data("id" to user.id, "quotaSizeInBytes" to user.quota, "quotaUsageInBytes" to used(user)))
@@ -166,8 +173,8 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
         user.sync.acked(body(request).getValue("acks").jsonArray.map { it.jsonPrimitive.content })
         MockResponse.Builder().code(204).build()
       }
-      path == "/assets/bulk-upload-check" -> check(user, body(request))
-      path == "/assets" && request.method == "POST" -> upload(user, request)
+      path == "/assets/bulk-upload-check" -> check(user, client, body(request))
+      path == "/assets" && request.method == "POST" -> upload(user, client, request)
       path == "/stacks" -> stack(user, body(request))
       parts.size == 2 && parts[0] == "assets" -> asset(user, parts[1])
       parts.size == 3 && parts[0] == "albums" && request.method == "PUT" -> {
@@ -183,12 +190,12 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
     }
   }
 
-  private fun check(user: User, body: JsonObject): MockResponse = ok(
+  private fun check(user: User, client: String, body: JsonObject): MockResponse = ok(
     "results" to JsonArray(
       body.getValue("assets").jsonArray.map { it.jsonObject }.map { asked ->
         val sha1 = asked.getValue("checksum").jsonPrimitive.content
         val found = find(user.id, sha1)
-        events += Event.Checked(user.name, sha1, found == null)
+        events += Event.Checked(user.name, client, sha1, found == null)
         if (found == null) data("id" to asked["id"], "action" to "accept")
         else data("id" to asked["id"], "action" to "reject", "reason" to "duplicate", "assetId" to found.first, "isTrashed" to found.second)
       },
@@ -200,13 +207,13 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
     return json(data("id" to id, "ownerId" to asset.owner, "checksum" to Base64.getEncoder().encodeToString(bytes(asset.sha1)), "isTrashed" to asset.trashed, "visibility" to asset.visibility))
   }
 
-  private fun upload(user: User, request: RecordedRequest): MockResponse {
+  private fun upload(user: User, client: String, request: RecordedRequest): MockResponse {
     val said = request.headers["x-immich-checksum"]
     headers += said
     val form = Form.parse(request)
     val sha1 = hex(form.file)
     find(user.id, said.orEmpty())?.let { (id, _) ->
-      events += Event.Uploaded(user.name, said!!, false, form.fileName)
+      events += Event.Uploaded(user.name, client, said!!, false, form.fileName)
       return ok("id" to id, "status" to "duplicate")
     }
     fun reject(why: String, code: Int = 400): MockResponse {
@@ -218,11 +225,11 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
     if (isGallery && said != null && said != sha1) return reject("Checksum mismatch")
     user.quota?.let { if (it < used(user) + form.file.size) return reject("Quota has been exceeded!") }
     find(user.id, sha1)?.let { (id, _) ->
-      events += Event.Uploaded(user.name, sha1, false, form.fileName)
+      events += Event.Uploaded(user.name, client, sha1, false, form.fileName)
       return ok("id" to id, "status" to "duplicate")
     }
     val asset = store(user, form.file, form.fileName, fields = form.fields)
-    events += Event.Uploaded(user.name, sha1, true, form.fileName)
+    events += Event.Uploaded(user.name, client, sha1, true, form.fileName)
     return json(data("id" to asset.id, "status" to "created"), 201)
   }
 

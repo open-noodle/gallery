@@ -53,7 +53,7 @@ internal class Settler(
   /**
    * After a sync. What sync brought needs no entry any more. What two complete syncs in a row did not bring, the second of which
    * began after the upload, is asked about: if the server does not have it, it is uploaded again. True when the server has
-   * something that a complete sync did not bring.
+   * something that no sync brought for long.
    */
   suspend fun settle(session: Session, server: BackupServer): Boolean {
     val account = session.account
@@ -65,30 +65,38 @@ internal class Settler(
     val assets = facts.assets(session, entries.map { it.id })
     if (sync.status.value.completedAt == null) return false
     var disagrees = false
+    var asks = 0
     val settled = ArrayList<Sha1>()
+    val missing = ArrayList<Sha1>()
+    val back = ArrayList<Sha1>()
     entries.forEachIndexed { i, entry ->
       val asset = assets[i]
       when {
         copies[i].copy != ServerCopy.None -> settled += entry.sha1
         asset != null && asset.owner == account.userId -> {
           if (entry.relation != Relation.Other || entry.trashed != asset.isTrashed) journal.resolve(account, entry.sha1, Relation.Other, asset.isTrashed)
-          if (entry.absentAt != null) journal.absent(account, entry.sha1, null)
+          if (entry.absentAt != null) back += entry.sha1
         }
-        entry.relation == Relation.Unknown && look(session, server, entry) -> Unit
+        entry.relation == Relation.Unknown && asks++ < ASKS && look(session, server, entry) -> Unit
         completedAt == entry.syncedAt || completedAt == entry.absentAt -> Unit
-        entry.absentAt == null -> journal.absent(account, entry.sha1, completedAt)
+        entry.absentAt == null -> missing += entry.sha1
+        // The rest is for the next time.
+        asks++ >= ASKS -> Unit
         else -> when (val answer = server.asset(entry.id)) {
           is AssetAnswer.Found -> {
             val (relation, trashed) = relation(session, entry.sha1, answer.owner, answer.sha1, answer.isTrashed)
             journal.resolve(account, entry.sha1, relation, trashed)
-            journal.absent(account, entry.sha1, null)
-            disagrees = true
+            // The server leaves out what it is changing at that moment, as it does with a new photo for a while.
+            if (clock() - entry.acceptedAt >= UNSEEN) disagrees = true
+            back += entry.sha1
           }
           AssetAnswer.Unreadable -> settled += entry.sha1
         }
       }
     }
     if (settled.isNotEmpty()) journal.settled(account, settled)
+    if (missing.isNotEmpty()) journal.absent(account, missing, completedAt)
+    if (back.isNotEmpty()) journal.absent(account, back, null)
     return disagrees
   }
 
@@ -183,6 +191,11 @@ internal class Settler(
     }
 
   private companion object {
+    const val UNSEEN = 3_600_000L
+
+    /** How many ids are asked about each time. */
+    const val ASKS = 200
+
     /** At a day each, in the end. */
     const val GIVE_UP = 30
   }

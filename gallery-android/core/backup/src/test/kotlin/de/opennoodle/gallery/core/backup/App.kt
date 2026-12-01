@@ -115,8 +115,9 @@ class App(
   @Synchronized
   fun die(at: String): Killed {
     if (!dead) {
+      // Files that are copied while they are written to are those of no moment.
+      runBlocking { db.write { journal.still { install.crash() } } }
       dead = true
-      install.crash()
     }
     return Killed(at)
   }
@@ -155,9 +156,16 @@ class App(
   val session: Session get() = (sessions.state.value as SessionState.Active).session
   val account: AccountKey get() = session.account
 
+  /** Each is a session of its own, as with a real server. */
   suspend fun signIn(user: Cloud.User) {
-    sessions.signIn(user.key, SessionSecret("$server", user.token, SignedInUser(user.name, "")))
+    sessions.signIn(user.key, SessionSecret("$server", "${user.token}-${tokens.incrementAndGet()}", SignedInUser(user.name, "")))
   }
+
+  suspend fun signIn(key: AccountKey, token: String) {
+    sessions.signIn(key, SessionSecret("$server", token, SignedInUser("", "")))
+  }
+
+  val token get() = sessions.secret!!.token
 
   /** Signed in, backup on, the camera folder chosen. */
   suspend fun setUp(user: Cloud.User, vararg folders: String = arrayOf(Phone.CAMERA)) {
@@ -178,14 +186,16 @@ class App(
   }
 
   suspend fun scan() {
-    check(DeviceScanner(phone, deviceStore).scan().isComplete)
+    DeviceScanner(phone, deviceStore).scan().let { check(it.isComplete) { "$it" } }
   }
 
+  /** As the hasher does: only of a file that is what the index says it is. */
   suspend fun hash() {
     for (job in deviceStore.hashQueue(account, 0, 100_000, emptySet())) {
-      val file = phone.volumes.getValue(job.key.volume).files.single { it.id == job.key.id }
-      val sha1 = MessageDigest.getInstance("SHA-1").digest(file.data)
-      deviceStore.storeHashes(listOf(job to if (file.onDisk) HashResult.Hashed(sha1) else continue))
+      val volume = phone.volumes.getValue(job.key.volume).takeIf { it.version == job.key.storeVersion } ?: continue
+      val file = volume.files.singleOrNull { it.id == job.key.id && it.onDisk && !it.trashed } ?: continue
+      if (file.data.size.toLong() != job.version.size || file.second * 1000 != job.version.modifiedAt) continue
+      deviceStore.storeHashes(listOf(job to HashResult.Hashed(MessageDigest.getInstance("SHA-1").digest(file.data))))
     }
   }
 
@@ -215,6 +225,7 @@ class App(
 
   companion object {
     /** No two syncs end at the same time. */
+    private val tokens = AtomicLong()
     private val syncClock = AtomicLong(1_767_000_000_000L)
   }
 }
