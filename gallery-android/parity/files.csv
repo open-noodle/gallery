@@ -24,7 +24,7 @@ mobile/test/domain/models/timeline_temporal_scope_test.dart,ed5456d20f31,pure,13
 mobile/test/domain/models/timeline_zoom_anchor_test.dart,9dbf9037118d,pure,14,todo,,
 mobile/test/domain/models/value_codec_test.dart,6ad7fac5127c,pure,6,na,Dart EnumCodec persistence: Flutter store internals,
 mobile/test/domain/repositories/sync_stream_repository_test.dart,5e1dffb66715,database,6,ported,,see cases
-mobile/test/domain/services/background_worker_service_test.dart,49105b849593,database,9,todo,,
+mobile/test/domain/services/background_worker_service_test.dart,49105b849593,database,9,ported,,see cases
 mobile/test/domain/services/local_sync_service_test.dart,ce85e49779c6,database,7,ported,,kotlin_test: MediaRowsTest; the trash cases are slice 33
 mobile/test/domain/services/log_service_test.dart,b3f0ee1a5086,database,5,changed,"Two bounded files instead of a table with a row limit; lines are written in order by one worker instead of in batches by a timer; addresses become one <address> label instead of named endpoints, and stay hidden after sign-out","kotlin_test: RedactionTest, CredentialsTest"
 mobile/test/domain/services/memory_service_test.dart,19d32bc32663,service,25,todo,,
