@@ -22,9 +22,10 @@ import de.opennoodle.gallery.app.platform.StoredImageSettings
 import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.AppLog
-import de.opennoodle.gallery.core.api.AssetMutationsPort
 import de.opennoodle.gallery.core.api.AppSettingsPort
+import de.opennoodle.gallery.core.api.AssetMutationsPort
 import de.opennoodle.gallery.core.api.ClientCertificate
+import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.ConnectionSettings
 import de.opennoodle.gallery.core.api.CustomHeader
 import de.opennoodle.gallery.core.api.DeviceCatalogPort
@@ -32,9 +33,11 @@ import de.opennoodle.gallery.core.api.DeviceSignals
 import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.SelectionFiles
+import de.opennoodle.gallery.core.api.ServerLists
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.api.TaskProgressStore
+import de.opennoodle.gallery.core.backup.UploadsIntoCollections
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.backup.BackgroundBackup
@@ -76,12 +79,14 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.account.Account
 import de.opennoodle.gallery.core.rest.account.LiveAccount
+import de.opennoodle.gallery.core.rest.collections.LiveCollectionLists
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
 import de.opennoodle.gallery.core.rest.transfer.Downloads
 import de.opennoodle.gallery.core.rest.transfer.OutgoingShares
 import de.opennoodle.gallery.core.sync.AssetMutations
+import de.opennoodle.gallery.core.sync.Collections
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
@@ -265,6 +270,17 @@ class AppCore(
   val mutations: AssetMutationsPort = AssetMutations(
     scope, sessions, connection, database, { facts.state.value.capabilities() }, tasks, onChanged = sync::request,
     log = { level, text, error -> log.write(level, "actions", text, error) },
+  )
+
+  /** What only the server lists, read again when a change says so. */
+  val serverLists = ServerLists(scope, sessions, connection.link, serverCache, { text, e -> log.write(LogLevel.Error, "lists", text, e) }).also { lists ->
+    // What the server can do is known only once it was asked.
+    scope.launch { facts.state.collect { lists.reconsider() } }
+  }
+
+  val collections: CollectionsPort = Collections(
+    scope, sessions, connection, database, LiveCollectionLists(serverLists, { facts.state.value.capabilities() }, connection::transport), serverLists, sync,
+    UploadsIntoCollections(backup, backupFacts, sessions), log = { level, text, error -> log.write(level, "collections", text, error) },
   )
   val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }

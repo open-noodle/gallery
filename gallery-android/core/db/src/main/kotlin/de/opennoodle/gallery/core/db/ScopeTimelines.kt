@@ -115,7 +115,7 @@ private class DeviceAlbumTimeline(private val account: AccountKey?, private val 
 }
 
 private const val DIRECTION = "/*direction*/"
-private const val SHOWN = "r.deleted_at IS NULL AND r.visibility IN ('timeline', 'archive')"
+internal const val SHOWN = "r.deleted_at IS NULL AND r.visibility IN ('timeline', 'archive')"
 private const val IN_TIMELINE = "r.deleted_at IS NULL AND r.visibility = 'timeline'"
 
 // A tile's bits are fixed (TileFlags), so the copy on this phone is one more of them.
@@ -225,8 +225,7 @@ WHERE a.album_id = ?2 AND $SHOWN AND ${ownStacks("shared_space_album_asset")}
 $ORDER"""
 
 // Everyone's stacks collapse to their cover, or lie flat when the cover did not come along.
-private const val SPACE = """
-WITH path (row_key) AS (
+internal const val SPACE_PATH = """path (row_key) AS (
   SELECT r.row_key FROM shared_space_asset sa CROSS JOIN remote_asset r ON r.id = sa.asset_id WHERE sa.space_id = ?2
   UNION
   SELECT r.row_key FROM shared_space_library sl CROSS JOIN remote_asset r ON r.library_id = sl.library_id WHERE sl.space_id = ?2
@@ -235,12 +234,17 @@ WITH path (row_key) AS (
   CROSS JOIN shared_space_album_asset aa ON aa.album_id = l.album_id
   CROSS JOIN remote_asset r ON r.id = aa.asset_id
   WHERE l.space_id = ?2 AND l.show_in_timeline = 1
-)
-SELECT $COLUMNS FROM path CROSS JOIN remote_asset r ON r.row_key = path.row_key LEFT JOIN stack s ON s.id = r.stack_id
+)"""
+
+internal const val SPACE_SHOWN = """FROM path CROSS JOIN remote_asset r ON r.row_key = path.row_key LEFT JOIN stack s ON s.id = r.stack_id
 WHERE ?1 IS NOT NULL AND $SHOWN AND (
   r.stack_id IS NULL OR r.id = s.primary_asset_id
   OR NOT EXISTS (SELECT 1 FROM remote_asset cover WHERE cover.id = s.primary_asset_id)
-)
+)"""
+
+private const val SPACE = """
+WITH $SPACE_PATH
+SELECT $COLUMNS $SPACE_SHOWN
 $ORDER"""
 
 // As far as faces are synced: the viewer's own photos and those of every partner, in the timeline or not (immich-32675).

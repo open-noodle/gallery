@@ -144,6 +144,12 @@ enum class RemoteTable(val table: String, val key: List<String>, val columns: Li
       "ON CONFLICT (${key.joinToString()}) DO UPDATE SET " + changed.joinToString { "$it = excluded.$it" }
   }
 
+  /** The row with a key of as many parameters. */
+  internal val byKey: String = key.withIndex().joinToString(" AND ") { (i, c) -> "$c = ?${i + 1}" }
+
+  /** What users change that a stream might still contradict. All of these have ids for keys. */
+  internal val isPatched: Boolean get() = this in PATCHED
+
   internal val delete: String = "DELETE FROM $table WHERE ${key.withIndex().joinToString(" AND ") { (i, c) -> "$c = ?${i + 1}" }}"
 }
 
@@ -166,6 +172,17 @@ fun Transaction.upsert(table: RemoteTable, vararg values: Any?) {
 
 /** Deletes one row by its key, in the order of [RemoteTable.key]. A row that is not there is fine. */
 fun Transaction.delete(table: RemoteTable, vararg key: Any) {
+  if (!hasPatches || !table.isPatched) return execute(table.delete, *key)
+  val id = key.map { (it as RemoteId).toBytes() }.reduce(ByteArray::plus)
+  if (holdsRemoval(table, id)) return
   execute(table.delete, *key)
-  if (hasPatches && key.all { it is RemoteId }) forgetPatches(key.map { (it as RemoteId).toBytes() }.reduce(ByteArray::plus), table.table)
+  forgetPatches(id, table.table)
 }
+
+private val PATCHED = setOf(
+  RemoteTable.RemoteAsset, RemoteTable.RemoteExif, RemoteTable.Stack, RemoteTable.RemoteAlbum, RemoteTable.RemoteAlbumAsset,
+  RemoteTable.RemoteAlbumUser, RemoteTable.SharedSpace, RemoteTable.SharedSpaceMember, RemoteTable.SharedSpaceAsset, RemoteTable.SharedSpaceAlbum,
+  RemoteTable.SharedSpaceAlbumAsset, RemoteTable.SharedSpaceAlbumLink, RemoteTable.SharedSpaceAlbumFolder, RemoteTable.SharedSpaceAlbumHidden,
+)
+
+internal fun tableOf(name: String): RemoteTable = RemoteTable.entries.first { it.table == name }

@@ -6,6 +6,7 @@ dependencies {
   implementation(project(":core:http"))
   implementation(libs.serialization.json)
   testImplementation(project(":testing:conformance"))
+  testImplementation(project(":testing:fixtures"))
   testImplementation(testFixtures(project(":core:db")))
   testImplementation(libs.coroutines.test)
   testImplementation(libs.mockwebserver)
@@ -14,9 +15,11 @@ dependencies {
 tasks.withType<Test>().configureEach {
   // Scenarios recorded from the Flutter app, and the server's own list of types.
   systemProperty("gallery.fixtures", layout.settingsDirectory.dir("fixtures").asFile.path)
+  systemProperty("gallery.contracts", layout.settingsDirectory.dir("contracts").asFile.path)
   systemProperty("gallery.openapi", layout.settingsDirectory.file("../open-api/immich-openapi-specs.json").asFile.path)
   systemProperty("gallery.mobile", layout.settingsDirectory.dir("../mobile").asFile.path)
   inputs.dir(layout.settingsDirectory.dir("fixtures/sync"))
+  inputs.dir(layout.settingsDirectory.dir("contracts/collections"))
   inputs.file(layout.settingsDirectory.file("../open-api/immich-openapi-specs.json"))
 }
 
