@@ -21,9 +21,11 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 
 | `tools/testserver.sh up` | throwaway servers: current Gallery, an older one, stock Immich, each with an identity provider |
 | `mise //gallery-android:e2e` | sign-in against those servers on the emulator `ANDROID_SERIAL` names |
-| `GNA_TESTSERVERS=1 ./gradlew :core:rest:test :core:sync:test` | sign-in and sync against the same servers, without a device |
+| `GNA_TESTSERVERS=1 ./gradlew :core:rest:test :core:sync:test :core:backup:test` | sign-in, sync and backup against the same servers, without a device |
 | `./gradlew :core:sync:scaleTest` | syncs of 100,000 and more photos in little memory, with their numbers |
 | `tools/device-index.sh` | the device index on the emulator `ANDROID_SERIAL` names: the real media store, permissions taken away, deaths, a reboot, a rebuilt store; `numbers 20000` for timings. Empties its camera folder |
+| `tools/device-backup.sh` | backup on the emulator `ANDROID_SERIAL` names: the real media store, edits, a kill in the middle of an upload. `GNA_VARIANT` is the server |
+| `./gradlew :core:backup:test --tests '*FaultTest*' -Pruns=1000` | more random worlds of failures; `-Pseed=…` is one of them again |
 | `./gradlew :core:device:test -Psequences=3000` | more random sequences of what can happen to a phone |
 | `./gradlew :core:device:test --tests '*BenchmarkTest*' -Pbenchmark` | a scan of 50,000 |
 | `tools/compare-flutter.sh export.sqlite` | checksums and album choices of the debug app on the connected phone against an exported Flutter database |
@@ -55,7 +57,8 @@ git add bench/results/slice-N               # CI checks them: tools/compare.py c
 ## Rules the build enforces
 
 - **Modules** (`moduleGraphCheck`): the edges of spec 4.1, listed in `build-logic`'s `ModuleGraph`. `core:model`, `core:api`,
-  `core:http`, `core:db`, `core:device` and `core:sync` hold no Android code; `core:db` may use `androidx.sqlite`, which is not Android's.
+  `core:http`, `core:db`, `core:device`, `core:sync` and `core:backup` hold
+  no Android code; `core:db` and `core:backup` may use `androidx.sqlite`, which is not Android's.
 - **Motion** (`motionCheck`): springs, durations and haptics come from `ui:motion`.
 - **Android 11** (`androidApiCheck`): the plain modules compile against a JDK; nothing they call may be missing on API 30.
 - **No harness in a release** (`releaseContentsCheckRelease`): neither the benchmark harness nor JankStats.
@@ -83,6 +86,17 @@ Gallery needs. Streams recorded from the Flutter app: `fixtures/sync`.
 `core:device` decides which files are indexed and hashed, and holds no Android code; `core:media` reads the phone for it and
 `core:db` keeps the rows, both behind ports of `core:api`. Its tests run on the JVM against the real database and `Phone`, which has
 the media store's habits as they were measured. A rule about the store itself is tested in `core:media` on an emulator.
+
+## Backup
+
+`core:backup` is the uploader. It sees the core through `BackupFacts` and the other ports, and keeps `backup.sqlite`, the journal
+of what cannot be derived (schema: `schema/N.sql`, as in `core:db`). The plan is derived anew each time (`UploadQueue`); what
+"backed up" means (`Standing`) and what is in the way of all photos (`Gate`) are pure functions with every combination tested.
+`BackupEngine.run(reason, budget)` is what a screen, a job or a service calls, and says why it stopped.
+
+`Steps` is told of every write to the journal and of every phase of a request: `DeathTest` ends the process at each, `FaultTest`
+does everything at once. A new write or request needs no change there. `Cloud` is the server both run against, `App` all of the app
+but its screens. Before there are screens: `BackupReceiver` in debug builds.
 
 ## Shell
 
@@ -125,6 +139,16 @@ Small copies of pictures are on the disk as they are in memory (`SquareStore`), 
 | `./gradlew :ui:timeline:connectedDebugAndroidTest` | the grid with a GPU, a screen reader's tree, a sweep of every state |
 | `./gradlew :core:image:connectedDebugAndroidTest` | formats, pages and the media store on the connected emulator |
 | `./gradlew :core:sync:scaleTest` | includes an open timeline during a first sync of 100,000 |
+
+## Actions
+
+`eligibility` in `core:api` is the whole rule of what an action does to a selection (appendix B); a screen shows what `offeredActions`
+returns. `Selection` holds rows and what is known of them; before a mutation takes photos away it is told (`leaves`), afterwards what was
+done (`settled`). `AssetMutations` in `core:sync` asks the server in steps and writes what it confirmed with `core:db`'s `Patches.kt`,
+where a new field that sync also writes needs its case: a stream that began before a change must not take it back (`PatchTest` runs
+every field against every order). Mutations live in `Mutation`, what any core has to do with one in `MutationConformance`.
+
+No device file is deleted: `DeviceDeletion.Off` is the only implementation there is.
 
 ## Generated, never committed
 

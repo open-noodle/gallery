@@ -35,14 +35,18 @@ object ModuleGraph {
   private val testSupport = setOf(":testing:fixtures", ":testing:conformance")
 
   /** Tests that run against the real thing on the other side of a port. Nothing that ships sees it. */
-  private val testExtras = mapOf(":core:device" to setOf(":core:db"), ":core:media" to setOf(":core:db", ":core:device"))
+  private val testExtras = mapOf(
+    ":core:device" to setOf(":core:db"),
+    ":core:media" to setOf(":core:db", ":core:device"),
+    ":core:backup" to setOf(":core:db", ":core:device", ":core:sync"),
+  )
   private val feature = setOf(":core:api", ":core:rest", ":core:image", ":core:backup") + ui
 
   /** Features that see more, each named in 4.1. */
   private val featureExtras = mapOf(":feature:viewer" to setOf(":core:http"))
 
   /** These hold no Android code, so a core can be swapped or tested on a JVM. */
-  val plainModules = setOf(":core:model", ":core:api", ":core:http", ":core:db", ":core:device", ":core:sync") + testSupport
+  val plainModules = setOf(":core:model", ":core:api", ":core:http", ":core:db", ":core:device", ":core:sync", ":core:backup") + testSupport
 
   fun check(module: String, edges: Collection<Edge>): List<String> {
     if (module == ":app") {
@@ -83,8 +87,8 @@ object ModuleGraph {
 
   data class Edge(val to: String, val configuration: String) : java.io.Serializable
 
-  /** Multiplatform libraries that run on a plain JVM too, each for one module. Nothing else of their group comes with them. */
-  private val plainExtras = mapOf(":core:db" to setOf("androidx.sqlite:sqlite", "androidx.sqlite:sqlite-bundled"))
+  /** Multiplatform libraries that run on a plain JVM too, for the modules that keep a database. Nothing else of their group comes with them. */
+  private val plainExtras = listOf(":core:db", ":core:backup").associateWith { setOf("androidx.sqlite:sqlite", "androidx.sqlite:sqlite-bundled") }
 
   private val androidGroups = listOf("androidx.", "com.android.", "com.google.android.")
 
@@ -96,5 +100,5 @@ object ModuleGraph {
 
   /** The same for the sources, as [SourceScan.androidReferences] finds them. */
   fun checkPlainReferences(module: String, references: List<SourceScan.Hit>): List<SourceScan.Hit> =
-    references.filterNot { module == ":core:db" && it.text == "androidx.sqlite" }
+    references.filterNot { module in plainExtras && it.text == "androidx.sqlite" }
 }

@@ -11,6 +11,9 @@ interface IndexQuery {
   /** Whether a row keeps its place, and stays at all, when only its flags or its color change. */
   val isPatchable: Boolean
 
+  /** Whether everything it shows is in the timeline, so that a row which leaves that leaves this, and nothing comes for it. */
+  val showsTimelineOnly: Boolean get() = false
+
   suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot
 
   /**

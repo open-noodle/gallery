@@ -26,6 +26,9 @@ sealed interface AppError {
 
   data object Quota : AppError
 
+  /** No room left on this phone. */
+  data object DeviceFull : AppError
+
   /** The server rejected the request. [message] is the server's own wording, in its language. */
   data class Validation(val message: String?) : AppError
 

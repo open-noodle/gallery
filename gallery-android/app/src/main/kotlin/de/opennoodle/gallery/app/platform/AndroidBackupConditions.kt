@@ -1,0 +1,56 @@
+package de.opennoodle.gallery.app.platform
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED
+import android.os.BatteryManager
+import de.opennoodle.gallery.core.backup.BackupConditions
+import de.opennoodle.gallery.core.backup.NetworkKind
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** Watches for as long as the process lives. */
+class AndroidBackupConditions(context: Context, override val foreground: StateFlow<Boolean>) : BackupConditions {
+  private val manager = context.getSystemService(ConnectivityManager::class.java)
+  private val kind = MutableStateFlow(kindOf(manager.activeNetwork?.let(manager::getNetworkCapabilities)))
+
+  /** Whether it costs, whatever it is: "Wi-Fi" in the settings means unmetered. Whether it reaches the server is asked elsewhere. */
+  override val network: StateFlow<NetworkKind> = kind
+
+  private val low = MutableStateFlow(
+    context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getBooleanExtra(BatteryManager.EXTRA_BATTERY_LOW, false) == true,
+  )
+  override val batteryLow: StateFlow<Boolean> = low
+
+  /** Android 17 asks first, which comes with its target. */
+  override val localNetworkAllowed: StateFlow<Boolean> = MutableStateFlow(true)
+
+  init {
+    manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+      override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+        kind.value = kindOf(capabilities)
+      }
+
+      override fun onLost(network: Network) {
+        kind.value = NetworkKind.None
+      }
+    })
+    val receiver = object : BroadcastReceiver() {
+      override fun onReceive(context: Context, intent: Intent) {
+        low.value = intent.action == Intent.ACTION_BATTERY_LOW
+      }
+    }
+    context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_LOW).apply { addAction(Intent.ACTION_BATTERY_OKAY) })
+  }
+
+  private fun kindOf(capabilities: NetworkCapabilities?) = when {
+    capabilities == null -> NetworkKind.None
+    capabilities.hasCapability(NET_CAPABILITY_NOT_METERED) -> NetworkKind.Unmetered
+    else -> NetworkKind.Metered
+  }
+}

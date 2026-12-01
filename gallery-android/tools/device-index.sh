@@ -48,6 +48,7 @@ if wants store; then
     [[ -n "$disk" ]] && adb shell sm partition "$disk" public && sleep 8
   fi
   run de.opennoodle.gallery.core.media.MediaStoreTest
+  run de.opennoodle.gallery.core.media.DeviceLibraryTest
 fi
 
 if wants access; then

@@ -191,11 +191,16 @@ data class UnverifiedNetwork(val id: String) {
   override fun toString() = "UnverifiedNetwork"
 }
 
-/** Favorite, archive, trash and the rest. Slice 16. */
-interface AssetMutationsPort
+/** Albums, spaces, people. Slice 17; spaces and what goes into them 18 and 19. */
+interface CollectionsPort {
+  /** Every photo has to be the viewer's, see [spaceTargets]. */
+  suspend fun addToSpace(space: RemoteId, assets: List<RemoteId>): MutationResult
 
-/** Albums, spaces, people. Slice 17. */
-interface CollectionsPort
+  suspend fun removeFromSpace(space: RemoteId, assets: List<RemoteId>): SpaceRemoval
+}
+
+/** What removing photos from a space did. [albums] hold those [kept]: empty when a library does, null when it is not known. */
+class SpaceRemoval(val removed: List<RemoteId>, val kept: Int, val albums: List<String>?)
 
 /** What is known to be here of what the server has. */
 data class SyncStatus(

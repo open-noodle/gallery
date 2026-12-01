@@ -126,9 +126,9 @@ class CoreDatabase private constructor(
 /**
  * [tables] that changed; null when too much has for it to be known. [retiled] are row keys, when all that changed in the asset
  * tables is the flags or color of those few: a timeline then patches itself. Null means "read again". [urgent]: the user caused
- * some of it.
+ * some of it. Where [retiled] is known, [left] are rows that are out of the timeline now besides.
  */
-class Changes(val tables: Set<String>?, val retiled: Set<Long>? = null, val urgent: Boolean = false) {
+class Changes(val tables: Set<String>?, val retiled: Set<Long>? = null, val urgent: Boolean = false, val left: Set<Long> = emptySet()) {
   fun touch(others: Set<String>) = tables == null || tables.any { it in others }
 }
 
@@ -153,6 +153,8 @@ internal class CommitLog(private val limit: Int = 64) {
     val missed = recent.takeLast(count.toInt())
     val rows = HashSet<Long>()
     val known = missed.filter { it.touch(ASSET_TABLES) }.all { change -> change.retiled?.let { rows.addAll(it) } != null }
-    Changes(missed.flatMapTo(HashSet()) { it.tables.orEmpty() }, rows.takeIf { known }, missed.any { it.urgent })
+    Changes(
+      missed.flatMapTo(HashSet()) { it.tables.orEmpty() }, rows.takeIf { known }, missed.any { it.urgent }, missed.flatMapTo(HashSet()) { it.left },
+    )
   }
 }

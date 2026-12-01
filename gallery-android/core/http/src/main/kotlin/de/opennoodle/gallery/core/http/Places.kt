@@ -8,6 +8,7 @@ import okhttp3.HttpUrl
 import java.io.IOException
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.ProtocolException
 import java.net.Proxy
 import java.net.Socket
 import java.net.SocketAddress
@@ -123,3 +124,13 @@ class Places(private val network: NetworkState, private val dns: Dns) {
 
 /** The request was not sent, or its answer was not the server's. */
 class ServerUnavailable(val error: AppError, message: String, cause: Throwable? = null) : IOException(message, cause)
+
+/**
+ * Thrown by a request's own body: the request is given up before it was whole, and that says nothing about the server. Not
+ * tried again by itself, which is what OkHttp does to other failures.
+ */
+open class RequestWithdrawn(message: String, cause: Throwable? = null) : ProtocolException(message) {
+  init {
+    cause?.let(::initCause)
+  }
+}

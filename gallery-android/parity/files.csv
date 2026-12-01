@@ -77,6 +77,7 @@ mobile/test/gallery/motion/spring_and_hero_test.dart,fe7bf1a24a52,widget,15,todo
 mobile/test/gallery/motion/timeline_skeleton_test.dart,3a028e996e6e,widget,13,ported,,"TimelineTest, PhotosTabTest, PicturesTest (skeleton)"
 mobile/test/gallery/native_fixtures/actions/action_matrix_fixture_test.dart,17b0a1f38b73,database,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/actions/viewer_eligibility_fixture_test.dart,d6df74aa350d,pure,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
+mobile/test/gallery/native_fixtures/backup/backup_queries_fixture_test.dart,240f116e65e1,database,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/collection_sort_fixture_test.dart,94a1bf56054e,pure,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/scroll_drain_fixture_test.dart,bcc45ebc0326,pure,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/sync/sync_fixture_test.dart,b9ad4d103681,pure,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
@@ -141,14 +142,14 @@ mobile/test/infrastructure/repositories/timeline_temporal_scope_repository_test.
 mobile/test/infrastructure/repositories/timeline_year_grouping_test.dart,bf49063c0f66,database,14,todo,,
 mobile/test/infrastructure/repositories/viewer_visibility_test.dart,a5e68f3841e2,database,15,todo,,
 mobile/test/medium/providers/view_in_timeline_destination_test.dart,71cbf96b8ed2,database,15,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart,cfa3aec55a00,database,8,todo,,
+mobile/test/medium/repositories/backup_repository_test.dart,cfa3aec55a00,database,8,ported,,see cases
 mobile/test/medium/repositories/local_album_repository_test.dart,1f0657f922cb,database,7,ported,,kotlin_test: DeviceRowsTest
 mobile/test/medium/repositories/local_asset_repository_test.dart,91a0f3246a10,database,7,ported,,"kotlin_test: IdentityTest, BackupTest, MainTimelineTest; getPreviousRemoteId is slice 8, getRemovalCandidates slice 33"
 mobile/test/medium/repositories/memory_repository_test.dart,f673c33da74f,database,25,todo,,
 mobile/test/medium/repositories/partner_repository_test.dart,3a37681516db,database,27,todo,,
 mobile/test/medium/repositories/people_repository_test.dart,33950ecc402c,database,22,todo,,
 mobile/test/medium/repositories/remote_album_repository_test.dart,b49855f83879,database,17,todo,,
-mobile/test/medium/repositories/remote_asset_repository_test.dart,f3723dcf16bf,database,16,todo,,
+mobile/test/medium/repositories/remote_asset_repository_test.dart,f3723dcf16bf,database,16,changed,See the cases,"kotlin_test: PatchTest; stack children 15, opened files 31, search 21"
 mobile/test/medium/repositories/settings_repository_test.dart,3ae53483735f,database,29,todo,,
 mobile/test/medium/repositories/shared_space_repository_test.dart,a2565d38d978,database,18,todo,,
 mobile/test/medium/repositories/space_album_repository_test.dart,8da09d3aa202,database,19,todo,,
@@ -183,7 +184,7 @@ mobile/test/pages/spaces/space_album_folder_errors_test.dart,3e9f52536a62,pure,1
 mobile/test/pages/spaces/spaces_i18n_keys_test.dart,7a4c31475ab4,pure,18,todo,,
 mobile/test/platform/background_worker_native_files_test.dart,7d7b63b21b1b,pure,2,na,Flutter platform channel and Pigeon files,
 mobile/test/policy/app_title_branding_test.dart,f213b6f8d394,pure,12,na,Reads Dart sources for MaterialApp titles; the native name is one string resource,
-mobile/test/policy/favorite_overlay_policy_test.dart,7a01dda7d303,pure,16,todo,,No native call favorites anything yet
+mobile/test/policy/favorite_overlay_policy_test.dart,7a01dda7d303,pure,16,ported,,kotlin_test: MutationConformanceTest
 mobile/test/policy/location_disclosure_copy_test.dart,876b27d067d5,pure,29,todo,,
 mobile/test/presentation/actions/remove_from_album_nudge_test.dart,0b8a5022b158,database,17,todo,,
 mobile/test/presentation/memory/memory_title_test.dart,76b54d29dbbf,pure,25,todo,,
@@ -218,7 +219,7 @@ mobile/test/presentation/widgets/asset_viewer/asset_viewer_system_ui_test.dart,d
 mobile/test/presentation/widgets/asset_viewer/bottom_bar_test.dart,f713789cf0ef,widget,15,todo,,
 mobile/test/presentation/widgets/asset_viewer/people_details_widget_test.dart,a6f65ff8264e,database,22,todo,,
 mobile/test/presentation/widgets/asset_viewer/video_viewer_test.dart,5682098632c8,widget,15,todo,,
-mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart,dd6d5c8f5341,widget,16,todo,,
+mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart,dd6d5c8f5341,widget,16,fixture,,kotlin_test: ActionFixtureTest; the picker itself 18
 mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dart,44722f95f135,widget,24,todo,,
 mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart,7f006a7970b3,database,18,todo,,
 mobile/test/presentation/widgets/collection/collection_picker_test.dart,a71f1801b89c,widget,17,todo,,
@@ -300,19 +301,19 @@ mobile/test/providers/view_intent/view_intent_handler_android_test.dart,95715aeb
 mobile/test/providers/view_intent/view_intent_pending_provider_test.dart,9e4994326a32,pure,31,todo,,
 mobile/test/repositories/album_api_repository_test.dart,b2f6b2e5c2c6,service,17,todo,,
 mobile/test/repositories/api_repository_lazy_resolution_test.dart,5f76f9cd717e,service,5,changed,A call is made for one session and finds its current address when it is sent; after another sign-in it is refused instead of going to the new server,"kotlin_test: SignInTest, ServerConnectionTest, SecretsStayTest; one transport for all generated calls, so one test stands for the ten repositories"
-mobile/test/repositories/asset_api_repository_test.dart,2eea785914dc,service,16,todo,,
-mobile/test/repositories/asset_media_repository_test.dart,cf50f3ca7c56,database,16,todo,,sharing and its temporary files
+mobile/test/repositories/asset_api_repository_test.dart,2eea785914dc,service,16,ported,,kotlin_test: MutationConformanceTest
+mobile/test/repositories/asset_media_repository_test.dart,cf50f3ca7c56,database,16,ported,,kotlin_test: TransferTest
 mobile/test/repositories/auth_api_repository_test.dart,3c7df9cae664,service,5,ported,,kotlin_test: SignInTest
 mobile/test/repositories/memory_api_repository_test.dart,b687f0c6672e,service,25,todo,,
 mobile/test/repositories/person_api_repository_test.dart,4b5e4866c51a,service,22,todo,,
-mobile/test/repositories/upload_repository_test.dart,ec70745263a0,database,8,todo,,
+mobile/test/repositories/upload_repository_test.dart,ec70745263a0,database,8,ported,,see cases
 mobile/test/routing/router_test.dart,6ff3b83ea415,database,2,na,auto_route router: Flutter navigation internals,
-mobile/test/services/action.service_test.dart,37b5e9b95054,database,16,todo,,
+mobile/test/services/action.service_test.dart,37b5e9b95054,database,16,ported,,kotlin_test: MutationConformanceTest
 mobile/test/services/auth.service_test.dart,945ea2e9c639,database,5,ported,,"kotlin_test: SignInTest, DiscoveryTest; endpoint switching is slice 29, in cases.csv"
-mobile/test/services/background_upload.service_test.dart,0a56154d5b5c,database,8,todo,,
+mobile/test/services/background_upload.service_test.dart,0a56154d5b5c,database,8,ported,,see cases
 mobile/test/services/cleanup.service_test.dart,15184fdebdf0,service,39,todo,,
 mobile/test/services/deep_link_service_test.dart,855c73c50472,service,31,todo,,
-mobile/test/services/foreground_upload.service_test.dart,a0209bc36368,database,8,todo,,
+mobile/test/services/foreground_upload.service_test.dart,a0209bc36368,database,8,ported,,see cases
 mobile/test/services/immich_logger.service_test.dart,25ce67f18001,widget,6,changed,"The startup failure and the log of an earlier process are shared as in Flutter, but server addresses are redacted in this log too",kotlin_test: StartupTest
 mobile/test/services/local_files_manager.service_test.dart,62fd608b12dc,pure,33,na,Not carried: the unused LocalFilesManagerPlugin,
 mobile/test/services/oauth_service_test.dart,46d1ff9ac671,pure,5,ported,,kotlin_test: SignInTest
@@ -320,22 +321,22 @@ mobile/test/services/shared_link.service_test.dart,e08d0b06695d,service,26,todo,
 mobile/test/services/view_intent_asset_resolver_test.dart,fb1e1aa20287,database,31,todo,,
 mobile/test/services/view_intent_service_test.dart,d1b7e135b514,service,31,todo,,
 mobile/test/unit/presentation/actions/album_action_test.dart,890e542d9539,widget,17,todo,,
-mobile/test/unit/presentation/actions/archive_action_test.dart,c559ea4fce1e,widget,16,todo,,
-mobile/test/unit/presentation/actions/asset_debug_action_test.dart,504b205412d5,widget,16,todo,,
+mobile/test/unit/presentation/actions/archive_action_test.dart,c559ea4fce1e,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
+mobile/test/unit/presentation/actions/asset_debug_action_test.dart,504b205412d5,widget,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/presentation/actions/cast_action_test.dart,4956e97a0d7b,widget,37,todo,,
 mobile/test/unit/presentation/actions/delete_action_test.dart,31fa632f90e8,widget,16,todo,,
-mobile/test/unit/presentation/actions/download_tag_action_test.dart,5680b3ff38ec,widget,16,todo,,
+mobile/test/unit/presentation/actions/download_tag_action_test.dart,5680b3ff38ec,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest, TransferTest; removing a tag from its chip 23"
 mobile/test/unit/presentation/actions/edit_action_test.dart,150055a598b2,widget,34,todo,,
 mobile/test/unit/presentation/actions/favorite_action_test.dart,d2c2c9824825,widget,16,todo,,
 mobile/test/unit/presentation/actions/lock_action_test.dart,2c4e9a508571,widget,30,todo,,
-mobile/test/unit/presentation/actions/open_in_browser_action_test.dart,c546b59638ae,widget,16,todo,,
+mobile/test/unit/presentation/actions/open_in_browser_action_test.dart,c546b59638ae,widget,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/presentation/actions/partner_action_test.dart,666ed713a497,widget,27,todo,,
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart,7f77abe4a895,widget,18,todo,,
-mobile/test/unit/presentation/actions/restore_action_test.dart,d87dc48749b2,widget,16,todo,,
+mobile/test/unit/presentation/actions/restore_action_test.dart,d87dc48749b2,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/share_action_test.dart,a4879f8c04fe,widget,16,todo,,
-mobile/test/unit/presentation/actions/share_link_action_test.dart,cd1a16676628,widget,16,todo,,
-mobile/test/unit/presentation/actions/similar_photos_action_test.dart,2a8be50b3063,widget,16,todo,,
-mobile/test/unit/presentation/actions/stack_action_test.dart,082edcb4e21e,widget,16,todo,,
+mobile/test/unit/presentation/actions/share_link_action_test.dart,cd1a16676628,widget,16,ported,,kotlin_test: TransferTest
+mobile/test/unit/presentation/actions/similar_photos_action_test.dart,2a8be50b3063,widget,16,fixture,,kotlin_test: ViewerFixtureTest; opening the search 21
+mobile/test/unit/presentation/actions/stack_action_test.dart,082edcb4e21e,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/upload_action_test.dart,5314458ec78a,widget,16,todo,,
 mobile/test/unit/presentation/asset_owner_details_test.dart,e796c67bf8d8,widget,23,todo,,
 mobile/test/unit/presentation/memory_bottom_info_test.dart,8136ee9cd1b8,widget,25,todo,,
@@ -347,7 +348,7 @@ mobile/test/unit/services/asset_service_test.dart,16f137e00320,database,16,todo,
 mobile/test/unit/services/gallery_permission_service_test.dart,3074e906ae5c,service,18,todo,,
 mobile/test/unit/services/hash_service_test.dart,ce446868be23,service,7,ported,,kotlin_test: HasherTest
 mobile/test/unit/services/remote_album_service_test.dart,0278a51fff4d,service,17,todo,,
-mobile/test/unit/utils/asset_filter_test.dart,035768c28397,pure,16,todo,,what a selection may do
+mobile/test/unit/utils/asset_filter_test.dart,035768c28397,pure,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/utils/editor_test.dart,003763f000de,pure,34,todo,,
 mobile/test/unit/utils/isolate_worker_test.dart,0112606ffe8f,pure,6,na,"Dart isolate pool: coroutines, ended with the session (SessionManagerTest)",
 mobile/test/unit/utils/option_test.dart,a7ba8a0f7c54,pure,2,todo,,
@@ -361,12 +362,12 @@ mobile/test/utils/image_url_builder_test.dart,7a9c097065ce,database,13,ported,,I
 mobile/test/utils/memory_card_text_test.dart,ba2313dc48d5,pure,25,todo,,
 mobile/test/utils/migration_test.dart,9e9321752fc7,database,6,na,Migrates old Flutter preference values,
 mobile/test/utils/people_sort_test.dart,a3ca3f3f2e55,pure,22,todo,,
-mobile/test/utils/selection_targets_test.dart,c883dd157341,pure,16,todo,,
+mobile/test/utils/selection_targets_test.dart,c883dd157341,pure,16,ported,,kotlin_test: EligibilityTest
 mobile/test/utils/space_album_folders_test.dart,ad9a1ac22e63,pure,19,todo,,
 mobile/test/utils/space_face_recognition_test.dart,a1d83a4220ec,pure,22,todo,,
 mobile/test/utils/space_link_album_candidates_test.dart,23323447ab2a,pure,19,todo,,
 mobile/test/utils/space_permissions_test.dart,c70cfa9d06fe,pure,18,todo,,
-mobile/test/utils_legacy/action_button_utils_test.dart,e9aeab601867,pure,16,todo,,
+mobile/test/utils_legacy/action_button_utils_test.dart,e9aeab601867,pure,16,fixture,,kotlin_test: ViewerFixtureTest
 mobile/test/widgets/common/collection_sort_button_test.dart,f16509a596f2,widget,17,todo,,
 mobile/test/widgets/common/immich_sliver_app_bar_logo_test.dart,46fcd3a7bd70,database,12,changed,The header names its page and has no logo; the sync line takes no room,kotlin_test: ShellTest
 mobile/test/widgets/common/location_picker_test.dart,ba2fa78a2c3b,widget,24,todo,,

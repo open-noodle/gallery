@@ -204,6 +204,9 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
     var transmit: (String) -> MockResponse = { lines(it) }
 
     @Synchronized
+    fun rows(): List<JsonObject> = rows.map { it.data }
+
+    @Synchronized
     fun put(type: String, data: JsonObject, vararg key: String) {
       val named = key.ifEmpty { arrayOf("id") }.joinToString("|") { data.getValue(it).jsonPrimitive.content }
       rows.removeAll { it.type == type && it.key == named }
