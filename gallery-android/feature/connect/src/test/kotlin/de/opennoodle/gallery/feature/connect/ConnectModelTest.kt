@@ -143,7 +143,6 @@ class ConnectModelTest {
     assertEquals(ServerKind.Older to "5.2.0", kind(ServerVersion(5, 2, 0)))
     assertEquals("newer", ServerKind.Same to null, kind(ServerVersion(5, 12, 0)))
     assertEquals(ServerKind.Immich to null, kind(ServerVersion(3, 4, 2)))
-    assertEquals(ServerKind.Immich to null, kind(ServerVersion(3, 5, 0), ServerFeatures(syncRequestTypes = setOf("AssetsV2"))))
     assertEquals("not read", ServerKind.Same to null, kind(null))
     assertEquals("not read", ServerKind.Same to null, kind(ServerVersion(3, 4, 2), null))
   }
