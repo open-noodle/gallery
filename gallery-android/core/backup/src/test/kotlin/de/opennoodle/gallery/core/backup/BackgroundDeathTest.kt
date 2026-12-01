@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.backup
 
+import de.opennoodle.gallery.testing.conformance.LONG
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -107,9 +108,9 @@ class BackgroundDeathTest {
   }
 
   private suspend fun until(what: String, condition: suspend () -> Boolean) {
-    val end = System.nanoTime() + 20_000_000_000
+    val end = System.nanoTime() + LONG * 1_000_000
     while (!condition()) {
-      check(System.nanoTime() < end) { "not in 20 s: $what" }
+      check(System.nanoTime() < end) { "never: $what" }
       delay(10)
     }
   }

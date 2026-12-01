@@ -14,6 +14,9 @@ class Android(private val clock: () -> Long) : BackgroundJobs {
     @Volatile var photos = false
     @Volatile var isRunning = false
 
+    /** It has said so, and is listed until Android has come to it. */
+    @Volatile var isOver = false
+
     /** Not before half of its period is over, as it is asked for. */
     @Volatile var isDue = spec.periodMillis == null
 
@@ -82,13 +85,19 @@ class Android(private val clock: () -> Long) : BackgroundJobs {
   private fun canBegin(job: Job): Boolean {
     val now = clock()
     val spec = job.spec
-    return !job.isRunning && holds(spec) && now >= spec.at && now >= job.notBefore && (spec.photos == null || job.photos) &&
+    return !job.isRunning && !job.isOver && holds(spec) && now >= spec.at && now >= job.notBefore && (spec.photos == null || job.photos) &&
       job.isDue
+  }
+
+  /** Those that have ended are gone now. */
+  fun sweep() {
+    for ((kind, job) in jobs) if (job.isOver) jobs.remove(kind, job)
   }
 
   /** Begins what can begin, and ends what may not go on. */
   fun tick() {
     val app = app ?: return
+    sweep()
     for ((kind, job) in jobs) {
       if (job.isRunning && !holds(job.spec)) stop(kind, if (job.spec.network != NetworkNeed.None) CONNECTIVITY else 6)
       else if (canBegin(job)) {
@@ -99,7 +108,7 @@ class Android(private val clock: () -> Long) : BackgroundJobs {
         app.started(kind) { again ->
           job.isRunning = false
           // Over for good, unless it was put again meanwhile.
-          if (again) job.notBefore = clock() + 30_000 else if (job.spec.periodMillis == null) jobs.remove(kind, job)
+          if (again) job.notBefore = clock() + 30_000 else if (job.spec.periodMillis == null) job.isOver = true
         }
       }
     }
@@ -126,6 +135,7 @@ class Android(private val clock: () -> Long) : BackgroundJobs {
   fun killed() {
     app = null
     service = false
+    jobs.values.removeIf { it.isOver }
     for (job in jobs.values) if (job.isRunning) {
       job.isRunning = false
       job.isDue = true

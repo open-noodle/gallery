@@ -140,6 +140,7 @@ has no transfers, and its network constraint wants the internet.
 - A job with a network wants `INTERNET`, not `VALIDATED`, and allows a VPN, which a `NetworkRequest` excludes unless told. `NewPhotos` wants
   one too although it needs none: Android 16 lets jobs without a network wait for others (measured: not begun after 3.7 min against 1 s).
 - Every run is in the journal (`run`), with what ended it: `BackgroundBackup.report()`, the device page, the log.
+- While `Service` runs, `Upload` waits ten minutes ahead of it and is put off again and again: a service whose process was killed begins not again.
 - `GlobalReason.Paused` and `NotCharging` are new reasons; a pause ends by itself.
 - `Android` in the tests is the job scheduler with its measured habits. `BackgroundDeathTest` ends the process at every step of a job,
   `FaultMatrixTest` does every named fault at every moment, `FaultTest` everything at once. The nightly workflow does more of each.

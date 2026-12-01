@@ -33,6 +33,7 @@ class BackgroundBackupTest : BackupTest() {
     delay(700)
     until("nothing runs") { background.running.value.isEmpty() }
     delay(300)
+    system.sweep()
   }
 
   private suspend fun App.runs() = journal.runs(account, 50)
@@ -325,7 +326,50 @@ class BackgroundBackupTest : BackupTest() {
     assertEquals(BackgroundBackup.Begun.Transfer, background.backUpNow())
     until("uploaded") { names().size == 1 }
     until("the service is gone") { !system.service }
+    until("and what would have taken over") { RunKind.Upload !in kinds() }
     assertEquals(RunKind.Service, runs().last().kind)
+  }
+
+  /** Found on an emulator: Android 11 to 13 begin no service again whose process was killed. */
+  @Test
+  fun `before Android 14 a job takes over from a service whose process was killed`() {
+    system.sdk = 33
+    app {
+      repeat(10) { phone.add("$it.jpg") }
+      setUp(me)
+      index()
+      syncs()
+      val some = CountDownLatch(3)
+      val hold = CountDownLatch(1)
+      cloud.before = {
+        if (it.isUpload()) {
+          some.countDown()
+          if (some.count == 0L) hold.await(2, TimeUnit.SECONDS)
+        }
+        null
+      }
+      show(true)
+      begin(visible = true)
+      until("armed") { RunKind.Periodic in kinds() }
+      background.backUpNow()
+      until("in the middle") { some.count == 0L && system.jobs[RunKind.Upload]?.let { it.spec.at > install.clock } == true }
+      show(false)
+      delay(200)
+      assertEquals("the service alone", setOf(RunKind.Service), background.running.value)
+      install.crash()
+    }
+    cloud.before = { null }
+    assertTrue(names().size < 10)
+    install.clock += 11 * 60_000
+    // Nothing else would begin the process.
+    assertTrue("${system.jobs[RunKind.Upload]?.spec}", system.jobs.getValue(RunKind.Upload).spec.at <= install.clock)
+    app {
+      begin()
+      ticking("the rest") { names().size == 10 }
+      assertEquals(10, uploads().count { it.created })
+      settled()
+      assertNull(system.jobs[RunKind.Upload])
+    }
   }
 
   @Test
