@@ -54,7 +54,7 @@ class HostileLogTest {
   fun `a server's path is not in the log`() {
     val redactor = Redactor().apply { remember("https://me:hunter2pw@127.0.0.1:1/hidden-place/api".toHttpUrl()) }
     val log = FileLog({ folder.root }, redactor)
-    val client = galleryHttpClient(ClientIdentity("1", "m"), log)
+    val client = patientClient(log)
     val server = "http://127.0.0.1:1/hidden-place/api".toHttpUrl().newBuilder().username("me").password("hunter2pw").build()
     val scope = RequestScope(server, listOf(CustomHeader("X-Odd", "oddvalue")), "tok3n-abcdef")
     runCatching { client.newCall(Request.Builder().url("http://127.0.0.1:1/hidden-place/api/x?key=s3cr3t").tag(RequestScope::class.java, scope).build()).execute() }
@@ -71,9 +71,8 @@ class HostileLogTest {
       remember("a.a.a.a.a")
     }
     for (piece in listOf("a.", "a-", "0:", "::", "a=", "key=", "\"", "://", "a://", "host ", "aA0", "1.", "cookie", " ", "a:a@", "?", "a:", "%3A", "@", "?a=", "//")) {
-      val start = System.nanoTime()
-      redactor.redact(piece.repeat(30_000 / piece.length))
-      assertTrue("$piece took ${(System.nanoTime() - start) / 1_000_000} ms", System.nanoTime() - start < 20_000_000_000)
+      val ms = cpuMillis { redactor.redact(piece.repeat(30_000 / piece.length)) }
+      assertTrue("$piece took $ms ms", ms < 20_000)
     }
   }
 }

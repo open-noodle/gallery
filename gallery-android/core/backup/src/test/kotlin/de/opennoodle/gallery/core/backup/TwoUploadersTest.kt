@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.core.backup
 
+import de.opennoodle.gallery.testing.conformance.LONG
+import de.opennoodle.gallery.testing.conformance.LONGEST
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -9,6 +11,8 @@ import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** Never meant to be, and harmless: the Flutter app beside this one, and two processes with one journal. */
 class TwoUploadersTest : BackupTest() {
@@ -21,14 +25,14 @@ class TwoUploadersTest : BackupTest() {
         install.phone.add("$i.jpg")
       }
     }
-    val apps = phones.map { App(it, cloud.address, limits = UploadLimits(parallel = 2, check = 7)) }
+    val apps = phones.map { App(it, cloud.address, limits = UploadLimits(parallel = 2, check = 7, settlesMillis = LONG)) }
     try {
       for (app in apps) {
         app.setUp(me)
         app.index()
       }
-      withTimeout(60_000) { coroutineScope { apps.forEach { app -> launch { app.run() } } } }
-      for (app in apps) app.run()
+      withTimeout(LONGEST) { coroutineScope { apps.forEach { app -> launch { assertEquals(Stop.Done, app.run().stop) } } } }
+      for (app in apps) assertEquals(Stop.Done, app.run().stop)
       assertEquals(30, cloud.of(me).size)
       assertEquals(30, cloud.events.count { it is Cloud.Event.Uploaded && it.created })
       for (app in apps) assertEquals(30 to 0, app.status().totals!!.let { it.backedUp to it.waiting })
@@ -52,13 +56,22 @@ class TwoUploadersTest : BackupTest() {
     setUp(me)
     index()
     syncs()
+    // The first is in the middle of it, with two on their way, when the second asks about them.
+    val some = CountDownLatch(6)
+    val asked = CountDownLatch(1)
+    val isSecond = AtomicBoolean()
     cloud.before = {
-      if (it.isUpload()) Thread.sleep(20)
+      if (isSecond.get() && it.isCheck()) asked.countDown()
+      if (it.isUpload()) {
+        some.countDown()
+        if (some.count == 0L) asked.awaitLong()
+      }
       null
     }
     val first = scope.async { run() }
-    until("some") { names().size in 3..10 }
-    App(install, cloud.address, limits = UploadLimits(parallel = 2)).use { second ->
+    until("some") { some.count == 0L }
+    App(install, cloud.address, limits = UploadLimits(parallel = 2, settlesMillis = LONG)).use { second ->
+      isSecond.set(true)
       second.run()
       first.await()
       second.run()

@@ -3,12 +3,17 @@ package de.opennoodle.gallery.core.rest.connect
 import de.opennoodle.gallery.core.api.CustomHeader
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SignedInUser
+import de.opennoodle.gallery.core.http.ServerWaits
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.rest.LONG
 import de.opennoodle.gallery.core.rest.api.TagsApi
+import de.opennoodle.gallery.core.rest.awaitLong
+import de.opennoodle.gallery.core.rest.eventually
+import de.opennoodle.gallery.core.rest.patient
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -33,8 +38,9 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.security.MessageDigest
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.CountDownLatch
 
 /** `auth.service_test.dart`, `auth_provider_test.dart`, `auth_api_repository_test.dart`, `oauth_service_test.dart`. */
 class SignInTest {
@@ -43,7 +49,7 @@ class SignInTest {
   private val alice = "0a000000-0000-4000-8000-000000000001"
   private val bob = "0a000000-0000-4000-8000-000000000002"
   private val requests = CopyOnWriteArrayList<RecordedRequest>()
-  private val answers = mutableMapOf<String, (RecordedRequest) -> MockResponse>()
+  private val answers = ConcurrentHashMap<String, (RecordedRequest) -> MockResponse>()
   private val web = MockWebServer().also { server ->
     server.dispatcher = object : Dispatcher() {
       override fun dispatch(request: RecordedRequest): MockResponse {
@@ -55,6 +61,7 @@ class SignInTest {
     server.start()
   }
   private var rig: Rig? = null
+  private var waits = patient
   private var now = 1_000_000L
 
   init {
@@ -69,7 +76,7 @@ class SignInTest {
     web.close()
   }
 
-  private fun rig() = (rig ?: Rig(folder.root, "${web.url("/")}", hosts = { listOf(java.net.InetAddress.getByName("127.0.0.1")) }, clock = { now })).also { rig = it }
+  private fun rig() = (rig ?: Rig(folder.root, "${web.url("/")}", hosts = { listOf(java.net.InetAddress.getByName("127.0.0.1")) }, clock = { now }, waits = waits)).also { rig = it }
 
   private fun restart(): Rig {
     rig?.close()
@@ -114,14 +121,6 @@ class SignInTest {
 
   private fun password(server: FoundServer = found(), password: String = "password") =
     runBlocking { rig().signIn.withPassword(server, "u@test", password) }
-
-  private fun eventually(what: String, condition: () -> Boolean) {
-    val deadline = System.nanoTime() + 5_000_000_000
-    while (!condition()) {
-      assertTrue(what, System.nanoTime() < deadline)
-      Thread.sleep(10)
-    }
-  }
 
   // Finding a server
 
@@ -203,7 +202,7 @@ class SignInTest {
     assertTrue(rig.sessions.state.value is SessionState.Active)
     assertEquals(emptyList<RecordedRequest>(), requests)
     rig.foreground.value = true
-    runBlocking { withTimeout(5_000) { rig.connection.link.first { it?.isAvailable == false } } }
+    runBlocking { withTimeout(LONG) { rig.connection.link.first { it?.isAvailable == false } } }
     assertTrue(rig.sessions.state.value is SessionState.Active)
     assertEquals(emptyList<Any>(), rig.ended)
   }
@@ -411,13 +410,29 @@ class SignInTest {
     rig().signIn.signOut()
     assertEquals(SessionState.SignedOut, rig().sessions.state.value)
     password()
-    answers["/api/auth/logout"] = { MockResponse.Builder().headersDelay(60, TimeUnit.SECONDS).build() }
-    val start = System.nanoTime()
+    val silence = CountDownLatch(1)
+    answers["/api/auth/logout"] = {
+      silence.awaitLong()
+      json("{}")
+    }
     val job = Thread { runBlocking { rig().signIn.signOut() } }.apply { start() }
     eventually("at once here") { rig().sessions.state.value == SessionState.SignedOut }
-    assertTrue((System.nanoTime() - start) / 1_000_000 < 2_000)
-    job.join(9_000)
-    assertFalse("and done within seven seconds", job.isAlive)
+    assertTrue("while the server says nothing", job.isAlive)
+    silence.countDown()
+    job.join(LONG)
+    assertEquals(7_000, ServerWaits().signOut)
+    waits = ServerWaits(patience = LONG, probe = LONG, discovery = LONG, signIn = LONG, signOut = 300)
+    restart()
+    password()
+    val more = CountDownLatch(1)
+    answers["/api/auth/logout"] = {
+      more.awaitLong()
+      json("{}")
+    }
+    val without = Thread { runBlocking { rig().signIn.signOut() } }.apply { start() }
+    without.join(LONG / 2)
+    assertFalse("it is over without an answer", without.isAlive)
+    more.countDown()
     password()
     web.close()
     rig().signIn.signOut()
@@ -436,7 +451,7 @@ class SignInTest {
 
   private fun finish(callback: String) = runBlocking { rig().signIn.finishOAuth(callback) }
 
-  private fun pending(): Boolean = runBlocking { withTimeout(3_000) { rig().signIn.awaitsBrowser.first { it != null } == true } }
+  private fun pending(): Boolean = runBlocking { withTimeout(LONG) { rig().signIn.awaitsBrowser.first { it != null } == true } }
 
   /** Nobody is signed in and nothing is known of anyone, as after a first start. */
   private fun afresh() = runBlocking {
@@ -786,15 +801,23 @@ class SignInTest {
     for (i in 1..40) {
       val asked = java.util.concurrent.CountDownLatch(1)
       val me = answers.getValue("/api/users/me")
-      answers["/api/users/me"] = { request -> me(request).also { asked.countDown() } }
+      // Once it is certain to be cancelled in time: the answer waits for that.
+      val tooLate = CountDownLatch(if (i == 1) 1 else 0)
+      answers["/api/users/me"] = { request ->
+        me(request).also {
+          asked.countDown()
+          tooLate.awaitLong()
+        }
+      }
       var returned = false
       val job = rig().scope.launch {
         rig().signIn.withPassword(server, "u@test", "password")
         returned = true
       }
-      asked.await(3, TimeUnit.SECONDS)
+      asked.awaitLong()
       Thread.sleep((i % 12).toLong())
       runBlocking { job.cancelAndJoin() }
+      tooLate.countDown()
       Thread.sleep(30)
       if (!returned) {
         cancelled++

@@ -5,6 +5,9 @@ import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.device.Phone
 import de.opennoodle.gallery.core.device.Phone.Companion.CAMERA
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.testing.conformance.LONG
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
@@ -24,7 +27,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.InputStream
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Automatic backup: what goes, when, in what order, and what comes of failures. */
 class UploadTest : BackupTest() {
@@ -330,7 +333,7 @@ class UploadTest : BackupTest() {
     cloud.before = { request ->
       if (request.isUpload()) {
         arrived.countDown()
-        release.await(20, TimeUnit.SECONDS)
+        release.awaitLong()
         cut()
       } else {
         null
@@ -571,7 +574,7 @@ class UploadTest : BackupTest() {
     val arrived = CountDownLatch(1)
     onUploads {
       arrived.countDown()
-      release.await(20, TimeUnit.SECONDS)
+      release.awaitLong()
       cut()
     }
     coroutineScope {
@@ -599,7 +602,7 @@ class UploadTest : BackupTest() {
   }
 
   @Test
-  fun `a file that gives no bytes is given up, and does not keep the others waiting`() = app(stall = 300) {
+  fun `a file that gives no bytes is given up, and does not keep the others waiting`() = app(limits = Impatient()) {
     phone.add("b.jpg")
     phone.now += 10
     phone.add("a.jpg", content = "x".repeat(100_000))
@@ -611,18 +614,28 @@ class UploadTest : BackupTest() {
       object : InputStream() {
         override fun read(): Int = throw UnsupportedOperationException()
         override fun read(b: ByteArray, off: Int, len: Int): Int {
-          release.await(20, TimeUnit.SECONDS)
+          release.awaitLong()
           return -1
         }
       }
     }
-    val began = System.nanoTime()
+    onStep = { if (it == "upload: before") Impatient.started.incrementAndGet() }
+    Impatient.started.set(0)
     val result = run()
-    assertTrue(System.nanoTime() - began < 10_000_000_000)
+    assertEquals("while it still gives none", 1, release.count)
     assertEquals(listOf(1, 1), listOf(result.uploaded, result.failed))
     assertEquals(listOf("b.jpg"), names())
     assertEquals(AttemptError.Unreadable, journal.attempts(account).single().error)
     release.countDown()
+  }
+
+  /** With the first file. The second gives its bytes, however long a busy machine takes to read them. */
+  private class Impatient : UploadLimits(parallel = 1, check = 10, page = 25, settlesMillis = LONG) {
+    override val stallMillis get() = if (started.get() <= 1) 300 else LONG
+
+    companion object {
+      val started = AtomicInteger()
+    }
   }
 
   @Test
@@ -831,7 +844,13 @@ class UploadTest : BackupTest() {
     repeat(12) { phone.add("$it.jpg") }
     setUp(me)
     index()
-    val results = coroutineScope { List(3) { async { run() } }.map { it.await() } }
+    val all = CompletableDeferred<Unit>()
+    onStep = { if (it == "upload: before") all.await() }
+    val results = coroutineScope {
+      val running = List(3) { async(start = CoroutineStart.UNDISPATCHED) { run() } }
+      all.complete(Unit)
+      running.map { it.await() }
+    }
     assertEquals(setOf(12), results.map { it.uploaded }.toSet())
     assertEquals(12, uploads().size)
   }
@@ -855,9 +874,12 @@ class UploadTest : BackupTest() {
     }
     setUp(me)
     index()
+    val both = CompletableDeferred<Unit>()
+    onStep = { if (it == "upload: before") both.await() }
     coroutineScope {
-      val short = async { run(RunReason.Job, Budget(uploads = 2)) }
-      val long = async { run(RunReason.App) }
+      val short = async(start = CoroutineStart.UNDISPATCHED) { run(RunReason.Job, Budget(uploads = 2)) }
+      val long = async(start = CoroutineStart.UNDISPATCHED) { run(RunReason.App) }
+      both.complete(Unit)
       assertEquals(Stop.Budget, short.await().stop)
       assertDone(6, long.await())
     }
@@ -873,7 +895,7 @@ class UploadTest : BackupTest() {
     val arrived = CountDownLatch(1)
     onUploads {
       arrived.countDown()
-      release.await(20, TimeUnit.SECONDS)
+      release.awaitLong()
       cut()
     }
     coroutineScope {
@@ -925,6 +947,7 @@ class UploadTest : BackupTest() {
       onStep = { if (it == "upload: after") sizes = engine.uploading.value.values.single() }
       run()
       engine.tiles.first { it.isEmpty() }
+      until("seen") { seen.isNotEmpty() && seen.last() == null }
       watching.cancelAndJoin()
       assertEquals(listOf("a.jpg", 2_000_000L, 2_000_000L), sizes.let { listOf(it!!.name, it.sent, it.size) })
     }

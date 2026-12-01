@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.rest.patient
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -20,7 +21,7 @@ import java.util.UUID
 
 class DayMemoriesTest {
   private val server = MockWebServer().apply { start() }
-  private val caller = ApiCaller(HttpTransport(OkHttpClient(), { server.url("/api") }))
+  private val caller = ApiCaller(HttpTransport(OkHttpClient().patient(), { server.url("/api") }))
 
   @After fun close() = server.close()
 

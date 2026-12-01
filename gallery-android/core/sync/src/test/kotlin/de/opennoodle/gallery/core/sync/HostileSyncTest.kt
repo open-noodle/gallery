@@ -1,15 +1,15 @@
 package de.opennoodle.gallery.core.sync
 
-import de.opennoodle.gallery.core.http.ServerConnection
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.testing.conformance.LONG
+import de.opennoodle.gallery.testing.conformance.LONGEST
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.line
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.lines
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -27,7 +27,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Duration.Companion.hours
 
 /** What a server could do with its stream and its events. */
 class HostileSyncTest {
@@ -36,7 +36,7 @@ class HostileSyncTest {
   private fun reading(body: MockResponse, test: suspend (Rig) -> Unit) = runBlocking {
     SyncServerModel().start().use { server ->
       server.streams = SyncServerModel.Script(listOf(body))
-      Rig(folder.newFolder(), server.address, RemoteId.parse(server.userId)!!).use { rig -> withTimeout(60_000) { test(rig) } }
+      Rig(folder.newFolder(), server.address, RemoteId.parse(server.userId)!!).use { rig -> withTimeout(LONGEST) { test(rig) } }
     }
   }
 
@@ -73,6 +73,7 @@ class HostileSyncTest {
 
   private val sent = AtomicLong()
 
+  /** Fast at first. After that no faster than a client that has decided not to read on can close the connection. */
   private fun endless(code: Int = 200, piece: (Long) -> String) = MockResponse.Builder().code(code).addHeader("Content-Type", "application/jsonlines+json").body(object : MockResponseBody {
     override val contentLength = -1L
     override fun writeTo(sink: BufferedSink) {
@@ -80,7 +81,7 @@ class HostileSyncTest {
       var i = 0L
       while (sent.get() < 100_000_000) piece(i++).let {
         sink.writeUtf8(it)
-        sent.addAndGet(it.length.toLong())
+        if (sent.addAndGet(it.length.toLong()) > 15_000_000) Thread.sleep(50)
       }
     }
   }).build()
@@ -111,7 +112,7 @@ class HostileSyncTest {
       Rig(folder.newFolder(), server.address, RemoteId.parse(server.userId)!!).use { rig ->
         val heard = java.util.concurrent.CopyOnWriteArrayList<ServerEvent>()
         rig.scope.launch { EventSocket(rig.connection).events(rig.session).collect { heard += it } }
-        withTimeout(30_000) {
+        withTimeout(LONG) {
           while (heard.isEmpty()) delay(10)
           test(server, rig, heard)
         }
@@ -143,10 +144,10 @@ class HostileSyncTest {
   @Test
   fun `a batch is handed over when it is large, however many more come`() = runBlocking {
     val sizes = java.util.concurrent.CopyOnWriteArrayList<Int>()
-    val batcher = Batcher<Int>(10.seconds, 60.seconds) { sizes += it.size }
+    val batcher = Batcher<Int>(1.hours, 2.hours) { sizes += it.size }
     val job = launch(Dispatchers.Default) { batcher.run() }
     withContext(Dispatchers.Default) { repeat(5_000) { batcher.add(it) } }
-    withTimeoutOrNull(3_000) { while (sizes.sum() < 1_000) delay(10) }
+    withTimeoutOrNull(LONG) { while (sizes.sum() < 1_000) delay(10) }
     job.cancel()
     assertTrue("$sizes", sizes.isNotEmpty() && sizes.max() <= 1_024)
   }

@@ -5,7 +5,6 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -88,7 +87,6 @@ class UploadsIntoCollectionsTest : BackupTest() {
     uploads.request(listOf(keyOf("a.jpg")), album)
     assertEquals(listOf("a.jpg"), pending(album))
     sessions.signOut()
-    delay(50)
-    assertEquals(emptyList<String>(), pending(album))
+    until("nothing of it") { pending(album).isEmpty() }
   }
 }

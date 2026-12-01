@@ -27,6 +27,7 @@ class Reachability(
   private val now: () -> Long,
   /** An upload fills the line, so a slow probe says nothing. */
   private val busy: () -> Boolean = { false },
+  private val waits: ServerWaits = ServerWaits(),
   private val probe: suspend () -> Boolean?,
 ) {
   private val current = MutableStateFlow(ServerState.Unknown)
@@ -91,7 +92,7 @@ class Reachability(
       scope.launch {
         var silent = false
         val answer = try {
-          withTimeout(PROBE_TIMEOUT) { probe() }
+          withTimeout(waits.probe) { probe() }
         } catch (_: TimeoutCancellationException) {
           silent = true
           false
@@ -107,10 +108,10 @@ class Reachability(
     return result.await()
   }
 
-  /** A request without an answer is doubted after [PATIENCE]: either the server still answers a probe, or [giveUp] runs. */
+  /** A request without an answer is doubted after [ServerWaits.patience]: either the server still answers a probe, or [giveUp] runs. */
   fun watch(giveUp: () -> Unit): Job = scope.launch {
-    delay(PATIENCE)
-    while (check()) delay(DOUBT_AGAIN)
+    delay(waits.patience)
+    while (check()) delay(waits.doubtAgain)
     giveUp()
   }
 

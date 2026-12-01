@@ -1,12 +1,12 @@
 package de.opennoodle.gallery.core.device
 
 import de.opennoodle.gallery.core.api.AlbumSelection
+import de.opennoodle.gallery.core.api.Checkpoint
 import de.opennoodle.gallery.core.api.DeviceAlbumId
+import de.opennoodle.gallery.core.api.DeviceFile
 import de.opennoodle.gallery.core.api.DeviceIndexStore
 import de.opennoodle.gallery.core.api.HashJob
 import de.opennoodle.gallery.core.api.HashResult
-import de.opennoodle.gallery.core.api.Checkpoint
-import de.opennoodle.gallery.core.api.DeviceFile
 import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.api.Pass
 import de.opennoodle.gallery.core.db.CoreDatabase
@@ -14,11 +14,17 @@ import de.opennoodle.gallery.core.db.DeviceStore
 import de.opennoodle.gallery.core.db.openTestDatabase
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.RemoteId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.time.ZoneId
+import kotlin.coroutines.CoroutineContext
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
 
@@ -52,7 +58,7 @@ class Mortal(private val store: DeviceIndexStore) : DeviceIndexStore by store {
   override suspend fun storeHashes(results: List<Pair<HashJob, HashResult>>) = write { store.storeHashes(results) }
 }
 
-class Rig(private val path: String) {
+class Rig(private val path: String, private val context: CoroutineContext = Dispatchers.IO) {
   val phone = Phone()
   lateinit var db: CoreDatabase
   lateinit var store: DeviceStore
@@ -63,7 +69,7 @@ class Rig(private val path: String) {
   val progress = ArrayList<Pair<String, Int>>()
 
   suspend fun open() {
-    db = openTestDatabase(path)
+    db = openTestDatabase(path, context)
     store = DeviceStore(db) { zone }
     mortal = Mortal(store)
   }
@@ -121,6 +127,26 @@ class Rig(private val path: String) {
   }
 }
 
+/** Longer than anything takes, however busy the machine is: to be at its end is to have failed. In milliseconds. */
+const val LONG = 120_000L
+const val LONGEST = 5 * LONG
+
+/** On one thread and a clock of its own. Nothing may be hashed: that has threads of its own, too. */
+@OptIn(ExperimentalPathApi::class, ExperimentalCoroutinesApi::class)
+fun timed(block: suspend TestScope.(Rig) -> Unit) {
+  val dir = Files.createTempDirectory("core-device")
+  try {
+    runTest {
+      val rig = Rig(dir.resolve("core.sqlite").toString(), StandardTestDispatcher(testScheduler))
+      rig.open()
+      block(rig)
+      rig.db.close()
+    }
+  } finally {
+    dir.deleteRecursively()
+  }
+}
+
 @OptIn(ExperimentalPathApi::class)
 fun rig(block: suspend Rig.() -> Unit) = runBlocking {
   val dir = Files.createTempDirectory("core-device")
@@ -128,7 +154,7 @@ fun rig(block: suspend Rig.() -> Unit) = runBlocking {
     val rig = Rig(dir.resolve("core.sqlite").toString())
     rig.open()
     try {
-      withTimeout(120_000) { rig.block() }
+      withTimeout(LONGEST) { rig.block() }
     } finally {
       rig.db.close()
     }

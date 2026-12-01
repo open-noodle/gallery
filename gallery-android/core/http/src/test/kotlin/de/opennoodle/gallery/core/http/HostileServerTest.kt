@@ -40,7 +40,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -71,9 +70,9 @@ class HostileServerTest {
     override suspend fun destroySecret(reason: SessionEnd) = Unit
   }
   private val sessions = runBlocking { SessionManager.restore(scope, store, emptyList()) { throw it } }
-  private val client: OkHttpClient = galleryHttpClient(ClientIdentity("1", "m"), log).newBuilder().dns { listOf(InetAddress.getByName("127.0.0.1")) }.build()
+  private val client: OkHttpClient = patientClient(log).newBuilder().dns { listOf(InetAddress.getByName("127.0.0.1")) }.build()
   private val jar by lazy { ProxyCookies(SealedFile(File(folder.root, "cookies"), MemoryCipher(), ProxyCookies.serializer) { throw it }) }
-  private val connection by lazy { ServerConnection(scope, sessions, client, { emptyList() }, FakeNetwork(), foreground, log, jar) }
+  private val connection by lazy { ServerConnection(scope, sessions, client, { emptyList() }, FakeNetwork(), foreground, log, jar, waits = patient) }
 
   /** What would have ended the app. */
   private val crashes = CopyOnWriteArrayList<Throwable>()
@@ -106,15 +105,7 @@ class HostileServerTest {
     e.error
   }
 
-  private fun call(session: Session, path: String = "x"): AppError? = runBlocking { withTimeout(30_000) { ask(session, path) } }
-
-  private fun eventually(what: String, condition: () -> Boolean) {
-    val deadline = System.nanoTime() + 10_000_000_000
-    while (!condition()) {
-      if (System.nanoTime() > deadline) fail(what)
-      Thread.sleep(10)
-    }
-  }
+  private fun call(session: Session, path: String = "x"): AppError? = runBlocking { withTimeout(LONG) { ask(session, path) } }
 
   private fun assertNothingCrashed() = assertEquals("the app goes on", emptyList<String>(), crashes.map { "$it" })
 
@@ -132,7 +123,7 @@ class HostileServerTest {
       call(session)
       runBlocking { assertFalse(connection.check()) }
       assertFalse("/api/x" in server.paths)
-      val found = runBlocking { Discovery(client) { emptyList() }.resolve(ServerAddress.parse("${server.web.url("/")}")!!) }
+      val found = runBlocking { Discovery(client, waits = patient) { emptyList() }.resolve(ServerAddress.parse("${server.web.url("/")}")!!) }
       assertEquals(Discovered.NotAServer, found)
       assertEquals(SessionState.Active(session), sessions.state.value)
     }
@@ -167,8 +158,11 @@ class HostileServerTest {
 
   private val sent = AtomicLong()
 
-  /** Ends at 100 MB, where a test's heap does not yet. */
-  private fun endless(type: String = "application/json", head: String = "", piece: ByteArray = ByteArray(64 * 1024) { ' '.code.toByte() }): MockResponse {
+  /**
+   * Ends at 100 MB, where a test's heap does not yet. Fast for as long as the client may read; after that no faster than one that
+   * has decided not to read on can close the connection: it reads on for a moment, which is any amount on a fast machine.
+   */
+  private fun endless(fast: Long = 8_000_000, type: String = "application/json", head: String = "", piece: ByteArray = ByteArray(64 * 1024) { ' '.code.toByte() }): MockResponse {
     sent.set(0)
     return MockResponse.Builder().addHeader("Content-Type", type).body(object : MockResponseBody {
       override val contentLength = -1L
@@ -176,7 +170,7 @@ class HostileServerTest {
         sink.writeUtf8(head)
         while (sent.get() < 100_000_000) {
           sink.write(piece)
-          sent.addAndGet(piece.size.toLong())
+          if (sent.addAndGet(piece.size.toLong()) > fast) Thread.sleep(50)
         }
       }
     }).build()
@@ -191,7 +185,7 @@ class HostileServerTest {
   fun `a small question takes no large answer`() {
     for (path in listOf("/.well-known/immich", "/api/server/ping")) {
       server.answers[path] = { endless() }
-      runBlocking { Discovery(client) { emptyList() }.resolve(ServerAddress.parse("${server.web.url("/")}")!!) }
+      runBlocking { Discovery(client, waits = patient) { emptyList() }.resolve(ServerAddress.parse("${server.web.url("/")}")!!) }
       assertCutOff(path)
       server.answers -= path
     }
@@ -208,7 +202,7 @@ class HostileServerTest {
   @Test
   fun `a list has an end, too`() {
     val session = signIn()
-    server.answers["/api/x"] = { endless() }
+    server.answers["/api/x"] = { endless(fast = 78_000_000) }
     assertEquals(AppError.Unreachable, call(session))
     assertCutOff("a list", 70_000_000)
     val bomb = Buffer().also { packed ->
@@ -272,7 +266,7 @@ class HostileServerTest {
         val piece = ByteArray(64 * 1024) { 'a'.code.toByte() }
         while (sent.get() < 100_000_000) {
           sink.write(piece)
-          sent.addAndGet(piece.size.toLong())
+          if (sent.addAndGet(piece.size.toLong()) > 8_000_000) Thread.sleep(50)
         }
       }
     }).build() }
@@ -342,7 +336,7 @@ class HostileServerTest {
       other.answers["/photo"] = { answer }
       val error = (runCatching { runBlocking { connection.fetchMedia(session, listOf("photo")) } }.exceptionOrNull() as? AppException)?.error
       assertEquals("$name is worth another try", AppError.Unreachable, error)
-      assertEquals(name, ServerState.Reachable, connection.link.value?.state)
+      eventually("$name: the server is there for the screens") { connection.link.value?.state == ServerState.Reachable }
       assertNull("$name: the server is there", call(session))
       Thread.sleep(150)
       assertEquals("$name: nor is the token doubted", emptyList<String>(), server.paths.filter { it == "/api/users/me" })
@@ -359,7 +353,7 @@ class HostileServerTest {
     bucket.start()
     val trusting = client.newBuilder().sslSocketFactory(tls.sslSocketFactory(), tls.trustManager).build()
     val session = signIn()
-    val connection = ServerConnection(scope, sessions, trusting, { emptyList() }, FakeNetwork(), foreground, log)
+    val connection = ServerConnection(scope, sessions, trusting, { emptyList() }, FakeNetwork(), foreground, log, waits = patient)
     server.answers["/api/photo"] = { redirect("${bucket.web.url("/a").newBuilder().host("bucket.test").build()}", 302) }
     bucket.answers["/a"] = { redirect("${other.web.url("/b")}", 302) }
     other.answers["/b"] = { json("photo") }
@@ -470,7 +464,7 @@ class HostileServerTest {
   fun `a message of the socket has an end, packed or not`() {
     // Alike, so that it packs well if packing is agreed on.
     val listener = socket { it.send("x".repeat(12_000_000)) }
-    assertTrue("cut off", listener.failed.await(10, TimeUnit.SECONDS))
+    assertTrue("cut off", listener.failed.awaitLong())
     assertEquals(0, listener.received)
     assertNull("nothing is unpacked", server.requests.last { it.url.encodedPath == "/api/socket.io" }.headers["Sec-WebSocket-Extensions"])
   }

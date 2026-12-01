@@ -24,6 +24,7 @@ import de.opennoodle.gallery.core.http.FileLog
 import de.opennoodle.gallery.core.http.NetworkState
 import de.opennoodle.gallery.core.http.Redactor
 import de.opennoodle.gallery.core.http.ServerConnection
+import de.opennoodle.gallery.core.http.ServerWaits
 import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.model.AccountKey
@@ -32,6 +33,7 @@ import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
+import de.opennoodle.gallery.testing.conformance.LONG
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -43,6 +45,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
 import java.io.File
 import java.security.MessageDigest
+import java.time.Duration
 import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
@@ -74,7 +77,7 @@ class App(
   val install: Install,
   private val server: HttpUrl,
   private val killAt: (String) -> Boolean = { false },
-  limits: UploadLimits = UploadLimits(parallel = 1),
+  limits: UploadLimits = UploadLimits(parallel = 1, settlesMillis = LONG),
   wrapFacts: (BackupFacts) -> BackupFacts = { it },
 ) : AutoCloseable {
   val phone = install.phone
@@ -134,8 +137,12 @@ class App(
   val journal = runBlocking { Journal.open(BundledSQLiteDriver(), File(install.folder, "backup.sqlite").path, watch) }
   val sessions = runBlocking { SessionManager.restore(scope, store, listOf(clearSyncedData(db, cache), endBackup(journal))) { throw it } }
   private val fileLog = FileLog({ File(install.folder, "log") }, Redactor())
+
+  /** On a busy machine a server that is there may seem to be gone: none of this is about how long is waited. */
+  private val client = galleryHttpClient(ClientIdentity("5.12.0", "test"), fileLog).newBuilder()
+    .connectTimeout(Duration.ofMillis(LONG)).readTimeout(Duration.ofMillis(LONG)).writeTimeout(Duration.ofMillis(LONG)).build()
   val connection = ServerConnection(
-    scope, sessions, galleryHttpClient(ClientIdentity("5.12.0", "test"), fileLog), { emptyList() }, places, MutableStateFlow(false), fileLog,
+    scope, sessions, client, { emptyList() }, places, MutableStateFlow(false), fileLog, waits = ServerWaits(patience = LONG, probe = LONG),
   )
   private val zone = MutableStateFlow(ZoneId.of("UTC"))
   val sync = SyncCoordinator(scope, sessions, connection, db, cache, MutableStateFlow(false), zone, { level, text, e -> logged += "$level $text ${e ?: ""}" }, now = { syncClock.incrementAndGet() })

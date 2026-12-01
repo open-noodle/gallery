@@ -10,7 +10,6 @@ import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -22,9 +21,9 @@ class DiscoveryTest {
 
   private val server = FakeServer().start()
   private val other = FakeServer().start()
-  private val client = galleryHttpClient(ClientIdentity("1", "m"), FileLog({ folder.root }, Redactor()))
+  private val client = patientClient(FileLog({ folder.root }, Redactor()))
   private var headers = listOf<CustomHeader>()
-  private val discovery = Discovery(client) { headers }
+  private val discovery = Discovery(client, waits = patient) { headers }
 
   @After
   fun stop() {
@@ -73,7 +72,7 @@ class DiscoveryTest {
     secure.start()
     val trusting = client.newBuilder().sslSocketFactory(tls.sslSocketFactory(), tls.trustManager).build()
     fun found() = runBlocking {
-      Discovery(trusting) { headers }.resolve(ServerAddress(secure.web.url("/").newBuilder().host("localhost").username("u").password("p").build()))
+      Discovery(trusting, waits = patient) { headers }.resolve(ServerAddress(secure.web.url("/").newBuilder().host("localhost").username("u").password("p").build()))
     }
     secure.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"${other.url("/api")}"}}""") }
     assertTrue("it is asked itself", found() is Discovered.Found)
@@ -115,7 +114,7 @@ class DiscoveryTest {
       val target = if (url.isHttps) url.newBuilder().port(secure.web.port).build() else url
       chain.proceed(chain.request().newBuilder().url(target).build())
     }.build()
-    val found = runBlocking { Discovery(toSecure) { emptyList() }.resolve(ServerAddress.parse("http://localhost:${front.web.port}")!!) }
+    val found = runBlocking { Discovery(toSecure, waits = patient) { emptyList() }.resolve(ServerAddress.parse("http://localhost:${front.web.port}")!!) }
     assertEquals(Discovered.Found(front.url("/api").newBuilder().scheme("https").host("localhost").build()), found)
     assertEquals(listOf("/.well-known/immich", "/api/server/ping"), secure.paths)
     front.web.close()
@@ -166,9 +165,10 @@ class DiscoveryTest {
 
   @Test
   fun `a server that trickles is given up after five seconds`() {
+    assertEquals(5_000, ServerWaits().discovery)
+    // All of it would take half a minute.
     server.answers["/.well-known/immich"] = { FakeServer.trickle("""{"api":{"endpoint":"/api"}}""") }
-    val start = System.nanoTime()
-    assertEquals(Discovered.Unreachable, resolve(server.url("/")))
-    assertTrue((System.nanoTime() - start) / 1_000_000 < 7_000)
+    val found = runBlocking { Discovery(client, waits = ServerWaits(discovery = 300)) { headers }.resolve(ServerAddress(server.url("/"))) }
+    assertEquals(Discovered.Unreachable, found)
   }
 }
