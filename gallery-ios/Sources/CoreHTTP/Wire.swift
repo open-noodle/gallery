@@ -111,7 +111,7 @@ public final class Wire: Sendable {
   }
 
   private let identity: ClientIdentity
-  private let log: any AppLog
+  let log: any AppLog
   private let certificates: (any ClientIdentities)?
   private let network: any NetworkState
   private let configure: @Sendable (URLSessionConfiguration) -> Void
@@ -220,7 +220,7 @@ public final class Wire: Sendable {
     }
   }
 
-  private func request(_ outgoing: Outgoing) throws -> (URLRequest, RequestScope?) {
+  func request(_ outgoing: Outgoing) throws -> (URLRequest, RequestScope?) {
     var target = outgoing.url
     if let pinned = outgoing.pinned { target.host = pinned.text }
     guard let url = target.url else { throw unavailable("no such address") }
@@ -241,13 +241,7 @@ public final class Wire: Sendable {
   private func exchange(_ outgoing: Outgoing, _ watch: Watch?) async throws -> Answer {
     let (request, scope) = try request(outgoing)
     let flight = Flight(outgoing)
-    // In the lock a change of the network waits until the request is with the old session, which it then ends.
-    try open.withLock { open in
-      if let objection = scope?.guardian.objection(outgoing.url, outgoing.pinned) { throw objection }
-      let task = open.session.dataTask(with: request)
-      open.flights.add(flight, task)
-      task.resume()
-    }
+    try launch(flight, outgoing, request, scope)
     let deadline = outgoing.deadline.map { seconds in
       Task {
         try await Task.sleep(for: .seconds(seconds))
@@ -265,14 +259,32 @@ public final class Wire: Sendable {
     } catch is CancellationError {
       throw CancellationError()
     } catch let error as URLError {
-      switch flight.ending {
-      case .networkChanged: throw unavailable("the network changed")
-      case .timedOut, .gaveUp: throw unavailable("no answer in time", .timedOut)
-      case .tooLarge: throw unavailable("too large an answer")
-      case nil: throw unavailable("no answer", error.code, isHandshake: flight.isHandshake(error.code))
-      }
+      throw failure(error, flight)
     }
     if let objection = scope?.guardian.answered(outgoing.url) { throw objection }
+    return answer(data, response, outgoing, scope)
+  }
+
+  func launch(_ flight: Flight, _ outgoing: Outgoing, _ request: URLRequest, _ scope: RequestScope?) throws {
+    // In the lock a change of the network waits until the request is with the old session, which it then ends.
+    try open.withLock { open in
+      if let objection = scope?.guardian.objection(outgoing.url, outgoing.pinned) { throw objection }
+      let task = open.session.dataTask(with: request)
+      open.flights.add(flight, task)
+      task.resume()
+    }
+  }
+
+  func failure(_ error: URLError, _ flight: Flight) -> ServerUnavailable {
+    switch flight.ending {
+    case .networkChanged: unavailable("the network changed")
+    case .timedOut, .gaveUp: unavailable("no answer in time", .timedOut)
+    case .tooLarge: unavailable("too large an answer")
+    case nil: unavailable("no answer", error.code, isHandshake: flight.isHandshake(error.code))
+    }
+  }
+
+  func answer(_ data: Data, _ response: HTTPURLResponse, _ outgoing: Outgoing, _ scope: RequestScope?) -> Answer {
     let type = response.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
     let came = response.url.flatMap { ServerURL($0.absoluteString) }
     var meant = outgoing.url.clean
@@ -338,6 +350,8 @@ final class Flight: Sendable {
   }
 
   let later = Later<(Data, HTTPURLResponse)>()
+  /// Where the body goes as it comes, instead of into the answer.
+  private let body: BodyStream?
   /// Over plain http to another machine.
   let isExposed: Bool
   /// `URLSession` sends a GET again by itself when its connection breaks, twice, on new connections within milliseconds
@@ -346,7 +360,8 @@ final class Flight: Sendable {
   private let limit: Int
   private let state = Mutex(State())
 
-  init(_ outgoing: Outgoing) {
+  init(_ outgoing: Outgoing, into body: BodyStream? = nil) {
+    self.body = body
     isExposed = !outgoing.url.isHTTPS && !outgoing.url.isLoopback
     isSentAgain = outgoing.method != "POST" && outgoing.method != "PATCH"
     limit = outgoing.limit
@@ -364,7 +379,10 @@ final class Flight: Sendable {
 
   var ending: Ending? { state.withLock { $0.ending } }
 
-  func start(_ task: URLSessionTask) { state.withLock { $0.task = task } }
+  func start(_ task: URLSessionTask) {
+    state.withLock { $0.task = task }
+    body?.start(task)
+  }
 
   func end(_ why: Ending?) {
     let task = state.withLock { state -> URLSessionTask? in
@@ -393,9 +411,11 @@ final class Flight: Sendable {
       state.began = true
     }
     unwatch()
+    if body != nil, let response = response as? HTTPURLResponse { later.finish(.success((Data(), response))) }
   }
 
   func received(_ data: Data) {
+    if let body { return body.received(data) }
     let fits = state.withLock { state in
       guard state.data.count + data.count <= limit else {
         state.data = Data()
@@ -408,6 +428,7 @@ final class Flight: Sendable {
   }
 
   func finished(_ error: (any Error)?) {
+    body?.finished(error)
     let (data, response) = state.withLock { ($0.data, $0.response) }
     if let error {
       later.finish(.failure(error as? URLError ?? URLError(.unknown)))

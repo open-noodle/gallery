@@ -230,5 +230,7 @@ extension Transaction {
   }
 
   /// Deletes one row by its key, in the order of `RemoteTable.key`. A row that is not there is fine.
-  public func delete(_ table: RemoteTable, _ key: any Bindable...) throws { try execute(table.delete, key) }
+  public func delete(_ table: RemoteTable, _ key: any Bindable...) throws { try delete(table, key: key) }
+
+  public func delete(_ table: RemoteTable, key: [any Bindable]) throws { try execute(table.delete, key) }
 }
