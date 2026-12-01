@@ -120,13 +120,13 @@ mobile/test/gallery/stacks/album_stack_collapse_test.dart,00500dfd5c4e,database,
 mobile/test/gallery/utils/geo_uri_test.dart,cf0a2ca4564f,pure,24,na,geo: links for Android map apps; iOS opens Apple Maps,
 mobile/test/gallery/utils/person_thumbnail_url_test.dart,ce8687458ae6,database,22,todo,,
 mobile/test/gallery/utils/retired_store_keys_test.dart,e460ce067cf7,database,6,na,Dart StoreKey id migration: Flutter preference store internals,
-mobile/test/gallery/video/data_saver_video_test.dart,8927cee1eec6,database,15,todo,,
-mobile/test/gallery/video/data_saver_video_viewer_test.dart,87acc56b85e6,widget,15,todo,,
+mobile/test/gallery/video/data_saver_video_test.dart,8927cee1eec6,database,15,ported,,swift_test: VideoRouteTests; the setting's tile is 29
+mobile/test/gallery/video/data_saver_video_viewer_test.dart,87acc56b85e6,widget,15,ported,,swift_test: VideoLoaderTests
 mobile/test/gallery/video_faces/video_moments_test.dart,9821e742cf81,database,38,todo,,
 mobile/test/gallery/widgets/demo_login_button_test.dart,c32f2eadc2bd,widget,5,todo,,
 mobile/test/gallery/widgets/library_collection_order_test.dart,c751cabff7f7,pure,20,todo,,
 mobile/test/infrastructure/db_watchers_test.dart,6a3bdca14c0e,pure,6,na,Drift watcher internals,
-mobile/test/infrastructure/loaders/remote_image_request_test.dart,dc51d62d2609,pure,15,todo,,
+mobile/test/infrastructure/loaders/remote_image_request_test.dart,dc51d62d2609,pure,15,ported,,"swift_test: PictureFileTests, PictureLoaderTests; tiles of other sizes are 13.8"
 mobile/test/infrastructure/repositories/local_album_repository_test.dart,91e7cb760eea,database,17,todo,,
 mobile/test/infrastructure/repositories/map_repository_test.dart,2f0ed6c2f4d8,database,24,todo,,
 mobile/test/infrastructure/repositories/merged_asset_drift_test.dart,d8ef62105793,database,13,todo,,
@@ -139,8 +139,8 @@ mobile/test/infrastructure/repositories/sync_api_repository_test.dart,07a18aa455
 mobile/test/infrastructure/repositories/timeline_repository_test.dart,b6a0ae5fefe6,database,13,todo,,
 mobile/test/infrastructure/repositories/timeline_temporal_scope_repository_test.dart,ff19a50c9f5b,database,13,todo,,
 mobile/test/infrastructure/repositories/timeline_year_grouping_test.dart,bf49063c0f66,database,14,todo,,
-mobile/test/infrastructure/repositories/viewer_visibility_test.dart,a5e68f3841e2,database,15,todo,,
-mobile/test/medium/providers/view_in_timeline_destination_test.dart,71cbf96b8ed2,database,15,todo,,
+mobile/test/infrastructure/repositories/viewer_visibility_test.dart,a5e68f3841e2,database,15,na,Counts the joins of a Drift query builder; what is visible is SpaceTimelineTests and MainTimelineTests,
+mobile/test/medium/providers/view_in_timeline_destination_test.dart,71cbf96b8ed2,database,15,ported,,"swift_test: ViewInTimelineTests, ViewerLibraryTests"
 mobile/test/medium/repositories/backup_repository_test.dart,cfa3aec55a00,database,8,todo,,
 mobile/test/medium/repositories/local_album_repository_test.dart,1f0657f922cb,database,17,todo,,
 mobile/test/medium/repositories/local_asset_repository_test.dart,91a0f3246a10,database,7,ported,,"swift_test: DeviceRowsTests, IdentityTests, BackupTests; per case; removal candidates are 33, the previous remote id 8"
@@ -212,22 +212,22 @@ mobile/test/presentation/pages/space_members_page_test.dart,8a8d909fe582,widget,
 mobile/test/presentation/pages/space_people_page_test.dart,d390e7f03a3e,database,22,todo,,
 mobile/test/presentation/pages/spaces_page_test.dart,f6e7d59a9ddb,database,18,todo,,
 mobile/test/presentation/pages/timeline_route_adoption_test.dart,c513c9eb85e4,database,13,todo,,
-mobile/test/presentation/widgets/asset_viewer/asset_page_controls_test.dart,a5b7d0cf5376,widget,15,todo,,
-mobile/test/presentation/widgets/asset_viewer/asset_page_zoom_reset_test.dart,bf4860bcd9de,widget,15,todo,,
-mobile/test/presentation/widgets/asset_viewer/asset_viewer_system_ui_test.dart,d15edd7cafc9,widget,15,todo,,
-mobile/test/presentation/widgets/asset_viewer/bottom_bar_test.dart,f713789cf0ef,widget,15,todo,,
+mobile/test/presentation/widgets/asset_viewer/asset_page_controls_test.dart,a5b7d0cf5376,widget,15,ported,,swift_test: ViewerControlsTests
+mobile/test/presentation/widgets/asset_viewer/asset_page_zoom_reset_test.dart,bf4860bcd9de,widget,15,ported,,swift_test: FollowTests; on screen in Bench/Tests ViewerTests
+mobile/test/presentation/widgets/asset_viewer/asset_viewer_system_ui_test.dart,d15edd7cafc9,widget,15,ported,,swift_test: ViewerControlsTests; on screen in Bench/Tests ViewerTests
+mobile/test/presentation/widgets/asset_viewer/bottom_bar_test.dart,f713789cf0ef,widget,15,ported,,"swift_test: VideoSessionTests, ViewerLibraryTests"
 mobile/test/presentation/widgets/asset_viewer/people_details_widget_test.dart,a6f65ff8264e,database,22,todo,,
-mobile/test/presentation/widgets/asset_viewer/video_viewer_test.dart,5682098632c8,widget,15,todo,,
+mobile/test/presentation/widgets/asset_viewer/video_viewer_test.dart,5682098632c8,widget,15,ported,,"swift_test: VideoLoaderTests, VideoPlanTests"
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart,dd6d5c8f5341,widget,16,todo,,
 mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dart,44722f95f135,widget,24,todo,,
 mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart,7f006a7970b3,database,18,todo,,
 mobile/test/presentation/widgets/collection/collection_picker_test.dart,a71f1801b89c,widget,17,todo,,
 mobile/test/presentation/widgets/collection/space_collection_section_test.dart,26ee9399410b,widget,18,todo,,
 mobile/test/presentation/widgets/gallery_nav/gallery_bottom_nav_test.dart,be9be44d0718,widget,12,todo,,
-mobile/test/presentation/widgets/images/cache_aware_listener_tracker_mixin_test.dart,9a5ead8edd0b,widget,15,todo,,
-mobile/test/presentation/widgets/images/image_provider_test.dart,f984c707134a,widget,15,todo,,
-mobile/test/presentation/widgets/images/local_image_provider_test.dart,ad61a7fef70d,pure,15,todo,,
-mobile/test/presentation/widgets/images/progressive_image_test.dart,8ae51ea6a5ed,widget,15,todo,,
+mobile/test/presentation/widgets/images/cache_aware_listener_tracker_mixin_test.dart,9a5ead8edd0b,widget,15,na,Flutter image-cache listeners; that nobody listening ends a load is PictureLoaderTests,
+mobile/test/presentation/widgets/images/image_provider_test.dart,f984c707134a,widget,15,na,Flutter image providers. Faces are 22,
+mobile/test/presentation/widgets/images/local_image_provider_test.dart,ad61a7fef70d,pure,13,todo,,the limits of a full picture are PictureFileTests; what thumbnails are kept under is 13.8
+mobile/test/presentation/widgets/images/progressive_image_test.dart,8ae51ea6a5ed,widget,15,ported,,swift_test: PictureLoaderTests
 mobile/test/presentation/widgets/map/map_state_provider_test.dart,53e04f70cb10,service,24,todo,,
 mobile/test/presentation/widgets/people/people_filter_button_test.dart,c0b787522850,database,22,todo,,
 mobile/test/presentation/widgets/people/people_grid_test.dart,111d8df02235,database,22,todo,,
@@ -267,10 +267,10 @@ mobile/test/presentation/widgets/timeline/timeline_segment_provider_test.dart,b0
 mobile/test/presentation/widgets/timeline/timeline_with_grouping_pill_test.dart,fb31341999a5,database,14,todo,,
 mobile/test/presentation/widgets/timeline/timeline_zoom_anchor_resolution_test.dart,5b6f72bc385b,database,14,todo,,
 mobile/test/providers/app_life_cycle_provider_test.dart,1b523459dabb,service,12,todo,,
-mobile/test/providers/asset_viewer/asset_viewer_provider_test.dart,3ff407a9f954,service,15,todo,,
-mobile/test/providers/asset_viewer/download_provider_test.dart,5cf664ed6643,service,15,todo,,
-mobile/test/providers/asset_viewer/scroll_to_asset_notifier_test.dart,d4b88163b36f,pure,15,todo,,
-mobile/test/providers/asset_viewer/view_in_timeline_action_test.dart,216cc797414d,pure,15,todo,,
+mobile/test/providers/asset_viewer/asset_viewer_provider_test.dart,3ff407a9f954,service,15,ported,,"swift_test: ViewerLibraryTests, FollowTests; on screen in Bench/Tests ViewerTests"
+mobile/test/providers/asset_viewer/download_provider_test.dart,5cf664ed6643,service,16,todo,,the progress of downloads: 16.6
+mobile/test/providers/asset_viewer/scroll_to_asset_notifier_test.dart,d4b88163b36f,pure,15,ported,,swift_test: ViewInTimelineTests
+mobile/test/providers/asset_viewer/view_in_timeline_action_test.dart,216cc797414d,pure,15,ported,,swift_test: ViewInTimelineTests
 mobile/test/providers/auth_provider_test.dart,bc658b2e7194,database,5,todo,,
 mobile/test/providers/backup/backup_provider_test.dart,97a8db5610cc,service,10,todo,,
 mobile/test/providers/folder_provider_test.dart,d8837dd1e0a6,service,36,todo,,
@@ -357,7 +357,7 @@ mobile/test/unit/utils/value_codec_test.dart,79fc171c1901,pure,6,na,Dart EnumCod
 mobile/test/utils/album_permissions_test.dart,0978092ec8fd,pure,17,todo,,
 mobile/test/utils/camera_utils_test.dart,7963fef96a87,pure,23,todo,,
 mobile/test/utils/fallback_localizations_test.dart,f46ca9d2cc44,widget,2,todo,,
-mobile/test/utils/image_url_builder_test.dart,7a9c097065ce,database,15,todo,,
+mobile/test/utils/image_url_builder_test.dart,7a9c097065ce,database,22,todo,,addresses of faces: 22
 mobile/test/utils/memory_card_text_test.dart,ba2313dc48d5,pure,25,todo,,the wording; which title a memory has is in MemoryTitleTests
 mobile/test/utils/migration_test.dart,9e9321752fc7,database,6,na,Migrates old Flutter preference values,
 mobile/test/utils/people_sort_test.dart,a3ca3f3f2e55,pure,22,ported,,swift_test: PeopleSortTests
