@@ -162,3 +162,4 @@ Backup `backup/rolling-v40-pre-254`.
 - **Revert validation**: a PR's server is built as a whole image, because it can no longer be overlaid on another one.
 - **test.skip**: the three `/buy` license cases, the search page's rating filter. Two filtered-view expectations differ: archiving
   from favorites or a tag removes the photo, because Gallery lists the timeline there.
+- **iOS builds use Xcode 27.1** on GitHub's `xcode-27` runner, as upstream's do (immich-33598 calls an iOS 27.1 API).
