@@ -110,6 +110,10 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
 
+      - name: Benchmark tool tests
+        working-directory: ./gallery-android/tools/tests
+        run: PYTHONPATH=..:. python3 -m unittest discover -s .
+
       - name: Compare the results
         env:
           BASE: ${{ github.event.pull_request.base.sha }}

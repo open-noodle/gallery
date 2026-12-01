@@ -234,11 +234,11 @@ mobile/test/gallery/shared_space_timeline_drift_test.dart > mergedBucket groups 
 mobile/test/gallery/shared_space_timeline_drift_test.dart > mergedBucket includes library-linked shared space assets for a viewer with showInTimeline=true,fc721b42e0bf,1,13,ported,,"SpaceTimelineTest (6a), OracleTest"
 mobile/test/gallery/shared_space_timeline_drift_test.dart > mergedBucket includes shared space assets for a viewer with showInTimeline=true even when they own no assets,371c8208876e,1,13,ported,,"SpaceTimelineTest (6a), OracleTest"
 mobile/test/gallery/shared_space_timeline_drift_test.dart > mergedBucket watch stream re-emits when showInTimeline toggles on an existing member row,f48662b537da,1,13,ported,,"SpaceTimelineTest (6a), OracleTest"
-mobile/test/gallery/spaces/space_member_permissions_test.dart > SharedSpaceApiRepository.updateMemberPermission > null is sent as an explicit JSON null (reset to server default),6a1af07c4381,1,18,todo,,
-mobile/test/gallery/spaces/space_member_permissions_test.dart > SharedSpaceApiRepository.updateMemberPermission > true / false are sent for the named field only,5d72260e0202,1,18,todo,,
-mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > block absent (older server): owner only,bde51bc073ef,1,18,todo,,
-mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > block present: the server decision wins over the role,6947c3529ed5,1,18,todo,,
-mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > space not loaded: owner only,3721e3e5a4fa,1,18,todo,,
+mobile/test/gallery/spaces/space_member_permissions_test.dart > SharedSpaceApiRepository.updateMemberPermission > null is sent as an explicit JSON null (reset to server default),6a1af07c4381,1,18,ported,,kotlin_test: CollectionContractTest
+mobile/test/gallery/spaces/space_member_permissions_test.dart > SharedSpaceApiRepository.updateMemberPermission > true / false are sent for the named field only,5d72260e0202,1,18,ported,,kotlin_test: CollectionContractTest
+mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > block absent (older server): owner only,bde51bc073ef,1,18,ported,,kotlin_test: CollectionPolicyTest
+mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > block present: the server decision wins over the role,6947c3529ed5,1,18,ported,,kotlin_test: CollectionPolicyTest
+mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > space not loaded: owner only,3721e3e5a4fa,1,18,ported,,kotlin_test: CollectionPolicyTest
 mobile/test/infrastructure/repositories/local_album_repository_test.dart > getAll > sorts albums by backupSelection & isIosSharedAlbum,179e8a3e4b98,1,7,changed,"The camera folder comes first, then the newest photo; there are no shared iOS albums",
 mobile/test/infrastructure/repositories/local_album_repository_test.dart > processDelta > keeps an asset moved to another album that still holds other assets,fe756c198f3e,1,7,ported,,kotlin_test: ScannerTest; a file moved into an album that is then emptied is not lost
 mobile/test/infrastructure/repositories/local_album_repository_test.dart > processDelta > replaces album membership with exactly what the delta reports,9d90a301e7e6,1,7,ported,,kotlin_test: ScannerTest; a file moved into an album that is then emptied is not lost
@@ -469,6 +469,70 @@ mobile/test/medium/repositories/trashed_local_asset_repository_test.dart > getTo
 mobile/test/medium/repositories/trashed_local_asset_repository_test.dart > getToRestore > restores when the current user\'s own remote copy is live,cd495219f5cb,1,33,todo,,
 mobile/test/medium/repositories/trashed_local_asset_repository_test.dart > getToTrash > does not trash when only a partner\'s remote copy is deleted,04b520c9301c,1,33,todo,,
 mobile/test/medium/repositories/trashed_local_asset_repository_test.dart > getToTrash > trashes when the current user\'s own remote copy is deleted,7f9fa0a3a856,1,33,todo,,
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > addAssets > calls addAssets on API with correct DTO,bf8a21dd06fa,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > addMember > adds member with default viewer role,994242620fb7,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > addMember > adds member with editor role,fe5859eb7cc5,1,18,na,no client has a role picker; new members are viewers (2026-10-24-space-editor-member-management-design.md),
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > create > creates space with name and description,5a37100889a6,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > create > creates space with name only,8ba990e66748,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > createAlbumFolder > sends parentId absent at the space root,b2b062781f15,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > createAlbumFolder > sends parentId present when nesting under a parent,7c290cb87056,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > createAlbumFolder > throws when the API returns null,15b2aba46730,1,18,changed,the server has done it; what it made comes with the next sync,kotlin_test: CollectionsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > delete > calls removeSpace on API,21a15d64d1eb,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+"mobile/test/modules/spaces/shared_space_api_repository_test.dart > deleteAlbumFolder > calls SDK deleteSharedSpaceAlbumFolder(folderId, spaceId) — note arg order",4f3e35b71c2c,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > get > returns space by id,21b20d965a63,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getAll > returns list of spaces,3c2b3c6c1d70,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getAll > throws when API returns null,691c7d2bdacf,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getMembers > returns list of members,e25f1c50c5de,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople filterBy > M11: sends the type parameter on every page of the paging walk,db9c4703ac11,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople filterBy > passes type=null for the default (all) filter,c9e9fc2a8353,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople filterBy > passes type=person for the people filter,233873d9358e,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople filterBy > passes type=pet for the pets filter,249d10de57f3,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople mapping > carries a present birthDate through,e12117398047,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople mapping > maps a space person onto Person with the space scope carried,7f92ecbdc5f0,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople mapping > maps an absent birthDate to null without throwing,3fdd4a6001cc,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople mapping > sorts client-side by the requested mode,b2884b9d79e5,1,22,todo,,
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople mapping > throws when the API returns null,943c4c190f96,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > M14: never requests a page larger than the server limit cap for a filtered request,7385637e230d,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > always requests withHidden: false,347bd7fd6fc1,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > issues a single request when the first page is short,f731ccee1337,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > never requests a page larger than the server limit cap,67459fd3ae76,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > routes through the current ApiService.sharedSpacesApi after an endpoint change,1dd38a953181,1,18,ported,,kotlin_test: ServerConnectionTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > stops after an empty page when the total is an exact multiple of the limit,7927cc04b29c,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > stops at the max-page guard and returns what it gathered,d06b32f571ef,1,18,changed,"a page is read when it is wanted, so there is nothing to guard",kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > walks pages until a short page and concatenates them,0b3dc5ed2c2b,1,18,ported,,kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > lazy SharedSpacesApi resolution > routes calls to current ApiService.sharedSpacesApi after endpoint change,0eb3c707e3e3,1,18,ported,,kotlin_test: ServerConnectionTest
+"mobile/test/modules/spaces/shared_space_api_repository_test.dart > linkAlbum > calls SDK linkAlbum(albumId, spaceId) — note arg order",4e4a3aa27069,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+"mobile/test/modules/spaces/shared_space_api_repository_test.dart > linkedAlbumNames > names the linked albums that hold the assets, once each and in order",b790793c4acf,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > moveAlbumFolder > sends parentId as present-null when moving to the space root (A-07),4450e1858118,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > moveAlbumFolder > sends parentId as present-value when moving under another folder,bd8928f84c0d,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > removeAssets > calls removeAssets on API with correct DTO,836b217c39f8,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > removeAssets > returns the IDs the server removed,434ed84ac3ce,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > removeMember > calls removeMember on API,a095ec53b2bd,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > renameAlbumFolder > sends the new name and leaves parentId absent,2e86d498838b,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > setAlbumFolder > sends a null folderId to move the album to the space root (A-08),c54b8c043268,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > setAlbumFolder > sends the destination folderId,7258e76e7734,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > space changes > leaves album links to their own nudge,f327ac021e97,1,18,changed,"one way to ask for a sync, for every change",kotlin_test: CollectionsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > space changes > says nothing when the server refuses,2d1bd59f2b9d,1,18,changed,a refusal asks for a sync: what is here may be out of date,kotlin_test: CollectionsTest
+"mobile/test/modules/spaces/shared_space_api_repository_test.dart > space changes > tells the app once the server has added, removed or edited",d33d49b582a5,1,18,ported,,kotlin_test: CollectionsTest
+"mobile/test/modules/spaces/shared_space_api_repository_test.dart > unlinkAlbum > calls SDK unlinkAlbum(albumId, spaceId) — note arg order",e9eae85f1ae1,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > update > never populates the four fields this feature does not own,52c6663e091a,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > update > omits description entirely when it is not passed,edb138a8bc57,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > update > propagates an API failure unchanged,c438d75ed4c2,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > update > returns the updated space,40ea714a1457,1,18,changed,the database is what is shown,kotlin_test: CollectionPatchTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > update > sends a newly added description,e59e0fefe288,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > update > sends an empty description verbatim so it clears server-side,7d8c9683437d,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > update > sends only the name when only the name changed,8ce06831277f,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > update > sends the colour when it changed,8d576456b25d,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > update > throws when the API returns null,cd78dfad3964,1,18,changed,the server has done it; what it made comes with the next sync,kotlin_test: CollectionsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > update > trims the name but not the description,c873180b17b1,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateAlbumLink > calls updateSharedSpaceAlbum with showInTimeline:false,337ea8950613,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateAlbumLink > calls updateSharedSpaceAlbum with showInTimeline:true,c21dfe4e32d7,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateMember > updates member role,a64d3f17ee73,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateMemberTimeline > disables showInTimeline,8208fc7a6bf3,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateMemberTimeline > enables showInTimeline,a7ea5bdbba02,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateSpacePerson > routes name edits to the shared-space endpoint with the right ids,5046ef5b61b0,1,22,todo,,
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateSpacePerson > sends the birthday as a UTC date,3204bc200687,1,22,todo,,
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateSpacePerson > throws when the API returns null,d59300a34e54,1,22,todo,,
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S1: the space album sheet offers the collection picker,7b1cb351ceb3,1,16,fixture,,kotlin_test: ActionFixtureTest
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S2: the space album sheet does not exclude its own space,d63ba7e0012d,1,18,todo,,the picker itself
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S3: an album the user does not own still offers the picker,0736ba17f267,1,16,fixture,,kotlin_test: ActionFixtureTest
@@ -547,12 +611,12 @@ mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > s
 mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > should upload the motion part hidden and keep the still image visible,98a22ec0666b,1,8,na,iOS only: on Android a motion photo is one file,
 mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > stacks a plain photo after its upload,1ae026689f8f,1,8,ported,,"kotlin_test: AnswersTest, DeathTest"
 "mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > stacks the still of a live photo, not its video",ef4121a13a2f,1,8,na,iOS only: on Android a motion photo is one file,
-mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > is hidden for a local-only asset,4874707c4869,1,17,todo,,
-mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > removes every selected remote asset from the album,bd4ea0601a3f,1,17,todo,,
-mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > reports the count the server actually removed,b842a46ee719,1,17,todo,,
-mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > is hidden for a local-only asset,2de6ba1f2554,1,17,todo,,
-mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > is hidden for more than one asset,a1ac70edf121,1,17,todo,,
-mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > sets the single selected asset as the cover,1b957de95057,1,17,todo,,
+mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > is hidden for a local-only asset,4874707c4869,1,17,ported,,"kotlin_test: EligibilityTest, ActionFixtureTest"
+mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > removes every selected remote asset from the album,bd4ea0601a3f,1,17,ported,,kotlin_test: MutationConformance
+mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > reports the count the server actually removed,b842a46ee719,1,17,ported,,kotlin_test: MutationConformance
+mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > is hidden for a local-only asset,2de6ba1f2554,1,17,ported,,"kotlin_test: EligibilityTest, ActionFixtureTest"
+mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > is hidden for more than one asset,a1ac70edf121,1,17,ported,,"kotlin_test: EligibilityTest, ActionFixtureTest"
+mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > sets the single selected asset as the cover,1b957de95057,1,17,ported,,kotlin_test: MutationConformance
 mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > archives the eligible owned assets,7bb9824897bd,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > clears the selection once the update succeeds,ecf897a3161e,1,16,ported,,"kotlin_test: SelectionTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > ignores assets owned by someone else,db20161f21eb,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
@@ -647,17 +711,17 @@ mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerAddActio
 mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerRemoveAction > deletes nothing when the confirmation is cancelled,3cdba275f93b,1,27,todo,,
 mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerRemoveAction > deletes the partner after confirmation,f40efe28cc3f,1,27,todo,,
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > completes the success path when onComplete is null,0870f3a9fa93,1,18,todo,,
-mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > explains photos it could not remove because a library brings them,a39c13ff1620,1,18,todo,,
-"mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > falls back to the general explanation when the album lookup fails, as web does",1d0470baae3a,1,18,todo,,
+mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > explains photos it could not remove because a library brings them,a39c13ff1620,1,18,ported,,"kotlin_test: CollectionPolicyTest, CollectionsTest"
+"mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > falls back to the general explanation when the album lookup fails, as web does",1d0470baae3a,1,18,ported,,"kotlin_test: CollectionPolicyTest, CollectionsTest"
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > fires onComplete once,2929c36645a5,1,18,todo,,
-mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > is hidden when the selection has no remote assets,0504d9b632f7,1,18,todo,,
-mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > is hidden when the selection is empty,068b9d1ea308,1,18,todo,,
-mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > names the linked album of a photo it could not remove,c347e1c4b628,1,18,todo,,
-"mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > removes assets owned by other members, not just my own",be11d9bce954,1,18,todo,,
-mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > says how many photos the server removed,3c8a894ba7bb,1,18,todo,,
-mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > stays visible when every selected asset belongs to another member,4e0a9ef18ef9,1,18,todo,,
+mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > is hidden when the selection has no remote assets,0504d9b632f7,1,18,ported,,"kotlin_test: EligibilityTest, ActionFixtureTest"
+mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > is hidden when the selection is empty,068b9d1ea308,1,18,ported,,"kotlin_test: EligibilityTest, ActionFixtureTest"
+mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > names the linked album of a photo it could not remove,c347e1c4b628,1,18,ported,,"kotlin_test: CollectionPolicyTest, CollectionsTest"
+"mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > removes assets owned by other members, not just my own",be11d9bce954,1,18,ported,,"kotlin_test: EligibilityTest, ActionFixtureTest"
+mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > says how many photos the server removed,3c8a894ba7bb,1,18,ported,,"kotlin_test: CollectionPolicyTest, CollectionsTest"
+mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > stays visible when every selected asset belongs to another member,4e0a9ef18ef9,1,18,ported,,"kotlin_test: EligibilityTest, ActionFixtureTest"
 "mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > surfaces a translated error toast on failure, without throwing",be602edcdfc3,1,18,todo,,
-"mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > threads the action's own spaceId through to the service, not a different one",e75173a6e80d,1,18,todo,,
+"mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > threads the action's own spaceId through to the service, not a different one",e75173a6e80d,1,18,ported,,kotlin_test: CollectionContractTest
 mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > clears the selection once the restore succeeds,3ca5ca1544bb,1,16,ported,,"kotlin_test: SelectionTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > ignores assets owned by someone else,44bbd3aa9fce,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/restore_action_test.dart > RestoreAction > is hidden when no owned asset is trashed,d6956d98ab66,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
@@ -744,13 +808,13 @@ mobile/test/unit/utils/semver_test.dart > SemVer > Reports prerelease difference
 mobile/test/unit/utils/semver_test.dart > SemVer > Throws FormatException for invalid version strings,c9797d44ab33,1,5,changed,Null instead of an exception,kotlin_test: ServerFactsTest
 mobile/test/unit/utils/semver_test.dart > SemVer > toString includes prerelease suffix when present,ecb64e27dee7,1,5,ported,,kotlin_test: ServerFactsTest
 mobile/test/unit/utils/semver_test.dart > SemVer > toString returns correct format,32476aaf2f1f,1,5,ported,,kotlin_test: ServerFactsTest
-mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > drops only the viewer-role albums and preserves order,8df21ec20586,1,17,todo,,
-mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > returns an empty list unchanged,e3931366ca18,1,17,todo,,
-mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > returns an empty list when every album is viewer-role,f851c69f57b2,1,17,todo,,
-"mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > allows an album whose role is unknown, rather than hiding it",17400b8a75e0,1,17,todo,,
-mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > allows an editor-role album,ed937727f178,1,17,todo,,
-mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > allows an owner-role album,a118f0cbacb9,1,17,todo,,
-mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > refuses a viewer-role album,0fee3862c8f6,1,17,todo,,
+mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > drops only the viewer-role albums and preserves order,8df21ec20586,1,17,ported,,kotlin_test: CollectionPolicyTest
+mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > returns an empty list unchanged,e3931366ca18,1,17,ported,,kotlin_test: CollectionPolicyTest
+mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > returns an empty list when every album is viewer-role,f851c69f57b2,1,17,ported,,kotlin_test: CollectionPolicyTest
+"mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > allows an album whose role is unknown, rather than hiding it",17400b8a75e0,1,17,ported,,kotlin_test: CollectionPolicyTest
+mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > allows an editor-role album,ed937727f178,1,17,ported,,kotlin_test: CollectionPolicyTest
+mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > allows an owner-role album,a118f0cbacb9,1,17,ported,,kotlin_test: CollectionPolicyTest
+mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > refuses a viewer-role album,0fee3862c8f6,1,17,ported,,kotlin_test: CollectionPolicyTest
 mobile/test/utils/selection_targets_test.dart > selectionExceedsSpaceCap > allows exactly the cap,41f6259f1a05,1,16,ported,,kotlin_test: EligibilityTest
 mobile/test/utils/selection_targets_test.dart > selectionExceedsSpaceCap > rejects one over the cap,0dab5a8a4ebb,1,16,ported,,kotlin_test: EligibilityTest
 mobile/test/utils/selection_targets_test.dart > selectionHasLocked > is false for ordinary timeline assets,2010808e7cd0,1,16,ported,,kotlin_test: EligibilityTest
@@ -760,17 +824,17 @@ mobile/test/utils/selection_targets_test.dart > selectionHasNonOwned > is false 
 mobile/test/utils/selection_targets_test.dart > selectionHasNonOwned > is false when every remote asset is mine,10989d8ad4d4,1,16,ported,,kotlin_test: EligibilityTest
 mobile/test/utils/selection_targets_test.dart > selectionHasNonOwned > is true when any remote asset belongs to someone else,ed2f025deca3,1,16,ported,,kotlin_test: EligibilityTest
 mobile/test/utils/selection_targets_test.dart > selectionHasNonOwned > treats local-only assets as mine -- they will be uploaded as mine,c152251ec092,1,16,ported,,kotlin_test: EligibilityTest
-mobile/test/utils/space_permissions_test.dart > roleIsWritable > owner and editor are writable; viewer and null are not,70e366192f9f,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a non-creator member with the owner role is writable AND owned,44dda3386553,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a non-member who did not create the space is neither,6ad2f76609d8,1,18,todo,,
-"mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a null current user is never writable or owned, even if createdById is also null-ish",e5dc7539c5e6,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a present-but-null members list behaves as an empty list,35e592ec3735,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a viewer is neither,125af8f84f26,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > an absent members list falls back to the creator check without throwing,6315fc0ea805,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > an editor is writable but not owned,6df48705e396,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > duplicate membership rows resolve to the first match deterministically,16f4b605670b,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > the creator is writable and owned even when absent from the members list,e072f9386a92,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > the creator short-circuit wins over a demoted member row,6a8da326cc9f,1,18,todo,,
+mobile/test/utils/space_permissions_test.dart > roleIsWritable > owner and editor are writable; viewer and null are not,70e366192f9f,1,18,ported,,"kotlin_test: CollectionPolicyTest, DatabaseCollectionsTest"
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a non-creator member with the owner role is writable AND owned,44dda3386553,1,18,ported,,"kotlin_test: CollectionPolicyTest, DatabaseCollectionsTest"
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a non-member who did not create the space is neither,6ad2f76609d8,1,18,ported,,"kotlin_test: CollectionPolicyTest, DatabaseCollectionsTest"
+"mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a null current user is never writable or owned, even if createdById is also null-ish",e5dc7539c5e6,1,18,ported,,"kotlin_test: CollectionPolicyTest, DatabaseCollectionsTest"
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a present-but-null members list behaves as an empty list,35e592ec3735,1,18,na,members are rows with one key each; there is no list that can be missing,
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a viewer is neither,125af8f84f26,1,18,ported,,"kotlin_test: CollectionPolicyTest, DatabaseCollectionsTest"
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > an absent members list falls back to the creator check without throwing,6315fc0ea805,1,18,na,members are rows with one key each; there is no list that can be missing,
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > an editor is writable but not owned,6df48705e396,1,18,ported,,"kotlin_test: CollectionPolicyTest, DatabaseCollectionsTest"
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > duplicate membership rows resolve to the first match deterministically,16f4b605670b,1,18,na,members are rows with one key each; there is no list that can be missing,
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > the creator is writable and owned even when absent from the members list,e072f9386a92,1,18,ported,,"kotlin_test: CollectionPolicyTest, DatabaseCollectionsTest"
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > the creator short-circuit wins over a demoted member row,6a8da326cc9f,1,18,ported,,kotlin_test: CollectionPolicyTest
 mobile/test/utils_legacy/action_button_utils_test.dart > ActionButtonContext > should create context with all required parameters,1b070dafa8d6,1,16,na,Flutter widget factory; the entries themselves are in the fixture,
 mobile/test/utils_legacy/action_button_utils_test.dart > ActionButtonType.buildButton > should build correct widget for each button type,9aca3dd85638,1,16,na,Flutter widget factory; the entries themselves are in the fixture,
 mobile/test/utils_legacy/action_button_utils_test.dart > ActionButtonType.shouldShow > advancedTroubleshooting button > should not show when not in advanced troubleshooting mode,9499338b8d6c,1,16,fixture,,kotlin_test: ViewerFixtureTest

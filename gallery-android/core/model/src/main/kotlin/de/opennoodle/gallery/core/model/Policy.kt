@@ -6,6 +6,14 @@ enum class Capability {
 
   /** A favorite is the viewer's own, for any photo they see. */
   ViewerFavorites,
+
+  /** Editors of an album may change its name and date. */
+  AlbumEditors,
+
+  SpaceAlbumFolders,
+
+  /** A member may keep an album of a space out of their own timeline. */
+  SpaceAlbumHiding,
 }
 
 /**
@@ -26,6 +34,20 @@ enum class SpaceRole {
   companion object {
     /** Null, which no policy grants anything to, for a role this version does not know. */
     fun of(wire: String?): SpaceRole? = when (wire) {
+      "viewer" -> Viewer
+      "editor" -> Editor
+      "owner" -> Owner
+      else -> null
+    }
+  }
+}
+
+enum class AlbumRole {
+  Viewer, Editor, Owner;
+
+  companion object {
+    /** Null, which no policy grants anything to, for a role this version does not know. */
+    fun of(wire: String?): AlbumRole? = when (wire) {
       "viewer" -> Viewer
       "editor" -> Editor
       "owner" -> Owner

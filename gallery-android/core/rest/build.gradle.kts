@@ -17,6 +17,13 @@ dependencies {
   implementation(project(":core:api"))
   implementation(project(":core:http"))
   api(libs.serialization.json)
+  testImplementation(project(":testing:fixtures"))
   testImplementation(libs.coroutines.test)
   testImplementation(libs.mockwebserver)
+}
+
+// What real servers answered (tools/record_collections.py).
+tasks.test {
+  systemProperty("gallery.contracts", layout.settingsDirectory.dir("contracts").asFile.path)
+  inputs.dir(layout.settingsDirectory.dir("contracts/collections"))
 }

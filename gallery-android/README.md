@@ -26,6 +26,7 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 | `tools/device-index.sh` | the device index on the emulator `ANDROID_SERIAL` names: the real media store, permissions taken away, deaths, a reboot, a rebuilt store; `numbers 20000` for timings. Empties its camera folder |
 | `tools/device-backup.sh` | backup on the emulator `ANDROID_SERIAL` names: the real media store, edits, a kill in the middle of an upload. `GNA_VARIANT` is the server |
 | `./gradlew :core:backup:test --tests '*FaultTest*' -Pruns=1000` | more random worlds of failures; `-Pseed=…` is one of them again |
+| `GNA_PORT_OFFSET=… tools/record_collections.py` | what the three test servers answer about albums and spaces: `contracts/collections`, for the contract tests |
 | `./gradlew :core:device:test -Psequences=3000` | more random sequences of what can happen to a phone |
 | `./gradlew :core:device:test --tests '*BenchmarkTest*' -Pbenchmark` | a scan of 50,000 |
 | `tools/compare-flutter.sh export.sqlite` | checksums and album choices of the debug app on the connected phone against an exported Flutter database |
@@ -149,6 +150,18 @@ where a new field that sync also writes needs its case: a stream that began befo
 every field against every order). Mutations live in `Mutation`, what any core has to do with one in `MutationConformance`.
 
 No device file is deleted: `DeviceDeletion.Off` is the only implementation there is.
+
+## Albums and spaces
+
+`CollectionsPort` (implemented by `core:sync`'s `Collections`): lists come from the database and are there without the server;
+`start(change)` and `add(target, photos)` ask the server and then write what it confirmed. What a stream that was under way may still
+contradict is remembered as a patch (`Patches.kt`, `CollectionPatches.kt`); a change of a new table joins `RemoteTable.isPatched` and
+`CollectionPatchTest`'s list of cases. `albumAccess`, `spaceAccess` and `memberActions` say what each role is offered; a new operation
+fails `CollectionPolicyTest` until its row is there.
+
+What only the server knows is a `ServerList` from the one `ServerLists`: kept per account with its age, read when somebody looks and
+a change invalidated its topic (`CollectionTopics`), or with `eachVisit`. Later server lists are made the same way
+(`LiveCollectionLists`). The server's answers are read by hand: the generated models fail on what an older server leaves out.
 
 ## Generated, never committed
 

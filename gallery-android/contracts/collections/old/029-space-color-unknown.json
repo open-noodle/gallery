@@ -1,0 +1,36 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c",
+    "body": {
+      "color": "octarine"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Validation failed",
+      "errors": [
+        {
+          "code": "invalid_value",
+          "values": [
+            "primary",
+            "pink",
+            "red",
+            "yellow",
+            "blue",
+            "green",
+            "purple",
+            "orange",
+            "gray",
+            "amber"
+          ],
+          "path": [
+            "color"
+          ],
+          "message": "Invalid option: expected one of \"primary\"|\"pink\"|\"red\"|\"yellow\"|\"blue\"|\"green\"|\"purple\"|\"orange\"|\"gray\"|\"amber\""
+        }
+      ]
+    }
+  }
+}
