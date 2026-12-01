@@ -84,11 +84,11 @@ fun LanguageScreen(shipped: List<AppLocale>, current: AppLocale?, onChoose: (App
       PageBar(tr(S.language), onBack)
       OutlinedTextField(
         query, { query = it },
-        Modifier.fillMaxWidth().widthIn(max = 480.dp).padding(horizontal = 24.dp, vertical = 8.dp).testTag("language-search"),
+        Modifier.widthIn(max = 528.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).testTag("language-search"),
         placeholder = { Text(tr(S.language_search_hint)) },
         singleLine = true,
       )
-      LazyColumn(Modifier.fillMaxWidth().widthIn(max = 480.dp).selectableGroup().padding(horizontal = 24.dp)) {
+      LazyColumn(Modifier.widthIn(max = 528.dp).fillMaxWidth().selectableGroup().padding(horizontal = 24.dp)) {
         if (query.isBlank()) item { Choice(tr(S.settings_device_language), current == null, "language:device") { onChoose(null) } }
         items(found, key = { it.first.tag }) { (locale, name) ->
           Choice(name, locale == current, "language:${locale.tag}") { onChoose(locale) }

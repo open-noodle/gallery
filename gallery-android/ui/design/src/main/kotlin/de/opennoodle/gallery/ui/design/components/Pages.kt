@@ -43,9 +43,9 @@ fun FormPage(modifier: Modifier = Modifier, title: String? = null, onBack: (() -
   Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
     Column(Modifier.safeDrawingPadding()) {
       if (title != null || onBack != null) PageBar(title.orEmpty(), onBack)
-      Box(Modifier.fillMaxSize(), Alignment.TopCenter) {
+      Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
         Column(
-          Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp).widthIn(max = 480.dp),
+          Modifier.widthIn(max = 528.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp),
           verticalArrangement = Arrangement.spacedBy(16.dp),
           content = content,
         )

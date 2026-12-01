@@ -48,6 +48,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.io.InputStream
 
 /** The first screen, which the session decides, and the pages above it. The shell of slice 12 takes over from here. */
 @Composable
@@ -55,6 +56,13 @@ fun AppContent(graph: AppGraph, model: MainViewModel, connect: ConnectModel, mai
   val core by produceState<AppCore?>(null) { value = graph.core.await() }
   val ready = core ?: return
   val states = rememberSaveableStateHolder()
+  val open = remember { mutableSetOf<Route>() }
+  LaunchedEffect(main.pages) {
+    // A page that was left starts over.
+    (open - main.pages.toSet()).forEach { states.removeState("$it") }
+    open.clear()
+    open += main.pages
+  }
   Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
     val page = main.pages.lastOrNull()
     if (page == null) {
@@ -154,7 +162,7 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, activ
         graph.scope.launch {
           val bytes = withContext(Dispatchers.IO) {
             try {
-              activity.contentResolver.openInputStream(file)?.use { it.readNBytes(MAX_CERTIFICATE) }
+              activity.contentResolver.openInputStream(file)?.use { it.readAtMost(MAX_CERTIFICATE) }
             } catch (_: IOException) {
               null
             }
@@ -177,6 +185,17 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, activ
     }
   }
   AdvancedScreen(AdvancedState(level, headers, certificate, message), actions, { model.pop() })
+}
+
+private fun InputStream.readAtMost(limit: Int): ByteArray {
+  val buffer = ByteArray(limit)
+  var size = 0
+  while (size < limit) {
+    val count = read(buffer, size, limit - size)
+    if (count < 0) break
+    size += count
+  }
+  return buffer.copyOf(size)
 }
 
 private suspend fun share(core: AppCore, activity: Activity) {

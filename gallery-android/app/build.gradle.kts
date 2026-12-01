@@ -49,6 +49,8 @@ android {
       signingConfig = signingConfigs.getByName("preview")
     }
   }
+  // The language can be changed inside the app; every one has to be there.
+  bundle { language { enableSplit = false } }
   buildFeatures { buildConfig = true }
   packaging { resources.excludes += setOf("META-INF/*.version", "DebugProbesKt.bin", "kotlin/**", "META-INF/*.kotlin_module") }
   lint {
