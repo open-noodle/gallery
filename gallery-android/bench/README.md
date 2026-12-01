@@ -39,8 +39,8 @@ tools/bench.py slice-3-control-N $SERIAL --runs 3 --retries 1 --apk $HOST_APK; t
 ```
 
 The result stands whatever it is. If it fails, the noise was underestimated: measure ten runs again (`tools/compare.py noise`)
-instead of moving a limit to fit. `preliminary` in `noise.toml` lists the devices whose control has not passed yet, and
-`compare.py` says so on every comparison.
+instead of moving a limit to fit. `preliminary` in `noise.toml` lists the devices whose control has not passed yet:
+there a regression beyond the noise only warns, while budgets, stalls, missing scenes and broken runs fail as everywhere.
 
 - `slice-3-control` on the tablet failed at first (drag select by one slow frame, pinch in with a gap of 58 ms). The
   slow-frame floor and the pinch-in entry in `budgets.toml` were set after seeing it, so it proves nothing about them.

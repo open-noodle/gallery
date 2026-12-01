@@ -29,6 +29,12 @@ class ParsingTest(unittest.TestCase):
                 '\tTemperature{mValue=46.0, mType=8, mName=socd, mStatus=6}\n')
         self.assertEqual((2, 31.6), bench.thermal(text))
 
+    def test_the_temperature_now_not_the_one_remembered(self):
+        text = ('Thermal Status: 0\nCached temperatures:\n\tTemperature{mValue=47.2, mType=3, mName=skin, mStatus=0}\n'
+                'Current temperatures from HAL:\n\tTemperature{mValue=31.0, mType=3, mName=skin, mStatus=0}\n'
+                'Temperature static thresholds from HAL:\n\tx{mValue=99.0, mType=3}\n')
+        self.assertEqual((0, 31.0), bench.thermal(text))
+
     def test_thermal_output_nobody_understands_is_not_cool(self):
         with self.assertRaises(bench.Unusable):
             bench.thermal('Cannot find service thermalservice')
@@ -45,6 +51,30 @@ class ParsingTest(unittest.TestCase):
         self.assertEqual(631, bench.meminfo(samsung)['pssMb'])
         self.assertEqual(631, bench.meminfo(xiaomi)['pssMb'])
         self.assertIsNone(bench.meminfo('No process found for: x'))
+
+
+class ConditionsTest(unittest.TestCase):
+    TABLET = {
+        'dumpsys battery': 'AC powered: true\n  level: 71\n  temperature: 330\n',
+        'dumpsys thermalservice': 'Thermal Status: 0\n\tTemperature{mValue=27.668, mType=3, mName=skin, mStatus=0}\n'
+                                  '\tTemperature{mValue=47.2, mType=0, mName=CPU0, mStatus=0}\n\tTemperature{mValue=46.0, mType=0, mName=CPU1, mStatus=0}\n',
+        'dumpsys display': 'x renderFrameRate 60.0\n    mActiveRenderFrameRate=120.00001\n',
+        'settings get system screen_brightness': '227\n', 'settings get system screen_brightness_mode': '1\n',
+        'cat /proc/loadavg': '3.88 5.88 6.20 2/6173 12529\n', 'cat /proc/meminfo': 'MemTotal: 5783912 kB\nMemAvailable:    2003116 kB\n',
+    }
+
+    def read(self, answers):
+        device = FakeDevice([])
+        device.shell = lambda *args: answers.get(' '.join(args), '')
+        return bench.conditions(device, 'start')
+
+    def test_what_could_explain_a_slower_session(self):
+        self.assertEqual({
+            'type': 'conditions', 'at': 'start', 'battery': 71, 'batteryC': 33.0, 'status': 0, 'skinC': 27.668, 'cpuC': 47.2, 'hz': 120.0,
+            'brightness': 227, 'brightnessAuto': True, 'load': 3.88, 'memAvailableMb': 1956}, self.read(self.TABLET))
+
+    def test_what_a_device_does_not_say_is_unknown_and_not_zero(self):
+        self.assertEqual({'type', 'at'}, {k for k, v in self.read({}).items() if v is not None})
 
 
 class VerifyTest(unittest.TestCase):
@@ -164,6 +194,7 @@ class RunTest(unittest.TestCase):
         self.assertEqual({'type': 'result', 'ok': True}, records[-1])
         self.assertEqual(6, sum(r['type'] == 'scene' for r in records))
         self.assertTrue(any(r['type'] == 'meminfo' and r['pssMb'] == 500 for r in records))
+        self.assertEqual(['start', 'end'], [r['at'] for r in records if r['type'] == 'conditions'])
         self.assertTrue((self.out / 'run-1.txt').read_text().startswith('1 fling days'))
 
     def test_the_log_of_another_run_is_never_cleared(self):
@@ -176,7 +207,7 @@ class RunTest(unittest.TestCase):
         device = FakeDevice(log(timed) + [''] * 100, pidof='')
         with self.assertRaises(bench.Unusable):
             self.run_once(device)
-        self.assertFalse(any('meminfo' in c for c in device.calls))
+        self.assertFalse(any('dumpsys meminfo' in c for c in device.calls))
 
     def assertUnusable(self, device, text):
         with self.assertRaises(bench.Unusable) as e:
