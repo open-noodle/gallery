@@ -96,8 +96,9 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
   private val bold = Typeface.create(sans, 700, false)
   private val medium = Typeface.create(sans, 500, false)
   private val scale = min(1.3f, max(1f, fontScale))
-  private var scrim: Paint? = null
-  private var scrimFor = 0L
+  private val scrim = Paint()
+  private var scrimFor = Long.MIN_VALUE
+  var colors = ScrubColors()
 
   val isUseful: Boolean get() = area.bottom - area.top > 120 * dp && list.isScrubbable
 
@@ -211,17 +212,18 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     grab.target = if (isActive) 1f else 0f
     shown.step(seconds)
     grab.step(seconds, reduced)
+    if (grab.value > 0f) prepareScrim()
     slip.step(seconds, reduced)
     wakeIn = if (shown.target == 1f && !isActive) STAY + 50 - (now - lastMove) else -1
     return shown.isMoving || grab.isMoving || slip.isMoving
   }
 
-  fun paint(c: Canvas, colors: ScrubColors) {
+  fun paint(c: Canvas) {
     if (!isUseful) return
     val y = handleY
     val right = area.width - 6 * dp
     val held = grab.value.coerceIn(0f, 1f)
-    if (held > .01f && ribbon.isNotEmpty()) paintHeld(c, colors, held, y, right)
+    if (held > .01f && ribbon.isNotEmpty()) paintHeld(c, held, y, right)
     val idle = shown.value.coerceIn(0f, 1f) * (1 - held)
     if (idle > .01f) {
       paint.color = colors.accent
@@ -231,8 +233,8 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     }
   }
 
-  private fun paintHeld(c: Canvas, colors: ScrubColors, held: Float, y: Float, right: Float) {
-    paintScrim(c, colors, held)
+  private fun paintHeld(c: Canvas, held: Float, y: Float, right: Float) {
+    paintScrim(c, held)
     val alpha = (255 * held).toInt()
     val part = (area.bottom - area.top) / PARTS
     for (k in 0 until PARTS) {
@@ -271,20 +273,22 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     if (area.rtl) rect.set(area.width - right, top, area.width - left, bottom) else rect.set(left, top, right, bottom)
   }
 
-  private fun paintScrim(c: Canvas, colors: ScrubColors, held: Float) {
+  /** Made before it is drawn: drawing makes nothing. */
+  private fun prepareScrim() {
     val width = area.width.toFloat()
     val w = 220 * dp
     val a = if (area.rtl) w else width - w
     val b = if (area.rtl) 0f else width
     val key = colors.surface.toLong() * 31 + area.width * 2 + (if (area.rtl) 1 else 0)
-    var p = scrim
-    if (p == null || scrimFor != key) {
-      p = Paint().apply { shader = LinearGradient(a, 0f, b, 0f, colors.surface and 0xFFFFFF, (colors.surface and 0xFFFFFF) or (0xE6 shl 24), Shader.TileMode.CLAMP) }
-      scrim = p
-      scrimFor = key
-    }
-    p.alpha = (255 * held).toInt()
-    c.drawRect(min(a, b), 0f, max(a, b), area.height.toFloat(), p)
+    if (scrimFor == key) return
+    scrim.shader = LinearGradient(a, 0f, b, 0f, colors.surface and 0xFFFFFF, (colors.surface and 0xFFFFFF) or (0xE6 shl 24), Shader.TileMode.CLAMP)
+    scrimFor = key
+  }
+
+  private fun paintScrim(c: Canvas, held: Float) {
+    val w = 220 * dp
+    scrim.alpha = (255 * held).toInt()
+    if (area.rtl) c.drawRect(0f, 0f, w, area.height.toFloat(), scrim) else c.drawRect(area.width - w, 0f, area.width.toFloat(), area.height.toFloat(), scrim)
   }
 
   companion object {

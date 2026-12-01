@@ -25,11 +25,17 @@ import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.PointerEvent
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.node.ModifierNodeElement
+import androidx.compose.ui.node.PointerInputModifierNode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -110,11 +116,11 @@ fun TimelineLayers(
   val isMoving by remember(state) { derivedStateOf { state.depth.value != state.depth.targetValue || state.depth.value != state.current.ordinal.toFloat() } }
   val isAllCovered by remember(state) { derivedStateOf { state.depth.value <= Grouping.Months.ordinal + UNSEEN } }
   Box(modifier) {
-    Layer(state, Grouping.All, policy, isMoving, "layer:All") { all(isAllCovered) }
+    Layer(state, Grouping.All, policy, isMoving, !isAllCovered, "layer:All") { all(isAllCovered) }
     for (grouping in listOf(Grouping.Months, Grouping.Years)) key(grouping) {
       val depth = grouping.ordinal
       val isSeen by remember(state) { derivedStateOf { abs(state.depth.value - depth) < 1 - UNSEEN || state.current == grouping } }
-      Layer(state, grouping, policy, isMoving, "layer:$grouping") {
+      Layer(state, grouping, policy, isMoving, isSeen, "layer:$grouping") {
         CardsLayer(
           state, grouping, index, if (grouping == Grouping.Years) years else months, shownList, room, flags, listener,
           isOpen = isShown && state.current == grouping, isSeen = isSeen, frameHook = frameHook,
@@ -125,7 +131,7 @@ fun TimelineLayers(
 }
 
 @Composable
-private fun Layer(state: OverviewState, grouping: Grouping, policy: MotionPolicy, isMoving: Boolean, tag: String, content: @Composable () -> Unit) {
+private fun Layer(state: OverviewState, grouping: Grouping, policy: MotionPolicy, isMoving: Boolean, isSeen: Boolean, tag: String, content: @Composable () -> Unit) {
   val isCurrent = state.current == grouping
   Box(
     // Clipped outside the layer, so that swelling never reaches what is beside the page.
@@ -136,9 +142,26 @@ private fun Layer(state: OverviewState, grouping: Grouping, policy: MotionPolicy
         compositingStrategy = if (isMoving && alpha > 0f && alpha < 1f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
       }
       .testTag(tag)
-      // Nobody reads or touches what lies under another view.
-      .then(if (isCurrent) Modifier else Modifier.clearAndSetSemantics { }),
+      // Nobody reads or touches what lies under another view, or what fades above it.
+      .then(if (isCurrent) Modifier else Modifier.clearAndSetSemantics { }.then(LetsThroughElement))
+      // Measured also while it is not seen, so that it is there at once.
+      .layout { measurable, constraints ->
+        val content = measurable.measure(constraints)
+        layout(content.width, content.height) { if (isSeen) content.place(0, 0) }
+      },
   ) { content() }
+}
+
+/** A touch here is also one of what lies underneath: layers on the way out, or not there, are still in front. */
+private data object LetsThroughElement : ModifierNodeElement<LetsThrough>() {
+  override fun create() = LetsThrough()
+  override fun update(node: LetsThrough) = Unit
+}
+
+private class LetsThrough : Modifier.Node(), PointerInputModifierNode {
+  override fun onPointerEvent(pointerEvent: PointerEvent, pass: PointerEventPass, bounds: IntSize) = Unit
+  override fun onCancelPointerInput() = Unit
+  override fun sharePointerInputWithSiblings() = true
 }
 
 /** [past] more than 0: this layer has been gone through and swells away. Less: it waits underneath, a little smaller. */

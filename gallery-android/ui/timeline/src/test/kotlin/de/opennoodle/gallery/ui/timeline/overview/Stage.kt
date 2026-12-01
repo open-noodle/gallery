@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.ui.timeline.overview
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
@@ -63,6 +64,7 @@ internal class Stage(list: IndexSnapshot?) {
   var flags by mutableStateOf(OverviewFlags())
   var reduced by mutableStateOf(false)
   var isCovered = false
+  var taps = 0
   var size by mutableStateOf(DpSize(411.dp, 900.dp))
   var dark = false
   var language = "en"
@@ -104,7 +106,7 @@ internal class Stage(list: IndexSnapshot?) {
         state, index, years.tiles, months.tiles, list, Modifier.fillMaxSize(), OverviewRoom(24.dp, 24.dp, 72.dp, 96.dp), flags, listener, allPhotos = all,
       ) { covered ->
         isCovered = covered
-        Box(Modifier.fillMaxSize().background(Color(0xff88aa99)).testTag("all"))
+        Box(Modifier.fillMaxSize().background(Color(0xff88aa99)).testTag("all").clickable { taps++ })
       }
     }
   }

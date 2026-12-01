@@ -4,6 +4,8 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -375,6 +377,58 @@ class TimelineLayersTest {
     repeat(6) { compose.mainClock.advanceTimeByFrame() }
     assertEquals(android.view.View.VISIBLE, state.months!!.visibility)
     assertFalse("All still shows under it", stage.isCovered)
+  }
+
+  // ---- touches and screen readers
+
+  private fun tapWindow(x: Float, y: Float) {
+    compose.onNodeWithTag("window").performTouchInput {
+      down(Offset(x, y))
+      advanceEventTime(60)
+      up()
+    }
+    compose.waitForIdle()
+  }
+
+  @Test fun `a touch is of the view that is shown, whatever lies over it`() {
+    show()
+    tapWindow(200f, 450f)
+    assertEquals(1, stage.taps)
+    choose(Grouping.Months)
+    tapWindow(200f, 300f)
+    assertEquals("a card of Months, under Years", Grouping.All, state.current)
+    assertEquals(1, stage.taps)
+    tapWindow(200f, 450f)
+    assertEquals("and All again", 2, stage.taps)
+    choose(Grouping.Years)
+    tapWindow(200f, 200f)
+    assertEquals(Grouping.Months, state.current)
+    assertEquals(2, stage.taps)
+  }
+
+  @Test fun `on the way a touch is of the view it goes to`() {
+    show()
+    choose(Grouping.Months)
+    compose.mainClock.autoAdvance = false
+    begin(Grouping.All)
+    repeat(5) { compose.mainClock.advanceTimeByFrame() }
+    compose.onNodeWithTag("window").performTouchInput {
+      down(Offset(200f, 450f))
+      advanceEventTime(60)
+      up()
+    }
+    repeat(5) { compose.mainClock.advanceTimeByFrame() }
+    assertEquals(1, stage.taps)
+    assertEquals(Grouping.All, state.current)
+  }
+
+  @Test fun `what is covered is not there for a screen reader`() {
+    show()
+    compose.onNodeWithTag("all").assertExists()
+    choose(Grouping.Months)
+    compose.onNodeWithTag("all").assertDoesNotExist()
+    compose.onNodeWithTag("months").assertExists()
+    compose.onNodeWithTag("years").assertDoesNotExist()
   }
 
   // ---- cards in a row

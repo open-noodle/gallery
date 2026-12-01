@@ -127,7 +127,7 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
       painter.colors = value
       invalidate()
     }
-  var scrubColors = ScrubColors()
+  var scrubColors: ScrubColors by scrubber::colors
 
   var flags: OverviewFlags = OverviewFlags()
     set(value) {
@@ -392,6 +392,8 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
 
   private var canvas: Canvas? = null
   private var lastFrame = 0L
+  private var topStretch = 1f
+  private var bottomStretch = 1f
   private val painting: () -> Unit = { paint() }
   private val exclusion = Rect()
   private val excluded = Rect()
@@ -411,6 +413,8 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
       scroll.step(seconds, policy.reduced)
       painter.plan(now, seconds, height)
       val more = scrubber.plan(now, seconds, mode == Mode.Pinch, policy.reduced)
+      topStretch = ends[0].advance()
+      bottomStretch = ends[1].advance()
       this.canvas = canvas
       frameHook?.draw(painting) ?: paint()
       this.canvas = null
@@ -424,15 +428,13 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
   private fun paint() {
     val canvas = canvas ?: return
     val save = canvas.save()
-    val top = ends[0].advance()
-    val bottom = ends[1].advance()
-    if (top != 1f) canvas.scale(1f, top)
-    if (bottom != 1f) canvas.scale(1f, bottom, 0f, height.toFloat())
+    if (topStretch != 1f) canvas.scale(1f, topStretch)
+    if (bottomStretch != 1f) canvas.scale(1f, bottomStretch, 0f, height.toFloat())
     val zoom = scroll.zoom
     if (zoom != 1f) canvas.scale(zoom, zoom, scroll.focusX, scroll.focusY)
     painter.paint(canvas)
     canvas.restoreToCount(save)
-    scrubber.paint(canvas, scrubColors)
+    scrubber.paint(canvas)
     ends[0].paintGlow(canvas)
     if (!ends[1].isFinished) {
       val turned = canvas.save()
