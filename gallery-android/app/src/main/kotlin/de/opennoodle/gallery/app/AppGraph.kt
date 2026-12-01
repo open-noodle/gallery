@@ -5,6 +5,9 @@ import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import android.os.Build
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import de.opennoodle.gallery.app.background.AndroidHealth
+import de.opennoodle.gallery.app.background.AndroidJobs
+import de.opennoodle.gallery.app.background.BackupNotifications
 import de.opennoodle.gallery.app.platform.AndroidBackupConditions
 import de.opennoodle.gallery.app.platform.AndroidNetworkState
 import de.opennoodle.gallery.app.platform.AppForeground
@@ -14,9 +17,9 @@ import de.opennoodle.gallery.app.platform.KeystoreCipher
 import de.opennoodle.gallery.app.platform.LanguageSetting
 import de.opennoodle.gallery.app.platform.PictureFile
 import de.opennoodle.gallery.app.platform.SettingsFile
-import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.app.platform.StoredImageSettings
 import de.opennoodle.gallery.app.platform.aboutDevice
+import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.AppLog
 import de.opennoodle.gallery.core.api.AssetMutationsPort
 import de.opennoodle.gallery.core.api.AppSettingsPort
@@ -31,13 +34,15 @@ import de.opennoodle.gallery.core.api.SelectionFiles
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.api.TaskProgressStore
-import de.opennoodle.gallery.core.backup.BackupConditions
+import de.opennoodle.gallery.core.api.TimelinePort
+import de.opennoodle.gallery.core.api.clears
+import de.opennoodle.gallery.core.backup.BackgroundBackup
 import de.opennoodle.gallery.core.backup.BackupEngine
+import de.opennoodle.gallery.core.backup.BackupNotifier
 import de.opennoodle.gallery.core.backup.ForegroundBackup
+import de.opennoodle.gallery.core.backup.GlobalReason
 import de.opennoodle.gallery.core.backup.Journal
 import de.opennoodle.gallery.core.backup.endBackup
-import de.opennoodle.gallery.core.api.clears
-import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.DatabaseBackupFacts
 import de.opennoodle.gallery.core.db.DatabaseServerCache
@@ -60,15 +65,15 @@ import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.StoredNetwork
 import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.http.origin
-import de.opennoodle.gallery.core.model.AccountKey
-import de.opennoodle.gallery.core.rest.account.Account
-import de.opennoodle.gallery.core.rest.account.LiveAccount
 import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.media.AndroidDeviceLibrary
 import de.opennoodle.gallery.core.media.AndroidMediaEvents
 import de.opennoodle.gallery.core.media.AndroidMediaSource
 import de.opennoodle.gallery.core.media.AndroidOriginals
+import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.account.Account
+import de.opennoodle.gallery.core.rest.account.LiveAccount
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
@@ -87,7 +92,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -102,13 +111,16 @@ class AppGraph(val app: Application) {
   val strings = StringsLoader(app)
   val language = LanguageSetting(app) { strings.shipped }
   private val foreground = AppForeground(app)
+  val notifications = BackupNotifications(app, strings)
 
   private val network by lazy { AndroidNetworkState(app) }
   private val conditions by lazy { AndroidBackupConditions(app, foreground.state) }
 
+  fun problem(what: String, e: Throwable?) = log.write(LogLevel.Warning, "background", what, e)
+
   val startup = Startup(CoroutineScope(scope.coroutineContext + Dispatchers.IO)) { attempt ->
     try {
-      AppCore(app, CoroutineScope(attempt.scope.coroutineContext + Dispatchers.Default), attempt::ifItFails, log, logDisk, redactor, network, foreground, conditions)
+      AppCore(app, CoroutineScope(attempt.scope.coroutineContext + Dispatchers.Default), attempt::ifItFails, log, logDisk, redactor, network, foreground, conditions, notifications)
     } catch (e: Exception) {
       log.write(LogLevel.Error, "start", "failed", e)
       throw e
@@ -124,6 +136,7 @@ class AppGraph(val app: Application) {
 }
 
 /** What needs the disk or the Keystore to come up. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class AppCore(
   private val app: Application,
   private val scope: CoroutineScope,
@@ -133,7 +146,8 @@ class AppCore(
   private val redactor: Redactor,
   private val network: NetworkState,
   foreground: AppForeground,
-  conditions: BackupConditions,
+  conditions: AndroidBackupConditions,
+  notifications: BackupNotifications,
 ) {
   private val cipher = KeystoreCipher("gallery.secrets")
   private val folder = app.noBackupFilesDir.resolve("connection")
@@ -238,7 +252,7 @@ class AppCore(
   val tasks = TaskProgressStore()
   private val backupFacts = DatabaseBackupFacts(database)
 
-  /** Off until somebody turns it on. Runs while a screen is up; jobs come with slice 9. */
+  /** Off until somebody turns it on. Runs while a screen is up, and in [background]. */
   val backup = BackupEngine(
     scope, sessions, connection, backupFacts, device, originals, sync, journal, conditions, tasks,
     log = { text, error -> log.write(LogLevel.Warning, "backup", text, error) },
@@ -252,6 +266,32 @@ class AppCore(
   val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
   val selections = SelectionFiles(app.noBackupFilesDir.resolve("selections"))
+
+  val health = AndroidHealth(app, conditions.localNetworkAllowed)
+  val background = BackgroundBackup(
+    scope, backup, sessions, device, sync, conditions, AndroidJobs(app) { text, error -> log.write(LogLevel.Warning, "background", text, error) },
+    object : BackupNotifier {
+      // Its notice is slice 10's.
+      override fun onStale(since: Long, reason: GlobalReason?) = log.write(LogLevel.Warning, "background", "nothing whole since $since: $reason")
+    },
+    log = { text, error -> log.write(LogLevel.Warning, "background", text, error) },
+  ).also { it.start() }
+
+  init {
+    val chosen = sessions.state.flatMapLatest { state -> (state as? SessionState.Active)?.let { backup.settings(it.session.account) } ?: flowOf(null) }
+    scope.launch(Dispatchers.IO) {
+      notifications.channels()
+      notifications.follow(scope, backup, background, chosen, foreground.state)
+    }
+    scope.launch { connection.link.map { it?.address }.distinctUntilChanged().collect { conditions.checkLocalNetwork(connection.isLocal()) } }
+    // Nobody announces that a permission or a restriction changed.
+    scope.launch {
+      merge(foreground.resumes, background.running.map { }).collect {
+        conditions.checkLocalNetwork()
+        health.refresh()
+      }
+    }
+  }
 
   val settings = object : ConnectionSettings {
     override fun originOf(address: String) = ServerAddress.parse(address)?.url?.origin

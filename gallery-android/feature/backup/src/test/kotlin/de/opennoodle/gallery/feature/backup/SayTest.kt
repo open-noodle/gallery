@@ -24,7 +24,7 @@ class SayTest {
         "local-network" to Case.LocalNetwork, "new-network" to Case.NewNetwork, "offline" to Case.Away, "offline-waiting" to Case.AwayWaiting,
         "offline-done" to Case.AwayDone, "server-away" to Case.AwaySince, "wrong-server" to Case.WrongServer, "cannot-read" to Case.CannotRead,
         "checking" to Case.Checking, "looking" to Case.Looking, "index-failed" to Case.IndexFailed, "server-trouble" to Case.ServerTrouble, "quota" to Case.QuotaFull,
-        "unmetered" to Case.Unmetered, "videos-unmetered" to Case.PartUnmetered, "battery" to Case.Battery, "stale" to Case.Stale, "uploading" to Case.Uploading,
+        "unmetered" to Case.Unmetered, "videos-unmetered" to Case.PartUnmetered, "battery" to Case.Battery, "charger" to Case.Charger, "paused" to Case.Paused, "stale" to Case.Stale, "uploading" to Case.Uploading,
         "preparing" to Case.Preparing, "queued" to Case.Queued, "unread" to Case.Unread, "confirming" to Case.Confirming, "failed" to Case.Failed,
         "one-failed" to Case.Failed, "attention" to Case.NeedsAttention, "trashed" to Case.Trashed, "empty" to Case.Empty, "only-picked" to Case.OnlyPicked,
         "some" to Case.Some, "kept" to Case.Kept, "done" to Case.Done, "done-one" to Case.Done, "held-part" to Case.Done, "card-out" to Case.Some, "interrupted" to Case.Uploading,
@@ -34,10 +34,9 @@ class SayTest {
     )
   }
 
-  /** Those of slice 9 come with its reasons. */
   @Test
   fun `every case can be seen`() {
-    assertEquals(setOf(Case.Paused, Case.Charger), Case.entries.toSet() - States.values.mapTo(HashSet()) { case(it.first) })
+    assertEquals(emptySet<Case>(), Case.entries.toSet() - States.values.mapTo(HashSet()) { case(it.first) })
   }
 
   /** The table: nothing is said to be backed up that is not, in any of the situations there can be. */
@@ -92,7 +91,7 @@ class SayTest {
 
   @Test
   fun `what is only in the way of uploads is in nobody's way when there are none`() {
-    for (reason in listOf(GlobalReason.ServerTrouble, GlobalReason.QuotaFull, GlobalReason.NoUnmeteredNetwork, GlobalReason.BatteryLow)) {
+    for (reason in listOf(GlobalReason.ServerTrouble, GlobalReason.QuotaFull, GlobalReason.NoUnmeteredNetwork, GlobalReason.BatteryLow, GlobalReason.NotCharging, GlobalReason.Paused)) {
       assertEquals(Case.Done, case(situation(totals(), reason)))
       assertEquals(Case.Failed, case(situation(totals(failing = 2), reason)))
       assertEquals(3, say(situation(totals(failing = 2, ready = 1, hashing = 2), reason)).count)

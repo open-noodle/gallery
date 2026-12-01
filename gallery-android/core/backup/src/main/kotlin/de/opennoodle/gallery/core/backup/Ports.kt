@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 interface BackupConditions {
   val network: StateFlow<NetworkKind>
   val batteryLow: StateFlow<Boolean>
+  val charging: StateFlow<Boolean>
 
   /** A screen of the app is visible. */
   val foreground: StateFlow<Boolean>
@@ -14,11 +15,14 @@ interface BackupConditions {
   val localNetworkAllowed: StateFlow<Boolean>
 }
 
-/** For the notifications of slices 9 and 10. Called often, and not from the main thread. */
+/** Called often, and not from the main thread. */
 interface BackupNotifier {
   fun onProgress(progress: RunProgress) = Unit
 
   fun onStopped(result: RunResult) = Unit
+
+  /** Nothing has been fully backed up since then, for days. [reason] is what is in the way, if it is known. */
+  fun onStale(since: Long, reason: GlobalReason?) = Unit
 
   companion object {
     val None = object : BackupNotifier {}

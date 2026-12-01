@@ -150,6 +150,8 @@ fun say(s: Situation): Said {
     GlobalReason.QuotaFull -> said(Case.QuotaFull, open)
     GlobalReason.NoUnmeteredNetwork -> said(Case.Unmetered, open, remedy = Remedy.BackUpNow)
     GlobalReason.BatteryLow -> said(Case.Battery, open, remedy = Remedy.BackUpNow)
+    GlobalReason.NotCharging -> said(Case.Charger, open, remedy = Remedy.BackUpNow)
+    GlobalReason.Paused -> said(Case.Paused, open, s.background.pausedUntil, Remedy.Resume)
     else -> null
   }
   if (blocked != null) return stale(s, blocked)

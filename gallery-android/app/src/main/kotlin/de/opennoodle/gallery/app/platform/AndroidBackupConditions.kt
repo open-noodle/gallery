@@ -4,18 +4,22 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED
 import android.os.BatteryManager
+import android.os.Build
+import de.opennoodle.gallery.app.background.AndroidHealth
 import de.opennoodle.gallery.core.backup.BackupConditions
 import de.opennoodle.gallery.core.backup.NetworkKind
+import de.opennoodle.gallery.core.backup.needsLocalNetworkPermission
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /** Watches for as long as the process lives. */
-class AndroidBackupConditions(context: Context, override val foreground: StateFlow<Boolean>) : BackupConditions {
+class AndroidBackupConditions(private val context: Context, override val foreground: StateFlow<Boolean>) : BackupConditions {
   private val manager = context.getSystemService(ConnectivityManager::class.java)
   private val kind = MutableStateFlow(kindOf(manager.activeNetwork?.let(manager::getNetworkCapabilities)))
 
@@ -27,25 +31,54 @@ class AndroidBackupConditions(context: Context, override val foreground: StateFl
   )
   override val batteryLow: StateFlow<Boolean> = low
 
-  /** Android 17 asks first, which comes with its target. */
-  override val localNetworkAllowed: StateFlow<Boolean> = MutableStateFlow(true)
+  private val plugged = MutableStateFlow(context.getSystemService(BatteryManager::class.java).isCharging)
+  override val charging: StateFlow<Boolean> = plugged
+
+  private val local = MutableStateFlow(true)
+  override val localNetworkAllowed: StateFlow<Boolean> = local
+  @Volatile private var serverIsLocal = false
+
+  /** Also when the permission may have changed, which nobody announces. */
+  fun checkLocalNetwork(serverIsLocal: Boolean = this.serverIsLocal) {
+    this.serverIsLocal = serverIsLocal
+    val needed = needsLocalNetworkPermission(Build.VERSION.SDK_INT, context.applicationInfo.targetSdkVersion, serverIsLocal)
+    local.value = !needed || context.checkSelfPermission(AndroidHealth.LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
+  }
+
+  /** Data saver or sleep: the network is there, and not for us. */
+  @Volatile private var blocked = false
+  @Volatile private var capabilities: NetworkCapabilities? = null
 
   init {
     manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
       override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
-        kind.value = kindOf(capabilities)
+        this@AndroidBackupConditions.capabilities = capabilities
+        kind.value = if (blocked) NetworkKind.None else kindOf(capabilities)
+      }
+
+      override fun onBlockedStatusChanged(network: Network, isBlocked: Boolean) {
+        blocked = isBlocked
+        kind.value = if (blocked) NetworkKind.None else kindOf(capabilities)
       }
 
       override fun onLost(network: Network) {
+        capabilities = null
         kind.value = NetworkKind.None
       }
     })
     val receiver = object : BroadcastReceiver() {
       override fun onReceive(context: Context, intent: Intent) {
-        low.value = intent.action == Intent.ACTION_BATTERY_LOW
+        when (intent.action) {
+          Intent.ACTION_BATTERY_LOW -> low.value = true
+          Intent.ACTION_BATTERY_OKAY -> low.value = false
+          BatteryManager.ACTION_CHARGING -> plugged.value = true
+          BatteryManager.ACTION_DISCHARGING -> plugged.value = false
+        }
       }
     }
-    context.registerReceiver(receiver, IntentFilter(Intent.ACTION_BATTERY_LOW).apply { addAction(Intent.ACTION_BATTERY_OKAY) })
+    val actions = IntentFilter()
+    for (action in listOf(Intent.ACTION_BATTERY_LOW, Intent.ACTION_BATTERY_OKAY, BatteryManager.ACTION_CHARGING, BatteryManager.ACTION_DISCHARGING)) actions.addAction(action)
+    context.registerReceiver(receiver, actions)
   }
 
   private fun kindOf(capabilities: NetworkCapabilities?) = when {

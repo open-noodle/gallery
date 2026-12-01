@@ -54,7 +54,8 @@ class Killed(step: String) : Error("killed at $step")
 class Install(val root: File) {
   val phone = Phone()
   var stored = StoredSession()
-  var clock = 1_767_225_600_000L
+  @Volatile var clock = 1_767_225_600_000L
+  val android = Android { clock }
   private var generation = 0
   var folder = File(root, "0").apply { mkdirs() }
     private set
@@ -100,6 +101,7 @@ class App(
   inner class Conditions : BackupConditions {
     override val network = MutableStateFlow(NetworkKind.Unmetered)
     override val batteryLow = MutableStateFlow(false)
+    override val charging = MutableStateFlow(true)
     override val foreground = MutableStateFlow(true)
     override val localNetworkAllowed = MutableStateFlow(true)
   }
@@ -152,6 +154,47 @@ class App(
     scope, sessions, connection, facts, device, phone, sync, journal, conditions, limits = limits, clock = { install.clock }, steps = watch,
     log = { text, e -> logged += "$text ${e?.stackTraceToString() ?: ""}" },
   )
+
+  /** What runs without a screen, begun as the app begins it. Off unless a test wants it. */
+  val background by lazy {
+    val android = install.android
+    conditions.network.value = android.network
+    conditions.foreground.value = android.visible
+    BackgroundBackup(
+      scope, engine, sessions, device, sync, conditions, android, clock = { install.clock }, steps = watch, log = { text, e -> logged += "$text ${e?.stackTraceToString() ?: ""}" },
+    ).also { backgroundIsOn = true }
+  }
+  private var backgroundIsOn = false
+
+  /** The process of the app is there; [visible] is its screen. */
+  fun begin(visible: Boolean = false) {
+    install.android.visible = visible
+    install.android.app = background
+    device.start()
+    ForegroundBackup(scope, engine, sessions, facts, conditions.foreground) { install.clock }.start()
+    background.start()
+  }
+
+  fun show(visible: Boolean) {
+    install.android.visible = visible
+    signals.foreground.value = visible
+    conditions.foreground.value = visible
+  }
+
+  fun network(kind: NetworkKind) {
+    install.android.network = kind
+    conditions.network.value = kind
+  }
+
+  fun charging(on: Boolean) {
+    install.android.charging = on
+    conditions.charging.value = on
+  }
+
+  fun batteryLow(on: Boolean) {
+    install.android.batteryLow = on
+    conditions.batteryLow.value = on
+  }
 
   val session: Session get() = (sessions.state.value as SessionState.Active).session
   val account: AccountKey get() = session.account
@@ -214,6 +257,7 @@ class App(
   suspend fun status() = engine.status()
 
   override fun close() {
+    if (backgroundIsOn) install.android.killed()
     scope.cancel()
     runBlocking {
       journal.close()

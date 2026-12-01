@@ -8,18 +8,14 @@ import de.opennoodle.gallery.core.api.IndexPhase
 import de.opennoodle.gallery.core.api.IndexStatus
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.SyncStatus
+import de.opennoodle.gallery.core.backup.BackgroundRun
 import de.opennoodle.gallery.core.backup.BackupStatus
 import de.opennoodle.gallery.core.backup.BackupTotals
 
-/** One time backup ran without a screen. [end] null: it runs. */
-data class BackgroundRun(val beganAt: Long, val endedAt: Long?, val end: RunEnd?, val uploaded: Int)
-
-enum class RunEnd { Finished, Waiting, StoppedByAndroid, Ended, SignedOut, Failed }
-
-/** Backup while no screen is up. Slice 9 provides it; until then it has nothing to say. */
+/** Backup while no screen is up. */
 data class Background(
   /** It goes on when the app is left. */
-  val carriesOn: Boolean = false,
+  val carriesOn: Boolean = true,
   /** When all that is chosen was last backed up, as far as is known. */
   val goodAt: Long? = null,
   val pausedUntil: Long? = null,

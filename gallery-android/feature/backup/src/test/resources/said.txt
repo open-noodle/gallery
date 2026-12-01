@@ -23,6 +23,8 @@ quota: 132 photos do not fit on your server | Your space there is used up.
 unmetered: 132 photos are waiting for an unmetered network | Mobile data and metered Wi-Fi are not used for backup. You can change that in the options.
 videos-unmetered: 12 photos are waiting for an unmetered network | The rest is not sent over mobile data. You can change that in the options.
 battery: 132 photos are waiting until the battery has more | In the background Gallery stops at a low battery.
+charger: 132 photos are waiting for the charger | You chose to back up only while charging.
+paused: Backup is paused until 17:00 | 132 photos are waiting.
 stale: Backup has not finished for 9 days | 132 photos are waiting for an unmetered network
 uploading: Backing up 132 photos | You can leave the app. It goes on in the background.
 preparing: Preparing 480 photos | Gallery reads each one to see whether your server has it.

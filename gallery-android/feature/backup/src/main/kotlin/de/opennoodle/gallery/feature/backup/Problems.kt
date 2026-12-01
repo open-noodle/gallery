@@ -1,9 +1,7 @@
 package de.opennoodle.gallery.feature.backup
 
 import de.opennoodle.gallery.core.backup.GlobalReason
-
-/** Android's estimate of how much the app is used, which decides how often it may run. */
-enum class StandbyBucket { Active, WorkingSet, Frequent, Rare, Restricted, Unknown }
+import de.opennoodle.gallery.core.backup.StandbyBucket
 
 /** What Android says about the app. Read whenever a screen returns to the front: settings change behind its back. */
 data class SystemFacts(

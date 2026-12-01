@@ -15,10 +15,15 @@ import de.opennoodle.gallery.core.api.ServerState
 import de.opennoodle.gallery.core.api.SyncStatus
 import de.opennoodle.gallery.core.api.UnverifiedNetwork
 import de.opennoodle.gallery.core.backup.AttemptError
+import de.opennoodle.gallery.core.backup.BackgroundRun
 import de.opennoodle.gallery.core.backup.BackupStatus
 import de.opennoodle.gallery.core.backup.BackupTotals
 import de.opennoodle.gallery.core.backup.GlobalReason
+import de.opennoodle.gallery.core.backup.RunEnd
+import de.opennoodle.gallery.core.backup.RunEnded
+import de.opennoodle.gallery.core.backup.RunKind
 import de.opennoodle.gallery.core.backup.Source
+import de.opennoodle.gallery.core.backup.StandbyBucket
 import de.opennoodle.gallery.core.backup.UploadKind
 import de.opennoodle.gallery.core.backup.UploadingFile
 import de.opennoodle.gallery.core.model.DeviceKey
@@ -84,9 +89,9 @@ internal fun situation(
 )
 
 internal val SomeRuns = listOf(
-  BackgroundRun(NOW - 7 * 3_600_000, NOW - 7 * 3_600_000 + 90_000, RunEnd.Finished, 18),
-  BackgroundRun(NOW - DAY, NOW - DAY + 360_000, RunEnd.Waiting, 0),
-  BackgroundRun(NOW - 2 * DAY, NOW - 2 * DAY + 60_000, RunEnd.StoppedByAndroid, 3),
+  BackgroundRun(3, RunKind.Periodic, NOW - 7 * 3_600_000, "", NOW - 7 * 3_600_000 + 90_000, RunEnd(RunEnded.Done), 18, 0),
+  BackgroundRun(2, RunKind.Upload, NOW - DAY, "", NOW - DAY + 360_000, RunEnd(RunEnded.Blocked, "NoUnmeteredNetwork"), 0, 0),
+  BackgroundRun(1, RunKind.Charging, NOW - 2 * DAY, "", NOW - 2 * DAY + 60_000, RunEnd(RunEnded.Stopped, "10"), 3, 0),
 )
 
 /** One of each, by the name it has in the gallery. */
@@ -121,6 +126,8 @@ internal val States: Map<String, Pair<Situation, SystemFacts>> = buildMap {
   blocked("unmetered", GlobalReason.NoUnmeteredNetwork)
   state("videos-unmetered", situation(totals(12_468, ready = 12), videos = GlobalReason.NoUnmeteredNetwork, leftForNow = true))
   blocked("battery", GlobalReason.BatteryLow)
+  blocked("charger", GlobalReason.NotCharging)
+  state("paused", situation(waiting, GlobalReason.Paused, background = Background(pausedUntil = NOW + 3_600_000)))
   state("stale", situation(waiting, GlobalReason.NoUnmeteredNetwork, goodAt = NOW - 9 * DAY), SystemFacts(bucket = StandbyBucket.Rare))
   state("uploading", situation(waiting.copy(keptAsDuplicate = 12, notSupported = 4, inServerTrash = 2, total = waiting.total + 14), uploading = 3))
   state("preparing", situation(totals(12_000, hashing = 480)))

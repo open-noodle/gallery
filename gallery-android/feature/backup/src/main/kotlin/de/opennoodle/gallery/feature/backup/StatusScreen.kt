@@ -80,8 +80,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.opennoodle.gallery.core.backup.BackgroundRun
 import de.opennoodle.gallery.core.backup.BackupGroup
+import de.opennoodle.gallery.core.backup.RunEnded
 import de.opennoodle.gallery.core.backup.Source
+import de.opennoodle.gallery.core.backup.StandbyBucket
 import de.opennoodle.gallery.core.backup.UploadingFile
 import de.opennoodle.gallery.core.backup.VerifyGroup
 import de.opennoodle.gallery.ui.design.components.ActionRow
@@ -511,13 +514,13 @@ private fun Runs(situation: Situation, system: SystemFacts) {
 
 @Composable
 private fun runEnd(run: BackgroundRun): String = tr(
-  when (run.end) {
+  when (run.end?.why) {
     null -> S.backup_run_going
-    RunEnd.Finished -> S.backup_run_finished
-    RunEnd.Waiting -> S.backup_run_waiting
-    RunEnd.StoppedByAndroid -> S.backup_run_stopped
-    RunEnd.Ended, RunEnd.Failed -> S.backup_run_ended
-    RunEnd.SignedOut -> S.backup_detail_signed_out
+    RunEnded.Done -> S.backup_run_finished
+    RunEnded.Blocked -> S.backup_run_waiting
+    RunEnded.Stopped -> S.backup_run_stopped
+    RunEnded.Died, RunEnded.Failed -> S.backup_run_ended
+    RunEnded.SignedOut -> S.backup_detail_signed_out
   },
 )
 

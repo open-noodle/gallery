@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.TaskProgress
 import de.opennoodle.gallery.core.api.TaskState
 import de.opennoodle.gallery.core.backup.GlobalReason
 import de.opennoodle.gallery.core.backup.Source
+import de.opennoodle.gallery.core.backup.StandbyBucket
 import de.opennoodle.gallery.core.backup.UploadKind
 import de.opennoodle.gallery.core.backup.UploadingFile
 import de.opennoodle.gallery.core.model.AppError

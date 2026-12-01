@@ -49,12 +49,72 @@ class JournalTest {
     close()
     val connection = driver.open(file.path)
     val sql = connection.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").use { buildList { while (it.step()) add(it.getText(0)) } }
-    assertEquals(listOf("accepted", "account", "attempt", "followup", "install", "manual"), sql)
-    assertEquals(2L, connection.prepare("PRAGMA user_version").use { it.step(); it.getLong(0) })
+    assertEquals(listOf("accepted", "account", "attempt", "followup", "install", "manual", "run", "watch"), sql)
+    assertEquals(3L, connection.prepare("PRAGMA user_version").use { it.step(); it.getLong(0) })
     connection.close()
     // Editing a script that has shipped leaves installations behind: add another one.
-    val digest = Sha1(Sha1.digest().digest(JournalDatabase.script(1).encodeToByteArray())).hex
-    assertEquals("schema/1.sql was changed", SCHEMA_1, digest)
+    for ((i, shipped) in listOf(SCHEMA_1, SCHEMA_2, SCHEMA_3).withIndex()) {
+      val digest = Sha1(Sha1.digest().digest(JournalDatabase.script(i + 1).encodeToByteArray())).hex
+      assertEquals("schema/${i + 1}.sql was changed", shipped, digest)
+    }
+  }
+
+  @Test
+  fun `a journal of slice 8 keeps all it has`() {
+    driver.open(file.path).apply {
+      val script = JournalDatabase.script(1).lineSequence().map { it.substringBefore("--").trimEnd() }.filter { it.isNotBlank() }.joinToString("\n")
+      for (sql in script.split(";").map { it.trim() }.filter { it.isNotEmpty() } + listOf(
+        "INSERT INTO account (id, user_id, local, enabled, mobile_videos) VALUES (1, x'00000000000000010000000000000001', 'here', 1, 1)",
+        "INSERT INTO attempt VALUES (1, 'external', 'v1', 7, 10, 20, NULL, 'r', 'failed', 2, 0, 5, 6, 'Failed', NULL)",
+        "PRAGMA user_version = 1",
+      )) prepare(sql).use { while (it.step()) continue }
+      close()
+    }
+    journal {
+      assertEquals(BackupSettings(true, NetworkRules(videosOnMobileData = true), chargingOnly = false, delaySeconds = 30, pausedUntil = null), settingsNow(me))
+      assertEquals(photo, attempts(me).single().source)
+      assertEquals(Watch(), watch())
+      assertEquals(emptyList<BackgroundRun>(), runs(me, 10))
+    }
+  }
+
+  @Test
+  fun `what ran is kept, with what ended it, and not for ever`() = journal {
+    val first = runBegan(me, RunKind.Upload, "active", 100)
+    assertNull(runs(me, 1).single().end)
+    runEnded(first, RunEnd(RunEnded.Stopped, "10"), 3, 1, 200)
+    runEnded(first, RunEnd(RunEnded.Done), 0, 0, 300)
+    assertEquals("the first end counts", BackgroundRun(first, RunKind.Upload, 100, "active", 200, RunEnd(RunEnded.Stopped, "10"), 3, 1), runs(me, 1).single())
+    val dead = runBegan(me, RunKind.Transfer, "", 400)
+    val alive = runBegan(me, RunKind.Upload, "", 500)
+    runsDied(500, 450, "LowMemory")
+    assertEquals(listOf(null, RunEnd(RunEnded.Died, "LowMemory")), runs(me, 2).map { it.end })
+    assertEquals(listOf(alive, dead), runs(me, 2).map { it.id })
+    assertEquals(450L, runs(me, 2)[1].endedAt)
+    runsDied(501, 1, null)
+    assertEquals("not before it began", 500L, runs(me, 1).single().endedAt)
+    assertEquals(emptyList<BackgroundRun>(), runs(you, 10))
+    repeat(600) { runBegan(me, RunKind.Upload, "", it.toLong()) }
+    assertTrue(runs(me, 1_000).size in 500..502)
+  }
+
+  @Test
+  fun `the watch, the good times and the pause survive`() {
+    journal {
+      watch { Watch(5, 6, Interruption(7, InterruptedBy.ForceStop)) }
+      good(me, 9)
+      choose(me, BackupSettings(true, NetworkRules(true, false), true, 600))
+      pause(me, 77)
+    }
+    journal {
+      assertEquals(Watch(5, 6, Interruption(7, InterruptedBy.ForceStop)), watch())
+      watch { it.copy(interruption = null, armedAt = null) }
+      assertEquals(Watch(null, 6, null), watch())
+      assertEquals(9L to null, goodAt(me) to goodAt(you))
+      assertEquals(BackupSettings(true, NetworkRules(true, false), true, 600, 77), settingsNow(me))
+      pause(me, null)
+      assertNull(settingsNow(me).pausedUntil)
+    }
   }
 
   @Test
@@ -287,5 +347,7 @@ class JournalTest {
 
   private companion object {
     const val SCHEMA_1 = "e2c82eb367d406d0411601e5640b1c3a25cdf103"
+    const val SCHEMA_2 = "ff0088dde1d11b5964490c00cf1d48d15c90484f"
+    const val SCHEMA_3 = "865a26de785c3135d76a98db3184acde62f9654e"
   }
 }
