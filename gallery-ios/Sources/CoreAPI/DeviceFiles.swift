@@ -164,8 +164,8 @@ public protocol DeviceIndexStore: Sendable {
 
   func putAlbums(_ albums: [AlbumUpdate]) async throws
 
-  /// Which smart albums these photos are in, as a whole. Other albums stay.
-  func setSmartAlbums(_ albums: [DeviceKey: Set<String>]) async throws
+  /// Which user and smart albums these photos are in, as a whole. Shared albums stay.
+  func setAlbums(_ albums: [DeviceKey: Set<String>]) async throws
 
   func finish(_ end: ScanEnd) async throws
 

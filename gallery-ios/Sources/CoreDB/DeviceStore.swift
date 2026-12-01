@@ -65,17 +65,17 @@ public struct DeviceStore: DeviceIndexStore {
     }
   }
 
-  public func setSmartAlbums(_ albums: [DeviceKey: Set<String>]) async throws {
+  public func setAlbums(_ albums: [DeviceKey: Set<String>]) async throws {
     try await db.write { transaction in
-      let keys = try transaction.query("SELECT id, album_key FROM device_album WHERE kind = 'smart'") { ($0.text(0), $0.long(1)) }
-      let smart = Dictionary(uniqueKeysWithValues: keys)
+      let keys = try transaction.query("SELECT id, album_key FROM device_album WHERE kind IN ('user', 'smart')") { ($0.text(0), $0.long(1)) }
+      let known = Dictionary(uniqueKeysWithValues: keys)
       for (photo, ids) in albums {
         guard let row = try transaction.deviceRow(photo) else { continue }
         let stays = try transaction.query("""
           SELECT m.album_key FROM device_album_asset m JOIN device_album a ON a.album_key = m.album_key
-          WHERE m.row_key = ?1 AND a.kind <> 'smart'
+          WHERE m.row_key = ?1 AND a.kind NOT IN ('user', 'smart')
           """, row) { $0.long(0) }
-        try transaction.setAlbums(of: row, to: Set(stays).union(ids.compactMap { smart[$0] }))
+        try transaction.setAlbums(of: row, to: Set(stays).union(ids.compactMap { known[$0] }))
       }
     }
   }

@@ -30,7 +30,10 @@
       "SQLITE_THREADSAFE": "2"
     }
   },
-  "tests": { "FixtureTests": ["CoreModel"], "GraphTests": [] },
+  "tests": {
+    "CoreDeviceTests": ["CoreModel", "CoreAPI", "CoreDevice", "CoreDB"],
+    "FixtureTests": ["CoreModel"], "GraphTests": []
+  },
   "plain": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "GalleryStrings"],
   "appleInPlain": ["Foundation", "CryptoKit", "Security", "Network", "Synchronization", "os"]
 }
