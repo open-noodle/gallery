@@ -4,7 +4,7 @@
     "CoreAPI": ["CoreModel"],
     "CoreHTTP": ["CoreModel", "CoreAPI"],
     "CoreREST": ["CoreModel", "CoreAPI", "CoreHTTP"],
-    "CoreDB": ["CoreModel", "CoreAPI"],
+    "CoreDB": ["CoreModel", "CoreAPI", "CSQLite"],
     "CoreSync": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB"],
     "CoreDevice": ["CoreModel", "CoreAPI"],
     "CoreBackup": ["CoreModel", "CoreAPI", "CoreHTTP"],
@@ -16,6 +16,19 @@
     "UITimeline": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureConnect": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureSettings": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion"]
+  },
+  "c": {
+    "CSQLite": {
+      "SQLITE_DEFAULT_MEMSTATUS": "0",
+      "SQLITE_DQS": "0",
+      "SQLITE_ENABLE_LOCKING_STYLE": "0",
+      "SQLITE_ENABLE_STAT4": "1",
+      "SQLITE_LIKE_DOESNT_MATCH_BLOBS": "1",
+      "SQLITE_OMIT_DEPRECATED": "1",
+      "SQLITE_OMIT_LOAD_EXTENSION": "1",
+      "SQLITE_OMIT_SHARED_CACHE": "1",
+      "SQLITE_THREADSAFE": "2"
+    }
   },
   "tests": { "FixtureTests": ["CoreModel"], "GraphTests": [] },
   "plain": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "GalleryStrings"],
