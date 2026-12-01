@@ -126,16 +126,16 @@ A new database on a **bundled** SQLite. It keeps Flutter's entity vocabulary (th
   │
  core:backup  core:media  core:image      above core:api; media implements its ports
   │
- core:api     ports and value types ◄── core:db, core:sync (implementations)
+ core:api     ports and value types ◄── core:db, core:sync, core:device (implementations)
  core:model
  core:http    session, transport, endpoints (Android key store and network state injected);
               seen by rest, sync, image, backup, feature:viewer's video player
  core:rest    plain server features (shared links, activity, cleanup, search options, …)
 ```
 
-`core:model`, `core:api`, `core:http`, `core:db` and `core:sync` hold no Android code. A module-graph test fails the build on any other edge.
+`core:model`, `core:api`, `core:http`, `core:db`, `core:device`, `core:sync` and `core:backup` hold no Android code. `core:device` is the device index and the hasher: what to scan, what may go, what to hash; reading the phone is `core:media`'s and storing `core:db`'s, both behind ports. A module-graph test fails the build on any other edge.
 
-`core:api` is six ports, not one large interface: **Session, Timeline, AssetMutations, Collections** (albums, spaces, people), **DeviceCatalog, SyncStatus**. Features that only call the server use `core:rest` directly; a core swap would not touch them.
+`core:api` is six ports, not one large interface: **Session, Timeline, AssetMutations, Collections** (albums, spaces, people), **DeviceCatalog, SyncStatus**. Beside them, for `core:backup` and for no screen, `BackupFacts`: what device rows and synced rows together say about uploads. Features that only call the server use `core:rest` directly; a core swap would not touch them.
 
 ### 4.2 Shared types
 
@@ -170,10 +170,10 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 
 1. Write, then ack, in order, one run per type. Handlers are idempotent; deletes tolerate missing rows.
 2. No foreign keys where streams can arrive out of order. Memory links are therefore stored as they arrive instead of parked.
-3. Every type the app requests, and every entity type those can return, has a decoder and handler, enforced by an enum test.
-4. Declared `features.syncRequestTypes` beat version checks; absent is not empty; where nothing is declared, today's version rules apply.
+3. Every type the app requests, and every entity type those can return, has a decoder and handler, enforced by an enum test. A type of a later server, or a line without its id, is held back: that type is not acknowledged from there on, so the server sends it again; everything else goes on, nothing is pruned in that stream, and `SyncCompleteV1` is not acknowledged. In a resync, tables it can bring rows to, and what is said about those rows, are not swept (an unknown type: none is); their stale rows stay visible, never count as backed up, and the reset goes on until a stream settles them. After the server's one reset nothing acknowledged is left for it to count 30 days from, so the app starts over itself after 30 days without a whole stream, once. Backup waits only while what is held decides which of the user's own photos the server has: assets, asset deletes, single-type resets, and later forms of those. The status says what is held.
+4. Declared `features.syncRequestTypes` beat version checks; absent is not empty; where nothing is declared, today's version rules apply, with one correction: space albums only from 5.2.0 and hidden ones from 5.6.0. The Flutter app asks for both from 5.0.1 on, which 5.1.0 to 5.2.2 answer with 400 for the whole stream (measured on 5.2.0).
 5. Pruning runs only after `SyncCompleteV1` with a known user, over six paths: owner, partner, album, space, space album, space library. Types are never pruned on an incomplete stream, and a stream without `SyncCompleteV1` is incomplete (today it counts as success).
-6. `SyncResetV1` replaces remote and fork data and no device table. Existing rows are marked stale and **stay visible** until the resync's `SyncCompleteV1`, then whatever was not seen again is removed. Today the tables are emptied first, so after a month offline the timeline would go blank while it reloads. Rows marked stale never count as backed up. Links from device albums to server albums are stored per `AccountKey`, survive, are unusable until a complete sync, and are dropped only when a complete sync proves the album gone (today a reset loses them).
+6. `SyncResetV1` replaces remote and fork data and no device table. Existing rows are marked stale and **stay visible** until the resync's `SyncCompleteV1`, then whatever was not seen again is removed. Today the tables are emptied first, so after a month offline the timeline would go blank while it reloads. Rows marked stale never count as backed up. Links from device albums to server albums are stored per `AccountKey`, survive, are unusable until a complete sync, and are dropped only when a complete sync proves the album gone (today a reset loses them). What was not seen again goes in steps, so that other writes get in between. A stream asks the server to start over (`reset`) while nothing of this session has been stored: its checkpoints would be of rows that are not here.
 7. One writer at a time, one process. A new session for another account clears remote tables before its first stream.
 8. Websocket, foreground only: upload-ready batched (5 s, at most 10 s), edit-ready awaited by the editor, config updates refresh capabilities.
 9. **Sign-out** turns backup off and clears token, PIN, widget credentials, endpoint switching and its consent; it keeps hashes, server address, headers, certificate. Album choices are offered again only to the same `AccountKey`. **A 401** counts only from a host already verified as this account's server; another machine at the local address proves nothing. It ends the session and clears account data, PIN and widget token, but keeps backup on for the same account to resume. A late 401 for an old token changes nothing.
@@ -186,7 +186,7 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 - The core owns device rows, hashes, scope, and one set-based query `backupWork(after, limit)` plus its counts.
 - `backup.sqlite` is a journal of what cannot be derived: attempts (`AccountKey`, device key, version, request id, phase, next attempt, error), accepted ids, manual requests. It lives outside the core, so a core switch leaves it alone.
 - Order: journal `sending` → send → journal `accepted(id)` → optional stacking as its own retried phase. After a kill, `sending` becomes `checking`, never straight to upload.
-- No automatic upload is planned before a complete sync in this session: after sign-in, a reset or a 401 the tables are empty and every photo would look missing. The status says "checking", not "waiting".
+- No automatic upload is planned before a complete sync in this session: after sign-in, a reset or a 401 the tables are empty and every photo would look missing. The status says "checking", not "waiting". The same while a part that decides about the user's own photos cannot be read (4.4, rule 3): "Gallery can't read part of your server's data; update the app".
 - Reasons are either global, computed once (checking, no unmetered network, server unreachable, local network not allowed, permission, quota, battery, signed out, off), or per photo (changed, unreadable, too large, rejected).
 
 **What "backed up" means**
@@ -210,15 +210,20 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 - A null cursor or failed query is an error, never "empty". Lost permission or a missing volume freezes rows; nothing is deleted or rehashed.
 - Under partial photo access, every resume and every picker result compares the full visible set, because newly allowed photos keep their old generation (measured). Partial access is its own status ("only the photos you selected"), never "all backed up".
 - Moving a photo between albums never deletes and re-adds it. Pending and trashed items are skipped.
+- A scan ends by comparing the ids of all there is with what is indexed: what is missing here is read whatever its generation, and what is missing there goes only under full access, after version, volume and access were read again and had not changed. Otherwise the row is **unavailable**: kept with its checksum, not planned, not hashed, not counted. So is a row whose file is not on the disk (kept in a cloud), and a file whose card is out. Under partial access no generation is stored.
+- The store keeps no path that survives a rebuild except folder and name, and a folder's bucket id is made from its path: that is the match. Another size or time at the same place is an edit, so the row and its previous checksum stay.
+- The **previous checksum** is the one the server may hold: an edit of an edit that was never uploaded does not replace it.
 
 **Hash and upload**
 
 - SHA-1 of the unredacted original, read the same way for hash and upload (`setRequireOriginal`, and the original media format on API 31+). Without location permission the app says so and waits.
-- Re-read the file version just before sending. Hash while sending; on a mismatch stop before the final boundary so no server keeps a torn file. That and a checksum-mismatch 400 both return the photo to discovery, with a cap.
+- Re-read the file version just before sending. Hash while sending; on a mismatch stop before the final boundary so no server keeps a torn file. That and a checksum-mismatch 400 both return the photo to discovery, with a cap. When the file did not change while it was sent and its bytes are others than those that were hashed, the new checksum is stored there and then: nothing else tells the index of an edit within the second.
+- The HTTP client never sends a body again by itself, not even on a connection that had died: it would not ask first, and a lost answer would cost the whole file once more. The uploader asks and sends again at once the first time, then waits.
+- An id the server accepted is looked for in sync. Two complete syncs without it, of which the second began after the upload, and it is asked about: gone means "nothing". There says little at first, because servers leave out of a stream what they are changing at that moment (measured: new photos, for a sync or two); after an hour it means that everything is synced again, once per session.
 - Fields as today: device favorite, original name with extension fallback, dates without EXIF, duration, device id. Newest first. 200 and 201 both succeed.
 - One uploader. Manual and share uploads use the same engine, jump the queue and ignore network rules; a manual and an automatic upload of one version are one job. Deselecting an album lets a running upload finish. A file deleted mid-upload aborts and is dropped once the index confirms.
 - "Wi-Fi" means an **unmetered** network, as today, checked per upload and while running. In background the battery must not be low, as today. Jobs use a `NetworkRequest` without `VALIDATED` (plus `NOT_METERED` when the rule applies): it fires on Wi-Fi without internet on 11, 14 and 16 (measured), where `NETWORK_TYPE_*` never does. Reachability itself is checked by us.
-- Per-photo backoff, clamped so a clock change cannot stall it. If the journal cannot be written (device full), stop.
+- Per-photo backoff, clamped so a clock change cannot stall it. A photo during whose upload the process ended three times in a row waits like one that failed. After five failures of the server's in a row, of different photos, it is left alone for a while. If the journal cannot be written (device full), stop.
 - Accounts: every upload carries its session generation. After another user signs in, nothing of the previous account's queue is sent.
 - Backup off: nothing uploads, sync and hashing of selected albums continue, as today. Signed out: nothing runs. A setting takes effect at once (today the delay does nothing until charging is toggled).
 
@@ -360,11 +365,22 @@ From `i18n/` plus the overlay, branded by `branding/i18n/`, formatted at runtime
 | Years, Months, All; pinch in All; scrubber; placeholders | Prototype + report section 2 |
 | Viewer: shared-element open and close, filmstrip, details by dragging up | Prototype |
 | Dock: Photos, Spaces or Albums, Library, Search; folds on scroll. On tablets the bar stays at the **bottom**, as on iOS, with Photos, Albums, Spaces, Library and Search (owner, 2026-12-01). Phones in landscape use the rail. A later setting may let tablet users choose the rail | `2026-11-17-mobile-nav-dock-design.md`. The prototype's pill becomes its grouping row |
-| Search mode | `2026-10-23-mobile-search-redesign-design.md` |
+| Search: what it does, including every filter and its counts | `2026-10-23-mobile-search-redesign-design.md`. Parity is required; its look is not (owner, 2026-12-01) |
 | Cleanup | `2026-10-29-mobile-library-cleanup-design.md` |
 | Motion language | `2026-10-23-mobile-motion-language-design.md`, carried into section 6 |
 
-Open from the report: pinch direction in Months and Years; headings at dense levels; Back from Years/Months/All; Years columns on a tablet in landscape; the days panel. Added by the review: the **Group by** (day, month) and **tiles per row** settings against density levels.
+**Dates and zooming in All** (owner, 2026-12-01, worked out in the iOS prototype; `research/2026-12-01-native-ios-prototype.md` on its branch, both apps alike):
+
+- A grid filled with photos, no day headings. Day headings are a choice in the display-options menu. This replaces the Group by setting; tiles per row seeds the starting density.
+- The title is the time on screen: a day, a range of days, months or years. It rolls, at most a few times a second.
+- The two middle dense levels are one unbroken flow. Months are light chips down the leading edge at the row where each starts; a long press selects the month. The furthest level has a gap between years and no labels.
+- Dates fade out when a pinch starts and return when it settles.
+- Photos do not slide sideways. Every other unbroken density starts part-way along its first row, so the pinched photo and its neighbours sit in the same cells at both. That row never changes; the others fade in place. The first row straightens once the top of the list rests on screen. Steps to or from day headings and year gaps cannot do this.
+- The incoming grid waits for its pictures (at most 0.5 s) and fades over at least 240 ms above an opaque background. Both ends of the list stay pinned.
+- The scrubber is on Months and Years too.
+- On a tablet the bar keeps its own width and does not fold; the grouping row is a pill of its own.
+
+Open from the report: pinch direction in Months and Years; Back from Years/Months/All; Years columns on a tablet in landscape; the days panel.
 
 ### 5.2 To prototype
 
@@ -463,9 +479,9 @@ Every row can be interrupted. Reduced motion is a `quick` fade unless stated.
 | Dock fold | All geometry on one `dock` value, 24 px down or up, 30 px from top [E] | |
 | Tab switch | Fade, 98.5→100%, `base`; highlight on `dock` [E] | Tick |
 | Years, Months, All | Upper layer swells 1→1.7 and fades, lower settles from the tapped card, `depth` [E] | Tick |
-| Pinch in All | Two anchored layouts cross-fade, speed carried into `density` [E] | Tick per level |
+| Pinch in All | The pinched row stays in place; the other rows fade to the next density, one spring settles size and position (5.1) [E] | Tick per level |
 | Pinch in Months, Years | Steps, following 45% of the finger, then `photo` [E] | Tick |
-| Scrubber | 1:1, ribbon bulge, hides when idle [E] | Start, fast tick per month, tick per year, end |
+| Scrubber (All, Months, Years) | 1:1, ribbon bulge, hides when idle [E] | Start, fast tick per month, tick per year, end |
 | Viewer open | Cell to full, crop and corner together, `flight` [E] | |
 | Viewer close | `flight`, starting with the finger's speed, to the photo's **current** cell; off screen: reveal, then fly [E]; no source (widget, link): shrink to 90% and fade [P] | End on drag |
 | Swipe photos | 1:1, 16 dp gap, controls stay [E] | |
@@ -627,7 +643,7 @@ On `main`: 372 test files, about 3,170 cases (v4.0 has slightly more). Dart cann
 | Cold start to first photos | from a Flutter baseline measured in slice 13; offline the same within 10% |
 | A new device photo visible | 2 s |
 | Grid and transitions **while** syncing, hashing and uploading | same as idle |
-| Backup | time, battery and memory for 1,000 photos; scan of 50,000. Baselines in 7 to 9 |
+| Backup | time, battery and memory for 1,000 photos; scan of 50,000. Baselines in 7 to 9. Slice 7, device pending: emulator (API 36, 20,000 files) first scan 4.4 s, a new photo 90 ms, nothing changed 5 ms, 4 threads hash 480 files/s of 20 KB, Java heap 2 MB after it; JVM (50,000, without the media store) first scan 1.0 to 1.5 s, a rebuilt store 1.4 to 1.8 s, one new photo 30 to 50 ms |
 | App size | recorded from slice 2 |
 
 **The prototype today** (latest run `6-months-density`): phone peak memory 631 MB; tablet day fling gap 58 to 75 ms; tablet pinch out 1.0 to 1.5% over 33 ms; Months and Years 2 to 12% over 33 ms. These miss the budgets. The earlier `5-grid-final` run also had 2 tablet stalls and a 108 ms gap.
@@ -663,7 +679,7 @@ The delivery order and its gates, kept here as a recorded exception to the `spec
 | 5 | **Connect.** 5a session, password, transport, log export. 5b OAuth, mTLS, headers, older servers. A plain sign-in screen until P10 | Works with Gallery main, a Gallery without declared sync types, and stock Immich; sign-out and 401 rules tested |
 | 6 | **Sync.** 6a database spike and schema (rows can be marked stale). 6b upstream assets and albums, ack, reset. 6c fork streams. 6d people, memories, rest, prune, websocket, config and preferences, scale, reachability | A reset never empties the visible tables; recorded streams give equal exports in both apps; conformance suite started; 100k-row test passes |
 | 7 | **Device index and hashing** | Works with no server at all; a new photo is in the index within 2 s of being taken with the app open, or of returning. Tests for every rule in 4.5: version, generation, same-second edits, moves, volumes, permission lost and partial. The Flutter-database reader is built here: hashes and choices equal Flutter's on the owner's phone. Needs the Flutter database export, hidden in release builds today (`sync_status_and_actions.dart`): **one small Flutter change ships first** |
-| 8 | **Upload engine.** 8a spike of transfer jobs, quotas and vendor limits (**done 2026-12-01**, phone on charger and emulators). 8b journal, plan, check, upload, fault hooks. 8c edits, stacking, manual | Every row of both tables in 4.5 has a test; the plan equals Flutter's on the owner's phone or each difference is explained |
+| 8 | **Upload engine.** 8a spike of transfer jobs, quotas and vendor limits (**done 2026-12-01**, phone on charger and emulators). 8b journal, plan, check, upload, fault hooks. 8c edits, stacking, manual (**8b and 8c code complete**; the comparison on the owner's phone is open) | Every row of both tables in 4.5 has a test; the plan equals Flutter's on the owner's phone or each difference is explained |
 | 9 | **Background backup** | Device matrix (D8): photo with app closed, reboot, doze, networks (metered, unmetered, VPN, Wi-Fi without internet), charger, app left mid-upload, long first backup; force stop and hibernation recover on next open |
 | 10 | **Backup screens.** 10a status and first run (before the soak). 10b options, failures, verify, notices | Every state reachable, its sentence true |
 | 11 | **Proof** | A seeded kill at every journal step plus injected faults, all pass; random runs nightly; then two weeks on the owner's phone with Flutter's backup off and Verify showing nothing missing, on a **pinned** backup build so stage 2 can continue. A behaviour change in sync, device index or upload restarts the two weeks |
@@ -734,7 +750,7 @@ Order within stages 3 and 4 is free, except: 23 after 22; 23's location parts af
 | D3 | Oldest Android version? (3.3) | **Decided:** Android 11 |
 | D4 | Stale-backup notices, removed from Flutter by #892? (4.5) | **Decided:** yes |
 | D5 | Library direction? (5.3) | **Decided 2026-12-01:** A with C's pinned row |
-| D6 | Open timeline questions, Group by and tiles per row (5.1) | In the prototype |
+| D6 | Open timeline questions (5.1). Headings, Group by and zooming are decided | In the prototype |
 | D7 | Build slices 2 to 9 while the prototype is reviewed? | **Decided:** yes |
 | D8 | Test devices? Slice 9 wants Samsung, Xiaomi and Pixel over Android 11, 14, 16, and a 4 GB phone | **Decided:** start with A52 and Redmi, emulators marked as such; borrow the rest before slice 9 closes, because it unlocks device deletion |
 | D9 | How a photo opens and closes | **Decided 2026-12-01:** as energetic as the current app (`flight`, 6.2). "Even jumpier" can be compared in the prototype |
@@ -822,6 +838,24 @@ File names are under `mobile/lib/` (or `mobile/android/`); find them with `git l
 | 36 | Folders: sort toggle, no selection | `folder.page.dart` |
 | 37 | Cast icon on every main bar while casting; a device-only photo stops casting with a message | `immich_sliver_app_bar.dart`, `asset_viewer.page.dart` |
 | 39 | A throw never uncovers a blank card and never waits for a decode; back asks apply, discard, keep going | cleanup design, `cleanup_deck.dart` |
+
+| 5 | Log screen: list, detail with copy, clear all | `app_log*.page.dart` |
+| 6 | Album, stack, delete, trash, restore, hidden and update socket events each start a sync | `websocket.provider.dart` |
+| 6 | Data the app cannot read is held back: it never completes a sync for backup, and never sweeps rows | found by the iOS session |
+| 10 | Album choice: select all, deselect all, removable chips, view an album's photos. Changing albums restarts hashing and a running backup | `backup_album_selection.page.dart` |
+| 10 | Preparing and ready counts; remainder rows with album, date and checksum; upload speed; screen stays on here and in Free up space | `backup.page.dart`, `free_up_space_settings.dart` |
+| 10, 16 | Grouped upload and per-file download notifications | iOS audit |
+| 12 | Server-out-of-date notice for admins only; features a server lacks are hidden and never requested; two-pane settings on tablets; cleanup row with a live subtitle; partner rows in Library (as the spec has them in the quiet group) | iOS audit, `settings.page.dart` |
+| 15 | Motion-photo button in the viewer's top bar; edit only for still images | `motion_photo_action_button.widget.dart`, `edit_asset.action.dart` |
+| 17, 18, 39 | Pull to refresh on Albums, Spaces and Cleanup | `album.page.dart`, `spaces.page.dart`, `cleanup_overview.page.dart` |
+| 17 | Pending-uploads sheet in an album | iOS audit |
+| 18 | Space card: new-photos dot, "Anna added 12 new", member avatars; albums shelf on the space page | iOS audit |
+| 18 | Two owner settings for editors (add members, change roles), each server default, on or off | `space_member_permissions.dart` |
+| 21 | Recently updated people and A-Z in the People sheet; `@` and `#` in the field | iOS audit |
+| 23 | Create a tag in the tag picker; age when taken in the people strip | iOS audit, not checked here |
+| 37 | Slideshow: slow zoom and pause | iOS audit |
+
+Rows marked "iOS audit" come from the iOS session's reading of `main` (section 10 of `2026-12-01-native-ios-app-design.md` on `feat/native-ios`); about a dozen were checked here and held.
 
 Backup failures already fixed once in Flutter, each a regression test in 7 to 9: re-uploading what the server has (immich-31941), stacking an upload with itself (immich-31851), no retry on reconnect (immich-30909), previous-checksum timing (immich-31577, immich-31082), wrong dates without EXIF (immich-29193), sync frozen after resume (immich-28082), counters below zero (immich-26215), trashing after a cancelled prompt (immich-32522), a partner's checksum taken for one's own (immich-29973), server address in logs (immich-32550), a moved photo deleted by the album sweep.
 

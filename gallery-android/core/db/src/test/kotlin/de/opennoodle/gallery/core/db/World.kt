@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.db
 
+import de.opennoodle.gallery.core.api.AlbumSelection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.LibraryView
@@ -106,7 +107,7 @@ class World(val db: CoreDatabase, val path: String) {
         DeviceKey("external_primary", "v1", mediaId++), key, name, extension, type, style, 1_000, millis(at), 1, millis(at),
       ),
       zone,
-    )
+    )!!
     if (checksum != null) setChecksum(row, 1_000, millis(at), sha1(checksum))
     files[row] = name
     row

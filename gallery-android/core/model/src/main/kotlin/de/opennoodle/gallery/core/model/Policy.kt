@@ -1,7 +1,12 @@
 package de.opennoodle.gallery.core.model
 
 /** What a server can do. Later slices add theirs; a name the server does not declare is simply not here. */
-enum class Capability { SharedSpaces, SpaceAlbums, Trash, SmartSearch, Map, Memories, DeclaredSyncTypes }
+enum class Capability {
+  SharedSpaces, SpaceAlbums, Trash, SmartSearch, Map, Memories, DeclaredSyncTypes,
+
+  /** A favorite is the viewer's own, for any photo they see. */
+  ViewerFavorites,
+}
 
 /**
  * Absent means "no" and "not known yet" alike, so a control is hidden until the server says otherwise. [loaded] tells the
@@ -33,6 +38,13 @@ enum class SpaceRole {
 data class Policy(val spaceRole: SpaceRole? = null, val readOnly: Boolean = false) {
   val canEditSpace: Boolean get() = !readOnly && (spaceRole == SpaceRole.Editor || spaceRole == SpaceRole.Owner)
   val canManageSpace: Boolean get() = !readOnly && spaceRole == SpaceRole.Owner
+
+  // Read-only mode, for handing the phone to somebody: photos can be looked at and nothing else.
+  val canSelect: Boolean get() = !readOnly
+  val canAct: Boolean get() = !readOnly
+  val canSearch: Boolean get() = !readOnly
+
+  fun canOpen(tab: Tab): Boolean = !readOnly || tab == Tab.Photos
 
   companion object {
     val Denied = Policy()

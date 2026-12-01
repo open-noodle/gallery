@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.core.media.mediaPermissions
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -59,10 +60,20 @@ class ManifestTest {
   }
 
   @Test
+  fun `the permissions for photos are those that are asked for, with the old one only where there is no other`() {
+    val declared = xml("AndroidManifest.xml").getElementsByTagName("uses-permission").elements()
+      .associate { it.getAttribute("android:name") to it.getAttribute("android:maxSdkVersion") }
+    for (sdk in 30..37) for (permission in mediaPermissions(sdk)) assertTrue("$permission on $sdk", declared[permission]?.let { it.isEmpty() || it.toInt() >= sdk } == true)
+    assertEquals("32", declared["android.permission.READ_EXTERNAL_STORAGE"])
+    // Nothing may be deleted or changed on this phone before slice 11 (spec 10).
+    assertEquals(emptyList<String>(), declared.keys.filter { "WRITE" in it || "MANAGE" in it })
+  }
+
+  @Test
   fun `other apps get only what is handed to them`() {
     val provider = application.getElementsByTagName("provider").elements().single()
     assertEquals("false", provider.getAttribute("android:exported"))
     val paths = xml("res/xml/shared_files.xml").childNodes.elements()
-    assertEquals(listOf("cache-path" to "shared/"), paths.map { it.tagName to it.getAttribute("path") })
+    assertEquals(listOf("cache-path" to "shared/", "cache-path" to "outgoing/"), paths.map { it.tagName to it.getAttribute("path") })
   }
 }

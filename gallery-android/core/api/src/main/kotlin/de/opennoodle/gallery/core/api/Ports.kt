@@ -1,8 +1,11 @@
 package de.opennoodle.gallery.core.api
 
 import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import java.io.OutputStream
@@ -188,17 +191,68 @@ data class UnverifiedNetwork(val id: String) {
   override fun toString() = "UnverifiedNetwork"
 }
 
-/** Scopes, snapshots, details in batches. Slice 13. */
-interface TimelinePort
+/** Albums, spaces, people. Slice 17; spaces and what goes into them 18 and 19. */
+interface CollectionsPort {
+  /** Every photo has to be the viewer's, see [spaceTargets]. */
+  suspend fun addToSpace(space: RemoteId, assets: List<RemoteId>): MutationResult
 
-/** Favorite, archive, trash and the rest. Slice 16. */
-interface AssetMutationsPort
+  suspend fun removeFromSpace(space: RemoteId, assets: List<RemoteId>): SpaceRemoval
+}
 
-/** Albums, spaces, people. Slice 17. */
-interface CollectionsPort
+/** What removing photos from a space did. [albums] hold those [kept]: empty when a library does, null when it is not known. */
+class SpaceRemoval(val removed: List<RemoteId>, val kept: Int, val albums: List<String>?)
 
-/** Device albums, rows and hashes. Slice 7. */
-interface DeviceCatalogPort
+/** What is known to be here of what the server has. */
+data class SyncStatus(
+  val isRunning: Boolean = false,
+  /** Lines stored by the running sync. */
+  val received: Int = 0,
+  /** When a whole stream had last arrived, in this session (epoch milliseconds). Null: what is missing may only not be here yet. */
+  val completedAt: Long? = null,
+  /** Parts of the server's data this version cannot read. They wait on the server for one that can: update the app. */
+  val held: Set<String> = emptySet(),
+  /** One of [held] decides which of the user's own photos the server has, so nothing is planned for backup. */
+  val holdsBackup: Boolean = false,
+  /** Why the last sync did not finish. Null while one runs and after one that did. */
+  val error: AppError? = null,
+)
 
-/** Slice 6. */
-interface SyncStatusPort
+interface SyncStatusPort {
+  val status: StateFlow<SyncStatus>
+
+  /** The signed-in user's preferences, as last synced. Null while nobody is signed in or none have arrived. */
+  val preferences: Flow<UserPreferences?>
+
+  /** Assets whose edit the server has finished, once that is stored. For the editor that waits for it. */
+  val edited: Flow<RemoteId>
+
+  /** Waits for the running sync, or for one it starts. True when a whole stream arrived, see [SyncStatus.held]. */
+  suspend fun sync(): Boolean
+
+  /** Something changed on the server. Syncs soon, and once more when a sync is running. */
+  fun request()
+
+  /** Everything again: the server and this device disagree. What is here stays visible meanwhile. */
+  suspend fun resync(): Boolean
+}
+
+/** What the user chose on the server (4.4, rule 10). A part the server does not know has the server's default. */
+data class UserPreferences(
+  val folders: Boolean = false,
+  val memories: Boolean = true,
+  val people: Boolean = true,
+  val minimumFaces: Int = 3,
+  val ratings: Boolean = false,
+  val sharedLinks: Boolean = true,
+  val tags: Boolean = false,
+  val avatarColor: String = "primary",
+)
+
+/** Small documents of the server's, kept across restarts, so that a start without it knows what it can do. */
+interface ServerCache {
+  suspend fun read(account: AccountKey, key: String): String?
+
+  suspend fun write(account: AccountKey, key: String, value: String)
+
+  suspend fun clear(account: AccountKey)
+}

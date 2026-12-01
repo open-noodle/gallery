@@ -2,6 +2,7 @@ package de.opennoodle.gallery.bench.host
 
 import android.os.Bundle
 import android.view.View
+import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import de.opennoodle.gallery.bench.probe.Bench
@@ -35,8 +36,10 @@ class HostActivity : ComponentActivity() {
     val view = GridView(this, photos, days, slow)
     grid = view
     onBackPressedDispatcher.addCallback(this, view.back)
-    setContentView(view)
-    if (intent.getBooleanExtra("bench", false)) Bench.start(this, view, GridScenes(view, slow), view.meter)
+    val stage = FrameLayout(this)
+    stage.addView(view)
+    setContentView(stage)
+    if (intent.getBooleanExtra("bench", false)) Bench.start(this, stage, GridScenes(view, ShellStage(this, stage, view), slow), view.meter)
   }
 
   override fun onDestroy() {
@@ -50,7 +53,7 @@ class HostActivity : ComponentActivity() {
 }
 
 /** The prototype's grid scenes, plus selecting and opening. Years and Months come with slice 14. */
-private class GridScenes(private val view: GridView, slow: Slow) : SceneProvider {
+private class GridScenes(private val view: GridView, private val shell: ShellStage, slow: Slow) : SceneProvider {
   override val facts = mapOf("cells" to "200000", "variant" to slow.name.lowercase())
   override val countsDrawing = true
 
@@ -100,5 +103,21 @@ private class GridScenes(private val view: GridView, slow: Slow) : SceneProvider
       }
     }
     scene("pinch in", Kind.GRID) { repeat(3) { pinch(screen.height * .18f, screen.height * .5f, 450) } }
+    step {
+      shell.show()
+      pause(2000)
+    }
+    scene("dock fold", Kind.TRANSITION) {
+      repeat(5) {
+        drag(screen.at(.5f, .6f), screen.at(.5f, .4f), 220)
+        pause(700)
+        drag(screen.at(.5f, .4f), screen.at(.5f, .6f), 220)
+        pause(700)
+      }
+    }
+    // Each is composed when it is first shown, which is measured once on its own.
+    scene("tab first", Kind.TRANSITION) { for (tab in 1 until shell.tabs) { tap(shell.tab(tab)); pause(700) } }
+    scene("tab cycle", Kind.TRANSITION) { repeat(3) { for (tab in 0 until shell.tabs) { tap(shell.tab(tab)); pause(500) } } }
+    step { shell.hide() }
   }
 }

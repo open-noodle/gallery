@@ -50,6 +50,36 @@ class SchemaTest {
   fun `a database of any version that shipped migrates to the same one a fresh install has`() =
     harness(Migrations.Core, ::snapshot)
 
+  @Test
+  fun `version 2 knows what was complete in version 1, and what was not`() {
+    for ((state, complete) in mapOf("resetting = 0, completed_at = 5" to true, "resetting = 1, completed_at = 5" to false, "resetting = 0" to false)) file { path ->
+      val sql = sql(path)
+      Migrations.Core.run(sql, upTo = 1)
+      sql.execute("UPDATE sync_state SET mark = 3, $state")
+      Migrations.Core.run(sql)
+      assertEquals(state, complete, sql.long("SELECT coalesce(completed_mark = mark, 0) FROM sync_state") == 1L)
+      sql.close()
+    }
+  }
+
+  @Test
+  fun `version 3 keeps the device rows, choices and hashes of version 2`() = file { path ->
+    val sql = sql(path)
+    Migrations.Core.run(sql, upTo = 2)
+    sql.execute("INSERT INTO account VALUES (1, x'00', 'here')")
+    sql.execute("INSERT INTO device_album VALUES (1, 'external_primary', 'b', 'Camera', 1, 5)")
+    sql.execute("INSERT INTO device_album_choice VALUES (1, 'external_primary', 'b', 'selected')")
+    sql.execute(
+      "INSERT INTO device_asset (row_key, volume, store_version, media_id, album_key, name, extension, type, playback_style, size, " +
+        "modified_at, generation, created_at, orientation, is_favorite, state, checksum, group_day, color) " +
+        "VALUES (7, 'external_primary', 'v', 1, 1, 'a.jpg', '.jpg', 'image', 'image', 10, 5, 1, 5, 0, 0, 'hashed', x'01', 0, 0)",
+    )
+    Migrations.Core.run(sql)
+    assertEquals(listOf(Triple(7L, "hashed", 1L)), sql.query("SELECT row_key, state, available FROM device_asset") { Triple(it.long(0), it.text(1), it.long(2)) })
+    assertEquals(1L, sql.long("SELECT count(*) FROM device_album_choice"))
+    sql.close()
+  }
+
   /** Builds version N from its frozen copy, not from the scripts, then migrates and compares. */
   private fun harness(migrations: Migrations, snapshot: (Int) -> String?) {
     val fresh = file { path -> sql(path).let { sql -> migrations.run(sql); sql.schema().also { sql.close() } } }

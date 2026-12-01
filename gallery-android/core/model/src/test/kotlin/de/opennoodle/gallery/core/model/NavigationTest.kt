@@ -1,0 +1,136 @@
+package de.opennoodle.gallery.core.model
+
+import kotlinx.serialization.json.Json
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class NavigationTest {
+  private val id = checkNotNull(RemoteId.parse("0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9"))
+  private val free = Policy()
+  private val readOnly = Policy(readOnly = true)
+
+  private fun Navigation.routes() = pages.map { it.route }
+
+  @Test
+  fun `it starts on Photos with nothing above it`() = assertEquals(Navigation(Tab.Photos, false, emptyList()), Navigation())
+
+  @Test
+  fun `back goes from a page to the tab, from a tab to Photos, and from Photos out`() {
+    val start = Navigation().select(Tab.Library, free).push(Route.Album(id)).push(Route.Asset(id))
+    val steps = generateSequence<Navigation>(start) { it.back() }.toList()
+    assertEquals(
+      listOf(
+        Tab.Library to listOf(Route.Album(id), Route.Asset(id)), Tab.Library to listOf(Route.Album(id)), Tab.Library to emptyList(),
+        Tab.Photos to emptyList(),
+      ),
+      steps.map { it.tab to it.routes() },
+    )
+    assertNull(steps.last().back())
+  }
+
+  @Test
+  fun `back leaves the search before the tab`() {
+    val searching = Navigation().select(Tab.Library, free).search(true, free)
+    assertTrue(searching.searching)
+    assertEquals(Navigation(Tab.Library), searching.back())
+    val page = searching.push(Route.Album(id))
+    assertEquals(searching, page.back()?.copy(nextPage = searching.nextPage))
+  }
+
+  @Test
+  fun `another place leaves the search`() {
+    val searching = Navigation().search(true, free)
+    assertEquals(Navigation(Tab.Library), searching.select(Tab.Library, free))
+    assertEquals(Navigation(Tab.Photos), searching.select(Tab.Photos, free))
+  }
+
+  @Test
+  fun `the same page is not opened twice in a row`() {
+    val once = Navigation().push(Route.Settings)
+    assertEquals(once, once.push(Route.Settings))
+    assertEquals(3, once.push(Route.Logs).push(Route.Settings).pages.size)
+  }
+
+  @Test
+  fun `two visits to one page are two pages`() {
+    val pages = Navigation().push(Route.Space(id)).push(Route.Person(id)).push(Route.Space(id)).pages
+    assertNotEquals(pages[0].id, pages[2].id)
+    assertEquals(pages[0].route, pages[2].route)
+    val again = Navigation().push(Route.Logs).back()!!.push(Route.Logs).pages.single()
+    assertNotEquals("a page that was left starts over", Navigation().push(Route.Logs).pages.single().id, again.id)
+  }
+
+  @Test
+  fun `a page leaves only while it is there`() {
+    val two = Navigation().push(Route.Settings).push(Route.Logs)
+    val (settings, logs) = two.pages
+    assertEquals(listOf(Route.Settings), two.leave(logs.id).routes())
+    assertEquals("what lies above goes with it", emptyList<Route>(), two.leave(settings.id).routes())
+    assertEquals("a gesture that ended too late", two, two.leave(99))
+  }
+
+  @Test
+  fun `read-only mode shows Photos and nothing else`() {
+    val locked = Navigation().select(Tab.Library, free).search(true, free).push(Route.Settings).readOnly()
+    assertEquals(Navigation(), locked.copy(nextPage = 0))
+    assertEquals("and a later page is a new one", 1, locked.push(Route.Settings).pages.single().id)
+    assertEquals(Tab.Photos, Navigation().select(Tab.Library, readOnly).tab)
+    assertEquals(false, Navigation().search(true, readOnly).searching)
+    assertEquals("settings stay open to it, to leave the mode", listOf(Route.Settings), Navigation().push(Route.Settings).routes())
+  }
+
+  @Test
+  fun `everything is there again after process death`() {
+    val before = Navigation().select(Tab.Spaces, free).search(true, free).push(Route.Space(id)).push(Route.Memory()).push(Route.HeaderSettings("https://a"))
+    assertEquals(before, Json.decodeFromString<Navigation>(Json.encodeToString(before)))
+    assertNotEquals("and new pages are still new", before.pages.last().id, Json.decodeFromString<Navigation>(Json.encodeToString(before)).push(Route.Logs).pages.last().id)
+  }
+
+  // Settings in two panes
+
+  @Test
+  fun `in two panes a section stands beside the list`() {
+    val open = Navigation().push(Route.Settings)
+    val theme = open.openSection(Route.PreferenceSettings, beside = true)
+    assertEquals(listOf(Route.Settings, Route.PreferenceSettings), theme.routes())
+    val logs = theme.openSection(Route.Logs, beside = true)
+    assertEquals("one at a time", listOf(Route.Settings, Route.Logs), logs.routes())
+    assertEquals("back leaves both", Navigation().pages, logs.back(beside = true)!!.pages)
+    assertEquals("the window became narrow: back to the list first", listOf(Route.Settings), logs.back()!!.routes())
+  }
+
+  @Test
+  fun `in one pane a section is a page of its own`() {
+    val open = Navigation().push(Route.Settings).openSection(Route.PreferenceSettings, beside = false)
+    assertEquals(listOf(Route.Settings, Route.PreferenceSettings), open.routes())
+    assertEquals(listOf(Route.Settings), open.back()!!.routes())
+  }
+
+  @Test
+  fun `a page above a section closes on its own`() {
+    val headers = Navigation().push(Route.Settings).openSection(Route.AdvancedSettings, beside = true).push(Route.HeaderSettings("https://a"))
+    assertEquals(listOf(Route.Settings, Route.AdvancedSettings), headers.back(beside = true)!!.routes())
+    assertEquals(
+      "settings opened from a page",
+      listOf(Route.Album(id)),
+      Navigation().push(Route.Album(id)).push(Route.Settings).openSection(Route.Logs, beside = true).back(beside = true)!!.routes(),
+    )
+  }
+
+  @Test
+  fun `the list and its section are one page only side by side`() {
+    val deep = Navigation().push(Route.Album(id)).push(Route.Settings).openSection(Route.AdvancedSettings, beside = true).push(Route.HeaderSettings("https://a"))
+    val (album, list, section, headers) = deep.pages
+    assertEquals(listOf(ShownPage(album), ShownPage(list, section), ShownPage(headers)), deep.shown(beside = true))
+    assertEquals(deep.pages.map { ShownPage(it) }, deep.shown(beside = false))
+    val bare = Navigation().push(Route.Settings)
+    assertEquals(listOf(ShownPage(bare.pages.single())), bare.shown(beside = true))
+    val both = Navigation().push(Route.Settings).push(Route.PreferenceSettings).push(Route.Logs)
+    assertEquals("one beside the list, the next above it", listOf(Route.PreferenceSettings, null), both.shown(beside = true).map { it.section?.route })
+    val logs = Navigation().push(Route.Logs)
+    assertEquals("a section without its list", listOf(ShownPage(logs.pages.single())), logs.shown(beside = true))
+  }
+}

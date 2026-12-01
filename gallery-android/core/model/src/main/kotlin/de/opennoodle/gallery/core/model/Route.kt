@@ -15,6 +15,9 @@ sealed interface Route {
   data object LanguageSettings : Route
 
   @Serializable
+  data object PreferenceSettings : Route
+
+  @Serializable
   data object AdvancedSettings : Route
 
   @Serializable
@@ -22,6 +25,13 @@ sealed interface Route {
 
   @Serializable
   data object Logs : Route
+
+  @Serializable
+  data object Licenses : Route
+
+  /** What the app knows of this phone's photos, as it is, until slice 10 says it in words. */
+  @Serializable
+  data object DeviceIndex : Route
 
   /** [album] carries the likes and comments of an album link. */
   @Serializable
@@ -42,4 +52,9 @@ sealed interface Route {
   /** Null [id] is today's lane. */
   @Serializable
   data class Memory(val id: RemoteId? = null) : Route
+
+  companion object {
+    /** Pages of the settings, which a wide window shows beside their list. */
+    val sections: Set<Route> = setOf(PreferenceSettings, LanguageSettings, AdvancedSettings, DeviceIndex, Logs)
+  }
 }

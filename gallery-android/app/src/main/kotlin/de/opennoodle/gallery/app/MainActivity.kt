@@ -9,27 +9,36 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.opennoodle.gallery.app.platform.LanguageSetting
+import de.opennoodle.gallery.app.platform.aboutDevice
+import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.rest.connect.ServerVersion
 import de.opennoodle.gallery.feature.connect.ConnectModel
 import de.opennoodle.gallery.feature.connect.OAuthBrowser
+import de.opennoodle.gallery.feature.settings.themeSettings
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.ProvideMotionPolicy
 import de.opennoodle.gallery.ui.motion.rememberHaptics
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -37,7 +46,7 @@ class MainActivity : ComponentActivity() {
   private val model: MainViewModel by viewModels {
     viewModelFactory {
       initializer {
-        MainViewModel(createSavedStateHandle(), graph.scope.async { graph.core.await().sessions }) {
+        MainViewModel(createSavedStateHandle(), graph.scope.async { graph.core.await().sessions }, Registry::canOpen) {
           graph.log.write(LogLevel.Info, "link", "a link nothing handles")
         }
       }
@@ -69,19 +78,46 @@ class MainActivity : ComponentActivity() {
     keepSplashUntilReady()
     setContent {
       val state by model.state.collectAsStateWithLifecycle()
+      val failure by graph.startup.failure.collectAsStateWithLifecycle()
+      // Ready before the splash goes, so no frame has another theme.
+      val core = remember(state) { if (state != null) graph.coreNow() else null }
+      val settings by remember(core) { core?.appSettings?.state ?: MutableStateFlow(AppSettings()) }.collectAsStateWithLifecycle()
+      val theme = remember(settings) { settings.themeSettings }
+      SystemBars(theme.isDark(isSystemInDarkTheme()))
       ProvideStrings(graph.strings) {
         ProvideMotionPolicy {
-          CompositionLocalProvider(LocalHaptics provides rememberHaptics()) {
-            GalleryTheme {
-              state?.let { main ->
-                AppContent(graph, model, connect, main, this, Modifier.semantics { testTagsAsResourceId = true })
-              }
+          val haptics = remember { { currentHaptics() } }
+          CompositionLocalProvider(LocalHaptics provides rememberHaptics(haptics)) {
+            GalleryTheme(theme) {
+              val main = state
+              if (failure != null) Failure(failure!!)
+              else if (main != null && core != null) AppContent(graph, core, model, connect, main, settings, this, Modifier.semantics { testTagsAsResourceId = true })
             }
           }
         }
       }
     }
   }
+
+  private fun currentHaptics() = graph.coreNow()?.appSettings?.state?.value?.haptics ?: true
+
+  /** Their icons follow the app's theme, which may not be the system's. */
+  @Composable
+  private fun SystemBars(dark: Boolean) {
+    LaunchedEffect(dark) {
+      WindowCompat.getInsetsController(window, window.decorView).apply {
+        isAppearanceLightStatusBars = !dark
+        isAppearanceLightNavigationBars = !dark
+      }
+    }
+  }
+
+  @Composable
+  private fun Failure(failure: Exception) = StartupFailureScreen(
+    failure, graph.startup::retry, { copyDetails(this, failure) },
+    { lifecycleScope.launch { shareLog(this@MainActivity) { exportFailure(graph.log, failure, aboutDevice(this@MainActivity), it) } } },
+    { clearAppData(this) }, Modifier.semantics { testTagsAsResourceId = true },
+  )
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
@@ -101,7 +137,7 @@ class MainActivity : ComponentActivity() {
     val content = findViewById<android.view.View>(android.R.id.content)
     content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
       override fun onPreDraw(): Boolean {
-        if (model.state.value == null) return false
+        if (model.state.value == null && graph.startup.failure.value == null) return false
         content.viewTreeObserver.removeOnPreDrawListener(this)
         return true
       }

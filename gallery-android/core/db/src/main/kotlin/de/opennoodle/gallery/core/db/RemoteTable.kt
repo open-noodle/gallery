@@ -161,10 +161,11 @@ fun Transaction.upsert(table: RemoteTable, vararg values: Any?) {
     val value = values[i]
     if (table.columns[i].kind == Kind.Time && value is Long) clampTime(value) else value
   }
-  execute(table.upsert, *bound)
+  afterPatches(table, bound)?.let { execute(table.upsert, *it) }
 }
 
 /** Deletes one row by its key, in the order of [RemoteTable.key]. A row that is not there is fine. */
-fun Transaction.delete(table: RemoteTable, vararg key: RemoteId) {
+fun Transaction.delete(table: RemoteTable, vararg key: Any) {
   execute(table.delete, *key)
+  if (hasPatches && key.all { it is RemoteId }) forgetPatches(key.map { (it as RemoteId).toBytes() }.reduce(ByteArray::plus), table.table)
 }

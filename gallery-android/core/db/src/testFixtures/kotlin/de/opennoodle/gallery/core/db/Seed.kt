@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.db
 
+import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
@@ -146,7 +147,7 @@ class Seed(
               "image", 4_000_000, created, 1, created, 4000, 3000,
             ),
             zone,
-          )
+          )!!
           val hash = if (i < uploaded.size) uploaded[i] else if (i % 20 == 0) null else bytes(20)
           if (hash != null) setChecksum(row, 4_000_000, created, hash)
         }

@@ -37,6 +37,8 @@ data class RemoteAssetRow(
 /**
  * Writes assets and the columns derived from them.
  *
+ * A video that is the moving part of a live photo is hidden, whichever of the two comes first.
+ *
  * Row identity: an asset already stored keeps its row key. A new one takes the key of the row it replaces (same owner and
  * bytes under another id, as after a server restore), else that of the device file it is the upload of, else a new one. Only
  * [viewer]'s own assets continue a device row: a partner's identical photo is another photo.
@@ -44,30 +46,47 @@ data class RemoteAssetRow(
 fun Transaction.upsertAssets(assets: Collection<RemoteAssetRow>, viewer: RemoteId, now: Long, zone: ZoneId) {
   if (assets.isEmpty()) return
   var next = reserveRowKeys(assets.size)
-  for (asset in assets) {
+  val motionParts = assets.mapNotNullTo(HashSet()) { it.livePhotoVideoId }
+  for (line in assets) {
+    val asset = afterPatches(line)
     val id = asset.id.toBytes()
     val stored = single(STORED, id) { Stored(it) }
     val owner = asset.ownerId.toBytes()
+    val sameBytes = stored != null && stored.owner == asset.ownerId && stored.library == asset.libraryId &&
+      stored.checksum.contentEquals(asset.checksum)
+    val replaced = if (sameBytes) null else single(REPLACED_ROW, owner, asset.checksum, asset.libraryId) { it.long(0) to it.id(1) }
+    if (replaced != null && replaced.second != asset.id) {
+      // DO UPDATE aborts on the other unique index, whatever OR says.
+      if (stored != null) deleteAssets(listOf(replaced.second)) else deleteReplaced(replaced.second)
+    }
     val rowKey = stored?.rowKey
-      ?: single(REPLACED_ROW, owner, asset.checksum, asset.libraryId) { it.long(0) }
+      ?: replaced?.first
       ?: (if (asset.ownerId == viewer) single(DEVICE_ROW, asset.checksum) { it.long(0) } else null)
       ?: next++
     val createdAt = clampTime(asset.createdAt ?: stored?.createdAt ?: now)
     val day = asset.localDateTime?.let(::wallDay) ?: localDay(createdAt, zone)
     val deletedAt = asset.deletedAt?.let(::clampTime)
+    val isMotionPart = asset.visibility != HIDDEN && (asset.id in motionParts || long(IS_MOTION_PART, id) != 0L)
+    val visibility = if (isMotionPart) HIDDEN else asset.visibility
     run(
-      UPSERT, rowKey, id, owner, asset.checksum, asset.name, asset.type, asset.visibility, createdAt,
+      UPSERT, rowKey, id, owner, asset.checksum, asset.name, asset.type, visibility, createdAt,
       clampTime(asset.updatedAt ?: stored?.updatedAt ?: now), asset.uploadedAt?.let(::clampTime),
       asset.localDateTime?.let(::clampTime), deletedAt, asset.width, asset.height, asset.durationMs, asset.isFavorite,
       asset.isEdited, asset.livePhotoVideoId, asset.stackId, asset.libraryId, asset.thumbHash, day,
       thumbhashColor(asset.thumbHash),
     )
     val shownAsBefore = stored != null && stored.createdAt == createdAt && stored.day == day &&
-      stored.visibility == asset.visibility && stored.deletedAt == deletedAt && stored.checksum.contentEquals(asset.checksum) &&
-      stored.owner == asset.ownerId && stored.stack == asset.stackId && stored.library == asset.libraryId
+      stored.visibility == visibility && stored.deletedAt == deletedAt && sameBytes && stored.stack == asset.stackId
     if (shownAsBefore) retile(rowKey) else rearranged()
   }
+  for (part in motionParts) {
+    val shown = single("SELECT row_key FROM remote_asset WHERE id = ?1 AND visibility <> '$HIDDEN'", part) { it.long(0) } ?: continue
+    execute("UPDATE remote_asset SET visibility = '$HIDDEN' WHERE row_key = ?1", shown)
+  }
 }
+
+private const val HIDDEN = "hidden"
+private const val IS_MOTION_PART = "SELECT EXISTS (SELECT 1 FROM remote_asset WHERE live_photo_video_id = ?1)"
 
 private class Stored(row: Row) {
   val rowKey = row.long(0)
@@ -87,6 +106,7 @@ private const val STORED = "SELECT row_key, created_at, updated_at, group_day, v
 
 /** The viewer's favorite. An asset that is not here yet brings its own flag when it comes. */
 fun Transaction.setFavorite(asset: RemoteId, favorite: Boolean) {
+  if (!mayFavorite(asset, favorite)) return
   val row = single("SELECT row_key FROM remote_asset WHERE id = ?1 AND is_favorite <> ?2", asset, favorite) { it.long(0) } ?: return
   run("UPDATE remote_asset SET is_favorite = ?2 WHERE row_key = ?1", row, favorite)
   retile(row)
@@ -99,7 +119,7 @@ internal fun Transaction.reserveRowKeys(count: Int): Long {
 }
 
 private const val REPLACED_ROW =
-  "SELECT row_key FROM remote_asset WHERE owner_id = ?1 AND checksum = ?2 AND library_id IS ?3"
+  "SELECT row_key, id FROM remote_asset WHERE owner_id = ?1 AND checksum = ?2 AND library_id IS ?3"
 
 // Unless another of the viewer's assets already continues it: two rows on screen never share a key.
 private const val DEVICE_ROW =

@@ -1,6 +1,7 @@
 plugins {
   id("gallery.android-library")
   id("gallery.compose")
+  id("gallery.ui-test")
 }
 
 dependencies {

@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.db
 
+import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.db.World.Companion.NOON
 import de.opennoodle.gallery.core.db.World.Companion.millis
 import de.opennoodle.gallery.core.db.World.Companion.sha1
@@ -24,7 +25,7 @@ class DeviceRowsTest {
         DeviceKey(volume, version, id), key, name, ".jpg", "image", "image", size, modified, generation, modified, isFavorite = favorite,
       ),
       zone,
-    )
+    )!!
   }
 
   private suspend fun World.hash(row: Long, bytes: String, size: Long = 1_000, modified: Long = millis(NOON)) =
@@ -117,8 +118,87 @@ class DeviceRowsTest {
 
   @Test
   fun `ids are only comparable within a volume and a store version`() = device {
-    val rows = setOf(scan(), scan(volume = "card"), scan(version = "v2"), scan(id = 2))
+    val rows = setOf(scan(), scan(volume = "card", name = "b.jpg"), scan(version = "v2", name = "c.jpg"), scan(id = 2, name = "d.jpg"))
     assertEquals(4, rows.size)
+  }
+
+  @Test
+  fun `a rebuilt store numbers files anew, and a file is found by its folder and name`() = device {
+    val row = scan(generation = 90)
+    hash(row, "a")
+    assertEquals(row, scan(version = "v2", id = 7, generation = 3))
+    // The generation of another store says nothing: not even that it has to be looked at again.
+    assertEquals(Triple("hashed", hex("a"), ""), version(row))
+    assertEquals(row, scan(version = "v2", id = 7, generation = 3))
+    assertEquals(1L, db.read { long("SELECT count(*) FROM device_asset") })
+  }
+
+  @Test
+  fun `in a rebuilt store another size or time is an edit, another folder or name another file`() = device {
+    val row = scan()
+    hash(row, "a")
+    assertEquals(row, scan(version = "v2", id = 7, size = 2_000))
+    assertEquals(Triple("pending", "", hex("a")), version(row))
+    assertNotEquals(row, scan(version = "v3", id = 8, name = "other.jpg"))
+    assertNotEquals(row, scan(version = "v3", id = 9, album = "other"))
+  }
+
+  @Test
+  fun `a reused id in a rebuilt store is not the file that had it`() = device {
+    val first = scan(id = 1, name = "a.jpg")
+    val second = scan(id = 2, name = "b.jpg")
+    hash(first, "a")
+    hash(second, "b")
+    assertEquals(second, scan(version = "v2", id = 1, name = "b.jpg"))
+    assertEquals(first, scan(version = "v2", id = 2, name = "a.jpg"))
+    assertEquals(Triple("hashed", hex("b"), ""), version(second))
+  }
+
+  // mobile/test/medium/repositories/local_album_repository_test.dart: upsert
+
+  @Test
+  fun `an edit of an edit that was never uploaded keeps what was uploaded as the previous one`() = device {
+    val row = scan()
+    hash(row, "a")
+    db.write { rememberUploaded(row, sha1("a")) }
+    scan(size = 2_000)
+    hash(row, "b", size = 2_000)
+    scan(size = 3_000)
+    assertEquals(Triple("pending", "", hex("a")), version(row))
+  }
+
+  @Test
+  fun `the previous hash follows the uploads across two edits`() = device {
+    val row = scan()
+    hash(row, "a")
+    db.write { rememberUploaded(row, sha1("a")) }
+    scan(size = 2_000)
+    assertEquals(Triple("pending", "", hex("a")), version(row))
+    hash(row, "b", size = 2_000)
+    db.write { rememberUploaded(row, sha1("b")) }
+    scan(size = 3_000)
+    assertEquals(Triple("pending", "", hex("b")), version(row))
+  }
+
+  @Test
+  fun `bytes the viewer has on the server are the previous ones, a partner's are not`() = device {
+    for ((id, owner) in listOf(1L to "viewer", 2L to "partner")) {
+      val row = scan(id = id, name = "$owner.jpg")
+      hash(row, "first of $owner")
+      scan(id = id, name = "$owner.jpg", size = 2_000)
+      hash(row, "second of $owner", size = 2_000)
+      asset("remote of $owner", owner = owner, checksum = "second of $owner")
+      val edited = scan(id = id, name = "$owner.jpg", size = 3_000)
+      assertEquals(Triple("pending", "", hex(if (owner == "viewer") "second of viewer" else "first of partner")), version(edited))
+    }
+  }
+
+  @Test
+  fun `scanning it again writes nothing at all`() = device {
+    scan()
+    val before = db.write { long("SELECT total_changes()") }
+    scan()
+    assertEquals(before, db.write { long("SELECT total_changes()") })
   }
 
   @Test

@@ -107,6 +107,29 @@ class ModuleGraphTest {
   }
 
   @Test
+  fun `the device index and the uploader are tested against the real database, which nothing that ships sees`() {
+    val edges = listOf(":core:device" to ":core:db", ":core:media" to ":core:db", ":core:media" to ":core:device") +
+      listOf(":core:db", ":core:device", ":core:sync").map { ":core:backup" to it }
+    for ((module, other) in edges) {
+      for (configuration in listOf("testImplementation", "androidTestImplementation")) {
+        assertEquals(emptyList<String>(), ModuleGraph.check(module, listOf(Edge(other, configuration))))
+      }
+      assertEquals(1, ModuleGraph.check(module, listOf(Edge(other, "implementation"))).size)
+    }
+    assertEquals(1, ModuleGraph.check(":core:rest", listOf(Edge(":core:db", "testImplementation"))).size)
+    for (module in listOf(":core:device", ":core:backup")) assertTrue(module in ModuleGraph.plainModules)
+  }
+
+  @Test
+  fun `the conformance suite knows a core by its ports only, and is seen only from tests`() {
+    assertEquals(emptyList<String>(), problems(":testing:conformance", ":core:api"))
+    for (hidden in listOf(":core:sync", ":core:db", ":core:http")) assertEquals(hidden, 1, problems(":testing:conformance", hidden).size)
+    assertEquals(emptyList<String>(), ModuleGraph.check(":core:sync", listOf(Edge(":testing:conformance", "testImplementation"))))
+    assertEquals(1, ModuleGraph.check(":core:sync", listOf(Edge(":testing:conformance", "implementation"))).size)
+    assertEquals(1, ModuleGraph.check(":app", listOf(Edge(":testing:conformance", "implementation"))).size)
+  }
+
+  @Test
   fun `the fixture module holds no Android code`() {
     assertEquals(
       listOf(":testing:fixtures is a plain module and must not depend on androidx.core:core"),
@@ -147,8 +170,8 @@ class ModuleGraphTest {
   @Test
   fun `only core db may use SQLite's own library, and only that of AndroidX`() {
     val sqlite = listOf("androidx.sqlite:sqlite", "androidx.sqlite:sqlite-bundled")
-    assertEquals(emptyList<String>(), ModuleGraph.checkPlainDependencies(":core:db", sqlite, emptyList()))
-    for (module in ModuleGraph.plainModules - ":core:db") {
+    for (module in listOf(":core:db", ":core:backup")) assertEquals(emptyList<String>(), ModuleGraph.checkPlainDependencies(module, sqlite, emptyList()))
+    for (module in ModuleGraph.plainModules - ":core:db" - ":core:backup") {
       assertEquals(module, sqlite.map { "$module is a plain module and must not depend on $it" },
         ModuleGraph.checkPlainDependencies(module, sqlite, emptyList()))
     }

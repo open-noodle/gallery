@@ -1,9 +1,16 @@
 package de.opennoodle.gallery.core.rest.connect
 
+import de.opennoodle.gallery.core.api.ServerCache
 import de.opennoodle.gallery.core.api.SessionEnd
+import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.account.LiveAccount
+import de.opennoodle.gallery.core.rest.account.PictureStore
+import java.awt.image.BufferedImage
+import java.io.ByteArrayOutputStream
+import javax.imageio.ImageIO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -13,6 +20,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -69,6 +77,37 @@ class RealServersTest(private val variant: String, private val address: String) 
   }
 
   @Test
+  fun `a profile picture is sent and comes back, with the account and its storage`() = runBlocking {
+    assumeTrue(System.getenv("GNA_TESTSERVERS") != null)
+    Rig(folder.root).use { rig ->
+      val server = (rig.signIn.find(address) as FindResult.Found).server
+      rig.signIn.withPassword(server, "bob@test.local", "password")
+      val cache = object : ServerCache {
+        override suspend fun read(account: AccountKey, key: String): String? = null
+        override suspend fun write(account: AccountKey, key: String, value: String) = Unit
+        override suspend fun clear(account: AccountKey) = Unit
+      }
+      val pictures = object : PictureStore {
+        override fun read(version: String): ByteArray? = null
+        override fun newest(): ByteArray? = null
+        override fun write(version: String, bytes: ByteArray) = Unit
+        override fun clear() = Unit
+      }
+      val account = LiveAccount(
+        rig.scope, rig.sessions, rig.connection.link, rig.connection::transport,
+        { session, path, query -> rig.connection.picture(session, path, query, 4_000_000) }, cache,
+      ) { pictures }
+      val image = BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB)
+      val jpeg = ByteArrayOutputStream().also { ImageIO.write(image, "jpg", it) }.toByteArray()
+      assertNull(account.setPicture(jpeg))
+      assertEquals("Bob", account.facts.value.user?.name)
+      assertTrue(account.facts.value.usage!!.total.isNotEmpty())
+      assertEquals("as the server keeps them", "WEBP", account.picture.value!!.decodeToString(8, 12))
+      assertTrue(account.setPicture("no picture".encodeToByteArray()) != null)
+    }
+  }
+
+  @Test
   fun `OAuth through the identity provider`() = runBlocking {
     assumeTrue(System.getenv("GNA_TESTSERVERS") != null)
     Rig(folder.root).use { rig ->
@@ -96,6 +135,7 @@ class RealServersTest(private val variant: String, private val address: String) 
   private companion object {
     @JvmStatic
     @Parameterized.Parameters(name = "{0}")
-    fun variants() = listOf("gallery" to 24811, "old" to 24812, "immich" to 24813).map { arrayOf(it.first, "http://127.0.0.1:${it.second}") }
+    fun variants() = listOf("gallery" to 24811, "old" to 24812, "immich" to 24813)
+      .map { arrayOf(it.first, "http://127.0.0.1:${it.second + (System.getenv("GNA_PORT_OFFSET")?.toInt() ?: 0)}") }
   }
 }

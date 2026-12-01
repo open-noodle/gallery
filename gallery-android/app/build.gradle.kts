@@ -1,5 +1,6 @@
 import com.android.build.api.artifact.SingleArtifact
 import de.opennoodle.gallery.buildlogic.ApkSizeReport
+import de.opennoodle.gallery.buildlogic.LicenseList
 import de.opennoodle.gallery.buildlogic.NativeAlignmentCheck
 import de.opennoodle.gallery.buildlogic.RecordApkSize
 import de.opennoodle.gallery.buildlogic.ReleaseContentsCheck
@@ -93,7 +94,25 @@ androidComponents.onVariants { variant ->
       apkFolder = apk
       marker = layout.buildDirectory.file("checks/release-contents-$name.txt")
     }
-    tasks.named("check") { dependsOn(alignment, contents) }
+    // What the release contains, for its licenses page. Their descriptions are fetched apart from them.
+    val shipped = variant.runtimeConfiguration.incoming.resolutionResult.rootComponent.map { root -> reachableModules(root) }
+    val poms = configurations.detachedConfiguration().apply {
+      isTransitive = false
+      dependencies.addAllLater(shipped.map { modules -> modules.map { project.dependencies.create("$it@pom") } })
+    }
+    fun licenses(name: String, records: Boolean) = tasks.register<LicenseList>(name) {
+      group = "verification"
+      this.poms.from(poms)
+      record = records
+      target = layout.projectDirectory.file("src/main/assets/licenses.tsv")
+      if (!records) existing.from(target)
+      marker = layout.buildDirectory.file("checks/$name.txt")
+      if (records) outputs.upToDateWhen { false }
+    }
+    licenses("recordLicenses", records = true).configure { description = "Writes the list of licenses into the app." }
+    val licenses = licenses("licensesCheck", records = false)
+    licenses.configure { description = "Fails when the list of licenses is not the one of what the app contains." }
+    tasks.named("check") { dependsOn(alignment, contents, licenses) }
     tasks.register<RecordApkSize>("recordApkSize") {
       group = "verification"
       description = "Adds the release size to bench/apk-size.tsv under -Plabel=…"
@@ -104,20 +123,28 @@ androidComponents.onVariants { variant ->
   }
 }
 
-fun reachableProjects(root: ResolvedComponentResult): List<String> {
+fun reachableProjects(root: ResolvedComponentResult): List<String> = reachable(root).mapNotNull { (it.id as? ProjectComponentIdentifier)?.projectPath }
+
+/** Without boms, which contain nothing. */
+fun reachableModules(root: ResolvedComponentResult): List<String> = reachable(root).filter { component ->
+  component.variants.none { "org.gradle.category=platform" in it.attributes.toString() }
+}.mapNotNull { component -> (component.id as? ModuleComponentIdentifier)?.let { "${it.group}:${it.module}:${it.version}" } }
+
+fun reachable(root: ResolvedComponentResult): Set<ResolvedComponentResult> {
   val seen = linkedSetOf<ResolvedComponentResult>()
   val queue = ArrayDeque(listOf(root))
   while (queue.isNotEmpty()) {
     val next = queue.removeFirst()
     if (seen.add(next)) queue += next.dependencies.filterIsInstance<ResolvedDependencyResult>().map { it.selected }
   }
-  return seen.mapNotNull { (it.id as? ProjectComponentIdentifier)?.projectPath }
+  return seen
 }
 
 dependencies {
   implementation(project(":core:api"))
   implementation(project(":core:backup"))
   implementation(project(":core:db"))
+  implementation(project(":core:device"))
   implementation(project(":core:http"))
   implementation(project(":core:image"))
   implementation(project(":core:media"))
@@ -126,6 +153,7 @@ dependencies {
   implementation(project(":core:sync"))
   implementation(project(":feature:connect"))
   implementation(project(":feature:settings"))
+  implementation(project(":feature:shell"))
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
   implementation(project(":ui:timeline"))
@@ -135,6 +163,7 @@ dependencies {
   implementation(libs.lifecycle.viewmodel.savedstate)
   implementation(libs.profileinstaller)
   implementation(libs.serialization.json)
+  implementation(libs.sqlite.bundled)
   baselineProfile(project(":bench"))
   debugImplementation(project(":bench:probe"))
   // benchmarkRelease is otherwise exactly what ships, so that startup is measured on what ships.

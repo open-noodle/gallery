@@ -2,7 +2,9 @@ package de.opennoodle.gallery.core.db
 
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.LibraryView
+import de.opennoodle.gallery.core.api.RowSuccessors
 import de.opennoodle.gallery.core.api.TileFlags
+import de.opennoodle.gallery.core.api.TimelineOrder
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.RemoteId
 import kotlinx.coroutines.ensureActive
@@ -18,12 +20,16 @@ import kotlin.coroutines.coroutineContext
  * side by side, and leaves a set of row keys; then the assets are read once, in time order, from one index. The same legs, on
  * 200,000 assets less than half the time. OracleTest holds the two to the same answer.
  */
-class MainTimeline(private val account: AccountKey?, private val view: LibraryView = LibraryView.Both) {
-  /** What the snapshot depends on, for [CoreDatabase.observe]. */
-  val statements: List<String> get() = listOf(REMOTE, DEVICE, COPIES, DIRECT_PATHS, ALBUM_PATHS, LIBRARY_PATHS)
+class MainTimeline(private val account: AccountKey?, private val view: LibraryView = LibraryView.Both) : IndexQuery {
+  override val statements: List<String> get() = listOf(REMOTE, DEVICE, COPIES, DIRECT_PATHS, ALBUM_PATHS, LIBRARY_PATHS)
+
+  override val isPatchable get() = true
+
+  // A trashed cover still hides its stack, and a server row its device copies, whatever its visibility.
+  override val showsTimelineOnly get() = true
 
   /** Both halves come in order, so they are merged as the larger one is read: nothing is sorted, no object is made per row. */
-  suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot {
+  override suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot {
     val viewer = (account?.userId ?: NOBODY).toBytes()
     val paths = SpacePaths(sql, viewer, view)
     coroutineContext.ensureActive()
@@ -44,28 +50,7 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
       }
     }
     while (next < device.size) out.add(device.keys[next], device.tiles[next++])
-    return out.build()
-  }
-
-  /**
-   * [snapshot] with new flags and colors for [rows], which are known to show exactly where they did ([Changes.retiled]). Null
-   * when one of them does not any more and the index has to be read again.
-   */
-  fun retiled(sql: Sql, snapshot: IndexSnapshot, rows: Set<Long>, version: Long): IndexSnapshot? {
-    val colors = snapshot.colors.copyOf()
-    val flags = snapshot.flags.copyOf()
-    val wanted = RowSet()
-    rows.forEach(wanted::add)
-    for (position in 0 until snapshot.size) {
-      val key = snapshot.keyLow(position)
-      if (key !in wanted) continue
-      val table = if (flags[position] and TileFlags.ON_SERVER != 0) "remote_asset" else "device_asset"
-      val tile = sql.single("SELECT tile FROM $table WHERE row_key = ?1", key) { it.long(0) } ?: return null
-      colors[position] = tile.color()
-      // Whether a device file matches is not the row's own: it is kept.
-      flags[position] = tile.flags() or (flags[position] and TileFlags.ON_DEVICE)
-    }
-    return snapshot.with(version, colors, flags)
+    return out.build(successors = device.successors())
   }
 
   internal companion object {
@@ -78,10 +63,10 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     internal const val PARTNERS = 1L
 
     /** No user has the zero id. */
-    private val NOBODY = RemoteId(0, 0)
+    internal val NOBODY = RemoteId(0, 0)
 
     /** Partners of the viewer (?1) who share into the timeline. */
-    private const val OWNERS = "(SELECT shared_by_id FROM partner WHERE shared_with_id = ?1 AND in_timeline = 1)"
+    internal const val OWNERS = "(SELECT shared_by_id FROM partner WHERE shared_with_id = ?1 AND in_timeline = 1)"
 
     /**
      * The key and whose it is come as one number: a column costs a call into native code per row. Nothing but the timeline is
@@ -149,14 +134,20 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
 
     /**
      * Device files with the bytes of a server row, with that row, and the second of two files with the same bytes, in the
-     * order of the checksum. The last column: the file does not show. A server row of the viewer or a partner stands for it
-     * whatever its visibility, or the device copy of a locked photo would show; of two files the first stored one shows.
+     * order of the checksum. The last column is the row that stands for the file, doubled, plus one when it is the viewer's
+     * server row; null when the file itself shows. A server row of the viewer or a partner stands for it whatever its
+     * visibility, or the device copy of a locked photo would show; of two files the first stored one shows.
      */
     internal val COPIES = """
-      SELECT d.row_key, r.row_key, r.owner_id = ?1 OR r.owner_id IN $OWNERS OR EXISTS (
-        SELECT 1 FROM device_asset e
-        WHERE e.checksum = d.checksum AND e.row_key < d.row_key AND e.album_key IN $SHOWN_ALBUMS
-      )
+      SELECT d.row_key, r.row_key, CASE
+        WHEN r.owner_id = ?1 THEN r.row_key * 2 + 1
+        WHEN r.owner_id IN $OWNERS THEN r.row_key * 2
+        ELSE (
+          SELECT e.row_key * 2 FROM device_asset e
+          WHERE e.checksum = d.checksum AND e.row_key < d.row_key AND e.album_key IN $SHOWN_ALBUMS
+          ORDER BY e.row_key LIMIT 1
+        )
+      END
       FROM device_asset d INDEXED BY device_asset_checksum
       LEFT JOIN remote_asset r ON r.checksum = d.checksum
       WHERE d.checksum IS NOT NULL
@@ -197,6 +188,8 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
   /** The device files that show, in order, and the server rows that some file is a copy of. */
   private class DeviceFiles(sql: Sql, viewer: ByteArray, account: AccountKey?, view: LibraryView) {
     val copied = RowSet()
+    private val mine = RowPairs()
+    private val others = RowPairs()
     var size = 0
       private set
     var keys = LongArray(1024)
@@ -213,7 +206,12 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
       sql.use(COPIES, arrayOf(viewer, id)) {
         while (step()) {
           if (!isNull(1)) copied.add(getLong(1))
-          if (getLong(2) != 0L) covered.add(getLong(0))
+          if (isNull(2)) continue
+          val file = getLong(0)
+          val standsFor = getLong(2)
+          covered.add(file)
+          // A file that shares its key with the server row is that row.
+          if (standsFor shr 1 != file) (if (standsFor and 1 != 0L) mine else others).add(file, standsFor shr 1)
         }
       }
       if (view != LibraryView.Spaces) sql.use(DEVICE, arrayOf(viewer, id)) {
@@ -223,6 +221,9 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
         }
       }
     }
+
+    /** The viewer's own row first, where a partner has the same photo. */
+    fun successors(): RowSuccessors = mine.then(others)
 
     private fun add(key: Long, tile: Long, at: Long) {
       if (size == keys.size) {
@@ -244,11 +245,30 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
   }
 }
 
-private fun Long.day() = (this shr 32).toInt()
-private fun Long.flags() = toInt() and 0x7f
-private fun Long.color() = if (toInt() and 0x80 == 0) 0 else (toInt() ushr 8) or (0xff shl 24)
+/** Two columns of row keys. */
+private class RowPairs {
+  private var size = 0
+  private var from = LongArray(256)
+  private var to = LongArray(256)
 
-private class IndexBuilder(private val version: Long, expected: Int) {
+  fun add(key: Long, other: Long) {
+    if (size == from.size) {
+      from = from.copyOf(size * 2)
+      to = to.copyOf(size * 2)
+    }
+    from[size] = key
+    to[size++] = other
+  }
+
+  fun then(more: RowPairs): RowSuccessors = if (size + more.size == 0) RowSuccessors.None else
+    RowSuccessors(from.copyOf(size) + more.from.copyOf(more.size), to.copyOf(size) + more.to.copyOf(more.size))
+}
+
+private fun Long.day() = (this shr 32).toInt()
+internal fun Long.flags() = toInt() and 0x7f
+internal fun Long.color() = if (toInt() and 0x80 == 0) 0 else (toInt() ushr 8) or (0xff shl 24)
+
+internal class IndexBuilder(private val version: Long, expected: Int) {
   var size = 0
     private set
   private var keys = LongArray(expected + 16)
@@ -269,9 +289,9 @@ private class IndexBuilder(private val version: Long, expected: Int) {
     tiles[size++] = tile
   }
 
-  fun build() = IndexSnapshot(
+  fun build(order: TimelineOrder = TimelineOrder.NewestFirst, successors: RowSuccessors = RowSuccessors.None) = IndexSnapshot(
     version, size, null, keys.copyOf(size), IntArray(size) { tiles[it].day() }, IntArray(size) { tiles[it].color() },
-    IntArray(size) { tiles[it].flags() }, sections.copyOf(sectionCount),
+    IntArray(size) { tiles[it].flags() }, sections.copyOf(sectionCount), order, successors,
   )
 }
 
