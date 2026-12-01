@@ -1,0 +1,15 @@
+import Foundation
+import Testing
+@testable import GalleryStrings
+
+struct BundleLocalizationsTests {
+  /// Without them the system lays nothing out from right to left and offers no language for the app in Settings.
+  @Test func theAppNamesTheLocalesItShipsToTheSystem() throws {
+    var root = URL(fileURLWithPath: #filePath)
+    for _ in 1...3 { root.deleteLastPathComponent() }
+    let project = try String(contentsOf: root.appendingPathComponent("project.yml"), encoding: .utf8)
+    let list = try #require(project.firstMatch(of: /CFBundleLocalizations: \[(.*)\]/)?.output.1)
+    let named = list.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
+    #expect(Set(named) == Set(StringCatalog.shared.locales.map(\.tag)) && named.count == Set(named).count)
+  }
+}
