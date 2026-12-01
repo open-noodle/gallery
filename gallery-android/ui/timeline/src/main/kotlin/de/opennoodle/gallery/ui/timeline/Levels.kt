@@ -1,0 +1,72 @@
+package de.opennoodle.gallery.ui.timeline
+
+import kotlin.math.abs
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/** The densities of the grid, the largest photos first. */
+object Levels {
+  private val cellDp = floatArrayOf(190f, 132f, 100f, 60f, 36f, 22f)
+  private val periods = arrayOf(Period.Day, Period.Day, Period.Day, Period.Month, Period.Month, Period.Year)
+
+  /** Headings above small photos are small, or there is more heading than photos. */
+  private val dayHeadings = floatArrayOf(58f, 58f, 58f, 48f, 38f, 34f)
+
+  val count: Int get() = cellDp.size
+  val last: Int get() = cellDp.size - 1
+
+  /** From here on whole blocks of rows are one picture: a texture per photo is more than a GPU has time for. */
+  const val PAGED = 3
+
+  /** Where nobody has chosen. */
+  const val START = 2
+
+  /** Photos this large are touched one by one, and found one by one by a screen reader. */
+  const val TOUCHED = 3
+
+  fun columns(level: Int, width: Int, dp: Float): Int = max(2, (width / dp / cellDp[level]).roundToInt())
+
+  fun gap(level: Int, dp: Float): Float = if (level >= 4) dp else 2.5f * dp
+
+  fun period(level: Int): Period = periods[level]
+
+  fun headingHeight(level: Int, period: Period, dp: Float): Float = when (period) {
+    Period.Day -> dayHeadings[level]
+    Period.Month -> 64f
+    Period.Year -> 92f
+  } * dp
+
+  const val YEAR_GAP_DP = 68f
+
+  /** The density "tiles per row" (2 to 6) means, on the phone width the setting was made for. */
+  fun of(tilesPerRow: Int): Int {
+    val cell = ln(PHONE_DP / tilesPerRow)
+    return (0..PAGED).minBy { abs(ln(cellDp[it]) - cell) }
+  }
+
+  private const val PHONE_DP = 400f
+}
+
+/** What the user chose about the grid. */
+data class GridStyle(
+  /** Days have headings at the levels with large photos. Otherwise the grid is filled. */
+  val dayHeadings: Boolean = false,
+  /** A photo here and there reads better by month than as one row per day. */
+  val sparse: Boolean = false,
+)
+
+/** The size of the view and what lies over it, in pixels. [head] is room for a header and what belongs above the first photo. */
+data class GridMetrics(
+  val width: Int,
+  val height: Int,
+  val dp: Float,
+  val topInset: Float = 0f,
+  val bottomInset: Float = 0f,
+  val head: Float = 0f,
+  val foot: Float = 0f,
+  val rtl: Boolean = false,
+) {
+  /** Photos are read from below the header, not from behind it. */
+  val readFrom: Float get() = topInset + minOf(head, 84 * dp)
+}
