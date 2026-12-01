@@ -69,6 +69,7 @@ class Bench:
         d.control("signin", server=self.address, email=email, password="password")
         d.control("folder", name=ALBUM)
         d.control("set", on=True, delay=5, charging=False, mobile=False)
+        d.control("seen")
         self.wait(list(self.made))
 
     def hidden(self):

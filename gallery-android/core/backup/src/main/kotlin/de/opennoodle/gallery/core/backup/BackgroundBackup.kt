@@ -412,6 +412,8 @@ class BackgroundBackup(
     var patience = if (reason == RunReason.Transfer) PATIENCE.size else 0
     var retries = RETRIES
     while (active == session) {
+      // Before the plan is read: what is hashed while it is read is in none of them.
+      val hashed = device.hashing.first().counts.hashed
       val result = engine.run(reason)
       took(result)
       val retryIn = result.nextAt?.let { it - clock() }
@@ -421,7 +423,7 @@ class BackgroundBackup(
         retries = RETRIES
       }
       when {
-        result.stop == Stop.Done && moreHashed() -> Unit
+        result.stop == Stop.Done && moreHashed(hashed) -> Unit
         // One long run instead of two: Android counts them.
         result.stop == Stop.Done && retryIn != null && retryIn <= SOON && retries-- > 0 -> pause(retryIn.coerceAtLeast(1_000))
         why in TRANSIENT && patience > 0 -> pause(PATIENCE[PATIENCE.size - patience--])
@@ -433,15 +435,15 @@ class BackgroundBackup(
   /** What cannot be read is no reason to wait for. */
   private suspend fun hashed() = device.hashing.first { status -> status.phase !in HASHING || status.counts.let { it.waiting + it.rechecking } == 0 }
 
-  /** Waits while checksums are made. True: there is more to look at than before. */
-  private suspend fun moreHashed(): Boolean {
-    val before = device.hashing.first()
-    if (before.phase !in HASHING || before.counts.let { it.waiting + it.rechecking } == 0) return false
+  /** Waits while checksums are made. True: there are more of them than [before]. */
+  private suspend fun moreHashed(before: Int): Boolean {
     while (true) {
+      val now = device.hashing.first()
+      if (now.counts.hashed != before) return true
+      if (now.phase !in HASHING || now.counts.let { it.waiting + it.rechecking } == 0) return false
       // It begins a moment after the scan has found something.
-      val now = withTimeoutOrNull(NOTHING_HASHED) { device.hashing.first { it.counts.hashed != before.counts.hashed || it.phase !in HASHING } }
-      if (now != null) return now.counts.hashed != before.counts.hashed
-      if (device.hashing.first().phase != HashPhase.Running) return false
+      val changed = withTimeoutOrNull(NOTHING_HASHED) { device.hashing.first { it.counts.hashed != before || it.phase !in HASHING } }
+      if (changed == null && device.hashing.first().phase != HashPhase.Running) return false
     }
   }
 
@@ -463,7 +465,8 @@ class BackgroundBackup(
     val watch = journal.watch()
     val exits = jobs.exits()
     val newest = exits.firstOrNull { it.at > watch.lookedAt }
-    if (!ready.isCompleted) journal.runsDied(clock() + 1, newest?.at, newest?.let { "${it.why}: ${it.detail}".take(200) })
+    // None of this process has begun yet, whatever the clock says.
+    if (!ready.isCompleted) journal.runsDied(Long.MAX_VALUE, newest?.at, newest?.let { "${it.why}: ${it.detail}".take(200) })
     val lastRun = active?.let { journal.runs(it.account, 1).firstOrNull() }?.let { it.endedAt ?: it.beganAt }
     val interruption = interruption(watch, jobs.scheduled().any { it.kind == RunKind.Periodic || it.kind == RunKind.Charging }, exits, lastRun)
     if (interruption != null) log("backup could not run since ${interruption.at}: ${interruption.by}", null)
