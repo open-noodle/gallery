@@ -13,7 +13,7 @@ struct GateFacts: Hashable, Sendable {
   var access = PhotoAccess.full
   var isJournalWritable = true
   var link: ServerLink?
-  var network = NetworkCost()
+  var network = DeviceNetwork()
   var rules = NetworkRules()
   /// The core does not know yet what the server has.
   var isChecking = false
@@ -62,7 +62,7 @@ final class Gates: Sendable {
   private let device: any DeviceCatalog
   private let sync: any SyncStatusPort
   private let journal: Journal
-  private let network: LiveValue<NetworkCost>
+  private let network: LiveValue<DeviceNetwork>
   private let cached = Mutex(State())
 
   let hasServerTrouble = LiveValue(false)
@@ -74,7 +74,7 @@ final class Gates: Sendable {
   init(
     _ sessions: any SessionPort, _ link: LiveValue<ServerLink?>, _ device: any DeviceCatalog, _ sync: any SyncStatusPort,
     _ journal: Journal,
-    _ network: LiveValue<NetworkCost>
+    _ network: LiveValue<DeviceNetwork>
   ) {
     self.sessions = sessions
     self.link = link

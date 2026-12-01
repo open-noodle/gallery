@@ -14,7 +14,7 @@ public struct BackupParts: Sendable {
   let sync: any SyncStatusPort
   let journal: Journal
   let staging: Staging
-  let network: LiveValue<NetworkCost>
+  let network: LiveValue<DeviceNetwork>
   public var limits = UploadLimits()
   public var clock: any Clock<Duration> = ContinuousClock()
   /// Epoch milliseconds.
@@ -25,7 +25,7 @@ public struct BackupParts: Sendable {
   public init(
     sessions: any SessionPort, connection: ServerConnection, facts: any BackupFacts, device: any DeviceCatalog,
     originals: any Originals,
-    sync: any SyncStatusPort, journal: Journal, staging: Staging, network: LiveValue<NetworkCost>
+    sync: any SyncStatusPort, journal: Journal, staging: Staging, network: LiveValue<DeviceNetwork>
   ) {
     self.sessions = sessions
     self.connection = connection

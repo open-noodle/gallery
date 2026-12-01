@@ -67,7 +67,7 @@ final class Install: Sendable {
   let phone = Phone()
   /// Epoch milliseconds.
   let wall = Shared<Int64>(1_800_000_000_000)
-  let network = LiveValue(NetworkCost())
+  let network = LiveValue(DeviceNetwork())
   let free = Shared<Int64>(.max)
   let signIns = Shared(0)
   let syncs = Shared<Int64>(100)

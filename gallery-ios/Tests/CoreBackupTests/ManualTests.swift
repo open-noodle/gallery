@@ -25,7 +25,7 @@ struct ManualTests {
   @Test func itGoesWithBackupOffWhateverAlbumItIsInAndOverAnyNetwork() async throws {
     try await app(["a.HEIC", "b.HEIC"], isOn: false) { app, cloud async throws in
       try await app.index.choose(app.account, [Phone.recents: .none])
-      app.install.network.set(NetworkCost(isCellular: true, isExpensive: true, isConstrained: true))
+      app.install.network.set(DeviceNetwork(isCellular: true, isExpensive: true, isConstrained: true))
       try await ask(app, "a.HEIC")
       let row = try await ref(app, "a.HEIC").row
       #expect(app.engine.tiles.value[row] == .queued)
@@ -90,7 +90,7 @@ struct ManualTests {
       let task = Task { try await app.run() }
       await reading.wait(20)
       try await ask(app, "a.HEIC")
-      app.install.network.set(NetworkCost(isCellular: true))
+      app.install.network.set(DeviceNetwork(isCellular: true))
       await aMoment()
       go.open()
       #expect(try await task.value.uploaded == 1)
@@ -187,7 +187,7 @@ struct ManualTests {
     try await app(isOn: false) { app, cloud async throws in
       app.phone.offload(app.phone.add("a.HEIC"))
       try await app.scan()
-      app.install.network.set(NetworkCost(isCellular: true))
+      app.install.network.set(DeviceNetwork(isCellular: true))
       try await ask(app, "a.HEIC")
       #expect(try await app.run().uploaded == 1)
       #expect(cloud.uploads == ["a.HEIC"])

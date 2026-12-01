@@ -100,9 +100,9 @@ struct CloudPhotoTests {
 
   @Test func nothingIsFetchedWhereTheRulesForbidIt() async throws {
     try await offloaded { app, _ async throws in
-      app.install.network.set(NetworkCost(isCellular: true))
+      app.install.network.set(DeviceNetwork(isCellular: true))
       #expect(try await app.run().stop == .blocked(.noWiFi))
-      app.install.network.set(NetworkCost())
+      app.install.network.set(DeviceNetwork())
       try await app.choose(false)
       #expect(try await app.run().stop == .blocked(.off))
       #expect(app.phone.opened.isEmpty)
@@ -118,11 +118,11 @@ struct CloudPhotoTests {
       }
       let task = Task { try await app.run() }
       await began.wait(20)
-      app.install.network.set(NetworkCost(isConstrained: true))
+      app.install.network.set(DeviceNetwork(isConstrained: true))
       #expect(try await task.value.stop == .blocked(.noWiFi))
       #expect(files(app).isEmpty && app.staging.isEmpty)
       app.phone.onOpen(nil)
-      app.install.network.set(NetworkCost())
+      app.install.network.set(DeviceNetwork())
       #expect(try await app.run().uploaded == 1)
     }
   }

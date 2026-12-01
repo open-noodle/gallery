@@ -89,7 +89,7 @@ struct FaultTests {
       case 8:
         let free = dice.roll(2) == 0
         install.free.value = free ? .max : 10
-      case 9: install.network.set(NetworkCost(isConnected: dice.roll(5) != 0, isCellular: dice.roll(2) == 0))
+      case 9: install.network.set(DeviceNetwork(isConnected: dice.roll(5) != 0, isCellular: dice.roll(2) == 0))
       case 10:
         if dice.roll(2) == 0 {
           try await app.signIn("ben")
@@ -124,7 +124,7 @@ struct FaultTests {
     cloud.before.value = { _ in nil }
     cloud.after.value = { $1 }
     install.free.value = .max
-    install.network.set(NetworkCost())
+    install.network.set(DeviceNetwork())
     app.sync.isBroken.value = false
     if app.sessions.active?.session.account.userId != Cloud.id("anna") { try await app.signIn() }
     try await app.choose()

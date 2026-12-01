@@ -187,11 +187,11 @@ struct OthersTests {
 
   @Test func whatWasInTheWayGoesAndItGoesOn() async throws {
     try await front { app, cloud async throws in
-      app.install.network.set(NetworkCost(isCellular: true))
+      app.install.network.set(DeviceNetwork(isCellular: true))
       app.phone.add("a.HEIC")
       try await app.scan()
       try await passes(app, "it waits") { app.engine.lastRun.value == .blocked(.noWiFi) }
-      app.install.network.set(NetworkCost())
+      app.install.network.set(DeviceNetwork())
       try await passes(app, "it goes") { cloud.uploads == ["a.HEIC"] }
       try await app.engine.choose(app.account, BackupSettings(isOn: false))
       app.phone.add("b.HEIC")

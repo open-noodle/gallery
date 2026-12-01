@@ -98,7 +98,7 @@ struct BackupEndToEndTests {
       var parts = BackupParts(
         sessions: sessions, connection: connection, facts: DatabaseBackupFacts(db), device: index, originals: originals,
         sync: sync,
-        journal: journal, staging: staging, network: LiveValue(NetworkCost())
+        journal: journal, staging: staging, network: LiveValue(DeviceNetwork())
       )
       parts.log = { [logged] text, error in logged.add("\(text): \(error.map { "\($0)" } ?? "")") }
       engine = BackupEngine(parts)

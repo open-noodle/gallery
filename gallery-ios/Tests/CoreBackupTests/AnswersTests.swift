@@ -531,9 +531,9 @@ struct AnswersTests {
 
   @Test func withoutTheServerItIsNotPossibleAndSaysSo() async throws {
     try await app(["a.HEIC"]) { app, _ async throws in
-      app.install.network.set(NetworkCost(isConnected: false))
+      app.install.network.set(DeviceNetwork(isConnected: false))
       guard case .notPossible(.offline) = await app.engine.verify(progress: { _ in }) else { return #expect(Bool(false)) }
-      app.install.network.set(NetworkCost())
+      app.install.network.set(DeviceNetwork())
       app.sync.isBroken.value = true
       guard case .notPossible(.checking) = await app.engine.verify(progress: { _ in }) else { return #expect(Bool(false)) }
     }

@@ -88,7 +88,7 @@ struct WhenTests {
       await eventually("it arrived", within: 30) { unanswered.arrived.all.count == 1 }
       #expect(try await app.attempts().first?.phase == .sending)
       switch how {
-      case "network": app.install.network.set(NetworkCost(isExpensive: true))
+      case "network": app.install.network.set(DeviceNetwork(isExpensive: true))
       case "cancelled": task.cancel()
       case "deselected and off":
         try await app.index.choose(app.account, [Phone.recents: .none])
@@ -101,7 +101,7 @@ struct WhenTests {
       unanswered.release()
       cloud.before.value = { _ in nil }
       await eventually("the server went on alone", within: 30) { cloud.of("anna").count == 1 }
-      app.install.network.set(NetworkCost())
+      app.install.network.set(DeviceNetwork())
       try await app.choose()
       for _ in 0..<2 { try await app.run() }
       #expect(cloud.uploads == ["a.HEIC"])
@@ -109,8 +109,8 @@ struct WhenTests {
     }
   }
 
-  @Test(arguments: [NetworkCost(isCellular: true), NetworkCost(isExpensive: true), NetworkCost(isConstrained: true)])
-  func aNetworkThatCostsStopsWhatIsOnItsWay(_ network: NetworkCost) async throws {
+  @Test(arguments: [DeviceNetwork(isCellular: true), DeviceNetwork(isExpensive: true), DeviceNetwork(isConstrained: true)])
+  func aNetworkThatCostsStopsWhatIsOnItsWay(_ network: DeviceNetwork) async throws {
     try await app(["a.HEIC"]) { app, cloud async throws in
       let held = Held()
       held.hold(app.phone)
@@ -121,7 +121,7 @@ struct WhenTests {
       held.release()
       #expect(try await app.run().stop == .blocked(.noWiFi))
       #expect(try await app.status().sentence == .waiting(left: 1, reason: .noWiFi))
-      app.install.network.set(NetworkCost())
+      app.install.network.set(DeviceNetwork())
       #expect(try await app.run().uploaded == 1)
     }
   }
@@ -132,13 +132,13 @@ struct WhenTests {
         app.phone.add("a.HEIC")
         app.phone.add("b.MOV", isVideo: true)
         try await app.scan()
-        app.install.network.set(NetworkCost(isCellular: true, isExpensive: true))
+        app.install.network.set(DeviceNetwork(isCellular: true, isExpensive: true))
         try await app.choose(rules: NetworkRules(photosOnCellular: photos, videosOnCellular: videos))
         try await app.run()
         #expect(cloud.uploads == [photos ? "a.HEIC" : "b.MOV"])
         let status = try await app.status()
         #expect(status.reason == nil && status.photos == (photos ? nil : .noWiFi) && status.videos == (videos ? nil : .noWiFi))
-        app.install.network.set(NetworkCost())
+        app.install.network.set(DeviceNetwork())
         try await app.run()
         #expect(cloud.uploads.count == 2)
       }
@@ -147,7 +147,7 @@ struct WhenTests {
 
   @Test func theSwitchTakesEffectOnWhatWaits() async throws {
     try await app(["a.HEIC"]) { app, cloud async throws in
-      app.install.network.set(NetworkCost(isCellular: true))
+      app.install.network.set(DeviceNetwork(isCellular: true))
       #expect(try await app.run().stop == .blocked(.noWiFi))
       try await app.engine.choose(app.account, BackupSettings(isOn: true, rules: NetworkRules(photosOnCellular: true)))
       #expect(try await app.run().uploaded == 1)

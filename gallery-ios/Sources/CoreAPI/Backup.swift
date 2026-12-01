@@ -24,13 +24,13 @@ public struct NetworkRules: Hashable, Codable, Sendable {
     self.videosOnCellular = videosOnCellular
   }
 
-  public func allow(_ type: DeviceAssetType, on network: NetworkCost) -> Bool {
+  public func allow(_ type: DeviceAssetType, on network: DeviceNetwork) -> Bool {
     network.isFree || (type == .video ? videosOnCellular : photosOnCellular)
   }
 }
 
 /// What the device's network costs. Wi-Fi is not enough: a personal hotspot is expensive, and Low Data Mode constrains.
-public struct NetworkCost: Hashable, Sendable {
+public struct DeviceNetwork: Hashable, Sendable {
   public var isConnected: Bool
   public var isCellular: Bool
   public var isExpensive: Bool

@@ -168,7 +168,7 @@ struct RulesTests {
   @Test func cellularIsAllowedForPhotosAndForVideosApart() {
     for (photos, videos) in [(false, false), (true, false), (false, true), (true, true)] {
       var facts = GateFacts()
-      facts.network = NetworkCost(isCellular: true)
+      facts.network = DeviceNetwork(isCellular: true)
       facts.rules = NetworkRules(photosOnCellular: photos, videosOnCellular: videos)
       #expect(facts.reason(.automatic, .image) == (photos ? nil : .noWiFi))
       #expect(facts.reason(.automatic, .video) == (videos ? nil : .noWiFi))
@@ -179,10 +179,10 @@ struct RulesTests {
 
   /// Wi-Fi means not cellular, not expensive and not constrained.
   @Test(arguments: [
-    NetworkCost(isCellular: true), NetworkCost(isExpensive: true), NetworkCost(isConstrained: true),
-    NetworkCost(isCellular: true, isExpensive: true, isConstrained: true),
+    DeviceNetwork(isCellular: true), DeviceNetwork(isExpensive: true), DeviceNetwork(isConstrained: true),
+    DeviceNetwork(isCellular: true, isExpensive: true, isConstrained: true),
   ])
-  func aNetworkThatCostsIsNoWiFi(_ network: NetworkCost) {
+  func aNetworkThatCostsIsNoWiFi(_ network: DeviceNetwork) {
     #expect(!network.isFree && !NetworkRules().allow(.image, on: network) && !NetworkRules().allow(.video, on: network))
     let all = NetworkRules(photosOnCellular: true, videosOnCellular: true)
     #expect(all.allow(.image, on: network) && all.allow(.video, on: network))
