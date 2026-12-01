@@ -213,7 +213,7 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
       events += Event.Rejected(user.name, why)
       return error(code, why)
     }
-    if (types?.none { form.fileName.lowercase().endsWith(it) } == true) return reject("Unsupported file type ${form.fileName}")
+    if (types?.none { form.fileName.lowercase().endsWith(it.lowercase()) } == true) return reject("Unsupported file type ${form.fileName}")
     if (form.file.isEmpty()) return reject("File is empty")
     if (isGallery && said != null && said != sha1) return reject("Checksum mismatch")
     user.quota?.let { if (it < used(user) + form.file.size) return reject("Quota has been exceeded!") }

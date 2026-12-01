@@ -38,7 +38,7 @@ interface UploadFile : AutoCloseable {
 /**
  * The form of `POST /assets`, with the file streamed from disk. Its length is known, its bytes are digested on the way, and the
  * last boundary goes out only if they were the [size] bytes of [sha1], the file was the same before the first and after the last,
- * and [isStillThere]. May be written again by OkHttp, on a new connection.
+ * and [isStillThere].
  */
 internal class UploadBody(
   private val fields: List<Pair<String, String>>,
@@ -62,6 +62,9 @@ internal class UploadBody(
     private set
 
   override fun contentType() = "multipart/form-data; boundary=$boundary".toMediaType()
+
+  /** Whatever happened to the connection, the server may have it: it is asked before anything is sent again. */
+  override fun isOneShot() = true
 
   override fun contentLength() = head.size + size + tail.size
 

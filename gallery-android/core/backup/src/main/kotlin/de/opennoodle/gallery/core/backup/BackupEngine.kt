@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.api.DeviceOriginals
 import de.opennoodle.gallery.core.api.Outcome
+import de.opennoodle.gallery.core.api.ServerState
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.api.TaskId
@@ -52,6 +53,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.time.Instant
 import java.time.ZoneOffset
@@ -236,10 +238,15 @@ class BackupEngine(
       gates.journalWritable.value = true
       if (synchronized(recovered) { recovered.add(account) }) journal.recover(account, clock())
       for (request in journal.manual(account)) show(request)
+      // What did not answer may answer now: a run is often begun because of that.
+      if (reason(UploadKind.Shared) == GlobalReason.ServerUnreachable) probe()
+      if (reason(UploadKind.Shared) == GlobalReason.QuotaFull) refreshRoom()
       reason(UploadKind.Shared)?.let { return stopping(Stop.Blocked(it)) }
-      if (sync.status.value.completedAt == null) sync.sync()
+      if (sync.status.value.completedAt == null && sync.sync()) {
+        // It says so a moment later.
+        withTimeoutOrNull(5_000) { sync.status.first { it.completedAt != null || it.holdsBackup } }
+      }
       refreshTypes()
-      if (gates.quotaFull.value) refreshRoom()
       tidy()
     }
 
@@ -389,6 +396,8 @@ class BackupEngine(
           if (++inARow >= limits.trouble) {
             gates.trouble.value = true
             stopping(Stop.Blocked(GlobalReason.ServerTrouble))
+          } else {
+            stillThere()
           }
         }
         End.Withdrawn -> Unit
@@ -404,15 +413,27 @@ class BackupEngine(
           if (room?.left?.let { it >= done.job.version.size } != false) gates.quotaFull.value = true
           if (gates.quotaFull.value) stopping(Stop.Blocked(GlobalReason.QuotaFull))
         }
-        End.Unauthorized, End.NoServer -> {
-          stopping(Stop.Blocked(reason(UploadKind.Shared) ?: GlobalReason.ServerUnreachable))
-        }
+        End.NoServer -> if (stillThere() && ++inARow >= limits.trouble) stopping(Stop.Blocked(GlobalReason.ServerUnreachable))
+        End.Unauthorized -> stopping(Stop.SessionOver)
         End.JournalBroken -> {
           gates.journalWritable.value = false
           stopping(Stop.Blocked(GlobalReason.DeviceFull))
         }
         End.SessionOver -> stopping(Stop.SessionOver)
       }
+    }
+
+    /** One connection that broke is no reason to stop if the server answers on another. */
+    private suspend fun stillThere(): Boolean {
+      if (reason(UploadKind.Shared) == GlobalReason.ServerUnreachable) probe()
+      val reason = reason(UploadKind.Shared) ?: return true
+      stopping(Stop.Blocked(reason))
+      return false
+    }
+
+    private suspend fun probe() {
+      // What was found out shows a moment later.
+      if (connection.check()) withTimeoutOrNull(5_000) { connection.link.first { it?.state != ServerState.Unreachable } }
     }
 
     private fun stopFor(error: AppError): Stop = when (error) {

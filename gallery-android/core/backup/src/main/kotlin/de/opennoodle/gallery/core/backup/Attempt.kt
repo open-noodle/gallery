@@ -71,7 +71,7 @@ object Backoff {
   const val REJECTED = 6 * 3_600_000L
 
   /** 5 s, 20 s, 80 s, … to a day. [tries] are those that failed, this one included. */
-  fun wait(tries: Int, first: Long = FIRST): Long = (first shl ((tries - 1).coerceAtLeast(0) * 2).coerceAtMost(20)).coerceIn(first, LONGEST)
+  fun wait(tries: Int, first: Long = FIRST): Long = (first shl ((tries - 1).coerceIn(0, 10) * 2)).coerceIn(first, LONGEST)
 
   /** A clock that was set back is no reason to wait: not before the failure, nor longer than the longest pause. */
   fun isDue(now: Long, failedAt: Long, nextAt: Long) = now >= nextAt || now < failedAt || nextAt - now > LONGEST

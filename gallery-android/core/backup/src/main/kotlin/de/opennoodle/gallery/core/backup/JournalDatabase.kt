@@ -57,6 +57,11 @@ internal class JournalDatabase private constructor(private val connection: SQLit
     throw JournalException(e)
   }
 
+  /** Nothing can be written then, as on a full disk. */
+  suspend fun limit(full: Boolean) = withContext(context) {
+    turn.withLock { connection.run("PRAGMA query_only = ${if (full) 1 else 0}") }
+  }
+
   suspend fun close() = withContext(NonCancellable + context) { turn.withLock { connection.close() } }
 
   companion object {

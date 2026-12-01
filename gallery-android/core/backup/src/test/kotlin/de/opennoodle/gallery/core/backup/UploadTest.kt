@@ -1,37 +1,783 @@
 package de.opennoodle.gallery.core.backup
 
+import de.opennoodle.gallery.core.api.AlbumSelection
+import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.device.Phone
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import org.junit.After
+import de.opennoodle.gallery.core.device.Phone.Companion.CAMERA
+import de.opennoodle.gallery.core.model.SessionState
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import mockwebserver3.MockResponse
+import mockwebserver3.SocketEffect
 import org.junit.Assert.assertEquals
-import org.junit.Rule
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.junit.rules.TemporaryFolder
+import java.io.InputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
-class UploadTest {
-  @get:Rule val folder = TemporaryFolder()
-  private val cloud = Cloud().start()
-  private val me = cloud.user("me")
-  private val install by lazy { Install(folder.newFolder()) }
+/** Automatic backup: what goes, when, in what order, and what comes of failures. */
+class UploadTest : BackupTest() {
+  private val page = { code: Int -> MockResponse.Builder().code(code).addHeader("Content-Type", "text/html").body("<html>").build() }
+  private val cut = { MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build() }
 
-  @After
-  fun stop() = cloud.close()
-
-  private fun app(killAt: (String) -> Boolean = { false }, limits: UploadLimits = UploadLimits(parallel = 1), block: suspend App.() -> Unit) = runBlocking {
-    App(install, cloud.address, killAt, limits).use { withTimeout(60_000) { it.block() } }
+  @Test
+  fun `new photos are uploaded, the newest first, with all that is sent with them`() = app {
+    install.clock = 1_700_000_000_000
+    for (name in listOf("old.jpg", "new.jpg", "clip.mp4")) {
+      phone.add(name)
+      phone.now += 60
+    }
+    phone.favorite(phone.files[1])
+    phone.row = { file -> defaultRow(file).copy(durationMs = if (file.name.endsWith(".mp4")) 1_500 else null) }
+    setUp(me)
+    assertDone(3, backUp())
+    assertEquals(listOf("clip.mp4", "new.jpg", "old.jpg"), names())
+    val sent = cloud.of(me).associate { it.name to it.fields }
+    val device = sent.getValue("old.jpg").getValue("deviceId")
+    assertTrue(device.length > 10)
+    assertEquals(
+      mapOf(
+        "deviceAssetId" to "100", "deviceId" to device, "fileCreatedAt" to "1970-01-01T00:16:40.000Z", "fileModifiedAt" to "1970-01-01T00:16:40.000Z",
+        "isFavorite" to "false", "duration" to "0",
+      ),
+      sent.getValue("old.jpg"),
+    )
+    assertEquals("true", sent.getValue("new.jpg")["isFavorite"])
+    assertEquals("1500", sent.getValue("clip.mp4")["duration"])
+    for (asset in cloud.of(me)) assertEquals("the header names the bytes", true, asset.sha1 in cloud.headers)
+    assertEquals(3, totals().backedUp)
   }
 
   @Test
-  fun `a photo is uploaded`() = app {
+  fun `a second run has nothing to do and asks the server nothing about photos`() = app {
     phone.add("a.jpg")
     setUp(me)
-    val result = backUp()
-    println(logged.joinToString("\n"))
-    println(steps)
-    println(cloud.requests)
-    assertEquals(RunResult(Stop.Done, 1), result)
-    assertEquals(listOf("a.jpg"), cloud.of(me).map { it.name })
-    println(status())
+    backUp()
+    cloud.requests.clear()
+    assertDone(0, backUp())
+    assertEquals(emptyList<String>(), cloud.requests.toList())
   }
+
+  @Test
+  fun `the order on disk is sending, the bytes, accepted, and then the rest`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    backUp()
+    val order = steps.filter { it in setOf("journal sending: after", "upload: before", "upload: after", "journal accept: before", "journal accept: after", "journal follow-up done: before") }
+    assertEquals(
+      listOf("journal sending: after", "upload: before", "upload: after", "journal accept: before", "journal accept: after", "journal follow-up done: before"),
+      order,
+    )
+  }
+
+  @Test
+  fun `a dead connection is noticed by asking, and the photo goes out again in the same run`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    onUploads(times = 1) { cut() }
+    assertDone(1, backUp().copy(failed = 0))
+    assertEquals(listOf("a.jpg"), names())
+    assertEquals("asked before each", 2, cloud.events.count { it is Cloud.Event.Checked })
+  }
+
+  @Test
+  fun `an answer that got lost is not sent again`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    var lost = false
+    cloud.after = { request, answer -> if (request.isUpload() && !lost) cut().also { lost = true } else answer }
+    backUp()
+    assertEquals(1, uploads().size)
+    assertEquals(1, totals().backedUp)
+    assertEquals(emptyList<Attempt>(), journal.attempts(account))
+  }
+
+  @Test
+  fun `a photo that fails waits longer each time and is never in the way of others`() = app {
+    phone.add("poison.jpg")
+    phone.now += 10
+    setUp(me)
+    onUploads { if (it.body!!.utf8().contains("poison")) cut() else null }
+    val first = backUp()
+    assertEquals(Stop.Done, first.stop)
+    phone.add("good.jpg")
+    assertEquals(1, backUp().uploaded)
+    assertEquals(listOf("good.jpg"), names())
+    var last = 0L
+    repeat(4) {
+      val attempt = journal.attempts(account).single()
+      assertEquals(AttemptPhase.Checking, attempt.phase)
+      val wait = attempt.nextAt - install.clock
+      assertTrue("$wait after $last", wait > last)
+      last = wait
+      assertEquals("before its time nothing is tried", 0, run().failed)
+      install.clock = attempt.nextAt
+      run()
+    }
+    cloud.before = { null }
+    install.clock += Backoff.LONGEST
+    assertDone(1, run())
+    assertEquals(emptyList<Attempt>(), journal.attempts(account))
+  }
+
+  @Test
+  fun `a clock that was set back does not stall a photo`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    onUploads { cut() }
+    repeat(6) {
+      backUp()
+      install.clock = journal.attempts(account).single().nextAt
+    }
+    run()
+    cloud.before = { null }
+    assertEquals(0, run().uploaded)
+    install.clock -= 400 * Backoff.LONGEST
+    assertDone(1, run())
+  }
+
+  @Test
+  fun `one the server rejects waits for hours, with the server's words`() = app {
+    phone.add("a.jpg")
+    phone.add("b.jpg")
+    setUp(me)
+    cloud.after = { request, answer -> if (request.isUpload() && "a.jpg" in request.body!!.utf8()) Cloud.error(400, "File is an Exiv2 metadata blob") else answer }
+    assertDone(1, backUp().copy(failed = 0))
+    val attempt = journal.attempts(account).single { it.error != null }
+    assertEquals(listOf(AttemptError.Rejected, "File is an Exiv2 metadata blob", AttemptPhase.Failed), listOf(attempt.error, attempt.detail, attempt.phase))
+    assertTrue(attempt.nextAt - install.clock >= Backoff.REJECTED)
+  }
+
+  @Test
+  fun `one that a proxy finds too large says so, whatever the proxy's page`() = app {
+    phone.add("a.jpg")
+    phone.add("b.jpg")
+    setUp(me)
+    onUploads { if ("a.jpg" in it.body!!.utf8()) page(413) else null }
+    assertDone(1, backUp().copy(failed = 0))
+    assertEquals(AttemptError.TooLarge, journal.attempts(account).single().error)
+    assertEquals(mapOf(AttemptError.TooLarge to 1), totals().failing)
+  }
+
+  @Test
+  fun `a server that fails at one photo after the other is left alone`() = app {
+    repeat(20) { phone.add("$it.jpg") }
+    setUp(me)
+    onUploads { Cloud.error(500, "Internal server error") }
+    val result = backUp()
+    assertEquals(Stop.Blocked(GlobalReason.ServerTrouble), result.stop)
+    assertEquals(5, result.failed)
+    assertEquals(GlobalReason.ServerTrouble, status().reason)
+    assertEquals("the same for rejections", AttemptError.Failed, journal.attempts(account).first().error)
+    cloud.before = { null }
+    assertEquals("the rest goes, those that failed wait", 15 + 5, run().uploaded + run().uploaded + journal.attempts(account).size)
+    install.clock += Backoff.LONGEST
+    run()
+    assertEquals(20, names().size)
+  }
+
+  @Test
+  fun `a full quota stops all, and room ends that`() = app {
+    phone.add("large.jpg", content = "x".repeat(1_000))
+    phone.add("small.jpg", content = "y".repeat(10))
+    phone.now += 1
+    setUp(me)
+    me.quota = 100
+    phone.add("another large.jpg", content = "z".repeat(1_000))
+    val result = backUp()
+    assertEquals("what fits goes", listOf("small.jpg"), names())
+    assertEquals(Stop.Done, result.stop)
+    me.quota = 10
+    phone.add("tiny.jpg", content = "t")
+    assertEquals(Stop.Blocked(GlobalReason.QuotaFull), backUp().stop)
+    assertEquals(GlobalReason.QuotaFull, status().reason)
+    assertEquals("not a photo's fault", emptyList<AttemptError?>(), journal.attempts(account).mapNotNull { it.error })
+    val before = cloud.requests.count { it == "POST /api/assets" }
+    assertEquals(Stop.Blocked(GlobalReason.QuotaFull), run().stop)
+    assertEquals("asked how much room there is, not with a photo", before, cloud.requests.count { it == "POST /api/assets" })
+    me.quota = 1_000_000
+    assertEquals(3, run().uploaded)
+  }
+
+  @Test
+  fun `without a server nothing is sent, and nothing is held against a photo`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    syncs()
+    cloud.before = { cut() }
+    assertEquals(Stop.Blocked(GlobalReason.ServerUnreachable), backUp().stop)
+    assertEquals(GlobalReason.ServerUnreachable, status().reason)
+    assertEquals(emptyList<Attempt>(), journal.attempts(account))
+    cloud.before = { null }
+    connection.check()
+    assertDone(1, run())
+  }
+
+  @Test
+  fun `a login page in between is not the server`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    syncs()
+    cloud.before = { page(200) }
+    assertEquals(Stop.Blocked(GlobalReason.ServerUnreachable), backUp().stop)
+    assertEquals(emptyList<Attempt>(), journal.attempts(account).filter { it.phase == AttemptPhase.Failed })
+  }
+
+  // What is in the way
+
+  @Test
+  fun `backup off uploads nothing, and takes effect on what is on its way`() = app {
+    phone.add("a.jpg")
+    signIn(me)
+    choose(CAMERA)
+    assertEquals(Stop.Blocked(GlobalReason.Off), backUp().stop)
+    turn(true)
+    assertStops(GlobalReason.Off) { turn(false) }
+    turn(true)
+    assertDone(1, run())
+  }
+
+  @Test
+  fun `a network that costs stops what is on its way unless it may`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    assertStops(GlobalReason.NoUnmeteredNetwork) { conditions.network.value = NetworkKind.Metered }
+    turn(true, NetworkRules(photosOnMobileData = true))
+    assertDone(1, run())
+  }
+
+  /** While a photo is on its way [change] happens. */
+  private suspend fun App.assertStops(reason: GlobalReason, change: suspend App.() -> Unit) = coroutineScope {
+    index()
+    val release = CountDownLatch(1)
+    val arrived = CountDownLatch(1)
+    cloud.before = { request ->
+      if (request.isUpload()) {
+        arrived.countDown()
+        release.await(20, TimeUnit.SECONDS)
+        cut()
+      } else {
+        null
+      }
+    }
+    val running = async { run() }
+    arrived.awaits()
+    change()
+    val result = running.await()
+    release.countDown()
+    cloud.before = { null }
+    assertEquals(Stop.Blocked(reason), result.stop)
+    val attempt = journal.attempts(account).single()
+    assertEquals("the server may have it, and nobody is at fault", listOf(AttemptPhase.Checking, null, 0), listOf(attempt.phase, attempt.error, attempt.tries))
+  }
+
+  private suspend fun CountDownLatch.awaits() {
+    while (count > 0) delay(5)
+  }
+
+  @Test
+  fun `videos wait for an unmetered network while photos go`() = app {
+    phone.add("a.jpg")
+    phone.add("clip.mp4")
+    setUp(me)
+    turn(true, NetworkRules(photosOnMobileData = true))
+    conditions.network.value = NetworkKind.Metered
+    assertDone(1, backUp())
+    assertEquals(listOf("a.jpg"), names())
+    val status = status()
+    assertEquals(listOf(null, null, GlobalReason.NoUnmeteredNetwork), listOf(status.reason, status.photos, status.videos))
+    conditions.network.value = NetworkKind.Unmetered
+    assertDone(1, run())
+  }
+
+  @Test
+  fun `a low battery stops what runs in the background and nothing else`() = app {
+    phone.add("a.jpg")
+    phone.now += 1
+    phone.add("b.jpg")
+    setUp(me)
+    conditions.batteryLow.value = true
+    conditions.foreground.value = false
+    index()
+    assertEquals(Stop.Blocked(GlobalReason.BatteryLow), run(RunReason.Job).stop)
+    conditions.foreground.value = true
+    assertEquals(1, run(RunReason.App, Budget(uploads = 1)).uploaded)
+  }
+
+  @Test
+  fun `nothing is planned before a complete sync, nor while the server's data cannot be read`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    index()
+    cloud.before = { if (it.url.encodedPath == "/api/sync/stream") Cloud.error(500, "x") else null }
+    assertEquals(Stop.Blocked(GlobalReason.Checking), run().stop)
+    assertEquals(GlobalReason.Checking, status().reason)
+    assertNull(status().totals)
+    assertEquals("not even asked about", 0, cloud.events.size)
+    cloud.before = { null }
+    assertDone(1, run())
+  }
+
+  @Test
+  fun `the permission for photos and their location is missing`() = app {
+    val photo = phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    phone.location = false
+    device.refresh()
+    assertEquals(Stop.Blocked(GlobalReason.NeedsLocation), run().stop.also { assertEquals(GlobalReason.NeedsLocation, status().reason) })
+    phone.location = true
+    phone.media = MediaAccess.None
+    device.refresh()
+    assertEquals(Stop.Blocked(GlobalReason.NoPhotoAccess), run().stop)
+    phone.media = MediaAccess.Partial
+    photo.picked = true
+    device.refresh()
+    assertDone(1, run())
+    assertTrue(status().onlyPicked)
+  }
+
+  @Test
+  fun `the permission goes away while it is read`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    onStep = { if (it == "upload: before") phone.location = false }
+    assertEquals(Stop.Blocked(GlobalReason.NeedsLocation), run().stop)
+    assertNull(journal.attempts(account).single().error)
+    phone.location = true
+    onStep = { }
+    device.refresh()
+    assertDone(1, run())
+  }
+
+  @Test
+  fun `a full disk stops everything before anything is sent`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    run(budget = Budget(uploads = 0))
+    cloud.requests.clear()
+    journal.fill()
+    assertEquals(Stop.Blocked(GlobalReason.DeviceFull), run().stop)
+    assertEquals(GlobalReason.DeviceFull, status().reason)
+    assertFalse("POST /api/assets" in cloud.requests)
+    journal.unfill()
+    assertDone(1, run())
+  }
+
+  @Test
+  fun `a disk that is full by the time the server has it does not lose the answer`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    onStep = { if (it == "upload: after") journal.fill() }
+    assertEquals(Stop.Blocked(GlobalReason.DeviceFull), run().stop)
+    onStep = { }
+    journal.unfill()
+    run()
+    assertEquals(1, uploads().size)
+    assertEquals(1, totals().backedUp)
+  }
+
+  // Files
+
+  @Test
+  fun `a file that was edited before it is sent goes back to the index`() = app {
+    val photo = phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    phone.edit(photo, "edited")
+    val result = run()
+    assertEquals(0, result.uploaded)
+    assertEquals(AttemptError.Changed, journal.attempts(account).single().error)
+    assertEquals(emptyList<String>(), cloud.requests.filter { it == "POST /api/assets" })
+    install.clock = journal.attempts(account).single().nextAt
+    assertDone(1, backUp())
+    assertEquals("edited", String(cloud.of(me).single().bytes))
+  }
+
+  /** The edit nobody can see before: same second, same size (spike, 7). */
+  @Test
+  fun `an edit within the second is noticed while it is sent, and no server gets torn bytes`() = app {
+    val photo = phone.add("a.jpg", content = "before")
+    setUp(me)
+    index()
+    syncs()
+    phone.editWithinSecond(photo, "after!")
+    assertEquals(0, run().uploaded)
+    assertEquals(emptyList<Any>(), uploads())
+    assertEquals(1, journal.attempts(account).single().changes)
+  }
+
+  @Test
+  fun `a file that keeps changing is tried less and less often, at whatever version it is`() = app {
+    val photo = phone.add("a.jpg")
+    setUp(me)
+    var last = 0L
+    repeat(6) { i ->
+      index()
+      syncs()
+      phone.edit(photo, "version $i")
+      run()
+      val attempt = journal.attempts(account).single()
+      assertEquals(i + 1, attempt.changes)
+      assertTrue(attempt.nextAt - install.clock > last || last == Backoff.LONGEST)
+      last = attempt.nextAt - install.clock
+      index()
+      assertEquals("another version is no reason to hurry", 0, run().uploaded)
+      install.clock = attempt.nextAt
+    }
+    index()
+    assertDone(1, run())
+  }
+
+  @Test
+  fun `a checksum mismatch of the server's is the file's change`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    cloud.after = { request, answer -> if (request.isUpload()) Cloud.error(400, "Checksum mismatch") else answer }
+    backUp()
+    val attempt = journal.attempts(account).single()
+    assertEquals(listOf(AttemptError.Changed, 1), listOf(attempt.error, attempt.changes))
+  }
+
+  @Test
+  fun `a file deleted while it is sent stops, and is gone from the plan once the index says so`() = app {
+    val photo = phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    phone.onHashed = { phone.delete(it) }
+    assertEquals(0, run().uploaded)
+    assertEquals(emptyList<Any>(), uploads())
+    assertEquals(AttemptError.Gone, journal.attempts(account).single().error)
+    scan()
+    install.clock += Backoff.LONGEST
+    assertDone(0, run())
+    assertEquals(0, totals().total)
+    assertNotNull(photo)
+  }
+
+  @Test
+  fun `what the index drops while it is on its way stops at once`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    val release = CountDownLatch(1)
+    val arrived = CountDownLatch(1)
+    onUploads {
+      arrived.countDown()
+      release.await(20, TimeUnit.SECONDS)
+      cut()
+    }
+    coroutineScope {
+      val running = async { run() }
+      arrived.awaits()
+      phone.delete(phone.files.single())
+      scan()
+      assertEquals(0, running.await().uploaded)
+      release.countDown()
+    }
+  }
+
+  @Test
+  fun `an album that is deselected lets what is on its way arrive, and nothing more`() = app {
+    repeat(3) {
+      phone.add("$it.jpg")
+      phone.now += 1
+    }
+    setUp(me)
+    index()
+    syncs()
+    onStep = { if (it == "upload: before" && names().isEmpty()) choose(CAMERA, AlbumSelection.None) }
+    assertDone(1, run())
+    assertEquals(listOf("2.jpg"), names())
+  }
+
+  @Test
+  fun `a file that gives no bytes is given up, and does not keep the others waiting`() = app(stall = 300) {
+    phone.add("b.jpg")
+    phone.now += 10
+    phone.add("a.jpg", content = "x".repeat(100_000))
+    setUp(me)
+    index()
+    syncs()
+    val release = CountDownLatch(1)
+    phone.faults["a.jpg"] = { _ ->
+      object : InputStream() {
+        override fun read(): Int = throw UnsupportedOperationException()
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+          release.await(20, TimeUnit.SECONDS)
+          return -1
+        }
+      }
+    }
+    val began = System.nanoTime()
+    val result = run()
+    assertTrue(System.nanoTime() - began < 10_000_000_000)
+    assertEquals(listOf(1, 1), listOf(result.uploaded, result.failed))
+    assertEquals(listOf("b.jpg"), names())
+    assertEquals(AttemptError.Unreadable, journal.attempts(account).single().error)
+    release.countDown()
+  }
+
+  @Test
+  fun `one that cannot be read is said to be so and is not in the way`() = app {
+    phone.add("bad.jpg")
+    phone.add("good.jpg")
+    setUp(me)
+    index()
+    syncs()
+    phone.faults["bad.jpg"] = Phone.broken
+    assertDone(1, run().copy(failed = 0))
+    assertEquals(AttemptError.Unreadable, journal.attempts(account).single().error)
+    phone.faults.clear()
+    install.clock += Backoff.LONGEST
+    assertDone(1, run())
+  }
+
+  @Test
+  fun `two files with the same bytes are one upload`() = app(parallel = 3) {
+    phone.add("a.jpg", content = "same")
+    phone.add("copy.jpg", content = "same")
+    phone.add("other.jpg")
+    setUp(me)
+    assertDone(2, backUp())
+    assertEquals(2, uploads().size)
+    assertEquals(3, totals().backedUp)
+  }
+
+  @Test
+  fun `a file that was renamed after it was asked for uploads once, and its bytes decide`() = app {
+    val photo = phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    phone.favorite(photo)
+    assertDone(1, run())
+  }
+
+  // Types
+
+  @Test
+  fun `types the server does not take are outside the totals until its list changes`() = app {
+    phone.add("a.jpg")
+    phone.add("scan.tif")
+    setUp(me)
+    assertDone(1, backUp())
+    assertEquals(listOf(1, 1), listOf(totals().total, totals().notSupported))
+    cloud.types = listOf(".jpg", ".TIF", ".mp4")
+    assertDone(0, run())
+    app2 { assertDone(1, run()) }
+  }
+
+  @Test
+  fun `a server that has no list takes everything`() = app {
+    cloud.types = null
+    phone.add("strange.xyz")
+    setUp(me)
+    assertDone(1, backUp())
+  }
+
+  @Test
+  fun `a list that cannot be read keeps the one that is known`() = app {
+    phone.add("a.jpg")
+    phone.add("scan.tif")
+    setUp(me)
+    backUp()
+    cloud.before = { if (it.url.encodedPath.endsWith("media-types")) Cloud.error(500, "x") else null }
+    app2 {
+      phone.add("b.jpg")
+      assertEquals(1, backUp().uploaded)
+      assertEquals(1, totals().notSupported)
+    }
+  }
+
+  private suspend fun app2(block: suspend App.() -> Unit) {
+    install.crash()
+    App(install, cloud.address).use { it.block() }
+  }
+
+  // Sessions
+
+  @Test
+  fun `after another user signs in nothing of the first one's queue is sent`() = app {
+    val you = cloud.user("you")
+    repeat(3) { phone.add("$it.jpg") }
+    phone.add("holiday.jpg", "DCIM/Holiday/")
+    setUp(me)
+    onUploads { cut() }
+    backUp()
+    assertTrue(journal.attempts(account).isNotEmpty())
+    cloud.before = { null }
+    setUp(you, "DCIM/Holiday/")
+    assertDone(1, backUp())
+    assertEquals(emptyList<String>(), names(me))
+    assertEquals(listOf("holiday.jpg"), names(you))
+    signIn(me)
+    assertEquals("the switch of one that was replaced is off", Stop.Blocked(GlobalReason.Off), run().stop)
+    turn(true)
+    install.clock += Backoff.LONGEST
+    run()
+    assertEquals(listOf("0.jpg", "1.jpg", "2.jpg"), names(me).sorted())
+    assertEquals(listOf("holiday.jpg"), names(you))
+  }
+
+  @Test
+  fun `a session that ends while a photo is on its way commits nothing, and the next one asks`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    val old = account
+    onStep = { if (it == "upload: after") sessions.onUnauthorized(session, fromVerifiedServer = true) }
+    assertEquals(Stop.SessionOver, run().stop)
+    assertEquals(1, uploads().size)
+    assertEquals(emptyList<Accepted>(), journal.accepted(old))
+    assertEquals(SessionState.Expired(old), sessions.state.value)
+    assertEquals(GlobalReason.SignedOutByServer, status().reason)
+    onStep = { }
+    signIn(me)
+    assertTrue("backup is still on for the same user", journal.settingsNow(account).enabled)
+    run()
+    assertEquals(1, uploads().size)
+    assertEquals(1, totals().backedUp)
+  }
+
+  @Test
+  fun `signing out turns backup off, and nobody signed in runs nothing`() = app {
+    setUp(me)
+    val account = account
+    sessions.signOut()
+    assertFalse(journal.settingsNow(account).enabled)
+    assertEquals(Stop.SessionOver, run().stop)
+    assertEquals(GlobalReason.SignedOut, status().reason)
+  }
+
+  // Running
+
+  @Test
+  fun `whoever runs it runs the same uploader`() = app(parallel = 3) {
+    repeat(12) { phone.add("$it.jpg") }
+    setUp(me)
+    index()
+    val results = coroutineScope { List(3) { async { run() } }.map { it.await() } }
+    assertEquals(setOf(12), results.map { it.uploaded }.toSet())
+    assertEquals(12, uploads().size)
+  }
+
+  @Test
+  fun `a budget ends with a promise to go on, and what is on its way arrives`() = app {
+    repeat(5) { phone.add("$it.jpg") }
+    setUp(me)
+    index()
+    val first = run(budget = Budget(uploads = 2))
+    assertEquals(listOf(Stop.Budget, 2, true), listOf(first.stop, first.uploaded, first.continues))
+    assertEquals(Stop.Budget, run(budget = Budget(millis = 0)).stop)
+    assertDone(3, run())
+  }
+
+  @Test
+  fun `one that has had enough leaves the others to it`() = app {
+    repeat(6) {
+      phone.add("$it.jpg")
+      phone.now += 1
+    }
+    setUp(me)
+    index()
+    coroutineScope {
+      val short = async { run(RunReason.Job, Budget(uploads = 2)) }
+      val long = async { run(RunReason.App) }
+      assertEquals(Stop.Budget, short.await().stop)
+      assertDone(6, long.await())
+    }
+  }
+
+  @Test
+  fun `cancelling the last one stops what is on its way, and the next run asks first`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    val release = CountDownLatch(1)
+    val arrived = CountDownLatch(1)
+    onUploads {
+      arrived.countDown()
+      release.await(20, TimeUnit.SECONDS)
+      cut()
+    }
+    coroutineScope {
+      val running = launch { run() }
+      arrived.awaits()
+      running.cancelAndJoin()
+    }
+    release.countDown()
+    assertEquals(AttemptPhase.Checking, journal.attempts(account).single().phase)
+    cloud.before = { null }
+    cloud.events.clear()
+    assertDone(1, run())
+    assertTrue(cloud.events.first() is Cloud.Event.Checked)
+  }
+
+  @Test
+  fun `a photo taken while it runs goes before the rest`() = app {
+    repeat(30) {
+      phone.add("old $it.jpg")
+      phone.now += 1
+    }
+    setUp(me)
+    index()
+    syncs()
+    onStep = {
+      if (it == "upload: before" && names().size == 2 && phone.files.none { file -> file.name == "new.jpg" }) {
+        phone.now += 1_000
+        phone.add("new.jpg")
+        index()
+      }
+    }
+    assertDone(31, run())
+    // Those the server was asked about before are first.
+    assertTrue("${names().indexOf("new.jpg")}", names().indexOf("new.jpg") <= 11)
+  }
+
+  @Test
+  fun `what shows of it`() = app {
+    phone.add("a.jpg", content = "x".repeat(2_000_000))
+    setUp(me)
+    index()
+    syncs()
+    val row = facts.find(key(phone.files.single()))!!.row
+    val seen = ArrayList<TileUpload?>()
+    coroutineScope {
+      val watching = launch { engine.tiles.collect { seen += it[row] } }
+      delay(50)
+      var sizes: UploadingFile? = null
+      onStep = { if (it == "upload: after") sizes = engine.uploading.value.values.single() }
+      run()
+      engine.tiles.first { it.isEmpty() }
+      watching.cancelAndJoin()
+      assertEquals(listOf("a.jpg", 2_000_000L, 2_000_000L), sizes.let { listOf(it!!.name, it.sent, it.size) })
+    }
+    val fractions = seen.filterIsInstance<TileUpload.Sending>().map { it.fraction }
+    assertEquals(fractions.sorted(), fractions)
+    assertNull("sync says it now", seen.last())
+    assertEquals(emptyMap<Source, UploadingFile>(), engine.uploading.value)
+  }
+
+  private fun defaultRow(file: Phone.File) = Phone().row(file)
 }

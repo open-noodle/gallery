@@ -337,6 +337,11 @@ class Journal private constructor(private val db: JournalDatabase, private val s
 
   suspend fun close() = db.close()
 
+  /** As on a disk that is full from now on, for tests. */
+  internal suspend fun fill() = db.limit(full = true)
+
+  internal suspend fun unfill() = db.limit(full = false)
+
   // Rows
 
   private fun attempt(row: SQLiteStatement) = Attempt(
