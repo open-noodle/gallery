@@ -39,7 +39,7 @@ class TaskProgressTest {
     assertEquals(TaskState.Done, only.state)
     tasks.dismiss(only.id)
     val job = launch(start = CoroutineStart.UNDISPATCHED) { awaitCancellation() }
-    val task = tasks.begin(TaskKind.Share, 2, job = job)
+    val task = tasks.begin(TaskKind.Share, 2).also { it.endsWith(job) }
     assertTrue(tasks.canCancel(task.id))
     tasks.cancel(task.id)
     job.join()
@@ -47,6 +47,8 @@ class TaskProgressTest {
     task.end(cancelled = true)
     assertEquals(TaskState.Cancelled, only.state)
     assertFalse(tasks.canCancel(task.id))
+    task.endsWith(job)
+    assertFalse("it had ended before that", tasks.canCancel(task.id))
   }
 
   @Test

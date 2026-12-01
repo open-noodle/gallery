@@ -51,10 +51,8 @@ class TaskProgress {
   /** In the order they began. */
   val tasks: StateFlow<List<Task>> = current.asStateFlow()
 
-  /** [job] is what [cancel] ends; without one it cannot be. */
-  fun begin(kind: TaskKind, total: Int, verb: ActionVerb? = null, name: String? = null, job: Job? = null): Handle {
+  fun begin(kind: TaskKind, total: Int, verb: ActionVerb? = null, name: String? = null): Handle {
     val id = lastId.incrementAndGet()
-    if (job != null) synchronized(jobs) { jobs[id] = job }
     current.update { it + Task(id, kind, total, verb, name) }
     return Handle(id)
   }
@@ -68,6 +66,13 @@ class TaskProgress {
   fun dismiss(id: Long) = current.update { tasks -> tasks.filter { it.id != id || it.isRunning } }
 
   inner class Handle internal constructor(val id: Long) {
+    /** [job] is what [cancel] ends; without one it cannot be. */
+    fun endsWith(job: Job) {
+      synchronized(jobs) { jobs[id] = job }
+      // It may have been quicker.
+      if (current.value.none { it.id == id && it.isRunning }) synchronized(jobs) { jobs.remove(id) }
+    }
+
     fun progress(current: Double) = change { it.copy(current = current.coerceIn(0.0, 1.0)) }
 
     fun done(count: Int = 1) = change { it.copy(done = it.done + count, current = 0.0) }
@@ -75,8 +80,8 @@ class TaskProgress {
     fun failed(error: AppError, count: Int = 1) = change { it.copy(failed = it.failed + count, current = 0.0, error = it.error ?: error) }
 
     fun end(cancelled: Boolean = false) {
-      synchronized(jobs) { jobs.remove(id) }
       change { it.copy(state = if (cancelled) TaskState.Cancelled else if (it.failed > 0) TaskState.Failed else TaskState.Done, current = 0.0) }
+      synchronized(jobs) { jobs.remove(id) }
       current.update { tasks ->
         val ended = tasks.filter { !it.isRunning }
         if (ended.size <= KEPT) tasks else tasks - ended.take(ended.size - KEPT).toSet()
