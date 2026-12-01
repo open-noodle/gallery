@@ -39,9 +39,10 @@ struct PanelView: View {
           Toggle("Frame meter", isOn: $p.fps)
         }
         Section("Open decisions") {
-          Picker("D9. How a photo lands", selection: $p.landingVisible) {
-            Text("Soft, 1%").tag(false)
-            Text("Visible, 7%").tag(true)
+          Picker("D9. How a photo lands", selection: $p.landing) {
+            Text("Energetic, like today").tag(0)
+            Text("In between").tag(1)
+            Text("Soft").tag(2)
           }
           Picker("D12. Reduced motion", selection: $p.reducedKeepsFades) {
             Text("Keeps short fades").tag(true)

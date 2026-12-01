@@ -195,8 +195,8 @@ final class ViewerController: UIViewController, UIPageViewControllerDataSource, 
   private var last = 0.0
 
   // The flight: where the photo is, as five springs that can be caught at any time.
-  private var cx = Spring1(Motion.photo), cy = Spring1(Motion.photo), fw = Spring1(Motion.photo), fh = Spring1(Motion.photo)
-  private var round = Spring1(Motion.photo), dark = Spring1(Motion.photo)
+  private var cx = Spring1(Motion.flight), cy = Spring1(Motion.flight), fw = Spring1(Motion.flight), fh = Spring1(Motion.flight)
+  private var round = Spring1(Motion.flight), dark = Spring1(Motion.flight)
   private var info = Spring1(Motion.photo)
   private var flying = false, closing = false, landed = false
   private var chromeOn = true
@@ -329,7 +329,7 @@ final class ViewerController: UIViewController, UIPageViewControllerDataSource, 
   }
 
   private func aim(_ r: CGRect, _ corner: Double, _ dim: Double) {
-    for k in [\ViewerController.cx, \.cy, \.fw, \.fh, \.round, \.dark] as [ReferenceWritableKeyPath<ViewerController, Spring1>] { self[keyPath: k].tok = Motion.photo }
+    for k in [\ViewerController.cx, \.cy, \.fw, \.fh, \.round, \.dark] as [ReferenceWritableKeyPath<ViewerController, Spring1>] { self[keyPath: k].tok = Motion.flight }
     cx.target = r.midX
     cy.target = r.midY
     fw.target = r.width
@@ -368,7 +368,7 @@ final class ViewerController: UIViewController, UIPageViewControllerDataSource, 
     dark.snap(0)
     flying = true
     aim(full, 0, 1)
-    showChrome(chromeOn, 0.25)
+    showChrome(chromeOn, 0.1)
     applyFlight()
   }
 
@@ -432,7 +432,7 @@ final class ViewerController: UIViewController, UIPageViewControllerDataSource, 
       // Every spring steps, so the order must not short-circuit.
       let a = cx.step(dt), b = cy.step(dt), c = fw.step(dt), d = fh.step(dt), e = round.step(dt), f = dark.step(dt)
       applyFlight()
-      let near = abs(cx.value - cx.target) < 0.6 && abs(cy.value - cy.target) < 0.6 && abs(fw.value - fw.target) < 0.8 && abs(cx.speed) + abs(cy.speed) < 12
+      let near = abs(cx.value - cx.target) < 0.6 && abs(cy.value - cy.target) < 0.6 && abs(fw.value - fw.target) < 0.8 && abs(fh.value - fh.target) < 0.8 && abs(cx.speed) + abs(cy.speed) + abs(fw.speed) + abs(fh.speed) < 40
       if !(a || b || c || d || e || f) || near {
         if closing { finish() } else { land() }
       }
