@@ -20,6 +20,7 @@ tasks.withType<Test>().configureEach {
   systemProperty("gallery.mobile", layout.settingsDirectory.dir("../mobile").asFile.path)
   inputs.dir(layout.settingsDirectory.dir("fixtures/sync"))
   inputs.dir(layout.settingsDirectory.dir("contracts/collections"))
+  inputs.dir(layout.settingsDirectory.dir("contracts/people"))
   inputs.file(layout.settingsDirectory.file("../open-api/immich-openapi-specs.json"))
 }
 

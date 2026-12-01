@@ -67,6 +67,27 @@ class PeopleTest {
     assertEquals(emptyList<String>(), found("nobody"))
   }
 
+  // Filters (`filter_person_model_test.dart`, `person_thumbnail_url_test.dart`)
+
+  @Test
+  fun `a filter names the profile, and one profile is one filter wherever it was chosen`() {
+    val ann = id("Ann")
+    assertEquals("person:$ann", PersonRef(ann).filterId)
+    assertEquals("space-person:$ann", PersonRef(ann, id("space")).filterId)
+    assertEquals(1, setOf(PersonRef(ann, id("space")), PersonRef(ann, id("space"))).size)
+    assertEquals(2, setOf(PersonRef(ann), PersonRef(ann, id("space"))).size)
+  }
+
+  @Test
+  fun `a suggestion is of its profile, or of the viewer's own person its id names`() {
+    val ann = id("Ann")
+    val profile = PersonRef(id("in space"), id("space"))
+    assertEquals(profile, suggestedPerson("space-person:$ann", profile))
+    assertEquals(PersonRef(id("own")), suggestedPerson("person:$ann", PersonRef(id("own"))))
+    for (text in listOf("person:$ann", "$ann")) assertEquals(PersonRef(ann), suggestedPerson(text, null))
+    for (text in listOf("space-person:$ann", "somebody", "")) assertNull("of which space is not said", suggestedPerson(text, null))
+  }
+
   // The age
 
   @Test

@@ -12,7 +12,14 @@ import java.time.Period
 
 /** Whose profile: the viewer's own, or with [space] that space's, which that space names, draws and lets its editors change. */
 @Serializable
-data class PersonRef(val id: RemoteId, val space: RemoteId? = null)
+data class PersonRef(val id: RemoteId, val space: RemoteId? = null) {
+  /** As the server's search and its filters name them, outside of a space. Within one they take the plain [id]. */
+  val filterId: String get() = (if (space == null) "person:" else "space-person:") + id
+}
+
+/** Whose profile a suggestion of the search is: its [primary], or else what its [filterId] says. Null when that says nothing. */
+fun suggestedPerson(filterId: String, primary: PersonRef?): PersonRef? =
+  primary ?: RemoteId.parse(filterId.removePrefix("person:"))?.let { PersonRef(it) }
 
 data class Person(
   val ref: PersonRef,
@@ -45,10 +52,8 @@ fun comparePeople(sort: PeopleSort): Comparator<Person> {
   val name = compareBy<Person> { it.name.trim().lowercase() }
   val photos = compareByDescending<Person> { it.photos ?: 0 }
   val tiers = compareByDescending<Person> { it.isFavorite }.thenByDescending { it.hasName }
-  val said = Comparator<Person> { a, b ->
-    // Both are named, or neither is. Those without are ordered by their photos whatever is asked.
-    if (a.hasName && sort == PeopleSort.Name) name.then(photos).compare(a, b) else photos.then(name).compare(a, b)
-  }
+  // Those without a name have one and the same, so by name too their photos order them.
+  val said = if (sort == PeopleSort.Name) name.then(photos) else photos.then(name)
   return tiers.then(said).thenComparator { a, b -> compareIds(a.ref.id, b.ref.id) }
 }
 

@@ -1178,6 +1178,12 @@
   "open_in_app_banner_title": "Abrir en Immich",
   "open_in_apple_maps": "Abrir en Apple Maps",
   "open_in_google_maps": "Abrir en Google Maps",
+  "people_need_server": "Aparecerán aquí en cuanto el servidor responda.",
+  "people_offline_own": "Sin conexión · solo tus propias personas",
+  "people_offline_since": "Sin conexión · a fecha de {date}",
+  "people_offline_unfiltered": "Sin conexión · tus propias personas, sin el filtro",
+  "people_server_unreachable": "No se puede conectar con el servidor",
+  "person_photos_missing": "No se han podido cargar las fotos",
   "person_picker_photo_count": {
     "one": "{count} foto",
     "other": "{count} fotos"

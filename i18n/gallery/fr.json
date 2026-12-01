@@ -1178,6 +1178,12 @@
   "open_in_app_banner_title": "Ouvrir dans Immich",
   "open_in_apple_maps": "Ouvrir dans Apple Plans",
   "open_in_google_maps": "Ouvrir dans Google Maps",
+  "people_need_server": "Le contenu apparaîtra ici dès que le serveur répondra.",
+  "people_offline_own": "Hors ligne · uniquement vos propres personnes",
+  "people_offline_since": "Hors ligne · état du {date}",
+  "people_offline_unfiltered": "Hors ligne · vos propres personnes, sans le filtre",
+  "people_server_unreachable": "Le serveur est injoignable",
+  "person_photos_missing": "Les photos n'ont pas pu être chargées",
   "person_picker_photo_count": {
     "one": "{count} photo",
     "other": "{count} photos"
