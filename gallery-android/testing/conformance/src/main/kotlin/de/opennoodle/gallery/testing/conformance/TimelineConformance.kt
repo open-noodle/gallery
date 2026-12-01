@@ -58,7 +58,7 @@ abstract class TimelineConformance {
 
     suspend fun signIn(user: String = "viewer") = core.session.signIn(
       AccountKey(RemoteId.parse(id(user))!!, "here"),
-      SessionSecret("${server.address}", "token of $user", SignedInUser(user, "$user@test.local")),
+      SessionSecret("${server.address}", "token-of-$user", SignedInUser(user, "$user@test.local")),
     )
 
     fun restart() {

@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.StoredSession
 import de.opennoodle.gallery.core.http.FakeServer.Companion.json
 import de.opennoodle.gallery.core.http.FakeServer.Companion.redirect
+import de.opennoodle.gallery.core.http.FakeServer.Companion.refusal
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
@@ -91,7 +92,7 @@ class SecretsStayTest {
 
   private fun FakeServer.me(token: String, account: AccountKey) {
     answers["/api/users/me"] = { request ->
-      if ("immich_access_token=$token" in request.headers["Cookie"].orEmpty()) json("""{"id":"${account.userId}"}""") else json("""{"message":"x"}""", 401)
+      if ("immich_access_token=$token" in request.headers["Cookie"].orEmpty()) json("""{"id":"${account.userId}"}""") else refusal("x")
     }
   }
 
@@ -436,7 +437,7 @@ class SecretsStayTest {
     val hold = CountDownLatch(1)
     server.answers["/api/users/me"] = {
       hold.await(3, TimeUnit.SECONDS)
-      json("""{"message":"Invalid user token"}""", 401)
+      refusal()
     }
     val waiting = Thread { call(session) }.apply { start() }
     eventually("asked") { "/api/users/me" in server.paths }

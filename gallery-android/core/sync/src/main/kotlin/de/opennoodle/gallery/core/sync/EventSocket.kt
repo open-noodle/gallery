@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.sync
 
 import de.opennoodle.gallery.core.http.ServerConnection
+import de.opennoodle.gallery.core.http.ServerJson
 import de.opennoodle.gallery.core.model.Session
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
@@ -8,8 +9,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -32,15 +31,18 @@ internal class EventSocket(private val connection: ServerConnection) {
   fun events(session: Session): Flow<ServerEvent> = callbackFlow {
     val listener = object : WebSocketListener() {
       @Volatile private var heard = 0L
+      @Volatile private var greeted = false
 
       override fun onMessage(webSocket: WebSocket, text: String) {
         heard = System.nanoTime()
         when (text.firstOrNull()) {
-          OPEN -> {
+          OPEN -> if (!greeted) {
+            greeted = true
             webSocket.send("$MESSAGE$CONNECT")
             launch { watch(webSocket, patience(text.drop(1))) }
           }
-          PING -> webSocket.send("$PONG" + text.drop(1))
+          // Only the ping of a probe has a text, and that is a word.
+          PING -> if (text.length <= LONGEST_PING) webSocket.send("$PONG" + text.drop(1)) else webSocket.send("$PONG")
           CLOSE -> webSocket.cancel()
           MESSAGE -> when (text.getOrNull(1)) {
             CONNECT -> deliver(webSocket, ServerEvent(CONNECTED, null))
@@ -82,6 +84,7 @@ internal class EventSocket(private val connection: ServerConnection) {
   companion object {
     const val CONNECTED = "connect"
     private const val KEPT = 512
+    private const val LONGEST_PING = 20
 
     private const val OPEN = '0'
     private const val CLOSE = '1'
@@ -93,22 +96,16 @@ internal class EventSocket(private val connection: ServerConnection) {
     private const val EVENT = '2'
     private const val CONNECT_ERROR = '4'
 
-    private fun parse(text: String): JsonElement? = try {
-      Json.parseToJsonElement(text)
-    } catch (_: SerializationException) {
-      null
-    }
-
     /** How long a silent connection may still be one: the server pings. */
     private fun patience(handshake: String): Long {
-      val json = parse(handshake) as? JsonObject
+      val json = ServerJson.parseOrNull(handshake) as? JsonObject
       fun millis(name: String, default: Long) = (json?.get(name) as? JsonPrimitive)?.longOrNull ?: default
       return millis("pingInterval", 25_000) + millis("pingTimeout", 20_000)
     }
 
     /** `["name", …]`, perhaps after the number of an acknowledgement nobody waits for. */
     private fun event(text: String): ServerEvent? {
-      val array = parse(text.dropWhile { it.isDigit() }) as? JsonArray ?: return null
+      val array = ServerJson.parseOrNull(text.dropWhile { it.isDigit() }) as? JsonArray ?: return null
       val name = (array.firstOrNull() as? JsonPrimitive)?.contentOrNull ?: return null
       return ServerEvent(name, array.getOrNull(1))
     }

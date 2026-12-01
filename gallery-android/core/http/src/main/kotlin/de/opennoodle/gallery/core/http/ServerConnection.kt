@@ -141,12 +141,9 @@ class ServerConnection(
   suspend fun picture(session: Session, path: List<String>, query: List<Pair<String, String>>, limit: Int): ByteArray = failing({ !network.isConnected() }) {
     client.newCall(media(session, path, query).build()).read {
       when {
-        code !in 200..299 -> throw ServerUnavailable(HttpTransport.errorFor(code, ""), "no picture")
-        isPage() || body.contentLength() > limit -> throw ServerUnavailable(AppError.Unreachable, "not a picture")
-        else -> body.source().let { source ->
-          if (source.request(limit + 1L)) throw ServerUnavailable(AppError.Unreachable, "too large a picture")
-          source.readByteArray()
-        }
+        code !in 200..299 -> throw ServerUnavailable(if (isElsewhere) AppError.Unreachable else HttpTransport.errorFor(code, ""), "no picture")
+        isPage() -> throw ServerUnavailable(AppError.Unreachable, "not a picture")
+        else -> bytes(limit.toLong()).readByteArray()
       }
     }
   }
@@ -155,7 +152,7 @@ class ServerConnection(
   fun openSocket(session: Session, path: List<String>, query: List<Pair<String, String>>, listener: WebSocketListener): WebSocket {
     val pin = Places.Pin()
     val pinned = client.newBuilder().socketFactory(places.pinned(pin)).connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS)).build()
-    return pinned.newWebSocket(request(session, path, query).tag(Places.Pin::class.java, pin).build(), listener)
+    return pinned.newWebSocket(request(session, path, query).tag(Places.Pin::class.java, pin).build(), pin.unread.listener(listener))
   }
 
   /** Asks the server now, for work that runs without a screen. */
@@ -229,6 +226,8 @@ class ServerConnection(
 
   private object Media
 
+  private object Elsewhere
+
   private inner class Gate : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
       val request = chain.request()
@@ -251,11 +250,13 @@ class ServerConnection(
         .tag(HttpTransport.Asked::class.java, HttpTransport.Asked(url).takeIf { request.tag(HttpTransport.Asked::class.java) != null })
         // A cache goes by the address alone and would hand one account's answer to another.
         .header("Cache-Control", "no-store")
+        // What is packed can be any size when it is unpacked.
+        .apply { if (isSocket) removeHeader(Unread.PACKING) }
         .build()
       if (isSocket) scope.guard.objection(url, null)?.let { throw it }
       pin?.where = Places.Pin.Where(url, place, isVerified(active, place))
-      var response = proceed(chain, if (isSocket) scope.apply(scoped) else scoped)
-      if (response.isRedirect && request.tag(Media::class.java) != null) response = follow(chain, request, response, endpoint)
+      val response = proceed(chain, if (isSocket) scope.apply(scoped) else scoped)
+      if (response.isRedirect && request.tag(Media::class.java) != null) return follow(chain, request, response, endpoint)
       if (response.code in 502..504 || response.isPage()) {
         reachability.failed()
         if (response.isPage()) {
@@ -266,20 +267,29 @@ class ServerConnection(
       }
       reachability.answered()
       if (response.code == 401) confirm(active)
-      return response
+      return pin?.unread?.limit(response) ?: response
     }
 
-    /** Fetches from where the server keeps it, without anything of the session, and never less protected than the server. */
+    /**
+     * Fetches from where the server keeps it, without anything of the session, and never less protected than the server or the
+     * hop before. Whatever is said there is not the server's word about itself or the session.
+     */
     private fun follow(chain: Interceptor.Chain, request: Request, first: Response, endpoint: HttpUrl): Response {
       var response = first
+      var from = endpoint
       var hops = 0
       while (response.isRedirect && request.method == "GET") {
         val to = response.header("Location")?.let(response.request.url::resolve)
-        if (to == null || (endpoint.isHttps && !to.isHttps) || ++hops > MAX_HOPS) return response
+        if (to == null || (from.isHttps && !to.isHttps) || ++hops > MAX_HOPS) return response
         response.close()
-        val next = Request.Builder().url(to).header("Cache-Control", "no-store")
+        from = to
+        val next = Request.Builder().url(to).header("Cache-Control", "no-store").tag(Elsewhere::class.java, Elsewhere)
         for (name in listOf("Accept", "Range", "If-Range")) request.header(name)?.let { next.header(name, it) }
         response = chain.proceed(next.build())
+      }
+      if (response.isPage()) {
+        response.close()
+        throw places.unavailable("a page where data belongs")
       }
       return response
     }
@@ -400,8 +410,7 @@ class ServerConnection(
     val id = answer.json?.text("id")
     return when {
       answer.code == 200 && id != null -> if (id.equals("${active.session.account.userId}", ignoreCase = true)) Identity.Same else Identity.Other
-      // A proxy's 401 has no message in the server's form.
-      answer.code == 401 && answer.json?.text("message") != null -> Identity.Unauthorized
+      answer.isServersRefusal -> Identity.Unauthorized
       else -> Identity.Unknown
     }
   }
@@ -415,7 +424,9 @@ class ServerConnection(
       try {
         val place = places.place()
         val endpoint = active.secret.endpoint.toHttpUrl()
-        if (isVerified(active, place) && identify(active, endpoint, place, allowPrivate = true) == Identity.Unauthorized && place == places.place()) {
+        if (isVerified(active, place) && identify(active, endpoint, place, allowPrivate = true) == Identity.Unauthorized &&
+          pings(active, endpoint, place) && place == places.place()
+        ) {
           log.write(LogLevel.Warning, "session", "the server ended the session")
           sessions.onUnauthorized(active.session, fromVerifiedServer = true)
         }
@@ -427,6 +438,14 @@ class ServerConnection(
         synchronized(confirming) { if (confirmed == active.session) confirmed = null }
       }
     }
+  }
+
+  /** It is the token that is refused, and not everybody: a gateway that refuses the token refuses this too. */
+  private suspend fun pings(active: SessionManager.Current, endpoint: HttpUrl, place: String?): Boolean = try {
+    val scope = RequestScope(endpoint, headers(endpoint), null, cookies?.current(), places.guard(place, isVerified(active, place)))
+    ask(endpoint, scope, "server", "ping").answer().let { it.code == 200 && it.json?.text("res") == "pong" }
+  } catch (_: IOException) {
+    false
   }
 
   private suspend fun probe(): Boolean? {
@@ -470,6 +489,9 @@ class ServerConnection(
       return endpoint.newBuilder().username("").password("")
         .encodedPath(endpoint.encodedPath.trimEnd('/') + rest).encodedQuery(url.encodedQuery).build()
     }
+
+    /** Of another host, which keeps what the server names. */
+    internal val Response.isElsewhere get() = request.tag(Elsewhere::class.java) != null
 
     private fun Response.isPage() = with(HttpTransport) { isForeign() }
   }

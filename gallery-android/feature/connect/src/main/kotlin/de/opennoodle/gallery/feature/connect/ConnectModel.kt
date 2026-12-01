@@ -4,12 +4,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.rest.connect.AppVersions
 import de.opennoodle.gallery.core.rest.connect.FindResult
 import de.opennoodle.gallery.core.rest.connect.FoundServer
 import de.opennoodle.gallery.core.rest.connect.OAuthStart
 import de.opennoodle.gallery.core.rest.connect.PendingAccount
 import de.opennoodle.gallery.core.rest.connect.PendingPassword
-import de.opennoodle.gallery.core.rest.connect.ServerVersion
 import de.opennoodle.gallery.core.rest.connect.SignIn
 import de.opennoodle.gallery.core.rest.connect.SignInResult
 import de.opennoodle.gallery.core.rest.connect.VersionMismatch
@@ -94,8 +94,8 @@ data class ConnectState(
 class ConnectModel(
   private val saved: SavedStateHandle,
   private val signIn: Deferred<SignIn>,
-  /** The Gallery version this app speaks, for the warning. */
-  private val speaks: ServerVersion,
+  /** For the warning. */
+  private val speaks: AppVersions,
   scope: CoroutineScope? = null,
 ) : ViewModel() {
   private val scope = scope ?: viewModelScope
@@ -146,7 +146,7 @@ class ConnectModel(
     if (text.isBlank()) return problem(Problem.EmptyAddress)
     start(Busy.Find) { signIn ->
       if (!signIn.isAddress(text)) return@start problem(Problem.Find(FindResult.Reason.InvalidAddress))
-      if (signIn.exposesSecrets(text) && allowedPlain != text) return@start ask(Question.PlainHttp(SignIn.withoutPassword(text))) {
+      if (signIn.exposesSecrets(text) && allowedPlain != text) return@start ask(Question.PlainHttp(SignIn.inAscii(text))) {
         allow(text)
         find()
       }
@@ -280,7 +280,7 @@ class ConnectModel(
 
   private fun overHttp(server: FoundServer, then: () -> Unit) {
     if (!server.isPlainHttp || allowedPlain == server.address) return then()
-    ask(Question.PlainHttp(server.address)) {
+    ask(Question.PlainHttp(SignIn.inAscii(server.address))) {
       allow(server.address)
       then()
     }
@@ -315,14 +315,16 @@ class ConnectModel(
       address = server.address,
       // Not read is not off: a password can always be tried.
       password = features?.passwordLogin ?: true,
-      oauth = if (features?.oauth == true) config?.oauthButtonText?.ifEmpty { null } ?: "OAuth" else null,
-      message = config?.loginPageMessage?.ifBlank { null },
-      mismatch = server.facts.version?.let { VersionMismatch.of(it, speaks) },
+      oauth = if (features?.oauth == true) config?.shownOAuthButton?.ifEmpty { null } ?: "OAuth" else null,
+      message = config?.shownLoginMessage?.ifEmpty { null },
+      mismatch = VersionMismatch.of(server.facts, speaks),
       unknown = features == null,
     )
   }
 
   private fun finish(result: SignInResult, refused: Problem) {
+    // Only one can wait; the token of the other is given back.
+    if (result is SignInResult.SignedIn || result is SignInResult.SameServer || result is SignInResult.MustChangePassword) giveBack()
     when (result) {
       SignInResult.SignedIn -> reset()
       SignInResult.Cancelled, SignInResult.NotOurs -> Unit
@@ -343,6 +345,14 @@ class ConnectModel(
         },
       )
     }
+  }
+
+  private fun giveBack() {
+    val (first, second) = account to pending
+    account = null
+    pending = null
+    first?.let { scope.launch { signIn.await().forget(it) } }
+    second?.let { scope.launch { signIn.await().forget(it) } }
   }
 
   private val AppError.isSilence get() = this == AppError.Offline || this == AppError.Unreachable || this == AppError.LocalNetworkNotAllowed
