@@ -73,7 +73,7 @@ sealed interface TileUpload {
   data object Failed : TileUpload
 }
 
-class UploadLimits(
+open class UploadLimits(
   /** How many at once. */
   val parallel: Int = 3,
   /** How many are asked about in one request. */
@@ -82,5 +82,7 @@ class UploadLimits(
   /** After so many failures of the server's in a row it is left alone. */
   val trouble: Int = 5,
   /** A file that gives no bytes for so long is given up. */
-  val stallMillis: Long = 90_000,
+  open val stallMillis: Long = 90_000,
+  /** What was just found out about the server shows a moment later, or is not waited for any longer. */
+  val settlesMillis: Long = 5_000,
 )

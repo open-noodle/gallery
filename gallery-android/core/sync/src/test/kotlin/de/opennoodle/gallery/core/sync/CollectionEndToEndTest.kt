@@ -104,7 +104,7 @@ class CollectionEndToEndTest(private val variant: String, port: Int) {
   private val ignored = setOf("updated_at", "last_activity_at", "joined_at", "created_at", "added_by_id")
   private val tables = listOf(
     "remote_album", "remote_album_asset", "remote_album_user", "shared_space", "shared_space_member", "shared_space_asset", "shared_space_album",
-    "shared_space_album_asset", "shared_space_album_link", "shared_space_album_folder", "shared_space_album_hidden",
+    "shared_space_album_asset", "shared_space_album_link", "shared_space_album_folder", "shared_space_album_hidden", "partner",
   )
 
   private inner class App(user: Api) : AutoCloseable {
@@ -308,6 +308,29 @@ class CollectionEndToEndTest(private val variant: String, port: Int) {
       } else {
         refuses(CollectionChange.CreateSpace("None")) { it == AppError.Unsupported }
       }
+    }
+  }
+
+  @Test
+  fun `partners, each way`() {
+    val me = newUser("me")
+    val ben = newUser("ben")
+    val bens = ben.upload("bens")
+    ben.call("POST", "/partners", json("sharedWithId" to me.userId))
+    app(me) {
+      assertEquals(listOf("ben" to false), app.collections.partners.first().sharedBy.map { it.user.name to it.inTimeline })
+      does(CollectionChange.ShowPartnerInTimeline(id(ben.userId), true)) { assertEquals(true, app.collections.partners.first().sharedBy.single().inTimeline) }
+      assertEquals(listOf(bens), rows("remote_asset").map { it.text("id") })
+      does(CollectionChange.AddPartner(id(ben.userId))) { assertEquals(listOf("ben"), app.collections.partners.first().sharedWith.map { it.user.name }) }
+      refuses(CollectionChange.AddPartner(id(ben.userId))) { it == AppError.Validation("Partner already exists") }
+      does(CollectionChange.RemovePartner(id(ben.userId))) { assertEquals(0, app.collections.partners.first().sharedWith.size) }
+      does(CollectionChange.RemovePartner(id(ben.userId)))
+      does(CollectionChange.ShowPartnerInTimeline(id(ben.userId), false))
+      ben.call("DELETE", "/partners/${me.userId}")
+      syncs()
+      assertEquals(0, app.collections.partners.first().sharedBy.size)
+      assertEquals("and no photo of theirs stays", 0, rows("remote_asset").size)
+      refuses(CollectionChange.ShowPartnerInTimeline(id(ben.userId), true)) { it is AppError.Validation }
     }
   }
 

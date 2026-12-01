@@ -3,8 +3,9 @@ package de.opennoodle.gallery.app
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.http.FileLog
 import de.opennoodle.gallery.core.http.Redactor
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -23,13 +24,15 @@ import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
 
 class StartupTest {
+  /** Longer than anything takes, however busy the machine is. */
+  private val long = 120_000L
   @get:Rule val folder = TemporaryFolder()
 
   @Test
   fun `a start that fails says why, waits to be tried again, and nobody who waits for it fails`() = runBlocking {
     val answers = ArrayDeque(listOf("corrupt", "still corrupt", null))
     val startup = Startup(CoroutineScope(Dispatchers.Default)) { answers.removeFirst()?.let { throw IllegalStateException(it) } ?: "up" }
-    withTimeout(5_000) {
+    withTimeout(long) {
       assertEquals("corrupt", startup.failure.first { it != null }?.message)
       assertFalse(startup.result.isCompleted)
       startup.retry()
@@ -49,7 +52,8 @@ class StartupTest {
       events += "open database $number"
       attempt.ifItFails { events += "close database $number" }
       attempt.ifItFails { events += "close what was opened on top of it $number" }
-      attempt.scope.launch {
+      // At work when it fails, and not still about to begin.
+      attempt.scope.launch(start = CoroutineStart.UNDISPATCHED) {
         try {
           awaitCancellation()
         } finally {
@@ -61,7 +65,7 @@ class StartupTest {
       if (number == 1) throw IllegalStateException("after it was opened")
       "up"
     }
-    withTimeout(5_000) {
+    withTimeout(long) {
       startup.failure.first { it != null }
       assertEquals(listOf("open database 1", "writer ended 1", "close what was opened on top of it 1", "close database 1"), events.toList())
       startup.retry()

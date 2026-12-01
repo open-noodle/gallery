@@ -6,6 +6,8 @@ import de.opennoodle.gallery.core.api.AlbumMember
 import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.CollectionUser
+import de.opennoodle.gallery.core.api.Partner
+import de.opennoodle.gallery.core.api.Partners
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.RemovableSpace
@@ -42,6 +44,7 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
   /** The lists as they were read last: a page that is opened again shows them before they are read anew. */
   private val lastAlbums = Last<List<Album>>()
   private val lastSpaces = Last<List<Space>>()
+  private val lastPartners = Last<Partners>()
 
   fun albums(account: AccountKey): Flow<List<Album>> = lastAlbums.before(ALBUM_STATEMENTS, account) { albums(account, null) }
 
@@ -61,6 +64,8 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
   fun space(account: AccountKey, id: RemoteId): Flow<Space?> = observe(SPACE_STATEMENTS) { spaces(account, id).singleOrNull() }
 
   fun spaceAlbums(account: AccountKey, space: RemoteId): Flow<SpaceAlbums> = observe(listOf(SPACE_ALBUMS, FOLDERS, HOLDS)) { spaceAlbums(account, space) }
+
+  fun partners(account: AccountKey): Flow<Partners> = lastPartners.before(listOf(PARTNERS, HOLDS), account) { partners(account) }
 
   suspend fun removableSpaces(account: AccountKey, assets: Collection<RemoteId>): List<RemovableSpace> {
     if (assets.isEmpty()) return emptyList()
@@ -253,6 +258,15 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
     return SpaceAlbums(albums.map { it(covers) }, query(FOLDERS, space) { SpaceFolder(it.id(0), it.idOrNull(1), it.text(2)) })
   }
 
+  // Partners
+
+  private fun Sql.partners(account: AccountKey): Partners {
+    if (!holds(account)) return Partners.None
+    val all = query(PARTNERS, account.userId) { row -> row.boolean(0) to Partner(row.user(2), row.boolean(1)) }
+      .sortedWith(compareBy({ it.second.user.name.lowercase() }, { it.second.user.id.toString() }))
+    return Partners(all.filter { it.first }.map { it.second }, all.filter { !it.first }.map { it.second })
+  }
+
   private fun utcDay(at: Long) = Math.floorDiv(clampTime(at), DAY) * DAY
 
   private fun Sql.covers(account: AccountKey, rows: List<RowKey>): Map<RowKey, AssetDetails> =
@@ -343,6 +357,12 @@ LEFT JOIN remote_asset r ON r.id = m.asset_id AND $SHOWN
 WHERE l.space_id = ?2
 GROUP BY a.id
 ORDER BY a.name COLLATE NOCASE, a.id"""
+
+// Whether the viewer is the one who shares, and the other one.
+private const val PARTNERS = """
+SELECT p.shared_by_id = ?1, p.in_timeline, $USER FROM partner p
+JOIN user u ON u.id = CASE WHEN p.shared_by_id = ?1 THEN p.shared_with_id ELSE p.shared_by_id END
+WHERE ?1 IN (p.shared_by_id, p.shared_with_id) AND u.id <> ?1"""
 
 private const val PERSON_COLUMNS = "p.id, p.name, p.birth_date, p.updated_at, p.is_favorite"
 

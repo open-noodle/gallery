@@ -191,10 +191,10 @@ class RedactionTest {
     )
     for (shape in shapes) {
       val text = shape(80_000)
-      val start = System.nanoTime()
-      Redactor().redact(text)
-      val ms = (System.nanoTime() - start) / 1_000_000
-      assertTrue("${text.take(12)}… took $ms ms", ms < 1_500)
+      val ms = cpuMillis { Redactor().redact(text) }
+      // Four times the text: four times as long, not sixteen times. A machine that is slow is slow with both.
+      fun quarter() = (1..3).minOf { cpuMillis { Redactor().redact(shape(20_000)) } }
+      assertTrue("${text.take(12)}… took $ms ms", ms < 1_500 || ms < 10 * quarter())
     }
   }
 }

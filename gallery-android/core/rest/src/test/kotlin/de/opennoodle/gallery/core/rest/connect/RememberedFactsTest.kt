@@ -12,10 +12,16 @@ import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.LONG
+import de.opennoodle.gallery.core.rest.patient
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -29,13 +35,20 @@ import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.ConcurrentHashMap
 
 /** What the server can do is known before it answers, also after a restart, and only to its own account. */
 class RememberedFactsTest {
   private class Cache : ServerCache {
-    val kept = HashMap<Pair<AccountKey, String>, String>()
-    override suspend fun read(account: AccountKey, key: String) = kept[account to key]
+    val kept = ConcurrentHashMap<Pair<AccountKey, String>, String>()
+    var reading: suspend () -> Unit = {}
+    var writing: suspend () -> Unit = {}
+    override suspend fun read(account: AccountKey, key: String): String? {
+      reading()
+      return kept[account to key]
+    }
     override suspend fun write(account: AccountKey, key: String, value: String) {
+      writing()
       kept[account to key] = value
     }
     override suspend fun clear(account: AccountKey) {
@@ -59,8 +72,8 @@ class RememberedFactsTest {
   private fun facts(cache: Cache, account: AccountKey, link: MutableStateFlow<ServerLink?>, web: MockWebServer, block: suspend (LiveServerFacts) -> Unit) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     try {
-      val facts = LiveServerFacts(scope, Sessions(Session(account, 1)), link, { HttpTransport(OkHttpClient(), { web.url("/api") }) }, cache)
-      runBlocking { withTimeout(10_000) { block(facts) } }
+      val facts = LiveServerFacts(scope, Sessions(Session(account, 1)), link, { HttpTransport(OkHttpClient().patient(), { web.url("/api") }) }, cache)
+      runBlocking { withTimeout(LONG) { block(facts) } }
     } finally {
       scope.cancel()
     }
@@ -93,6 +106,70 @@ class RememberedFactsTest {
     facts(cache, account.copy(local = "another"), MutableStateFlow(away), web) {
       delay(300)
       assertEquals(ServerFacts(), it.state.value)
+    }
+  }
+
+  private fun web(answer: (String) -> MockResponse) = MockWebServer().apply {
+    dispatcher = object : Dispatcher() {
+      override fun dispatch(request: RecordedRequest) = answer(request.url.encodedPath.substringAfterLast('/'))
+    }
+    start()
+  }
+
+  private fun said(what: String) = MockResponse(
+    body = when (what) {
+      "version" -> """{"major":5,"minor":12,"patch":0}"""
+      "features" -> """{"trash":true}"""
+      else -> """{"trashDays":30}"""
+    },
+  )
+
+  /** Whoever saw it may have made something of it when the process ends. */
+  @Test
+  fun `nothing is shown that a restart would not know`() = web(::said).use { web ->
+    val cache = Cache()
+    val writing = CompletableDeferred<Unit>()
+    val disk = CompletableDeferred<Unit>()
+    cache.writing = {
+      writing.complete(Unit)
+      disk.await()
+    }
+    facts(cache, account, MutableStateFlow(ServerLink("x", ServerState.Reachable)), web) {
+      writing.await()
+      assertEquals(ServerFacts(), it.state.value)
+      disk.complete(Unit)
+      it.state.first { f -> f.isComplete }
+      assertEquals(1, cache.kept.size)
+    }
+  }
+
+  @Test
+  fun `what cannot be kept is shown all the same`() = web(::said).use { web ->
+    val cache = Cache().apply { writing = { throw IllegalStateException("disk full") } }
+    facts(cache, account, MutableStateFlow(null), web) {
+      assertEquals("disk full", runCatching { it.refresh() }.exceptionOrNull()?.message)
+      assertTrue(it.state.value.isComplete)
+    }
+  }
+
+  /** The user asks before the first read of the disk is over, and the server says nothing. */
+  @Test
+  fun `an early question that is not answered takes nothing of what was known away`() = web { MockResponse(code = 503) }.use { web ->
+    val cache = Cache()
+    web(::said).use { good -> facts(cache, account, MutableStateFlow(ServerLink("x", ServerState.Reachable)), good) { it.state.first { f -> f.isComplete } } }
+    val kept = cache.kept.toMap()
+    val disk = CompletableDeferred<Unit>()
+    cache.reading = { disk.await() }
+    facts(cache, account, MutableStateFlow(null), web) {
+      coroutineScope {
+        val asked = async(start = CoroutineStart.UNDISPATCHED) { it.refresh() }
+        while (web.requestCount < 3) delay(5)
+        delay(100)
+        disk.complete(Unit)
+        asked.await()
+      }
+      it.state.first { f -> f.isComplete }
+      assertEquals(kept, cache.kept.toMap())
     }
   }
 

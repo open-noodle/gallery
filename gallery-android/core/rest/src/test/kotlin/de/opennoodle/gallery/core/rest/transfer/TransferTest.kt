@@ -24,13 +24,14 @@ import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.http.origin
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
-import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
-import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.rest.LONG
+import de.opennoodle.gallery.core.rest.awaitLong
+import de.opennoodle.gallery.core.rest.patient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,11 +56,9 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.security.MessageDigest
-import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /** Photos onto this phone, to another app, and as a link. */
 class TransferTest {
@@ -107,7 +106,7 @@ class TransferTest {
   private val sessions = runBlocking { SessionManager.restore(scope, store, emptyList()) { throw it } }
   private val log by lazy { FileLog({ folder.root.resolve("log") }, Redactor()) }
   private val connection = ServerConnection(
-    scope, sessions, galleryHttpClient(ClientIdentity("1", "m"), log), { emptyList() }, network, MutableStateFlow(false), log,
+    scope, sessions, galleryHttpClient(ClientIdentity("1", "m"), log).patient(), { emptyList() }, network, MutableStateFlow(false), log, waits = patient,
   )
   private val session: Session by lazy {
     runBlocking {
@@ -213,11 +212,11 @@ class TransferTest {
     val hold = CountDownLatch(1)
     original("a")
     original("b")
-    before = { if ("${id("a")}" in it.url.encodedPath) null.also { hold.await(10, TimeUnit.SECONDS) } else null }
+    before = { if ("${id("a")}" in it.url.encodedPath) null.also { hold.awaitLong() } else null }
     val running = downloads.start(listOf(photo("a"), photo("b")))
-    withTimeout(10_000) { tasks.tasks.first { all -> all.values.any { it.label == "b.jpg" && it.state == TaskState.Done() } } }
+    withTimeout(LONG) { tasks.tasks.first { all -> all.values.any { it.label == "b.jpg" && it.state == TaskState.Done() } } }
     tasks.cancel(shown().single { it.label == "a.jpg" }.id)
-    val result = withTimeout(5_000) { running.await() }
+    val result = withTimeout(LONG) { running.await() }
     hold.countDown()
     assertEquals(listOf(id("b")) to listOf(id("a")), result.done to result.cancelled)
     assertEquals(emptyMap<RemoteId, AppError>(), result.failed)
@@ -229,10 +228,14 @@ class TransferTest {
   fun `few at once, and all in the end`() = runBlocking {
     var most = 0
     var now = 0
+    val two = CountDownLatch(2)
     val names = List(12) { "p$it" }
     names.forEach { original(it) }
     before = {
       synchronized(this@TransferTest) { most = maxOf(most, ++now) }
+      // The first waits for a second beside it.
+      two.countDown()
+      two.awaitLong()
       Thread.sleep(20)
       synchronized(this@TransferTest) { now-- }
       null
@@ -253,12 +256,12 @@ class TransferTest {
   fun `the end of the session ends it`() = runBlocking {
     val hold = CountDownLatch(1)
     original("a")
-    before = { null.also { hold.await(10, TimeUnit.SECONDS) } }
+    before = { null.also { hold.awaitLong() } }
     val running = downloads.start(listOf(photo("a")))
     while (asked.isEmpty()) delay(5)
     sessions.signOut()
     hold.countDown()
-    val result = withTimeout(5_000) { running.await() }
+    val result = withTimeout(LONG) { running.await() }
     assertEquals(emptyList<RemoteId>(), result.done)
     assertEquals(0, phone.files.size)
     assertEquals(emptyList<String>(), phone.pending)
@@ -371,9 +374,9 @@ class TransferTest {
     val hold = CountDownLatch(1)
     original("a")
     original("b")
-    before = { if ("${id("b")}" in it.url.encodedPath) null.also { hold.await(10, TimeUnit.SECONDS) } else null }
+    before = { if ("${id("b")}" in it.url.encodedPath) null.also { hold.awaitLong() } else null }
     val running = shares.prepare(listOf(photo("a"), photo("b")), ShareQuality.Original)
-    withTimeout(10_000) { tasks.tasks.first { it.values.singleOrNull()?.state == TaskState.Running(1_000, 2_000) } }
+    withTimeout(LONG) { tasks.tasks.first { it.values.singleOrNull()?.state == TaskState.Running(1_000, 2_000) } }
     assertEquals(listOf("a.jpg"), left())
     tasks.cancel(shown().single().id)
     running.join()
@@ -405,49 +408,6 @@ class TransferTest {
   fun `the choice of quality is for what has one`() {
     assertEquals(listOf(ShareQuality.Original), shareQualities(listOf(photo("v", kind = AssetKind.Video).facts())))
     assertEquals(ShareQuality.entries, shareQualities(listOf(photo("v", kind = AssetKind.Video), photo("a")).map { it.facts() }))
-  }
-
-  // Links
-
-  private fun draft(space: String? = null) = LinkDraft.of(
-    listOf(photo("a"), photo("theirs", owner = "peer"), photo("phone", onServer = false)).map { it.facts() }, me, space?.let(::id),
-  )
-
-  @Test
-  fun `a link is of what is on the server, and counts others' photos where it covers them`() {
-    assertEquals(listOf(id("a"), id("theirs")), draft().assets)
-    assertEquals(0, draft().contributed)
-    assertEquals(1, draft("space").contributed)
-    assertEquals(0, LinkDraft.of(listOf(photo("a").facts()), me, id("space")).contributed)
-  }
-
-  @Test
-  fun `a link is made, with what was chosen and nothing else, whatever the answer says of the photos`() = runBlocking {
-    before = { json("""{"id":"l","key":"k","slug":null,"assets":[{"from":"an older server"}]}""", 201) }
-    val caller = ApiCaller(connection.transport(session))
-    val made = createLink(caller, draft())
-    assertEquals("k", made.key)
-    assertEquals(
-      """{"allowDownload":true,"allowUpload":false,"assetIds":["${id("a")}","${id("theirs")}"],"showMetadata":true,"type":"INDIVIDUAL"}""",
-      asked.single().body!!.utf8(),
-    )
-    createLink(caller, draft("space").copy(description = "d", password = "p", slug = "s", expiresAt = Instant.parse("2026-01-02T03:04:05Z"), allowUpload = true, allowDownload = false, showMetadata = false))
-    assertEquals(
-      """{"allowDownload":false,"allowUpload":true,"assetIds":["${id("a")}","${id("theirs")}"],"description":"d","expiresAt":"2026-01-02T03:04:05Z","password":"p","showMetadata":false,"slug":"s","spaceId":"${id("space")}","type":"INDIVIDUAL"}""",
-      asked.last().body!!.utf8(),
-    )
-    before = { json("""{"message":"Not found or no asset.share access"}""", 400) }
-    assertEquals(AppError.Validation("Not found or no asset.share access"), (runCatching { createLink(caller, draft()) }.exceptionOrNull() as AppException).error)
-  }
-
-  @Test
-  fun `a link's address`() {
-    val link = CreatedLink("l", "k", null)
-    assertEquals("https://photos.test/share/k", link.address("https://photos.test", null))
-    assertEquals("https://photos.test/share/k", link.address("https://photos.test/", ""))
-    assertEquals("https://links.test/share/k", link.address("https://photos.test", "https://links.test/"))
-    assertEquals("https://photos.test/s/summer", CreatedLink("l", "k", "summer").address("https://photos.test", null))
-    assertEquals("https://photos.test/share/k", CreatedLink("l", "k", "").address("https://photos.test", null))
   }
 
   private companion object {

@@ -1,7 +1,12 @@
 package de.opennoodle.gallery.core.backup
 
+import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.device.Phone
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import mockwebserver3.MockResponse
 import mockwebserver3.SocketEffect
 import org.junit.Assert.assertEquals
@@ -10,7 +15,22 @@ import org.junit.Test
 
 /** The uploader while the app is in front. */
 class ForegroundBackupTest : BackupTest() {
-  private fun App.runner() = ForegroundBackup(scope, engine, sessions, facts, conditions.foreground) { install.clock }.also { it.start() }
+  /** Whether it waits for something to do. */
+  private val listening = MutableStateFlow(0)
+
+  private fun App.runner() = ForegroundBackup(
+    scope, engine, sessions,
+    object : BackupFacts by facts {
+      override val changes = facts.changes.onStart { listening.update { it + 1 } }.onCompletion { listening.update { it - 1 } }
+    },
+    conditions.foreground,
+  ) { install.clock }.also { it.start() }
+
+  /** Not a moment ago, and not for a while: what is gathered is gathered for half a second. */
+  private suspend fun App.quiet() {
+    var before = -1
+    until("quiet") { (before == cloud.requests.size && engine.stopped.value == Stop.Done).also { before = cloud.requests.size; if (!it) delay(3_000) } }
+  }
 
   private fun checks() = cloud.requests.count { it == "POST /api/assets/bulk-upload-check" }
 
@@ -49,9 +69,9 @@ class ForegroundBackupTest : BackupTest() {
   fun `behind other apps it stops, and it is back when they are gone`() = app {
     setUp(me)
     runner()
-    until("idle") { engine.stopped.value == Stop.Done }
+    until("idle") { engine.stopped.value == Stop.Done && listening.value == 1 }
     conditions.foreground.value = false
-    delay(100)
+    until("stopped") { listening.value == 0 }
     phone.add("a.jpg")
     index()
     delay(1_500)
@@ -98,7 +118,7 @@ class ForegroundBackupTest : BackupTest() {
     index()
     runner()
     until("uploaded") { names().size == 1 && engine.stopped.value == Stop.Done }
-    delay(1_000)
+    quiet()
     cloud.requests.clear()
     repeat(5) {
       phone.favorite(phone.files.single())

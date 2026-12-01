@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.device.Phone
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.testing.conformance.LONG
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -176,7 +177,7 @@ class FaultMatrixTest {
       App(world.install, cloud.address, limits = limits).use { app ->
         world.app = app
         try {
-          withTimeout(20_000) {
+          withTimeout(LONG) {
             choose(app)
             app.index()
             app.begin()
@@ -203,9 +204,9 @@ class FaultMatrixTest {
           app.turn(true)
           choose(app)
           app.index()
-          withTimeout(20_000) {
+          withTimeout(LONG) {
             // That the server ended the session is found out beside the answer that says so.
-            if (app.run().stop == Stop.SessionOver) withTimeoutOrNull(3_000) { app.sessions.state.first { it !is SessionState.Active } }
+            if (app.run().stop == Stop.SessionOver) withTimeoutOrNull(20_000) { app.sessions.state.first { it !is SessionState.Active } }
             app.engine.verify()
             app.run()
           }

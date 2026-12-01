@@ -706,10 +706,10 @@ mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > remov
 mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > unlocks the eligible owned assets,2dfa6a51f586,1,30,todo,,
 "mobile/test/unit/presentation/actions/open_in_browser_action_test.dart > OpenInBrowserAction > always renders, since the kebab menu decides whether to offer it",5dcd7b9b0178,1,16,ported,,"kotlin_test: EligibilityTest, ViewerFixtureTest"
 mobile/test/unit/presentation/actions/open_in_browser_action_test.dart > webPathFor > opens ${origin.name} on ${expected.isEmpty ? 'the main timeline' : expected},32c7f209f68a,1,16,ported,,"kotlin_test: EligibilityTest, ViewerFixtureTest"
-mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerAddAction > creates a partner for the selected candidate,8a938f5a2faf,1,27,todo,,
-mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerAddAction > creates nothing when the selection dialog is dismissed,1a41cd1e9a4c,1,27,todo,,
-mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerRemoveAction > deletes nothing when the confirmation is cancelled,3cdba275f93b,1,27,todo,,
-mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerRemoveAction > deletes the partner after confirmation,f40efe28cc3f,1,27,todo,,
+mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerAddAction > creates a partner for the selected candidate,8a938f5a2faf,1,27,ported,,kotlin_test: PartnersTest
+mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerAddAction > creates nothing when the selection dialog is dismissed,1a41cd1e9a4c,1,27,ported,,kotlin_test: PartnersTest
+mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerRemoveAction > deletes nothing when the confirmation is cancelled,3cdba275f93b,1,27,ported,,kotlin_test: PartnersTest
+mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerRemoveAction > deletes the partner after confirmation,f40efe28cc3f,1,27,ported,,kotlin_test: PartnersTest
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > completes the success path when onComplete is null,0870f3a9fa93,1,18,todo,,
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > explains photos it could not remove because a library brings them,a39c13ff1620,1,18,ported,,"kotlin_test: CollectionPolicyTest, CollectionsTest"
 "mobile/test/unit/presentation/actions/remove_from_space_action_test.dart > RemoveFromSpaceAction > falls back to the general explanation when the album lookup fails, as web does",1d0470baae3a,1,18,ported,,"kotlin_test: CollectionPolicyTest, CollectionsTest"

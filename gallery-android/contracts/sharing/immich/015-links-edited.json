@@ -1,0 +1,272 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/shared-links"
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "id": "00000000-0000-4000-8000-000000000019",
+        "description": null,
+        "password": null,
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "key": "4wnPVt2iuwoGxznWdtOFe8CMkyHsHZpRD9rNQ261LAJoEmcaq0J0v2wI1fEDsW-osgc",
+        "type": "ALBUM",
+        "createdAt": "2026-12-01T19:29:04.707Z",
+        "expiresAt": null,
+        "assets": [],
+        "album": {
+          "albumName": "Ben's",
+          "description": "",
+          "albumThumbnailAssetId": "00000000-0000-4000-8000-000000000006",
+          "createdAt": "2026-12-01T19:29:04.610136+00:00",
+          "updatedAt": "2026-12-01T19:29:04.610136+00:00",
+          "id": "00000000-0000-4000-8000-00000000000a",
+          "albumUsers": [
+            {
+              "user": {
+                "id": "00000000-0000-4000-8000-000000000002",
+                "email": "ben@test.local",
+                "name": "Ben",
+                "profileImagePath": "",
+                "avatarColor": "blue",
+                "profileChangedAt": "2026-12-01T19:28:56.323774+00:00"
+              },
+              "role": "owner"
+            }
+          ],
+          "shared": true,
+          "hasSharedLink": true,
+          "assetCount": 0,
+          "isActivityEnabled": true,
+          "order": "desc"
+        },
+        "allowUpload": false,
+        "allowDownload": true,
+        "showMetadata": true,
+        "slug": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000018",
+        "description": null,
+        "password": null,
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "key": "-SqeJY4n-9vsw_8_DohiEj8fyZ-bJNafQAl_dKCkZ56Eph_ofvSTTSX6QrAao757RGU",
+        "type": "ALBUM",
+        "createdAt": "2026-12-01T19:29:04.692Z",
+        "expiresAt": null,
+        "assets": [],
+        "album": {
+          "albumName": "Alps",
+          "description": "",
+          "albumThumbnailAssetId": "00000000-0000-4000-8000-000000000004",
+          "createdAt": "2026-12-01T19:29:04.59798+00:00",
+          "updatedAt": "2026-12-01T19:29:04.59798+00:00",
+          "id": "00000000-0000-4000-8000-000000000009",
+          "albumUsers": [
+            {
+              "user": {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "email": "me@test.local",
+                "name": "Me",
+                "profileImagePath": "",
+                "avatarColor": "gray",
+                "profileChangedAt": "2026-12-01T19:28:56.215623+00:00"
+              },
+              "role": "owner"
+            }
+          ],
+          "shared": true,
+          "hasSharedLink": true,
+          "assetCount": 0,
+          "isActivityEnabled": true,
+          "order": "desc"
+        },
+        "allowUpload": false,
+        "allowDownload": true,
+        "showMetadata": true,
+        "slug": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000016",
+        "description": null,
+        "password": null,
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "key": "9MyprHy26QVWGd0a3el-YIPIuwzkVl3u_b_AtNtWy2IZzt_4qL_kBr5en3_IOQbyb4Y",
+        "type": "INDIVIDUAL",
+        "createdAt": "2026-12-01T19:29:04.683Z",
+        "expiresAt": null,
+        "assets": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "createdAt": "2026-12-01T19:28:56.508122+00:00",
+            "ownerId": "00000000-0000-4000-8000-000000000001",
+            "libraryId": null,
+            "type": "IMAGE",
+            "originalPath": "/data/upload/00000000-0000-4000-8000-000000000001/be/3e/00000000-0000-4000-8000-000000000013.png",
+            "originalFileName": "p31.png",
+            "originalMimeType": "image/png",
+            "thumbhash": "oScGDwZ9GDuDqHYZWXx2d5m7cApZhoAN",
+            "fileCreatedAt": "2024-03-01T10:00:00+00:00",
+            "fileModifiedAt": "2024-03-01T10:00:00+00:00",
+            "localDateTime": "2024-03-01T10:00:00+00:00",
+            "updatedAt": "2026-12-01T19:28:56.650134+00:00",
+            "isFavorite": false,
+            "isArchived": false,
+            "isTrashed": false,
+            "visibility": "timeline",
+            "duration": null,
+            "livePhotoVideoId": null,
+            "people": [],
+            "checksum": "T7pVMAt4Gesu02WCC/OJ2Lss5ns=",
+            "isOffline": false,
+            "hasMetadata": true,
+            "duplicateId": null,
+            "resized": true,
+            "width": 8,
+            "height": 8,
+            "isEdited": false
+          }
+        ],
+        "allowUpload": false,
+        "allowDownload": true,
+        "showMetadata": true,
+        "slug": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000015",
+        "description": null,
+        "password": null,
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "key": "_2cT8-x_1Le79dD6dJEPqiDQOQtXHZ0GNgO71_pUmKWH4uyfacahTSMuhrCVIZB3o5o",
+        "type": "INDIVIDUAL",
+        "createdAt": "2026-12-01T19:29:04.652Z",
+        "expiresAt": null,
+        "assets": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "createdAt": "2026-12-01T19:28:56.535756+00:00",
+            "ownerId": "00000000-0000-4000-8000-000000000001",
+            "libraryId": null,
+            "type": "IMAGE",
+            "originalPath": "/data/upload/00000000-0000-4000-8000-000000000001/60/c1/00000000-0000-4000-8000-000000000014.png",
+            "originalFileName": "p32.png",
+            "originalMimeType": "image/png",
+            "thumbhash": "FggGHwh4WJ2JZ3iMd/h4CXl0+oqHDvgI",
+            "fileCreatedAt": "2024-03-01T10:00:00+00:00",
+            "fileModifiedAt": "2024-03-01T10:00:00+00:00",
+            "localDateTime": "2024-03-01T10:00:00+00:00",
+            "updatedAt": "2026-12-01T19:28:56.654918+00:00",
+            "isFavorite": false,
+            "isArchived": false,
+            "isTrashed": false,
+            "visibility": "timeline",
+            "duration": null,
+            "livePhotoVideoId": null,
+            "people": [],
+            "checksum": "BLgXsozFkjSj/eOYfiG8ZXBJT/E=",
+            "isOffline": false,
+            "hasMetadata": true,
+            "duplicateId": null,
+            "resized": true,
+            "width": 8,
+            "height": 8,
+            "isEdited": false
+          }
+        ],
+        "allowUpload": false,
+        "allowDownload": false,
+        "showMetadata": false,
+        "slug": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000000c",
+        "description": null,
+        "password": null,
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "key": "QNgVkaJVVkGp6Jdhz-4n3lTtSemhAb2q8-j2E9osfGyxSFX1gdK4jNdKiEc-rP_JFGg",
+        "type": "ALBUM",
+        "createdAt": "2026-12-01T19:29:04.641Z",
+        "expiresAt": null,
+        "assets": [],
+        "album": {
+          "albumName": "Alps",
+          "description": "",
+          "albumThumbnailAssetId": "00000000-0000-4000-8000-000000000004",
+          "createdAt": "2026-12-01T19:29:04.59798+00:00",
+          "updatedAt": "2026-12-01T19:29:04.59798+00:00",
+          "id": "00000000-0000-4000-8000-000000000009",
+          "albumUsers": [
+            {
+              "user": {
+                "id": "00000000-0000-4000-8000-000000000001",
+                "email": "me@test.local",
+                "name": "Me",
+                "profileImagePath": "",
+                "avatarColor": "gray",
+                "profileChangedAt": "2026-12-01T19:28:56.215623+00:00"
+              },
+              "role": "owner"
+            }
+          ],
+          "shared": true,
+          "hasSharedLink": true,
+          "assetCount": 0,
+          "isActivityEnabled": true,
+          "order": "desc"
+        },
+        "allowUpload": true,
+        "allowDownload": true,
+        "showMetadata": true,
+        "slug": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000000b",
+        "description": null,
+        "password": null,
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "key": "V7RtxypjEvoPHp9UAUIXzVBjGlYWmHHpm9j4dL8tLKNbkQza5IwHz8pDDHf8-TvDrSY",
+        "type": "INDIVIDUAL",
+        "createdAt": "2026-12-01T19:29:04.627Z",
+        "expiresAt": null,
+        "assets": [
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "createdAt": "2026-12-01T19:28:56.508122+00:00",
+            "ownerId": "00000000-0000-4000-8000-000000000001",
+            "libraryId": null,
+            "type": "IMAGE",
+            "originalPath": "/data/upload/00000000-0000-4000-8000-000000000001/be/3e/00000000-0000-4000-8000-000000000013.png",
+            "originalFileName": "p31.png",
+            "originalMimeType": "image/png",
+            "thumbhash": "oScGDwZ9GDuDqHYZWXx2d5m7cApZhoAN",
+            "fileCreatedAt": "2024-03-01T10:00:00+00:00",
+            "fileModifiedAt": "2024-03-01T10:00:00+00:00",
+            "localDateTime": "2024-03-01T10:00:00+00:00",
+            "updatedAt": "2026-12-01T19:28:56.650134+00:00",
+            "isFavorite": false,
+            "isArchived": false,
+            "isTrashed": false,
+            "visibility": "timeline",
+            "duration": null,
+            "livePhotoVideoId": null,
+            "people": [],
+            "checksum": "T7pVMAt4Gesu02WCC/OJ2Lss5ns=",
+            "isOffline": false,
+            "hasMetadata": true,
+            "duplicateId": null,
+            "resized": true,
+            "width": 8,
+            "height": 8,
+            "isEdited": false
+          }
+        ],
+        "allowUpload": true,
+        "allowDownload": true,
+        "showMetadata": true,
+        "slug": null
+      }
+    ]
+  }
+}

@@ -164,6 +164,7 @@ dependencies {
   implementation(project(":feature:connect"))
   implementation(project(":feature:people"))
   implementation(project(":feature:settings"))
+  implementation(project(":feature:sharing"))
   implementation(project(":feature:shell"))
   implementation(project(":feature:widget"))
   implementation(project(":ui:design"))

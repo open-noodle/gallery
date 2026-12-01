@@ -281,7 +281,7 @@ class BackupEngine(
       reason(UploadKind.Shared)?.let { return stopping(Stop.Blocked(it)) }
       if (sync.status.value.completedAt == null && sync.sync()) {
         // It says so a moment later.
-        withTimeoutOrNull(5_000) { sync.status.first { it.completedAt != null || it.holdsBackup } }
+        withTimeoutOrNull(limits.settlesMillis) { sync.status.first { it.completedAt != null || it.holdsBackup } }
       }
       refreshTypes()
       tidy()
@@ -484,7 +484,7 @@ class BackupEngine(
 
     private suspend fun probe() {
       // What was found out shows a moment later.
-      if (connection.check()) withTimeoutOrNull(5_000) { connection.link.first { it?.state != ServerState.Unreachable } }
+      if (connection.check()) withTimeoutOrNull(limits.settlesMillis) { connection.link.first { it?.state != ServerState.Unreachable } }
     }
 
     private fun stopFor(error: AppError): Stop = when (error) {

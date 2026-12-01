@@ -169,10 +169,10 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
         ok("image" to JsonArray(it.filter { t -> t != ".mp4" }.map(::JsonPrimitive)), "video" to JsonArray(it.filter { t -> t == ".mp4" }.map(::JsonPrimitive)), "sidecar" to JsonArray(listOf(JsonPrimitive(".xmp"))))
       } ?: error(404, "Cannot GET /api/server/media-types")
       path == "/sync/stream" -> body(request).let { body ->
-        user.sync.stream(body.getValue("types").jsonArray.map { it.jsonPrimitive.content }, body["reset"]?.jsonPrimitive?.content == "true")
+        user.sync.stream(client, body["reset"]?.jsonPrimitive?.content == "true")
       }
       path == "/sync/ack" -> {
-        user.sync.acked(body(request).getValue("acks").jsonArray.map { it.jsonPrimitive.content })
+        user.sync.acked(client, body(request).getValue("acks").jsonArray.map { it.jsonPrimitive.content })
         MockResponse.Builder().code(204).build()
       }
       path == "/assets/bulk-upload-check" -> check(user, client, body(request))

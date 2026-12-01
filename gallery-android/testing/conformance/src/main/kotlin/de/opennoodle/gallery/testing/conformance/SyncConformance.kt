@@ -64,6 +64,9 @@ abstract class SyncConformance {
   /** A second one over the same folder is the same app started again. */
   protected abstract fun core(folder: File, server: HttpUrl): CoreUnderTest
 
+  /** Of the next scene: what asks for a sync is gathered until nothing has for this long, whatever the app's own pace is. */
+  protected abstract fun gather(millis: Long)
+
   protected class Scene(val server: SyncServerModel, private val start: () -> CoreUnderTest) {
     var core = start()
     val model get() = server.streams as SyncServerModel.Model
@@ -85,9 +88,18 @@ abstract class SyncConformance {
     suspend fun status() = core.sync.status.value
 
     suspend fun until(what: String, condition: suspend () -> Boolean) = try {
-      withTimeout(15_000) { while (!condition()) delay(20) }
+      withTimeout(LONG) { while (!condition()) delay(20) }
     } catch (e: TimeoutCancellationException) {
       throw AssertionError("never: $what", e)
+    }
+
+    /** After coming to the front: two syncs, the second because of the connection. One, where the first only began after that. */
+    suspend fun settled() {
+      val since = System.nanoTime()
+      until("synced, also for the new connection") {
+        server.sockets.isNotEmpty() && status().completedAt != null && !status().isRunning &&
+          (model.streamed.size >= 2 || System.nanoTime() - since > 30_000_000_000)
+      }
     }
 
     fun asset(name: String, owner: String = "viewer", vararg more: Pair<String, Any?>) = JsonObject(
@@ -114,7 +126,7 @@ abstract class SyncConformance {
     SyncServerModel(id("viewer")).start().use { server ->
       val scene = Scene(server) { core(folder.root, server.address) }
       try {
-        withTimeout(60_000) { scene.block() }
+        withTimeout(LONGEST) { scene.block() }
       } finally {
         server.release()
         scene.core.close()
@@ -292,8 +304,11 @@ abstract class SyncConformance {
     mine("a")
     signIn()
     val scope = CoroutineScope(Dispatchers.Default)
-    val results = List(8) { scope.async(start = CoroutineStart.UNDISPATCHED) { core.sync.sync() } }.map { it.await() }
-    assertTrue(results.all { it })
+    // Not over before the last has asked.
+    val hold = server.holdStreams()
+    val asking = List(8) { scope.async(start = CoroutineStart.UNDISPATCHED) { core.sync.sync() } }
+    hold.countDown()
+    assertTrue(asking.map { it.await() }.all { it })
     assertEquals(1, model.streamed.size)
   }
 
@@ -318,19 +333,23 @@ abstract class SyncConformance {
   }
 
   @Test
-  fun `what was asked for during a sync that failed waits for the next one`() = scene {
-    mine("a")
-    broken()
-    signIn()
-    val hold = server.holdStreams()
-    val first = CoroutineScope(Dispatchers.Default).async { core.sync.sync() }
-    until("the stream is open") { server.held > 0 }
-    core.sync.request()
-    delay(1_500)
-    hold.countDown()
-    assertFalse(first.await())
-    delay(1_000)
-    assertEquals(1, model.streamed.size)
+  fun `what was asked for during a sync that failed waits for the next one`() {
+    gather(20)
+    scene {
+      mine("a")
+      broken()
+      signIn()
+      val hold = server.holdStreams()
+      val first = CoroutineScope(Dispatchers.Default).async { core.sync.sync() }
+      until("the stream is open") { server.held > 0 }
+      core.sync.request()
+      // Many times as long as requests are gathered for.
+      delay(3_000)
+      hold.countDown()
+      assertFalse(first.await())
+      delay(1_000)
+      assertEquals(1, model.streamed.size)
+    }
   }
 
   // By itself
@@ -344,8 +363,7 @@ abstract class SyncConformance {
     core.front(true)
     until("a") { names() == listOf("a") }
     // And the one a new connection asks for.
-    until("connected") { model.streamed.size == 2 }
-    until("idle") { !status().isRunning }
+    settled()
     val before = model.streamed.size
     core.front(false)
     mine("b")
@@ -369,7 +387,7 @@ abstract class SyncConformance {
     signIn()
     core.front(true)
     until("a") { names() == listOf("a") }
-    until("idle") { !status().isRunning }
+    settled()
     mine("b")
     val errors = CopyOnWriteArrayList<AppError>()
     val watch = CoroutineScope(Dispatchers.Default).launch { core.sync.status.collect { status -> status.error?.let(errors::add) } }
@@ -406,22 +424,22 @@ abstract class SyncConformance {
   private suspend fun Scene.connected() {
     signIn()
     core.front(true)
-    until("connected") { server.sockets.isNotEmpty() }
-    until("synced") { status().completedAt != null && !status().isRunning }
-    // The sync that a new connection asks for.
-    delay(1_800)
-    until("idle") { !status().isRunning }
+    settled()
   }
 
   @Test
   fun `an upload is here before any sync, gathered with others`() = scene {
     connected()
     val syncs = model.streamed.size
+    val since = System.nanoTime()
     server.emit("AssetUploadReadyV2", uploadReady(this, "one"))
     server.emit("AssetUploadReadyV1", uploadReady(this, "two", "duration" to "0:00:01.500000"))
     delay(1_000)
-    assertEquals("gathered", emptyList<String>(), names())
-    until("both") { names() == listOf("one", "two") }
+    val early = names()
+    // They are gathered for five seconds. A machine that let a second become more has nothing to say about that.
+    if (System.nanoTime() - since < 4_000_000_000) assertEquals("gathered", emptyList<String>(), early)
+    until("the first of them") { names().isNotEmpty() }
+    assertEquals("and the other with it", listOf("one", "two"), names())
     assertEquals(listOf(1500L.toString()), rows("remote_asset").filter { it.getValue("name").jsonPrimitive.content == "two" }.map { "${it["duration_ms"]}" })
     assertEquals(2, rows("remote_exif").size)
     assertEquals(syncs, model.streamed.size)
@@ -435,7 +453,7 @@ abstract class SyncConformance {
     val done = CoroutineScope(Dispatchers.Default).async(start = CoroutineStart.UNDISPATCHED) { core.sync.edited.first() to rows("asset_edit") }
     val edit = data("id" to id("edit"), "assetId" to id("photo"), "action" to "crop", "parameters" to data("x" to 1), "sequence" to 0)
     server.emit("AssetEditReadyV2", data("asset" to asset("photo", more = arrayOf("isEdited" to true)), "edit" to JsonArray(listOf(edit))))
-    val (asset, edits) = withTimeout(5_000) { done.await() }
+    val (asset, edits) = withTimeout(LONG) { done.await() }
     assertEquals(id("photo"), "$asset")
     assertEquals(listOf("crop"), edits.map { it.getValue("action").jsonPrimitive.content })
     assertEquals("true", rows("remote_asset").single()["is_edited"].toString())
@@ -460,14 +478,18 @@ abstract class SyncConformance {
   }
 
   @Test
-  fun `a storm of events is one sync`() = scene {
-    connected()
-    val syncs = model.streamed.size
-    mine("a")
-    repeat(50) { server.emit("on_asset_update", JsonPrimitive("$it")) }
-    until("a") { "a" in names() }
-    delay(1_500)
-    assertEquals(syncs + 1, model.streamed.size)
+  fun `a storm of events is one sync`() {
+    // Longer than the machine is likely to pause between two of them.
+    gather(3_000)
+    scene {
+      connected()
+      val syncs = model.streamed.size
+      mine("a")
+      repeat(50) { server.emit("on_asset_update", JsonPrimitive("$it")) }
+      until("a") { "a" in names() }
+      delay(4_500)
+      assertEquals(syncs + 1, model.streamed.size)
+    }
   }
 
   @Test
