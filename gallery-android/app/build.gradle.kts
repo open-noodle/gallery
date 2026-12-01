@@ -153,6 +153,7 @@ dependencies {
   implementation(project(":core:sync"))
   implementation(project(":feature:connect"))
   implementation(project(":feature:settings"))
+  implementation(project(":feature:sharing"))
   implementation(project(":feature:shell"))
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))

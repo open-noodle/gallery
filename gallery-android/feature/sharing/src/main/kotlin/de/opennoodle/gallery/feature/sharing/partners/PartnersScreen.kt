@@ -1,0 +1,211 @@
+package de.opennoodle.gallery.feature.sharing.partners
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.core.api.CollectionAccess
+import de.opennoodle.gallery.core.api.CollectionChange
+import de.opennoodle.gallery.core.api.CollectionContext
+import de.opennoodle.gallery.core.api.CollectionUser
+import de.opennoodle.gallery.core.api.CollectionsPort
+import de.opennoodle.gallery.core.api.Partner
+import de.opennoodle.gallery.core.api.Partners
+import de.opennoodle.gallery.core.api.ServerUser
+import de.opennoodle.gallery.core.api.partnerAccess
+import de.opennoodle.gallery.core.api.partnerCandidates
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.feature.sharing.Content
+import de.opennoodle.gallery.feature.sharing.Group
+import de.opennoodle.gallery.feature.sharing.GroupHeading
+import de.opennoodle.gallery.feature.sharing.Note
+import de.opennoodle.gallery.feature.sharing.RoundButton
+import de.opennoodle.gallery.feature.sharing.SharingIcons
+import de.opennoodle.gallery.feature.sharing.SharingPage
+import de.opennoodle.gallery.feature.sharing.SharingPictures
+import de.opennoodle.gallery.feature.sharing.SkeletonRows
+import de.opennoodle.gallery.feature.sharing.UserAvatar
+import de.opennoodle.gallery.feature.sharing.bottomRoom
+import de.opennoodle.gallery.feature.sharing.content
+import de.opennoodle.gallery.ui.design.components.Confirm
+import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.StringKey
+import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.motion.Haptic
+import de.opennoodle.gallery.ui.motion.LocalHaptics
+import kotlinx.coroutines.launch
+
+/** Who may see the viewer's photos, and who lets the viewer see theirs. */
+@Composable
+fun PartnersScreen(collections: CollectionsPort, context: CollectionContext, pictures: SharingPictures, onOpen: (RemoteId) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+  // Null until it was read.
+  val partners by collections.partners.collectAsStateWithLifecycle(null as Partners?)
+  val messages = remember { SnackbarHostState() }
+  val scope = rememberCoroutineScope()
+  val strings = LocalStrings.current
+  val haptics = LocalHaptics.current
+  var adding by rememberSaveable { mutableStateOf(false) }
+  var removing by rememberSaveable { mutableStateOf<String?>(null) }
+  fun change(change: CollectionChange, failed: StringKey) {
+    scope.launch {
+      val result = collections.start(change).await()
+      haptics.play(if (result.isSuccess) Haptic.Confirm else Haptic.Reject)
+      if (!result.isSuccess) {
+        messages.currentSnackbarData?.dismiss()
+        messages.showSnackbar(strings.get(failed))
+      }
+    }
+  }
+  val access = partnerAccess(context)
+  val mayChange = access == CollectionAccess.Allowed
+  SharingPage(
+    tr(S.partners), onBack, modifier, line = if (access is CollectionAccess.Disabled) tr(S.offline) else null, messages = messages,
+    actions = { if (access != CollectionAccess.Hidden) RoundButton(SharingIcons.PersonAdd, tr(S.add_partner), "add", enabled = mayChange) { adding = true } },
+  ) {
+    val shown = partners
+    when {
+      shown == null -> SkeletonRows(72.dp, rows = 3)
+      shown.sharedWith.isEmpty() && shown.sharedBy.isEmpty() -> Note(Icons.SpacesOutline, tr(S.partner_page_empty_message), null, "empty") {
+        if (access != CollectionAccess.Hidden) AddButton(mayChange) { adding = true }
+      }
+      else -> LazyColumn(Modifier.fillMaxSize().testTag("partners"), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = bottomRoom()), horizontalAlignment = Alignment.CenterHorizontally) {
+        item("with") {
+          Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+            GroupHeading(tr(S.shared_by_you))
+            if (shown.sharedWith.isEmpty()) {
+              Text(tr(S.partner_page_empty_message), Modifier.padding(horizontal = 6.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+              if (access != CollectionAccess.Hidden) AddButton(mayChange) { adding = true }
+            } else {
+              Group {
+                for (partner in shown.sharedWith) PartnerRow(partner, pictures, Modifier.testTag("with:${partner.user.id}")) {
+                  if (access != CollectionAccess.Hidden) RoundButton(
+                    SharingIcons.PersonRemove, "${tr(S.remove)}, ${partner.user.name}", "remove:${partner.user.id}", enabled = mayChange,
+                  ) { removing = "${partner.user.id}" }
+                }
+              }
+            }
+          }
+        }
+        if (shown.sharedBy.isNotEmpty()) item("by") {
+          Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
+            GroupHeading(tr(S.shared_with_me))
+            Group {
+              for (partner in shown.sharedBy) PartnerRow(
+                partner, pictures, Modifier.clickable(role = Role.Button) { onOpen(partner.user.id) }.testTag("by:${partner.user.id}"), tr(S.partner_list_user_photos, "user" to partner.user.name),
+                if (partner.inTimeline) tr(S.show_in_timeline) else null,
+              ) { Icon(Icons.Forward, null, Modifier.padding(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+          }
+        }
+      }
+    }
+  }
+  if (adding) AddPartnerDialog(collections, partners ?: Partners.None, context.viewer, pictures, { adding = false }) { user ->
+    adding = false
+    change(CollectionChange.AddPartner(user), S.errors_unable_to_add_partners)
+  }
+  val leaving = removing?.let { id -> partners?.sharedWith?.firstOrNull { "${it.user.id}" == id } }
+  if (leaving != null) Confirm(
+    tr(S.stop_photo_sharing), tr(S.partner_page_stop_sharing_content, "partner" to leaving.user.name), tr(S.confirm),
+    {
+      removing = null
+      change(CollectionChange.RemovePartner(leaving.user.id), S.errors_unable_to_remove_partner)
+    },
+    { removing = null },
+  )
+}
+
+@Composable
+private fun AddButton(enabled: Boolean, onClick: () -> Unit) {
+  Button(onClick, Modifier.heightIn(min = 52.dp).testTag("add-first"), enabled) {
+    Icon(SharingIcons.PersonAdd, null, Modifier.padding(end = 10.dp))
+    Text(tr(S.add_partner))
+  }
+}
+
+@Composable
+private fun PartnerRow(partner: Partner, pictures: SharingPictures, modifier: Modifier, title: String = partner.user.name, sub: String? = partner.user.email, trailing: @Composable () -> Unit) {
+  Row(modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+    UserPicture(partner.user, pictures)
+    Column(Modifier.weight(1f).semantics(mergeDescendants = true) { }) {
+      Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      if (!sub.isNullOrEmpty()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+    trailing()
+  }
+}
+
+@Composable
+internal fun UserPicture(user: CollectionUser, pictures: SharingPictures, modifier: Modifier = Modifier) =
+  UserAvatar(user.id, user.name, user.avatarColor, user.hasPicture, user.pictureChangedAt, pictures, 40.dp, modifier)
+
+/** Whom to share with. The server says who there is; what it said last is there without it, and nothing can be chosen then. */
+@Composable
+private fun AddPartnerDialog(
+  collections: CollectionsPort, partners: Partners, viewer: RemoteId?, pictures: SharingPictures, onDismiss: () -> Unit, onChoose: (RemoteId) -> Unit,
+) {
+  val state by collections.lists.users.state.collectAsStateWithLifecycle()
+  AlertDialog(
+    onDismiss, { TextButton(onDismiss, Modifier.testTag("close")) { Text(tr(S.cancel)) } }, Modifier.semantics { testTagsAsResourceId = true },
+    title = { Text(tr(S.partner_page_select_partner)) },
+    text = {
+      when (val content = state.content()) {
+        Content.Loading -> SkeletonRows(56.dp, rows = 3)
+        is Content.Missing -> Text(tr(S.sharing_needs_server), Modifier.testTag("offline"))
+        is Content.Shown -> {
+          val candidates = partnerCandidates(content.value, partners, viewer)
+          if (candidates.isEmpty()) Text(tr(S.partner_page_no_more_users), Modifier.testTag("nobody"))
+          else LazyColumn(Modifier.heightIn(max = 480.dp).testTag("candidates")) { items(candidates, key = { "${it.id}" }) { Candidate(it, pictures) { onChoose(it.id) } } }
+        }
+      }
+    },
+  )
+}
+
+@Composable
+private fun Candidate(user: ServerUser, pictures: SharingPictures, onChoose: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onChoose).testTag("candidate:${user.id}").padding(vertical = 8.dp),
+    Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+  ) {
+    Box { UserAvatar(user.id, user.name, user.avatarColor, user.hasPicture, user.pictureChangedAt, pictures, 40.dp) }
+    Column(Modifier.weight(1f)) {
+      Text(user.name, style = MaterialTheme.typography.bodyLarge)
+      if (user.email.isNotEmpty()) Text(user.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+  }
+}

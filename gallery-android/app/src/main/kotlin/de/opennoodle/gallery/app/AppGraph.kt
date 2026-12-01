@@ -16,6 +16,7 @@ import de.opennoodle.gallery.app.platform.PictureFile
 import de.opennoodle.gallery.app.platform.SettingsFile
 import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.app.platform.StoredImageSettings
+import de.opennoodle.gallery.app.platform.UserPictures
 import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AppLog
 import de.opennoodle.gallery.core.api.AppSettingsPort
@@ -71,17 +72,24 @@ import de.opennoodle.gallery.core.media.AndroidDeviceLibrary
 import de.opennoodle.gallery.core.media.AndroidMediaEvents
 import de.opennoodle.gallery.core.media.AndroidMediaSource
 import de.opennoodle.gallery.core.media.AndroidOriginals
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.activity.Activities
+import de.opennoodle.gallery.core.rest.activity.LiveActivities
 import de.opennoodle.gallery.core.rest.collections.LiveCollectionLists
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
+import de.opennoodle.gallery.core.rest.links.LiveSharedLinks
+import de.opennoodle.gallery.core.rest.links.SharedLinks
 import de.opennoodle.gallery.core.rest.transfer.Downloads
 import de.opennoodle.gallery.core.rest.transfer.OutgoingShares
 import de.opennoodle.gallery.core.sync.AssetMutations
 import de.opennoodle.gallery.core.sync.Collections
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
+import de.opennoodle.gallery.feature.sharing.SharingPictures
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -265,6 +273,22 @@ class AppCore(
     scope, sessions, connection, database, LiveCollectionLists(serverLists, { facts.state.value.capabilities() }, connection::transport), serverLists, sync,
     UploadsIntoCollections(backup, backupFacts, sessions), log = { level, text, error -> log.write(level, "collections", text, error) },
   )
+
+  val links: SharedLinks = LiveSharedLinks(
+    scope, sessions, serverLists, { facts.state.value.capabilities() }, { text, error -> log.write(LogLevel.Warning, "links", "$text: $error") }, connection::transport,
+  )
+  val activities: Activities =
+    LiveActivities(scope, sessions, serverLists, { text, error -> log.write(LogLevel.Warning, "activity", "$text: $error") }, connection::transport)
+  val linkPhotos = LinkPhotos(SelectionFiles(app.noBackupFilesDir.resolve("link-photos")))
+  private val userPictures = UserPictures(
+    { user -> (sessions.state.value as? SessionState.Active)?.let { PictureFile(pictures.resolve(it.session.account.local).resolve("users/$user")) } },
+    { user, version ->
+      val session = (sessions.state.value as? SessionState.Active)?.session ?: throw AppException(AppError.Unauthorized)
+      connection.picture(session, listOf("users", "$user", "profile-image"), listOf("d" to "$version"), MAX_PICTURE)
+    },
+  )
+  val sharingPictures: SharingPictures = AppSharingPictures(images.loader, userPictures)
+  val libraryRows = Registry.library(this)
   val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
   val selections = SelectionFiles(app.noBackupFilesDir.resolve("selections"))

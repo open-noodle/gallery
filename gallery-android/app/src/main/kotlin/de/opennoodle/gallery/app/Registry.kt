@@ -2,8 +2,10 @@ package de.opennoodle.gallery.app
 
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.feature.sharing.sharingRows
 import de.opennoodle.gallery.feature.shell.SearchPage
 import de.opennoodle.gallery.feature.shell.skeletonPage
+import de.opennoodle.gallery.ui.design.components.LibraryRows
 import de.opennoodle.gallery.ui.design.shell.TabPage
 
 /**
@@ -12,7 +14,10 @@ import de.opennoodle.gallery.ui.design.shell.TabPage
  */
 object Registry {
   /** Slice 13: Photos. 17: Albums. 18: Spaces. 20: Library. Built once per session. */
-  fun tabs(): List<TabPage> = Tab.entries.map(::skeletonPage)
+  fun tabs(core: () -> AppCore): List<TabPage> = Tab.entries.map { tab -> if (tab == Tab.Library) libraryTab { core().libraryRows } else skeletonPage(tab) }
+
+  /** Rows of Library's quiet group, in their order. */
+  fun library(core: AppCore): List<LibraryRows> = listOf(sharingRows(core.collections.partners, core.sharingPictures))
 
   /** Slice 21. Null: no search button. */
   fun search(): SearchPage? = null
@@ -21,6 +26,7 @@ object Registry {
   fun canOpen(route: Route): Boolean = when (route) {
     Route.Settings, Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
     is Route.HeaderSettings -> true
-    Route.Connect, is Route.Asset, is Route.Album, is Route.AlbumActivity, is Route.Space, is Route.Person, is Route.Memory -> false
+    Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> true
+    Route.Connect, is Route.Asset, is Route.Album, is Route.Space, is Route.Person, is Route.Memory -> false
   }
 }

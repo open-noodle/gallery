@@ -1,4 +1,8 @@
 {
+  "activity_album_gone": "Cet album n'est plus disponible",
+  "activity_empty": "Pas encore de commentaires ni de j'aime",
+  "activity_empty_description": "Ce que les membres disent et aiment apparaît ici.",
+  "activity_like_failed": "Le j'aime n'a pas pu être enregistré",
   "add_action_description": "Cliquez pour ajouter une action à réaliser",
   "add_all_photos": "Ajouter toutes mes photos",
   "add_all_search_results": "Ajouter les {count, plural, one {# résultat} other {# résultats}} à...",
@@ -1178,6 +1182,8 @@
   "open_in_app_banner_title": "Ouvrir dans Immich",
   "open_in_apple_maps": "Ouvrir dans Apple Plans",
   "open_in_google_maps": "Ouvrir dans Google Maps",
+  "partner_gone": "Ces photos ne sont plus partagées avec vous",
+  "partner_timeline_failed": "Le réglage de la vue chronologique n'a pas pu être modifié",
   "person_picker_photo_count": {
     "one": "{count} photo",
     "other": "{count} photos"
@@ -1299,8 +1305,14 @@
   "settings_server_only": "Les en-têtes et le certificat ne sont envoyés qu'à ce serveur",
   "shared_link_album_includes_contributed_assets": "Cet album se trouve dans un espace partagé. Les photos que d'autres membres y ont ajoutées sont incluses dans le lien et deviennent publiquement visibles par quiconque possède l'URL.",
   "shared_link_excludes_other_owners": "{count, plural, one {# photo sélectionnée appartient à un autre membre et ne sera pas incluse} other {# photos sélectionnées appartiennent à d'autres membres et ne seront pas incluses}}",
+  "shared_link_gone": "Ce lien n'existe plus",
   "shared_link_includes_contributed_assets": "{count, plural, one {# photo de ce lien a été ajoutée par un autre membre. Créer le lien la rendra publiquement visible par quiconque possède l'URL.} other {# photos de ce lien ont été ajoutées par d'autres membres. Créer le lien les rendra publiquement visibles par quiconque possède l'URL.}}",
   "shared_link_nothing_owned_to_share": "Vous ne pouvez partager que vos propres photos, et aucune des photos sélectionnées ne vous appartient.",
+  "shared_link_slug_taken": "Cette URL personnalisée est déjà utilisée",
+  "shared_links_load_failed": "Échec du chargement des liens partagés",
+  "sharing_changes_need_server": "Les modifications nécessitent le serveur",
+  "sharing_last_known": "Hors ligne. Dernière mise à jour {when}",
+  "sharing_needs_server": "Ceci n'est pas sur votre appareil et nécessite le serveur.",
   "sharing_page_description": "Créez des albums partagés pour partager des photos et des vidéos avec les personnes de votre réseau.",
   "shortcut_cycle_search_mode": "Faire défiler les modes de recherche",
   "shortcut_open_global_search": "Ouvrir la recherche globale",
