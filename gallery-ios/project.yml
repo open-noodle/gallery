@@ -81,6 +81,7 @@ targets:
       - { package: GalleryKit, product: CoreModel }
       - { package: GalleryKit, product: GalleryImages }
       - { package: GalleryKit, product: GalleryStrings }
+      - { package: GalleryKit, product: FeatureViewer }
       - { package: GalleryKit, product: UIMotion }
       - { package: GalleryKit, product: UITimeline }
     info:

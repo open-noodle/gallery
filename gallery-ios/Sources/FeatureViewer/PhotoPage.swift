@@ -1,0 +1,523 @@
+#if canImport(UIKit)
+import AVFoundation
+import CoreAPI
+import CoreModel
+import GalleryImages
+import GalleryStrings
+import PhotosUI
+import UIKit
+import UIMotion
+
+/// One photo, zoomable. The pager holds the one in front and those beside it.
+final class PhotoPage: UIView, UIScrollViewDelegate {
+  let key: RowKey
+  /// Of the list.
+  private(set) var row: ViewerRow?
+  /// Of a stack, the one chosen.
+  private(set) var chosen: ViewerRow?
+  var shown: ViewerRow? { chosen ?? row }
+
+  let zoom = UIScrollView()
+  /// What is shown, in one box: the picture, and over it what moves.
+  let stage = UIView()
+  let image = UIImageView()
+  private let note = UILabel()
+  private let wheel = UIActivityIndicatorView(style: .medium)
+  private let services: ViewerServices
+  private let thumbs: Thumbs
+
+  var onZoom: (Bool) -> Void = { _ in }
+  /// Its shape became known, or another.
+  var onShape: () -> Void = {}
+  var onRow: () -> Void = {}
+
+  private var ratio = 1.0
+  private var loading: Task<Void, Never>?
+  private var following: Task<Void, Never>?
+  private var loaded: RowKey?
+  private var file: PictureFile?
+  private var fitted: CGImage?
+  private var sharp: Task<Void, Never>?
+  private var isSharp = false
+  private var moving: Task<Void, Never>?
+  private(set) var missing: PictureMissing?
+
+  init(_ key: RowKey, _ services: ViewerServices, _ thumbs: Thumbs) {
+    self.key = key
+    self.services = services
+    self.thumbs = thumbs
+    row = services.rows.peek(key)
+    super.init(frame: .zero)
+    zoom.delegate = self
+    zoom.maximumZoomScale = Approved.Viewer.zoom
+    zoom.showsHorizontalScrollIndicator = false
+    zoom.showsVerticalScrollIndicator = false
+    zoom.contentInsetAdjustmentBehavior = .never
+    zoom.decelerationRate = .fast
+    zoom.isScrollEnabled = false
+    zoom.scrollsToTop = false
+    addSubview(zoom)
+    zoom.addSubview(stage)
+    image.contentMode = .scaleAspectFill
+    image.clipsToBounds = true
+    image.preferredImageDynamicRange = .high
+    stage.addSubview(image)
+    note.font = .preferredFont(forTextStyle: .footnote)
+    note.adjustsFontForContentSizeCategory = true
+    note.textColor = .white.withAlphaComponent(0.8)
+    note.textAlignment = .center
+    note.numberOfLines = 0
+    note.isHidden = true
+    addSubview(note)
+    wheel.color = .white
+    wheel.hidesWhenStopped = true
+    addSubview(wheel)
+    placeholder()
+    image.isAccessibilityElement = true
+    image.accessibilityTraits = .image
+    describe()
+    follow()
+  }
+
+  required init?(coder: NSCoder) { nil }
+
+  deinit {
+    loading?.cancel()
+    following?.cancel()
+    sharp?.cancel()
+    moving?.cancel()
+  }
+
+  // MARK: what is known of it
+
+  private func follow() {
+    let rows = services.rows, key = key
+    following = Task { [weak self] in
+      await rows.follow(key) { row in self?.take(row) }
+    }
+  }
+
+  private func take(_ new: ViewerRow) {
+    let old = row
+    row = new
+    if chosen == nil, old?.ratio != new.ratio { shape() }
+    describe()
+    // Another version of it, or it came to be somewhere else.
+    if isAwake, chosen == nil,
+      old == nil || old?.thumbHash != new.thumbHash || old?.ref.remote != new.ref.remote
+        || old?.isInCloud != new.isInCloud || (missing != nil && old?.ref.device != new.ref.device)
+    {
+      loaded = nil
+      load()
+    }
+    onRow()
+  }
+
+  /// Another photo of the stack, or nil for the one the stack stands for.
+  func choose(_ member: ViewerRow?) {
+    let to = member.flatMap { $0.ref.row == key ? nil : $0 }
+    guard to?.ref.row != chosen?.ref.row else { return }
+    reset()
+    stopMoving()
+    chosen = to
+    loaded = nil
+    shape()
+    describe()
+    load()
+  }
+
+  private func shape() {
+    let r = shown?.ratio ?? whole?.ratio ?? ratio
+    guard r != ratio else { return }
+    ratio = r
+    layoutStage()
+    onShape()
+  }
+
+  private func describe() {
+    let i = services.strings, r = shown
+    let text = DetailsText(i)
+    let day = r.map { services.words.long(Int(($0.localDateTime ?? $0.createdAt).floorDiv(86_400_000))) } ?? ""
+    image.accessibilityLabel = text.label(
+      r, video: r?.isVideo ?? false, motion: r?.isMotion ?? false, animated: r?.isAnimated ?? false, day: day, place: nil)
+  }
+
+  // MARK: the picture
+
+  /// The small whole picture, if it is in memory.
+  private var whole: CGImage? { thumbs.covers.peek(shown?.ref.row ?? key, .small) }
+
+  private func placeholder() {
+    let k = shown?.ref.row ?? key
+    if let w = whole {
+      ratio = shown?.ratio ?? w.ratio
+      image.image = UIImage(cgImage: w)
+    } else {
+      let hash = shown?.thumbHash.map { [UInt8]($0) } ?? thumbs.source.hash(k)
+      let blur = hash.flatMap { ThumbHash.decode($0, 32) }
+      ratio = shown?.ratio ?? blur?.ratio ?? 1
+      // Cut to a square, it is still sharper than the hash.
+      image.image = (thumbs.best(k) ?? blur).map { UIImage(cgImage: $0) }
+    }
+  }
+
+  /// What flies: the best whole picture, or the square of the tile.
+  var flying: (image: UIImage?, isWhole: Bool) { (image.image, loaded != nil || whole != nil) }
+
+  /// Only the one in front, and after it those beside it.
+  private(set) var isAwake = false
+
+  func wake() {
+    isAwake = true
+    load()
+  }
+
+  private func load() {
+    guard let row = shown, loaded != row.ref.row, bounds.width > 0 || window != nil else { return }
+    let box = pixels
+    guard box.width > 0 else { return }
+    loaded = row.ref.row
+    missing = nil
+    file = nil
+    loading?.cancel()
+    sleepMoving()
+    let pictures = services.pictures
+    loading = Task { [weak self] in
+      for await step in pictures.pictures(row, box: box) {
+        guard let self, !Task.isCancelled, shown?.ref.row == row.ref.row else { return }
+        take(step)
+      }
+      self?.wheel.stopAnimating()
+    }
+  }
+
+  private var pixels: CGSize {
+    let k = window?.screen.nativeScale ?? traitCollection.displayScale
+    return CGSize(width: bounds.width * max(1, k), height: bounds.height * max(1, k))
+  }
+
+  private func take(_ step: PictureStep) {
+    switch step {
+    case .progress(let p): if p < 1 { wheel.startAnimating() } else { wheel.stopAnimating() }
+    case .picture(let i, let f, _):
+      wheel.stopAnimating()
+      file = f
+      fitted = i
+      if abs(i.ratio - ratio) > 0.02 {
+        ratio = i.ratio
+        layoutStage()
+        onShape()
+      }
+      show(UIImage(cgImage: i))
+      if zoomed { sharpen() }
+    case .animation(let a):
+      wheel.stopAnimating()
+      run(a)
+    case .missing(let m):
+      wheel.stopAnimating()
+      missing = m
+      if image.image == nil || whole == nil { coverInstead() }
+    }
+    showNote()
+  }
+
+  /// What the grid has is better than nothing.
+  private func coverInstead() {
+    let k = shown?.ref.row ?? key, covers = thumbs.covers
+    Task { [weak self] in
+      guard let i = await covers.load(k, .small), let self, shown?.ref.row == k, fitted == nil else { return }
+      show(UIImage(cgImage: i))
+    }
+  }
+
+  private func show(_ i: UIImage) {
+    if window != nil, superview?.isHidden == false { image.layer.add(LayerMotion.dissolve(Motion.quick), forKey: "fade") }
+    image.image = i
+  }
+
+  private func showNote() {
+    let s = services.strings
+    note.text =
+      switch missing {
+      case .notHere: s(S.viewer_full_size_not_here)
+      case .inICloud: s(S.viewer_in_icloud)
+      case .unreadable: s(S.viewer_photo_unreadable)
+      case nil: nil
+      }
+    note.isHidden = missing == nil
+    image.accessibilityValue = note.text
+    layoutNote()
+  }
+
+  // MARK: a picture that moves by itself
+
+  private var animation: PictureAnimation?
+
+  private func run(_ a: PictureAnimation) {
+    animation = a
+    resumeMoving()
+  }
+
+  func resumeMoving() {
+    guard let a = animation, moving == nil, isAwake else { return }
+    moving = Task { [weak self] in
+      var frame = 0, round = 0
+      var due = ContinuousClock.now
+      while !Task.isCancelled {
+        let at = frame
+        let (picture, delay) = await Task.detached(priority: .userInitiated) {
+          (a.image(at).map { UIImage(cgImage: $0) }, a.delay(at))
+        }.value
+        try? await Task.sleep(until: due, clock: .continuous)
+        guard let self, !Task.isCancelled else { return }
+        if let picture { image.image = picture }
+        // After a pause, or a decode that took too long, it goes on from now instead of catching up.
+        due = max(due, ContinuousClock.now - .milliseconds(100)) + .seconds(delay)
+        frame += 1
+        if frame == a.frames {
+          frame = 0
+          round += 1
+          if let loops = a.loops, round >= loops { return }
+        }
+      }
+    }
+  }
+
+  private func sleepMoving() {
+    moving?.cancel()
+    moving = nil
+    animation = nil
+  }
+
+  /// Not in front any more.
+  func rest() {
+    moving?.cancel()
+    moving = nil
+    stopMoving()
+    reset()
+  }
+
+  /// A memory warning.
+  func release() {
+    guard isSharp else { return }
+    blunt()
+  }
+
+  // MARK: layout
+
+  private var sized = CGSize.zero
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    wheel.center = CGPoint(x: bounds.midX, y: bounds.midY)
+    if sized == bounds.size { return }
+    sized = bounds.size
+    layoutStage()
+    if isAwake { load() }
+  }
+
+  var fit: CGRect { Flight.fit(ratio, bounds) }
+
+  private func layoutStage() {
+    guard bounds.width > 0 else { return }
+    zoom.zoomScale = 1
+    zoom.frame = bounds
+    stage.transform = .identity
+    stage.frame = CGRect(origin: .zero, size: fit.size)
+    image.frame = stage.bounds
+    for s in stage.subviews where s !== image { s.frame = stage.bounds }
+    video?.frame = stage.bounds
+    zoom.contentSize = fit.size
+    center()
+    zoom.contentOffset = CGPoint(x: -zoom.contentInset.left, y: -zoom.contentInset.top)
+    layoutNote()
+  }
+
+  private func center() {
+    let b = zoom.bounds.size, f = stage.frame.size
+    let x = max(0, (b.width - f.width) / 2), y = max(0, (b.height - f.height) / 2)
+    zoom.contentInset = UIEdgeInsets(top: y, left: x, bottom: y, right: x)
+  }
+
+  private func layoutNote() {
+    guard !note.isHidden else { return }
+    let size = note.sizeThatFits(CGSize(width: bounds.width - 40, height: .greatestFiniteMagnitude))
+    note.bounds = CGRect(origin: .zero, size: size)
+    note.center = CGPoint(x: bounds.midX, y: min(fit.maxY + 8 + size.height / 2, bounds.height - 180))
+  }
+
+  // MARK: zoom
+
+  func viewForZooming(in s: UIScrollView) -> UIView? { stage }
+
+  func scrollViewDidZoom(_ s: UIScrollView) {
+    center()
+    onZoom(abs(s.zoomScale - 1) > 0.01)
+  }
+
+  func scrollViewDidEndZooming(_ s: UIScrollView, with v: UIView?, atScale: CGFloat) {
+    s.isScrollEnabled = zoomed
+    onZoom(zoomed)
+    if zoomed { sharpen() } else { blunt() }
+  }
+
+  var zoomed: Bool { zoom.zoomScale > 1.01 }
+
+  /// 2.5 times, or as much as fills the screen.
+  func toggleZoom(_ p: CGPoint, _ policy: MotionPolicy) {
+    if zoomed { return unzoom(policy) }
+    let f = fit
+    guard f.width > 0 else { return }
+    let s = min(zoom.maximumZoomScale, max(Approved.Viewer.doubleTap, bounds.width / f.width, bounds.height / f.height))
+    let q = CGPoint(x: min(max(p.x - f.minX, 0), f.width), y: min(max(p.y - f.minY, 0), f.height))
+    let w = bounds.width / s, h = bounds.height / s
+    zoom.isScrollEnabled = true
+    zoom.zoom(to: CGRect(x: q.x - w / 2, y: q.y - h / 2, width: w, height: h), animated: !policy.reduced)
+    if policy.reduced { onZoom(true) }
+  }
+
+  func unzoom(_ policy: MotionPolicy) {
+    let back = { [self] in
+      zoom.setZoomScale(1, animated: false)
+      center()
+      zoom.contentOffset = CGPoint(x: -zoom.contentInset.left, y: -zoom.contentInset.top)
+    }
+    if policy.reduced { back() } else { Motion.photo.animator(back).startAnimation() }
+    zoom.isScrollEnabled = false
+    onZoom(false)
+    blunt()
+  }
+
+  /// At once, where nobody sees it.
+  private func reset() {
+    if zoom.zoomScale != 1 {
+      layoutStage()
+      zoom.isScrollEnabled = false
+      onZoom(false)
+    }
+    blunt()
+  }
+
+  /// As many pixels as the zoom can show, decoded off the main thread; gone with the zoom.
+  private func sharpen() {
+    guard let file, let fitted, sharp == nil, !isSharp, animation == nil else { return }
+    let wanted = Int(Double(max(fitted.width, fitted.height)) * Double(zoom.maximumZoomScale))
+    sharp = Task { [weak self] in
+      let picture = await Task.detached(priority: .userInitiated) {
+        file.decode(long: wanted, hdr: true).map { UIImage(cgImage: $0) }
+      }.value
+      guard let self, !Task.isCancelled, let picture, zoomed else { return }
+      sharp = nil
+      isSharp = true
+      image.image = picture
+    }
+  }
+
+  private func blunt() {
+    sharp?.cancel()
+    sharp = nil
+    guard isSharp else { return }
+    isSharp = false
+    if let fitted { image.image = UIImage(cgImage: fitted) }
+  }
+
+  // MARK: what moves
+
+  private(set) var video: AVPlayerLayer?
+  private var live: PHLivePhotoView?
+  private(set) var session: VideoSession?
+
+  /// Its video, over the picture once there is one to show.
+  func attach(_ s: VideoSession, _ layer: AVPlayerLayer?) {
+    session = s
+    guard let layer else { return }
+    layer.frame = stage.bounds
+    layer.opacity = 0
+    stage.layer.addSublayer(layer)
+    video = layer
+    unveil()
+  }
+
+  /// The poster flies; the video fades in at rest.
+  private var waiting: NSKeyValueObservation?
+  private func unveil() {
+    guard let layer = video else { return }
+    if layer.isReadyForDisplay { return showVideo() }
+    waiting = layer.observe(\.isReadyForDisplay) { [weak self] layer, _ in
+      let ready = layer.isReadyForDisplay
+      Task { @MainActor in if ready { self?.showVideo() } }
+    }
+  }
+
+  private func showVideo() {
+    waiting = nil
+    guard let video, video.opacity == 0 else { return }
+    video.opacity = 1
+    video.add(LayerMotion.fade(from: 0, Motion.quick), forKey: "in")
+  }
+
+  /// The layer of a video goes along with the photo that flies.
+  func lend(to other: CALayer) {
+    guard let video else { return }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    other.addSublayer(video)
+    video.frame = other.bounds
+    CATransaction.commit()
+  }
+
+  func takeBack() {
+    guard let video, video.superlayer !== stage.layer else { return }
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    stage.layer.addSublayer(video)
+    video.frame = stage.bounds
+    CATransaction.commit()
+  }
+
+  func stopMoving() {
+    waiting = nil
+    session?.close()
+    session = nil
+    if let v = video {
+      video = nil
+      v.removeFromSuperlayer()
+    }
+    live?.stopPlayback()
+    live?.removeFromSuperview()
+    live = nil
+  }
+
+  func play(_ box: LivePhotoBox, ended: @escaping () -> Void) {
+    stopMoving()
+    let v = PHLivePhotoView(frame: stage.bounds)
+    v.livePhoto = box.photo
+    v.contentMode = .scaleAspectFill
+    v.isUserInteractionEnabled = false
+    let d = LiveDelegate(ended)
+    v.delegate = d
+    liveDelegate = d
+    stage.addSubview(v)
+    live = v
+    v.startPlayback(with: .full)
+  }
+
+  private var liveDelegate: LiveDelegate?
+
+  private final class LiveDelegate: NSObject, PHLivePhotoViewDelegate {
+    let ended: () -> Void
+    init(_ ended: @escaping () -> Void) { self.ended = ended }
+    func livePhotoView(_ v: PHLivePhotoView, didEndPlaybackWith style: PHLivePhotoViewPlaybackStyle) { ended() }
+  }
+}
+
+extension CGImage {
+  var ratio: Double { Double(width) / Double(max(1, height)) }
+}
+
+extension Int64 {
+  func floorDiv(_ b: Int64) -> Int64 {
+    let q = self / b
+    return self % b < 0 ? q - 1 : q
+  }
+}
+#endif

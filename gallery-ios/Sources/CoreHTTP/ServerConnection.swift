@@ -58,7 +58,6 @@ public final class ServerConnection: ServerLinks, Sendable {
   public let link = LiveValue<ServerLink?>(nil)
 
   private static let smallBody = 64 * 1024
-  private static let maxHops = 5
   private static let maxVerified = 50
 
   public convenience init(
@@ -319,13 +318,21 @@ public final class ServerConnection: ServerLinks, Sendable {
     var hops = 0, from = endpoint
     while answer.isRedirect {
       hops += 1
-      guard let to = answer.redirect?.clean, to.isHTTPS || !from.isHTTPS, hops <= Self.maxHops else { return answer }
-      if !to.isHTTPS, await isNear(to), await !isNear(endpoint) { return answer }
-      from = to
-      let kept = asked.headers.filter { ["accept", "range", "if-range"].contains($0.0.lowercased()) }
-      answer = try await wire.send(Outgoing(url: to, headers: kept, limit: Outgoing.media))
+      guard hops <= Self.maxHops, let next = await hop(answer, asked, from: from, endpoint) else { return answer }
+      from = next.url
+      answer = try await wire.send(next)
     }
     return answer
+  }
+
+  static let maxHops = 5
+
+  /// The request a redirected one becomes; nil where it must not go.
+  func hop(_ answer: Answer, _ asked: Outgoing, from: ServerURL, _ endpoint: ServerURL) async -> Outgoing? {
+    guard let to = answer.redirect?.clean, to.isHTTPS || !from.isHTTPS else { return nil }
+    if !to.isHTTPS, await isNear(to), await !isNear(endpoint) { return nil }
+    let kept = asked.headers.filter { ["accept", "range", "if-range"].contains($0.0.lowercased()) }
+    return Outgoing(url: to, headers: kept, limit: Outgoing.media)
   }
 
   // MARK: Whose server it is

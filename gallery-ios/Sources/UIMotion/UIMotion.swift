@@ -125,6 +125,8 @@ public final class Haptics {
   public static let shared = Haptics()
   /// The app's switch, on by default.
   public var isOn = true
+  /// For tests: told of every effect that was asked for and is on.
+  @_spi(Bench) public var heard: (Haptic) -> Void = { _ in }
 
   private let light = UIImpactFeedbackGenerator(style: .light)
   private let soft = UIImpactFeedbackGenerator(style: .soft)
@@ -134,6 +136,7 @@ public final class Haptics {
 
   public func play(_ haptic: Haptic) {
     guard isOn else { return }
+    heard(haptic)
     switch haptic {
     case .tick: light.impactOccurred()
     case .fastTick: selection.selectionChanged()

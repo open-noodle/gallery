@@ -746,8 +746,8 @@ mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned >
 mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > duplicate membership rows resolve to the first match deterministically,16f4b605670b,1,18,todo,,
 mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > the creator is writable and owned even when absent from the members list,e072f9386a92,1,18,todo,,
 mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > the creator short-circuit wins over a demoted member row,6a8da326cc9f,1,18,todo,,
-mobile/test/utils_legacy/action_button_utils_test.dart > ActionButtonContext > should create context with all required parameters,1b070dafa8d6,1,15,todo,,how the menu is built: slice 15
-mobile/test/utils_legacy/action_button_utils_test.dart > ActionButtonType.buildButton > should build correct widget for each button type,9aca3dd85638,1,15,todo,,how the menu is built: slice 15
+mobile/test/utils_legacy/action_button_utils_test.dart > ActionButtonContext > should create context with all required parameters,1b070dafa8d6,1,15,ported,,swift_test: ViewerBarsTests
+mobile/test/utils_legacy/action_button_utils_test.dart > ActionButtonType.buildButton > should build correct widget for each button type,9aca3dd85638,1,15,ported,,swift_test: ViewerBarsTests
 mobile/test/utils_legacy/action_button_utils_test.dart > ActionButtonType.shouldShow > advancedTroubleshooting button > should not show when not in advanced troubleshooting mode,9499338b8d6c,1,16,fixture,,swift_test: ViewerActionFixtureTests
 mobile/test/utils_legacy/action_button_utils_test.dart > ActionButtonType.shouldShow > advancedTroubleshooting button > should show when in advanced troubleshooting mode,328e564a609c,1,16,fixture,,swift_test: ViewerActionFixtureTests
 mobile/test/utils_legacy/action_button_utils_test.dart > ActionButtonType.shouldShow > archive button > should not show when already archived,cb51b268633f,1,16,fixture,,swift_test: ViewerActionFixtureTests
