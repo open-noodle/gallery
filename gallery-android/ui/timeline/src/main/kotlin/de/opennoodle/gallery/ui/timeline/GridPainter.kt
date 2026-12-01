@@ -57,6 +57,10 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   var uploads: TileUploads = TileUploads.Nothing
   var rules = MarkRules()
   var words: DateWords? = null
+    set(value) {
+      field = value
+      chipTexts.clear()
+    }
   var policy = MotionPolicy.Full
   var colors = GridColors(Color.BLACK, Color.WHITE, Color.BLUE, Color.WHITE, Color.LTGRAY)
     set(value) {
@@ -1374,7 +1378,28 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   // ---- chips: the months of a flow
 
   /** A date on the photos: which mark it is for, the row it starts in, and its text. */
-  class Chip internal constructor(val mark: Int, val row: Int, internal val text: TextLayer, internal val year: TextLayer, val width: Float)
+  inner class Chip internal constructor(val mark: Int, val row: Int, private val day: Int, private val period: Period) {
+    // Only of those that are seen: a list that changes has all of its chips made anew.
+    private val texts by lazy(LazyThreadSafetyMode.NONE) { chipTexts(day, period) }
+    internal val text: TextLayer get() = texts.text
+    internal val year: TextLayer get() = texts.year
+    val width: Float get() = text.width + year.width + 18 * dp
+  }
+
+  private class ChipTexts(val text: TextLayer, val year: TextLayer)
+
+  /** By month, or by year below zero. */
+  private val chipTexts = HashMap<Int, ChipTexts>()
+
+  private fun chipTexts(day: Int, period: Period): ChipTexts {
+    val at = periodOf(day, period)
+    return chipTexts.getOrPut(if (period == Period.Year) -1 - at else at) {
+      val date = LocalDate.ofEpochDay(day.toLong())
+      val year = words?.year(date).orEmpty()
+      if (period == Period.Year) ChipTexts(TextLayer(chipText, year), TextLayer(chipYear))
+      else ChipTexts(TextLayer(chipText, words?.shortMonth(date).orEmpty()), TextLayer(chipYear, " $year"))
+    }
+  }
 
   private val chips = HashMap<GridLayout, List<Chip>>()
   private val chipSize get() = 15 * sp
@@ -1390,7 +1415,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   fun chips(layout: GridLayout, snapshot: IndexSnapshot): List<Chip> {
     if (!layout.isFlow || layout.period == Period.Day) return emptyList()
     chips[layout]?.let { return it }
-    val words = words ?: return emptyList()
+    if (words == null) return emptyList()
     if (chips.size > 12) chips.clear()
     val out = ArrayList<Chip>()
     val room = chipHeight + 3 * dp
@@ -1402,12 +1427,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       val y = row * layout.pitch.toDouble()
       if (y < end) continue
       end = y + room
-      val date = LocalDate.ofEpochDay(snapshot.days[position].toLong())
-      val text = if (layout.period == Period.Year) words.year(date) else words.shortMonth(date)
-      val year = if (layout.period == Period.Year) "" else " " + words.year(date)
-      val first = TextLayer(chipText, text)
-      val second = TextLayer(chipYear, year)
-      out += Chip(k, row, first, second, first.width + second.width + 18 * dp)
+      out += Chip(k, row, snapshot.days[position], layout.period)
     }
     chips[layout] = out
     return out

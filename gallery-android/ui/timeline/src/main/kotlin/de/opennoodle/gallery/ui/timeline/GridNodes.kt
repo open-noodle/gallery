@@ -115,10 +115,11 @@ internal class GridNodes(private val view: TimelineView) : ExploreByTouchHelper(
     if (view.scrubber.isUseful && scrubberBounds().contains(x.roundToInt(), y.roundToInt())) return SCRUBBER
     val layout = model.layout()
     for (chip in view.painter.chips(layout, snapshot)) {
-      val left = view.painter.chipLeft(chip)
       val middle = view.painter.chipMiddle(layout, chip)
       val half = max(view.painter.chipHeight, TOUCH * model.metrics.dp) / 2
-      if (x in left..left + chip.width && y in middle - half..middle + half) return periodId(layout, snapshot.days[layout.marks[chip.mark]])
+      if (y !in middle - half..middle + half) continue
+      val left = view.painter.chipLeft(chip)
+      if (x in left..left + chip.width) return periodId(layout, snapshot.days[layout.marks[chip.mark]])
     }
     val heading = view.headingAt(y)
     if (heading >= 0) return periodId(layout, snapshot.days[layout.starts[heading]])
