@@ -210,7 +210,14 @@ class FaultTest {
       faulty()
       // Where it ends, if it does.
       var left = if (chance(70)) random.nextInt(60) else Int.MAX_VALUE
-      val app = App(install, cloud.address, killAt = { left-- == 0 }, limits = UploadLimits(parallel = 1 + random.nextInt(3), check = 1 + random.nextInt(5), page = 1 + random.nextInt(7), trouble = 3))
+      val limits = UploadLimits(parallel = 1 + random.nextInt(3), check = 1 + random.nextInt(5), page = 1 + random.nextInt(7), trouble = 3)
+      val app = try {
+        App(install, cloud.address, killAt = { left-- == 0 }, limits = limits)
+      } catch (e: Killed) {
+        // A session's end that was cut short is finished when the app starts.
+        log += e.message!!
+        return@repeat
+      }
       try {
         withTimeout(60_000) {
           repeat(1 + random.nextInt(4)) {
