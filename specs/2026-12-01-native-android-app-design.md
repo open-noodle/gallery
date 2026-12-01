@@ -1,7 +1,7 @@
 # Native Android app: design and slices
 
 **Date:** 2026-12-01
-**Status:** Approved by the owner 2026-12-01, after a six-part review. Slices 1 to 9 started that day. Section 4.12 (offline) added the same day at the owner's request. Open: D5, D6 and D9 to D12, answered in the prototype.
+**Status:** Approved by the owner 2026-12-01, after a six-part review. Slices 1 to 9 started that day. Section 4.12 (offline) added the same day at the owner's request. Open: D6 and D10 to D12, answered in the prototype.
 **Input:** [`research/2026-12-01-native-android-prototype.md`](./research/2026-12-01-native-android-prototype.md), prototype code in `prototypes/native-android/`.
 **Read against:** `main` at `e7b3b79b795` and `rebase/upstream-rolling-v4.0`. Claims about today's app come from reading code, not running it, unless marked measured. Nothing in this spec has been tried on a device yet.
 
@@ -21,6 +21,8 @@ A native Android app for Gallery (Kotlin, custom-drawn timeline, Compose around 
 | Owner | The core is our own. Plan as if none of Immich's core will ever be public, but keep the option to switch later (3.1, 4.10) |
 | Owner | Animation makes everything feel premium and very satisfying (section 6) |
 | Owner | The app works well while offline and shows photos taken while offline (4.12) |
+| Owner | Memories are a spotlight at the top of the main timeline, as today, and open into a full-screen player that shows one photo at a time, moves on by itself every few seconds, and moves on when tapped (2026-12-01) |
+| Owner | Opening and closing a photo is as fast and energetic as in the current app (2026-12-01) |
 | Owner | The timeline decisions in section 2 of the prototype report are requirements |
 
 | Owner | Replacing the Flutter app in place comes only after a long period of testing and is **not part of this spec** (3.2) |
@@ -62,7 +64,7 @@ Everything else was proposed here and approved as a whole.
 | 2 | Sync checkpoints live on the server per session. An upgraded app with the old token and an empty database would receive only changes | Does not affect a separately installed app, which has its own session. Matters for a later replacement |
 | 3 | A known sync type with no handler is acked and its data is lost. An unknown type aborts the sync | Request only what we decode, enforced by a test |
 | 4 | Faces, people and memories sync for the owner only | Same split as `CLAUDE.md`, Mobile |
-| 5 | With `x-immich-checksum`, Gallery answers a known checksum early, checks resolved duplicates, and **rejects received bytes that do not match** (400, `upload-guard.ts`). Stock Immich does not check the bytes | Always send it. It may not save bandwidth: OkHttp on HTTP/1.1 and buffering proxies can send the body first |
+| 5 | With `x-immich-checksum`, Gallery answers a known checksum early, checks resolved duplicates, and **rejects received bytes that do not match** (400, `upload-guard.ts`). Stock Immich does not check the bytes | Always send it. It saves no bandwidth on plain HTTP/1.1 (measured): the whole body goes out first. The batch check is the saving. The server must not add `Connection: close` (502 behind nginx) |
 | 6 | On Gallery, `bulk-upload-check` also answers for resolved duplicates: another asset's id, always `isTrashed: false`, even when that asset is in the trash. Stock Immich does not | "Duplicate" never proves the same bytes are safe. Resolve the returned id and compare its checksum, owner and trash state |
 | 7 | A resolved-duplicate record disappears when its kept asset is deleted for good (`ON DELETE CASCADE`) | That photo then uploads normally |
 | 8 | Android limits background work: job quotas by standby bucket, `dataSync` services capped at 6 h a day (15+) and not for automatic backup under Play policy, user-initiated transfers only while visible | 4.5 promises only what these allow |
@@ -203,10 +205,10 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 
 **Device index**
 
-- Store the MediaStore **version** and generation per volume. A version change forces a full pass, matching by id, name, size and modified time before any rehash. Read the generation before scanning, store it after writing.
-- Generation finds candidates. A hash is invalidated only when size or modified time changed, or a full pass cannot match the row (generation also moves on favorites and renames). When only the generation moved, the photo is re-hashed at low priority, because an edit in the same second can leave size and time unchanged. The previous checksum is kept.
+- Store the MediaStore **version** and generation per volume. A version change forces a full pass and new ids: match by name, path, size and modified time, never by id, before any rehash, and drop the stored generation. Read the generation before scanning, store it after writing.
+- Generation finds candidates. A hash is invalidated only when size or modified time changed, or a full pass cannot match the row (generation also moves on favorites and renames). A same-size edit within the same second moves nothing the media store reports (measured), so it cannot be detected afterwards. While hashing, the file's own times are read before and after; the digest is taken again while sending. The previous checksum is kept.
 - A null cursor or failed query is an error, never "empty". Lost permission or a missing volume freezes rows; nothing is deleted or rehashed.
-- Under partial photo access, every resume compares the full visible set. Partial access is its own status ("only the photos you selected"), never "all backed up".
+- Under partial photo access, every resume and every picker result compares the full visible set, because newly allowed photos keep their old generation (measured). Partial access is its own status ("only the photos you selected"), never "all backed up".
 - Moving a photo between albums never deletes and re-adds it. Pending and trashed items are skipped.
 
 **Hash and upload**
@@ -215,7 +217,7 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 - Re-read the file version just before sending. Hash while sending; on a mismatch stop before the final boundary so no server keeps a torn file. That and a checksum-mismatch 400 both return the photo to discovery, with a cap.
 - Fields as today: device favorite, original name with extension fallback, dates without EXIF, duration, device id. Newest first. 200 and 201 both succeed.
 - One uploader. Manual and share uploads use the same engine, jump the queue and ignore network rules; a manual and an automatic upload of one version are one job. Deselecting an album lets a running upload finish. A file deleted mid-upload aborts and is dropped once the index confirms.
-- "Wi-Fi" means an **unmetered** network, as today, checked per upload and while running. In background the battery must not be low, as today. Server reachability is checked by us: the system's network constraints need validated internet and never fire for a server on a Wi-Fi without it.
+- "Wi-Fi" means an **unmetered** network, as today, checked per upload and while running. In background the battery must not be low, as today. Jobs use a `NetworkRequest` without `VALIDATED` (plus `NOT_METERED` when the rule applies): it fires on Wi-Fi without internet on 11, 14 and 16 (measured), where `NETWORK_TYPE_*` never does. Reachability itself is checked by us.
 - Per-photo backoff, clamped so a clock change cannot stall it. If the journal cannot be written (device full), stop.
 - Accounts: every upload carries its session generation. After another user signs in, nothing of the previous account's queue is sent.
 - Backup off: nothing uploads, sync and hashing of selected albums continue, as today. Signed out: nothing runs. A setting takes effect at once (today the delay does nothing until charging is toggled).
@@ -225,14 +227,15 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 | Trigger | Mechanism | Promise |
 | --- | --- | --- |
 | App open | In process | Now |
-| "Back up now", first large backup | User-initiated transfer job, API 34+, scheduled while visible; `dataSync` service below | Continues after leaving the app |
-| Automatic upload running when the app is left | Its successor job is enqueued when uploading **starts**; on leaving, the system decides | Resumes soon, not "at once" |
-| New photo | Content-triggered job, re-armed after every run, with the user's delay | Subject to job quota |
-| Periodic | Hourly request | As often as the standby bucket allows; charging lifts most limits |
-| Charger | Job constraint | Yes |
-| Server or network back | Constraint where the network validates; else the next trigger | No exact promise |
+| App left while uploading | A regular job that **started while visible** and holds the uploader. Scheduled when uploading starts. Without it Android 15+ cuts the network about 5 s after leaving | No gap; about 20 min on 16, 30 min per run on 14 or charging |
+| "Back up now", first large backup | User-initiated transfer job, API 34+, scheduled while visible, notification in `onStartJob`; its refusal is a return value, then a regular job. `dataSync` service started while visible on 30 to 33 | Continues after leaving; survived swipe, Doze, battery saver and process kill |
+| New photo | Content-triggered job that hands work on and re-arms itself as its last act, under 1 s | Active use: delay + 2 s. Otherwise seconds to hours |
+| Periodic | One persisted job every 6 h, a second hourly while charging | Within hours; charging lifts most limits |
+| Server or network back | The regular job left pending with its `NetworkRequest` | Seconds in active use |
 
-No automatic foreground service. Every job stop reason is stored and shown. After force stop, a Task Manager stop or hibernation nothing can run: the next open reconciles and says when backup stopped.
+Content jobs are re-armed on every path: end of job, stop, process start, boot, update. One upload session is kept as long as possible rather than many short ones. Hashing uses 4 threads, 1 with the screen off. Measured numbers: [`research/2026-12-01-native-android-background-spike.md`](./research/2026-12-01-native-android-background-spike.md). Nothing was measured on battery or on the tablet yet (slice 9).
+
+No automatic foreground service. Every job stop reason is stored and shown where Android gives one (none on 11, none for a Task Manager stop: the exit reason says it). A Task Manager stop ends the process and the transfer job; triggers survive it. After force stop or hibernation nothing can run: the next open reconciles and says when backup stopped.
 
 **What the user sees.** One true sentence: "All 12,480 photos are backed up, checked 4 minutes ago", "132 waiting for an unmetered network", "3 could not be uploaded", "Only the photos you selected are visible to Gallery", "No backup since Tuesday: the server can't be reached". Status also shows battery limits, hibernation, standby bucket, missing notification permission and local-network permission, each linking to its setting. A stale-backup notice uses an inexact alarm re-armed on success, boot and update. *(Reopens #892; owner agreed, D4.)*
 
@@ -356,7 +359,7 @@ From `i18n/` plus the overlay, branded by `branding/i18n/`, formatted at runtime
 | --- | --- |
 | Years, Months, All; pinch in All; scrubber; placeholders | Prototype + report section 2 |
 | Viewer: shared-element open and close, filmstrip, details by dragging up | Prototype |
-| Dock: Photos, Spaces or Albums, Library, Search; folds on scroll | `2026-11-17-mobile-nav-dock-design.md`. The prototype's pill becomes its grouping row |
+| Dock: Photos, Spaces or Albums, Library, Search; folds on scroll. On tablets the bar stays at the **bottom**, as on iOS, with Photos, Albums, Spaces, Library and Search (owner, 2026-12-01). Phones in landscape use the rail. A later setting may let tablet users choose the rail | `2026-11-17-mobile-nav-dock-design.md`. The prototype's pill becomes its grouping row |
 | Search mode | `2026-10-23-mobile-search-redesign-design.md` |
 | Cleanup | `2026-10-29-mobile-library-cleanup-design.md` |
 | Motion language | `2026-10-23-mobile-motion-language-design.md`, carried into section 6 |
@@ -369,7 +372,7 @@ The prototype grows into a clickable app on bundled fake data, with a hidden pan
 
 | Part | Screens |
 | --- | --- |
-| 1a | **P1 Shell** (dock, headers, transitions, rail with grouping and display options), **P2 Library**, **P6 Viewer** (one bottom-edge layout for photo, stack, motion, video, zoomed, trash, locked: filmstrip, stack strip and controls compete), **P7 Selection** (bar, sheets, picker, undo) |
+| 1a | **P1 Shell** (dock, also on tablets; headers; transitions; rail with grouping and display options for phone landscape and as a tablet option), **P2 Library**, **P6 Viewer** (one bottom-edge layout for photo, stack, motion, video, zoomed, trash, locked: filmstrip, stack strip and controls compete), **P7 Selection** (bar, sheets, picker, undo) |
 | 1b | **P3 Backup**, **P10 Sign-in and first run** |
 | 1c | **P4 Spaces**, **P5 Albums**, space albums and folders |
 | 1d | **P8 Search**, **P9 People, Places and map, Memories**, **P11 Settings and account sheet** |
@@ -382,7 +385,7 @@ A screen slice starts when its screen is approved. Slices without screens do not
 What is wrong today: the best space goes to Archive, Shared links and Trash; Spaces and Albums each appear twice; cards are look-alike gradient mosaics and the Places card always shows Hawaii; no direct way in to Videos, Map, Recently added or Recently taken (Map is behind Places; the other three are finished screens nothing opens); partners add one row each.
 
 ```
- A. Shelves (recommended)     B. Mosaic                  C. Pinned + index
+ A. Shelves                   B. Mosaic                  C. Pinned + index
  ┌────────────────────────┐   ┌────────────────────────┐ ┌────────────────────────┐
  │ Library            (P) │   │ Library            (P) │ │ Library            (P) │
  │ Albums*            All │   │ ┌──────────┐┌────────┐ │ │ Pinned                 │
@@ -401,7 +404,9 @@ What is wrong today: the best space goes to Archive, Shared links and Trash; Spa
  * Spaces instead, when Albums is in the dock. The one in the dock is not repeated.
 ```
 
-In all three: Places centers on the user's own photos; Archive, Locked folder, Trash (when the server has it on), Shared links, Partners, Folders, On this device, Cleanup and Free up space form one quiet group; empty and not-yet-built sections are hidden; server-fed shelves show their last content first. The People shelf deliberately includes space people (today's card shows only your own). A and C combine well: a pinned row on top of shelves.
+**Owner, 2026-12-01: A with C's pinned row.** Tablets show both Spaces and Albums in the bar, so neither is repeated in Library there.
+
+In all: Places centers on the user's own photos; Archive, Locked folder, Trash (when the server has it on), Shared links, Partners, Folders, On this device, Cleanup and Free up space form one quiet group; empty and not-yet-built sections are hidden; server-fed shelves show their last content first. The People shelf deliberately includes space people (today's card shows only your own).
 
 ## 6. Motion and feel
 
@@ -424,7 +429,8 @@ All motion uses these through one `ui:motion` module; a lint rule rejects raw `s
 
 | Spring | Damping, stiffness | Used for |
 | --- | --- | --- |
-| `photo` | .82, 380 | Viewer open and close, double-tap zoom, details, album and space open |
+| `flight` | .64, 1050 | A photo opening and closing: arrives in about 126 ms with 7% overshoot, the current app's spring in its 300 ms flight (owner). On closing into a tile the overshoot is limited to the tile's size |
+| `photo` | .82, 380 | Double-tap zoom, details, album and space open |
 | `density` | .86, 420 | Pinch settle, scrubber |
 | `recoil` | .75, 420 | Cancelled drags, zoom and back |
 | `depth` | .9, 260 | Years, Months, All |
@@ -460,8 +466,8 @@ Every row can be interrupted. Reduced motion is a `quick` fade unless stated.
 | Pinch in All | Two anchored layouts cross-fade, speed carried into `density` [E] | Tick per level |
 | Pinch in Months, Years | Steps, following 45% of the finger, then `photo` [E] | Tick |
 | Scrubber | 1:1, ribbon bulge, hides when idle [E] | Start, fast tick per month, tick per year, end |
-| Viewer open | Cell to full, crop and corner together, `photo` [E] | |
-| Viewer close | To the photo's **current** cell; off screen: reveal, then fly [E]; no source (widget, link): shrink to 90% and fade [P] | End on drag |
+| Viewer open | Cell to full, crop and corner together, `flight` [E] | |
+| Viewer close | `flight`, starting with the finger's speed, to the photo's **current** cell; off screen: reveal, then fly [E]; no source (widget, link): shrink to 90% and fade [P] | End on drag |
 | Swipe photos | 1:1, 16 dp gap, controls stay [E] | |
 | Zoom | Pinch, double-tap on `photo`; pan fling and edge rubber band [P] | |
 | Details sheet | 1:1, photo shrinks with it, `photo` [E] | Threshold |
@@ -482,7 +488,7 @@ Every row can be interrupted. Reduced motion is a `quick` fade unless stated.
 | Sheets | Platform sheet, 1:1, predictive back | |
 | Library shelves | Skeleton to content once; press 96%; no re-entrance on refresh [P] | |
 | Album, space open | Cover becomes the page header (shared bounds), `photo` [P] | |
-| Memories | Lane card grows into the viewer; tap advances; hold pauses | |
+| Memories | Lane card grows into the player; photos drift slowly and cross-fade; progress bars fill; tap advances, hold pauses, swipe changes memory, drag down shrinks back into its card [P] | Tick on tap |
 | Map | The map owns its motion; its sheet is 1:1 | |
 | Cleanup deck | 1:1 with rotation, thresholds 28% / 16% / 800 dp/s, throw speed follows the finger, undo reverses [E] | Threshold, commit, finish |
 | Widget → app | Viewer settles 90→100%; back goes to the grid [P] | |
@@ -490,7 +496,7 @@ Every row can be interrupted. Reduced motion is a `quick` fade unless stated.
 | Empty, error | Fade and 8 px rise once; no looping art | Reject, only for a user's action |
 | Press | Tiles 95%, cards 96%, controls 86 to 88%; 70 ms delay inside scrollers [E] | |
 
-No sounds. No motion loops while idle except Spatial Scene, which the user turns on.
+No sounds. No motion loops while idle except Spatial Scene and the memory player.
 
 ### 6.4 Gestures
 
@@ -551,7 +557,6 @@ Speed lost on viewer dismiss, recoil and details; zoom hard-clamped and pan with
 | Backup | Device trash mirroring (both ways), free up space | 33 |
 | Timeline | Own, partner, space and device photos, stacks, hides, badges, empty states, sync line, rotation | 13 |
 | Timeline | Years, Months, All, scrubber, library view Both/Personal/Spaces | 14 |
-| Timeline | Memory lane (Milestone 1 ships without it) | 25 |
 | Viewer | Photo, video, motion, GIF, zoom, preload, **stack strip**, tap to navigate, basic details, HDR, predictive back, data saver video, filmstrip (new) | 15 |
 | Actions | Select, drag select, **select a section from its heading**, share, download and its page, favorite, archive, trash, restore, delete (three ways), upload, **stack and unstack**, undo, profile picture, open in browser | 16 |
 | Albums | List (search, filter, six sorts, grid/list, swipe delete), create, edit with date, options, users, leave, display order, cover, add-photos picker, pending uploads, slideshow and activity buttons when those exist | 17 |
@@ -562,7 +567,7 @@ Speed lost on viewer dismiss, recoil and details; zoom hard-clamped and pan with
 | People | Page, person, space person, space people, name, birthday, pets filter, sort, favorites first | 22 |
 | Details | Description, date, rating, tags, owner, appears in, people strip, OCR, troubleshoot; **date and tags also from a selection** | 23 |
 | Places | Places, place page, map and its settings, location picker, edit location **from viewer and selection** | 24 |
-| Memories | Viewer, lane, list with saved filter, epilogue | 25 |
+| Memories | Lane at the top of Photos, player (auto-advance, tap forward and back, hold to pause, swipe between memories), epilogue, list with saved filter. Built in stage 2, part of Milestone 1 | 25 |
 | Sharing | Shared links: list, create (viewer, selection, album, space-authorised), edit | 26 |
 | Sharing | Partners | 27 |
 | Sharing | Activity | 28 |
@@ -658,7 +663,7 @@ The delivery order and its gates, kept here as a recorded exception to the `spec
 | 5 | **Connect.** 5a session, password, transport, log export. 5b OAuth, mTLS, headers, older servers. A plain sign-in screen until P10 | Works with Gallery main, a Gallery without declared sync types, and stock Immich; sign-out and 401 rules tested |
 | 6 | **Sync.** 6a database spike and schema (rows can be marked stale). 6b upstream assets and albums, ack, reset. 6c fork streams. 6d people, memories, rest, prune, websocket, config and preferences, scale, reachability | A reset never empties the visible tables; recorded streams give equal exports in both apps; conformance suite started; 100k-row test passes |
 | 7 | **Device index and hashing** | Works with no server at all; a new photo is in the index within 2 s of being taken with the app open, or of returning. Tests for every rule in 4.5: version, generation, same-second edits, moves, volumes, permission lost and partial. The Flutter-database reader is built here: hashes and choices equal Flutter's on the owner's phone. Needs the Flutter database export, hidden in release builds today (`sync_status_and_actions.dart`): **one small Flutter change ships first** |
-| 8 | **Upload engine.** 8a spike of transfer jobs, quotas and vendor limits on devices. 8b journal, plan, check, upload, fault hooks. 8c edits, stacking, manual | Every row of both tables in 4.5 has a test; the plan equals Flutter's on the owner's phone or each difference is explained |
+| 8 | **Upload engine.** 8a spike of transfer jobs, quotas and vendor limits (**done 2026-12-01**, phone on charger and emulators). 8b journal, plan, check, upload, fault hooks. 8c edits, stacking, manual | Every row of both tables in 4.5 has a test; the plan equals Flutter's on the owner's phone or each difference is explained |
 | 9 | **Background backup** | Device matrix (D8): photo with app closed, reboot, doze, networks (metered, unmetered, VPN, Wi-Fi without internet), charger, app left mid-upload, long first backup; force stop and hibernation recover on next open |
 | 10 | **Backup screens.** 10a status and first run (before the soak). 10b options, failures, verify, notices | Every state reachable, its sentence true |
 | 11 | **Proof** | A seeded kill at every journal step plus injected faults, all pass; random runs nightly; then two weeks on the owner's phone with Flutter's backup off and Verify showing nothing missing, on a **pinned** backup build so stage 2 can continue. A behaviour change in sync, device index or upload restarts the two weeks |
@@ -669,7 +674,7 @@ The delivery order and its gates, kept here as a recorded exception to the `spec
 
 | # | Slice | Contains |
 | --- | --- | --- |
-| 12 | **Shell** | Dock, rail, headers, back, account sheet, read-only mode, theme and haptics settings. Search button hidden until 21 |
+| 12 | **Shell** | Dock (five tabs on tablets), rail for phone landscape, headers, back, account sheet, read-only mode, theme and haptics settings. Search button hidden until 21 |
 | 13 | **Timeline: All.** 13a source, snapshots, incremental updates. 13b grid and accessibility. 13c space rules, stacks, hides, badges. 13d disk cache, pages at large levels, performance closure | Photos taken offline appear and merge (4.12). Also measured on a real large library |
 | 14 | **Years, Months, scrubber, library view** | Density persists, seeded from tiles per row |
 | 15 | **Viewer** | With stack strip |
@@ -678,6 +683,7 @@ The delivery order and its gates, kept here as a recorded exception to the `spec
 | 18 | **Spaces.** 18a list and page. 18b create, edit, members, roles. 18c add, remove, hide | Space people come with 22 |
 | 19 | **Space albums and folders** | |
 | 20 | **Library** | The new page; sections for later slices hidden |
+| 25 | **Memories** | Lane on Photos and the player, moved here from stage 3 by the owner. Follows 15 |
 
 **Milestone 1: the owner uses it every day**, after the offline day passes.
 
@@ -689,7 +695,7 @@ The delivery order and its gates, kept here as a recorded exception to the `spec
 | 22 | **People** and space people | 28 | **Activity** |
 | 23 | **Details and edits** | 29 | **Settings.** 29a remaining sections, languages, logs, sync status, What's new. 29b endpoint switching |
 | 24 | **Places and map** | 30 | **Locked folder** |
-| 25 | **Memories** | 31 | **Share to, open with, deep links** |
+| | | 31 | **Share to, open with, deep links** |
 | 26 | **Shared links** | | |
 
 **Milestone 2: public preview.**
@@ -727,11 +733,11 @@ Order within stages 3 and 4 is free, except: 23 after 22; 23's location parts af
 | D2 | Replace the Flutter app in place? (3.2) | **Decided 2026-12-01:** only after long testing, not in this spec |
 | D3 | Oldest Android version? (3.3) | **Decided:** Android 11 |
 | D4 | Stale-backup notices, removed from Flutter by #892? (4.5) | **Decided:** yes |
-| D5 | Library direction? (5.3) | A with C's pinned row; decide by looking |
+| D5 | Library direction? (5.3) | **Decided 2026-12-01:** A with C's pinned row |
 | D6 | Open timeline questions, Group by and tiles per row (5.1) | In the prototype |
 | D7 | Build slices 2 to 9 while the prototype is reviewed? | **Decided:** yes |
 | D8 | Test devices? Slice 9 wants Samsung, Xiaomi and Pixel over Android 11, 14, 16, and a 4 GB phone | **Decided:** start with A52 and Redmi, emulators marked as such; borrow the rest before slice 9 closes, because it unlocks device deletion |
-| D9 | Photo landing: soft (about 1% overshoot, prototype) or visible (about 7%, Flutter)? | Soft; compare in the prototype |
+| D9 | How a photo opens and closes | **Decided 2026-12-01:** as energetic as the current app (`flight`, 6.2). "Even jumpier" can be compared in the prototype |
 | D10 | Dock: tinted, or blurred glass on Android 12+? | Tinted unless blur passes the benchmark |
 | D11 | Viewer back: pulled towards its tile (prototype) or the platform's 90% preview? | Towards the tile, with the platform's curve |
 | D12 | Reduced motion: keep short fades, or nothing at all? | Keep short fades |
