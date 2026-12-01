@@ -80,19 +80,17 @@ private class RecentlyAdded(private val account: AccountKey, private val zone: Z
   override suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot {
     val out = IndexBuilder(version, 1024)
     var day = 0L
-    // Nearly every photo is of the same day as the one before.
+    // Nearly every photo is of the same day as the one before, and none of a later one.
     var from = Long.MAX_VALUE
-    var until = Long.MIN_VALUE
     sql.use(RECENTLY_ADDED, arrayOf(account.userId)) {
       var row = 0
       while (step()) {
         if (row++ and 0xfff == 0) coroutineContext.ensureActive()
         val at = getLong(2)
-        if (at < from || at >= until) {
+        if (at < from) {
           val date = Instant.ofEpochMilli(clampTime(at)).atZone(zone).toLocalDate()
           day = date.toEpochDay()
           from = date.atStartOfDay(zone).toInstant().toEpochMilli()
-          until = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         }
         out.add(getLong(0), (day shl 32) or (getLong(1) and 0xffffffffL))
       }
