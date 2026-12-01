@@ -459,7 +459,7 @@ BRANDED_SPINNER_FILES=(
   'lib/modals/AddUsersModal.svelte'
   'lib/modals/MapModal.svelte'
   'lib/modals/PartnerSelectionModal.svelte'
-  'lib/modals/PeoplePickerModal.svelte'
+  'lib/gallery/asset-viewer/PeoplePickerModal.svelte'
   'routes/(user)/map/[[photos=photos]]/[[assetId=id]]/+page.svelte'
   'routes/(user)/memories/+page.svelte'
   'routes/(user)/search/[[photos=photos]]/[[assetId=id]]/+page.svelte'
