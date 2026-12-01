@@ -1,0 +1,86 @@
+// Translations for the app: branded as the Flutter app's are, one catalog per locale, loaded at runtime (spec 4.11).
+// `admin` is the web's administration pages; nothing here reads it and it is a fifth of every file.
+//
+//   node gallery-ios/tools/strings.mjs
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repo = join(here, '../..');
+const out = join(here, '../Sources/GalleryStrings/Generated');
+
+/** (file name, BCP-47 tag) of the locales the Flutter app offers, from its own list so the two stay equal. */
+export function locales(dart) {
+  const map = dart.slice(dart.indexOf('locales = {'), dart.indexOf('};'));
+  return map.split('\n').flatMap((line) => {
+    const m = line.match(/Locale\.fromSubtags\(languageCode: '(\w+)', scriptCode: '(\w+)'\)/) ?? line.match(/(?<!const )Locale\('(\w+)'(?:, '(\w+)')?\)/);
+    if (!m) return [];
+    const parts = m.slice(1).filter(Boolean);
+    return [[parts.join('_'), parts.join('-')]];
+  });
+}
+
+export function flatten(json) {
+  const all = {};
+  const walk = (prefix, node) => {
+    if (typeof node === 'string') all[prefix] = node;
+    else for (const [k, v] of Object.entries(node)) walk(prefix ? `${prefix}.${k}` : k, v);
+  };
+  walk('', json);
+  return Object.fromEntries(Object.entries(all).filter(([k]) => k.split('.')[0] !== 'admin').sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+const LETTER = { zero: 'z', one: 'o', two: 't', few: 'f', many: 'm', other: 'x' };
+
+/** Categories of 0 to 1999 as letters, the form of round millions last. Larger numbers repeat by their last three digits. */
+export function plurals(tag, type) {
+  const rules = new Intl.PluralRules(tag, { type });
+  const letter = (n) => LETTER[rules.select(n)];
+  const small = Array.from({ length: 2000 }, (_, n) => letter(n)).join('');
+  const million = letter(1_000_000);
+  const of = (n) => (n > 0 && n % 1_000_000 === 0 ? million : n < 2000 ? small[n] : small[1000 + (n % 1000)]);
+  const check = (n) => {
+    if (of(n) !== letter(n)) throw new Error(`${tag} ${type}: ${n} is ${letter(n)}, not ${of(n)}`);
+  };
+  for (let n = 0; n < 12_000; n++) check(n);
+  for (const n of [100_000, 100_001, 123_456, 999_999, 1_000_000, 1_000_001, 1_500_000, 2_000_000, 3_000_000]) check(n);
+  return small + million;
+}
+
+function main() {
+  const branded = mkdtempSync(join(tmpdir(), 'gallery-i18n-'));
+  try {
+    execFileSync(join(repo, 'gallery-android/tools/brand-i18n.sh'), [branded], { stdio: 'inherit' });
+    const read = (name) => flatten(JSON.parse(readFileSync(join(branded, `${name}.json`), 'utf8')));
+    const english = read('en');
+    const keys = Object.keys(english);
+    const list = locales(readFileSync(join(repo, 'mobile/lib/constants/locales.dart'), 'utf8'));
+    if (list.length < 50) throw new Error(`read only ${list.length} locales`);
+    const identifiers = keys.map((k) => k.replace(/[^A-Za-z0-9_]/g, '_').replace(/^(?=[0-9])/, '_'));
+    if (new Set(identifiers).size !== keys.length) throw new Error('keys that differ only in punctuation');
+    rmSync(out, { recursive: true, force: true });
+    mkdirSync(join(out, 'strings'), { recursive: true });
+    const rules = {};
+    for (const [file, tag] of list) {
+      const values = read(file);
+      writeFileSync(join(out, 'strings', `${tag}.json`), JSON.stringify(keys.map((k) => values[k] ?? null)));
+      rules[tag] = [plurals(tag, 'cardinal'), plurals(tag, 'ordinal')];
+    }
+    writeFileSync(join(out, 'strings', 'plurals.json'), JSON.stringify(rules));
+    writeFileSync(join(out, 'strings', 'locales.json'), JSON.stringify(list.map(([, tag]) => tag)));
+    writeFileSync(
+      join(out, 'S.swift'),
+      '// Generated from i18n/en.json by gallery-ios/tools/strings.mjs.\n\n' +
+        '/// Every translated string. A key that is gone from en.json does not compile.\npublic enum S {\n' +
+        identifiers.map((id, i) => `  public static let \`${id}\` = StringKey(${i})`).join('\n') +
+        `\n\n  public static let count = ${keys.length}\n}\n`,
+    );
+  } finally {
+    rmSync(branded, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();

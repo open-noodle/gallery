@@ -3,6 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 node tools/openapi.mjs
+node tools/strings.mjs
 xcodegen -q
 for scheme in "${@:-GalleryPreview}"; do
   log="build/$scheme.log"

@@ -18,12 +18,14 @@ let package = Package(
     .target(
       name: name,
       dependencies: sees.sorted().map { .target(name: $0) },
+      resources: name == "GalleryStrings" ? [.copy("Generated/strings")] : [],
       swiftSettings: swift5.contains(name) ? [.swiftLanguageMode(.v5)] : []
     )
   } + [
     .testTarget(name: "CoreModelTests", dependencies: ["CoreModel"]),
     .testTarget(name: "CoreRESTTests", dependencies: ["CoreREST", "CoreHTTP", "CoreModel"]),
     .testTarget(name: "FixtureTests", dependencies: ["CoreModel"]),
+    .testTarget(name: "GalleryStringsTests", dependencies: ["GalleryStrings"]),
     .testTarget(name: "GraphTests"),
     .testTarget(name: "UIMotionTests", dependencies: ["UIMotion"]),
   ]

@@ -11,11 +11,12 @@
     "GalleryPhotos": ["CoreModel", "CoreAPI", "CoreDevice"],
     "GalleryImages": ["CoreModel", "CoreAPI", "CoreHTTP"],
     "UIMotion": [],
-    "UIDesign": ["UIMotion"],
-    "UITimeline": ["CoreModel", "CoreAPI", "GalleryImages", "UIDesign", "UIMotion"],
-    "FeatureConnect": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "UIDesign", "UIMotion"],
-    "FeatureSettings": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "UIDesign", "UIMotion"]
+    "GalleryStrings": [],
+    "UIDesign": ["GalleryStrings", "UIMotion"],
+    "UITimeline": ["CoreModel", "CoreAPI", "GalleryImages", "GalleryStrings", "UIDesign", "UIMotion"],
+    "FeatureConnect": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion"],
+    "FeatureSettings": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion"]
   },
-  "plain": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup"],
+  "plain": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "GalleryStrings"],
   "appleInPlain": ["Foundation", "CryptoKit", "Security", "Network", "Synchronization", "os"]
 }

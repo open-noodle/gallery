@@ -113,7 +113,7 @@ Schema from Android's slices 6a and 6b: 16-byte ids, row identity and its sequen
   │
  Feature* ── screens and their state. See: CoreAPI, CoreREST, GalleryImages, UI*, the backup facade.
   │          Never another feature.
- UIDesign  UIMotion  UITimeline
+ UIDesign  UIMotion  UITimeline  GalleryStrings
   │
  CoreBackup  GalleryPhotos (PhotoKit)  GalleryImages
   │
