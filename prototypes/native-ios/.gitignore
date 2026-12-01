@@ -1,0 +1,4 @@
+fx/
+build/
+*.xcodeproj/
+Info.plist

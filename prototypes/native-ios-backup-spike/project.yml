@@ -1,0 +1,35 @@
+name: UploadSpike
+options: { bundleIdPrefix: de.opennoodle.gallery, deploymentTarget: { iOS: "27.0" } }
+settings:
+  base: { SWIFT_VERSION: "5.0", TARGETED_DEVICE_FAMILY: "1,2", CODE_SIGN_STYLE: Automatic, MARKETING_VERSION: "0.1", CURRENT_PROJECT_VERSION: "1" }
+targets:
+  UploadSpike:
+    type: application
+    platform: iOS
+    sources: [App, Shared]
+    dependencies: [{ target: UploadSpikeExt }]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Upload Spike
+        UILaunchScreen: {}
+        NSPhotoLibraryUsageDescription: "Throwaway test of background upload. A few photos are sent to the Mac on this network, which keeps only their size and checksum."
+        NSLocalNetworkUsageDescription: "Throwaway test of background upload to the Mac on this network."
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
+        BGTaskSchedulerPermittedIdentifiers: [de.opennoodle.gallery.spike.continued.*, de.opennoodle.gallery.spike.refresh, de.opennoodle.gallery.spike.processing]
+        UIBackgroundModes: [fetch, processing]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.spike } }
+  UploadSpikeExt:
+    type: extensionkit-extension
+    platform: iOS
+    sources: [Ext, Shared]
+    info:
+      path: Ext/Info.plist
+      properties:
+        CFBundleDisplayName: Upload Spike Ext
+        # Wrong on purpose: uploads go to the Mac.
+        BackgroundUploadURLBase: "https://opennoodle.de"
+        NSPhotoLibraryUsageDescription: "Throwaway test of background upload."
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
+        EXAppExtensionAttributes: { EXExtensionPointIdentifier: com.apple.photos.background-upload }
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.spike.upload } }

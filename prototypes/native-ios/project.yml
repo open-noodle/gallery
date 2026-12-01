@@ -1,0 +1,49 @@
+name: GalleryProto
+options:
+  bundleIdPrefix: de.opennoodle.gallery
+  deploymentTarget: { iOS: "26.1" }
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+targets:
+  GalleryProto:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+      - path: fx
+        type: folder
+        buildPhase: resources
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Gallery Proto
+        UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.proto
+  Drive:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Drive]
+    dependencies: [{ target: GalleryProto }]
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.proto.drive
+        TEST_TARGET_NAME: GalleryProto
+schemes:
+  GalleryProto:
+    build: { targets: { GalleryProto: all, Drive: [test] } }
+    run: { config: Release }
+    test: { config: Release, targets: [Drive] }
