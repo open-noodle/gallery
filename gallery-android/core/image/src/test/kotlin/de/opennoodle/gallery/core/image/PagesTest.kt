@@ -4,7 +4,12 @@ import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -20,6 +25,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.SplittableRandom
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /** What a page is drawn as: texts for photos, in a list of cells. Nothing may be drawn or recycled once it is recycled. */
 internal class FakePicture(val text: String, val side: Int) {
@@ -359,6 +369,20 @@ class PagesTest {
   }
 
   @Test
+  fun `a page started anew in the middle of its loads counts each photo once`() = scene {
+    val page = pages.get(two, rows(1, 2, 3, 4), 0, 4)
+    load = { photo, side -> delay(200); picture(photo, side) }
+    want(page)
+    pass(50)
+    assertEquals("all of them are under way", 4, loads.size)
+    versions[3] = 2
+    pages.indexChanged()
+    assertEquals(listOf("1v1 2v1 3v2 4v1"), settle(page))
+    assertTrue(page.isComplete)
+    assertEquals(8, loads.size)
+  }
+
+  @Test
   fun `what failed is tried again later, and at once when the server is back`() = scene {
     var offline = true
     load = { photo, side -> if (offline && photo.ref.row.low == 2L) throw ImageError.Unavailable(null) else picture(photo, side) }
@@ -513,5 +537,129 @@ class PagesTest {
     val before = meter.getThreadAllocatedBytes(thread)
     repeat(1_000) { frame() }
     assertEquals(0L, (meter.getThreadAllocatedBytes(thread) - before) / 1_000)
+  }
+}
+
+/** The same on real threads, where a page may go while somebody draws on it. */
+class PagesStressTest {
+  private class Watched : PageGraphics<Watched.Picture> {
+    class Picture(val side: Int) {
+      val isRecycled = AtomicBoolean()
+    }
+
+    val wrong = ConcurrentLinkedQueue<String>()
+    val alive = AtomicInteger()
+    val canvases = AtomicInteger()
+    var drawn = AtomicInteger()
+
+    fun picture(side: Int) = Picture(side).also { alive.incrementAndGet() }
+    private fun use(picture: Picture) {
+      if (picture.isRecycled.get()) wrong += "used after it was recycled"
+    }
+
+    inner class Canvas : PageCanvas<Picture> {
+      private val isRecycled = AtomicBoolean()
+      private fun draw() {
+        if (isRecycled.get()) wrong += "drawn on after it was recycled"
+        Thread.sleep(0, 200_000)
+        if (isRecycled.get()) wrong += "recycled while it was drawn on"
+        drawn.incrementAndGet()
+      }
+
+      override fun photo(left: Float, top: Float, side: Float, picture: Picture) {
+        use(picture)
+        draw()
+        use(picture)
+      }
+
+      override fun fill(left: Float, top: Float, side: Float, argb: Int) = draw()
+      override fun hash(left: Float, top: Float, side: Float, pixels: HashPixels) = draw()
+      override fun snapshot(): Picture {
+        draw()
+        return picture(0)
+      }
+
+      override fun recycle() {
+        if (isRecycled.getAndSet(true)) wrong += "a canvas recycled twice"
+        canvases.decrementAndGet()
+      }
+    }
+
+    override fun canvas(width: Int, height: Int) = Canvas().also { canvases.incrementAndGet() }
+    override fun tiny(colors: IntArray, cols: Int, rows: Int) = picture(1)
+    override fun square(picture: Picture, side: Int): Picture {
+      use(picture)
+      return picture(minOf(side, picture.side))
+    }
+
+    override fun toScreen(picture: Picture) = picture
+    override fun shorterSide(picture: Picture) = picture.side
+    override fun bytes(picture: Picture) = 8_192L
+    override fun recycle(picture: Picture) {
+      if (picture.isRecycled.getAndSet(true)) wrong += "recycled twice"
+      alive.decrementAndGet()
+    }
+  }
+
+  @Test
+  fun `nothing is drawn, shown or recycled that is gone, and nothing is left`() {
+    val graphics = Watched()
+    val squares = Squares(graphics, 8_192L * 100)
+    val scope = CoroutineScope(Job() + CoroutineExceptionHandler { _, e -> graphics.wrong += "$e" })
+    val version = AtomicLong(1)
+    val pages = Pages(
+      scope, graphics,
+      { rows -> rows.map { ImageSubject.Photo(AssetRef(it, RemoteId(1, it.low)), version.get() / 20 + it.low % 2 * (version.get() / 7)) } },
+      { photo, side ->
+        delay(photo.ref.row.low % 5)
+        if (photo.ref.row.low % 37 == 0L) throw ImageError.Unavailable(null)
+        Loaded(graphics.picture(side), photo.ref.row.low % 41 != 0L)
+      },
+      squares, Dispatchers.Default, { System.nanoTime() / 1_000_000 },
+    ) { }
+    val random = SplittableRandom(4)
+    val geometries = List(3) { PageGeometry(it, 4 + it * 4, 100f - it * 30, 4f) }
+    var index = index(List(2_000) { it + 1L })
+    val until = System.nanoTime() + 3_000_000_000
+    while (System.nanoTime() < until) {
+      val geometry = geometries[random.nextInt(3)]
+      val n = geometry.slotsPerPage
+      val first = random.nextInt(2_000 / n - 4)
+      val list = List(4) { pages.get(geometry, index, (first + it) * n, (first + it + 1) * n) }
+      repeat(1 + random.nextInt(12)) {
+        pages.want(list, 2, random.nextInt(10) == 0, random.nextLong(1L shl 22))
+        for (page in list) {
+          pages.refresh(page, System.nanoTime() / 1_000_000)
+          page.shown?.let { if (it.isRecycled.get()) graphics.wrong += "shown after it was recycled" }
+        }
+        Thread.sleep(2)
+      }
+      when (random.nextInt(12)) {
+        0 -> pages.clear()
+        1 -> {
+          version.incrementAndGet()
+          pages.indexChanged()
+        }
+        2 -> {
+          index = index(List(2_000) { it + 1L + random.nextInt(2) })
+          pages.indexChanged()
+        }
+        3 -> pages.recovered()
+        4 -> pages.keep(list[0]).also { pages.drop(list[0]) }
+        5 -> squares.trim(0)
+        6 -> pages.prepare(List(30) { RowKey(0, it + 500L) })
+      }
+    }
+    pages.close()
+    scope.cancel()
+    val patience = System.nanoTime() + 5_000_000_000
+    squares.clear()
+    while ((graphics.alive.get() > 0 || graphics.canvases.get() > 0) && System.nanoTime() < patience) {
+      Thread.sleep(20)
+      squares.clear()
+    }
+    assertEquals(emptySet<String>(), graphics.wrong.toSet())
+    assertEquals(0 to 0, graphics.alive.get() to graphics.canvases.get())
+    assertTrue("${graphics.drawn}", graphics.drawn.get() > 1_000)
   }
 }

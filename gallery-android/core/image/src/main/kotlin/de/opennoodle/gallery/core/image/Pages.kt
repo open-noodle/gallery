@@ -7,7 +7,6 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -17,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
@@ -436,13 +436,26 @@ class Pages<B : Any>(
   }
 
   private suspend fun cell(page: Page<B>, slot: Int, photo: ImageSubject.Photo, epoch: Int) {
-    val loading = scope.async(start = CoroutineStart.LAZY) { load(photo, ceil(page.geometry.cell).toInt()) }
+    // Through a holder: what a cancelled coroutine returns is lost, and it is a bitmap.
+    val arrived = AtomicReference<Loaded<B>>()
+    val failure = AtomicReference<ImageError>()
+    val loading = scope.launch(start = CoroutineStart.LAZY) {
+      try {
+        arrived.set(load(photo, ceil(page.geometry.cell).toInt()))
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        failure.set(ImageError.of(e))
+      }
+    }
     synchronized(lock) { if (page.dead) loading.cancel() else page.loading[slot] = loading }
     var loaded: Loaded<B>? = null
     var error: ImageError? = null
     var wasCancelled = false
     try {
-      loaded = loading.await()
+      loading.join()
+      loaded = arrived.getAndSet(null)
+      if (loaded == null) throw failure.get() ?: CancellationException("cancelled")
       val canvas = synchronized(lock) { page.canvas.takeIf { !page.dead } }
       canvas?.photo(page.geometry.left(slot), page.geometry.top(slot), page.geometry.cell, loaded.picture)
       if (!loaded.isExact) error = ImageError.Unavailable(null)
@@ -454,6 +467,8 @@ class Pages<B : Any>(
       error = ImageError.of(e)
     } finally {
       loaded?.let { graphics.recycle(it.picture) }
+      loading.cancel()
+      loading.invokeOnCompletion { arrived.getAndSet(null)?.let { graphics.recycle(it.picture) } }
       synchronized(lock) {
         page.drawing--
         page.loading.remove(slot)

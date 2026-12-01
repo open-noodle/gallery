@@ -171,10 +171,13 @@ class Tiles<B : Any>(
     loaded.clear()
     toResolve.clear()
     synchronized(queue) { queue.clear() }
-    while (true) (done.poll() ?: break).let { if (it is Done.Picture) it.picture?.let(graphics::recycle) }
+    drain()
   }
 
+  @Volatile private var isClosed = false
+
   fun close() {
+    isClosed = true
     scope.cancel()
     clear()
     closed()
@@ -346,7 +349,13 @@ class Tiles<B : Any>(
       error = ImageError.of(e)
     }
     done += Done.Picture(work.entry, photo, work.tier, picture, error)
+    // Nobody takes it any more.
+    if (isClosed) drain()
     onReady()
+  }
+
+  private fun drain() {
+    while (true) (done.poll() ?: break).let { if (it is Done.Picture) it.picture?.let(graphics::recycle) }
   }
 
   private fun id(snapshot: IndexSnapshot, position: Int) = id(snapshot.keyHigh(position), snapshot.keyLow(position))

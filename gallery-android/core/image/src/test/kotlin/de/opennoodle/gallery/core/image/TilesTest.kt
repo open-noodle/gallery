@@ -184,7 +184,9 @@ class TilesTest {
     tiles.indexChanged()
     frames(3, index, 0)
     gate.complete(Unit)
-    assertEquals(listOf("1v2 320"), frames(6, index, 0))
+    val drawn = List(8) { frame(index, 0).single() }
+    assertEquals("1v2 320", drawn.last())
+    assertFalse("not even for a moment: $drawn", "1v1 320" in drawn)
   }
 
   @Test
