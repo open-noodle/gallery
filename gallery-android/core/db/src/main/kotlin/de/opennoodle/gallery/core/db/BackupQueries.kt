@@ -9,9 +9,12 @@ import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.api.FileHash
+import de.opennoodle.gallery.core.api.FileMark
 import de.opennoodle.gallery.core.api.JournalMarks
 import de.opennoodle.gallery.core.api.MarkedCounts
+import de.opennoodle.gallery.core.api.MarkedFile
 import de.opennoodle.gallery.core.api.SelectedFile
+import de.opennoodle.gallery.core.api.SelectedPart
 import de.opennoodle.gallery.core.api.ServerCopy
 import de.opennoodle.gallery.core.api.SyncedAsset
 import de.opennoodle.gallery.core.api.SyncedCopy
@@ -58,19 +61,36 @@ private fun item(row: Row) = BackupItem(
 fun Sql.backupItem(key: DeviceKey): BackupItem? = single(FIND, key.volume, key.storeVersion, key.id, row = ::item)
 
 /** Files of the selected albums with what the server has of them, newest first. */
-fun Sql.selectedFiles(session: Session, after: BackupCursor? = null, limit: Int): List<SelectedFile> {
+fun Sql.selectedFiles(session: Session, after: BackupCursor? = null, limit: Int, part: SelectedPart = SelectedPart.All): List<SelectedFile> {
   if (!isComplete(session)) return emptyList()
-  return query(
-    SELECTED_FILES, session.account.userId, account(session), after?.createdAt ?: Long.MAX_VALUE, after?.row ?: Long.MAX_VALUE, limit,
-  ) {
-    val hash = when (it.text(16)) {
-      "unreadable" -> FileHash.Unreadable
-      "pending" -> FileHash.Pending
-      else -> FileHash.Hashed
-    }
-    SelectedFile(item(it), copyOf(it.longOrNull(18)), !it.boolean(17), hash)
-  }
+  return query(selectedFiles(part), session.account.userId, account(session), after?.createdAt ?: Long.MAX_VALUE, after?.row ?: Long.MAX_VALUE, limit, row = ::selectedFile)
 }
+
+private fun selectedFile(row: Row): SelectedFile {
+  val hash = when (row.text(16)) {
+    "unreadable" -> FileHash.Unreadable
+    "pending" -> FileHash.Pending
+    else -> FileHash.Hashed
+  }
+  return SelectedFile(item(row), copyOf(row.longOrNull(18)), !row.boolean(17), hash)
+}
+
+private fun Sql.selectedFiles(session: Session, sql: String, arguments: List<List<Any?>>): List<SelectedFile> {
+  if (!isComplete(session)) return emptyList()
+  val found = LinkedHashMap<RowKey, SelectedFile>()
+  for (given in arguments) {
+    query(sql, session.account.userId, account(session), *given.toTypedArray(), row = ::selectedFile).forEach { found[it.item.row] = it }
+  }
+  return found.values.sortedWith(compareByDescending<SelectedFile> { it.item.createdAt }.thenByDescending { it.item.row.low })
+}
+
+/** See [BackupFacts.withBytes]. */
+fun Sql.selectedWith(session: Session, sha1s: List<ByteArray>): List<SelectedFile> =
+  selectedFiles(session, FILES_WITH, sha1s.map { listOf(it) })
+
+/** See [BackupFacts.files]. */
+fun Sql.selectedFiles(session: Session, keys: List<DeviceKey>): List<SelectedFile> =
+  selectedFiles(session, FILES_OF, keys.map { listOf(it.volume, it.storeVersion, it.id) })
 
 private fun copyOf(rank: Long?): ServerCopy = when (rank) {
   null -> ServerCopy.None
@@ -99,6 +119,20 @@ fun Sql.waitingWith(session: Session, sha1: ByteArray): Int =
 fun Sql.isWaiting(session: Session, key: DeviceKey): Boolean = isComplete(session) &&
   single(WAITING_FILE, session.account.userId, account(session), key.volume, key.storeVersion, key.id) { it.boolean(0) } == true
 
+/** What [COUNTS] counts a file as. Its version counts where [marked] names one. */
+fun Sql.markOf(session: Session, marked: MarkedFile): FileMark {
+  if (!isComplete(session)) return FileMark.Other
+  val key = marked.key
+  val mark = single(
+    MARK_OF, session.account.userId, account(session), key.volume, key.storeVersion, key.id, marked.version?.size, marked.version?.modifiedAt,
+  ) { it.text(0) }
+  return when (mark) {
+    "waiting" -> FileMark.Waiting
+    "unreadable" -> FileMark.Unreadable
+    else -> FileMark.Other
+  }
+}
+
 /** Replaces the list of file types the server takes, if it is another one. */
 fun Transaction.acceptTypes(account: AccountKey, extensions: Set<String>?) {
   val id = accountId(account)
@@ -118,7 +152,7 @@ class DatabaseBackupFacts(private val db: CoreDatabase) : BackupFacts {
 
   override suspend fun marked(session: Session, marks: JournalMarks): Pair<BackupCounts, MarkedCounts>? = db.read {
     (backupSummary(session) as? BackupSummary.Known)?.let { known ->
-      known.counts to MarkedCounts(marks.sha1s.map { waitingWith(session, it) }, marks.files.map { isWaiting(session, it) })
+      known.counts to MarkedCounts(marks.sha1s.map { waitingWith(session, it) }, marks.files.map { markOf(session, it) })
     }
   }
 
@@ -130,7 +164,11 @@ class DatabaseBackupFacts(private val db: CoreDatabase) : BackupFacts {
 
   override suspend fun assets(session: Session, ids: List<RemoteId>) = db.read { ids.map { syncedAsset(session, it) } }
 
-  override suspend fun selected(session: Session, after: BackupCursor?, limit: Int) = db.read { selectedFiles(session, after, limit) }
+  override suspend fun selected(session: Session, after: BackupCursor?, limit: Int, part: SelectedPart) = db.read { selectedFiles(session, after, limit, part) }
+
+  override suspend fun withBytes(session: Session, sha1s: List<ByteArray>) = db.read { selectedWith(session, sha1s) }
+
+  override suspend fun files(session: Session, keys: List<DeviceKey>) = db.read { selectedFiles(session, keys) }
 
   override suspend fun acceptTypes(account: AccountKey, extensions: Set<String>?) = db.write { acceptTypes(account, extensions) }
 }
@@ -153,6 +191,11 @@ private const val UNSUPPORTED = """(
     AND NOT EXISTS (SELECT 1 FROM server_media_type t WHERE t.account = ?2 AND t.extension = d.extension)
   )"""
 
+private const val ON_SERVER = "EXISTS (SELECT 1 FROM remote_asset r WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.mark = $MARK)"
+
+private const val UNTRASHED_ON_SERVER =
+  "EXISTS (SELECT 1 FROM remote_asset r WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.mark = $MARK AND r.deleted_at IS NULL)"
+
 private const val ITEM = """d.row_key, d.volume, d.store_version, d.media_id, d.name, d.checksum, d.previous_checksum, d.size,
     d.modified_at, d.generation, d.created_at, d.type, d.extension, d.duration_ms, d.is_favorite,
     (SELECT a.bucket_id FROM device_album a WHERE a.album_key = d.album_key)"""
@@ -167,6 +210,13 @@ private const val WAITING_SHA1 = "SELECT count(*) FROM device_asset d WHERE d.ch
 
 private const val WAITING_FILE = "SELECT $WAITING FROM device_asset d WHERE d.volume = ?3 AND d.store_version = ?4 AND d.media_id = ?5"
 
+/** Outside of [WAITING] because it cannot be read; otherwise the same. */
+private const val MARK_OF = """
+  SELECT CASE WHEN d.state = 'unreadable' THEN 'unreadable' ELSE 'waiting' END FROM device_asset d
+  WHERE d.volume = ?3 AND d.store_version = ?4 AND d.media_id = ?5 AND (?6 IS NULL OR d.size = ?6 AND d.modified_at = ?7)
+  AND NOT $ON_SERVER AND NOT $UNSUPPORTED AND d.available = 1 AND +d.album_key IN $SELECTED
+"""
+
 private const val FIND = """
   SELECT $ITEM FROM device_asset d WHERE d.volume = ?1 AND d.store_version = ?2 AND d.media_id = ?3 AND d.available = 1
   AND d.volume NOT IN (SELECT volume FROM device_missing_volume)
@@ -180,16 +230,29 @@ private const val COPY = """
   ORDER BY copy DESC, r.library_id IS NOT NULL, r.row_key LIMIT 1
 """
 
-internal const val SELECTED_FILES = """
+private const val FILES = """
   SELECT $ITEM, d.state, $UNSUPPORTED, (
     SELECT max($RANK) FROM remote_asset r WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.mark = $MARK
   )
   FROM device_asset d
-  WHERE (d.created_at, d.row_key) < (?3, ?4)
-  AND +d.album_key IN $SELECTED AND d.available = 1
-  ORDER BY d.created_at DESC, d.row_key DESC
-  LIMIT ?5
+  WHERE +d.album_key IN $SELECTED AND d.available = 1
 """
+
+private const val PAGE = "AND (d.created_at, d.row_key) < (?3, ?4) ORDER BY d.created_at DESC, d.row_key DESC LIMIT ?5"
+
+internal const val SELECTED_FILES = "$FILES $PAGE"
+
+internal const val FILES_WITH = "$FILES AND d.checksum = ?3"
+
+internal const val FILES_OF = "$FILES AND d.volume = ?3 AND d.store_version = ?4 AND d.media_id = ?5"
+
+internal fun selectedFiles(part: SelectedPart): String = when (part) {
+  SelectedPart.All -> SELECTED_FILES
+  SelectedPart.Waiting -> "$FILES AND NOT $ON_SERVER AND NOT $UNSUPPORTED AND d.state <> 'unreadable' $PAGE"
+  SelectedPart.InServerTrash -> "$FILES AND $ON_SERVER AND NOT $UNTRASHED_ON_SERVER $PAGE"
+  SelectedPart.Unreadable -> "$FILES AND NOT $ON_SERVER AND NOT $UNSUPPORTED AND d.state = 'unreadable' $PAGE"
+  SelectedPart.Unsupported -> "$FILES AND NOT $ON_SERVER AND $UNSUPPORTED $PAGE"
+}
 
 internal const val WORK = """
   SELECT $ITEM

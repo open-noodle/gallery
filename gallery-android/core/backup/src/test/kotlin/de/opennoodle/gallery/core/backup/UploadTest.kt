@@ -221,7 +221,7 @@ class UploadTest : BackupTest() {
     val result = backUp()
     assertEquals("what fits goes", listOf("small.jpg"), names())
     assertEquals(Stop.Blocked(GlobalReason.QuotaFull), result.stop)
-    assertEquals(setOf(PhotoReason.NoRoom), engine.waiting(null, 10).photos.map { it.reason }.toSet())
+    assertEquals(setOf(PhotoReason.NoRoom), engine.photos(BackupGroup.Waiting, null, 10).photos.map { it.reason }.toSet())
     phone.add("another small.jpg", content = "y2")
     assertEquals("and goes on to", 1, backUp().uploaded)
     me.quota = 10
@@ -674,12 +674,9 @@ class UploadTest : BackupTest() {
     scan()
     db.write { execute("UPDATE device_asset SET state = 'unreadable' WHERE name = 'unreadable.jpg'") }
     val reasons = HashMap<String, PhotoReason>()
-    var cursor: de.opennoodle.gallery.core.api.BackupCursor? = null
-    do {
-      val page = engine.waiting(cursor, 3)
-      for (photo in page.photos) reasons[photo.item.name.substringBefore('.')] = photo.reason
-      cursor = page.next
-    } while (cursor != null)
+    for (group in listOf(BackupGroup.Waiting, BackupGroup.Failed)) for (photo in all(group)) {
+      assertEquals(null, reasons.put(photo.item.name.substringBefore('.'), photo.reason!!))
+    }
     assertEquals(setOf("changing", "large", "rejected", "failing", "next", "unhashed", "unreadable"), reasons.keys)
     assertEquals(
       listOf("Hashing", "Unreadable", "TooLarge", "Rejected", "Failed", "Next"),

@@ -102,6 +102,11 @@ class BackupEngine(
   /** By row. A row that is not here shows what sync says. */
   val tiles: StateFlow<Map<RowKey, TileUpload>> = tileStates.asStateFlow()
 
+  private val busyNow = MutableStateFlow(false)
+
+  /** The uploader is at work, if only to find out what there is. */
+  val isRunning: StateFlow<Boolean> = busyNow.asStateFlow()
+
   private val lastStop = MutableStateFlow<Stop?>(null)
   val stopped: StateFlow<Stop?> = lastStop.asStateFlow()
 
@@ -176,7 +181,9 @@ class BackupEngine(
     loop = next
     next.job = scope.launch(start = CoroutineStart.LAZY) {
       previous?.join()
-      val result = runCatching { Run(session, next).run() }
+      busyNow.value = true
+      val result = runCatching { Run(session, next).run().also { remember(session, it) } }
+      busyNow.value = false
       val waiting = synchronized(lock) {
         next.ended = true
         holders.filter { it.loop === next }
@@ -192,6 +199,17 @@ class BackupEngine(
       }
     }
     return next
+  }
+
+  /** That backup works is known from what it did, or from there being nothing to do. */
+  private suspend fun remember(session: Session, result: RunResult) {
+    if (active != session || result.uploaded == 0 && result.stop != Stop.Done) return
+    // One that fails again and again is said elsewhere, unless there is nothing else.
+    val done = result.uploaded > 0 || backupTotals(session, facts, journal, clock())?.let {
+      val failing = it.failing.values.sum()
+      it.waiting + it.confirming == failing && failing + it.unreadable < it.total
+    } == true
+    if (done) journal.backedUp(session.account, clock())
   }
 
   private fun monotonic() = System.nanoTime() / 1_000_000
@@ -756,31 +774,21 @@ class BackupEngine(
   // What the user chooses, and sees
 
   /** See [Verifier]. */
-  suspend fun verify(onProgress: (Int) -> Unit = {}): VerifyOutcome = Verifier(sessions, facts, sync, gates, journal, clock, log, ::server).verify(onProgress)
+  suspend fun verify(onProgress: (VerifyProgress) -> Unit = {}): VerifyOutcome =
+    Verifier(sessions, facts, sync, gates, journal, clock, log, ::server).verify(onProgress)
 
   /** Computed anew whenever something it is about changes, at most four times a second. */
-  val status: Flow<BackupStatus> = combine(gates.facts, facts.changes, journal.changes, running) { _, _, _, _ -> }.conflate().map {
+  val status: Flow<BackupStatus> = combine(gates.facts, facts.changes, journal.changes, running, busyNow) { _, _, _, _, _ -> }.conflate().map {
     status().also { delay(250) }
   }.distinctUntilChanged()
 
-  suspend fun status(): BackupStatus = backupStatus(active, gates.now(), facts, journal, sync.status.value, device.access.value, running.value.values.toList(), clock())
+  suspend fun status(): BackupStatus = backupStatus(active, gates.now(), facts, journal, sync.status.value, device.access.value, running.value.values.toList(), clock(), busyNow.value, lastStop.value)
 
-  /** The photos of [BackupTotals.waiting], newest first, each with why. A page may be short; [WaitingPage.next] is null on the last. */
-  suspend fun waiting(after: BackupCursor?, limit: Int): WaitingPage {
-    val session = active ?: return WaitingPage(emptyList(), null)
-    val files = facts.selected(session, after, limit)
-    val accepted = journal.accepted(session.account, files.map { file -> file.item.sha1?.let(::Sha1) ?: NO_SHA1 })
-    val attempts = journal.attempts(session.account, files.map { Source.Device(it.item.device) })
-    val now = clock()
-    val waiting = files.indices.filter { i ->
-      val journaled = accepted[i]?.takeIf { files[i].item.sha1 != null }?.fact ?: JournalFact.None
-      standing(PhotoFacts(files[i].copy, journaled, files[i].isSupported, files[i].hash)) == Standing.Waiting
-    }.map { i ->
-      val attempt = attempts[i]?.takeIf { it.isOf(files[i].item.version) && !Backoff.isDue(now, it.failedAt, it.nextAt) }
-      WaitingPhoto(files[i].item, photoReason(files[i].hash, attempt, noRoom = room?.left?.let { files[i].item.size > it } == true))
-    }
-    return WaitingPage(waiting, files.lastOrNull()?.item?.takeIf { files.size == limit }?.let { BackupCursor(it.createdAt, it.row.low) })
-  }
+  private val lists = BackupLists(facts, journal, clock) { size -> room?.left?.let { size <= it } ?: true }
+
+  /** What a count of [BackupTotals] is about. */
+  suspend fun photos(group: BackupGroup, after: BackupCursor?, limit: Int): BackupPhotos =
+    active?.let { lists.page(it, group, after, limit) } ?: BackupPhotos(emptyList(), null)
 
   /** What there is to do, as far as it can be told without asking anybody. Equal as long as nothing about it changed. */
   internal suspend fun outlook(session: Session): Any {
@@ -792,10 +800,28 @@ class BackupEngine(
 
   suspend fun choose(account: AccountKey, settings: BackupSettings) = journal.choose(account, settings)
 
+  private val retried = MutableStateFlow(0)
+
+  /** Moves when the user wants something tried again. */
+  internal val retries: StateFlow<Int> = retried.asStateFlow()
+
   /** Everything that failed, at once. */
   suspend fun retryFailed() {
     active?.let { journal.retryFailed(it.account) }
     device.retryFailed()
+    retried.update { it + 1 }
+  }
+
+  /** Some of them, at once, also those that were left out. */
+  suspend fun retry(files: Collection<DeviceKey>) {
+    active?.let { journal.retry(it.account, files.map(Source::Device)) }
+    device.retryFailed()
+    retried.update { it + 1 }
+  }
+
+  /** Leaves these versions of them out: they are not tried again, and are no failures any more. [retry] takes it back. */
+  suspend fun leaveOut(files: Collection<BackupItem>) {
+    active?.let { journal.ignore(it.account, files.map { file -> Source.Device(file.device) to file.version }, clock()) }
   }
 
   private companion object {
@@ -809,7 +835,6 @@ class BackupEngine(
     /** How many bytes are worth telling anybody. */
     const val PROGRESS = 256 * 1024L
 
-    private val NO_SHA1 = Sha1(ByteArray(Sha1.SIZE))
     private val format = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(ZoneOffset.UTC)
     private val earliest = Instant.parse("0001-01-01T00:00:00Z").toEpochMilli()
     private val latest = Instant.parse("9999-12-31T23:59:59.999Z").toEpochMilli()
@@ -817,10 +842,6 @@ class BackupEngine(
     fun timestamp(millis: Long): String = format.format(Instant.ofEpochMilli(millis.coerceIn(earliest, latest)))
   }
 }
-
-class WaitingPhoto(val item: BackupItem, val reason: PhotoReason)
-
-class WaitingPage(val photos: List<WaitingPhoto>, val next: BackupCursor?)
 
 /** [path] is our own copy of it. */
 data class SharedFile(val path: String, val name: String, val type: DeviceFileType, val createdAt: Long)

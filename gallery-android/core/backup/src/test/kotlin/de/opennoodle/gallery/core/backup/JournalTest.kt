@@ -50,7 +50,7 @@ class JournalTest {
     val connection = driver.open(file.path)
     val sql = connection.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").use { buildList { while (it.step()) add(it.getText(0)) } }
     assertEquals(listOf("accepted", "account", "attempt", "followup", "install", "manual"), sql)
-    assertEquals(1L, connection.prepare("PRAGMA user_version").use { it.step(); it.getLong(0) })
+    assertEquals(2L, connection.prepare("PRAGMA user_version").use { it.step(); it.getLong(0) })
     connection.close()
     // Editing a script that has shipped leaves installations behind: add another one.
     val digest = Sha1(Sha1.digest().digest(JournalDatabase.script(1).encodeToByteArray())).hex
