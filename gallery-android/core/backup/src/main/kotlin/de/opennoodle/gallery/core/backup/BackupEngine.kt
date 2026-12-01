@@ -679,7 +679,7 @@ class BackupEngine(
     // What others see of it
 
     private fun show(job: UploadJob, sent: Long) =
-      running.update { it + (job.source to UploadingFile(job.source, job.name, sent, job.version.size, job.kind)) }
+      running.update { it + (job.source to UploadingFile(job.source, job.name, sent, job.version.size, job.kind, job.type == DeviceFileType.Video)) }
 
     /** Also of one that went out as an automatic upload and was asked for meanwhile. */
     private fun tell(job: UploadJob, state: TaskState) {
@@ -778,6 +778,9 @@ class BackupEngine(
   /** What a count of [BackupTotals] is about. */
   suspend fun photos(group: BackupGroup, after: BackupCursor?, limit: Int): BackupPhotos =
     active?.let { lists.page(it, group, after, limit) } ?: BackupPhotos(emptyList(), null)
+
+  /** Of [keys] those that are here. */
+  suspend fun items(keys: Collection<DeviceKey>): List<BackupItem> = keys.mapNotNull { facts.find(it) }
 
   /** What there is to do, as far as it can be told without asking anybody. Equal as long as nothing about it changed. */
   internal suspend fun outlook(session: Session): Any {
