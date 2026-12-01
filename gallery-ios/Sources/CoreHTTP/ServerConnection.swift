@@ -37,11 +37,11 @@ public final class ServerConnection: ServerLinks, Sendable {
   }
 
   private let sessions: SessionManager
-  private let wire: Wire
+  let wire: Wire
   /// For questions about the server itself.
   private let plain: Wire
   private let headers: @Sendable (ServerURL) -> [CustomHeader]
-  private let network: any NetworkState
+  let network: any NetworkState
   private let places: Places
   private let foreground: LiveValue<Bool>
   private let log: any AppLog
@@ -115,7 +115,7 @@ public final class ServerConnection: ServerLinks, Sendable {
   }
 
   /// Of `init`, and never nil after it.
-  private var reach: Reachability? { reachability.withLock { $0 } }
+  var reach: Reachability? { reachability.withLock { $0 } }
 
   private func sessionChanged() {
     // What is under way belongs to the session that is over.
@@ -197,13 +197,13 @@ public final class ServerConnection: ServerLinks, Sendable {
   /// Asks the server now, also for work that runs without a screen.
   public func check() async -> Bool { await reach?.check() ?? false }
 
-  private struct Ready {
+  struct Ready {
     let active: SessionManager.Current
     let endpoint: ServerURL
     let scope: RequestScope
   }
 
-  private func prepare(_ session: Session) async throws -> Ready {
+  func prepare(_ session: Session) async throws -> Ready {
     guard let active = current(), active.session == session, let endpoint = ServerURL(active.secret.endpoint) else {
       throw ServerUnavailable(error: .unauthorized, why: "the session is over")
     }
@@ -223,13 +223,18 @@ public final class ServerConnection: ServerLinks, Sendable {
     if isMedia { outgoing.headers = headers }
     var answer = try await proceed(outgoing, ready.active)
     if isMedia { answer = try await follow(answer, outgoing, ready.endpoint) }
+    return try judge(answer, ready.active)
+  }
+
+  /// What an answer says about the server and the session.
+  func judge(_ answer: Answer, _ active: SessionManager.Current) throws -> Answer {
     if (502...504).contains(answer.code) || answer.isForeign {
       reach?.failed()
       if answer.isForeign { throw places.unavailable("a page where data belongs") }
       return answer
     }
     reach?.answered()
-    if answer.code == 401 { confirm(ready.active) }
+    if answer.code == 401 { confirm(active) }
     return answer
   }
 
@@ -239,14 +244,19 @@ public final class ServerConnection: ServerLinks, Sendable {
     let isUpload = (outgoing.body?.count ?? 0) > Self.smallBody
     if isUpload { known.withLock { $0.uploads += 1 } }
     defer { if isUpload { known.withLock { $0.uploads -= 1 } } }
+    return try await proceeding(outgoing.url, active) { try await wire.send(outgoing, watch: isUpload ? nil : reach?.watch) }
+  }
+
+  /// What a request that gets no answer says about the server.
+  func proceeding<T>(_ url: ServerURL, _ active: SessionManager.Current, _ send: () async throws -> T) async throws -> T {
     do {
-      return try await wire.send(outgoing, watch: isUpload ? nil : reach?.watch)
+      return try await send()
     } catch let error as ServerUnavailable {
       guard sessions.active?.session == active.session else { throw ServerUnavailable(error: .unauthorized, why: "the session is over") }
       // Without a cause it was not sent, or the network changed, which says nothing about the server.
       guard error.cause != nil else { throw error }
       reach?.failed()
-      guard await isDenied(outgoing.url, error) else { throw error }
+      guard await isDenied(url, error) else { throw error }
       report(active, .localNetworkDenied, places.place())
       throw ServerUnavailable(error: .localNetworkNotAllowed, why: error.why, cause: error.cause)
     }
