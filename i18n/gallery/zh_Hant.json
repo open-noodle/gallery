@@ -1681,6 +1681,12 @@
   "view_person": "檢視人物",
   "view_space": "查看 Space",
   "view_tag": "檢視標籤",
+  "widget_album_empty_hint": "如果其中沒有相片，小工具會顯示您的任意一張相片。",
+  "widget_random_description": "來自您的圖庫、收藏或某個相簿的一張相片。",
+  "widget_random_title": "隨機相片",
+  "widget_show_album_name": "顯示相簿名稱",
+  "widget_sign_in": "登入後即可在此查看您的相片",
+  "widget_unreachable": "無法連線至伺服器",
   "workflow_close_summary": "關閉摘要",
   "workflow_space_album_choose_space_first": "請先選擇 Space",
   "workflow_space_unavailable": "Space 無法使用"
