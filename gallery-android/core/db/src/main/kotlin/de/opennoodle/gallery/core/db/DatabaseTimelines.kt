@@ -10,6 +10,7 @@ import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineSource
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SessionState
 import kotlinx.coroutines.CancellationException
@@ -61,6 +62,10 @@ class DatabaseTimelines internal constructor(
   override fun open(scope: TimelineScope): TimelineSource? {
     if (scope is TimelineScope.Other) return providers[scope.kind]?.open(scope)
     return synchronized(opened) { Handle(opened.getOrPut(scope) { Source(scope) }.also { it.users++ }) }
+  }
+
+  override suspend fun rowOf(asset: RemoteId): RowKey? = db.read {
+    single("SELECT row_key FROM remote_asset WHERE id = ?1 AND visibility <> 'locked'", asset) { RowKey(0, it.long(0)) }
   }
 
   private inner class Handle(private val source: Source) : TimelineSource by source {

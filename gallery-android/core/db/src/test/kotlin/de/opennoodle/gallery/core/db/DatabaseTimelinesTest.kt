@@ -332,6 +332,17 @@ class DatabaseTimelinesTest {
   }
 
   @Test
+  fun `a photo named by its id is found in the timeline`() = scene {
+    world.asset("a")
+    world.asset("b", at = "2024-01-02T12:00:00Z")
+    world.asset("locked", visibility = "locked")
+    val snapshot = open().until("b", "a")
+    assertEquals(1, snapshot.positionOf(timelines.rowOf(world.id("a"))!!))
+    assertNull(timelines.rowOf(world.id("locked")))
+    assertNull(timelines.rowOf(world.id("not here")))
+  }
+
+  @Test
   fun `what only another slice can show is asked of its provider`() = scene {
     assertNull(timelines.open(TimelineScope.Other("memory", "x")))
     assertEquals("Other(kind=search, argument=x)", runCatching { timelines.open(TimelineScope.Other("search", "x")) }.exceptionOrNull()!!.message)

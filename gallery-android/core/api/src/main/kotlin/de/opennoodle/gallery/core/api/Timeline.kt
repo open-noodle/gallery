@@ -167,6 +167,9 @@ interface TimelineSource : AutoCloseable {
 interface TimelinePort {
   /** Null when nothing shows this [scope] yet. */
   fun open(scope: TimelineScope): TimelineSource?
+
+  /** The row of a server's photo, to find it in a timeline. Null when it is not here. */
+  suspend fun rowOf(asset: RemoteId): RowKey?
 }
 
 /** Shows what is not in the database: server search, memories, folders. */
