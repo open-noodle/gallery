@@ -1,0 +1,135 @@
+import Foundation
+import Testing
+
+/// Every fixture is run by a Swift test or waits for a named slice. A new file, case, function or tag fails here until
+/// someone decides which.
+struct FixtureCoverageTests {
+  /// Run here, all their cases: the functions and tags the runners know.
+  struct Runner {
+    let file: String
+    let test: String
+    let functions: Set<String>
+    let tags: Set<String>
+  }
+
+  static let runners = [
+    Runner(
+      file: "scroll_drain/scroll_drain.json", test: "ScrollDrainFixtureTests",
+      functions: ["decideScrollDrain", "findMatchingSegmentIndex", "segmentsAreOverview", "drainableSegments", "decideScrollResolve"], tags: []
+    ),
+    Runner(
+      file: "collection_sort/collection_sort.json", test: "CollectionSortFixtureTests",
+      functions: ["filterAndSortSpaceAlbums", "filterAndSortSpaces", "spaceAlbumSortMode", "spaceSortMode", "spaceAlbumSortModes"], tags: []
+    ),
+    Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
+    Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),
+  ]
+
+  /// Not run in Swift yet: the slice that will, and the tags it will have to handle. When it does, its line moves to
+  /// `elsewhere` with the test that runs it.
+  struct Pending {
+    let slice: String
+    let tags: Set<String>
+  }
+
+  static let pending: [String: Pending] = [
+    "sync/canonical-schema.json": Pending(slice: "6b", tags: []),
+    "sync/backfill_and_sync_ack": Pending(slice: "6b", tags: []),
+    "sync/deletes": Pending(slice: "6b", tags: []),
+    "sync/every_entity_type": Pending(slice: "6c", tags: ["fork"]),
+    "sync/favorites_viewer_a": Pending(slice: "6c", tags: ["fork"]),
+    "sync/favorites_viewer_b": Pending(slice: "6c", tags: ["fork"]),
+    "sync/fresh_sync_basics": Pending(slice: "6b", tags: []),
+    "sync/incomplete_stream": Pending(slice: "6b", tags: ["native-differs"]),
+    "sync/memory_links_before_memories": Pending(slice: "6d", tags: ["native-differs"]),
+    "sync/prune_reachability": Pending(slice: "6c", tags: ["fork"]),
+    "sync/request_types_gallery_declared": Pending(slice: "6b", tags: ["request-types"]),
+    "sync/request_types_gallery_rc_lying_version": Pending(slice: "6b", tags: ["request-types"]),
+    "sync/request_types_gallery_undeclared": Pending(slice: "6b", tags: ["request-types"]),
+    "sync/request_types_stock_3_4_2": Pending(slice: "6b", tags: ["request-types"]),
+    "sync/request_types_stock_declared_empty": Pending(slice: "6b", tags: ["request-types"]),
+    "sync/reset_stream_incomplete": Pending(slice: "6b", tags: ["flutter-only", "native-differs"]),
+    "sync/reset_then_resync": Pending(slice: "6b", tags: []),
+    "sync/resume_replay_idempotent": Pending(slice: "6b", tags: []),
+    "sync/stacks": Pending(slice: "6b", tags: []),
+    "sync/stock_server_subset": Pending(slice: "6b", tags: []),
+    "sync/unknown_entity_type": Pending(slice: "6b", tags: ["native-undefined"]),
+    "sync/updates_change_every_field": Pending(slice: "6c", tags: ["fork"]),
+  ]
+
+  /// Run by a test of another module: its file or folder, the test, and the tags that test handles.
+  static let elsewhere: [String: (test: String, tags: Set<String>)] = [:]
+
+  /// Prose, not cases.
+  static let prose: Set<String> = ["README.md", "sync/README.md"]
+
+  /// The runner, pending entry or module test a file belongs to: itself, or the folder of a sync scenario.
+  static func unit(of file: String) -> String {
+    let parts = file.split(separator: "/")
+    return parts.count == 3 ? parts.prefix(2).joined(separator: "/") : file
+  }
+
+  /// Tags anywhere in a file: of the file, its cases or its sync calls.
+  static func tags(_ value: Any) -> Set<String> {
+    if let object = value as? [String: Any] {
+      return object.reduce(into: Set(object["tags"] as? [String] ?? [])) { $0.formUnion(tags($1.value)) }
+    }
+    return (value as? [Any])?.reduce(into: []) { $0.formUnion(tags($1)) } ?? []
+  }
+
+  static func functions(_ json: [String: Any]) -> Set<String> {
+    Set((json["cases"] as? [[String: Any]] ?? []).flatMap { ($0["steps"] as? [[String: Any]] ?? []).compactMap { $0["fn"] as? String } })
+  }
+
+  @Test func everyFileIsRunOrWaitsForASlice() {
+    let found = Set(Fixtures.files().filter { !Self.prose.contains($0) }.map(Self.unit))
+    let run = Set(Self.runners.map(\.file)), waiting = Set(Self.pending.keys), other = Set(Self.elsewhere.keys)
+    #expect(found == run.union(waiting).union(other))
+    #expect(run.isDisjoint(with: waiting) && run.isDisjoint(with: other) && waiting.isDisjoint(with: other), "both run and pending")
+  }
+
+  @Test func everyFunctionIsOneTheRunnerHas() {
+    for runner in Self.runners {
+      #expect(Self.functions(Fixtures.json(runner.file)) == runner.functions, "\(runner.file)")
+    }
+  }
+
+  @Test func everyCaseOfARunFileIsReached() {
+    // The runners take every case of their file, so a case counts unless it has no steps to run or shares its id.
+    for runner in Self.runners where !runner.functions.isEmpty {
+      let cases = Fixtures.suite(String(runner.file.split(separator: "/")[0])).cases
+      #expect(!cases.isEmpty && cases.allSatisfy { !$0.steps.isEmpty } && Set(cases.map(\.id)).count == cases.count, "\(runner.file)")
+    }
+  }
+
+  @Test func everyTagIsHandled() {
+    for file in Fixtures.files() where file.hasSuffix(".json") {
+      let tags = Self.tags(Fixtures.json(file)), unit = Self.unit(of: file)
+      let handled = Self.runners.first { $0.file == unit }?.tags ?? Self.pending[unit]?.tags ?? Self.elsewhere[unit]?.tags
+      #expect(tags == handled, "\(file)")
+    }
+  }
+
+  @Test func everyFormatIsOne() {
+    for file in Fixtures.files() where file.hasSuffix(".json") { #expect(Fixtures.json(file)["format"] as? Int == 1, "\(file)") }
+  }
+
+  @Test func theTestsNamedExist() throws {
+    var sources = ""
+    let tests = Fixtures.repo.appendingPathComponent("gallery-ios/Tests")
+    for file in Fixtures.files(in: tests) where file.hasSuffix(".swift") {
+      sources += try String(contentsOf: tests.appendingPathComponent(file), encoding: .utf8)
+    }
+    for name in Self.runners.map(\.test) + Self.elsewhere.values.map(\.test) { #expect(sources.contains("struct \(name)"), "\(name)") }
+  }
+
+  @Test func iOSFixturesAreRunToo() {
+    #expect(Fixtures.files(in: Fixtures.iosRoot) == ["README.md", "actions.json"])
+  }
+
+  @Test func tagsAreFoundWhereverTheyAre() {
+    let file: [String: Any] = ["tags": ["a"], "cases": [["tags": ["b"]]], "syncs": [["expected": ["x": [["tags": ["c"]]]]]]]
+    #expect(Self.tags(file) == ["a", "b", "c"])
+    #expect(Self.unit(of: "sync/deletes/sync-1-stream-1.ndjson") == "sync/deletes" && Self.unit(of: "sync/README.md") == "sync/README.md")
+  }
+}
