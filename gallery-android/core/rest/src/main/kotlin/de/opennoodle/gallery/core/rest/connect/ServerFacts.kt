@@ -84,6 +84,8 @@ data class ServerFacts(val version: ServerVersion? = null, val features: ServerF
       if (features.map == true) add(Capability.Map)
       if (features.smartSearch == true) add(Capability.SmartSearch)
       if (declared != null) add(Capability.DeclaredSyncTypes)
+      // The endpoint and the stream came together; a version says nothing (release candidates carry others).
+      if (declared != null && "AssetFavoritesV1" in declared) add(Capability.ViewerFavorites)
       if (syncs("SharedSpacesV1")) add(Capability.SharedSpaces)
       if (syncs("SharedSpaceAlbumsV1")) add(Capability.SpaceAlbums)
     }

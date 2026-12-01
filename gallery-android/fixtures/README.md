@@ -105,7 +105,7 @@ empty selection is what withholds Share); the one exception, Remove from album i
 
 `actions/viewer-eligibility.json` is the full truth table of `ActionButtonType.shouldShow` (`lib/utils/action_button.utils.dart`), the pure function
 behind the asset viewer menu: every combination of the inputs it reads (4 asset storage kinds, owner, archived, locked view, stacked, 5 album
-states, troubleshooting, casting, 7 timeline origins, 1 or 2 selected), 14,336 rows. `masks[i]` has bit `k` set when `buttons[k]` is shown for the
+states, troubleshooting, casting, 7 timeline origins, 1 or 2 selected), 17,920 rows. `masks[i]` has bit `k` set when `buttons[k]` is shown for the
 combination whose mixed-radix digits over `inputs` (first input most significant) are `i`.
 
 ## Can the fixtures fail?
