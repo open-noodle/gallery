@@ -1,0 +1,352 @@
+package de.opennoodle.gallery.feature.photos
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.DarkMode
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.LayoutDirection
+import androidx.compose.ui.test.Locales
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.then
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureRoboImage
+import de.opennoodle.gallery.core.api.AppSettings
+import de.opennoodle.gallery.core.api.AppSettingsPort
+import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.LibraryView
+import de.opennoodle.gallery.core.api.PhotoGridSettings
+import de.opennoodle.gallery.core.api.ServerLink
+import de.opennoodle.gallery.core.api.ServerState
+import de.opennoodle.gallery.core.api.SyncStatus
+import de.opennoodle.gallery.core.api.TimelineState
+import de.opennoodle.gallery.core.image.BitmapGraphics
+import de.opennoodle.gallery.core.image.ImageBudgets
+import de.opennoodle.gallery.core.image.Pages
+import de.opennoodle.gallery.core.image.Squares
+import de.opennoodle.gallery.core.image.Tiles
+import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.ui.design.shell.BackLayer
+import de.opennoodle.gallery.ui.design.shell.BackOrder
+import de.opennoodle.gallery.ui.design.shell.DockFold
+import de.opennoodle.gallery.ui.design.shell.LocalBackOrder
+import de.opennoodle.gallery.ui.design.shell.ShellRoom
+import de.opennoodle.gallery.ui.design.shell.TabHost
+import de.opennoodle.gallery.ui.design.shell.TabTap
+import de.opennoodle.gallery.ui.design.strings.ProvideStrings
+import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
+import de.opennoodle.gallery.ui.design.theme.GalleryTheme
+import de.opennoodle.gallery.ui.motion.Haptics
+import de.opennoodle.gallery.ui.motion.LocalHaptics
+import de.opennoodle.gallery.ui.timeline.GridPictures
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** The Photos tab in the place the shell gives it. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w1300dp-h1300dp-mdpi")
+class PhotosTabTest {
+  @get:Rule val compose = createComposeRule()
+
+  private val settings = object : AppSettingsPort {
+    override val state = MutableStateFlow(AppSettings())
+    override fun change(edit: (AppSettings) -> AppSettings) {
+      state.value = edit(state.value)
+    }
+  }
+  private val timelines = FakeTimelines()
+  private val status = MutableStateFlow<SyncStatus?>(SyncStatus(completedAt = 1))
+  private val link = MutableStateFlow<ServerLink?>(ServerLink("x", ServerState.Reachable))
+  private val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
+  private val model = PhotosModel(scope, timelines, settings, status, link)
+  private val squares = Squares(BitmapGraphics)
+  private val pictures = GridPictures(
+    { Pages(scope, BitmapGraphics, { emptyList() }, { _, _ -> awaitCancellation() }, squares, Dispatchers.Unconfined, { 0 }, 1, it) },
+    { Tiles(scope, BitmapGraphics, { emptyList() }, { _, _ -> awaitCancellation() }, BitmapGraphics::hash, squares, Dispatchers.Unconfined, { 0 }, 1, it) },
+    ImageBudgets.of(8L shl 30, false),
+  )
+  private val dock = DockFold(1f)
+  private val host = TabHost(Tab.Photos, dock).apply {
+    room = ShellRoom(96.dp, 120.dp)
+    isShown = true
+    policy = Policy()
+  }
+  private val back = BackOrder()
+  private val opened = ArrayList<RowKey>()
+  private var hooks by mutableStateOf(PhotosHooks(open = { row, _ -> opened += row }))
+
+  @Composable
+  private fun Stage(size: DpSize, dark: Boolean, fontScale: Float, language: String) {
+    DeviceConfigurationOverride(
+      DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.FontScale(fontScale) then DeviceConfigurationOverride.DarkMode(dark) then
+        DeviceConfigurationOverride.Locales(LocaleList(language)) then
+        DeviceConfigurationOverride.LayoutDirection(if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr),
+    ) {
+      ProvideStrings(rememberStringsLoader()) {
+        CompositionLocalProvider(LocalHaptics provides Haptics(null), LocalBackOrder provides back) {
+          GalleryTheme {
+            Box(Modifier.testTag("window").background(MaterialTheme.colorScheme.surface)) {
+              PhotosTab(host, model, pictures, hooks = hooks)
+              Row(Modifier.testTag("actions")) { host.actions?.invoke(this) }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  private fun show(photos: Int? = 3000, size: DpSize = DpSize(412.dp, 915.dp), dark: Boolean = false, fontScale: Float = 1f, language: String = "en") {
+    compose.setContent { Stage(size, dark, fontScale, language) }
+    compose.waitForIdle()
+    if (photos != null) put(photos)
+  }
+
+  private fun put(photos: Int) {
+    compose.runOnIdle { timelines.opened.last().state.value = TimelineState.Ready(list(photos)) }
+    compose.waitForIdle()
+  }
+
+  private fun list(size: Int) = IndexSnapshot(
+    1, size, null, LongArray(size) { size - it.toLong() }, IntArray(size) { 20_000 - it / 7 }, IntArray(size) { 0xFF445566.toInt() }, IntArray(size) { 32 },
+    IntArray((size + 6) / 7) { it * 7 },
+  )
+
+  // ---- photos
+
+  @Test fun `a tap opens the photo`() {
+    show()
+    compose.onNodeWithTag("grid").performTouchInput { down(Offset(50f, 150f)); up() }
+    compose.waitForIdle()
+    assertEquals(listOf(RowKey(0, 3000)), opened)
+  }
+
+  @Test fun `the header says the time on screen, and nothing while there are no photos`() {
+    show(null)
+    assertNull(host.title)
+    put(3000)
+    compose.waitUntil(5_000) { host.title != null }
+    assertTrue(host.title!!.text, host.title!!.text.contains("Oct"))
+    assertEquals("2024", host.title!!.line)
+    put(0)
+    assertNull(host.title)
+  }
+
+  @Test fun `scrolling folds the dock, and the tab's own tap brings the top back`() {
+    show()
+    compose.onNodeWithTag("grid").performTouchInput { swipe(Offset(200f, 700f), Offset(200f, 200f), 300) }
+    compose.waitForIdle()
+    assertTrue(dock.folded)
+    compose.runOnIdle { host.tap(TabTap(again = true)) }
+    compose.waitForIdle()
+    assertFalse(dock.folded)
+  }
+
+  // ---- selecting
+
+  private fun hold() {
+    compose.onNodeWithTag("grid").performTouchInput { longClick(Offset(50f, 150f), 900) }
+    compose.waitForIdle()
+  }
+
+  @Test fun `holding selects, hides the dock and says how many`() {
+    show()
+    hold()
+    assertTrue(host.selecting)
+    assertEquals("1 selected", host.title?.text)
+    assertEquals(BackLayer.Selection, back.next)
+    compose.onNodeWithTag("stop-selecting").performClick()
+    compose.waitForIdle()
+    assertFalse(host.selecting)
+    assertNull(back.next)
+  }
+
+  @Test fun `back ends the selection`() {
+    show()
+    hold()
+    compose.runOnIdle { runBlocking { back.go(emptyFlow()) } }
+    compose.waitForIdle()
+    assertFalse(host.selecting)
+  }
+
+  @Test fun `read-only ends it, and nothing can be selected`() {
+    show()
+    hold()
+    host.policy = Policy(readOnly = true)
+    compose.waitForIdle()
+    assertFalse(host.selecting)
+    hold()
+    assertFalse(host.selecting)
+  }
+
+  // ---- display options
+
+  private fun options() {
+    compose.onNodeWithTag("display-options").performClick()
+    compose.waitForIdle()
+  }
+
+  @Test fun `the library view is offered once a space is on the timeline, and chooses the list`() {
+    show()
+    options()
+    compose.onNodeWithTag("display:Personal").assertDoesNotExist()
+    compose.runOnIdle { timelines.hasTimelineSpace.value = true }
+    compose.waitForIdle()
+    compose.onNodeWithTag("display:Personal").performClick()
+    compose.waitForIdle()
+    assertEquals(LibraryView.Personal, settings.state.value.photoGrid.libraryView)
+    assertEquals(2, timelines.opened.size)
+  }
+
+  @Test fun `zooming has a place without gestures, and what was chosen is remembered`() {
+    show()
+    options()
+    compose.onNodeWithTag("display:Smaller photos").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("display:Smaller photos").performClick()
+    compose.waitForIdle()
+    assertEquals(4, settings.state.value.photoGrid.density)
+  }
+
+  @Test fun `at the last level there is nothing smaller`() {
+    settings.state.value = AppSettings(photoGrid = PhotoGridSettings(density = 5))
+    show()
+    options()
+    compose.onNodeWithTag("display:Smaller photos").assertIsNotEnabled()
+  }
+
+  @Test fun `day headings are a choice`() {
+    show()
+    options()
+    compose.onNodeWithTag("display:Day headings").performClick()
+    assertTrue(settings.state.value.photoGrid.dayHeadings)
+  }
+
+  @Test fun `tiles per row is where the grid is again, also while it is open`() {
+    show()
+    compose.runOnIdle { settings.change { it.copy(photoGrid = it.photoGrid.withTilesPerRow(6)) } }
+    compose.waitForIdle()
+    options()
+    compose.runOnIdle { settings.change { it.copy(photoGrid = it.photoGrid.withTilesPerRow(2)) } }
+    compose.waitForIdle()
+    compose.onNodeWithTag("display:Larger photos").assertIsNotEnabled()
+  }
+
+  // ---- no photos
+
+  private fun picture(name: String) {
+    compose.waitForIdle()
+    @OptIn(ExperimentalRoborazziApi::class)
+    compose.onNode(hasTestTag("window")).captureRoboImage(
+      "src/test/pictures/$name.png",
+      RoborazziOptions(compareOptions = RoborazziOptions.CompareOptions(changeThreshold = .003f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))),
+    )
+  }
+
+  @Test fun `nothing here`() {
+    var asked = 0
+    hooks = PhotosHooks(setUpBackup = { asked++ })
+    show(0)
+    compose.onNodeWithTag("empty:nothing-here").assertIsDisplayed()
+    compose.onNodeWithTag("empty:action").performClick()
+    assertEquals(1, asked)
+    picture("empty-nothing-here")
+  }
+
+  @Test fun `on their way`() {
+    status.value = SyncStatus(isRunning = true, received = 1234)
+    show(0)
+    compose.onNodeWithText("1,234 entries received so far.").assertIsDisplayed()
+    picture("empty-arriving")
+  }
+
+  @Test fun unreachable() {
+    status.value = SyncStatus()
+    link.value = ServerLink("x", ServerState.Unreachable)
+    show(0, dark = true)
+    compose.onNodeWithTag("empty:unreachable").assertIsDisplayed()
+    picture("empty-unreachable-dark")
+  }
+
+  @Test fun `nothing in this view`() {
+    timelines.hasTimelineSpace.value = true
+    settings.state.value = AppSettings(photoGrid = PhotoGridSettings(libraryView = LibraryView.Spaces))
+    show(0, language = "ar")
+    compose.onNodeWithTag("empty:nothing-in-view").assertIsDisplayed()
+    picture("empty-view-rtl")
+    compose.onNodeWithTag("empty:action").performClick()
+    compose.waitForIdle()
+    assertEquals(LibraryView.Both, settings.state.value.photoGrid.libraryView)
+  }
+
+  @Test fun `cannot be read`() {
+    show(null)
+    compose.runOnIdle { timelines.opened.last().state.value = TimelineState.Failed(IllegalStateException()) }
+    compose.waitForIdle()
+    compose.onNodeWithTag("empty:failed").assertIsDisplayed()
+    picture("empty-failed")
+    compose.onNodeWithTag("empty:action").performClick()
+    assertEquals(1, timelines.opened.last().refreshes)
+  }
+
+  @Test fun `nothing here, largest font, lying`() {
+    hooks = PhotosHooks(setUpBackup = {})
+    show(0, DpSize(915.dp, 412.dp), fontScale = 2f, language = "de")
+    picture("empty-lying-font-200")
+  }
+
+  @Test fun loading() {
+    show(null)
+    picture("loading")
+  }
+
+  @Test fun `photos that come later take the message's place`() {
+    show(0)
+    compose.onNodeWithTag("empty:nothing-here").assertIsDisplayed()
+    put(40)
+    compose.onNodeWithTag("empty:nothing-here").assertDoesNotExist()
+    assertNotNull(compose.onNodeWithTag("grid").fetchSemanticsNode())
+  }
+}

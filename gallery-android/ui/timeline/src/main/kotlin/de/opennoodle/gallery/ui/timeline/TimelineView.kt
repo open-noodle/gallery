@@ -79,11 +79,10 @@ fun interface FrameHook {
  * [GridPainter]'s; here are the fingers, keys, frames and what a screen reader finds ([GridNodes]).
  */
 @SuppressLint("ViewConstructor")
-class TimelineView(context: Context) : View(context), PhotoPlaces {
+class TimelineView(context: Context, private val fontScale: Float = context.resources.configuration.fontScale) : View(context), PhotoPlaces {
   private enum class Mode { None, Press, Scroll, Pinch, Select, Scrub }
 
   private val dp = resources.displayMetrics.density
-  private val fontScale = resources.configuration.fontScale
   private val config = ViewConfiguration.get(context)
   private val slop = config.scaledTouchSlop
 
@@ -376,6 +375,14 @@ class TimelineView(context: Context) : View(context), PhotoPlaces {
   }
 
   override val corner: Float get() = if (model.hasPhotos) painter.radius(model.layout().cell) else 8 * dp
+
+  /** Where the scrubber's handle is and its track ends. */
+  val handleY: Float get() = scrubber.handleY
+  val scrubTop: Float get() = scrubber.top
+  val scrubBottom: Float get() = scrubber.bottom
+
+  /** Every photo on screen is as sharp as it gets. */
+  val isComplete: Boolean get() = painter.isComplete()
 
   val isResting: Boolean get() = mode == Mode.None && scroller.isFinished && !model.isZooming
 

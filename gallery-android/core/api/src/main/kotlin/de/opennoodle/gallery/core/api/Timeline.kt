@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.model.RowKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.Serializable
 
 /** What a timeline shows. Serializable, because a screen comes back after the process was killed. */
@@ -186,6 +187,9 @@ interface TimelineSource : AutoCloseable {
 interface TimelinePort {
   /** Null when nothing shows this [scope] yet. */
   fun open(scope: TimelineScope): TimelineSource?
+
+  /** One of the viewer's spaces is on their timeline, so that Both, Personal and Spaces differ. */
+  val hasTimelineSpace: Flow<Boolean> get() = flowOf(false)
 
   /** The row of a server's photo, to find it in a timeline. Null when it is not here. */
   suspend fun rowOf(asset: RemoteId): RowKey?

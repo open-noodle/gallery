@@ -6,6 +6,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -69,7 +70,15 @@ class TimelineState internal constructor(level: Int?, private var anchor: Timeli
 
   fun zoomIn() = view?.zoomIn() ?: Unit
   fun zoomOut() = view?.zoomOut() ?: Unit
+  /** Without motion: the user chose it elsewhere. */
+  fun snapTo(level: Int) {
+    this.level = level
+    view?.snapTo(level)
+  }
+
   fun zoomTo(level: Int) = view?.zoomTo(level) ?: Unit
+  /** What tiles say changed. */
+  fun redraw() = view?.invalidate() ?: Unit
   fun scrollToTop() = view?.scrollToTop() ?: Unit
   fun jumpTo(row: RowKey): Boolean {
     val grid = view ?: return false
@@ -79,6 +88,7 @@ class TimelineState internal constructor(level: Int?, private var anchor: Timeli
   }
 
   internal fun attach(view: TimelineView) {
+    anchor = anchorNow()
     this.view = view
   }
 
@@ -161,54 +171,59 @@ fun Timeline(
   val shown = remember { Shown() }
   var host by remember { mutableStateOf<TimelineHost?>(null) }
 
-  AndroidView(
-    factory = { context ->
-      TimelineHost(context).also { made ->
-        host = made
-        made.grid.snapTo(state.level ?: options.level)
-        state.level = made.grid.model.settled
-        state.attach(made.grid)
-      }
-    },
-    modifier = modifier.clipToBounds(),
-    onRelease = { made ->
-      state.detach(made.grid)
-      made.grid.pictures = null
-    },
-    update = { made ->
-      val grid = made.grid
-      // A layout direction of the page, not of the device's language alone.
-      made.layoutDirection = if (rtl) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
-      made.onLaneHeight = { laneHeight = it }
-      made.onEdge = { state.edge = it }
-      grid.listener = Relay(listener, state, made)
-      grid.frameHook = frameHook
-      grid.play = haptics::play
-      grid.policy = policy
-      grid.colors = gridColors
-      if (grid.words !== words) grid.words = words
-      grid.pictures = pictures
-      grid.facts = facts
-      grid.selection = selection
-      grid.uploads = uploads
-      grid.rules = options.rules
-      grid.isSelectable = options.isSelectable
-      grid.isSmoothScrubbing = options.smoothScrubbing
-      grid.hasScrubber = options.hasScrubber
-      grid.hold = hold
-      with(density) { grid.setRoom(room.topInset.toPx(), room.bottomInset.toPx(), room.head.toPx() + laneHeight, room.foot.toPx()) }
-      grid.setStyle(options.style)
-      made.setLane(parent, lane)
-      if (shown.list != list || shown.snapshot !== snapshot) {
-        val afresh = shown.list != null && shown.list != list
-        val isFirst = snapshot != null && snapshot.size > 0 && !state.wasSeen
-        grid.submit(snapshot, if (afresh) null else state.takeAnchor(), afresh, wave = isFirst)
-        if (snapshot != null) shown.list = list
-        shown.snapshot = snapshot
-        if (isFirst) state.wasSeen = true
-      }
-    },
-  )
+  // Text in the grid has the size it was made with.
+  key(density.fontScale) {
+    AndroidView(
+      factory = { context ->
+        TimelineHost(context, density.fontScale).also { made ->
+          host = made
+          shown.snapshot = null
+          shown.list = null
+          made.grid.snapTo(state.level ?: options.level)
+          state.level = made.grid.model.settled
+          state.attach(made.grid)
+        }
+      },
+      modifier = modifier.clipToBounds(),
+      onRelease = { made ->
+        state.detach(made.grid)
+        made.grid.pictures = null
+      },
+      update = { made ->
+        val grid = made.grid
+        // A layout direction of the page, not of the device's language alone.
+        made.layoutDirection = if (rtl) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
+        made.onLaneHeight = { laneHeight = it }
+        made.onEdge = { state.edge = it }
+        grid.listener = Relay(listener, state, made)
+        grid.frameHook = frameHook
+        grid.play = haptics::play
+        grid.policy = policy
+        grid.colors = gridColors
+        if (grid.words !== words) grid.words = words
+        grid.pictures = pictures
+        grid.facts = facts
+        grid.selection = selection
+        grid.uploads = uploads
+        grid.rules = options.rules
+        grid.isSelectable = options.isSelectable
+        grid.isSmoothScrubbing = options.smoothScrubbing
+        grid.hasScrubber = options.hasScrubber
+        grid.hold = hold
+        with(density) { grid.setRoom(room.topInset.toPx(), room.bottomInset.toPx(), room.head.toPx() + laneHeight, room.foot.toPx()) }
+        grid.setStyle(options.style)
+        made.setLane(parent, lane)
+        if (shown.list != list || shown.snapshot !== snapshot) {
+          val afresh = shown.list != null && shown.list != list
+          val isFirst = snapshot != null && snapshot.size > 0 && !state.wasSeen
+          grid.submit(snapshot, if (afresh || snapshot == null || snapshot.size == 0) null else state.takeAnchor(), afresh, wave = isFirst)
+          if (snapshot != null) shown.list = list
+          shown.snapshot = snapshot
+          if (isFirst) state.wasSeen = true
+        }
+      },
+    )
+  }
   LaunchedEffect(host, selectionVersion) { host?.grid?.selectionMoved() }
   LaunchedEffect(host, uploadsVersion) { host?.grid?.invalidate() }
 }

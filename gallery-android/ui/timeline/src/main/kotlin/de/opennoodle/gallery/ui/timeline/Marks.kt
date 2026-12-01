@@ -2,6 +2,7 @@ package de.opennoodle.gallery.ui.timeline
 
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.TileFlags
+import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.RowKey
 
 /** What a tile of this list may be marked with. A list's own page says nothing about what all of it has in common. */
@@ -13,7 +14,18 @@ data class MarkRules(
   /** Favorites in a list of favorites are nothing unusual. */
   val favorites: Boolean = true,
   val stacks: Boolean = true,
-)
+) {
+  companion object {
+    /** What is unusual in the list of [scope], as far as the user wants to be told. */
+    fun of(scope: TimelineScope, storage: Boolean = true, spaces: Boolean = true) = MarkRules(
+      // Where photos are is told where photos of this phone may be.
+      storage = storage && (scope is TimelineScope.Main || scope is TimelineScope.DeviceAlbum),
+      // A space's own lists would mark every tile, those of its people too; the trash is out of the spaces.
+      spaces = spaces && scope !is TimelineScope.Space && scope !is TimelineScope.SpaceAlbum && scope !is TimelineScope.RemoteAssets && scope != TimelineScope.Trash,
+      favorites = scope != TimelineScope.Favorites,
+    )
+  }
+}
 
 /** The mark in the upper corner. One: what the photo is. */
 enum class KindMark { None, Video, Stack, Motion, Animated }
@@ -109,7 +121,7 @@ interface GridSelection {
 }
 
 /** A selection that only the grid changes. */
-class RowSelection(private val onChange: () -> Unit = {}) : GridSelection {
+class RowSelection(var onChange: () -> Unit = {}) : GridSelection {
   private val rows = RowSet()
   private var before: RowSet? = null
 

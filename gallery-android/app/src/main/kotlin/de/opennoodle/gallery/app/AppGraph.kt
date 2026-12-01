@@ -64,7 +64,9 @@ import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
+import de.opennoodle.gallery.feature.photos.PhotosModel
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
+import de.opennoodle.gallery.ui.timeline.GridPictures
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -73,6 +75,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -197,6 +200,13 @@ class AppCore(
       override fun onLowMemory() = Unit
     })
   }
+
+  /** The Photos tab's, kept while the app runs: a window that turns finds them as they were. Nothing is read while it is not shown. */
+  val photos = PhotosModel(
+    scope, timelines, appSettings,
+    combine(sessions.state, sync.status) { session, status -> status.takeIf { session is SessionState.Active } }, connection.link,
+  )
+  val photoPictures by lazy { GridPictures(images, photos::details) }
 
   /** Photos of this phone, with or without a server. */
   val device: DeviceCatalogPort = AndroidMediaEvents(app).let { events ->

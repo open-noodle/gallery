@@ -129,6 +129,10 @@ internal class GridNodes(private val view: TimelineView) : ExploreByTouchHelper(
     return periodId(layout, snapshot.days[start])
   }
 
+  internal fun visible(out: MutableList<Int>) = getVisibleVirtualViews(out)
+
+  internal fun at(x: Float, y: Float): Int = getVirtualViewAt(x, y)
+
   // ---- what each is
 
   override fun onPopulateNodeForHost(node: AccessibilityNodeInfoCompat) {

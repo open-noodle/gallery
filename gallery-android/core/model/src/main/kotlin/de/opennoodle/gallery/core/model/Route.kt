@@ -18,6 +18,9 @@ sealed interface Route {
   data object PreferenceSettings : Route
 
   @Serializable
+  data object PhotoGridSettings : Route
+
+  @Serializable
   data object AdvancedSettings : Route
 
   @Serializable
@@ -55,6 +58,6 @@ sealed interface Route {
 
   companion object {
     /** Pages of the settings, which a wide window shows beside their list. */
-    val sections: Set<Route> = setOf(PreferenceSettings, LanguageSettings, AdvancedSettings, DeviceIndex, Logs)
+    val sections: Set<Route> = setOf(PreferenceSettings, PhotoGridSettings, LanguageSettings, AdvancedSettings, DeviceIndex, Logs)
   }
 }

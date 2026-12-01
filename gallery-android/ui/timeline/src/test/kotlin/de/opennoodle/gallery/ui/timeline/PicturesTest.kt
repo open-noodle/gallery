@@ -1,0 +1,168 @@
+package de.opennoodle.gallery.ui.timeline
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureRoboImage
+import de.opennoodle.gallery.core.api.TileFlags
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.flowOf
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** The grid as it looks. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w1300dp-h1300dp-mdpi")
+class PicturesTest {
+  @get:Rule val compose = createComposeRule()
+  private val stage = TimelineStage()
+  private val view get() = stage.state.view!!
+
+  @OptIn(ExperimentalRoborazziApi::class)
+  private fun picture(name: String) {
+    var time = 100_000L
+    compose.runOnIdle {
+      view.clock = { time }
+      stage.fake.now = { time }
+    }
+    // Everything has come and nothing fades any more.
+    repeat(60) {
+      time += 100
+      compose.runOnIdle { view.invalidate() }
+      compose.mainClock.advanceTimeByFrame()
+      compose.waitForIdle()
+    }
+    val compare = RoborazziOptions.CompareOptions(changeThreshold = .003f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))
+    compose.onNodeWithTag("window").captureRoboImage("src/test/pictures/$name.png", RoborazziOptions(compareOptions = compare))
+  }
+
+  private fun show(name: String, level: Int = 2, size: DpSize = DpSize(411.dp, 900.dp), dark: Boolean = false, language: String = "en", fontScale: Float = 1f, then: () -> Unit = {}) {
+    if (stage.snapshot == null && name != "skeleton") stage.snapshot = photos(9_000)
+    stage.options = TimelineOptions(level = level, style = stage.options.style, rules = stage.options.rules)
+    compose.setContent { stage.Show(size, dark, language, fontScale) }
+    compose.waitForIdle()
+    compose.runOnIdle(then)
+    picture(name)
+  }
+
+  @Test fun skeleton() = show("skeleton")
+  @Test fun largest() = show("level-0", 0)
+  @Test fun photos() = show("level-2")
+  @Test fun months() = show("level-3", 3)
+  @Test fun dense() = show("level-4", 4)
+  @Test fun years() = show("level-5", 5) { view.jumpTo(700) }
+  @Test fun darkMonths() = show("level-3-dark", 3, dark = true)
+  @Test fun monthsRightToLeft() = show("level-3-rtl", 3, language = "ar")
+  @Test fun tablet() = show("tablet", size = DpSize(800.dp, 1200.dp))
+  @Test fun lying() = show("lying", 3, DpSize(900.dp, 411.dp))
+
+  private fun headings() {
+    stage.options = TimelineOptions(style = GridStyle(dayHeadings = true))
+  }
+
+  @Test fun dayHeadings() {
+    headings()
+    show("headings")
+  }
+
+  @Test fun dayHeadingsSelecting() {
+    headings()
+    stage.snapshot = photos(9_000)
+    stage.selection.set(stage.snapshot!!, 0, 9, true)
+    show("headings-selecting")
+  }
+
+  @Test fun dayHeadingsRightToLeft() {
+    headings()
+    show("headings-rtl", language = "ar")
+  }
+
+  @Test fun dayHeadingsLargestFont() {
+    headings()
+    show("headings-font-200", fontScale = 2f, language = "de")
+  }
+
+  @Test fun monthsLargestFont() = show("level-3-font-200", 3, fontScale = 2f, language = "de")
+
+  @Test fun selecting() {
+    stage.snapshot = photos(9_000)
+    stage.selection.set(stage.snapshot!!, 1, 6, true)
+    show("selecting")
+  }
+
+  @Test fun selectingDense() {
+    stage.snapshot = photos(9_000)
+    stage.selection.set(stage.snapshot!!, 5, 30, true)
+    show("selecting-dense", 3)
+  }
+
+  private fun allMarks() {
+    val on = TileFlags.ON_SERVER
+    val flags = intArrayOf(
+      on, on or TileFlags.VIDEO, on or TileFlags.STACK, on or TileFlags.MOTION, on, TileFlags.ON_DEVICE, on or TileFlags.FAVORITE, on, on,
+      TileFlags.ON_DEVICE, TileFlags.ON_DEVICE, TileFlags.ON_DEVICE, TileFlags.ON_DEVICE or TileFlags.VIDEO or TileFlags.FAVORITE, on or TileFlags.VIDEO, on, on,
+    )
+    stage.snapshot = snapshotOf(LongArray(flags.size) { it + 1L }, flags) { 20_000 }
+    val facts = mapOf(
+      2L to marks(2, duration = 7_400), 3L to marks(3, stack = 12), 5L to marks(5, animated = true), 8L to marks(8, spaces = 1, color = "green"),
+      9L to marks(9, spaces = 3), 13L to marks(13, duration = 3_723_000, spaces = 1), 14L to marks(14, duration = 65_000),
+    )
+    stage.facts = FactsLoader(CoroutineScope(Job() + Dispatchers.Unconfined), { rows -> flowOf(rows.mapNotNull { facts[it.low] }) }, { "$it" }, {}).also { it.start() }
+    stage.uploads = object : TileUploads {
+      override fun state(high: Long, low: Long) = when (low) {
+        10L -> TileUploads.WAITING
+        11L -> .4f
+        12L -> TileUploads.FAILED
+        else -> TileUploads.NONE
+      }
+    }
+  }
+
+  @Test fun marks() {
+    allMarks()
+    show("marks", 1)
+  }
+
+  @Test fun marksRightToLeft() {
+    allMarks()
+    show("marks-rtl", 1, language = "ar")
+  }
+
+  @Test fun marksSmall() {
+    allMarks()
+    show("marks-small", 2, fontScale = 2f)
+  }
+
+  @Test fun lane() {
+    stage.lane = { Box(Modifier.fillMaxWidth().height(160.dp).padding(14.dp).background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(26.dp))) }
+    show("lane")
+  }
+
+  @Test fun withoutPictures() {
+    stage.fake.loads = false
+    show("colors")
+  }
+
+  @Test fun withoutPicturesDense() {
+    stage.fake.loads = false
+    show("colors-dense", 4)
+  }
+
+}

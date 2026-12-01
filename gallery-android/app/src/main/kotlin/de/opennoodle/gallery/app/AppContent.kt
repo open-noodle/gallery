@@ -45,6 +45,7 @@ import de.opennoodle.gallery.feature.settings.LanguageScreen
 import de.opennoodle.gallery.feature.settings.License
 import de.opennoodle.gallery.feature.settings.LicensesScreen
 import de.opennoodle.gallery.feature.settings.LogsScreen
+import de.opennoodle.gallery.feature.settings.PhotoGridScreen
 import de.opennoodle.gallery.feature.settings.PreferencesScreen
 import de.opennoodle.gallery.feature.settings.SettingsScreen
 import de.opennoodle.gallery.feature.shell.AccountMark
@@ -118,7 +119,7 @@ private fun SignedIn(
   val policy = Policy(readOnly = settings.readOnly)
   val capabilities = remember(facts) { facts.capabilities() }
   val notice = VersionNotice.of(facts, APP_VERSION, known.user?.isAdmin ?: user?.isAdmin ?: false)
-  val content = remember(page) { ShellContent(Registry.tabs(), Registry.search(), page) }
+  val content = remember(page) { ShellContent(Registry.tabs(core), Registry.search(), page) }
   val toggleReadOnly = remember(core, model) { { setReadOnly(core, model, !core.appSettings.state.value.readOnly) } }
   val actions = remember(model) {
     object : ShellActions {
@@ -257,7 +258,7 @@ private fun Destination(
     Route.Settings -> SettingsScreen(
       leave, { to -> model.navigate { it.openSection(to, beside) } }, beside = beside, section = shown.section?.route,
     ) { Section(it, null, graph, core, model, connect, settings, activity) }
-    Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs ->
+    Route.PreferenceSettings, Route.PhotoGridSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs ->
       Section(route, leave, graph, core, model, connect, settings, activity)
     is Route.HeaderSettings -> {
       val headers by core.settings.headers.collectAsStateWithLifecycle()
@@ -294,6 +295,12 @@ private fun Section(
     Route.PreferenceSettings -> {
       val facts by core.facts.state.collectAsStateWithLifecycle()
       PreferencesScreen(settings, Capability.SharedSpaces in facts.capabilities(), core.appSettings::change, onBack)
+    }
+    Route.PhotoGridSettings -> {
+      val facts by core.facts.state.collectAsStateWithLifecycle()
+      PhotoGridScreen(
+        settings.photoGrid, Capability.SharedSpaces in facts.capabilities(), { edit -> core.appSettings.change { it.copy(photoGrid = edit(it.photoGrid)) } }, onBack,
+      )
     }
     Route.LanguageSettings -> LanguageScreen(graph.strings.shipped, graph.language.current(), { graph.language.choose(it, activity) }, onBack)
     Route.AdvancedSettings -> Advanced(graph, core, model, connect, settings, activity, onBack)

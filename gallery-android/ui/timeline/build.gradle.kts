@@ -1,6 +1,7 @@
 plugins {
   id("gallery.android-library")
   id("gallery.compose")
+  id("gallery.ui-test")
 }
 
 dependencies {
@@ -12,4 +13,8 @@ dependencies {
   implementation(libs.androidx.customview)
   implementation(libs.compose.material3)
   implementation(libs.coroutines.android)
+  testImplementation(libs.coroutines.test)
+  androidTestImplementation(libs.androidx.junit)
+  androidTestImplementation(libs.test.runner)
+  androidTestImplementation(libs.activity)
 }

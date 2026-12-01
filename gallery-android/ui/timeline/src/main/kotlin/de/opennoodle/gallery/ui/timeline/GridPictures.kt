@@ -6,6 +6,7 @@ import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Shader
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.image.ImageBudgets
 import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.image.Pages
 import de.opennoodle.gallery.core.image.Tile
@@ -15,13 +16,14 @@ import de.opennoodle.gallery.core.model.RowKey
 import kotlin.math.min
 
 /** The pictures of one grid. Outlives the view, which comes and goes with the window; whoever made it closes it. Main thread. */
-class GridPictures(images: Images, details: suspend (List<RowKey>) -> List<AssetDetails>) : AutoCloseable {
+class GridPictures(makePages: (onReady: () -> Unit) -> Pages<Bitmap>, makeTiles: (onReady: () -> Unit) -> Tiles<Bitmap>, internal val budgets: ImageBudgets) : AutoCloseable {
+  constructor(images: Images, details: suspend (List<RowKey>) -> List<AssetDetails>) : this({ images.pages(details, it) }, { images.tiles(details, it) }, images.budgets)
+
   /** Any thread. */
   @Volatile internal var onReady: () -> Unit = {}
 
-  internal val pages: Pages<Bitmap> = images.pages(details) { onReady() }
-  internal val tiles: Tiles<Bitmap> = images.tiles(details) { onReady() }
-  internal val budgets = images.budgets
+  internal val pages: Pages<Bitmap> = makePages { onReady() }
+  internal val tiles: Tiles<Bitmap> = makeTiles { onReady() }
 
   override fun close() {
     pages.close()

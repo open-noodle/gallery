@@ -1,6 +1,8 @@
 package de.opennoodle.gallery.ui.timeline
 
 import de.opennoodle.gallery.core.api.TileFlags
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.model.RemoteId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -135,6 +137,21 @@ class SmallPartsTest {
   @Test fun `favorites are marked except where all are`() {
     assertTrue(Marks.favorite(TileFlags.FAVORITE, all))
     assertFalse(Marks.favorite(TileFlags.FAVORITE, all.copy(favorites = false)))
+  }
+
+  @Test fun `a list says nothing about what all of it has in common`() {
+    val id = RemoteId(1, 1)
+    val scopes = listOf(
+      TimelineScope.Main(), TimelineScope.DeviceAlbum("v", "b"), TimelineScope.Favorites, TimelineScope.Archive, TimelineScope.Trash, TimelineScope.Videos,
+      TimelineScope.RecentlyAdded, TimelineScope.RecentlyTaken, TimelineScope.Album(id), TimelineScope.Space(id), TimelineScope.SpaceAlbum(id, id),
+      TimelineScope.Person(id), TimelineScope.Place("x"), TimelineScope.Partner(id), TimelineScope.RemoteAssets(listOf(id)), TimelineScope.Other("search", ""),
+    )
+    fun named(of: (MarkRules) -> Boolean) = scopes.filterNot { of(MarkRules.of(it)) }.map { it.javaClass.simpleName }
+    // The space's own pages, its people's photos (`sharedSpacePerson`), and the trash.
+    assertEquals(listOf("Trash", "Space", "SpaceAlbum", "RemoteAssets"), named { it.spaces })
+    assertEquals(listOf("Favorites"), named { it.favorites })
+    assertEquals(listOf("Main", "DeviceAlbum"), scopes.filter { MarkRules.of(it).storage }.map { it.javaClass.simpleName })
+    assertTrue(scopes.none { MarkRules.of(it, storage = false, spaces = false).let { rules -> rules.storage || rules.spaces } })
   }
 
   @Test fun `durations are short`() = assertEquals(

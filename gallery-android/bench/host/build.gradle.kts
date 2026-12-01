@@ -1,5 +1,5 @@
-// The sample the harness measures until slice 13 moves it to the real grid: 200,000 generated cells, drawn the way the
-// prototype draws them, and the shell over empty pages. Installs as its own app and is never shipped.
+// What the harness measures: the app's own grid over a made-up index of 200,000 photos, whose pictures come the app's own way,
+// and the shell over empty pages. Installs as its own app and is never shipped.
 plugins {
   id("com.android.application")
   id("gallery.checks")
@@ -36,11 +36,15 @@ kotlin {
 
 dependencies {
   implementation(project(":bench:probe"))
+  implementation(project(":core:api"))
+  implementation(project(":core:image"))
   implementation(project(":core:model"))
   implementation(project(":feature:shell"))
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
+  implementation(project(":ui:timeline"))
   implementation(libs.activity.compose)
   implementation(libs.androidx.core)
+  implementation(libs.coroutines.android)
   testImplementation(libs.junit)
 }

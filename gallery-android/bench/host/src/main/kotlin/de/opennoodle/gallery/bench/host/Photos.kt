@@ -3,17 +3,13 @@ package de.opennoodle.gallery.bench.host
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.ImageDecoder
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import java.io.ByteArrayOutputStream
-import java.nio.ByteBuffer
-import kotlin.math.max
-import kotlin.math.min
 import kotlin.random.Random
 
-/** Generated JPEGs about the size of a thumbnail. Every cell decodes its own, as a library does, without a network. */
+/** Generated JPEGs about the size of a thumbnail, as the server would send them. Every photo decodes its own, as a library does. */
 class Photos {
   private val jpegs: Array<ByteArray>
   private val colors: IntArray
@@ -25,17 +21,11 @@ class Photos {
     colors = IntArray(KINDS) { k -> Bitmap.createScaledBitmap(bitmaps[k], 1, 1, true).getPixel(0, 0) }
   }
 
-  fun color(i: Int) = colors[kind(i)]
+  fun color(key: Long) = colors[kind(key)]
 
-  /** At least [side] pixels on the short edge, if the photo has them. */
-  fun decode(i: Int, side: Int, hardware: Boolean): Bitmap =
-    ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(jpegs[kind(i)]))) { d, info, _ ->
-      d.allocator = if (hardware) ImageDecoder.ALLOCATOR_HARDWARE else ImageDecoder.ALLOCATOR_SOFTWARE
-      val s = side / min(info.size.width, info.size.height).toFloat()
-      if (s < 1f) d.setTargetSize(max(1, (info.size.width * s).toInt()), max(1, (info.size.height * s).toInt()))
-    }
+  fun jpeg(key: Long) = jpegs[kind(key)]
 
-  private fun kind(i: Int) = ((i * 7919L) % KINDS).toInt()
+  private fun kind(key: Long) = Math.floorMod(key * 7919L, KINDS.toLong()).toInt()
 
   private fun photo(random: Random): Bitmap {
     val w = random.nextInt(256, 400)

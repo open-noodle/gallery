@@ -168,4 +168,20 @@ class MarksTest {
     val plan = db.read { query("EXPLAIN QUERY PLAN " + MARKS[0], "[1,2]", id(viewer)) { it.text(3) } }
     assertTrue(plan.toString(), plan.none { it.startsWith("SCAN remote_asset") || it.startsWith("SCAN r") || it.startsWith("SCAN o") || it.startsWith("SCAN sa") || it.startsWith("SCAN aa") })
   }
+
+  @Test
+  fun `whether a space is on the timeline follows the memberships`() = world {
+    val session = MutableStateFlow<SessionState>(SessionState.Active(session))
+    val app = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val timelines = DatabaseTimelines(app, db, session, MutableStateFlow(zone), emptyMap(), {}, Pace())
+    assertEquals(false, timelines.hasTimelineSpace.first())
+    member("theirs", user = "peer")
+    member("quiet", shown = false)
+    assertEquals(false, timelines.hasTimelineSpace.first())
+    member("shown")
+    assertEquals(true, timelines.hasTimelineSpace.first())
+    session.value = SessionState.SignedOut
+    assertEquals(false, timelines.hasTimelineSpace.first())
+    app.cancel()
+  }
 }

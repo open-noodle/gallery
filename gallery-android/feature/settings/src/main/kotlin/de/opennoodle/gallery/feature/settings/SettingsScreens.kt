@@ -62,9 +62,10 @@ import de.opennoodle.gallery.ui.motion.LocalHaptics
 /** A part of the settings. Each slice adds its own page, with what it needs. */
 private enum class Section(val route: Route, val title: StringKey, val subtitle: StringKey?, val tag: String, val icon: ImageVector) {
   Preferences(Route.PreferenceSettings, S.preferences_settings_title, S.preferences_settings_subtitle, "preferences", Icons.Palette),
+  PhotoGrid(Route.PhotoGridSettings, S.photo_grid, null, "photo-grid", Icons.Photos),
   Language(Route.LanguageSettings, S.language, S.setting_languages_subtitle, "language", Icons.Language),
   Advanced(Route.AdvancedSettings, S.advanced, S.advanced_settings_tile_subtitle, "advanced", Icons.Wrench),
-  Device(Route.DeviceIndex, S.on_this_device, null, "device-index", Icons.Photos),
+  Device(Route.DeviceIndex, S.on_this_device, null, "device-index", Icons.Camera),
   Logs(Route.Logs, S.logs, null, "logs", Icons.Logs),
 }
 

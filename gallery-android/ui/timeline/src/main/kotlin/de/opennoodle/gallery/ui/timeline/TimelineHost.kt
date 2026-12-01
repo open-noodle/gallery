@@ -19,8 +19,8 @@ import kotlin.math.roundToInt
  * answers taps and sideways drags itself; anything else that begins on it is the grid's.
  */
 @SuppressLint("ViewConstructor")
-internal class TimelineHost(context: Context) : FrameLayout(context) {
-  val grid = TimelineView(context)
+internal class TimelineHost(context: Context, fontScale: Float) : FrameLayout(context) {
+  val grid = TimelineView(context, fontScale)
   private var lane: ComposeView? = null
   private val content = mutableStateOf<@Composable () -> Unit>({})
   private var edge = 0f
