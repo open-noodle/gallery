@@ -8,6 +8,7 @@
 Exits with 0 when everything passes, 1 when something fails, 2 when there is nothing to compare.
 """
 import argparse
+import datetime
 import fnmatch
 import hashlib
 import itertools
@@ -291,47 +292,83 @@ def check(bench, tag, baseline=None, classes=CLASSES):
 def spread(values, pick=ENOUGH):
     """How much worse the median of `pick` runs can look than that of `pick` others of the same build: the 99th percentile
     over every two disjoint picks."""
-    differences = []
-    indices = range(len(values))
-    for a in itertools.combinations(indices, pick):
-        rest = [k for k in indices if k not in a]
-        ma = statistics.median(values[k] for k in a)
-        for b in itertools.combinations(rest, pick):
-            differences.append(abs(ma - statistics.median(values[k] for k in b)))
+    picks = [(sum(1 << k for k in p), statistics.median(values[k] for k in p)) for p in itertools.combinations(range(len(values)), pick)]
+    return percentile([abs(ma - mb) for (a, ma), (b, mb) in itertools.combinations(picks, 2) if not a & b])
+
+
+def percentile(differences):
     differences.sort()
-    return differences[math.ceil(.99 * len(differences)) - 1]
+    return differences[math.ceil(.99 * len(differences)) - 1] if differences else 0
 
 
-def noise_command(bench, tag):
+# Runs of one session follow each other; a break longer than a run and a cooldown starts another.
+SESSION_BREAK = datetime.timedelta(minutes=12)
+
+
+def sessions(runs):
+    """The runs in groups of one session each, by when they started."""
+    out = []
+    before = None
+    for r in runs:
+        at = r.device.get('at')
+        at = datetime.datetime.fromisoformat(at) if at else None
+        if not out or (at and before and at - before > SESSION_BREAK):
+            out.append([])
+        out[-1].append(r)
+        before = at
+    return out
+
+
+def between(groups, value):
+    """How far two sessions of one build are apart. A branch's three runs are one session, and so is its baseline."""
+    middles = [statistics.median(value(r) for r in g) for g in groups]
+    return percentile([abs(a - b) for a, b in itertools.combinations(middles, 2)])
+
+
+def noise_command(bench, tag, classes=CLASSES):
     results, broken = read_tag(bench / 'results', tag)
-    lines = [f'# Written by `tools/compare.py noise {tag}`. How far two medians of {ENOUGH} of one build are apart, 99th percentile.']
+    results = {d: r for d, r in results.items() if d in classes}
+    old = load_toml(bench / 'noise.toml') if (bench / 'noise.toml').exists() else {}
     counts = {len(r.runs) for r in results.values()}
-    if broken or min(counts) < 2 * ENOUGH:
+    if broken or not counts or min(counts) < 2 * ENOUGH:
         raise Unusable(f'{tag}: the noise needs at least {2 * ENOUGH} finished runs, better ten. {" ".join(broken)}')
-    lines += [f'tag = "{tag}"', f'runs = {min(counts)}']
+    tables, tags = {}, {}
     for device in CLASSES:
         if device not in results:
+            # Measured another time, and still what it was.
+            if device in old:
+                tables[device], tags[device] = old[device], old.get('tags', {}).get(device, old.get('tag'))
             continue
         r = results[device]
         if r.missing:
             raise Unusable(f'{tag}: {", ".join(r.missing)} missing from at least one run')
-        print(f'\n{device}: {r.model}, {len(r.runs)} runs. median, lowest to highest, noise')
+        groups = sessions(r.runs)
+        print(f'\n{device}: {r.model}, {len(r.runs)} runs in {len(groups)} sessions. median, lowest to highest, noise')
+        tables[device], tags[device] = {}, tag
         for scene, metrics in r.median.items():
-            lines += ['', f'[{device}."{scene}"]']
             row = []
-            for m in metrics:
-                if m in COUNTED:
-                    continue
+            for m in (m for m in metrics if m not in COUNTED):
                 values = [run.metrics[scene][m] for run in r.runs]
                 if math.inf in values:
                     raise Unusable(f'{tag}: {scene} gave up waiting in {values.count(math.inf)} runs')
-                s = spread(values)
+                s = max(spread(values), between(groups, lambda run: run.metrics[scene][m]))
                 # Rounded up, so that rounding never makes the measured noise a regression.
-                lines.append(f'{m} = {math.ceil(s * 100) / 100:g}')
+                tables[device].setdefault(scene, {})[m] = math.ceil(s * 100) / 100
                 row.append(f'{m} {metrics[m]:.1f}, {min(values):.1f} to {max(values):.1f}, {s:.2f}')
             print(f'  {scene:20} ' + ' | '.join(row))
-    (bench / 'noise.toml').write_text('\n'.join(lines) + '\n')
+    write_noise(bench / 'noise.toml', tables, tags, old.get('preliminary', []))
     return 0
+
+
+def write_noise(path, tables, tags, preliminary):
+    lines = [f'# Written by `tools/compare.py noise`. How far two medians of {ENOUGH} of one build, or two sessions, are apart, 99th percentile.']
+    if preliminary:
+        lines += ['# No control has passed there yet (bench/README.md): a regression only warns.', f'preliminary = {json.dumps(preliminary)}']
+    lines += ['', '[tags]', *(f'{d} = "{t}"' for d, t in tags.items())]
+    for device, scenes in tables.items():
+        for scene, metrics in scenes.items():
+            lines += ['', f'[{device}."{scene}"]', *(f'{m} = {v:g}' for m, v in metrics.items())]
+    path.write_text('\n'.join(lines) + '\n')
 
 
 # ---- CI ---------------------------------------------------------------------------------------------------------------
@@ -488,6 +525,7 @@ def main(argv):
     c.add_argument('--only', choices=CLASSES, help='one device; the gate always takes both')
     c = sub.add_parser('noise')
     c.add_argument('tag')
+    c.add_argument('--only', choices=CLASSES, help='measure one device again and keep the other')
     c = sub.add_parser('ci')
     c.add_argument('--base', required=True)
     c.add_argument('--head', default='HEAD')
@@ -496,7 +534,7 @@ def main(argv):
         if a.command == 'check':
             return check(a.bench, a.tag, a.baseline, (a.only,) if a.only else CLASSES)
         if a.command == 'noise':
-            return noise_command(a.bench, a.tag)
+            return noise_command(a.bench, a.tag, (a.only,) if a.only else CLASSES)
         return ci(a.bench, a.base, a.head)
     except Unusable as e:
         print(e, file=sys.stderr)
