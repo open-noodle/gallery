@@ -3,18 +3,18 @@ package de.opennoodle.gallery.ui.timeline
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Looper
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.ScrollState
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
-import de.opennoodle.gallery.ui.design.strings.AppLocale
-import de.opennoodle.gallery.ui.design.strings.LocalStrings
-import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.testTag
@@ -27,6 +27,10 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.ui.design.strings.AppLocale
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -37,7 +41,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.util.concurrent.TimeUnit
 
 /** The grid on a page: its place, the list, and what is pinned above its first photo. */
 @RunWith(AndroidJUnit4::class)
@@ -119,6 +122,22 @@ class TimelineTest {
     compose.waitForIdle()
     assertNotNull("it went to the top", view.rectOf(list.key(2500)))
     assertEquals(y, view.rectOf(list.key(2500))!!.top, 2f)
+  }
+
+  @Test fun `text of another size makes the grid anew where it was`() {
+    stage.snapshot = photos(5000)
+    var fontScale by mutableStateOf(1f)
+    compose.setContent { stage.Show(fontScale = fontScale) }
+    compose.waitForIdle()
+    compose.runOnIdle { view.jumpTo(2500) }
+    compose.waitForIdle()
+    val was = view
+    val y = view.rectOf(was.model.snapshot!!.key(2500))!!.top
+    fontScale = 2f
+    compose.waitForIdle()
+    assertTrue(view !== was)
+    assertNotNull("it went to the top", view.rectOf(was.model.snapshot!!.key(2500)))
+    assertEquals(y, view.rectOf(was.model.snapshot!!.key(2500))!!.top, 2f)
   }
 
   @Test fun `another list starts at the top`() {

@@ -490,6 +490,9 @@ class TimelineViewTest {
     val before = view.scrubber.handleY
     touch(MotionEvent.ACTION_DOWN, WIDTH - 10f, before + 60)
     assertEquals(before, view.scrubber.handleY, .5f)
+    frames()
+    touch(MotionEvent.ACTION_MOVE, WIDTH - 10f, before + 61)
+    assertEquals("nor when it starts to move", before + 1, view.scrubber.handleY, .5f)
     touch(MotionEvent.ACTION_UP, WIDTH - 10f, before + 60)
   }
 
@@ -774,11 +777,11 @@ class TimelineViewTest {
 
   @Test fun `nothing is asked for in a fling nobody can read, or while the page flies in`() {
     show()
-    view.hold = true
-    view.jumpTo(15_000)
     frames(5)
     val before = fake.requested.size
-    frames(5)
+    view.hold = true
+    view.jumpTo(15_000)
+    frames(10)
     assertEquals(before, fake.requested.size)
     view.hold = false
     frames(5)

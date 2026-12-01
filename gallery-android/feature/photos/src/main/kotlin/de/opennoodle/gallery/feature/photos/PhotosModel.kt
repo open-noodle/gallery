@@ -117,7 +117,7 @@ class PhotosModel(
 
   // Not its running count of lines, which would make a new state many times a second while there are photos to look at.
   val state: StateFlow<PhotosState> = combine(
-    shown, hasSpace, status.distinctUntilChanged(), link.map { it?.isAvailable == true }.distinctUntilChanged(),
+    shown, hasSpace, status, link.map { it?.isAvailable == true }.distinctUntilChanged(),
   ) { (view, timeline), has, sync, reachable ->
     PhotosState(content(view, timeline, sync, reachable), view, has == true)
   }.distinctUntilChanged().stateIn(scope, SharingStarted.WhileSubscribed(KEPT_MS), PhotosState())

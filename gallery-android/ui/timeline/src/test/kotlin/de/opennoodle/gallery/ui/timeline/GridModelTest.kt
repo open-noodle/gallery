@@ -215,6 +215,17 @@ class GridModelTest {
     }
   }
 
+  @Test fun `let go between two columns the photo goes to the nearer one, in the same movement`() {
+    for (metrics in listOf(PHONE, PHONE.copy(rtl = true))) for (across in listOf(-.4f, -.2f, .2f, .4f)) {
+      start(2, .5f, metrics)
+      pinch(900) { f -> Pose(model.metrics.width * (.5f + across * f), model.metrics.height * .5f, big * (1 - .45f * f)) }
+      settle()
+      if (!model.layout().isFlow) continue
+      val off = point(shown()).first - model.metrics.width * (.5f + across)
+      assertTrue("$across: $off px from the fingers", abs(off) <= model.layout().pitch / 2 + 1)
+    }
+  }
+
   @Test fun `it settles at most one level away, however fast`() {
     start(2, .5f)
     val x = 500f
