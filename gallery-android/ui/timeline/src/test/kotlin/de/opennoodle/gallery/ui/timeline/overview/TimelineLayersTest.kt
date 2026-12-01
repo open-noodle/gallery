@@ -403,6 +403,13 @@ class TimelineLayersTest {
     assertEquals(2, idle { state.years!!.columns })
   }
 
+  @Test fun `each page has its own`() {
+    val album = OverviewState()
+    show()
+    choose(Grouping.Months)
+    assertEquals(Grouping.All, album.current)
+  }
+
   @Test fun `back steps up only where the owner wants that`() {
     show()
     choose(Grouping.Years)

@@ -172,7 +172,7 @@ class OverviewState internal constructor(
   internal fun positionIn(list: IndexSnapshot?): Int = if (list != null && list === snapshot) sharedPosition else -1
 
   /** One view up, for who wants back to do that. False in All. */
-  internal fun stepBack() {
+  fun stepBack() {
     when (current) {
       Grouping.Years -> choose(Grouping.Months)
       Grouping.Months -> choose(Grouping.All)
@@ -181,25 +181,23 @@ class OverviewState internal constructor(
   }
 
   fun scrollToTop() {
-    when (current) {
-      Grouping.Years -> years?.scrollToTop()
-      Grouping.Months -> months?.scrollToTop()
-      Grouping.All -> Unit
-    }
+    cards?.scrollToTop()
   }
 
   /** More or fewer cards in a row, without two fingers. */
-  fun canStepColumns(by: Int): Boolean = shownCards()?.let { it.columns + by in 1..it.mostColumns } == true
+  fun canStepColumns(by: Int): Boolean = cards?.let { it.columns + by in 1..it.mostColumns } == true
 
   fun stepColumns(by: Int) {
-    shownCards()?.stepColumns(by)
+    cards?.stepColumns(by)
   }
 
-  private fun shownCards(): CardsView? = when (current) {
-    Grouping.Years -> years
-    Grouping.Months -> months
-    Grouping.All -> null
-  }
+  /** The list of cards that is shown, for a benchmark. Null in All. */
+  val cards: CardsView?
+    get() = when (current) {
+      Grouping.Years -> years
+      Grouping.Months -> months
+      Grouping.All -> null
+    }
 
   internal companion object {
     const val NONE = -1
