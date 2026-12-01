@@ -23,5 +23,5 @@ include(":core:model", ":core:api", ":core:http", ":core:rest", ":core:db", ":co
 include(":core:backup", ":core:media", ":core:image")
 include(":ui:design", ":ui:motion", ":ui:timeline")
 include(":feature:connect", ":feature:settings")
-include(":testing:fixtures")
+include(":testing:fixtures", ":testing:conformance")
 include(":bench", ":bench:probe", ":bench:host", ":bench:pure")

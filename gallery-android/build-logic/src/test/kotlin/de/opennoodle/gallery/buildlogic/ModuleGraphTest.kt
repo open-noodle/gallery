@@ -107,6 +107,15 @@ class ModuleGraphTest {
   }
 
   @Test
+  fun `the conformance suite knows a core by its ports only, and is seen only from tests`() {
+    assertEquals(emptyList<String>(), problems(":testing:conformance", ":core:api"))
+    for (hidden in listOf(":core:sync", ":core:db", ":core:http")) assertEquals(hidden, 1, problems(":testing:conformance", hidden).size)
+    assertEquals(emptyList<String>(), ModuleGraph.check(":core:sync", listOf(Edge(":testing:conformance", "testImplementation"))))
+    assertEquals(1, ModuleGraph.check(":core:sync", listOf(Edge(":testing:conformance", "implementation"))).size)
+    assertEquals(1, ModuleGraph.check(":app", listOf(Edge(":testing:conformance", "implementation"))).size)
+  }
+
+  @Test
   fun `the fixture module holds no Android code`() {
     assertEquals(
       listOf(":testing:fixtures is a plain module and must not depend on androidx.core:core"),

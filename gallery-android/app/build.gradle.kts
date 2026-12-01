@@ -135,6 +135,7 @@ dependencies {
   implementation(libs.lifecycle.viewmodel.savedstate)
   implementation(libs.profileinstaller)
   implementation(libs.serialization.json)
+  implementation(libs.sqlite.bundled)
   baselineProfile(project(":bench"))
   debugImplementation(project(":bench:probe"))
   // benchmarkRelease is otherwise exactly what ships, so that startup is measured on what ships.

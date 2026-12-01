@@ -27,22 +27,24 @@ object ModuleGraph {
     ":bench:pure" to emptySet(),
     // Test support. It runs the pilot fixtures against core:model; a later slice adds the module it runs.
     ":testing:fixtures" to emptySet(),
+    // What any core has to do, said without knowing one (4.10, rule 6).
+    ":testing:conformance" to setOf(":core:api"),
   )
-  private const val TEST_SUPPORT = ":testing:fixtures"
+  private val testSupport = setOf(":testing:fixtures", ":testing:conformance")
   private val feature = setOf(":core:api", ":core:rest", ":core:image", ":core:backup") + ui
 
   /** Features that see more, each named in 4.1. */
   private val featureExtras = mapOf(":feature:viewer" to setOf(":core:http"))
 
   /** These hold no Android code, so a core can be swapped or tested on a JVM. */
-  val plainModules = setOf(":core:model", ":core:api", ":core:http", ":core:db", ":core:sync", TEST_SUPPORT)
+  val plainModules = setOf(":core:model", ":core:api", ":core:http", ":core:db", ":core:sync") + testSupport
 
   fun check(module: String, edges: Collection<Edge>): List<String> {
     if (module == ":app") {
       return edges.filter { isBench(it.to) && it.configuration !in benchInApp[it.to].orEmpty() && !isPureBenchmark(it) }
         .map { "$module must not depend on ${it.to} (${it.configuration})" } +
-        edges.filter { it.to == TEST_SUPPORT && !it.configuration.startsWith("test") }
-          .map { "$module must not depend on $TEST_SUPPORT (${it.configuration})" }
+        edges.filter { it.to in testSupport && !it.configuration.startsWith("test") }
+          .map { "$module must not depend on ${it.to} (${it.configuration})" }
     }
     val mayUse = when {
       module in allowed -> allowed.getValue(module) + ":core:model"
@@ -52,7 +54,7 @@ object ModuleGraph {
     return edges.filter { it.to != module && !isPureBenchmark(it) }.flatMap { edge ->
       buildList {
         // Test support is for tests: any module may see it through a test configuration, none through shipped code.
-        val testOnly = edge.to == TEST_SUPPORT && edge.configuration.startsWith("test")
+        val testOnly = edge.to in testSupport && edge.configuration.startsWith("test")
         if (edge.to !in mayUse && !testOnly) add("$module must not depend on ${edge.to} (${edge.configuration})")
         // An `api` edge hands a module to consumers that are not allowed to see it.
         if (edge.configuration.endsWith("api", ignoreCase = true) && edge.to != ":core:model") {

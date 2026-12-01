@@ -50,6 +50,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 
 /** The first screen, which the session decides, and the pages above it. The shell of slice 12 takes over from here. */
 @Composable
@@ -142,7 +143,7 @@ private fun Page(page: Route, graph: AppGraph, core: AppCore, model: MainViewMod
       LaunchedEffect(Unit) { lines = core.appLog.read(LOG_LINES) }
       LogsScreen(
         lines,
-        onShare = { scope.launch { share(core, activity) } },
+        onShare = { scope.launch { shareLog(activity) { core.appLog.export(it) } } },
         onClear = {
           scope.launch {
             core.appLog.clear()
@@ -216,11 +217,11 @@ private fun InputStream.readAtMost(limit: Int): ByteArray {
   return buffer.copyOf(size)
 }
 
-private suspend fun share(core: AppCore, activity: Activity) {
+suspend fun shareLog(activity: Activity, export: suspend (OutputStream) -> Unit) {
   val file = activity.cacheDir.resolve("shared/gallery-log.txt")
   withContext(Dispatchers.IO) {
     file.parentFile?.mkdirs()
-    file.outputStream().use { core.appLog.export(it) }
+    file.outputStream().use { export(it) }
   }
   val uri = FileProvider.getUriForFile(activity, "${BuildConfig.APPLICATION_ID}.files", file)
   val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)

@@ -10,8 +10,12 @@ object Suites {
   val pending = mapOf(
     "actions" to "slice 16, appendix B as a fixture",
     "viewer-eligibility" to "slice 15, the viewer menu",
-    "sync" to "slice 6, sync scenarios",
-    "sync-canonical-schema" to "slice 6, the canonical export",
+  )
+
+  /** Suites that a module runs in its own tests, because they need more than pure functions. */
+  val elsewhere = mapOf(
+    "sync" to "core:sync, SyncFixtureTest",
+    "sync-canonical-schema" to "core:db, CanonicalExportTest",
   )
 
   val fixturesDir: File = File(requireNotNull(System.getProperty("gallery.fixtures.dir")) { "gallery.fixtures.dir is not set" })

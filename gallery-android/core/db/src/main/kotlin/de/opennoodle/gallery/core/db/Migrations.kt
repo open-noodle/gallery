@@ -26,7 +26,9 @@ class Migrations internal constructor(internal val scripts: List<() -> String>) 
     val Core = Migrations(
       (1..LATEST).map { version ->
         {
-          checkNotNull(Migrations::class.java.getResource("schema/$version.sql")) { "no schema/$version.sql" }.readText()
+          // The whole path: R8 moves classes to other packages, and files stay where they are.
+          val path = "/de/opennoodle/gallery/core/db/schema/$version.sql"
+          checkNotNull(Migrations::class.java.getResource(path)) { "no schema/$version.sql" }.readText()
         }
       },
     )

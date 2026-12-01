@@ -8,6 +8,7 @@ dependencies {
   // Only the interface: which SQLite runs is passed in. On the JVM the tests run the same version the app bundles.
   api(libs.sqlite)
   testFixturesImplementation(project(":core:api"))
+  testFixturesImplementation(libs.sqlite.bundled)
   testImplementation(libs.sqlite.bundled)
   testImplementation(libs.coroutines.test)
   testImplementation(libs.serialization.json)

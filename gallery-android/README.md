@@ -21,7 +21,8 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 
 | `tools/testserver.sh up` | throwaway servers: current Gallery, an older one, stock Immich, each with an identity provider |
 | `mise //gallery-android:e2e` | sign-in against those servers on the emulator `ANDROID_SERIAL` names |
-| `GNA_TESTSERVERS=1 ./gradlew :core:rest:test` | the same servers without a device |
+| `GNA_TESTSERVERS=1 ./gradlew :core:rest:test :core:sync:test` | sign-in and sync against the same servers, without a device |
+| `./gradlew :core:sync:scaleTest` | syncs of 100,000 and more photos in little memory, with their numbers |
 
 A release build is signed with `GALLERY_PREVIEW_KEYSTORE`, `GALLERY_PREVIEW_KEYSTORE_PASSWORD`, `GALLERY_PREVIEW_KEY_ALIAS`
 and `GALLERY_PREVIEW_KEY_PASSWORD`, or with the debug key when the first is unset.
@@ -63,6 +64,15 @@ git add bench/results/slice-N               # CI checks them: tools/compare.py c
 `core:db` is SQL over the bundled SQLite (why: [`specs/research/2026-12-01-native-android-database-spike.md`](../specs/research/2026-12-01-native-android-database-spike.md)).
 A schema change is a new `schema/N.sql`, never an edit of one that shipped, plus its frozen copy in `src/test/resources`; the
 test prints it. A remote table is also an entry of `RemoteTable`.
+
+## Sync
+
+`core:sync` holds the rules of spec 4.4. `SyncEntity` names every type with how its line is read, so a new one is one entry, and
+`SyncEntityTest` fails while the server has a type or field that is not there. `SyncRequest` names what brings it; which are asked
+for is `requestTypes`. `SyncDeathTest` ends the process at every step and needs no change for a new type.
+
+What any core has to do is in `testing:conformance` (4.10, rule 6), said with ports only; `Category(Fork::class)` marks what only
+Gallery needs. Streams recorded from the Flutter app: `fixtures/sync`.
 
 ## Generated, never committed
 
