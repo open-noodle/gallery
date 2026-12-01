@@ -133,7 +133,7 @@ describe('/server', () => {
         // The full list mirrors the SyncRequestType enum; pin the fork's space-album types,
         // which mobile's sync gate opens on (capability signalling).
         syncRequestTypes: expect.arrayContaining([
-          'AssetsV1',
+          'AssetsV2',
           'SharedSpacesV1',
           'SharedSpaceAlbumsV1',
           'SharedSpaceAlbumLinksV1',

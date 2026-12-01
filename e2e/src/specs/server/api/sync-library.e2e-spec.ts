@@ -189,7 +189,7 @@ describe('/sync — library streams', () => {
       });
 
       // Set up a partner relationship: ownerOfLib shares with partner.
-      await request(app).post(`/partners/${ownerOfLib.userId}`).set(asBearerAuth(partner.accessToken)).expect(201);
+      await utils.createPartner(partner.accessToken, ownerOfLib.userId);
 
       const lines = await syncStream(partner.accessToken, [SyncRequestType.LibrariesV1], true);
       const libraryLines = lines.filter((l) => l.type === 'LibraryV1');

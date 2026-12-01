@@ -130,7 +130,7 @@ describe('/sync — shared-space streams', () => {
       const partnerSpace = await utils.createSpace(admin.accessToken, { name: 'Partner Not Visible' });
       // admin is already partnered-with-by anyone? No — we set up a fresh
       // partner relationship: admin shares with partner.
-      await request(app).post(`/partners/${admin.userId}`).set(asBearerAuth(partner.accessToken)).expect(201);
+      await utils.createPartner(partner.accessToken, admin.userId);
 
       const lines = await syncStream(partner.accessToken, [SyncRequestType.SharedSpacesV1], true);
       const spaceLines = lines.filter((l) => l.type === 'SharedSpaceV1');
