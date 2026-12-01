@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -22,6 +23,7 @@ import mockwebserver3.RecordedRequest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assume.assumeNotNull
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.net.Inet4Address
@@ -72,7 +74,7 @@ class AddressesOnDeviceTest {
       }
       shell("cmd location set-location-enabled true")
       shell("svc wifi enable")
-      val name = withTimeout(60_000) {
+      val name = withTimeoutOrNull(60_000) {
         var read = core.wifi.read()
         while (read == null) {
           delay(500)
@@ -80,6 +82,8 @@ class AddressesOnDeviceTest {
         }
         read
       }
+      // Emulators that share one network daemon may get no address there: start one with -feature -WiFiPacketStream.
+      assumeNotNull(name)
       val own = withTimeout(60_000) {
         while (ownAddress() == null) delay(200)
         ownAddress()!!
@@ -88,7 +92,7 @@ class AddressesOnDeviceTest {
       val origin = "http://127.0.0.1:${away.web.port}"
       core.sessions.signIn(account, SessionSecret(endpoint, "a-token", SignedInUser("", ""), setOf(origin), setOf(origin)))
       core.addresses.disclose()
-      core.addresses.setWifi(name)
+      core.addresses.setWifi(name!!)
       val local = "http://${own.hostAddress}:${home.web.port}"
       val id = core.addresses.setLocal(local)!!
       core.addresses.setEnabled(true)
