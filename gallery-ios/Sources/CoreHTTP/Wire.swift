@@ -143,6 +143,10 @@ public final class Wire: Sendable {
   /// Nothing under way goes on.
   func endAll() { renew { _ in true } }
 
+  /// The process may be suspended now. What it would find broken when it goes on, perhaps on another network, must not be sent
+  /// again before anyone looked.
+  func endWhatIsSentAgain() { renew { $0.isExposed && $0.isSentAgain } }
+
   private func renew(ending ends: @Sendable (Flight) -> Bool) {
     let old = open.withLock { open in
       defer { open = Self.make(certificates, anchors, configure) }
@@ -192,7 +196,7 @@ public final class Wire: Sendable {
 
   private func exchange(_ outgoing: Outgoing, _ watch: Watch?) async throws -> Answer {
     let (request, scope) = try request(outgoing)
-    let flight = Flight(isExposed: !outgoing.url.isHTTPS && !outgoing.url.isLoopback)
+    let flight = Flight(outgoing)
     // In the lock a change of the network waits until the request is with the old session, which it then ends.
     try open.withLock { open in
       if let objection = scope?.guardian.objection(outgoing.url, outgoing.pinned) { throw objection }
@@ -239,7 +243,7 @@ public final class Wire: Sendable {
     return try open.withLock { open in
       if let objection = scope?.guardian.objection(outgoing.url, outgoing.pinned) { throw objection }
       let task = open.session.webSocketTask(with: request)
-      let flight = Flight(isExposed: !outgoing.url.isHTTPS && !outgoing.url.isLoopback)
+      let flight = Flight(outgoing)
       open.flights.add(flight, task)
       task.resume()
       return EventSocket(task, opened: flight)
@@ -291,9 +295,14 @@ final class Flight: Sendable {
   let later = Later<(Data, HTTPURLResponse)>()
   /// Over plain http to another machine.
   let isExposed: Bool
+  /// `URLSession` sends these again by itself when their connection breaks, twice, on new connections (measured, macOS 26).
+  let isSentAgain: Bool
   private let state = Mutex(State())
 
-  init(isExposed: Bool) { self.isExposed = isExposed }
+  init(_ outgoing: Outgoing) {
+    isExposed = !outgoing.url.isHTTPS && !outgoing.url.isLoopback
+    isSentAgain = outgoing.method != "POST" && outgoing.method != "PATCH"
+  }
 
   func watched(_ unwatch: @escaping @Sendable () -> Void) {
     let late = state.withLock { state in

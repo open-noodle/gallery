@@ -30,6 +30,8 @@ struct Reply: Sendable {
   var delay = 0.0
   /// A byte of the body at a time, this far apart.
   var trickle = 0.0
+  /// No answer: the connection breaks.
+  var hangsUp = false
 
   func with(_ name: String, _ value: String) -> Reply {
     var copy = self
@@ -144,7 +146,7 @@ final class LocalServer: Sendable {
           return state.answers[request.path]
         }
         let reply = await answer?(request) ?? .json(#"{"message":"Cannot \#(request.method) \#(request.path)"}"#, 404)
-        guard await Self.write(reply, to: connection) else { break }
+        guard !reply.hangsUp, await Self.write(reply, to: connection) else { break }
       }
       connection.cancel()
     }

@@ -103,6 +103,10 @@ public final class ServerConnection: ServerLinks {
     sessions.state.observe { [weak self] in self?.sessionChanged() }
     foreground.observe { [weak self] in
       guard let self else { return }
+      if !self.foreground.value {
+        wire.endWhatIsSentAgain()
+        plain.endWhatIsSentAgain()
+      }
       reachability.foreground(self.foreground.value)
       confirmOnScreen()
     }
@@ -243,7 +247,7 @@ public final class ServerConnection: ServerLinks {
   }
 
   /// Without access to the local network the system says there is no network at all.
-  private func isDenied(_ url: ServerURL, _ error: ServerUnavailable) async -> Bool {
+  func isDenied(_ url: ServerURL, _ error: ServerUnavailable) async -> Bool {
     guard error.cause == .notConnectedToInternet, network.isConnected else { return false }
     return await localNetworkDenied(url)
   }

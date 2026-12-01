@@ -174,6 +174,35 @@ struct SecretsStayTests {
     #expect(rig.sessions.state.value == .active(session))
   }
 
+  /// `URLSession` sends a GET again by itself, on a new connection. Found here; nothing turns it off.
+  @Test func whatIsSentAgainByItselfEndsWithItsNetworkAndWithTheScreen() async throws {
+    let rig = try await rig()
+    let session = try await rig.signIn(nil, rig.server.at("nas.lan"))
+    rig.server.set("/api/x", Reply(hangsUp: true))
+    #expect(await rig.get(of: session) == "unreachable")
+    #expect(rig.server.requests.count == 3, "as it does today")
+    rig.server.forget()
+    _ = await rig.connection.check()
+    rig.server["/api/x"] = { [network = rig.network] _ in
+      network.moveTo("cafe")
+      return Reply(hangsUp: true)
+    }
+    #expect(await rig.get(of: session) == "unreachable")
+    await aMoment()
+    #expect(rig.server.sent("/api/x").count == 1)
+    rig.network.moveTo("home")
+    rig.foreground.set(true)
+    _ = await rig.connection.check()
+    rig.server.forget()
+    rig.server["/api/x"] = { [foreground = rig.foreground] _ in
+      foreground.set(false)
+      return Reply(hangsUp: true)
+    }
+    #expect(await rig.get(of: session) == "unreachable")
+    await aMoment()
+    #expect(rig.server.sent("/api/x").count == 1)
+  }
+
   /// Nobody has told the app yet: the answer still came from a network that is not the one it was asked on.
   @Test func anAnswerFromAnotherNetworkIsNotBelieved() async throws {
     let rig = try await rig()
