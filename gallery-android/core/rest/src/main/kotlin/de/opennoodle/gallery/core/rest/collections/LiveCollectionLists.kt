@@ -12,7 +12,6 @@ import de.opennoodle.gallery.core.api.ServerSpace
 import de.opennoodle.gallery.core.api.ServerUser
 import de.opennoodle.gallery.core.api.SpaceActivity
 import de.opennoodle.gallery.core.api.SpacePerson
-import de.opennoodle.gallery.core.http.ApiRequest
 import de.opennoodle.gallery.core.http.HttpTransport
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
@@ -20,9 +19,9 @@ import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Session
-import kotlinx.serialization.SerializationException
+import de.opennoodle.gallery.core.rest.json
+import de.opennoodle.gallery.core.rest.rows
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -109,14 +108,9 @@ class LiveCollectionLists(
   /** Null while the server has not been asked. */
   private fun has(capability: Capability): Boolean? = capabilities().let { if (capability in it) true else if (it.loaded) false else null }
 
-  private suspend fun Session.json(path: List<String>, query: List<Pair<String, Any?>> = emptyList()): JsonElement = try {
-    Json.parseToJsonElement(transport(this).execute(ApiRequest("GET", path, query)))
-  } catch (_: SerializationException) {
-    unreadable()
-  }
+  private suspend fun Session.json(path: List<String>): JsonElement = transport(this).json("GET", path) ?: unreadable()
 
-  private suspend fun Session.rows(path: List<String>, query: List<Pair<String, Any?>> = emptyList()): List<JsonObject> =
-    (json(path, query) as? JsonArray ?: unreadable()).filterIsInstance<JsonObject>()
+  private suspend fun Session.rows(path: List<String>, query: List<Pair<String, Any?>> = emptyList()): List<JsonObject> = transport(this).rows(path, query)
 
   /** What is no answer of this server's is as good as none. */
   private fun unreadable(): Nothing = throw AppException(AppError.Unreachable)

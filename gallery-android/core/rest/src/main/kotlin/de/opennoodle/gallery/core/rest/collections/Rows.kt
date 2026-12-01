@@ -8,18 +8,16 @@ import de.opennoodle.gallery.core.api.ServerUser
 import de.opennoodle.gallery.core.api.SpaceActivity
 import de.opennoodle.gallery.core.api.SpacePerson
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.rest.bool
+import de.opennoodle.gallery.core.rest.id
+import de.opennoodle.gallery.core.rest.int
+import de.opennoodle.gallery.core.rest.rows
+import de.opennoodle.gallery.core.rest.text
+import de.opennoodle.gallery.core.rest.time
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.booleanOrNull
-import kotlinx.serialization.json.intOrNull
-import java.time.DateTimeException
-import java.time.Instant
-import java.time.LocalDate
-import java.time.OffsetDateTime
-import java.time.ZoneOffset
 
 // One row of each list, or null for one that names nothing.
 
@@ -70,27 +68,4 @@ internal fun user(json: JsonObject): ServerUser? {
     json.id("id") ?: return null, json.text("name").orEmpty(), json.text("email").orEmpty(), json.text("avatarColor"), !json.text("profileImagePath").isNullOrEmpty(),
     json.time("profileChangedAt") ?: 0,
   )
-}
-
-private fun JsonObject.primitive(name: String) = (get(name) as? JsonPrimitive)?.takeIf { it !is JsonNull }
-private fun JsonObject.text(name: String) = primitive(name)?.content
-private fun JsonObject.bool(name: String) = primitive(name)?.booleanOrNull
-private fun JsonObject.int(name: String) = primitive(name)?.intOrNull
-private fun JsonObject.id(name: String) = get(name)?.let(::id)
-private fun JsonObject.rows(name: String) = (get(name) as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
-private fun id(json: JsonElement): RemoteId? = (json as? JsonPrimitive)?.content?.let(RemoteId::parse)
-
-/** A day alone is its midnight in UTC. */
-private fun JsonObject.time(name: String): Long? = primitive(name)?.takeIf { it.isString }?.content?.let { text ->
-  try {
-    when {
-      'T' !in text -> LocalDate.parse(text).atStartOfDay(ZoneOffset.UTC).toInstant()
-      text.endsWith('Z') -> Instant.parse(text)
-      else -> OffsetDateTime.parse(text).toInstant()
-    }.toEpochMilli()
-  } catch (_: DateTimeException) {
-    null
-  } catch (_: ArithmeticException) {
-    null
-  }
 }

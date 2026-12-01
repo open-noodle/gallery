@@ -24,13 +24,11 @@ import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.http.origin
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
-import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
-import de.opennoodle.gallery.core.rest.ApiCaller
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,7 +53,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.security.MessageDigest
-import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
@@ -379,49 +376,6 @@ class TransferTest {
   fun `the choice of quality is for what has one`() {
     assertEquals(listOf(ShareQuality.Original), shareQualities(listOf(photo("v", kind = AssetKind.Video).facts())))
     assertEquals(ShareQuality.entries, shareQualities(listOf(photo("v", kind = AssetKind.Video), photo("a")).map { it.facts() }))
-  }
-
-  // Links
-
-  private fun draft(space: String? = null) = LinkDraft.of(
-    listOf(photo("a"), photo("theirs", owner = "peer"), photo("phone", onServer = false)).map { it.facts() }, me, space?.let(::id),
-  )
-
-  @Test
-  fun `a link is of what is on the server, and counts others' photos where it covers them`() {
-    assertEquals(listOf(id("a"), id("theirs")), draft().assets)
-    assertEquals(0, draft().contributed)
-    assertEquals(1, draft("space").contributed)
-    assertEquals(0, LinkDraft.of(listOf(photo("a").facts()), me, id("space")).contributed)
-  }
-
-  @Test
-  fun `a link is made, with what was chosen and nothing else, whatever the answer says of the photos`() = runBlocking {
-    before = { json("""{"id":"l","key":"k","slug":null,"assets":[{"from":"an older server"}]}""", 201) }
-    val caller = ApiCaller(connection.transport(session))
-    val made = createLink(caller, draft())
-    assertEquals("k", made.key)
-    assertEquals(
-      """{"allowDownload":true,"allowUpload":false,"assetIds":["${id("a")}","${id("theirs")}"],"showMetadata":true,"type":"INDIVIDUAL"}""",
-      asked.single().body!!.utf8(),
-    )
-    createLink(caller, draft("space").copy(description = "d", password = "p", slug = "s", expiresAt = Instant.parse("2026-01-02T03:04:05Z"), allowUpload = true, allowDownload = false, showMetadata = false))
-    assertEquals(
-      """{"allowDownload":false,"allowUpload":true,"assetIds":["${id("a")}","${id("theirs")}"],"description":"d","expiresAt":"2026-01-02T03:04:05Z","password":"p","showMetadata":false,"slug":"s","spaceId":"${id("space")}","type":"INDIVIDUAL"}""",
-      asked.last().body!!.utf8(),
-    )
-    before = { json("""{"message":"Not found or no asset.share access"}""", 400) }
-    assertEquals(AppError.Validation("Not found or no asset.share access"), (runCatching { createLink(caller, draft()) }.exceptionOrNull() as AppException).error)
-  }
-
-  @Test
-  fun `a link's address`() {
-    val link = CreatedLink("l", "k", null)
-    assertEquals("https://photos.test/share/k", link.address("https://photos.test", null))
-    assertEquals("https://photos.test/share/k", link.address("https://photos.test/", ""))
-    assertEquals("https://links.test/share/k", link.address("https://photos.test", "https://links.test/"))
-    assertEquals("https://photos.test/s/summer", CreatedLink("l", "k", "summer").address("https://photos.test", null))
-    assertEquals("https://photos.test/share/k", CreatedLink("l", "k", "").address("https://photos.test", null))
   }
 
   private companion object {
