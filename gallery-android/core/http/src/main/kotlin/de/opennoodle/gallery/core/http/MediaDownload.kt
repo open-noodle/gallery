@@ -78,7 +78,6 @@ private fun Response.write(onProgress: (Long, Long?) -> Unit, to: (MediaHead) ->
       read += count
       onProgress(read, head.length)
     }
-    if (head.length != null && read != head.length) throw AppException(AppError.Unreachable)
   }
   return head
 }

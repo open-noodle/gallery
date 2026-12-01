@@ -3,17 +3,6 @@ package de.opennoodle.gallery.core.rest.transfer
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.AssetVisibility
-import de.opennoodle.gallery.core.api.DeviceAccess
-import de.opennoodle.gallery.core.api.DeviceAlbum
-import de.opennoodle.gallery.core.api.DeviceAlbumId
-import de.opennoodle.gallery.core.api.AlbumSelection
-import de.opennoodle.gallery.core.api.DeviceCatalogPort
-import de.opennoodle.gallery.core.api.DeviceLibrary
-import de.opennoodle.gallery.core.api.FileVersion
-import de.opennoodle.gallery.core.api.HashStatus
-import de.opennoodle.gallery.core.api.IndexPhase
-import de.opennoodle.gallery.core.api.IndexStatus
-import de.opennoodle.gallery.core.api.NewDeviceFile
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SessionStore
@@ -21,7 +10,7 @@ import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.SharedFile
 import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.StoredSession
-import de.opennoodle.gallery.core.api.TaskProgress
+import de.opennoodle.gallery.core.api.TaskProgressStore
 import de.opennoodle.gallery.core.api.TaskState
 import de.opennoodle.gallery.core.api.facts
 import de.opennoodle.gallery.core.api.shareQualities
@@ -47,10 +36,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -62,16 +49,11 @@ import mockwebserver3.SocketEffect
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.IOException
-import java.io.OutputStream
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
@@ -133,7 +115,9 @@ class TransferTest {
       sessions.signIn(AccountKey(me, "here"), SessionSecret("$endpoint", "token", SignedInUser("", ""), setOf(endpoint.origin), setOf(endpoint.origin)))
     }
   }
-  private val tasks = TaskProgress()
+  private val tasks = TaskProgressStore()
+
+  private fun shown() = tasks.tasks.value.values
 
   @After
   fun stop() {
@@ -150,7 +134,7 @@ class TransferTest {
     null, 0,
   )
 
-  private fun device(name: String) = DeviceKey("external_primary", "1", name.hashCode().toLong())
+  private fun device(name: String) = Phone.device(name)
 
   private fun original(name: String, bytes: ByteArray = name.toByteArray(), type: String = "image/jpeg") {
     kept["/api/assets/${id(name)}/original"] = type to bytes
@@ -161,56 +145,6 @@ class TransferTest {
   }
 
   // Downloads
-
-  /** The phone's media store, and the index over it. */
-  private inner class Phone : DeviceLibrary, DeviceCatalogPort {
-    val files = LinkedHashMap<DeviceKey, Pair<String, ByteArray>>()
-    val pending = CopyOnWriteArrayList<String>()
-    val checksums = HashMap<DeviceKey, ByteArray>()
-    val indexed = HashSet<DeviceKey>()
-    var full = false
-    var edited = false
-
-    override suspend fun create(name: String, type: String?, isVideo: Boolean) = object : NewDeviceFile {
-      private val bytes = ByteArrayOutputStream()
-
-      init {
-        pending += name
-      }
-
-      override fun open(): OutputStream = if (!full) bytes else object : OutputStream() {
-        override fun write(b: Int) = throw IOException("write failed: ENOSPC (No space left on device)")
-      }
-
-      override suspend fun publish(): DeviceKey {
-        pending -= name
-        return device(name).also { files[it] = name + (if (isVideo) " video" else "") to bytes.toByteArray() }
-      }
-
-      override suspend fun discard() {
-        pending -= name
-      }
-    }
-
-    override val access = MutableStateFlow(DeviceAccess.None)
-    override val index = MutableStateFlow(IndexStatus(DeviceAccess.None, IndexPhase.Unknown, null, 0, emptySet()))
-    override val hashing: Flow<HashStatus> = emptyFlow()
-    override fun albums(account: AccountKey?): Flow<List<DeviceAlbum>> = emptyFlow()
-    override suspend fun choose(account: AccountKey, choices: Map<DeviceAlbumId, AlbumSelection>) = Unit
-    override suspend fun refresh() {
-      indexed += files.keys
-    }
-
-    override suspend fun retryFailed() = Unit
-    override suspend fun currentVersion(key: DeviceKey) = files[key]?.let { FileVersion(it.second.size.toLong() + if (edited) 1 else 0, 1, 1) }
-    override suspend fun storeChecksum(key: DeviceKey, version: FileVersion, sha1: ByteArray): Boolean {
-      check(key in indexed) { "there is no row to store it with" }
-      checksums[key] = sha1
-      return true
-    }
-
-    override suspend fun rememberUploaded(key: DeviceKey, sha1: ByteArray) = Unit
-  }
 
   private val phone = Phone()
   private val downloads by lazy { session.let { Downloads(scope, sessions, connection, phone, phone, tasks) } }
@@ -229,8 +163,8 @@ class TransferTest {
     assertTrue(phone.files.getValue(device("a.jpg")).second.contentEquals(large))
     assertEquals("hashed as it came, so it is not backed up again", sha1(large), phone.checksums.getValue(device("a.jpg")).toList())
     assertEquals(2, phone.checksums.size)
-    assertEquals(listOf("a.jpg", "b.mp4"), tasks.tasks.value.map { it.name }.sortedBy { it })
-    assertTrue(tasks.tasks.value.all { it.state == TaskState.Done && it.done == 1 })
+    assertEquals(listOf("a.jpg", "b.mp4"), shown().map { it.label }.sorted())
+    assertTrue(shown().all { it.state == TaskState.Done() })
     assertTrue(asked.all { it.url.encodedPath.endsWith("/original") && it.url.query == null })
   }
 
@@ -255,7 +189,15 @@ class TransferTest {
     assertEquals(4, result.failed.size)
     assertEquals(listOf("a.jpg"), phone.files.values.map { it.first })
     assertEquals(emptyList<String>(), phone.pending)
-    assertEquals(4, tasks.tasks.value.count { it.state == TaskState.Failed })
+    assertEquals(4, shown().count { it.state is TaskState.Failed })
+  }
+
+  @Test
+  fun `what is no file is not saved as one`() = runBlocking {
+    original("text", type = "text/plain")
+    original("json", type = "application/json")
+    assertEquals(2, downloads.start(listOf(photo("text"), photo("json"))).await().failed.size)
+    assertEquals(0, phone.files.size)
   }
 
   @Test
@@ -273,14 +215,14 @@ class TransferTest {
     original("b")
     before = { if ("${id("a")}" in it.url.encodedPath) null.also { hold.await(10, TimeUnit.SECONDS) } else null }
     val running = downloads.start(listOf(photo("a"), photo("b")))
-    withTimeout(10_000) { tasks.tasks.first { all -> all.any { it.name == "b.jpg" && it.state == TaskState.Done } } }
-    tasks.cancel(tasks.tasks.value.single { it.name == "a.jpg" }.id)
+    withTimeout(10_000) { tasks.tasks.first { all -> all.values.any { it.label == "b.jpg" && it.state == TaskState.Done() } } }
+    tasks.cancel(shown().single { it.label == "a.jpg" }.id)
     val result = withTimeout(5_000) { running.await() }
     hold.countDown()
     assertEquals(listOf(id("b")) to listOf(id("a")), result.done to result.cancelled)
     assertEquals(emptyMap<RemoteId, AppError>(), result.failed)
     assertEquals(emptyList<String>(), phone.pending)
-    assertEquals(TaskState.Cancelled, tasks.tasks.value.single { it.name == "a.jpg" }.state)
+    assertEquals(TaskState.Cancelled, shown().single { it.label == "a.jpg" }.state)
   }
 
   @Test
@@ -350,7 +292,7 @@ class TransferTest {
     assertEquals(listOf("edited=false", "edited=true"), asked.map { it.url.query })
     assertEquals("image/jpeg", (result.files[0] as SharedFile.Copy).type)
     assertEquals(0 to null, result.failed to result.error)
-    assertEquals(1.0, tasks.tasks.value.single().fraction, 0.0)
+    assertEquals(TaskState.Done(), shown().single().state)
   }
 
   @Test
@@ -366,6 +308,7 @@ class TransferTest {
   @Test
   fun `without a preview the phone's own file does, unless it is not what the photo looks like`() {
     assertEquals(listOf("a.jpg on the phone"), texts(share(photo("a", onDevice = true), quality = ShareQuality.Preview)))
+    original("a")
     val edited = share(photo("a", onDevice = true, edited = true), quality = ShareQuality.Preview)
     assertEquals(emptyList<String>() to AppError.Gone, texts(edited) to edited.error)
     assertEquals(1, edited.failed)
@@ -394,7 +337,7 @@ class TransferTest {
     val result = share(photo("a", "x.jpg"), photo("b", "x.jpg"), photo("c", "/"))
     assertEquals(listOf("x.jpg: b", "${id("c")}: c"), texts(result))
     assertEquals(1 to AppError.Gone, result.failed to result.error)
-    assertEquals(TaskState.Failed, tasks.tasks.value.single().state)
+    assertEquals(TaskState.Failed(AppError.Gone), shown().single().state)
   }
 
   @Test
@@ -404,14 +347,14 @@ class TransferTest {
     original("b")
     before = { if ("${id("b")}" in it.url.encodedPath) null.also { hold.await(10, TimeUnit.SECONDS) } else null }
     val running = shares.prepare(listOf(photo("a"), photo("b")), ShareQuality.Original)
-    withTimeout(10_000) { tasks.tasks.first { it.singleOrNull()?.done == 1 } }
+    withTimeout(10_000) { tasks.tasks.first { it.values.singleOrNull()?.state == TaskState.Running(1_000, 2_000) } }
     assertEquals(listOf("a.jpg"), left())
-    tasks.cancel(tasks.tasks.value.single().id)
+    tasks.cancel(shown().single().id)
     running.join()
     hold.countDown()
     assertTrue(running.isCancelled)
     assertEquals(emptyList<String>(), left())
-    assertEquals(TaskState.Cancelled, tasks.tasks.value.single().state)
+    assertEquals(TaskState.Cancelled, shown().single().state)
   }
 
   @Test

@@ -111,7 +111,7 @@ class ScopeOracleTest {
   fun `every timeline shows what its rules say, in order, each photo once`() {
     val sizes = HashMap<String, Int>()
     for (seed in 1L..80L) world {
-      random(seed)
+      everyPath(seed)
       val model = model()
       val scopes = listOf(
         TimelineScope.Favorites, TimelineScope.Archive, TimelineScope.Trash, TimelineScope.Videos, TimelineScope.RecentlyTaken,

@@ -206,13 +206,11 @@ private class Rule(private val selection: List<AssetFacts>, private val surface:
     return if (others.isNotEmpty()) offer(ActionVerb.Favorite, others) else offer(ActionVerb.Unfavorite, candidates)
   }
 
-  private fun archive(): Eligibility {
-    if (surface == Surface.Locked) return Eligibility.Hidden
-    return if (owned.any { !it.isArchived }) {
-      offer(ActionVerb.Archive, owned.filter { it.visibility == AssetVisibility.Timeline })
-    } else {
-      offer(ActionVerb.Unarchive, owned.filter { it.isArchived })
-    }
+  /** Locked photos are in neither direction, and hold back the one out of the archive. */
+  private fun archive(): Eligibility = if (owned.any { !it.isArchived }) {
+    offer(ActionVerb.Archive, owned.filter { it.visibility == AssetVisibility.Timeline })
+  } else {
+    offer(ActionVerb.Unarchive, owned.filter { it.isArchived })
   }
 
   /** Stacking takes at least two photos; those in a stack already bring it along. */

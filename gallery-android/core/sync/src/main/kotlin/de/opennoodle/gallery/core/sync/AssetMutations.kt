@@ -8,7 +8,8 @@ import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.TaskKind
-import de.opennoodle.gallery.core.api.TaskProgress
+import de.opennoodle.gallery.core.api.TaskProgressStore
+import de.opennoodle.gallery.core.api.TaskRun
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.Transaction
 import de.opennoodle.gallery.core.db.belongsTo
@@ -59,7 +60,7 @@ class AssetMutations(
   private val connection: ServerConnection,
   private val db: CoreDatabase,
   private val capabilities: () -> Capabilities,
-  private val tasks: TaskProgress = TaskProgress(),
+  private val tasks: TaskProgressStore = TaskProgressStore(),
   private val device: DeviceDeletion = DeviceDeletion.Off,
   /** The server has more to say about it, such as the names of a place. */
   private val onChanged: () -> Unit = {},
@@ -99,7 +100,7 @@ class AssetMutations(
     MutationResult(emptyList(), mutation.assets.associateWith { error }, error = error)
 
   private suspend fun perform(session: Session, mutation: Mutation): MutationResult {
-    val task = tasks.begin(TaskKind.Action, mutation.assets.size, mutation.verb)
+    val task = TaskRun.begin(tasks, TaskKind.Bulk, mutation.assets.size, "", mutation.verb)
     try {
       val result = Performing(session, MutationServer(connection.transport(session)) { Capability.ViewerFavorites in capabilities() }, task).run(mutation)
       result.error?.let { error ->
@@ -120,7 +121,7 @@ class AssetMutations(
     }
   }
 
-  private inner class Performing(private val session: Session, private val server: MutationServer, private val task: TaskProgress.Handle) {
+  private inner class Performing(private val session: Session, private val server: MutationServer, private val task: TaskRun) {
     private val done = ArrayList<RemoteId>()
     private val failed = LinkedHashMap<RemoteId, AppError>()
     private var count = 0

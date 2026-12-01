@@ -10,7 +10,7 @@ import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.SyncStatusPort
-import de.opennoodle.gallery.core.api.TaskProgress
+import de.opennoodle.gallery.core.api.TaskProgressStore
 import de.opennoodle.gallery.core.api.TaskState
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.TimelineScope
@@ -62,7 +62,8 @@ interface MutationCoreUnderTest : AutoCloseable {
 /** What a core is given. */
 class MutationWorld {
   var capabilities = Capabilities(setOf(Capability.ViewerFavorites, Capability.Trash), loaded = true)
-  val tasks = TaskProgress()
+  val tasks = TaskProgressStore()
+  val task: TaskState get() = tasks.tasks.value.values.single().state
   val device = FakeDevice()
 
   /** Photos of one request. */
@@ -379,14 +380,13 @@ abstract class MutationConformance {
     assets.delay = { if ("\"d\"" in it) second.await(10, TimeUnit.SECONDS) }
     val task = core.mutations.start(Mutation.Archive(ids(*NAMES.take(7).toTypedArray())))
     timeline.until("d", "e", "f", "g", "h")
-    assertEquals(3, world.tasks.tasks.value.single().done)
+    assertEquals(TaskState.Running(3, 7), world.task)
     assertFalse(task.isCompleted)
     second.countDown()
     assertEquals(7, task.await().done.size)
     timeline.until("h")
     assertEquals(3, assets.calls.size)
-    val shown = world.tasks.tasks.value.single()
-    assertEquals(listOf(ActionVerb.Archive, 7, 7, TaskState.Done), listOf(shown.verb, shown.total, shown.done, shown.state))
+    assertEquals(ActionVerb.Archive to TaskState.Done(), world.tasks.tasks.value.values.single().verb to world.task)
   }
 
   @Test
@@ -400,7 +400,7 @@ abstract class MutationConformance {
     assertTrue(result.error is AppError.Validation)
     timeline.until()
     assertEquals("only what was done is taken back", Mutation.Unarchive(result.done), result.undo)
-    assertEquals(TaskState.Failed, world.tasks.tasks.value.single().state)
+    assertEquals(TaskState.Failed(result.error!!), world.task)
   }
 
   @Test
@@ -428,7 +428,7 @@ abstract class MutationConformance {
   fun `when the server goes away, what was done is done and the rest failed, and nothing is asked again later`() = scene {
     photos(*NAMES.take(7).toTypedArray())
     val timeline = open()
-    assets.instead = { call -> if ("\"d\"" in call) json(data("message" to "busy"), 503) else null }
+    assets.instead = { call -> if ("\"d\"" in call) json(data("message" to "busy"), 500) else null }
     val result = perform(Mutation.Archive(ids(*NAMES.take(7).toTypedArray())))
     assertEquals(ids("a", "b", "c"), result.done)
     assertEquals(ids("d", "e", "f", "g").toSet(), result.failed.keys)
@@ -479,7 +479,7 @@ abstract class MutationConformance {
     screen.cancel()
     answered.countDown()
     timeline.until("b")
-    withTimeout(5_000) { world.tasks.tasks.first { it.single().state == TaskState.Done } }
+    withTimeout(5_000) { world.tasks.tasks.first { it.values.single().state == TaskState.Done() } }
   }
 
   @Test
@@ -564,7 +564,7 @@ abstract class MutationConformance {
     val declined = perform(Mutation.Trash(ids("a"), listOf(file)))
     assertTrue(declined.declined && !declined.isSuccess && declined.done.isEmpty())
     assertEquals(emptyList<String>(), assets.calls)
-    assertEquals(TaskState.Cancelled, world.tasks.tasks.value.single().state)
+    assertEquals(TaskState.Cancelled, world.task)
     world.device.answer = { it.toSet() }
     world.device.whenAsked = { assertEquals(emptyList<String>(), assets.calls) }
     val result = perform(Mutation.Trash(ids("a"), listOf(file)))
