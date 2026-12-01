@@ -122,7 +122,7 @@ A new database on a **bundled** SQLite. It keeps Flutter's entity vocabulary (th
   │
  feature:* ── screens and state holders. See: core:api, core:rest, core:image, ui:*, backup facade.
   │            Never another feature.
- ui:design  ui:motion  ui:timeline
+ ui:design  ui:motion  ui:timeline  ui:map (the only one that knows what draws maps)
   │
  core:backup  core:media  core:image      above core:api; media implements its ports
   │

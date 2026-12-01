@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
@@ -65,6 +64,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.coerceIn
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -156,7 +156,7 @@ fun MapScreen(
   val shown = (state.photos as? PhotosState.Shown)?.photos
   Surface(modifier.fillMaxSize().testTag("map-page"), color = MaterialTheme.colorScheme.surface) {
     BoxWithConstraints {
-      if (maxWidth >= WIDE) Beside(frame, shown, host) else Below(frame, shown, host, maxHeight)
+      if (maxWidth >= WIDE) Beside(frame, shown, host, (maxWidth * .42f).coerceIn(320.dp, 420.dp)) else Below(frame, shown, host, maxHeight)
       SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing))
     }
   }
@@ -187,11 +187,11 @@ private fun Below(frame: Frame, photos: ShownPhotos?, host: PhotosHost, height: 
 
 /** Tablets and phones lying: a pane. */
 @Composable
-private fun Beside(frame: Frame, photos: ShownPhotos?, host: PhotosHost) {
+private fun Beside(frame: Frame, photos: ShownPhotos?, host: PhotosHost, width: Dp) {
   Row {
     Box(Modifier.weight(1f).fillMaxHeight()) { Map(frame, Modifier.fillMaxSize(), 0.dp) }
     Column(
-      Modifier.widthIn(max = 420.dp).fillMaxWidth(.42f).fillMaxHeight()
+      Modifier.width(width).fillMaxHeight()
         .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.End)).padding(top = 12.dp),
     ) { List(frame, photos, host, Modifier.weight(1f)) }
   }

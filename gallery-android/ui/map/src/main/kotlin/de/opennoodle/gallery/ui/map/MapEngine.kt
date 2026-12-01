@@ -75,9 +75,10 @@ class MapState(position: MapPosition? = null) {
   }
 
   /** For a map that is not the engine's, as in a test. */
-  fun settle(position: MapPosition, visible: GeoBounds) {
+  fun settle(position: MapPosition, visible: GeoBounds, ground: Ground = Ground.Shown) {
     this.position = position
     this.visible = visible
+    this.ground = ground
   }
 
   internal sealed interface Move {

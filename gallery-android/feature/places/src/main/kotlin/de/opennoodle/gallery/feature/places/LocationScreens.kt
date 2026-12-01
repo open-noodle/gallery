@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,7 +50,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -69,6 +69,7 @@ import de.opennoodle.gallery.ui.map.MapContent
 import de.opennoodle.gallery.ui.map.MapEngine
 import de.opennoodle.gallery.ui.map.MapListener
 import de.opennoodle.gallery.ui.map.MapPosition
+import de.opennoodle.gallery.ui.map.MapState
 import de.opennoodle.gallery.ui.map.rememberMapState
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
@@ -162,16 +163,33 @@ fun LocationDialog(start: GeoPoint?, kit: MapKit, server: MapServer, save: suspe
     confirmButton = { TextButton(done, Modifier.testTag("update"), enabled = !busy && server.isOnline) { Text(tr(S.action_common_update)) } },
     dismissButton = { TextButton(onClose, Modifier.testTag("cancel")) { Text(tr(S.cancel)) } },
   )
+  // Kept here: what a dialog keeps by itself is its own window's.
   if (onMap) {
-    LocationPickerDialog(
-      draft.point, kit, server,
-      onChosen = {
-        draft = LocationDraft.of(it)
-        onMap = false
-      },
-      onClose = { onMap = false },
-    )
+    val pick = rememberPick(draft.point)
+    Dialog({ onMap = false }, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+      LocationPicker(
+        pick, kit, server,
+        onChosen = {
+          draft = LocationDraft.of(it)
+          onMap = false
+        },
+        onClose = { onMap = false },
+      )
+    }
   }
+}
+
+/** What is chosen on a map, and where that map is. */
+@Stable
+class Pick internal constructor(chosen: MutableState<GeoPoint?>, internal val map: MapState) {
+  var chosen: GeoPoint? by chosen
+}
+
+@Composable
+fun rememberPick(start: GeoPoint?): Pick {
+  val chosen = rememberSaveable(stateSaver = PointSaver) { mutableStateOf(start) }
+  val map = rememberMapState(if (start == null) MapPosition(GeoPoint(0.0, 0.0), 1.0) else MapPosition(start, PICK_ZOOM))
+  return remember(chosen, map) { Pick(chosen, map) }
 }
 
 @Composable
@@ -185,16 +203,11 @@ private fun Coordinate(text: String, onChange: (String) -> Unit, label: String, 
   )
 }
 
-@Composable
-private fun LocationPickerDialog(start: GeoPoint?, kit: MapKit, server: MapServer, onChosen: (GeoPoint) -> Unit, onClose: () -> Unit) {
-  Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { LocationPicker(start, kit, server, onChosen, onClose) }
-}
-
 /** A map on which a tap is a place. */
 @Composable
-fun LocationPicker(start: GeoPoint?, kit: MapKit, server: MapServer, onChosen: (GeoPoint) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
-  var chosen by rememberSaveable(stateSaver = PointSaver) { mutableStateOf(start) }
-  val map = rememberMapState(if (start == null) MapPosition(GeoPoint(0.0, 0.0), 1.0) else MapPosition(start, PICK_ZOOM))
+fun LocationPicker(pick: Pick, kit: MapKit, server: MapServer, onChosen: (GeoPoint) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+  var chosen by pick::chosen
+  val map = pick.map
   val messages = remember { SnackbarHostState() }
   val scope = rememberCoroutineScope()
   val haptics = LocalHaptics.current
@@ -234,12 +247,12 @@ fun LocationPicker(start: GeoPoint?, kit: MapKit, server: MapServer, onChosen: (
           Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).fillMaxWidth().padding(16.dp),
           Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
         ) {
-          Row(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite; heading() }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+          Row(Modifier.testTag("picked").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
             Icon(PlacesIcons.Globe, null, Modifier.size(18.dp))
-            Text(chosen?.let(LocationDraft::shown) ?: tr(S.map_tap_to_choose), Modifier.testTag("picked"), style = MaterialTheme.typography.titleMedium)
+            Text(chosen?.let(LocationDraft::shown) ?: tr(S.map_tap_to_choose), style = MaterialTheme.typography.titleMedium)
           }
           Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Button({ chosen?.let(onChosen) }, Modifier.heightIn(min = 48.dp).testTag("use-location"), enabled = chosen != null) { Text(tr(S.map_location_picker_page_use_location)) }
+            Button({ chosen?.let(onChosen) }, Modifier.weight(1f, fill = false).heightIn(min = 48.dp).testTag("use-location"), enabled = chosen != null) { Text(tr(S.map_location_picker_page_use_location)) }
             FloatingButton(PlacesIcons.Here, tr(S.map_my_location), "picker-here", enabled = !locating.isBusy) { locating.begin() }
           }
         }

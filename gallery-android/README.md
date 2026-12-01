@@ -194,6 +194,22 @@ a change invalidated its topic (`CollectionTopics`), or with `eachVisit`. Later 
 - **Partners** are in `CollectionsPort`. `TimelineHost` draws a partner's photos: `PlainTimeline` until the grid takes its place.
 - **Rows of Library** are `LibraryRows` in `Registry.library`; `LibraryTab.kt` draws them alone until slice 20.
 
+## Places and maps
+
+What draws maps is `ui:map`'s alone, behind `MapEngine` (why MapLibre:
+[`specs/research/2026-12-01-native-android-map-engine.md`](../specs/research/2026-12-01-native-android-map-engine.md)). It shows what
+the server's style says, and what it fetches goes through a client that knows nothing of the session. `MarkerIndex` joins photos that are
+near each other, so an engine only gets the few dozen markers in sight. Tests draw a map of one color (`FakeEngine`).
+
+`CollectionsPort.places` has cities and markers, `TimelineScope.Place` and `TimelineScope.Map` their photos; all of it is in the database.
+`feature:places` has the pages:
+
+- **Library (20)**: `PlacesShelf` with `rememberPlaces`; `placesRows` in `Registry.library` goes then.
+- **Grid (13b) and viewer (15)**: `PhotosHost` draws a page's photos, `OpenPhoto` opens one with the list it is seen in. A covered map
+  (`MapModel.cover`) reads and changes nothing.
+- **Edit location** (viewer 15 and 23, selection 16): `EditLocationOf(assets, …)`, offered where `eligibility(EditLocation)` allows it.
+- **Details (23)**: `MapEngine.picture` for the small map, `Activity.viewPlace` for other map apps.
+
 ## Widgets
 
 `feature:widget`: `WidgetRefresher` chooses a photo from what was synced (`WidgetPhotos`), asks the server whether it may still be

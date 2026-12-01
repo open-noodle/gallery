@@ -21,7 +21,8 @@ data class LocationDraft(val latitude: String = "", val longitude: String = "", 
     /** Four digits, about ten metres. */
     fun shown(value: Double): String = BigDecimal.valueOf(value).setScale(4, RoundingMode.HALF_UP).toPlainString()
 
-    fun shown(point: GeoPoint): String = "${shown(point.latitude)}, ${shown(point.longitude)}"
+    /** From left to right in every language. */
+    fun shown(point: GeoPoint): String = "\u2066${shown(point.latitude)}, ${shown(point.longitude)}\u2069"
 
     /** With a comma too, and in the digits of any language. */
     private fun parse(text: String, limit: Double): Double? {

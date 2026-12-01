@@ -120,7 +120,7 @@ internal fun MapSettingsContent(
     } else {
       FlowRow(Modifier.padding(horizontal = 20.dp), Arrangement.spacedBy(8.dp)) {
         for (reach in Reach.entries) FilterChip(
-          Reach.of(filter.days) == reach, { change { it.copy(days = reach.days(today)) } }, { Text(reach.label()) }, Modifier.heightIn(min = 48.dp).testTag("map-reach:$reach"),
+          Reach.of(filter.days) == reach, { change { it.copy(days = reach.days(today)) } }, { Text(reach.label()) }, Modifier.testTag("map-reach:$reach"),
         )
       }
     }
