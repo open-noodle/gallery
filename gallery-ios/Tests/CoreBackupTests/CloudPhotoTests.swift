@@ -219,6 +219,25 @@ struct CloudPhotoTests {
     }
   }
 
+  /// A random run found that nothing went on any more.
+  @Test func whatIsKeptOfAVersionThatIsNoMoreIsInNobodysWay() async throws {
+    let large = String(repeating: "x", count: 65)
+    try await offloaded(["a.HEIC": large, "b.HEIC": large + "b"], cap: 40) { app, cloud async throws in
+      cloud.before.value = { $0.path == "/api/assets" ? .json(#"{"message":"x"}"#, 500) : nil }
+      try await app.run()
+      #expect(!app.staging.isEmpty)
+      app.phone.edit(try id(app), large + "edited")
+      try await app.scan()
+      cloud.before.value = { _ in nil }
+      for _ in 0..<3 {
+        app.later(Backoff.longest)
+        try await app.run()
+      }
+      #expect(Set(cloud.of("anna").map(\.sha1)) == [sha1(large + "edited"), sha1(large + "b")])
+      #expect(files(app).isEmpty)
+    }
+  }
+
   @Test func theFilesOfAnotherProcessAreSwept() async throws {
     let install = Install()
     let folder = install.folder.url.appendingPathComponent("staging")
