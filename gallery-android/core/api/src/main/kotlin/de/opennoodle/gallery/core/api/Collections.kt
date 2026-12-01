@@ -279,7 +279,10 @@ fun folderProblem(error: AppError?): FolderProblem? {
 
 /** Albums and spaces; people come with slice 22. */
 interface CollectionsPort {
-  /** Every album the viewer owns or is a member of, as the database has them. [sortAlbums] orders them. */
+  /**
+   * Every album the viewer owns or is a member of. [sortAlbums] orders them. Opened again it begins with what it was last, as does
+   * [spaces], unless the user has changed something since.
+   */
   val albums: Flow<List<Album>>
 
   /** Null when it is not here: not synced yet, or gone. */

@@ -19,9 +19,9 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SpaceRole
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration
 import kotlin.time.TimeMark
@@ -35,7 +35,11 @@ import kotlin.time.TimeMark
 class DatabaseCollections internal constructor(private val db: CoreDatabase, private val pace: Pace) {
   constructor(db: CoreDatabase) : this(db, Pace())
 
-  fun albums(account: AccountKey): Flow<List<Album>> = observe(ALBUM_STATEMENTS) { albums(account, null) }
+  /** The lists as they were read last: a page that is opened again shows them before they are read anew. */
+  private val lastAlbums = Last<List<Album>>()
+  private val lastSpaces = Last<List<Space>>()
+
+  fun albums(account: AccountKey): Flow<List<Album>> = lastAlbums.before(ALBUM_STATEMENTS, account) { albums(account, null) }
 
   fun album(account: AccountKey, id: RemoteId): Flow<AlbumDetails?> = observe(ALBUM_STATEMENTS + ALBUM_MEMBERS) {
     albums(account, id).singleOrNull()?.let { album -> AlbumDetails(album, albumMembers(id)) }
@@ -48,7 +52,7 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
     query("SELECT album_id FROM remote_album_asset WHERE asset_id = ?1", asset) { it.id(0) }.flatMap { albums(account, it) }
   }
 
-  fun spaces(account: AccountKey): Flow<List<Space>> = observe(SPACE_STATEMENTS) { spaces(account, null) }
+  fun spaces(account: AccountKey): Flow<List<Space>> = lastSpaces.before(SPACE_STATEMENTS, account) { spaces(account, null) }
 
   fun space(account: AccountKey, id: RemoteId): Flow<Space?> = observe(SPACE_STATEMENTS) { spaces(account, id).singleOrNull() }
 
@@ -73,7 +77,10 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
   suspend fun spacesOf(album: RemoteId): List<RemoteId> =
     db.read { query("SELECT space_id FROM shared_space_album_link WHERE album_id = ?1", album) { it.id(0) } }
 
-  private fun <T> observe(statements: List<String>, query: suspend Sql.() -> T): Flow<T> = flow {
+  private fun <T> observe(statements: List<String>, query: suspend Sql.() -> T): Flow<T> = reading(statements, query).map { it.second }
+
+  /** With the commit it has at least. */
+  private fun <T> reading(statements: List<String>, query: suspend Sql.() -> T): Flow<Pair<Long, T>> = flow {
     val tables = db.tablesOf(statements)
     var seen: Long? = null
     var next: TimeMark? = null
@@ -90,12 +97,35 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
         }
         val start = pace.time.markNow()
         val read = db.version.value
-        emit(db.read(query))
+        emit(read to db.read(query))
         seen = read
         next = pace.time.markNow() + maxOf(start.elapsedNow() * pace.rest, pace.least)
       } else {
         seen = now
         db.version.first { it != now }
+      }
+    }
+  }
+
+  private inner class Last<T> {
+    private inner class Kept(val account: AccountKey, val generation: Long?, val version: Long, val value: T)
+
+    @Volatile private var kept: Kept? = null
+
+    /**
+     * What was read last, where it is of the same sign-in and the user has changed nothing since: another one's rows are not these,
+     * even of the same account, and what was just renamed has its new name.
+     */
+    fun before(statements: List<String>, account: AccountKey, query: suspend Sql.() -> T): Flow<T> = flow {
+      val generation = db.read { if (holds(account)) single("SELECT generation FROM sync_state") { it.longOrNull(0) } else null }
+      val tables = db.tablesOf(statements)
+      kept?.takeIf { generation != null && it.account == account && it.generation == generation }?.let { last ->
+        val changes = db.changesSince(last.version)
+        if (!(changes.urgent && changes.touch(tables))) emit(last.value)
+      }
+      reading(statements, query).collect { (version, value) ->
+        kept = Kept(account, generation, version, value)
+        emit(value)
       }
     }
   }

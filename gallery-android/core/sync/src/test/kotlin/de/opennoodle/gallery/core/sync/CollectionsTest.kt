@@ -605,7 +605,7 @@ class CollectionsTest {
     assertEquals("mine", albumName())
     serves("theirs")
     rig.sync()
-    assertEquals("theirs", albumName())
+    collections.albums.first { it.single().name == "theirs" }
     assertEquals(0L, count("patch"))
   }
 

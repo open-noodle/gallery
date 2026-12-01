@@ -454,6 +454,48 @@ class DatabaseCollectionsTest {
   }
 
   @Test
+  fun `a list that is opened again is there as it was, and then as it is`() = world {
+    ownedAlbum("album")
+    space("space")
+    val read = read
+    assertEquals(listOf("album"), read.albums(session.account).first().map { it.name })
+    assertEquals(1, read.spaces(session.account).first().size)
+    albumRow("album", "renamed")
+    space("another")
+    following(read.albums(session.account)) { next, _ -> assertEquals(listOf("album", "renamed"), List(2) { next().single().name }) }
+    following(read.spaces(session.account)) { next, _ -> assertEquals(listOf(1, 2), List(2) { next().size }) }
+  }
+
+  @Test
+  fun `what the user just changed never shows as it was`() = world {
+    ownedAlbum("album")
+    val read = read
+    read.albums(session.account).first()
+    db.write(urgent = true) { patchAlbum(id("album"), "mine", null, null, null, null, null, 0) }
+    assertEquals("mine", read.albums(session.account).first().single().name)
+    albumRow("album", "from a sync")
+    assertEquals("for a moment", "mine", read.albums(session.account).first().single().name)
+  }
+
+  @Test
+  fun `but never of another sign-in or another account`() = world {
+    ownedAlbum("album")
+    val read = read
+    read.albums(session.account).first()
+    db.write {
+      wipeRemote()
+      startSession(session.copy(generation = 2))
+    }
+    assertEquals(0, read.albums(session.account).first().size)
+    val other = session.copy(account = AccountKey(id("ben"), "there"), generation = 3)
+    ownedAlbum("album")
+    read.albums(session.account).first()
+    db.write { startSession(other) }
+    assertEquals(0, read.albums(other.account).first().size)
+    assertEquals(0, read.albums(session.account).first().size)
+  }
+
+  @Test
   fun `folders and albums of a space come and go`() = world {
     space("space")
     following(read.spaceAlbums(session.account, id("space"))) { next, _ ->
