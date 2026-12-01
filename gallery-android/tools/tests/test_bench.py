@@ -248,6 +248,12 @@ class MeasureTest(unittest.TestCase):
             bench.measure('S', args, {}, failures)
         return failures
 
+    def test_nothing_is_installed_on_a_locked_device(self):
+        device = FakeDevice([], dumpsys_deviceidle='mScreenOn=true\nmScreenLocked=true')
+        with self.assertRaises(bench.Unusable):
+            bench.prepare(device, 'x.apk', bench.HOST)
+        self.assertFalse(any('install' in c for c in device.calls))
+
     def test_whatever_goes_wrong_on_a_device_is_a_failure(self):
         for error in (bench.Unusable('no'), subprocess.TimeoutExpired('adb', 3), KeyError('x')):
             self.assertEqual(1, len(self.measure(error)), error)

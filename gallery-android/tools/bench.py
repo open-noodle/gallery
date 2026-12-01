@@ -305,6 +305,8 @@ def device_info(device):
 
 
 def prepare(device, apk, app):
+    # Some devices ask before installing, which nobody can answer on a locked screen.
+    require_usable(device)
     device.install(apk)
     out = device.shell('cmd', 'package', 'compile', '-m', 'speed', '-f', app.package)
     if 'Success' not in out:
