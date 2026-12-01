@@ -87,17 +87,22 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
   private var fingerY = 0f
   private var mark: ScrubMark? = null
   private var ribbon = IntArray(0)
-  private var years: Array<String> = emptyArray()
+  private var years: Array<Words> = emptyArray()
   private var yearsAt = FloatArray(0)
-  private var yearsWide = FloatArray(0)
-  private var markWide = 0f
 
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
   private val rect = RectF()
   private val sans = Typeface.create("sans-serif", Typeface.NORMAL)
-  private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(sans, 500, false) }
-  private val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(sans, 700, false) }
   private val scale = min(1.3f, max(1f, fontScale))
+  private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    typeface = Typeface.create(sans, 500, false)
+    textSize = 13 * dp * scale
+  }
+  private val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    typeface = Typeface.create(sans, 700, false)
+    textSize = 22 * dp * scale
+  }
+  private val said = Words(bubble)
   private val scrim = Paint()
   private val ahead = RenderNode("scrubber")
   private var scrimFor = Long.MIN_VALUE
@@ -160,11 +165,49 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     }
   }
 
-  // Measured when it changes: newer systems make objects for every text that is measured.
   private fun say(now: ScrubMark?) {
     mark = now
-    bubble.textSize = 22 * dp * scale
-    markWide = bubble.measureText(now?.text.orEmpty())
+    said.say(now?.text.orEmpty())
+  }
+
+  /** A text that moves and fades as a layer: newer systems make objects for every text that is measured or drawn. */
+  private class Words(private val paint: Paint) {
+    private val layer = RenderNode("words").apply { setHasOverlappingRendering(false) }
+    private var text = ""
+    private var color = 0
+    private var ascent = 0f
+    var width = 0f
+      private set
+
+    fun say(text: String) {
+      this.text = text
+      width = paint.measureText(text)
+      ascent = -paint.fontMetrics.top
+      layer.setPosition(0, 0, width.toInt() + 2, (ascent + paint.fontMetrics.bottom).toInt() + 2)
+      layer.discardDisplayList()
+    }
+
+    /** Before it is drawn. What is not drawn for a frame the system throws away. */
+    fun prepare(color: Int) {
+      if (layer.hasDisplayList() && this.color == color) return
+      this.color = color
+      paint.color = color
+      layer.beginRecording().drawText(text, 1f, ascent, paint)
+      layer.endRecording()
+    }
+
+    fun paint(c: Canvas, x: Float, baseline: Float, alpha: Float) {
+      if (c.isHardwareAccelerated) {
+        layer.translationX = x - 1
+        layer.translationY = baseline - ascent
+        layer.alpha = alpha
+        c.drawRenderNode(layer)
+      } else {
+        paint.color = color
+        paint.alpha = (255 * alpha).toInt()
+        c.drawText(text, x, baseline, paint)
+      }
+    }
   }
 
   fun end(now: Long) {
@@ -188,20 +231,18 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
   private fun build() {
     if (ribbon.isNotEmpty()) return
     ribbon = list.ribbon(PARTS)
-    val names = ArrayList<String>()
+    val names = ArrayList<Words>()
     val at = ArrayList<Float>()
     var before = -1e9f
     for (year in list.years()) {
       val y = area.top + (area.bottom - area.top) * year.fraction.coerceIn(0f, 1f)
       if (y - before > 26 * dp * scale) {
-        names += year.text
+        names += Words(label).also { it.say(year.text) }
         at += y
         before = y
       }
     }
     years = names.toTypedArray()
-    label.textSize = 13 * dp * scale
-    yearsWide = FloatArray(names.size) { label.measureText(names[it]) }
     yearsAt = at.toFloatArray()
   }
 
@@ -224,7 +265,11 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     grab.target = if (isActive) 1f else 0f
     shown.step(seconds)
     grab.step(seconds, reduced)
-    if (grab.value > 0f) prepareScrim()
+    if (grab.value > 0f) {
+      prepareScrim()
+      for (k in years.indices) years[k].prepare(colors.ink)
+      said.prepare(colors.onAccent)
+    }
     slip.step(seconds, reduced)
     wakeIn = if (shown.target == 1f && !isActive) STAY + 50 - (now - lastMove) else -1
     return shown.isMoving || grab.isMoving || slip.isMoving
@@ -259,22 +304,17 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     }
     for (k in years.indices) {
       val b = bulge(yearsAt[k], y)
-      label.color = colors.ink
-      label.alpha = (235 * held * (1 - b * 1.4f).coerceIn(0f, 1f)).toInt()
-      val w = yearsWide[k]
+      val w = years[k].width
       val x = right - (24 * dp + 46 * dp * b) * held - w
-      c.drawText(years[k], if (area.rtl) area.width - x - w else x, yearsAt[k] + 5 * dp, label)
+      years[k].paint(c, if (area.rtl) area.width - x - w else x, yearsAt[k] + 5 * dp, .92f * held * (1 - b * 1.4f).coerceIn(0f, 1f))
     }
-    val text = mark?.text ?: return
-    val w = markWide
+    if (said.width == 0f) return
     val x = right - 72 * dp * held
-    set(x - w - 44 * dp, y - 27 * dp * scale, x, y + 27 * dp * scale)
+    set(x - said.width - 44 * dp, y - 27 * dp * scale, x, y + 27 * dp * scale)
     paint.color = colors.accent
     paint.alpha = alpha
     c.drawRoundRect(rect, 27 * dp, 27 * dp, paint)
-    bubble.color = colors.onAccent
-    bubble.alpha = alpha
-    c.drawText(text, rect.left + 22 * dp, y + 8 * dp * scale, bubble)
+    said.paint(c, rect.left + 22 * dp, y + 8 * dp * scale, held)
   }
 
   private fun set(left: Float, top: Float, right: Float, bottom: Float) {
