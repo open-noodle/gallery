@@ -118,7 +118,7 @@ public final class Wire: Sendable {
   deinit { open.withLock { $0.session.invalidateAndCancel() } }
 
   /// One more of the same, with connections of its own.
-  func another() -> Wire { Wire(identity, log, certificates, network, anchors: anchors, configure: configure) }
+  public func another() -> Wire { Wire(identity, log, certificates, network, anchors: anchors, configure: configure) }
 
   private static func make(
     _ certificates: (any ClientIdentities)?, _ anchors: Anchors, _ configure: @Sendable (URLSessionConfiguration) -> Void

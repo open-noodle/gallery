@@ -15,7 +15,7 @@ import Synchronization
 ///   gets nothing of the session;
 /// - never takes a web page for the server's answer;
 /// - ends the session on a 401, once `GET /users/me` says the same and the address is this account's server.
-public final class ServerConnection: ServerLinks {
+public final class ServerConnection: ServerLinks, Sendable {
   private struct Trouble: Hashable {
     enum Kind { case notThisServer, unverifiedNetwork, localNetworkDenied }
     let session: Session
@@ -186,6 +186,12 @@ public final class ServerConnection: ServerLinks {
       throw places.unavailable("no socket")
     }
     return socket
+  }
+
+  /// No connection there is will be used again: the certificate changed.
+  public func reconnect() {
+    wire.reconnect()
+    plain.reconnect()
   }
 
   /// Asks the server now, also for work that runs without a screen.
@@ -487,6 +493,13 @@ public final class ServerConnection: ServerLinks {
     _ = await check()
     return answer == .same
   }
+}
+
+/// Whether a screen of the app is up.
+public final class Foreground: Sendable {
+  public let isUp = LiveValue(false)
+  public init() {}
+  public func set(_ up: Bool) { isUp.set(up) }
 }
 
 /// The body of a successful answer. Throws `AppError`, never an error of the transport.
