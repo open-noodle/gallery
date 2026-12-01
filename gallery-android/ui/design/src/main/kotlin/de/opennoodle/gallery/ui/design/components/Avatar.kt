@@ -52,9 +52,10 @@ fun rememberAvatar(file: ByteArray?): ImageBitmap? {
 internal fun decodeAvatar(file: ByteArray): ImageBitmap? {
   val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
   BitmapFactory.decodeByteArray(file, 0, file.size, bounds)
-  if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+  val (width, height) = bounds.outWidth to bounds.outHeight
+  if (width <= 0 || height <= 0 || width.toLong() * height > MOST_PIXELS) return null
   var sample = 1
-  while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= AVATAR_PIXELS) sample *= 2
+  while (minOf(width, height) / (sample * 2) >= AVATAR_PIXELS || (width / sample).toLong() * (height / sample) > MOST_AVATAR_PIXELS) sample *= 2
   return BitmapFactory.decodeByteArray(file, 0, file.size, BitmapFactory.Options().apply { inSampleSize = sample })?.asImageBitmap()
 }
 
@@ -77,3 +78,9 @@ fun Avatar(name: String, color: String, picture: ImageBitmap?, size: Dp, modifie
 
 /** Enough for the largest circle it is shown in. */
 private const val AVATAR_PIXELS = 256
+
+/** Of one that is long and narrow, which a circle shows a piece of. */
+private const val MOST_AVATAR_PIXELS = 1 shl 20
+
+/** The server makes them smaller by far. The time one takes goes with its pixels, and a small file may claim any number. */
+private const val MOST_PIXELS = 100_000_000L

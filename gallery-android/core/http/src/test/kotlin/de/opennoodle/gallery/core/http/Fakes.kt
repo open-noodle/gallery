@@ -63,6 +63,10 @@ internal class FakeServer : Dispatcher() {
     fun json(body: String, code: Int = 200): MockResponse =
       MockResponse.Builder().code(code).addHeader("Content-Type", "application/json; charset=utf-8").body(body).build()
 
+    /** A 401 of the server itself, which numbers its answers. */
+    fun refusal(message: String = "Invalid user token"): MockResponse =
+      json("""{"message":"$message"}""", 401).newBuilder().addHeader("X-Correlation-ID", "pi67saon").build()
+
     fun page(code: Int = 200): MockResponse =
       MockResponse.Builder().code(code).addHeader("Content-Type", "text/html").body("<html><form>Sign in to this Wi-Fi</form></html>").build()
 

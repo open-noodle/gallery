@@ -2,6 +2,7 @@ package de.opennoodle.gallery.core.api
 
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerText
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,7 +35,8 @@ class TaskProgressStore {
   private val current = MutableStateFlow<Map<TaskId, TaskProgress>>(emptyMap())
   val tasks: StateFlow<Map<TaskId, TaskProgress>> = current.asStateFlow()
 
-  fun put(task: TaskProgress) = current.update { it + (task.id to task) }
+  /** The label may be what a server calls something. */
+  fun put(task: TaskProgress) = current.update { it + (task.id to task.copy(label = ServerText.line(task.label))) }
 
   /** Only of a task that is here: what is dismissed does not come back because it goes on. */
   fun move(id: TaskId, state: TaskState) = current.update { tasks -> tasks[id]?.let { tasks + (id to it.copy(state = state)) } ?: tasks }

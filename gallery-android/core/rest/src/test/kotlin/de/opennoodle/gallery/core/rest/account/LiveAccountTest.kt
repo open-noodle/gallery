@@ -138,6 +138,17 @@ class LiveAccountTest {
   }
 
   @Test
+  fun `what the server says is one line of plain text`() {
+    user = """{"name":"Al\u202Eice\n\nx","email":"a\u0000@b${"x".repeat(1_000)}"}"""
+    storage = """{"diskUse":"1\u2066.0 GiB","diskSize":"4.0\nGiB"}"""
+    val account = account()
+    soon { account.facts.first { it.storage != null } }
+    val known = account.facts.value
+    assertEquals(listOf("Alice x", "1.0 GiB", "4.0 GiB"), listOf(known.user?.name, known.storage?.diskUse, known.storage?.diskSize))
+    assertEquals(200, known.user?.email?.length)
+  }
+
+  @Test
   fun `a quota counts for more than the disk`() {
     user = """{"quotaSizeInBytes":2147483648,"quotaUsageInBytes":3221225472}"""
     val account = account()

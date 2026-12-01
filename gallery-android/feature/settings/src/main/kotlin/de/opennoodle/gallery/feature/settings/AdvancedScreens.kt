@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -67,6 +68,9 @@ interface AdvancedActions {
 
   /** Null for what is no address. */
   fun originOf(address: String): String?
+
+  /** As much of it as may be kept: no password, no query. */
+  fun saved(address: String): String
   fun openHeaders(origin: String)
   fun importCertificate(origin: String, file: Uri, password: String)
   fun useInstalledCertificate(origin: String, alias: String)
@@ -85,7 +89,7 @@ fun AdvancedScreen(state: AdvancedState, actions: AdvancedActions, onBack: (() -
     Column(Modifier.selectableGroup()) {
       for (level in LogLevel.entries) Choice(level.name, level == state.level, "level:$level") { actions.setLevel(level) }
     }
-    var server by rememberSaveable { mutableStateOf(state.server) }
+    var server by rememberSaveable(stateSaver = Saver<String, String>({ actions.saved(it) }, { it })) { mutableStateOf(state.server) }
     val origin = actions.originOf(server)
     Text(tr(S.settings_server_only), style = MaterialTheme.typography.bodyMedium)
     OutlinedTextField(
@@ -199,9 +203,10 @@ enum class HeaderProblem { Empty, Invalid;
 
 @Composable
 fun HeadersScreen(origin: String, headers: List<CustomHeader>, onSave: (List<CustomHeader>) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+  // The values are secrets: the system keeps the names, and the values come from where they are sealed.
   val rows = rememberSaveable(
-    saver = listSaver({ list -> list.flatMap { listOf(it.name, it.value) } }, { saved ->
-      mutableStateListOf<CustomHeader>().apply { addAll(saved.chunked(2).map { CustomHeader(it[0], it[1]) }) }
+    saver = listSaver({ list -> list.map { it.name } }, { saved ->
+      mutableStateListOf<CustomHeader>().apply { addAll(saved.map { name -> CustomHeader(name, headers.find { it.name == name }?.value.orEmpty()) }) }
     }),
   ) { mutableStateListOf<CustomHeader>().apply { addAll(headers.ifEmpty { listOf(CustomHeader("", "")) }) } }
   val problems = rows.map(HeaderProblem::of)
