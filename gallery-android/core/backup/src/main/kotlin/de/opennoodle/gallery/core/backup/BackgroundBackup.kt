@@ -14,6 +14,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -395,11 +396,20 @@ class BackgroundBackup(
       val takesOver = launch {
         engine.heldFor.first { RunReason.Transfer in it }
         giveWay()
+        // Nobody begins a service again whose process has ended: a job does, unless it is put off in time.
+        while (kind == RunKind.Service) {
+          turn.withLock { rescue(session)?.let { jobs.put(it) } }
+          delay(RESCUE / 2)
+        }
       }
       upload(reason, session, took)
-      takesOver.cancel()
+      takesOver.cancelAndJoin()
+      if (kind == RunKind.Service && synchronized(lock) { RunKind.Upload !in executing }) jobs.cancel(RunKind.Upload)
     }
   }
+
+  private suspend fun rescue(session: Session): JobSpec? =
+    Schedule.upload(outlook(session).let { it.copy(stop = null, waiting = maxOf(it.waiting, 1)) }, owner(session))?.copy(at = clock() + RESCUE)
 
   private fun giveWay() {
     val job = synchronized(lock) { executing[RunKind.Upload] } ?: return
@@ -496,6 +506,7 @@ class BackgroundBackup(
     /** So many photos make a backup a large one. */
     const val MANY = 20
     const val RETRIES = 5
+    val RESCUE = 10.minutes.inWholeMilliseconds
     val NETWORK = 3.seconds
     val NOTHING_HASHED = 2.seconds
     val PATIENCE = listOf(5_000L, 15_000, 30_000, 60_000, 120_000)

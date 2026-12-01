@@ -294,7 +294,8 @@ def big(b):
     # The process dies in the middle, and Android begins the job again.
     at = len(b.uploaded(names))
     d.sh(f"su 0 kill -9 {d.pid()}")
-    took = b.wait(names, 400)
+    # Android 11 to 13 begin no service again: a job takes over after ten minutes.
+    took = b.wait(names, 900)
     died = [r for r in b.runs() if r["why"] == "Died"]
     if not died:
         raise Failure("no run that died")
