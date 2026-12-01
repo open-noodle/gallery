@@ -95,7 +95,13 @@ class CollectionPatchTest {
     field("a folder moved", "g", null, "h", RemoteTable.SharedSpaceAlbumFolder, "parent_id", "f", line = { folderLine(parent = it as String?) }) { db.write { patchFolderMoved(id("f"), null, at) } },
     link("a folder deleted", RemoteTable.SharedSpaceAlbumFolder, false, "f", line = { folderLine() }) { db.write { patchFolderDeleted(id("space"), id("f"), at) } },
     field("what was in a folder that is deleted", "f", "g", "h", RemoteTable.SharedSpaceAlbumLink, "folder_id", "space", "album", line = { linkLine(folder = it as String?) }) { db.write { patchFolderDeleted(id("space"), id("f"), at) } },
+
+    link("a partner", RemoteTable.Partner, true, "viewer", "new", line = { partnerLine("viewer", "new") }) { db.write { patchPartnerAdded(id("new"), id(viewer), at) } },
+    link("a partner removed", RemoteTable.Partner, false, "viewer", "ben", line = { partnerLine("viewer", "ben") }) { db.write { patchPartnerRemoved(id("ben"), id(viewer), at) } },
+    field("a partner in the timeline", 0L, 1L, 0L, RemoteTable.Partner, "in_timeline", "ben", "viewer", line = { partnerLine("ben", "viewer", it == 1L) }) { db.write { patchPartnerShown(id("ben"), id(viewer), true, at) } },
   )
+
+  private suspend fun World.partnerLine(by: String, with: String, shown: Boolean = false) = db.write { upsert(RemoteTable.Partner, id(by), id(with), shown) }
 
   private suspend fun World.edit(name: String? = null, description: String? = null, createdAt: Long? = null, order: String? = null, activity: Boolean? = null, cover: String? = null) =
     db.write { patchAlbum(id("album"), name, description, createdAt, order, activity, cover?.let { id(it) }, at) }
@@ -117,6 +123,8 @@ class CollectionPatchTest {
     folderLine()
     folder("g", "space")
     folder("h", "space")
+    partnerLine("viewer", "ben")
+    partnerLine("ben", "viewer")
     for (name in listOf("new", "other", "mine", "theirs")) id(name)
   }
 

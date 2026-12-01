@@ -195,6 +195,16 @@ fun Transaction.patchFolderDeleted(space: RemoteId, folder: RemoteId, at: Long) 
   patchGone(RemoteTable.SharedSpaceAlbumFolder, at, folder)
 }
 
+// Partners
+
+/** They see [viewer]'s photos; whether among their own is theirs to say, and off until they do. */
+fun Transaction.patchPartnerAdded(user: RemoteId, viewer: RemoteId, at: Long) = patchAdded(RemoteTable.Partner, at, viewer, user, false)
+
+fun Transaction.patchPartnerRemoved(user: RemoteId, viewer: RemoteId, at: Long) = patchGone(RemoteTable.Partner, at, viewer, user)
+
+fun Transaction.patchPartnerShown(user: RemoteId, viewer: RemoteId, shown: Boolean, at: Long) =
+  patchFields(RemoteTable.Partner, at, listOf(user, viewer), "in_timeline" to shown)
+
 // A row that waits, as text
 
 internal fun parts(id: ByteArray): Array<RemoteId> = Array(id.size / 16) { remoteId(id.copyOfRange(it * 16, it * 16 + 16)) }

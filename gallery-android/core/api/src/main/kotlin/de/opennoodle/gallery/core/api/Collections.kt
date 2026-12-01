@@ -139,6 +139,21 @@ class SpaceAlbum(
   val order: AlbumOrder,
 )
 
+/** [inTimeline]: their photos are among those of whoever they share with. Only those who are shared with choose that. */
+class Partner(val user: CollectionUser, val inTimeline: Boolean)
+
+/** By name, both. */
+class Partners(
+  /** Those the viewer shares their photos with. */
+  val sharedWith: List<Partner>,
+  /** Those who share theirs with the viewer. */
+  val sharedBy: List<Partner>,
+) {
+  companion object {
+    val None = Partners(emptyList(), emptyList())
+  }
+}
+
 class SpaceFolder(val id: RemoteId, val parent: RemoteId?, val name: String)
 
 class SpaceAlbums(val albums: List<SpaceAlbum>, val folders: List<SpaceFolder>) {
@@ -247,6 +262,13 @@ sealed interface CollectionChange {
 
   /** Null is the space itself. */
   data class MoveSpaceAlbum(val space: RemoteId, val album: RemoteId, val folder: RemoteId?) : CollectionChange
+
+  /** All of the viewer's photos, but those archived, locked or in the trash. */
+  data class AddPartner(val user: RemoteId) : CollectionChange
+  data class RemovePartner(val user: RemoteId) : CollectionChange
+
+  /** The photos of one who shares theirs, in the viewer's own timeline. */
+  data class ShowPartnerInTimeline(val user: RemoteId, val show: Boolean) : CollectionChange
 }
 
 class CollectionResult(
@@ -306,6 +328,9 @@ interface CollectionsPort {
 
   /** A space that gives [asset] to the viewer, through itself or a library, as the server looks it up. */
   suspend fun spaceOf(asset: RemoteId): RemoteId?
+
+  /** Who shares their photos with whom, as far as it is about the viewer. Opened again it begins with what it was last. */
+  val partners: Flow<Partners>
 
   val lists: CollectionLists
 
@@ -405,7 +430,8 @@ object CollectionTopics {
     is CollectionChange.CreateSpaceAlbum -> setOf(SPACES, space(change.space), activity(change.space))
     is CollectionChange.ShowAlbumInSpace -> setOf(SPACES, space(change.space), albumLinks(change.album))
     is CollectionChange.HideAlbumFromMyTimeline, is CollectionChange.CreateFolder, is CollectionChange.RenameFolder, is CollectionChange.MoveFolder,
-    is CollectionChange.DeleteFolder, is CollectionChange.MoveSpaceAlbum,
+    is CollectionChange.DeleteFolder, is CollectionChange.MoveSpaceAlbum, is CollectionChange.AddPartner, is CollectionChange.RemovePartner,
+    is CollectionChange.ShowPartnerInTimeline,
     -> emptySet()
   }
 

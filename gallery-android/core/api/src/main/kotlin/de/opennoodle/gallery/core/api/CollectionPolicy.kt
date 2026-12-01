@@ -111,6 +111,31 @@ private fun CollectionContext.access(offered: Boolean) = when {
 private fun CollectionContext.managing(offered: Boolean) =
   if (offered && isOnline && !policy.readOnly) CollectionAccess.Allowed else CollectionAccess.Hidden
 
+/** Sharing one's photos with somebody, and taking it back. Who does is known without the server. */
+fun partnerAccess(context: CollectionContext): CollectionAccess = context.access(context.viewer != null)
+
+/** Making, changing and deleting links. */
+fun linkAccess(context: CollectionContext): CollectionAccess = context.access(context.viewer != null)
+
+/** Likes and comments are for those an album is shared with, while its owner lets them. */
+fun hasActivity(album: Album): Boolean = album.isActivityEnabled && album.isShared
+
+/** Saying something about an album or a photo in it. Disabled too while its owner does not want it: what was said stays to read. */
+fun activityAccess(album: Album, context: CollectionContext): CollectionAccess = when {
+  context.viewer != null && !context.policy.readOnly && !album.isActivityEnabled -> CollectionAccess.Disabled(DisabledReason.TurnedOff)
+  else -> context.access(context.viewer != null)
+}
+
+/** One's own, and in one's own album everybody's. */
+fun mayRemoveActivity(by: RemoteId?, album: Album, context: CollectionContext): Boolean =
+  context.viewer != null && (by == context.viewer || album.role == AlbumRole.Owner) && context.access(true) == CollectionAccess.Allowed
+
+/** Whom the viewer can begin to share with: whoever is not theirs already. One who shares theirs is among them. */
+fun partnerCandidates(users: List<ServerUser>, partners: Partners, viewer: RemoteId?): List<ServerUser> {
+  val already = partners.sharedWith.mapTo(HashSet()) { it.user.id }
+  return users.filter { it.id != viewer && it.id !in already }.sortedWith(compareBy({ it.name.lowercase() }, { it.id.toString() }))
+}
+
 /** Whoever made a space owns it, also where their own membership has not arrived. Nobody signed in has no role. */
 fun spaceRole(createdBy: RemoteId, member: SpaceRole?, viewer: RemoteId?): SpaceRole? = when (viewer) {
   null -> null

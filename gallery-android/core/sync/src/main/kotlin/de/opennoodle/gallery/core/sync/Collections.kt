@@ -15,6 +15,7 @@ import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.MAX_SPACE_ASSETS
 import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.Outcome
+import de.opennoodle.gallery.core.api.Partners
 import de.opennoodle.gallery.core.api.PendingUpload
 import de.opennoodle.gallery.core.api.RemovableSpace
 import de.opennoodle.gallery.core.api.ServerLists
@@ -47,6 +48,9 @@ import de.opennoodle.gallery.core.db.patchLinked
 import de.opennoodle.gallery.core.db.patchMemberAdded
 import de.opennoodle.gallery.core.db.patchMemberRemoved
 import de.opennoodle.gallery.core.db.patchMemberRole
+import de.opennoodle.gallery.core.db.patchPartnerAdded
+import de.opennoodle.gallery.core.db.patchPartnerRemoved
+import de.opennoodle.gallery.core.db.patchPartnerShown
 import de.opennoodle.gallery.core.db.patchRemovedFromSpace
 import de.opennoodle.gallery.core.db.patchShownInSpace
 import de.opennoodle.gallery.core.db.patchShownInTimeline
@@ -135,6 +139,8 @@ class Collections(
   override suspend fun removableSpaces(assets: Collection<RemoteId>): List<RemovableSpace> = accountNow()?.let { read.removableSpaces(it, assets) }.orEmpty()
 
   override suspend fun spaceOf(asset: RemoteId): RemoteId? = accountNow()?.let { read.spaceOf(it, asset) }
+
+  override val partners: Flow<Partners> = ofAccount(Partners.None) { read.partners(it) }
 
   override fun pendingUploads(target: CollectionTarget): Flow<List<PendingUpload>> = uploads.pending(target)
 
@@ -256,6 +262,12 @@ class Collections(
       is CollectionChange.DeleteFolder -> done({ server.deleteFolder(change.space, change.folder) }) { patchFolderDeleted(change.space, change.folder, now()) }
       is CollectionChange.MoveSpaceAlbum -> done({ server.moveAlbum(change.space, change.album, change.folder) }) {
         patchAlbumMoved(change.space, change.album, change.folder, now())
+      }
+
+      is CollectionChange.AddPartner -> done({ server.addPartner(change.user) }) { patchPartnerAdded(change.user, viewer, now()) }
+      is CollectionChange.RemovePartner -> done({ server.removePartner(change.user) }) { patchPartnerRemoved(change.user, viewer, now()) }
+      is CollectionChange.ShowPartnerInTimeline -> done({ server.showPartner(change.user, change.show) }) {
+        patchPartnerShown(change.user, viewer, change.show, now())
       }
     }
 
@@ -509,6 +521,9 @@ class Collections(
       is CollectionChange.MoveFolder -> setOf(space)
       is CollectionChange.DeleteFolder -> setOf(space)
       is CollectionChange.MoveSpaceAlbum -> setOf(space, album)
+      is CollectionChange.AddPartner -> setOf(user)
+      is CollectionChange.RemovePartner -> setOf(user)
+      is CollectionChange.ShowPartnerInTimeline -> setOf(user)
     }
   }
 }

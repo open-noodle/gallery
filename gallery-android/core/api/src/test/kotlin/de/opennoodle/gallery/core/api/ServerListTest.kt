@@ -372,6 +372,81 @@ class ServerListTest {
     assertEquals(listOf("again"), list.state.value.value)
   }
 
+  // What the server has confirmed
+
+  @Test
+  fun `what was confirmed shows at once, is kept, and is then read again`() = test {
+    signIn()
+    val list = list()
+    look(list)
+    val gate = CompletableDeferred<List<String>>()
+    answer = { gate.await() }
+    now = 7_000
+    list.patch { it + "mine" }
+    scope.runCurrent()
+    assertEquals(listOf("a", "mine"), list.state.value.value)
+    assertEquals("as old as it was", 1_000L, list.state.value.readAt)
+    assertTrue(cache.stored.getValue(alice to "list:spaces").contains("mine"))
+    assertEquals(2, reads)
+    gate.complete(listOf("a", "mine", "theirs"))
+    scope.runCurrent()
+    assertEquals(listOf("a", "mine", "theirs"), list.state.value.value)
+  }
+
+  @Test
+  fun `a read that began before it takes nothing back, and is done again`() = test {
+    signIn()
+    val list = list()
+    look(list)
+    val before = CompletableDeferred<List<String>>()
+    answer = { if (reads == 2) before.await() else listOf("a", "mine") }
+    lists.invalidate("spaces")
+    scope.runCurrent()
+    val shown = ArrayList<List<String>?>()
+    scope.backgroundScope.launch { list.state.collect { if (it.value != shown.lastOrNull()) shown += it.value } }
+    scope.runCurrent()
+    list.patch { it + "mine" }
+    scope.runCurrent()
+    before.complete(listOf("a"))
+    scope.runCurrent()
+    assertEquals(3, reads)
+    assertEquals(listOf(listOf("a"), listOf("a", "mine")), shown)
+  }
+
+  @Test
+  fun `it stays when it cannot be read again, over a restart too, and is nothing to a list that never was`() = runTest {
+    val cache = Cache()
+    World(this, cache).apply {
+      signIn()
+      val list = list()
+      list.patch { it + "mine" }
+      assertNull(list.state.value.value)
+      look(list)
+      assertEquals(listOf("a"), list.state.value.value)
+      answer = { fails(AppError.Unreachable) }
+      list.patch { it + "mine" }
+      scope.runCurrent()
+      assertEquals(listOf("a", "mine"), list.state.value.value)
+      assertEquals(AppError.Unreachable, list.state.value.error)
+      assertEquals(listOf("a", "mine"), list.state.value.value)
+    }
+    World(this, cache).apply {
+      link.value = ServerLink("https://x", ServerState.Unreachable)
+      signIn()
+      val list = list()
+      list.patch { it + "again" }
+      assertEquals("from what was kept", listOf("a", "mine", "again"), list.state.value.value)
+    }
+  }
+
+  @Test
+  fun `nobody signed in has nothing to patch`() = test {
+    val list = list()
+    list.patch { it + "x" }
+    assertNull(list.state.value.value)
+    assertTrue(cache.stored.isEmpty())
+  }
+
   // Pages
 
   private fun World.paged(pages: List<List<String>>, atOnce: (suspend () -> Unit)? = null) = lists.get(
