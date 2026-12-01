@@ -22,6 +22,7 @@ let package = Package(
       swiftSettings: swift5.contains(name) ? [.swiftLanguageMode(.v5)] : []
     )
   } + [
+    .testTarget(name: "CoreHTTPTests", dependencies: ["CoreHTTP", "CoreAPI"]),
     .testTarget(name: "CoreModelTests", dependencies: ["CoreModel"]),
     .testTarget(name: "CoreRESTTests", dependencies: ["CoreREST", "CoreHTTP", "CoreModel"]),
     .testTarget(name: "FixtureTests", dependencies: ["CoreModel"]),

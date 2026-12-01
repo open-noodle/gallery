@@ -10,8 +10,9 @@ Implement all slices. A slice, or part of one, that absolutely needs the owner's
 
 ```bash
 cd gallery-ios
+node tools/openapi.mjs && node tools/strings.mjs   # generated sources, not in git
 swift test                                   # core, fixtures, module graph; on the Mac
-xcodebuild -scheme GalleryKit-Package -destination "generic/platform=iOS Simulator" -derivedDataPath build build
+tools/build.sh [GalleryPreview] [Extensions]  # generates, then builds for the simulator
 ```
 
 The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; `tools/{run,drive,build}.sh`). `fx/` there is not in git.
@@ -20,13 +21,12 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 
 | Slice | State |
 | --- | --- |
-| 2.1 package, graph test | Done. Still open in 2.1: app target, extensions, signing |
-| 2.2 ids, session types, `AppError`, `Policy`, `Route`, deep links | Done, ported from Android with its tests |
-| 4 pilot fixtures | `scroll_drain` (41 cases) and `collection_sort` (45) run in Swift. Ledger and action matrix open |
+| 2 skeleton | Code complete: package, module graph and source rules as tests, app and three extension targets (not embedded until their slice), shared types, API client (`tools/openapi.mjs`), strings (`tools/strings.mjs`), motion tokens, log with redaction, privacy manifest, CI workflow (**never run**) |
+| 4 fixtures | `scroll_drain` and `collection_sort` run. Ledger and action matrix open |
 
-## Next
+## Working in parallel
 
-2.1 app target and extensions, 2.3 API client (port `gallery-android/build-logic/.../OpenApi.kt`), 2.4 translations, 2.5 motion, 2.6 logging, 2.7 CI.
+The owner allows subagents for slices that need no input. Rules: own worktree and branch from `feat/native-ios`; own module folders (`Sources/<Module>`, `Tests/<Module>Tests`, found by themselves); add files to `CoreAPI` rather than editing `CoreAPI.swift`; never edit `HANDOVER.md`, the spec or another module, report instead; `swift test` green, each new rule broken once; commit on the branch, the main session merges. First wave (2026-12-01): 5 sign-in, 6a database, 3 and the grid on moving snapshots (4.3), 4 ledger and action matrix.
 
 ## Needs the owner, so skipped
 

@@ -17,6 +17,7 @@
     "FeatureConnect": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion"],
     "FeatureSettings": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion"]
   },
+  "tests": { "FixtureTests": ["CoreModel"], "GraphTests": [] },
   "plain": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "GalleryStrings"],
   "appleInPlain": ["Foundation", "CryptoKit", "Security", "Network", "Synchronization", "os"]
 }

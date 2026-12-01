@@ -1,0 +1,53 @@
+# The native iOS app (gallery-ios/, specs/2026-12-01-native-ios-app-design.md). Nothing here signs or publishes one.
+# Not run yet: which Xcode the runner has decides whether the 27 SDK parts build (the extension needs it).
+name: Gallery iOS
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'gallery-ios/**'
+      - 'gallery-android/fixtures/**'
+      - 'gallery-android/tools/brand-i18n.sh'
+      - 'open-api/**'
+      - 'i18n/**'
+      - 'branding/**'
+      - 'mobile/lib/constants/locales.dart'
+      - '.github/workflows/gallery-ios.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  core:
+    name: Core tests, fixtures, module graph, source rules
+    runs-on: macos-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ./gallery-ios
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Generator tests
+        run: node --test tools/*.test.mjs
+
+      - name: Generate the API client and the strings
+        run: node tools/openapi.mjs && node tools/strings.mjs
+
+      - name: Tests
+        run: swift test
