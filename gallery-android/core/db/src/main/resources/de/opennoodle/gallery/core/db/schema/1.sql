@@ -145,7 +145,6 @@ CREATE INDEX remote_asset_checksum ON remote_asset (checksum, owner_id, deleted_
 CREATE INDEX remote_asset_stack ON remote_asset (stack_id) WHERE stack_id IS NOT NULL;
 CREATE INDEX remote_asset_library ON remote_asset (library_id) WHERE library_id IS NOT NULL;
 CREATE INDEX remote_asset_live_photo ON remote_asset (live_photo_video_id) WHERE live_photo_video_id IS NOT NULL;
-CREATE INDEX remote_asset_uploaded ON remote_asset (uploaded_at);
 
 CREATE TABLE remote_exif (
   asset_id BLOB NOT NULL PRIMARY KEY,

@@ -64,7 +64,7 @@ internal const val WORK = """
   AND (d.checksum IS NOT NULL OR NOT ?6)
   AND NOT EXISTS (
     SELECT 1 FROM remote_asset r
-    WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.mark = ${MARK}
+    WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.mark = $MARK
   )
   AND NOT $UNSUPPORTED
   ORDER BY d.created_at DESC, d.row_key DESC

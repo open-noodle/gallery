@@ -81,6 +81,10 @@ class SpaceTimelineTest {
     for (index in listOf("shared_space_asset_asset (asset_id=?)", "shared_space_library_library (library_id=?)", "shared_space_album_asset_asset (asset_id=?)")) {
       assertTrue("$index in $plan", plan.any { index in it })
     }
+    // From the asset to its spaces, never from each of the viewer's spaces to the asset.
+    for (backwards in listOf("asset_id=? AND space_id=?", "asset_id=? AND album_id=?", "library_id=? AND space_id=?")) {
+      assertEquals(emptyList<String>(), plan.filter { backwards in it })
+    }
     assertEquals(listOf("SCAN r USING INDEX remote_asset_timeline"), plan.filter { it.startsWith("SCAN") })
     assertTrue("$plan", plan.none { "TEMP B-TREE" in it })
   }

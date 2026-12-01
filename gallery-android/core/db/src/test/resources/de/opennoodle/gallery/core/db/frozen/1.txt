@@ -19,7 +19,6 @@ index remote_asset_owner_checksum: CREATE UNIQUE INDEX remote_asset_owner_checks
 index remote_asset_owner_library_checksum: CREATE UNIQUE INDEX remote_asset_owner_library_checksum ON remote_asset (owner_id, library_id, checksum) WHERE library_id IS NOT NULL
 index remote_asset_stack: CREATE INDEX remote_asset_stack ON remote_asset (stack_id) WHERE stack_id IS NOT NULL
 index remote_asset_timeline: CREATE INDEX remote_asset_timeline ON remote_asset ( group_day DESC, created_at DESC, row_key DESC, id, owner_id, library_id, stack_id, tile ) WHERE deleted_at IS NULL AND visibility = 'timeline'
-index remote_asset_uploaded: CREATE INDEX remote_asset_uploaded ON remote_asset (uploaded_at)
 index remote_exif_city: CREATE INDEX remote_exif_city ON remote_exif (city) WHERE city IS NOT NULL
 index remote_exif_place: CREATE INDEX remote_exif_place ON remote_exif (latitude, longitude) WHERE latitude IS NOT NULL
 index shared_space_album_asset_asset: CREATE INDEX shared_space_album_asset_asset ON shared_space_album_asset (asset_id)

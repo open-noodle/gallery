@@ -45,7 +45,7 @@ fun Transaction.completeSync(session: Session, now: Long): Int {
   check(long("SELECT count(*) $THIS_SESSION", *session.bound()) == 1L) { "the remote tables belong to another session" }
   val before = long("SELECT total_changes()")
   if (long("SELECT resetting FROM sync_state") == 1L) {
-    for (table in RemoteTable.entries) execute("DELETE FROM ${table.table} WHERE mark < ${MARK}")
+    for (table in RemoteTable.entries) execute("DELETE FROM ${table.table} WHERE mark < $MARK")
   }
   val swept = long("SELECT total_changes()") - before
   execute("UPDATE sync_state SET resetting = 0, completed_at = ?1", now)
@@ -76,7 +76,7 @@ fun Sql.isComplete(session: Session): Boolean =
   long("SELECT count(*) $THIS_SESSION AND s.resetting = 0 AND s.completed_at IS NOT NULL", *session.bound()) == 1L
 
 fun Sql.staleRows(table: RemoteTable): Long =
-  long("SELECT count(*) FROM ${table.table} WHERE mark < ${MARK}")
+  long("SELECT count(*) FROM ${table.table} WHERE mark < $MARK")
 
 private const val THIS_SESSION =
   "FROM sync_state s JOIN account a ON a.id = s.account WHERE a.user_id = ?1 AND a.local = ?2 AND s.generation = ?3"
