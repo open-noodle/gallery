@@ -1,0 +1,356 @@
+import os
+import SwiftUI
+import UIKit
+@_spi(Bench) import UITimeline
+
+/// Scripted scenes over the library: -big 1 -bench LABEL. Moves the content itself, so it measures our work and the
+/// compositor's, not touch handling. Simulator numbers say nothing about a device, and say so in the file.
+@MainActor @Observable final class Bench {
+  struct Scene: Codable {
+    let name: String
+    let frames: Int
+    let seconds, fps, p50, p95, p99, gap: Double
+    /// Share of frames, in percent.
+    let over33, over16: Double
+    let stalls: Int
+    let memory: Int
+  }
+
+  struct Result: Codable {
+    var format = 1
+    var label = ""
+    var device = "", os = "", hz = 0, simulator = false, build = "", slowed = false
+    var photos = 0, lowPower = false, thermalStart = 0, thermalEnd = 0
+    /// How busy the machine was with everything else, and how many processors it has. A simulator shares the Mac's.
+    var load = 0.0, cores = 0
+    var width = 0.0, height = 0.0
+    var started = "", seconds = 0.0
+    var scenes: [Scene] = []
+    var done = false
+    /// Why nothing here may be used.
+    var refused: String?
+  }
+
+  @ObservationIgnored private let t: Timeline
+  @ObservationIgnored private let only: [String]
+  /// What it does now, for whoever drives it.
+  private(set) var state = "starting"
+  @ObservationIgnored private var out = Result()
+  @ObservationIgnored private let probe = Probe()
+  @ObservationIgnored private let signposts = OSSignposter(subsystem: "de.opennoodle.gallery.bench", category: "scenes")
+  private var view: GridView? { t.model.view }
+
+  init(_ t: Timeline, label: String, only: String?) {
+    self.t = t
+    self.only = only.map { $0.split(separator: ",").map(String.init) } ?? []
+    out.label = label
+  }
+
+  private var file: URL { URL.documentsDirectory.appendingPathComponent("bench-\(out.label).json") }
+
+  private func save() {
+    let e = JSONEncoder()
+    e.outputFormatting = [.prettyPrinted, .sortedKeys]
+    try? e.encode(out).write(to: file, options: .atomic)
+  }
+
+  /// Why this screen cannot be measured now: what is drawn on a locked or covered one costs nothing.
+  private func covered() -> String? {
+    if !UIApplication.shared.isProtectedDataAvailable { return "the device is locked" }
+    if UIApplication.shared.applicationState != .active { return "the app is not in front" }
+    let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    guard scenes.contains(where: { $0.activationState == .foregroundActive }) else { return "no window is in front" }
+    guard let w = view?.window, let v = view else { return "the grid is in no window" }
+    // Something of the app's own over it would be measured too.
+    let at = w.convert(CGPoint(x: v.bounds.midX, y: v.bounds.midY), from: v)
+    if w.bounds.contains(at) == false { return "the grid is off the screen" }
+    if w.screen.brightness == 0 && !out.simulator { return "the screen is dark" }
+    return nil
+  }
+
+  func run() async {
+    #if targetEnvironment(simulator)
+    out.simulator = true
+    #endif
+    #if DEBUG
+    out.build = "debug"
+    #else
+    out.build = "release"
+    #endif
+    #if BENCH_SLOW
+    out.slowed = true
+    let drag = Drag()
+    defer { drag.end() }
+    #endif
+    let p = ProcessInfo.processInfo
+    out.device = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? Bench.model
+    out.os = UIDevice.current.systemVersion
+    out.hz = view?.window?.screen.maximumFramesPerSecond ?? 0
+    out.photos = t.index.size
+    out.lowPower = p.isLowPowerModeEnabled
+    out.thermalStart = p.thermalState.rawValue
+    out.cores = p.activeProcessorCount
+    out.load = Bench.load()
+    out.started = ISO8601DateFormatter().string(from: Date())
+    UIApplication.shared.isIdleTimerDisabled = true
+    defer { UIApplication.shared.isIdleTimerDisabled = false }
+    // A call, a sheet of the system, another app: the display link may not tick again before it is all over.
+    let seen = NotificationCenter.default.addObserver(
+      forName: UIApplication.willResignActiveNotification, object: nil, queue: .main
+    ) { [probe] _ in
+      MainActor.assumeIsolated { probe.interrupted = "the app was covered" }
+    }
+    defer { NotificationCenter.default.removeObserver(seen) }
+    let began = CACurrentMediaTime()
+    save()
+    try? await Task.sleep(for: .seconds(2.5))
+    out.width = Double(view?.bounds.width ?? 0)
+    out.height = Double(view?.bounds.height ?? 0)
+    if let why = covered() { return refuse(why) }
+    for pass in 1...2 {
+      for s in scenes {
+        if !only.isEmpty && !only.contains(where: { s.name.hasPrefix($0) }) { continue }
+        await s.prepare()
+        guard await measure("\(pass) \(s.name)", s.seconds, s.frame) else { return }
+        s.end()
+        try? await Task.sleep(for: .seconds(0.6))
+      }
+    }
+    out.thermalEnd = p.thermalState.rawValue
+    out.load = max(out.load, Bench.load())
+    out.seconds = CACurrentMediaTime() - began
+    out.done = true
+    save()
+    state = "done"
+  }
+
+  private func refuse(_ why: String) {
+    out.refused = why
+    out.scenes = []
+    save()
+    state = "refused: \(why)"
+  }
+
+  private func measure(_ name: String, _ seconds: Double, _ frame: @escaping (Double) -> Void) async -> Bool {
+    if let why = covered() {
+      refuse(why)
+      return false
+    }
+    state = "measuring"
+    let id = signposts.beginInterval("scene", id: signposts.makeSignpostID(), "\(name)")
+    await probe.run(seconds) { [weak self] time in
+      frame(time)
+      if let why = self?.covered() { self?.probe.interrupted = why }
+    }
+    signposts.endInterval("scene", id)
+    if let why = probe.interrupted {
+      refuse("\(name): \(why)")
+      return false
+    }
+    let g = probe.gaps.sorted()
+    // A screen that is off gets no frames at all.
+    guard g.count > Int(seconds * 5) else {
+      refuse("\(name): only \(g.count) frames in \(seconds) s")
+      return false
+    }
+    let n = Double(g.count), total = g.reduce(0, +)
+    func at(_ q: Double) -> Double { g[min(g.count - 1, Int(n * q))] * 1000 }
+    func share(_ ms: Double) -> Double { 100 * Double(g.filter { $0 * 1000 > ms }.count) / n }
+    out.scenes.append(
+      Scene(
+        name: name, frames: g.count, seconds: total, fps: n / total, p50: at(0.5), p95: at(0.95), p99: at(0.99),
+        gap: (g.last ?? 0) * 1000,
+        over33: share(33.5), over16: share(17.2), stalls: g.filter { $0 > 0.1 }.count, memory: Bench.memory()
+      ))
+    save()
+    return true
+  }
+
+  // MARK: scenes
+
+  private struct Step {
+    let name: String
+    let seconds: Double
+    var prepare: () async -> Void = {}
+    let frame: (Double) -> Void
+    var end: () -> Void = {}
+  }
+
+  private func pause(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+
+  private func density(_ z: Int) async {
+    t.model.go(.all)
+    view?.zoomTo(z)
+    await pause(1)
+    view?.jump(0)
+  }
+
+  private func far(_ z: Int) async {
+    await density(z)
+    view?.jump(t.index.size / 2)
+    await pause(0.5)
+  }
+
+  private var scenes: [Step] {
+    guard let v = view else { return [] }
+    var all: [Step] = []
+    for z in [2, 0, 3, 5] {
+      all.append(
+        Step(name: "scroll z\(z)", seconds: 3, prepare: { await self.density(z) }) { _ in v.scroll.contentOffset.y += 30 })
+      all.append(Step(name: "fling z\(z)", seconds: 3) { s in v.scroll.contentOffset.y += 220 * exp(-s * 1.1) })
+      all.append(Step(name: "scrub z\(z)", seconds: 3) { s in v.scrub(to: 0.5 - 0.5 * cos(s * 2.2)) })
+    }
+    all.append(
+      Step(name: "zoom in and out", seconds: 4, prepare: { await self.pause(0.5) }) { s in v.zoomTo(Int(s * 2) % 2 == 0 ? 2 : 5) }
+    )
+
+    // The list changes while it moves.
+    for z in [2, 5] {
+      var next = 0.0
+      var k = 0
+      let moves: [Move] = [.insertOne, .merge, .deleteAbove, .insertMany, .deleteOnScreen, .reorder]
+      let t = t
+      all.append(
+        Step(
+          name: "moving list z\(z)", seconds: 3,
+          prepare: {
+            await self.far(z)
+            next = 0
+          },
+          frame: { s in
+            v.scroll.contentOffset.y += 30
+            if s >= next {
+              next = s + 0.5
+              t.apply(moves[k % moves.count])
+              k += 1
+            }
+          }))
+    }
+    // The finger in the list, and the glass.
+    all.append(
+      Step(
+        name: "scrubber glass z2", seconds: 3, prepare: { await self.density(2) },
+        frame: { s in
+          v.hold(scrubber: true, at: 0.5 - 0.5 * cos(s * 2.2))
+        }, end: { v.hold(scrubber: false) }))
+    var width = 0
+    all.append(
+      Step(
+        name: "pinch z2 to z5", seconds: 4,
+        prepare: {
+          await self.far(2)
+          v.begin(pinchAt: CGPoint(x: v.bounds.midX, y: v.bounds.midY))
+        }, frame: { s in v.pinch(by: cos(s * 3) > 0 ? 0.97 : 1.031) }, end: { v.endPinch() }))
+    all.append(
+      Step(
+        name: "select z5", seconds: 2,
+        prepare: {
+          await self.far(5)
+          width = 0
+        },
+        frame: { _ in
+          let at = v.topPosition
+          for i in 0..<12 { v.select(self.t.index.key(min(self.t.index.size - 1, at + width + i))) }
+          width += 12
+        }, end: { v.clearSelection() }))
+    let m = t.model
+    for mode in [TimelineMode.months, .years] {
+      all.append(
+        Step(
+          name: "\(mode) scroll", seconds: 3,
+          prepare: {
+            m.go(mode)
+            await self.pause(1)
+          }, frame: { s in m.scrub(cards: 0.02 + 0.02 * s) }))
+      all.append(Step(name: "\(mode) scrub", seconds: 3, frame: { s in m.scrub(cards: 0.5 - 0.5 * cos(s * 2.2)) }))
+    }
+    var turn = -1
+    all.append(
+      Step(
+        name: "years months all", seconds: 4,
+        prepare: {
+          m.go(.all)
+          await self.pause(1)
+          turn = -1
+        },
+        frame: { s in
+          let n = Int(s / 0.8)
+          if n != turn {
+            turn = n
+            m.go([TimelineMode.months, .years, .months, .all][n % 4])
+          }
+        }, end: { m.go(.all) }))
+    return all
+  }
+
+  // MARK: numbers
+
+  @MainActor private final class Probe: NSObject {
+    var gaps: [Double] = []
+    var interrupted: String?
+    private var each: (Double) -> Void = { _ in }
+    private var last = 0.0, start = 0.0
+
+    func run(_ s: Double, _ f: @escaping (Double) -> Void) async {
+      gaps = []
+      gaps.reserveCapacity(2000)
+      each = f
+      last = 0
+      start = 0
+      let l = CADisplayLink(target: self, selector: #selector(tick))
+      l.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+      l.add(to: .main, forMode: .common)
+      try? await Task.sleep(for: .seconds(s))
+      l.invalidate()
+    }
+
+    @objc func tick(_ l: CADisplayLink) {
+      if start == 0 { start = l.timestamp }
+      if last > 0 { gaps.append(l.timestamp - last) }
+      last = l.timestamp
+      each(l.timestamp - start)
+    }
+  }
+
+  #if BENCH_SLOW
+  /// Costs every frame what a slip in the drawing code would.
+  private final class Drag: NSObject {
+    private var link: CADisplayLink?
+    override init() {
+      super.init()
+      let l = CADisplayLink(target: self, selector: #selector(tick))
+      l.preferredFrameRateRange = CAFrameRateRange(minimum: 80, maximum: 120, preferred: 120)
+      l.add(to: .main, forMode: .common)
+      link = l
+    }
+
+    func end() { link?.invalidate() }
+    @objc func tick(_ l: CADisplayLink) {
+      let end = CACurrentMediaTime() + 0.022
+      while CACurrentMediaTime() < end {}
+    }
+  }
+  #endif
+
+  private static func load() -> Double {
+    var l = [0.0, 0, 0]
+    return getloadavg(&l, 3) > 0 ? l[0] : 0
+  }
+
+  private static var model: String {
+    var s = utsname()
+    uname(&s)
+    return withUnsafeBytes(of: &s.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+  }
+
+  private static func memory() -> Int {
+    var info = task_vm_info_data_t()
+    var n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
+    let r = withUnsafeMutablePointer(to: &info) {
+      $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) {
+        task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n)
+      }
+    }
+    return r == KERN_SUCCESS ? Int(info.phys_footprint >> 20) : -1
+  }
+}

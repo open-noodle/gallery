@@ -66,6 +66,56 @@ targets:
         com.apple.security.application-groups: [$(GROUP_ID)]
         keychain-access-groups: [$(AppIdentifierPrefix)$(APP_ID)]
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID) } }
+  # The grid on the bundled library, its benchmark and the tests that need a screen. Never shipped. Without the photos, which
+  # are not in git (prototypes/native-ios/tools/fixtures.sh), it draws plain ones.
+  GalleryBench:
+    type: application
+    platform: iOS
+    sources:
+      - Bench/App
+      - { path: ../prototypes/native-ios/fx, type: folder, buildPhase: resources, optional: true }
+    dependencies:
+      - { package: GalleryKit, product: CoreAPI }
+      - { package: GalleryKit, product: CoreModel }
+      - { package: GalleryKit, product: GalleryImages }
+      - { package: GalleryKit, product: GalleryStrings }
+      - { package: GalleryKit, product: UIMotion }
+      - { package: GalleryKit, product: UITimeline }
+    info:
+      path: Bench/App/Info.plist
+      properties:
+        CFBundleDisplayName: Gallery Bench
+        UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true
+        UIApplicationSupportsIndirectInputEvents: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.bench, SWIFT_VERSION: "5.0" } }
+  # In the app, with a window: what the layers do.
+  BenchTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Bench/Tests]
+    dependencies: [{ target: GalleryBench }]
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.bench.tests
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/GalleryBench.app/GalleryBench
+        BUNDLE_LOADER: $(TEST_HOST)
+  # From outside, with touches.
+  BenchDrive:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Bench/Drive]
+    dependencies: [{ target: GalleryBench }]
+    settings:
+      base:
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.bench.drive
+        TEST_TARGET_NAME: GalleryBench
   Widgets:
     type: app-extension
     platform: iOS
@@ -166,5 +216,9 @@ schemes:
   GalleryPreview:
     build: { targets: { GalleryPreview: all } }
     run: { config: Debug }
+  GalleryBench:
+    build: { targets: { GalleryBench: all, BenchTests: [test], BenchDrive: [test] } }
+    run: { config: Release }
+    test: { config: Debug, targets: [BenchTests, BenchDrive] }
   Extensions:
     build: { targets: { Widgets: all, Share: all, BackgroundUpload: all } }
