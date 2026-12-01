@@ -6,7 +6,8 @@ import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SharedFile
 import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.TaskKind
-import de.opennoodle.gallery.core.api.TaskProgress
+import de.opennoodle.gallery.core.api.TaskProgressStore
+import de.opennoodle.gallery.core.api.TaskRun
 import de.opennoodle.gallery.core.http.MediaHead
 import de.opennoodle.gallery.core.http.ServerConnection
 import de.opennoodle.gallery.core.http.downloadMedia
@@ -15,7 +16,6 @@ import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.SessionState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -47,7 +47,7 @@ class OutgoingShares(
   private val sessions: SessionPort,
   private val connection: ServerConnection,
   private val folder: File,
-  private val tasks: TaskProgress,
+  private val tasks: TaskProgressStore,
   private val now: () -> Long = System::currentTimeMillis,
 ) {
   private val own = ConcurrentHashMap.newKeySet<String>()
@@ -57,14 +57,12 @@ class OutgoingShares(
     folder.listFiles().orEmpty().forEach { if (it.name !in own) it.deleteRecursively() }
   }
 
-  fun prepare(photos: List<AssetDetails>, quality: ShareQuality): Deferred<PreparedShare> {
-    val task = tasks.begin(TaskKind.Share, photos.size, name = photos.singleOrNull()?.name)
-    return scope.async(start = CoroutineStart.UNDISPATCHED) {
-      tracked(task) { withContext(Dispatchers.IO) { prepare(photos, quality, task) } }
-    }.also(task::endsWith)
-  }
+  fun prepare(photos: List<AssetDetails>, quality: ShareQuality): Deferred<PreparedShare> =
+    TaskRun.start(scope, tasks, TaskKind.Share, photos.size, photos.singleOrNull()?.name.orEmpty(), ::errorOf) { task ->
+      withContext(Dispatchers.IO) { prepare(photos, quality, task) }
+    }
 
-  private suspend fun prepare(photos: List<AssetDetails>, quality: ShareQuality, task: TaskProgress.Handle): PreparedShare {
+  private suspend fun prepare(photos: List<AssetDetails>, quality: ShareQuality, task: TaskRun): PreparedShare {
     dropOld()
     val here = File(folder, "${UUID.randomUUID()}")
     own += here.name
@@ -93,7 +91,7 @@ class OutgoingShares(
     }
   }
 
-  private suspend fun get(photo: AssetDetails, quality: ShareQuality, into: File, task: TaskProgress.Handle): SharedFile {
+  private suspend fun get(photo: AssetDetails, quality: ShareQuality, into: File, task: TaskRun): SharedFile {
     if (quality == ShareQuality.Preview && photo.kind != AssetKind.Video && photo.ref.remote != null) {
       try {
         return copy(photo, listOf("thumbnail"), listOf("size" to "preview", "edited" to "${photo.isEdited}"), into, task) { type -> previewName(photo, type) }
@@ -110,7 +108,7 @@ class OutgoingShares(
   }
 
   private suspend fun copy(
-    photo: AssetDetails, what: List<String>, query: List<Pair<String, String>>, into: File, task: TaskProgress.Handle, name: (type: String?) -> String,
+    photo: AssetDetails, what: List<String>, query: List<Pair<String, String>>, into: File, task: TaskRun, name: (type: String?) -> String,
   ): SharedFile {
     val session = (sessions.state.value as? SessionState.Active)?.session ?: throw AppException(AppError.Unauthorized)
     into.mkdirs()
@@ -121,7 +119,7 @@ class OutgoingShares(
       {
         connection.downloadMedia(
           session, listOf("assets", "${photo.ref.remote}") + what, query,
-          onProgress = { read, length -> if (length != null && length > 0) task.progress(read.toDouble() / length) },
+          onProgress = task::progress,
         ) { part.outputStream() }
       },
     ) { got = it }

@@ -5,10 +5,13 @@ import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.Navigation
+import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.model.Tab
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -39,37 +42,95 @@ class MainViewModelTest {
   @After
   fun reset() = Dispatchers.resetMain()
 
-  private fun model() = MainViewModel(saved, CompletableDeferred(session)) { }
+  private var unsupported = 0
+  private val id = RemoteId(1, 2)
+
+  /** As the app will be once a slice has a page for albums. */
+  private fun model() = MainViewModel(saved, CompletableDeferred(session), { it is Route.Album }) { unsupported++ }
+
+  private val MainViewModel.routes get() = state.value?.navigation?.pages?.map { it.route }
 
   @Test
   fun `a link waits for a sign-in, across the process`() {
-    model().open("immich://memory")
-    assertEquals(Route.Memory(), model().state.value?.pending)
+    model().open("immich://album?id=$id")
+    assertEquals(Route.Album(id), model().state.value?.pending)
     session.state.value = SessionState.Expired(active.session.account)
-    assertEquals(Route.Memory(), model().state.value?.pending)
+    assertEquals(Route.Album(id), model().state.value?.pending)
+    assertEquals(emptyList<Route>(), model().routes)
   }
 
   @Test
-  fun `where someone wanted to go is not where the next one is taken`() {
-    for (end in listOf(SessionState.SignedOut, SessionState.Expired(active.session.account))) {
-      session.state.value = SessionState.SignedOut
-      val model = model()
-      model.open("immich://memory")
+  fun `a link that waited is opened once somebody is signed in, and only once`() {
+    model().open("immich://album?id=$id")
+    val after = model()
+    session.state.value = active
+    assertEquals(listOf<Route>(Route.Album(id)), after.routes)
+    assertEquals(null, after.state.value?.pending)
+    after.navigate { it.back()!! }
+    assertEquals(emptyList<Route>(), model().routes)
+  }
+
+  @Test
+  fun `a link opens above wherever the user is`() {
+    session.state.value = active
+    val model = model()
+    model.navigate { it.select(Tab.Library, Policy()) }
+    model.open("immich://album?id=$id")
+    assertEquals(Tab.Library, model.state.value?.navigation?.tab)
+    assertEquals(listOf<Route>(Route.Album(id)), model.routes)
+  }
+
+  @Test
+  fun `a link to what has no page yet opens nothing, now or after sign-in`() {
+    session.state.value = active
+    val model = model()
+    model.open("immich://memory")
+    assertEquals(1, unsupported)
+    session.state.value = SessionState.SignedOut
+    model.open("immich://memory")
+    assertEquals(1, unsupported)
+    session.state.value = active
+    assertEquals(2, unsupported)
+    assertEquals(emptyList<Route>(), model.routes)
+    model.open("immich://nothing")
+    assertEquals(3, unsupported)
+  }
+
+  @Test
+  fun `where someone was, or wanted to go, is not where the next one is taken`() {
+    for (end in listOf(SessionState.SignedOut, SessionState.Expired(active.session.account), SessionState.Active(Session(AccountKey(RemoteId(0, 2), "b"), 2)))) {
       session.state.value = active
-      assertEquals(null, model.state.value?.pending)
+      val model = model()
+      model.navigate { it.select(Tab.Library, Policy()).push(Route.Settings) }
       session.state.value = end
+      assertEquals("$end", Navigation(), model.state.value?.navigation)
       assertEquals(null, model.state.value?.pending)
     }
   }
 
   @Test
-  fun `pages are opened once and closed from the top, and come back after the process`() {
+  fun `the same account signing in again is where it was`() {
+    session.state.value = active
     val model = model()
-    model.push(Route.Settings)
-    model.push(Route.Settings)
-    model.push(Route.HeaderSettings("https://nas:443"))
-    assertEquals(listOf(Route.Settings, Route.HeaderSettings("https://nas:443")), model().state.value?.pages)
-    model.pop()
-    assertEquals(listOf<Route>(Route.Settings), model.state.value?.pages)
+    model.navigate { it.select(Tab.Library, Policy()) }
+    session.state.value = SessionState.Active(Session(active.session.account, 2))
+    assertEquals(Tab.Library, model.state.value?.navigation?.tab)
+  }
+
+  @Test
+  fun `tab, search and pages come back after the process`() {
+    session.state.value = active
+    model().navigate { it.select(Tab.Spaces, Policy()).search(true, Policy()).push(Route.Settings).push(Route.HeaderSettings("https://nas:443")) }
+    val navigation = model().state.value!!.navigation
+    assertEquals(Tab.Spaces to true, navigation.tab to navigation.searching)
+    assertEquals(listOf(Route.Settings, Route.HeaderSettings("https://nas:443")), navigation.pages.map { it.route })
+  }
+
+  @Test
+  fun `what another version of the app saved is nothing`() {
+    session.state.value = active
+    saved["navigation"] = """{"tab":"Wall","pages":[{"id":1,"route":{"type":"x"}}]}"""
+    saved["pending"] = "[]"
+    assertEquals(Navigation(), model().state.value?.navigation)
   }
 }

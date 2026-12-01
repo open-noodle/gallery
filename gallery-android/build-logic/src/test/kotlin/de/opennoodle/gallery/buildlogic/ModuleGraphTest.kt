@@ -107,15 +107,17 @@ class ModuleGraphTest {
   }
 
   @Test
-  fun `the device index is tested against the real database, which nothing that ships sees`() {
-    for ((module, other) in listOf(":core:device" to ":core:db", ":core:media" to ":core:db", ":core:media" to ":core:device")) {
+  fun `the device index and the uploader are tested against the real database, which nothing that ships sees`() {
+    val edges = listOf(":core:device" to ":core:db", ":core:media" to ":core:db", ":core:media" to ":core:device") +
+      listOf(":core:db", ":core:device", ":core:sync").map { ":core:backup" to it }
+    for ((module, other) in edges) {
       for (configuration in listOf("testImplementation", "androidTestImplementation")) {
         assertEquals(emptyList<String>(), ModuleGraph.check(module, listOf(Edge(other, configuration))))
       }
       assertEquals(1, ModuleGraph.check(module, listOf(Edge(other, "implementation"))).size)
     }
     assertEquals(1, ModuleGraph.check(":core:rest", listOf(Edge(":core:db", "testImplementation"))).size)
-    assertTrue(":core:device" in ModuleGraph.plainModules)
+    for (module in listOf(":core:device", ":core:backup")) assertTrue(module in ModuleGraph.plainModules)
   }
 
   @Test
@@ -168,8 +170,8 @@ class ModuleGraphTest {
   @Test
   fun `only core db may use SQLite's own library, and only that of AndroidX`() {
     val sqlite = listOf("androidx.sqlite:sqlite", "androidx.sqlite:sqlite-bundled")
-    assertEquals(emptyList<String>(), ModuleGraph.checkPlainDependencies(":core:db", sqlite, emptyList()))
-    for (module in ModuleGraph.plainModules - ":core:db") {
+    for (module in listOf(":core:db", ":core:backup")) assertEquals(emptyList<String>(), ModuleGraph.checkPlainDependencies(module, sqlite, emptyList()))
+    for (module in ModuleGraph.plainModules - ":core:db" - ":core:backup") {
       assertEquals(module, sqlite.map { "$module is a plain module and must not depend on $it" },
         ModuleGraph.checkPlainDependencies(module, sqlite, emptyList()))
     }

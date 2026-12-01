@@ -302,8 +302,59 @@ class CommittedTest(unittest.TestCase):
 
 
 class PreliminaryTest(Base):
-    def test_preliminary_noise_says_so_on_every_comparison(self):
+    def setUp(self):
+        super().setUp()
         (self.bench / 'noise.toml').write_text('preliminary = ["tablet"]\n' + NOISE)
+
+    def on(self, slug, change):
+        samples.both(self.results, 'new')
+        samples.write(self.results, 'new', slug, [samples.run(slug, change=change)] * 3)
+        return self.check('new')
+
+    def test_a_regression_beyond_preliminary_noise_warns_and_passes(self):
+        code, text = self.on('25099rp13g', self.edit('fling days', ui=[0.7, 12.6, 15.0]))
+        self.assertEqual(0, code, text)
+        self.assertRegex(text, r'WARN tablet.*fling days.*ui')
+        self.assertIn('PASS', text)
+
+    def test_the_same_regression_on_the_other_device_fails(self):
+        code, text = self.on('sm-a526u1', self.edit('fling days', ui=[0.7, 12.6, 15.0]))
+        self.assertEqual(1, code)
+        self.assertRegex(text, r'FAIL phone.*fling days.*ui')
+        self.assertNotIn('WARN', text)
+
+    def test_once_it_is_no_longer_preliminary_it_fails(self):
+        (self.bench / 'noise.toml').write_text(NOISE)
+        code, text = self.on('25099rp13g', self.edit('fling days', ui=[0.7, 12.6, 15.0]))
+        self.assertEqual(1, code)
+        self.assertRegex(text, r'FAIL tablet.*fling days.*ui')
+
+    def test_budgets_and_stalls_still_fail(self):
+        for values in ({'gap': 60.0}, {'over33': 6}):
+            code, text = self.on('25099rp13g', self.edit('fling days', **values))
+            self.assertEqual(1, code)
+            self.assertRegex(text, r'FAIL tablet.*fling days.*budget')
+        code, text = self.on('25099rp13g', self.edit('fling days', 1, stalls=[{'ms': 150, 'stack': 'x'}]))
+        self.assertEqual(1, code)
+        self.assertRegex(text, r'FAIL tablet.*stalls')
+
+    def test_missing_scenes_waits_that_gave_up_and_other_screens_still_fail(self):
+        samples.both(self.results, 'new')
+        samples.write(self.results, 'new', '25099rp13g', [samples.run('25099rp13g', scenes={'fling days': 'grid'})] * 3)
+        self.assertRegex(self.check('new')[1], r'FAIL tablet.*missing')
+        bad = samples.run('25099rp13g')
+        for r in bad:
+            if r['type'] == 'wait':
+                r.update(ms=8000, timedOut=True)
+        samples.write(self.results, 'new', '25099rp13g', [bad] * 3)
+        self.assertRegex(self.check('new')[1], r'FAIL tablet.*gave up')
+        other = samples.run('25099rp13g')
+        other[1]['facts']['window'] = '1x1'
+        samples.write(self.results, 'new', '25099rp13g', [other] * 3)
+        self.assertEqual(1, self.check('new')[0])
+
+
+    def test_preliminary_noise_says_so_on_every_comparison(self):
         samples.both(self.results, 'new')
         code, text = self.check('new')
         self.assertEqual(0, code)

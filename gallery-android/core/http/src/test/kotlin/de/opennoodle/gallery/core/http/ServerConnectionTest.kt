@@ -25,11 +25,14 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import mockwebserver3.MockResponse
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okio.BufferedSink
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -174,6 +177,30 @@ class ServerConnectionTest {
     signIn()
     assertEquals(AppError.Unauthorized, get(of = old))
     assertEquals(0, server.requests.size)
+  }
+
+  @Test
+  fun `a small picture is read whole or not at all`() {
+    connect()
+    val session = signIn()
+    fun read(limit: Int = 8): Any = runBlocking {
+      try {
+        connection.picture(session, listOf("p"), listOf("d" to "1"), limit).decodeToString()
+      } catch (e: AppException) {
+        e.error
+      }
+    }
+    server.answers["/api/p"] = { MockResponse(body = "12345678") }
+    assertEquals("12345678", read())
+    assertEquals("d=1", server.requests.last().url.query)
+    assertEquals(AppError.Unreachable, read(7))
+    server.answers["/api/p"] = { MockResponse.Builder().chunkedBody("12345678", 3).build() }
+    assertEquals("12345678", read())
+    assertEquals("a length nobody announced", AppError.Unreachable, read(7))
+    server.answers["/api/p"] = { json("{}", 404) }
+    assertEquals(AppError.Gone, read())
+    server.answers["/api/p"] = { MockResponse.Builder().addHeader("Content-Type", "text/html").body("<html>").build() }
+    assertEquals(AppError.Unreachable, read())
   }
 
   @Test
@@ -655,6 +682,31 @@ class ServerConnectionTest {
     server.answers["/api/assets"] = { json("{}").newBuilder().headersDelay(6, TimeUnit.SECONDS).build() }
     val request = connection.request(session, listOf("assets")).post(ByteArray(200_000).toRequestBody()).build()
     connection.client.newCall(request).execute().use { assertEquals(200, it.code) }
+  }
+
+  @Test
+  fun `a body that gives up says nothing about the server, and is not sent again on another route`() {
+    connect()
+    val session = signIn()
+    assertNull(get())
+    val routes = connection.client.newBuilder().dns { listOf("127.0.0.1", "127.0.0.1").map(java.net.InetAddress::getByName) }.build()
+    var written = 0
+    val body = object : RequestBody() {
+      override fun contentType() = null
+      override fun contentLength() = 1_000_000L
+      override fun writeTo(sink: BufferedSink) {
+        written++
+        sink.write(ByteArray(500_000))
+        sink.flush()
+        throw RequestWithdrawn("changed")
+      }
+    }
+    val failure = runCatching { routes.newCall(connection.request(session, listOf("assets")).post(body).build()).execute() }.exceptionOrNull()
+    assertTrue("$failure", failure is RequestWithdrawn)
+    assertEquals(1, written)
+    assertEquals(ServerState.Reachable, connection.link.value?.state)
+    assertNull(get())
+    assertEquals(0, server.paths.count { it == "/api/assets" })
   }
 
   @Test

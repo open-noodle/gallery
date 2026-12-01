@@ -21,9 +21,11 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 
 | `tools/testserver.sh up` | throwaway servers: current Gallery, an older one, stock Immich, each with an identity provider |
 | `mise //gallery-android:e2e` | sign-in against those servers on the emulator `ANDROID_SERIAL` names |
-| `GNA_TESTSERVERS=1 ./gradlew :core:rest:test :core:sync:test` | sign-in and sync against the same servers, without a device |
+| `GNA_TESTSERVERS=1 ./gradlew :core:rest:test :core:sync:test :core:backup:test` | sign-in, sync and backup against the same servers, without a device |
 | `./gradlew :core:sync:scaleTest` | syncs of 100,000 and more photos in little memory, with their numbers |
 | `tools/device-index.sh` | the device index on the emulator `ANDROID_SERIAL` names: the real media store, permissions taken away, deaths, a reboot, a rebuilt store; `numbers 20000` for timings. Empties its camera folder |
+| `tools/device-backup.sh` | backup on the emulator `ANDROID_SERIAL` names: the real media store, edits, a kill in the middle of an upload. `GNA_VARIANT` is the server |
+| `./gradlew :core:backup:test --tests '*FaultTest*' -Pruns=1000` | more random worlds of failures; `-Pseed=…` is one of them again |
 | `./gradlew :core:device:test -Psequences=3000` | more random sequences of what can happen to a phone |
 | `./gradlew :core:device:test --tests '*BenchmarkTest*' -Pbenchmark` | a scan of 50,000 |
 | `tools/compare-flutter.sh export.sqlite` | checksums and album choices of the debug app on the connected phone against an exported Flutter database |
@@ -55,7 +57,8 @@ git add bench/results/slice-N               # CI checks them: tools/compare.py c
 ## Rules the build enforces
 
 - **Modules** (`moduleGraphCheck`): the edges of spec 4.1, listed in `build-logic`'s `ModuleGraph`. `core:model`, `core:api`,
-  `core:http`, `core:db`, `core:device` and `core:sync` hold no Android code; `core:db` may use `androidx.sqlite`, which is not Android's.
+  `core:http`, `core:db`, `core:device`, `core:sync` and `core:backup` hold
+  no Android code; `core:db` and `core:backup` may use `androidx.sqlite`, which is not Android's.
 - **Motion** (`motionCheck`): springs, durations and haptics come from `ui:motion`.
 - **Android 11** (`androidApiCheck`): the plain modules compile against a JDK; nothing they call may be missing on API 30.
 - **No harness in a release** (`releaseContentsCheckRelease`): neither the benchmark harness nor JankStats.
@@ -83,6 +86,35 @@ Gallery needs. Streams recorded from the Flutter app: `fixtures/sync`.
 `core:device` decides which files are indexed and hashed, and holds no Android code; `core:media` reads the phone for it and
 `core:db` keeps the rows, both behind ports of `core:api`. Its tests run on the JVM against the real database and `Phone`, which has
 the media store's habits as they were measured. A rule about the store itself is tested in `core:media` on an emulator.
+
+## Backup
+
+`core:backup` is the uploader. It sees the core through `BackupFacts` and the other ports, and keeps `backup.sqlite`, the journal
+of what cannot be derived (schema: `schema/N.sql`, as in `core:db`). The plan is derived anew each time (`UploadQueue`); what
+"backed up" means (`Standing`) and what is in the way of all photos (`Gate`) are pure functions with every combination tested.
+`BackupEngine.run(reason, budget)` is what a screen, a job or a service calls, and says why it stopped.
+
+`Steps` is told of every write to the journal and of every phase of a request: `DeathTest` ends the process at each, `FaultTest`
+does everything at once. A new write or request needs no change there. `Cloud` is the server both run against, `App` all of the app
+but its screens. Before there are screens: `BackupReceiver` in debug builds.
+
+## Shell
+
+`feature:shell` shows what the slices register and knows none of it. A slice changes `app/Registry.kt` and `Destination` in
+`AppContent.kt`, not the shell:
+
+- **A tab's page** is a `TabPage(Tab.X) { host -> … }` in `Registry.tabs()`, built on `ui:design`'s `shell` package only. It leaves
+  `host.room` free, reports its scrolling (`Modifier.foldsDock`, or `host.dock` from a view of its own), and may set `host.title`,
+  `actions`, `grouping`, `display` and `selecting`. `host.taps`: `again` scrolls to the top, every tap asks server lists again.
+  `host.isShown` pauses what nobody sees. `host.policy` says what read-only mode leaves.
+- **A page** is a `Route` (listed in `Registry.canOpen`, so that links to it open) and a branch of `Destination`; `host.open(route)`.
+- **Back**: `OnBack` or `OnBackGesture` with the layer (4.8). Never `BackHandler`: the order would be the order of composition.
+- Search: `Registry.search()`. Backup: `BackupSlot` for the header's picture and the account sheet; other rows there: `AccountRow`.
+- **A setting of the device** is a field of `AppSettings` with its default; a wide window's settings show `Route.sections` beside
+  their list.
+- Screens are tested on the JVM (`gallery.ui-test`): semantics, motion with a stopped clock, and pictures in `src/test/pictures`,
+  drawn anew with `./gradlew :feature:x:testDebugUnitTest -Pgallery.recordPictures`. `bench`'s `ShellTest` is the rest, on an emulator of one's own.
+- `app/src/main/assets/licenses.tsv` is what the release contains: `./gradlew :app:recordLicenses` after a change of dependencies.
 
 ## Timelines and pictures
 

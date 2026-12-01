@@ -1,98 +1,106 @@
 package de.opennoodle.gallery.core.api
 
 import de.opennoodle.gallery.core.model.AppError
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import java.util.concurrent.atomic.AtomicLong
-
-enum class TaskKind { Upload, Download, Share, Action }
-
-enum class TaskState {
-  Running, Done,
-
-  /** Some of it failed, or all. */
-  Failed,
-  Cancelled,
-}
+import kotlinx.coroutines.async
+import java.util.UUID
 
 /**
- * Something that goes on whatever screen is up: [done] and [failed] of [total] photos. [fraction] counts what is half done, such
- * as bytes of one file. [verb] of an action; [name] of the only file.
+ * Something with parts that runs, as [tasks] shows it. It failed when a part of it did. What has ended stays until it is removed, or
+ * until [KEPT] later ones have, so that a screen that comes back can say how it went.
  */
-data class Task(
-  val id: Long,
-  val kind: TaskKind,
-  val total: Int,
-  val verb: ActionVerb? = null,
-  val name: String? = null,
-  val done: Int = 0,
-  val failed: Int = 0,
-  val current: Double = 0.0,
-  val state: TaskState = TaskState.Running,
-  /** The first failure, for the sentence that names it. */
-  val error: AppError? = null,
-) {
-  val fraction: Double get() = if (total == 0) 1.0 else ((done + failed + current) / total).coerceIn(0.0, 1.0)
-  val isRunning: Boolean get() = state == TaskState.Running
-}
+class TaskRun private constructor(private val tasks: TaskProgressStore, val id: TaskId, private val parts: Int) {
+  private var passed = 0
+  private var error: AppError? = null
+  private var ended = false
 
-/**
- * The one store of everything that runs: uploads, downloads, shares and bulk actions. What has ended stays until it is
- * [dismissed][dismiss], or until [KEPT] later ones have, so that a screen that comes back can say how it went.
- */
-class TaskProgress {
-  private val current = MutableStateFlow<List<Task>>(emptyList())
-  private val lastId = AtomicLong()
-  private val jobs = HashMap<Long, Job>()
+  @Synchronized
+  fun done(count: Int = 1) = pass(count)
 
-  /** In the order they began. */
-  val tasks: StateFlow<List<Task>> = current.asStateFlow()
-
-  fun begin(kind: TaskKind, total: Int, verb: ActionVerb? = null, name: String? = null): Handle {
-    val id = lastId.incrementAndGet()
-    current.update { it + Task(id, kind, total, verb, name) }
-    return Handle(id)
+  @Synchronized
+  fun failed(reason: AppError, count: Int = 1) {
+    error = error ?: reason
+    pass(count)
   }
 
-  fun cancel(id: Long) {
-    synchronized(jobs) { jobs[id] }?.cancel()
+  /** Of the part under way, in its own unit when it is the only one. */
+  @Synchronized
+  fun progress(done: Long, total: Long?) {
+    if (ended) return
+    if (parts == 1) tasks.move(id, TaskState.Running(done, total))
+    else if (total != null && total > 0) tasks.move(id, TaskState.Running(passed * PART + done * PART / total, parts * PART))
   }
 
-  fun canCancel(id: Long): Boolean = synchronized(jobs) { id in jobs }
-
-  fun dismiss(id: Long) = current.update { tasks -> tasks.filter { it.id != id || it.isRunning } }
-
-  inner class Handle internal constructor(val id: Long) {
-    /** [job] is what [cancel] ends; without one it cannot be. */
-    fun endsWith(job: Job) {
-      synchronized(jobs) { jobs[id] = job }
-      // It may have been quicker.
-      if (current.value.none { it.id == id && it.isRunning }) synchronized(jobs) { jobs.remove(id) }
-    }
-
-    fun progress(current: Double) = change { it.copy(current = current.coerceIn(0.0, 1.0)) }
-
-    fun done(count: Int = 1) = change { it.copy(done = it.done + count, current = 0.0) }
-
-    fun failed(error: AppError, count: Int = 1) = change { it.copy(failed = it.failed + count, current = 0.0, error = it.error ?: error) }
-
-    fun end(cancelled: Boolean = false) {
-      change { it.copy(state = if (cancelled) TaskState.Cancelled else if (it.failed > 0) TaskState.Failed else TaskState.Done, current = 0.0) }
-      synchronized(jobs) { jobs.remove(id) }
-      current.update { tasks ->
-        val ended = tasks.filter { !it.isRunning }
-        if (ended.size <= KEPT) tasks else tasks - ended.take(ended.size - KEPT).toSet()
-      }
-    }
-
-    /** What has ended does not change any more. */
-    private fun change(block: (Task) -> Task) = current.update { tasks -> tasks.map { if (it.id == id && it.isRunning) block(it) else it } }
+  /** What has ended does not change any more. */
+  @Synchronized
+  fun end(cancelled: Boolean = false) {
+    if (ended) return
+    ended = true
+    tasks.move(id, if (cancelled) TaskState.Cancelled else error?.let { TaskState.Failed(it) } ?: TaskState.Done())
+    tasks.forget(KEPT)
   }
 
-  private companion object {
+  private fun pass(count: Int) {
+    if (ended) return
+    passed += count
+    tasks.move(id, if (id.kind == TaskKind.Share) TaskState.Running(passed * PART, parts * PART) else TaskState.Running(passed.toLong(), parts.toLong()))
+  }
+
+  companion object {
     const val KEPT = 50
+    private const val PART = 1_000L
+
+    fun begin(tasks: TaskProgressStore, kind: TaskKind, parts: Int, label: String, verb: ActionVerb? = null): TaskRun {
+      val id = TaskId(kind, "${UUID.randomUUID()}")
+      tasks.put(TaskProgress(id, label, TaskState.Running(0, parts.toLong()), verb))
+      return TaskRun(tasks, id, parts)
+    }
+
+    /** [work] as a task that [TaskProgressStore.cancel] ends. Undispatched: however soon that is, the task ends. */
+    fun <T> start(
+      scope: CoroutineScope, tasks: TaskProgressStore, kind: TaskKind, parts: Int, label: String, errorOf: (Throwable) -> AppError, work: suspend (TaskRun) -> T,
+    ): Deferred<T> {
+      val run = begin(tasks, kind, parts, label)
+      val job = scope.async(start = CoroutineStart.UNDISPATCHED) {
+        var cancelled = false
+        try {
+          work(run)
+        } catch (e: CancellationException) {
+          cancelled = true
+          throw e
+        } catch (e: Throwable) {
+          run.failed(errorOf(e))
+          throw e
+        } finally {
+          run.end(cancelled)
+        }
+      }
+      tasks.cancels(run.id, job)
+      return job
+    }
   }
+}
+
+val TaskState.hasEnded: Boolean get() = this !is TaskState.Waiting && this !is TaskState.Running
+
+internal class TaskJobs {
+  private val jobs = HashMap<TaskId, Job>()
+
+  @Synchronized
+  fun put(id: TaskId, job: Job) {
+    jobs[id] = job
+    job.invokeOnCompletion { remove(id) }
+  }
+
+  @Synchronized
+  private fun remove(id: TaskId) {
+    jobs.remove(id)
+  }
+
+  @Synchronized
+  operator fun get(id: TaskId): Job? = jobs[id]
 }

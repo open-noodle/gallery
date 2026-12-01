@@ -7,7 +7,8 @@ import de.opennoodle.gallery.core.api.DeviceLibrary
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.TaskKind
-import de.opennoodle.gallery.core.api.TaskProgress
+import de.opennoodle.gallery.core.api.TaskProgressStore
+import de.opennoodle.gallery.core.api.TaskRun
 import de.opennoodle.gallery.core.http.ServerConnection
 import de.opennoodle.gallery.core.http.downloadMedia
 import de.opennoodle.gallery.core.model.AppError
@@ -17,7 +18,6 @@ import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
@@ -47,7 +47,7 @@ class Downloads(
   private val connection: ServerConnection,
   private val library: DeviceLibrary,
   private val catalog: DeviceCatalogPort,
-  private val tasks: TaskProgress,
+  private val tasks: TaskProgressStore,
   atOnce: Int = 3,
 ) {
   private val slots = Semaphore(atOnce)
@@ -70,19 +70,14 @@ class Downloads(
     }
   }
 
-  private fun begin(session: Session?, photo: AssetDetails): Deferred<Unit> {
-    val task = tasks.begin(TaskKind.Download, 1, name = photo.name)
-    // Undispatched: however soon it is cancelled, the task ends.
-    return scope.async(start = CoroutineStart.UNDISPATCHED) {
-      tracked(task) {
-        if (session == null) throw AppException(AppError.Unauthorized)
-        slots.withPermit { fetch(session, photo, task) }
-        task.done()
-      }
-    }.also(task::endsWith)
-  }
+  private fun begin(session: Session?, photo: AssetDetails): Deferred<Unit> =
+    TaskRun.start(scope, tasks, TaskKind.Download, 1, photo.name, ::errorOf) { task ->
+      if (session == null) throw AppException(AppError.Unauthorized)
+      slots.withPermit { fetch(session, photo, task) }
+      task.done()
+    }
 
-  private suspend fun fetch(session: Session, photo: AssetDetails, task: TaskProgress.Handle) {
+  private suspend fun fetch(session: Session, photo: AssetDetails, task: TaskRun) {
     val file = library.create(nameOf(photo), null, photo.kind == AssetKind.Video)
     val sha1 = MessageDigest.getInstance("SHA-1")
     var size = 0L
@@ -95,7 +90,7 @@ class Downloads(
             session, listOf("assets", "${photo.ref.remote}", "original"),
             onProgress = { read, length ->
               size = read
-              if (length != null && length > 0) task.progress(read.toDouble() / length)
+              task.progress(read, length)
             },
           ) { DigestOutputStream(file.open(), sha1) }
         },
@@ -121,22 +116,6 @@ class Downloads(
 /** A name as a file may have it. Null when nothing is left of it. */
 internal fun fileName(name: String): String? =
   name.takeIf { it.any { c -> c != '/' && c != '\\' } }?.replace('/', '_')?.replace('\\', '_')?.trim()?.takeIf { it.isNotEmpty() && it != "." && it != ".." }
-
-/** Ends [task] as [work] ends. */
-internal suspend fun <T> tracked(task: TaskProgress.Handle, work: suspend () -> T): T {
-  var cancelled = false
-  try {
-    return work()
-  } catch (e: CancellationException) {
-    cancelled = true
-    throw e
-  } catch (e: Throwable) {
-    task.failed(errorOf(e))
-    throw e
-  } finally {
-    task.end(cancelled)
-  }
-}
 
 /** A failure of the disk is the phone's, and no room on it a reason of its own. */
 internal fun errorOf(e: Throwable): AppError = when {

@@ -10,7 +10,7 @@ import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.SharedFile
 import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.StoredSession
-import de.opennoodle.gallery.core.api.TaskProgress
+import de.opennoodle.gallery.core.api.TaskProgressStore
 import de.opennoodle.gallery.core.http.ClientIdentity
 import de.opennoodle.gallery.core.http.FileLog
 import de.opennoodle.gallery.core.http.NetworkState
@@ -113,7 +113,7 @@ class TransferEndToEndTest(private val variant: String, port: Int) {
         AssetRef(RowKey(0, 1), RemoteId.parse(id)), RemoteId.parse(login.text("userId")), AssetKind.Image, "x.jpg", 0, 0, 1, 1, null, false, false, null, false,
         false, AssetVisibility.Timeline, null, null, null, null, null, null, 0,
       )
-      val tasks = TaskProgress()
+      val tasks = TaskProgressStore()
       val phone = Phone()
 
       val downloaded = Downloads(scope, sessions, connection, phone, phone, tasks).start(listOf(photo)).await()

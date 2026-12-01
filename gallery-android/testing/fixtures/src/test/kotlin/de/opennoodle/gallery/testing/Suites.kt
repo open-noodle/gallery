@@ -11,6 +11,7 @@ object Suites {
 
   /** Suites that a module runs in its own tests, because they need more than pure functions. */
   val elsewhere = mapOf(
+    "backup-queries" to "core:db, FlutterPlanTest",
     "sync" to "core:sync, SyncFixtureTest",
     "actions" to "core:api, ActionFixtureTest",
     "viewer-eligibility" to "core:api, ViewerFixtureTest",

@@ -10,7 +10,7 @@ import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.SharedFile
 import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.StoredSession
-import de.opennoodle.gallery.core.api.TaskProgress
+import de.opennoodle.gallery.core.api.TaskProgressStore
 import de.opennoodle.gallery.core.api.TaskState
 import de.opennoodle.gallery.core.api.facts
 import de.opennoodle.gallery.core.api.shareQualities
@@ -115,7 +115,9 @@ class TransferTest {
       sessions.signIn(AccountKey(me, "here"), SessionSecret("$endpoint", "token", SignedInUser("", ""), setOf(endpoint.origin), setOf(endpoint.origin)))
     }
   }
-  private val tasks = TaskProgress()
+  private val tasks = TaskProgressStore()
+
+  private fun shown() = tasks.tasks.value.values
 
   @After
   fun stop() {
@@ -161,8 +163,8 @@ class TransferTest {
     assertTrue(phone.files.getValue(device("a.jpg")).second.contentEquals(large))
     assertEquals("hashed as it came, so it is not backed up again", sha1(large), phone.checksums.getValue(device("a.jpg")).toList())
     assertEquals(2, phone.checksums.size)
-    assertEquals(listOf("a.jpg", "b.mp4"), tasks.tasks.value.map { it.name }.sortedBy { it })
-    assertTrue(tasks.tasks.value.all { it.state == TaskState.Done && it.done == 1 })
+    assertEquals(listOf("a.jpg", "b.mp4"), shown().map { it.label }.sorted())
+    assertTrue(shown().all { it.state == TaskState.Done() })
     assertTrue(asked.all { it.url.encodedPath.endsWith("/original") && it.url.query == null })
   }
 
@@ -187,7 +189,7 @@ class TransferTest {
     assertEquals(4, result.failed.size)
     assertEquals(listOf("a.jpg"), phone.files.values.map { it.first })
     assertEquals(emptyList<String>(), phone.pending)
-    assertEquals(4, tasks.tasks.value.count { it.state == TaskState.Failed })
+    assertEquals(4, shown().count { it.state is TaskState.Failed })
   }
 
   @Test
@@ -213,14 +215,14 @@ class TransferTest {
     original("b")
     before = { if ("${id("a")}" in it.url.encodedPath) null.also { hold.await(10, TimeUnit.SECONDS) } else null }
     val running = downloads.start(listOf(photo("a"), photo("b")))
-    withTimeout(10_000) { tasks.tasks.first { all -> all.any { it.name == "b.jpg" && it.state == TaskState.Done } } }
-    tasks.cancel(tasks.tasks.value.single { it.name == "a.jpg" }.id)
+    withTimeout(10_000) { tasks.tasks.first { all -> all.values.any { it.label == "b.jpg" && it.state == TaskState.Done() } } }
+    tasks.cancel(shown().single { it.label == "a.jpg" }.id)
     val result = withTimeout(5_000) { running.await() }
     hold.countDown()
     assertEquals(listOf(id("b")) to listOf(id("a")), result.done to result.cancelled)
     assertEquals(emptyMap<RemoteId, AppError>(), result.failed)
     assertEquals(emptyList<String>(), phone.pending)
-    assertEquals(TaskState.Cancelled, tasks.tasks.value.single { it.name == "a.jpg" }.state)
+    assertEquals(TaskState.Cancelled, shown().single { it.label == "a.jpg" }.state)
   }
 
   @Test
@@ -290,7 +292,7 @@ class TransferTest {
     assertEquals(listOf("edited=false", "edited=true"), asked.map { it.url.query })
     assertEquals("image/jpeg", (result.files[0] as SharedFile.Copy).type)
     assertEquals(0 to null, result.failed to result.error)
-    assertEquals(1.0, tasks.tasks.value.single().fraction, 0.0)
+    assertEquals(TaskState.Done(), shown().single().state)
   }
 
   @Test
@@ -335,7 +337,7 @@ class TransferTest {
     val result = share(photo("a", "x.jpg"), photo("b", "x.jpg"), photo("c", "/"))
     assertEquals(listOf("x.jpg: b", "${id("c")}: c"), texts(result))
     assertEquals(1 to AppError.Gone, result.failed to result.error)
-    assertEquals(TaskState.Failed, tasks.tasks.value.single().state)
+    assertEquals(TaskState.Failed(AppError.Gone), shown().single().state)
   }
 
   @Test
@@ -345,14 +347,14 @@ class TransferTest {
     original("b")
     before = { if ("${id("b")}" in it.url.encodedPath) null.also { hold.await(10, TimeUnit.SECONDS) } else null }
     val running = shares.prepare(listOf(photo("a"), photo("b")), ShareQuality.Original)
-    withTimeout(10_000) { tasks.tasks.first { it.singleOrNull()?.done == 1 } }
+    withTimeout(10_000) { tasks.tasks.first { it.values.singleOrNull()?.state == TaskState.Running(1_000, 2_000) } }
     assertEquals(listOf("a.jpg"), left())
-    tasks.cancel(tasks.tasks.value.single().id)
+    tasks.cancel(shown().single().id)
     running.join()
     hold.countDown()
     assertTrue(running.isCancelled)
     assertEquals(emptyList<String>(), left())
-    assertEquals(TaskState.Cancelled, tasks.tasks.value.single().state)
+    assertEquals(TaskState.Cancelled, shown().single().state)
   }
 
   @Test
