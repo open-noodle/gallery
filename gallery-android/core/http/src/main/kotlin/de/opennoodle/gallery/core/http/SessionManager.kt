@@ -115,8 +115,12 @@ class SessionManager private constructor(
 
   private suspend fun end(account: AccountKey, reason: SessionEnd, next: SessionState) {
     // Saved before anything is wiped: if the process dies now, the next start finishes it.
-    save(stored.copy(state = next, unfinished = UnfinishedEnd(account, reason)))
-    stopWork()
+    // If it cannot be saved the work still stops, and the next sign-in finishes the rest.
+    try {
+      save(stored.copy(state = next, unfinished = UnfinishedEnd(account, reason)))
+    } finally {
+      stopWork()
+    }
     finishEnd()
   }
 

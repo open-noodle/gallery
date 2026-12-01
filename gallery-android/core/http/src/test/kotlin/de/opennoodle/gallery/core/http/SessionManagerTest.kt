@@ -34,7 +34,10 @@ class SessionManagerTest {
 
   private class MemoryStore(var value: StoredSession = StoredSession()) : SessionStore {
     override suspend fun load() = value
+    var onSave: suspend () -> Unit = {}
+
     override suspend fun save(stored: StoredSession) {
+      onSave()
       value = stored
     }
   }
@@ -212,6 +215,42 @@ class SessionManagerTest {
     manager()
     assertEquals(listOf("wipe a SignedOut", "second a"), events)
     assertEquals(null, store.value.unfinished)
+  }
+
+  @Test
+  fun `a result that arrives while the end is still being saved is dropped`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice)
+    val answer = CompletableDeferred<Int>()
+    val disk = CompletableDeferred<Unit>()
+    val request = async { sessions.run(session, { answer.await() }) { events += "commit" } }
+    runCurrent()
+    store.onSave = { disk.await() }
+    val signOut = launch { sessions.signOut() }
+    runCurrent()
+    answer.complete(1)
+    assertEquals(Outcome.Dropped, request.await())
+    disk.complete(Unit)
+    signOut.join()
+    assertEquals(listOf("wipe a SignedOut", "second a"), events)
+  }
+
+  @Test
+  fun `work stops even when the end cannot be saved, and the next sign-in clears first`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice)
+    val request = async { sessions.run(session, { awaitCancellation() }) { events += "commit" } }
+    runCurrent()
+    store.onSave = { throw IllegalStateException("disk full") }
+    try {
+      sessions.signOut()
+      fail("hidden")
+    } catch (_: IllegalStateException) {
+    }
+    assertEquals(Outcome.Dropped, request.await())
+    store.onSave = {}
+    sessions.signIn(bob)
+    assertEquals(listOf("wipe a SignedOut", "second a"), events)
   }
 
   @Test
