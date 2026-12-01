@@ -174,6 +174,7 @@ def prepare(options):
     # All of the first ones are there before backup is turned on, so that it is a large backup.
     first = [(0, name) for name in names(options.photos)[:BEFORE_LEAVING]]
     when = plan(options.photos, options.hours, now + 600)
+    (HOME / "server.log").unlink(missing_ok=True)
     script = HOME / "make.sh"
     script.write_text(maker(first + when))
     phone.adb("push", str(script), f"{ON_DEVICE}/make.sh")

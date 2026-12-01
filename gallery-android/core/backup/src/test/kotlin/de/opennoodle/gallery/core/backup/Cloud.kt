@@ -137,6 +137,7 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
   @Synchronized
   fun restore(keep: (Asset) -> Boolean) {
     for (asset in assets.values.toList()) if (!keep(asset)) assets -= asset.id
+    tombstones.values.removeAll { it !in assets }
   }
 
   private fun find(owner: String, sha1: String): Pair<String, Boolean>? =

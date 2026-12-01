@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceSignals
 import de.opennoodle.gallery.core.api.HashResult
+import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SessionStore
@@ -235,7 +236,7 @@ class App(
   }
 
   suspend fun scan() {
-    DeviceScanner(phone, deviceStore).scan().let { check(it.isComplete) { "$it" } }
+    DeviceScanner(phone, deviceStore).scan().let { check(it.isComplete || phone.media == MediaAccess.None) { "$it" } }
   }
 
   /** As the hasher does: only of a file that is what the index says it is. */

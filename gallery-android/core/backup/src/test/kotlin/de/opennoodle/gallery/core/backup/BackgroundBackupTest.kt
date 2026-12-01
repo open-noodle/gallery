@@ -81,6 +81,51 @@ class BackgroundBackupTest : BackupTest() {
     assertEquals(30, uploads().count { it.created })
   }
 
+  private suspend fun App.idle() {
+    until("idle") {
+      android.tick()
+      engine.stopped.value == Stop.Done && RunKind.Upload !in kinds() && background.running.value.isEmpty()
+    }
+    settled()
+  }
+
+  @Test
+  fun `the job begins with the first upload, when there was nothing to do before`() = app {
+    setUp(me)
+    syncs()
+    show(true)
+    begin(visible = true)
+    until("armed") { RunKind.NewPhotos in kinds() }
+    idle()
+    cloud.before = {
+      if (it.isUpload()) Thread.sleep(30)
+      null
+    }
+    repeat(30) { phone.add("$it.jpg") }
+    index()
+    ticking("the job runs") { RunKind.Upload in background.running.value }
+    assertTrue("while it uploads: ${names().size}", names().size < 30)
+    show(false)
+    ticking("all") { names().size == 30 }
+  }
+
+  @Test
+  fun `what could not go while the app was open is left to a job`() = app {
+    setUp(me)
+    syncs()
+    show(true)
+    begin(visible = true)
+    until("armed") { RunKind.NewPhotos in kinds() }
+    idle()
+    cloud.before = { MockResponse.Builder().code(503).build() }
+    phone.add("a.jpg")
+    index()
+    until("in trouble") { engine.stopped.value is Stop.Blocked }
+    settled()
+    show(false)
+    until("a job") { RunKind.Upload in kinds() }
+  }
+
   @Test
   fun `without a job what is on its way ends with the app, as Android wants it`() = app {
     repeat(30) { phone.add("$it.jpg") }
@@ -354,13 +399,16 @@ class BackgroundBackupTest : BackupTest() {
   }
 
   @Test
-  fun `a reboot takes what watches for photos, and the next start puts it back`() {
+  fun `a reboot takes what watches for photos, and the next start puts it back, and looks what was taken meanwhile`() {
     app {
       setUp(me)
+      syncs()
       begin()
       until("armed") { RunKind.NewPhotos in kinds() && android.alarmAt != null }
+      until("it has looked") { android.tick(); RunKind.Upload !in kinds() && background.running.value.isEmpty() }
     }
     android.reboot()
+    phone(install).add("meanwhile.jpg")
     assertEquals(setOf(RunKind.Periodic, RunKind.Charging), kinds())
     assertNull(android.alarmAt)
     app {
@@ -369,6 +417,7 @@ class BackgroundBackupTest : BackupTest() {
       assertTrue(RunKind.NewPhotos in kinds())
       assertNotNull(android.alarmAt)
       assertNull("a reboot is no interruption", background.report().interruption)
+      ticking("what nobody was told of") { names() == listOf("meanwhile.jpg") }
     }
   }
 
@@ -546,6 +595,40 @@ class BackgroundBackupTest : BackupTest() {
     until("off") { android.alarmAt == null }
     background.alarm()
     assertNull(told)
+  }
+
+  /** Found on an emulator: whatever else made the app look at its jobs took the one away that waited for a network. */
+  @Test
+  fun `a job that waits for photos nobody has looked at stays, whatever happens meanwhile`() {
+    app {
+      setUp(me)
+      syncs()
+      begin()
+      until("armed") { RunKind.NewPhotos in kinds() }
+      until("it has looked") { android.tick(); RunKind.Upload !in kinds() && background.running.value.isEmpty() }
+    }
+    android.network = NetworkKind.Metered
+    phone(install).add("a.jpg")
+    android.photo()
+    app {
+      begin()
+      ticking("it waits") { android.jobs[RunKind.Upload]?.spec?.network == NetworkNeed.Unmetered && background.running.value.isEmpty() }
+      journal.choose(account, BackupSettings(true, delaySeconds = 5))
+      delay(300)
+      background.wokenUp()
+      assertNotNull(android.jobs[RunKind.Upload])
+    }
+    app {
+      begin()
+      background.wokenUp()
+      delay(300)
+      assertNotNull("in the next process too", android.jobs[RunKind.Upload])
+      assertEquals(0, status().totals!!.waiting)
+      network(NetworkKind.Unmetered)
+      ticking("uploaded") { names() == listOf("a.jpg") }
+      settled()
+      assertNull("and is gone when it has looked", android.jobs[RunKind.Upload])
+    }
   }
 
   @Test
