@@ -411,6 +411,24 @@ class CiTest(Base):
                 self.assertEqual(1, code, text)
                 self.assertIn('does not count', text)
 
+    def test_a_handed_over_apk_counts_when_a_build_of_these_sources_made_the_same_bytes(self):
+        self.slow()
+        for tablet, code in (({'apk': 'same'}, 0), ({'apk': 'other'}, 1)):
+            with self.subTest(tablet):
+                samples.write(self.results, 'new', 'sm-a526u1', [samples.run(sources=self.digest(), apk='same')] * 3)
+                samples.write(self.results, 'new', '25099rp13g', [
+                    samples.run('25099rp13g', sources=self.digest(), built=False, **tablet)] * 3)
+                self.commit()
+                got, text = self.ci()
+                self.assertEqual(code, got, text)
+
+    def test_a_dirty_build_vouches_for_nobody(self):
+        self.slow()
+        samples.write(self.results, 'new', 'sm-a526u1', [samples.run(sources=self.digest(), apk='same', dirty=True)] * 3)
+        samples.write(self.results, 'new', '25099rp13g', [samples.run('25099rp13g', sources=self.digest(), built=False, apk='same')] * 3)
+        self.commit()
+        self.assertEqual(1, self.ci()[0])
+
     def test_the_baseline_cannot_be_edited(self):
         self.slow()
         slower = self.edit('fling days', ui=[0.7, 9.0, 15.0])

@@ -33,7 +33,8 @@ git add bench/results/slice-N               # CI checks them: tools/compare.py c
 - `bench/budgets.toml` holds the budgets and the paths that make results necessary, `bench/noise.toml` how far two medians
   of three of one build are apart (`tools/compare.py noise TAG`, ten runs), `bench/results/TAG/MODEL/` the runs.
 - Results are tied to the content of the watched paths, so they survive a rebase and not a change to the code. Builds with
-  uncommitted changes, `--apk`, `--only` and `--extra` are for looking and do not count in CI.
+  uncommitted changes, `--only` and `--extra` are for looking and do not count in CI; `--apk` counts only beside runs of
+  the same tag that built the same bytes.
 - `bench/probe` is the harness and knows no screen: a screen gives it a `SceneProvider`. `bench/host` is the sample it
   measures until slice 13. `adb shell am start -n de.opennoodle.gallery.bench.host/.HostActivity` opens it to play with.
 - `bench/pure`: `PureBenchmark` times pure code in JVM tests, in CI (example: `RedactionBenchmark`).

@@ -395,6 +395,11 @@ def ci(bench, base, head='HEAD'):
 
 
 def unfit(found, digest):
+    # A device that runs elsewhere may be handed the very APK another was built for.
+    ours = {
+        r.device['apk'] for results in found.values() for r in results.runs
+        if r.device.get('built') and not r.device.get('dirty') and r.device.get('sources') == digest and r.device.get('apk')
+    }
     for results in found.values():
         for r in results.runs:
             d = r.device
@@ -402,7 +407,7 @@ def unfit(found, digest):
                 return f'{r.name} measured other sources'
             if d.get('dirty'):
                 return f'{r.name} measured uncommitted changes'
-            if not d.get('built'):
+            if not d.get('built') and d.get('apk') not in ours:
                 return f'{r.name} measured an APK built elsewhere'
             if d.get('extras') or d.get('only'):
                 return f'{r.name} was not a plain run'
