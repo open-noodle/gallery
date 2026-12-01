@@ -94,6 +94,9 @@ class CredentialsTest {
     fun at(to: okhttp3.HttpUrl) = jar.current().load(to).map { it.name }
     assertEquals(listOf("s"), at(url))
     assertEquals(listOf("s"), at(server.web.url("/x/y")))
+    set("secure=1; Path=/x; Max-Age=60; Secure")
+    sent(jar)
+    assertEquals("plain http carries no secure one", listOf("s"), at(url))
     for (to in listOf(
       url.newBuilder().port(url.port + 1).build(), url.newBuilder().scheme("https").build(),
       url.newBuilder().host("a.${url.host}").build(), server.web.url("/xy"), server.web.url("/"),
@@ -108,10 +111,12 @@ class CredentialsTest {
     set("proxy=alice; Path=/; Max-Age=60")
     jar.clear()
     send(before)
-    set()
+    set("proxy=bob; Path=/; Max-Age=60")
     assertNull(sent(jar))
+    set()
+    assertEquals("proxy=bob", sent(jar))
     send(before)
-    assertNull("and an old request sends none", server.requests.last().headers["Cookie"])
+    assertNull("and an old request sends none of the new ones", server.requests.last().headers["Cookie"])
   }
 
   @Test

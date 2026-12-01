@@ -609,7 +609,8 @@ class SignInTest {
   @Test
   fun `signing out sends the token to no network where the server was not verified`() = runBlocking {
     assertEquals(SignInResult.SignedIn, password(onLan()))
-    rig().network.place = "cafe"
+    // No connection is left over that would be refused for where it was opened.
+    restart().network.place = "cafe"
     requests.clear()
     assertTrue(rig().signIn.signOut())
     assertEquals(SessionState.SignedOut, rig().sessions.state.value)
@@ -637,7 +638,9 @@ class SignInTest {
   fun `a sign-in goes on only where it was started`() {
     val server = onLan()
     val login = answers.getValue("/api/auth/login")
-    answers["/api/auth/login"] = { request -> login(request).also { rig().network.place = "cafe" } }
+    answers["/api/auth/login"] = { request ->
+      login(request).newBuilder().onResponseEnd(mockwebserver3.SocketEffect.ShutdownConnection).build().also { rig().network.place = "cafe" }
+    }
     assertEquals(SignInResult.Failed(AppError.Unreachable), password(server))
     assertEquals("the token stays here", 0, sent("/api/users/me").size)
   }
