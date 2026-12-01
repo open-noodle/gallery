@@ -35,8 +35,10 @@ Three more runs of the build the noise was measured with have to pass, with no l
 unlocked, plugged in and left alone; `HOST_APK` is the APK of the `slice-3` runs (its sha256 is in every run's first line):
 
 ```bash
-tools/bench.py slice-3-control-N $SERIAL --runs 3 --retries 1 --apk $HOST_APK; tools/compare.py check slice-3-control-N --only tablet; adb -s $SERIAL uninstall de.opennoodle.gallery.bench.host
+tools/bench.py slice-3-control-N $SERIAL --runs 3 --retries 1 --apk $HOST_APK; tools/compare.py check slice-3-control-N --only tablet
 ```
+
+On the tablet the app stays installed: it asks the owner on screen before a new package is installed, not before `install -r`.
 
 The result stands whatever it is. If it fails, the noise was underestimated: measure ten runs again (`tools/compare.py noise`)
 instead of moving a limit to fit. `preliminary` in `noise.toml` lists the devices whose control has not passed yet:
