@@ -671,6 +671,8 @@ class BackgroundBackupTest : BackupTest() {
     ticking("uploaded") { names().size == 1 }
     ticking("good") { install.clock += 120_000; system.period(); journal.goodAt(account) != null }
     until("the alarm") { system.alarmAt!! > before }
+    // A run that is still on its way moves it once more, between the two reads.
+    settled()
     assertEquals(journal.goodAt(account), background.report().goodAt)
   }
 
