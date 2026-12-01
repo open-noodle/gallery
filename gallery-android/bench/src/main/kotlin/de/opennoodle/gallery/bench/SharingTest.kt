@@ -61,14 +61,19 @@ class SharingTest(private val variant: String, private val server: Int) {
     return found
   }
 
-  private fun tap(tag: String) {
+  private fun <T> of(tag: String, what: (UiObject2) -> T): T {
     device.waitForIdle()
-    try {
-      tag(tag).click()
-    } catch (_: StaleObjectException) {
-      tag(tag).click()
+    // The page may be drawn anew between finding and asking.
+    repeat(5) {
+      try {
+        return what(tag(tag))
+      } catch (_: StaleObjectException) {
+      }
     }
+    return what(tag(tag))
   }
+
+  private fun tap(tag: String) = of(tag) { it.click() }
 
   private fun tapBelow(tag: String) {
     // The form is longer than the window.
@@ -84,7 +89,7 @@ class SharingTest(private val variant: String, private val server: Int) {
 
   private fun type(tag: String, text: String) {
     tap(tag)
-    tag(tag).text = text
+    of(tag) { it.text = text }
   }
 
   private fun launch() = shell("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $ACTIVITY")
@@ -144,7 +149,7 @@ class SharingTest(private val variant: String, private val server: Int) {
     type("description", "for everybody")
     kill()
     launch()
-    assertEquals("what was typed outlives the process", "for everybody", tag("description").text)
+    assertEquals("what was typed outlives the process", "for everybody", of("description") { it.text })
     device.pressBack()
     tap("link:$link")
     type("description", "for everybody")
@@ -180,13 +185,13 @@ class SharingTest(private val variant: String, private val server: Int) {
   fun partners() {
     tap("tab:Library")
     tap("library:partner:$bobId")
-    assertFalse(tag("in-timeline").isChecked)
+    assertFalse(of("in-timeline") { it.isChecked })
     tap("in-timeline")
     until("the server's", true) { partner("shared-with")!!.getBoolean("inTimeline") }
-    until("and here", true) { tag("in-timeline").isChecked }
+    until("and here", true) { of("in-timeline") { it.isChecked } }
     kill()
     launch()
-    assertTrue(tag("in-timeline").isChecked)
+    assertTrue(of("in-timeline") { it.isChecked })
     device.pressBack()
     tap("library:partners")
     tap("add")
@@ -219,14 +224,14 @@ class SharingTest(private val variant: String, private val server: Int) {
     type("comment", "half a")
     kill()
     launch()
-    until("what was typed", "half a") { tag("comment").text }
+    until("what was typed", "half a") { of("comment") { it.text } }
     forwarder.mode = Forwarder.Mode.Refuse
     tag("last-known", 60_000)
-    assertFalse(tag("comment").isEnabled)
+    assertFalse(of("comment") { it.isEnabled })
     forwarder.mode = Forwarder.Mode.Forward
     assertGoneWithin("last-known", 60_000)
     val hello = JSONArray(http("GET", "/activities?albumId=$album", bob)).getJSONObject(0).getString("id")
-    tag("activity:$hello").longClick()
+    of("activity:$hello") { it.longClick() }
     tap("confirm")
     assertGone("activity:$hello")
     until("the owner's to remove", listOf("Nice")) { said() }

@@ -136,7 +136,7 @@ fun ActivityScreen(
   var removing by rememberSaveable { mutableStateOf<String?>(null) }
   var liking by remember { mutableStateOf(false) }
   val album = found?.firstOrNull()?.album
-  val content = state.content()
+  val content = state.content(context.isOnline)
   val shown = (content as? Content.Shown)?.value
   fun fail(text: StringKey) {
     haptics.play(Haptic.Reject)

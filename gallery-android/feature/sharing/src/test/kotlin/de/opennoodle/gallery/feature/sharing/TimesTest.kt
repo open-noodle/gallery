@@ -69,6 +69,7 @@ class TimesTest {
     assertEquals(Content.Shown(1), ServerListState(1, 7).content())
     assertEquals(Content.Shown(1), ServerListState(1, 7, isRefreshing = true).content())
     assertEquals(Content.Shown(1, 7), ServerListState(1, 7, error = AppError.Unreachable).content())
+    assertEquals("the server is gone since", Content.Shown(1, 7), ServerListState(1, 7).content(isOnline = false))
   }
 
   /** `shared_link_edit_consent_test.dart`, and servers that know no such links. */

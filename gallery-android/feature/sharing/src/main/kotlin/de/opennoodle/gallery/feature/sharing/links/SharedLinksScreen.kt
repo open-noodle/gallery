@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -117,7 +118,7 @@ fun SharedLinksScreen(
     }
   }
   SharingPage(tr(S.shared_link_app_bar_title), onBack, modifier, messages = messages) {
-    when (val content = state.content()) {
+    when (val content = state.content(context.isOnline)) {
       Content.Loading -> SkeletonRows(124.dp)
       is Content.Missing -> MissingNote(content.error, S.shared_links_load_failed, { scope.launch { links.all.refresh() } })
       is Content.Shown -> if (content.value.isEmpty()) {
@@ -235,7 +236,8 @@ private fun LinkMenu(link: SharedLink, mayDelete: Boolean, onCopy: () -> Unit, o
   }
   Box {
     RoundButton(SharingIcons.More, tr(S.more), "more:${link.id}") { open = true }
-    DropdownMenu(open, { open = false }) {
+    // A window of its own.
+    DropdownMenu(open, { open = false }, Modifier.semantics { testTagsAsResourceId = true }) {
       DropdownMenuItem({ Text(tr(S.copy_link)) }, choose(onCopy), Modifier.testTag("copy"), leadingIcon = { Icon(SharingIcons.Copy, null) })
       DropdownMenuItem({ Text(tr(S.share)) }, choose(onShare), Modifier.testTag("share"), leadingIcon = { Icon(SharingIcons.Share, null) })
       DropdownMenuItem({ Text(tr(S.delete)) }, choose(onDelete), Modifier.testTag("delete"), leadingIcon = { Icon(SharingIcons.Delete, null) }, enabled = mayDelete)

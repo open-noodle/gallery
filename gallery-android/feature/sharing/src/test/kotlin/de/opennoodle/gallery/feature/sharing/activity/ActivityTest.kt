@@ -237,7 +237,9 @@ class ActivityTest {
   @Test
   fun `without the server there is nothing to say, until it is back`() {
     context = context(online = false)
+    activities.album.set(listOf(said("old")))
     page()
+    node("last-known").assertIsDisplayed()
     node("comment").assertIsNotEnabled()
     compose.onNodeWithText("Changes need the server").assertIsDisplayed()
     node("like").assertIsNotEnabled()
@@ -245,6 +247,7 @@ class ActivityTest {
     compose.waitForIdle()
     node("comment").assertIsEnabled()
     node("like").assertIsEnabled()
+    gone("last-known")
   }
 
   @Test

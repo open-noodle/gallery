@@ -81,15 +81,15 @@ internal sealed interface Content<out T> {
   /** There is nothing to show instead. */
   data class Missing(val error: AppError) : Content<Nothing>
 
-  /** [staleSince]: when it was read, where it could not be read since. */
+  /** [staleSince]: when it was read, where it could not be read since, or cannot now. */
   data class Shown<T>(val value: T, val staleSince: Long? = null) : Content<T>
 }
 
-internal fun <T> ServerListState<T>.content(): Content<T> {
+internal fun <T> ServerListState<T>.content(isOnline: Boolean = true): Content<T> {
   val value = value
   val error = error
   return when {
-    value != null -> Content.Shown(value, readAt?.takeIf { error != null })
+    value != null -> Content.Shown(value, readAt?.takeIf { error != null || !isOnline })
     error != null && !isRefreshing -> Content.Missing(error)
     else -> Content.Loading
   }
