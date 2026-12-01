@@ -14,7 +14,6 @@
   import RotateAction from '#lib/components/timeline/actions/RotateAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import SkipLink from '#lib/elements/SkipLink.svelte';
-  import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import type { Viewport } from '#lib/managers/timeline-manager/types.ts';
   import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';

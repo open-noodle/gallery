@@ -6,7 +6,7 @@ const extractBlock = (css: string, selectorPattern: RegExp): string => {
 const parseVars = (block: string): Record<string, string> => {
   const out: Record<string, string> = {};
   for (const line of block.split('\n')) {
-    const m = line.match(/^\s*(--[a-z0-9-]+)\s*:\s*([^;]+);/i);
+    const m = /^\s*(--[a-z0-9-]+)\s*:\s*([^;]+);/i.exec(line);
     if (m) {
       out[m[1]] = m[2].trim();
     }
