@@ -434,4 +434,27 @@ class ServerListTest {
     assertNull(list.loadMore())
     assertEquals(listOf("a", "b"), list.state.value.value)
   }
+
+  @Test
+  fun `a page that comes does not make up for a read that failed`() = test {
+    signIn()
+    var broken = false
+    val list = lists.get(
+      "activity", setOf("activity"), ListSerializer(String.serializer()), more = { _, before -> Page(before + "b") },
+    ) {
+      reads++
+      if (broken) fails(AppError.Unreachable)
+      Page(listOf("a"), true)
+    }
+    look(list)
+    broken = true
+    list.refresh()
+    assertNull(list.loadMore())
+    broken = false
+    val before = reads
+    lists.reconsider()
+    scope.runCurrent()
+    assertEquals(before + 1, reads)
+    assertEquals(listOf("a"), list.state.value.value)
+  }
 }
