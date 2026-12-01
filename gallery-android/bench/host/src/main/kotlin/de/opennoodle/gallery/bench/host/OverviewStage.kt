@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.bench.host
 
+import android.content.ComponentCallbacks2
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -138,6 +139,7 @@ class OverviewStage(private val activity: ComponentActivity, private val stage: 
       it.disposeComposition()
     }
     view = null
+    images.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
     (grid.parent as? ViewGroup)?.removeView(grid)
     stage.addView(grid, 0)
   }

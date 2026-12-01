@@ -89,13 +89,14 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
   private var ribbon = IntArray(0)
   private var years: Array<String> = emptyArray()
   private var yearsAt = FloatArray(0)
+  private var yearsWide = FloatArray(0)
+  private var markWide = 0f
 
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-  private val label = Paint(Paint.ANTI_ALIAS_FLAG)
   private val rect = RectF()
   private val sans = Typeface.create("sans-serif", Typeface.NORMAL)
-  private val bold = Typeface.create(sans, 700, false)
-  private val medium = Typeface.create(sans, 500, false)
+  private val label = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(sans, 500, false) }
+  private val bubble = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(sans, 700, false) }
   private val scale = min(1.3f, max(1f, fontScale))
   private val scrim = Paint()
   private val ahead = RenderNode("scrubber")
@@ -144,7 +145,7 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     fingerY = handle
     play(Haptic.DragStart)
     build()
-    mark = list.mark
+    say(list.mark)
   }
 
   fun move(y: Float) {
@@ -155,8 +156,15 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     val before = mark
     if (now.key != before?.key) {
       play(if (now.group != before?.group) Haptic.Tick else Haptic.FastTick)
-      mark = now
+      say(now)
     }
+  }
+
+  // Measured when it changes: newer systems make objects for every text that is measured.
+  private fun say(now: ScrubMark?) {
+    mark = now
+    bubble.textSize = 22 * dp * scale
+    markWide = bubble.measureText(now?.text.orEmpty())
   }
 
   fun end(now: Long) {
@@ -192,6 +200,8 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
       }
     }
     years = names.toTypedArray()
+    label.textSize = 13 * dp * scale
+    yearsWide = FloatArray(names.size) { label.measureText(names[it]) }
     yearsAt = at.toFloatArray()
   }
 
@@ -247,28 +257,24 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
       set(right - long, at + .5f * dp, right, at + part - .5f * dp)
       c.drawRoundRect(rect, part / 2, part / 2, paint)
     }
-    label.textSize = 13 * dp * scale
-    label.typeface = medium
     for (k in years.indices) {
       val b = bulge(yearsAt[k], y)
       label.color = colors.ink
       label.alpha = (235 * held * (1 - b * 1.4f).coerceIn(0f, 1f)).toInt()
-      val w = label.measureText(years[k])
+      val w = yearsWide[k]
       val x = right - (24 * dp + 46 * dp * b) * held - w
       c.drawText(years[k], if (area.rtl) area.width - x - w else x, yearsAt[k] + 5 * dp, label)
     }
     val text = mark?.text ?: return
-    label.textSize = 22 * dp * scale
-    label.typeface = bold
-    val w = label.measureText(text)
+    val w = markWide
     val x = right - 72 * dp * held
     set(x - w - 44 * dp, y - 27 * dp * scale, x, y + 27 * dp * scale)
     paint.color = colors.accent
     paint.alpha = alpha
     c.drawRoundRect(rect, 27 * dp, 27 * dp, paint)
-    label.color = colors.onAccent
-    label.alpha = alpha
-    c.drawText(text, rect.left + 22 * dp, y + 8 * dp * scale, label)
+    bubble.color = colors.onAccent
+    bubble.alpha = alpha
+    c.drawText(text, rect.left + 22 * dp, y + 8 * dp * scale, bubble)
   }
 
   private fun set(left: Float, top: Float, right: Float, bottom: Float) {

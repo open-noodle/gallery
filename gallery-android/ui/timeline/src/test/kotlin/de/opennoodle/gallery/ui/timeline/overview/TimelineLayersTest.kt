@@ -496,6 +496,10 @@ class TimelineLayersTest {
     showInTab()
     choose(Grouping.Months)
     scrollMonths(index().months[60])
+    // Come back to from another tab, it stays where it was.
+    compose.runOnIdle { host.tap(TabTap(again = false)) }
+    compose.waitForIdle()
+    assertTrue(idle { state.months!!.scroll.y } > 0f)
     compose.runOnIdle { host.tap(TabTap(again = true)) }
     compose.waitForIdle()
     assertEquals(0f, idle { state.months!!.scroll.y }, 0f)

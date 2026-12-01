@@ -16,6 +16,6 @@ class OverviewTiles(budget: Long = BUDGET, make: (onReady: () -> Unit) -> Tiles<
 
   companion object {
     /** A screen of cards and what comes next, at the most columns there are. */
-    const val BUDGET = 64L shl 20
+    const val BUDGET = 48L shl 20
   }
 }

@@ -470,6 +470,24 @@ class CardsViewTest {
     assertTrue("the pictures stay", view.isComplete)
   }
 
+  @Test fun `covered for a while its pictures go, and come again`() {
+    make()
+    frames(40)
+    view.hold = true
+    frame(5_000)
+    assertTrue(fake.tiles.tiles.bytes > 0)
+    frame(6_000)
+    assertEquals(0L, fake.tiles.tiles.bytes)
+    view.hold = false
+    frames(40)
+    assertTrue(view.isComplete)
+    view.hold = true
+    frame(2_000)
+    view.hold = false
+    frame(20_000)
+    assertTrue("shown again in time, they stay", fake.tiles.tiles.bytes > 0)
+  }
+
   @Test fun `out of sight nothing is held`() {
     make()
     assertTrue(view.painter.held > 0)

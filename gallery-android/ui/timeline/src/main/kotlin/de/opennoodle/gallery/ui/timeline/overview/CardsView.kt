@@ -150,9 +150,16 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
       if (value) {
         stop()
         covers?.let { it.tiles.trim(it.tiles.budget / 4) }
-      }
+        postDelayed(lettingGo, KEPT_MS)
+      } else removeCallbacks(lettingGo)
       invalidate()
     }
+
+  // Who looks at something else for a while has its pictures' memory.
+  private val lettingGo = Runnable {
+    painter.forget()
+    covers?.tiles?.clear()
+  }
 
   private var topInset = 0f
   private var bottomInset = 0f
@@ -253,6 +260,7 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
     covers?.let { if (it.onReady === wake) it.onReady = {} }
     stop()
     removeCallbacks(resting)
+    removeCallbacks(lettingGo)
     super.onDetachedFromWindow()
   }
 
@@ -792,6 +800,9 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
 
   private companion object {
     const val REST_MS = 150L
+
+    /** Covered for this long, its pictures go. */
+    const val KEPT_MS = 10_000L
 
     /** A press inside a scroller begins once the finger rests. */
     const val PRESS_MS = 70L
