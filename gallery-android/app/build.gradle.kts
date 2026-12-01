@@ -132,7 +132,10 @@ dependencies {
   baselineProfile(project(":bench"))
   debugImplementation(project(":bench:probe"))
   // benchmarkRelease is otherwise exactly what ships, so that startup is measured on what ships.
-  if (providers.gradleProperty("gallery.probe").isPresent) "benchmarkReleaseImplementation"(project(":bench:probe"))
+  if (providers.gradleProperty("gallery.probe").isPresent) {
+    // The profile plugin adds the build type after this block.
+    configurations.matching { it.name == "benchmarkReleaseImplementation" }.configureEach { add(name, project(":bench:probe")) }
+  }
   testImplementation(libs.junit)
   testImplementation(libs.coroutines.test)
 }
