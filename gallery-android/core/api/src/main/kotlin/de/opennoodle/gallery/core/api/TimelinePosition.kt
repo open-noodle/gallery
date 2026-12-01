@@ -2,6 +2,8 @@ package de.opennoodle.gallery.core.api
 
 import de.opennoodle.gallery.core.model.RowKey
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
+import java.time.YearMonth
 
 /**
  * The photo that stays where it is on screen, [offset] pixels from the top, whatever comes or goes around it. [day] finds the
@@ -158,4 +160,23 @@ fun emptyTimeline(scope: TimelineScope, status: SyncStatus?, reachable: Boolean)
   status.completedAt != null -> EmptyTimeline.NothingHere
   reachable -> EmptyTimeline.Arriving
   else -> EmptyTimeline.Unreachable
+}
+
+/** The positions of the [number]th section, a day. */
+fun IndexSnapshot.section(number: Int): IntRange =
+  sectionStarts[number] until if (number + 1 < sectionStarts.size) sectionStarts[number + 1] else size
+
+/** The positions of the month that [position] lies in. */
+fun IndexSnapshot.month(position: Int): IntRange {
+  val month = YearMonth.from(LocalDate.ofEpochDay(days[position].toLong()))
+  val days = month.atDay(1).toEpochDay()..month.atEndOfMonth().toEpochDay()
+  fun last(forward: Boolean): Int {
+    var section = sectionStarts.binarySearch(position).let { if (it >= 0) it else -it - 2 }
+    while (true) {
+      val next = if (forward) section + 1 else section - 1
+      if (next !in sectionStarts.indices || this.days[sectionStarts[next]].toLong() !in days) return section
+      section = next
+    }
+  }
+  return section(last(forward = false)).first..section(last(forward = true)).last
 }

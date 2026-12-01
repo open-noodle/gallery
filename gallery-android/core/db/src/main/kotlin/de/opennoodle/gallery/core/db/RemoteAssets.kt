@@ -47,7 +47,8 @@ fun Transaction.upsertAssets(assets: Collection<RemoteAssetRow>, viewer: RemoteI
   if (assets.isEmpty()) return
   var next = reserveRowKeys(assets.size)
   val motionParts = assets.mapNotNullTo(HashSet()) { it.livePhotoVideoId }
-  for (asset in assets) {
+  for (line in assets) {
+    val asset = afterPatches(line)
     val id = asset.id.toBytes()
     val stored = single(STORED, id) { Stored(it) }
     val owner = asset.ownerId.toBytes()
@@ -105,6 +106,7 @@ private const val STORED = "SELECT row_key, created_at, updated_at, group_day, v
 
 /** The viewer's favorite. An asset that is not here yet brings its own flag when it comes. */
 fun Transaction.setFavorite(asset: RemoteId, favorite: Boolean) {
+  if (!mayFavorite(asset, favorite)) return
   val row = single("SELECT row_key FROM remote_asset WHERE id = ?1 AND is_favorite <> ?2", asset, favorite) { it.long(0) } ?: return
   run("UPDATE remote_asset SET is_favorite = ?2 WHERE row_key = ?1", row, favorite)
   retile(row)
