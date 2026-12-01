@@ -438,3 +438,35 @@ describe('favorite actions — per-user, un-gated from ownership (#763 slice 5)'
     expect(emitSpy).not.toHaveBeenCalledWith('AssetUpdate', expect.anything());
   });
 });
+
+describe('bulk favorite actions are not limited to owned assets (#763)', () => {
+  it.each([true, false])('favorites and unfavorites a co-member’s asset (isAllFavorite: %s)', async (isAllFavorite) => {
+    vi.mocked(updateAssetFavorites)
+      .mockReset()
+      .mockResolvedValue(undefined as never);
+    vi.mocked(getFormatter).mockResolvedValue(((key: string) => key) as never);
+    authManager.setUser(factory.user());
+    authManager.setPreferences(factory.preferences());
+    const clear = vi.fn();
+    const theirs = factory.timelineAsset({ id: 'theirs', ownerId: 'someone-else', isFavorite: isAllFavorite });
+    Object.assign(assetMultiSelectManager, {
+      assets: [theirs],
+      ownedAssets: [],
+      isAllUserOwned: false,
+      isAllFavorite,
+      clear,
+    });
+
+    const { Favorite, Unfavorite } = getAssetBulkActions(((k: string) => k) as never);
+    const action = isAllFavorite ? Unfavorite : Favorite;
+
+    expect(Favorite.$if?.()).toBe(!isAllFavorite);
+    expect(Unfavorite.$if?.()).toBe(isAllFavorite);
+    await action.onAction({ action, event: new Event('click') } as never);
+
+    expect(updateAssetFavorites).toHaveBeenCalledWith({
+      assetFavoriteUpdateDto: { ids: ['theirs'], isFavorite: !isAllFavorite },
+    });
+    expect(clear).toHaveBeenCalled();
+  });
+});
