@@ -85,7 +85,9 @@ class ServerAddressTest {
     assertTrue(plain.isSecuredBy("https://nas.lan:2283/api".toHttpUrl()))
     assertFalse(plain.isSecuredBy("https://nas.lan/api".toHttpUrl()))
     assertTrue("http://nas.lan/".toHttpUrl().isSecuredBy("https://nas.lan/api".toHttpUrl()))
-    assertFalse("https://nas.lan/".toHttpUrl().isSecuredBy("http://nas.lan/".toHttpUrl()))
+    assertFalse("https://nas.lan:8443/".toHttpUrl().isSecuredBy("http://nas.lan:8443/".toHttpUrl()))
+    assertFalse(plain.isSecuredBy(plain))
+    assertFalse("https://nas.lan/".toHttpUrl().isSecuredBy("https://nas.lan/".toHttpUrl()))
   }
 
   @Test
