@@ -12,6 +12,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.backup.BackupSettings
 import de.opennoodle.gallery.core.backup.BackupTotals
+import de.opennoodle.gallery.core.backup.GlobalReason
+import de.opennoodle.gallery.core.backup.NetworkRules
+import de.opennoodle.gallery.core.backup.Stop
 import de.opennoodle.gallery.core.backup.VerifyGroup
 import de.opennoodle.gallery.core.backup.VerifyOutcome
 import de.opennoodle.gallery.core.model.SessionState
@@ -170,6 +173,10 @@ class BackupOnDeviceTest {
     until("the camera") { core.device.albums(account).first().any { it.isCamera && it.count == 6 } }
     core.device.choose(account, core.device.albums(account).first().filter { it.isCamera }.associate { it.id to AlbumSelection.Selected })
     core.backup.choose(account, BackupSettings(enabled = true))
+    // The emulator's cellular network costs.
+    until("the network is in the way") { core.backup.stopped.value == Stop.Blocked(GlobalReason.NoUnmeteredNetwork) }
+    assertEquals(1, count())
+    core.backup.choose(account, BackupSettings(enabled = true, NetworkRules(photosOnMobileData = true)))
     Log.i(TAG, "6 photos backed up ${backedUp(6)} ms after it was switched on")
     for ((name, bytes) in photos) {
       val asset = asset(checkNotNull(find(bytes)) { "the server does not have the bytes of $name" })

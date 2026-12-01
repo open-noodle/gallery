@@ -21,8 +21,9 @@ adb shell 'rm -rf /sdcard/DCIM/*; content delete --uri content://media/external/
 adb install -t app/build/outputs/apk/debug/app-debug.apk >/dev/null
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk >/dev/null
 for p in "${media[@]}" ACCESS_MEDIA_LOCATION; do adb shell pm grant "$package" "android.permission.$p"; done
-# An emulator's Wi-Fi may be metered, and then nothing is uploaded.
-adb shell svc wifi enable
+# The cellular network, which costs: the first phase sees that nothing goes before it may.
+adb shell svc data enable
+adb shell svc wifi disable
 adb logcat -G 16M
 adb logcat -c
 adb reverse "tcp:$port" "tcp:$port" >/dev/null
