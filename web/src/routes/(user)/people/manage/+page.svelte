@@ -6,19 +6,15 @@
   } from '#lib/components/people/people-types.ts';
   import PeopleVisibilityModal from '#lib/components/people/people-visibility-modal.svelte';
   import { peopleSortManager } from '#lib/gallery/managers/people-sort-manager.svelte.ts';
-  import { queryClient } from '#lib/queries/client.ts';
+  import { createInfiniteQuery } from '#lib/queries/client.ts';
   import { getAllPeoplePagesQuery, updateCachedPerson } from '#lib/queries/person.query.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { updatePeople } from '@immich/sdk';
-  import { createInfiniteQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { goto } from '$app/navigation';
 
-  const query = createInfiniteQuery(
-    () => getAllPeoplePagesQuery({ withHidden: true }),
-    () => queryClient,
-  );
+  const query = createInfiniteQuery(() => getAllPeoplePagesQuery({ withHidden: true }));
   const people = $derived(query.data?.pages.flatMap((page) => page.people) ?? []);
   const totalPeopleCount = $derived(query.data?.pages[0].total ?? 0);
   let sortedPeople = $derived(peopleSortManager.sort(people));

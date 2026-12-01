@@ -154,6 +154,7 @@ export class EditManager {
       eventManager.emit('AssetUpdate', refreshedAsset);
       eventManager.emit('AssetEditsApplied', assetId);
       void queryClient.invalidateQueries({ queryKey: QueryKeys.assetOcr({ id: assetId }) });
+      void queryClient.invalidateQueries({ queryKey: QueryKeys.faces({ id: assetId }) });
 
       toastManager.primary(t('editor_edits_applied_success'));
       this.hasAppliedEdits = true;

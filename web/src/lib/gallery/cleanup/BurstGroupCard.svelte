@@ -270,9 +270,9 @@
               data-testid="cleanup-burst-sharpness-row-{asset.id}"
               onmouseenter={() => show(asset.id)}
             >
-              <span class="tabular-nums"
-                >{$t('cleanup_frame_position', { values: { index, total: group.assets.length } })}</span
-              >
+              <span class="tabular-nums">
+                {$t('cleanup_frame_position', { values: { index, total: group.assets.length } })}
+              </span>
               {#if asset.sharpness !== null && asset.sharpness !== undefined}
                 <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-light">
                   <span

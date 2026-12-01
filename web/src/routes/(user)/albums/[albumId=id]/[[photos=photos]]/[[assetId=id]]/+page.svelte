@@ -16,15 +16,15 @@
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
   import Timeline from '#lib/components/timeline/Timeline.svelte';
-  import DeleteAssets from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
+  import DeleteAssetsAction from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
-  import FavoriteAction from '#lib/components/timeline/actions/FavoriteAction.svelte';
   import RotateAction from '#lib/components/timeline/actions/RotateAction.svelte';
-  import SelectAllAssets from '#lib/components/timeline/actions/SelectAllAction.svelte';
+  import SelectAllAction from '#lib/components/timeline/actions/SelectAllAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import { AlbumPageViewMode } from '#lib/constants.ts';
   import LinkAlbumToSpaceMenuOption from '#lib/gallery/LinkAlbumToSpaceMenuOption.svelte';
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
+  import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
   import FilteredTimeline from '#lib/gallery/filtered-timeline/FilteredTimeline.svelte';
   import { createAlbumPickerFilters, createAlbumTimeline } from '#lib/gallery/filtered-timeline/album-timeline.ts';
   import AlbumStackBulkActions from '#lib/gallery/stack/AlbumStackBulkActions.svelte';
@@ -50,7 +50,7 @@
     invalidateAlbum,
     updateAlbumInfoMutation,
   } from '#lib/queries/album.query.ts';
-  import { createPreloadedQuery, executeMutation } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, createQuery, executeMutation } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { Route } from '#lib/route.ts';
   import { getAlbumActions, getAlbumAssetsActions, isAlbumEditor, isAlbumOwner } from '#lib/services/album.service.ts';
@@ -74,7 +74,7 @@
     mdiPlus,
     mdiPresentationPlay,
   } from '@mdi/js';
-  import { createQuery, type MutationMeta } from '@tanstack/svelte-query';
+  import { type MutationMeta } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
   import { fly } from 'svelte/transition';
   import { goto, onNavigate } from '$app/navigation';
@@ -483,7 +483,7 @@
         <CommandPaletteDefaultProvider name={$t('assets')} actions={Object.values(Actions)} />
         <ActionButton action={Actions.CreateSharedLink} />
 
-        <SelectAllAssets
+        <SelectAllAction
           {timelineManager}
           assetInteraction={assetMultiSelectManager}
           onSelectAll={filtered.onSelectAll}
@@ -515,7 +515,7 @@
           <ActionMenuItem action={Actions.Tag} />
           <ActionMenuItem action={Actions.RemoveFromAlbum} />
           {#if assetMultiSelectManager.isAllUserOwned}
-            <DeleteAssets menuItem onAssetDelete={handleRemoveAssets} onUndoDelete={handleUndoRemoveAssets} />
+            <DeleteAssetsAction menuItem onAssetDelete={handleRemoveAssets} onUndoDelete={handleUndoRemoveAssets} />
           {/if}
         </ButtonContextMenu>
       </AssetSelectControlBar>

@@ -1,7 +1,7 @@
-import type { OnArchive } from '#lib/gallery/actions/on-archive.ts';
+import type { OnArchive, OnFavorite } from '#lib/gallery/actions/on-archive.ts';
 import { authManager } from '#lib/managers/auth-manager.svelte.ts';
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
-import type { OnDelete, OnFavorite, OnUndoDelete } from '#lib/utils/actions.ts';
+import type { OnDelete, OnUndoDelete } from '#lib/utils/actions.ts';
 import { isAlbumsRoute, isSpacesRoute } from '#lib/utils/navigation.ts';
 import {
   AlbumUserRole,

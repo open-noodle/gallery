@@ -2,7 +2,7 @@
   import SettingAccordion from '#lib/components/shared-components/settings/SettingAccordion.svelte';
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import SpatialSceneSettings from '#lib/gallery/admin/SpatialSceneSettings.svelte';
@@ -548,7 +548,7 @@
       </SettingAccordion>
 
       <SpatialSceneSettings bind:configToEdit {config} {disabled} />
-      <SettingButtonsRow bind:configToEdit keys={['machineLearning']} {disabled} {onBeforeSave} />
+      <SystemConfigButtonRow bind:configToEdit keys={['machineLearning']} {disabled} {onBeforeSave} />
     </form>
   </div>
 </div>

@@ -152,7 +152,6 @@ describe('spaceBadges', () => {
     for (const [event, payload] of [
       ['SpaceLinkAlbum', { spaceId: 'family' }],
       ['SpaceUnlinkAlbum', { spaceId: 'family' }],
-      ['AlbumDelete', {}],
       ['AppNavigate', undefined],
     ] as const) {
       vi.mocked(getAssetSpaces).mockClear();

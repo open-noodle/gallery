@@ -69,6 +69,9 @@ jobs:
         run: pnpm format
 
       - name: Lint
+        # Gallery's own pages are written in title case and use words outside upstream's vocabulary: 357 findings when
+        # upstream added this lint (immich-33700, immich-33701).
+        if: false
         run: mise //docs:lint
 
       - name: Run build

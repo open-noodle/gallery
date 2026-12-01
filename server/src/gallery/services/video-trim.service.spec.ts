@@ -1,5 +1,4 @@
 import { Reflector } from '@nestjs/core';
-import { OutputInfo } from 'sharp';
 import { AssetFileType, AssetType, JobName, JobStatus, MetadataKey, QueueName } from 'src/enum.js';
 import { VideoTrimService } from 'src/gallery/services/video-trim.service.js';
 import {
@@ -7,33 +6,33 @@ import {
   getRelativeEditedEncodedVideoPath,
   getRelativeEncodedVideoPath,
 } from 'src/gallery/utils/storage-keys.js';
-import type { RawImageInfo } from 'src/types.js';
+import type { Bitmap } from 'src/types.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { videoInfoStub } from 'test/fixtures/media.stub.js';
 import { getForGenerateThumbnail } from 'test/mappers.js';
 import { ServiceMocks, makeStream, newTestService } from 'test/utils.js';
 
-const rawBuffer = Buffer.from('raw image data');
-const fullsizeBuffer = Buffer.from('embedded image data');
+const stubBitmap = (properties: Partial<Bitmap>) =>
+  ({ width: 100, height: 100, isTransparent: false, [Symbol.dispose]: () => {}, ...properties }) as Bitmap;
+const rawBitmap = stubBitmap({});
+const embeddedBitmap = stubBitmap({});
 
 describe(VideoTrimService.name, () => {
   let sut: VideoTrimService;
   let mocks: ServiceMocks;
-  let rawInfo: RawImageInfo;
 
   beforeEach(() => {
     ({ sut, mocks } = newTestService(VideoTrimService));
-    rawInfo = { width: 100, height: 100, channels: 3 };
     mocks.person.getFaces.mockResolvedValue([]);
     mocks.ocr.getByAssetId.mockResolvedValue([]);
     mocks.media.decodeImage.mockImplementation((input) =>
       Promise.resolve(
         typeof input === 'string'
-          ? { data: rawBuffer, info: rawInfo as OutputInfo } // string implies original file
-          : { data: fullsizeBuffer, info: rawInfo as OutputInfo }, // buffer implies embedded image extracted
+          ? rawBitmap // string implies original file
+          : embeddedBitmap, // buffer implies embedded image extracted
       ),
     );
-    mocks.media.getImageMetadata.mockResolvedValue({ width: 100, height: 100, isTransparent: false });
+    mocks.media.getImageMetadata.mockResolvedValue({ width: 100, height: 100 });
   });
 
   it('should run as the AssetVideoTrimGenerate job on the editor queue', () => {
@@ -57,8 +56,8 @@ describe(VideoTrimService.name, () => {
       ...videoInfoStub.noAudioStreams,
       format: { ...videoInfoStub.noAudioStreams.format, duration: 20 },
     });
-    mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+    mocks.media.decodeImage.mockResolvedValue(rawBitmap);
+    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
     await sut.handleVideoTrimGenerate({ id: asset.id });
 
@@ -76,8 +75,8 @@ describe(VideoTrimService.name, () => {
       ...videoInfoStub.noAudioStreams,
       format: { ...videoInfoStub.noAudioStreams.format, duration: 20 },
     });
-    mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+    mocks.media.decodeImage.mockResolvedValue(rawBitmap);
+    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
     await sut.handleVideoTrimGenerate({ id: asset.id });
 
@@ -94,8 +93,8 @@ describe(VideoTrimService.name, () => {
       ...videoInfoStub.noAudioStreams,
       format: { ...videoInfoStub.noAudioStreams.format, duration: 19.5 },
     });
-    mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+    mocks.media.decodeImage.mockResolvedValue(rawBitmap);
+    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
     await sut.handleVideoTrimGenerate({ id: asset.id });
 
@@ -110,8 +109,8 @@ describe(VideoTrimService.name, () => {
       ...videoInfoStub.noAudioStreams,
       format: { ...videoInfoStub.noAudioStreams.format, duration: 10 },
     });
-    mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+    mocks.media.decodeImage.mockResolvedValue(rawBitmap);
+    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
     await sut.handleVideoTrimGenerate({ id: asset.id });
 
@@ -145,7 +144,7 @@ describe(VideoTrimService.name, () => {
       ...videoInfoStub.noAudioStreams,
       format: { ...videoInfoStub.noAudioStreams.format, duration: 2 },
     });
-    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
     const order: string[] = [];
     let releaseFirstTrim!: () => void;
@@ -184,7 +183,7 @@ describe(VideoTrimService.name, () => {
       ...videoInfoStub.noAudioStreams,
       format: { ...videoInfoStub.noAudioStreams.format, duration: 2 },
     });
-    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
     await sut.handleVideoTrimGenerate({ id: asset.id });
     await sut.handleVideoTrimGenerate({ id: asset.id });
@@ -205,7 +204,7 @@ describe(VideoTrimService.name, () => {
       ...videoInfoStub.noAudioStreams,
       format: { ...videoInfoStub.noAudioStreams.format, duration: 2 },
     });
-    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+    mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
     await sut.handleVideoTrimGenerate({ id: asset.id });
 
@@ -315,8 +314,8 @@ describe(VideoTrimService.name, () => {
         ...videoInfoStub.noAudioStreams,
         format: { ...videoInfoStub.noAudioStreams.format, duration: 20 },
       });
-      mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+      mocks.media.decodeImage.mockResolvedValue(rawBitmap);
+      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
       await sut.handleVideoTrimGenerate({ id: asset.id });
 
@@ -344,8 +343,8 @@ describe(VideoTrimService.name, () => {
         ...videoInfoStub.noAudioStreams,
         format: { ...videoInfoStub.noAudioStreams.format, duration: 20 },
       });
-      mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+      mocks.media.decodeImage.mockResolvedValue(rawBitmap);
+      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
       await expect(sut.handleVideoTrimGenerate({ id: asset.id })).rejects.toThrow('s3 down');
 
@@ -365,8 +364,8 @@ describe(VideoTrimService.name, () => {
         ...videoInfoStub.noAudioStreams,
         format: { ...videoInfoStub.noAudioStreams.format, duration: 20 },
       });
-      mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+      mocks.media.decodeImage.mockResolvedValue(rawBitmap);
+      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
       await sut.handleVideoTrimGenerate({ id: asset.id });
 
@@ -388,8 +387,8 @@ describe(VideoTrimService.name, () => {
         ...videoInfoStub.noAudioStreams,
         format: { ...videoInfoStub.noAudioStreams.format, duration: 20 },
       });
-      mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+      mocks.media.decodeImage.mockResolvedValue(rawBitmap);
+      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
       await sut.handleVideoTrimGenerate({ id: asset.id });
 
@@ -425,8 +424,8 @@ describe(VideoTrimService.name, () => {
         ...videoInfoStub.noAudioStreams,
         format: { ...videoInfoStub.noAudioStreams.format, duration: 20 },
       });
-      mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+      mocks.media.decodeImage.mockResolvedValue(rawBitmap);
+      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
       await sut.handleVideoTrimGenerate({ id: asset.id });
 
@@ -451,8 +450,8 @@ describe(VideoTrimService.name, () => {
         ...videoInfoStub.noAudioStreams,
         format: { ...videoInfoStub.noAudioStreams.format, duration: 20 },
       });
-      mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+      mocks.media.decodeImage.mockResolvedValue(rawBitmap);
+      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
       await sut.handleVideoTrimGenerate({ id: asset.id });
 
@@ -488,8 +487,8 @@ describe(VideoTrimService.name, () => {
         ...videoInfoStub.noAudioStreams,
         format: { ...videoInfoStub.noAudioStreams.format, duration: 20 },
       });
-      mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+      mocks.media.decodeImage.mockResolvedValue(rawBitmap);
+      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
       await sut.handleVideoTrimGenerate({ id: asset.id });
 
@@ -522,8 +521,8 @@ describe(VideoTrimService.name, () => {
         ...videoInfoStub.noAudioStreams,
         format: { ...videoInfoStub.noAudioStreams.format, duration: 20 },
       });
-      mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080, isTransparent: false });
+      mocks.media.decodeImage.mockResolvedValue(rawBitmap);
+      mocks.media.getImageMetadata.mockResolvedValue({ width: 1920, height: 1080 });
 
       await sut.handleVideoTrimGenerate({ id: asset.id });
 

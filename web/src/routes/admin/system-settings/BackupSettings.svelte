@@ -1,7 +1,7 @@
 <script lang="ts">
   import SettingInputField from '#lib/components/shared-components/settings/SettingInputField.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
-  import SettingButtonsRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
+  import SystemConfigButtonRow from '#lib/components/shared-components/settings/SystemConfigButtonRow.svelte';
   import { SettingInputFieldType } from '#lib/constants.ts';
   import FormatMessage from '#lib/elements/FormatMessage.svelte';
   import { featureFlagsManager } from '#lib/managers/feature-flags-manager.svelte.ts';
@@ -93,7 +93,7 @@
           <Text size="small" color="muted">{$t('admin.backup_s3_credentials_hint')}</Text>
         {/if}
 
-        <SettingButtonsRow {disabled} bind:configToEdit keys={['backup']} />
+        <SystemConfigButtonRow {disabled} bind:configToEdit keys={['backup']} />
       </div>
     </form>
   </div>

@@ -1,3 +1,4 @@
+import { assetFacesOf } from '#lib/gallery/__mocks__/asset-faces.ts';
 import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-page.mock.svelte.ts';
 import { buildContextualFilterUrl } from '#lib/utils/filter-target.ts';
 import { consumeTypedSearchNames } from '#lib/utils/typed-search/typed-search-name-cache.ts';
@@ -35,8 +36,6 @@ vi.mock('$app/state', async () => {
   const { reactivePageMock } = await import('#lib/gallery/__mocks__/reactive-page.mock.svelte.ts');
   return { page: reactivePageMock };
 });
-
-vi.mock('#lib/stores/face.svelte.js', () => ({ faceManager: faceManagerMock }));
 
 vi.mock('#lib/utils/people-utils.js', () => ({ zoomImageToBase64: zoomImageToBase64Mock }));
 
@@ -107,6 +106,7 @@ describe('DetailPanelPeople filter grammar (R8)', () => {
     mockPage.reset('https://gallery.test/spaces/space-1/photos/asset-1');
 
     await renderWithTooltips(DetailPanelPeople, {
+      assetFaces: assetFacesOf(faceManagerMock),
       asset: buildAsset([spacePerson()]),
       isOwner: false,
       previousRoute: '/photos',
@@ -132,6 +132,7 @@ describe('DetailPanelPeople filter grammar (R8)', () => {
     mockPage.reset('https://gallery.test/map/photos/asset-1?spaceId=space-1');
 
     await renderWithTooltips(DetailPanelPeople, {
+      assetFaces: assetFacesOf(faceManagerMock),
       asset: buildAsset([spacePerson()]),
       isOwner: false,
       previousRoute: '/photos',
@@ -153,6 +154,7 @@ describe('DetailPanelPeople filter grammar (R8)', () => {
     mockPage.reset('https://gallery.test/photos/asset-1');
 
     await renderWithTooltips(DetailPanelPeople, {
+      assetFaces: assetFacesOf(faceManagerMock),
       asset: buildAsset([spacePerson()]),
       isOwner: false,
       previousRoute: '/photos',
@@ -176,6 +178,7 @@ describe('DetailPanelPeople filter grammar (R8)', () => {
     ];
 
     await renderWithTooltips(DetailPanelPeople, {
+      assetFaces: assetFacesOf(faceManagerMock),
       asset: buildAsset(),
       isOwner: true,
       previousRoute: '/photos',
@@ -200,6 +203,7 @@ describe('DetailPanelPeople filter grammar (R8)', () => {
     mockPage.reset('https://gallery.test/spaces/space-1/photos/asset-1');
 
     await renderWithTooltips(DetailPanelPeople, {
+      assetFaces: assetFacesOf(faceManagerMock),
       asset: buildAsset([spacePerson({ spacePersonId: undefined })]),
       isOwner: false,
       previousRoute: '/photos',
@@ -230,6 +234,7 @@ describe('DetailPanelPeople name hand-off', () => {
     ];
 
     await renderWithTooltips(DetailPanelPeople, {
+      assetFaces: assetFacesOf(faceManagerMock),
       asset: buildAsset(),
       isOwner: true,
       previousRoute: '/photos',
@@ -250,6 +255,7 @@ describe('DetailPanelPeople name hand-off', () => {
     mockPage.reset('https://gallery.test/spaces/space-1/photos/asset-1');
 
     await renderWithTooltips(DetailPanelPeople, {
+      assetFaces: assetFacesOf(faceManagerMock),
       asset: buildAsset([spacePerson()]),
       isOwner: false,
       previousRoute: '/photos',
@@ -276,6 +282,7 @@ describe('DetailPanelPeople name hand-off', () => {
     ];
 
     await renderWithTooltips(DetailPanelPeople, {
+      assetFaces: assetFacesOf(faceManagerMock),
       asset: buildAsset(),
       isOwner: true,
       previousRoute: '/photos',
@@ -297,6 +304,7 @@ describe('DetailPanelPeople name hand-off', () => {
     mockPage.reset('https://gallery.test/spaces/space-1/photos/asset-1');
 
     await renderWithTooltips(DetailPanelPeople, {
+      assetFaces: assetFacesOf(faceManagerMock),
       asset: buildAsset([spacePerson({ spacePersonId: undefined })]),
       isOwner: false,
       previousRoute: '/photos',
@@ -316,6 +324,7 @@ describe('DetailPanelPeople structure (R6)', () => {
     ];
 
     await renderWithTooltips(DetailPanelPeople, {
+      assetFaces: assetFacesOf(faceManagerMock),
       asset: buildAsset(),
       isOwner: true,
       previousRoute: '/photos',
@@ -346,6 +355,7 @@ describe('DetailPanelPeople structure (R6)', () => {
     ];
 
     await renderWithTooltips(DetailPanelPeople, {
+      assetFaces: assetFacesOf(faceManagerMock),
       asset: buildAsset(),
       isOwner: true,
       previousRoute: '/photos',
@@ -366,6 +376,7 @@ describe('DetailPanelPeople structure (R6)', () => {
     mockPage.reset('https://gallery.test/spaces/space-1/photos/asset-1');
 
     await renderWithTooltips(DetailPanelPeople, {
+      assetFaces: assetFacesOf(faceManagerMock),
       asset: buildAsset([spacePerson()]),
       isOwner: false,
       previousRoute: '/photos',
@@ -387,6 +398,7 @@ describe('DetailPanelPeople gating (E2)', () => {
     ];
 
     await renderWithTooltips(DetailPanelPeople, {
+      assetFaces: assetFacesOf(faceManagerMock),
       asset: buildAsset(),
       isOwner: true,
       previousRoute: '/photos',

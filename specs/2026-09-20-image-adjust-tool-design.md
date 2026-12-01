@@ -57,7 +57,7 @@ edit job runs after every edit change anyway.
 
 ## Rendering
 
-`applyImageAdjust` (`server/src/gallery/utils/image-adjust.ts`) renders exactly what the browser previews with
+`Adjust` (`native/crates/native_core/src/gallery.rs`, called through `server/src/gallery/utils/image-adjust.ts`) renders exactly what the browser previews with
 `imageAdjustFilter` (`web/src/lib/gallery/edit/image-adjust.ts`): the CSS filter list
 `saturate() invert() brightness() contrast()`, each function as the Filter Effects spec defines it.
 
@@ -65,10 +65,12 @@ edit job runs after every edit change anyway.
   runs. The first version folded exposure and contrast into one `sharp().linear(a, b)` call, which does not: exposure
   +100 then contrast -50 turned red 199 into 255 on the server and 191 in the browser. Measured in headless Chromium,
   the per-step implementation now matches the preview within ±1 for that case and a combined edit.
-- **Plain arithmetic, not sharp.** `linear`, `recomb` and `negate` are single option slots libvips applies in a fixed
-  order with no clamping between them (and `recomb` then `negate` produced black), so the function walks the raw
-  buffer: one lookup table when saturation is unchanged, the `saturate()` matrix per pixel otherwise. 8-bit and 16-bit
-  buffers are handled; alpha is left untouched.
+- **Plain arithmetic, not libvips operations.** libvips' `linear`, `recomb` and `invert` neither clamp between steps nor
+  run in this order by themselves, so the function walks the pixels: one lookup table when saturation is unchanged, the
+  `saturate()` matrix per pixel otherwise. Alpha is left untouched.
+- **In the native addon since Immich v4.0**, which replaced sharp with its own libvips addon and keeps decoded pixels
+  outside the JS heap. The adjustment runs on the 8-bit SDR output, so an adjusted photo's thumbnails are SDR even when
+  the photo is HDR.
 - **Encoded values, after geometry.** Since Immich v3.3, `MediaRepository.transform()` applies crop/rotate/mirror and
   the resize in linear-light scRGB. The CSS functions are defined on encoded values, so the adjustment runs on that
   pass's output (one hook in `transform()`, fed by an `adjust` field on `TransformOptions`), as the browser filters
@@ -100,8 +102,9 @@ All fork code is in `web/src/lib/gallery/edit/`:
 
 ## Testing
 
-- Server unit: `image-adjust.spec.ts` (each function, clamping order, browser-measured values, alpha, grey, 16-bit),
-  `image-adjust.media.spec.ts` (through sharp: P3 decode, straight alpha, after crop, thumbhash),
+- Native: `native/crates/native_core/tests/gallery.rs` (each function, clamping order, browser-measured values, alpha).
+- Server unit: `image-adjust.spec.ts` (when the adjustment applies),
+  `image-adjust.media.spec.ts` (through the addon: P3 decode, straight alpha, after crop, thumbhash),
   `image-adjust-thumbnails.spec.ts` (edit job with and without other edits, originals unadjusted), `gallery-asset.service.spec.ts` and
   the controller spec (validation, neutral values remove, the images Immich refuses to edit, space-edit logging).
 - Server medium: the repository's `isEdited` rules against a real database, the migration's up/down, schema drift.

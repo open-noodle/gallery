@@ -5,13 +5,12 @@
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import MapModal from '#lib/modals/MapModal.svelte';
   import { getAlbumMapMarkersQuery } from '#lib/queries/album.query.ts';
-  import { queryClient } from '#lib/queries/client.ts';
+  import { createQuery } from '#lib/queries/client.ts';
   import { buildAlbumMapMarkerOptions } from '#lib/utils/map-filter-options.ts';
   import { navigate } from '#lib/utils/navigation.ts';
   import { type AlbumResponseDto } from '@immich/sdk';
   import { IconButton, modalManager } from '@immich/ui';
   import { mdiMapOutline } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
 
@@ -31,14 +30,11 @@
   const markerOptions = $derived(
     filters && !authManager.isSharedLink ? buildAlbumMapMarkerOptions(album.id, filters) : undefined,
   );
-  const query = createQuery(
-    () => ({ ...getAlbumMapMarkersQuery(album.id), enabled: !markerOptions }),
-    () => queryClient,
-  );
-  const filteredQuery = createQuery(
-    () => ({ ...getFilteredAlbumMapMarkersQuery(album.id, markerOptions ?? {}), enabled: !!markerOptions }),
-    () => queryClient,
-  );
+  const query = createQuery(() => ({ ...getAlbumMapMarkersQuery(album.id), enabled: !markerOptions }));
+  const filteredQuery = createQuery(() => ({
+    ...getFilteredAlbumMapMarkersQuery(album.id, markerOptions ?? {}),
+    enabled: !!markerOptions,
+  }));
   const mapMarkers = $derived((markerOptions ? filteredQuery.data : query.data) ?? []);
 
   onDestroy(() => {

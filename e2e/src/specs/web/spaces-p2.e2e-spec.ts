@@ -82,7 +82,7 @@ test.describe('Spaces P2', () => {
       await page.waitForURL(`/spaces/${space.id}/members`);
       await expect(page.getByTestId('member-list')).toBeVisible();
       // The owner is always a member, so the list contains their entry.
-      await expect(page.getByTestId('member-list')).toContainText(admin.name);
+      await expect(page.getByTestId('member-list')).toContainText(admin.name!);
     });
 
     test('should show member contribution data on the Members tab', async ({ context, page }) => {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AlbumTableHeader from '#lib/components/album-page/AlbumsTableHeader.svelte';
+  import AlbumsTableHeader from '#lib/components/album-page/AlbumsTableHeader.svelte';
   import LazyAlbumTableBody from '#lib/gallery/components/lazy-album-table-body.svelte';
   import { AlbumGroupBy, albumViewSettings } from '#lib/stores/preferences.store.ts';
   import {
@@ -26,7 +26,7 @@
   >
     <tr class="flex w-full place-items-center p-2 md:p-5">
       {#each sortOptionsMetadata as option, index (index)}
-        <AlbumTableHeader {option} />
+        <AlbumsTableHeader {option} />
       {/each}
     </tr>
   </thead>

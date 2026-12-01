@@ -1,7 +1,8 @@
+import { decodeImage, imageDimensions } from '@immich/native-core';
 import ffmpeg from 'fluent-ffmpeg';
 import { stat } from 'node:fs/promises';
-import sharp from 'sharp';
 import type { ConfigFFmpegDto } from 'src/dtos/config.dto.js';
+import { readFaceGreyscalePixels } from 'src/gallery/utils/image-quality.js';
 import type { VideoStreamInfo } from 'src/types.js';
 import { BaseConfig, ThumbnailConfig } from 'src/utils/media.js';
 
@@ -14,10 +15,21 @@ const SCENE_CUT_THRESHOLD = 0.3;
 /** Side of the square the face is resized to before measuring sharpness, so faces of any size score alike. */
 const SHARPNESS_SIZE = 112;
 
-const LAPLACIAN = { width: 3, height: 3, kernel: [0, 1, 0, 1, -4, 1, 0, 1, 0], scale: 1, offset: 128 };
+/** The Laplacian of each pixel in 0..255 around 128, the edge pixels repeated outwards. */
+const laplacian = (pixels: Buffer, size: number): Uint8ClampedArray => {
+  const output = new Uint8ClampedArray(size * size);
+  const at = (x: number, y: number) =>
+    pixels[Math.min(Math.max(y, 0), size - 1) * size + Math.min(Math.max(x, 0), size - 1)];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      output[y * size + x] = 128 + at(x, y - 1) + at(x - 1, y) + at(x + 1, y) + at(x, y + 1) - 4 * at(x, y);
+    }
+  }
+  return output;
+};
 
 /**
-ffmpeg and sharp work for video face sampling (specs/2026-10-31-video-face-frames-design.md), behind one object so the
+ffmpeg and image work for video face sampling (specs/2026-10-31-video-face-frames-design.md), behind one object so the
 detector's logic can be tested without either.
 */
 export class VideoFrameReader {
@@ -103,18 +115,13 @@ export class VideoFrameReader {
       return 0;
     }
 
-    const { data } = await sharp(framePath, { failOn: 'error' })
-      .extract({ left, top, width, height })
-      .greyscale()
-      .resize(SHARPNESS_SIZE, SHARPNESS_SIZE, { fit: 'fill' })
-      .convolve(LAPLACIAN)
-      .raw()
-      .toBuffer({ resolveWithObject: true });
+    const region = { x1: left, y1: top, x2: left + width, y2: top + height };
+    const data = laplacian(await readFaceGreyscalePixels(framePath, region, frame, SHARPNESS_SIZE), SHARPNESS_SIZE);
 
     let sum = 0;
     let sumOfSquares = 0;
     for (const value of data) {
-      const centred = value - LAPLACIAN.offset;
+      const centred = value - 128;
       sum += centred;
       sumOfSquares += centred * centred;
     }
@@ -128,11 +135,19 @@ export class VideoFrameReader {
     output: string,
     tile: { left: number; top: number; width: number; height: number },
   ): Promise<void> {
-    await sharp(framePath, { failOn: 'error' }).extract(tile).jpeg({ quality: 95 }).toFile(output);
+    const bitmap = await decodeImage(framePath, { profile: 'srgb', strict: true });
+    try {
+      await bitmap.save(
+        output,
+        { format: 'jpeg', quality: 95, progressive: false, effort: 'medium', decodingTier: 0 },
+        { crop: tile, steps: [], fit: 'inside' },
+      );
+    } finally {
+      bitmap.close();
+    }
   }
 
   async getDimensions(framePath: string): Promise<{ width: number; height: number }> {
-    const { width = 0, height = 0 } = await sharp(framePath).metadata();
-    return { width, height };
+    return imageDimensions(framePath);
   }
 }

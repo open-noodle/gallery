@@ -1,3 +1,4 @@
+import { assetFacesOf } from '#lib/gallery/__mocks__/asset-faces.ts';
 import { renderInViewerSpace } from '#lib/gallery/viewer-space.test-helpers.ts';
 import { getAppleMapsUrl, getGoogleMapsUrl, getOpenStreetMapUrl } from '#lib/utils/exif-utils.ts';
 import { factory } from '#test/unit/factories.ts';
@@ -53,10 +54,6 @@ vi.mock('$app/navigation', async () => ({
 vi.mock('#lib/utils/people-utils.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#lib/utils/people-utils.ts')>()),
   zoomImageToBase64: zoomImageToBase64Mock,
-}));
-
-vi.mock('#lib/stores/face.svelte.js', () => ({
-  faceManager: faceManagerMock,
 }));
 
 vi.mock('#lib/managers/auth-manager.svelte.js', () => ({ authManager: authManagerMock }));
@@ -223,7 +220,11 @@ describe('DetailPanel', () => {
       people: [person],
     };
 
-    const { container } = await renderInViewerSpace(DetailPanel, { asset, currentAlbum: null }, { spaceId: 'space-1' });
+    const { container } = await renderInViewerSpace(
+      DetailPanel,
+      { assetFaces: assetFacesOf(faceManagerMock), asset, currentAlbum: null },
+      { spaceId: 'space-1' },
+    );
 
     await vi.waitFor(() => expect(zoomImageToBase64Mock).toHaveBeenCalledWith(face, asset.id, asset.type, undefined), {
       timeout: 5000,
@@ -311,7 +312,11 @@ describe('DetailPanel', () => {
       people: [alice, bob],
     };
 
-    const { container } = await renderInViewerSpace(DetailPanel, { asset, currentAlbum: null }, { spaceId: 'space-1' });
+    const { container } = await renderInViewerSpace(
+      DetailPanel,
+      { assetFaces: assetFacesOf(faceManagerMock), asset, currentAlbum: null },
+      { spaceId: 'space-1' },
+    );
 
     await vi.waitFor(() => expect(zoomImageToBase64Mock).toHaveBeenCalledTimes(2), { timeout: 5000 });
 
@@ -355,7 +360,11 @@ describe('DetailPanel', () => {
       people: [],
     });
 
-    const { container } = await renderWithTooltips(DetailPanel, { asset, currentAlbum: null });
+    const { container } = await renderWithTooltips(DetailPanel, {
+      assetFaces: assetFacesOf(faceManagerMock),
+      asset,
+      currentAlbum: null,
+    });
 
     await expect.element(page.getByText('Karolin')).toBeInTheDocument();
     expect(container.querySelector('p[title="February 14, 2014"]')).toBeTruthy();
@@ -390,7 +399,11 @@ describe('DetailPanel', () => {
       people: [],
     });
 
-    const { container } = await renderWithTooltips(DetailPanel, { asset, currentAlbum: null });
+    const { container } = await renderWithTooltips(DetailPanel, {
+      assetFaces: assetFacesOf(faceManagerMock),
+      asset,
+      currentAlbum: null,
+    });
 
     await expect.element(page.getByText('Karolin')).toBeInTheDocument();
     expect(container.querySelector('p[title*="2014"]')).toBeNull();
@@ -425,7 +438,11 @@ describe('DetailPanel', () => {
       people: [],
     });
 
-    const { container } = await renderWithTooltips(DetailPanel, { asset, currentAlbum: null });
+    const { container } = await renderWithTooltips(DetailPanel, {
+      assetFaces: assetFacesOf(faceManagerMock),
+      asset,
+      currentAlbum: null,
+    });
 
     await expect.element(page.getByText('Karolin')).toBeInTheDocument();
     expect(container.querySelector('p[title*="2027"]')).toBeNull();
@@ -450,7 +467,7 @@ describe('DetailPanel', () => {
       },
     });
 
-    await renderWithTooltips(DetailPanel, { asset });
+    await renderWithTooltips(DetailPanel, { assetFaces: assetFacesOf(faceManagerMock), asset });
 
     await expect.element(page.getByTestId('map-popup')).toBeInTheDocument();
 
@@ -481,7 +498,7 @@ describe('DetailPanel', () => {
       authManagerMock.preferences.tags.enabled = true;
       const asset = factory.asset({ ownerId: 'someone-else', canEdit: true, tags: [] });
 
-      await renderWithTooltips(DetailPanel, { asset, currentAlbum: null });
+      await renderWithTooltips(DetailPanel, { assetFaces: assetFacesOf(faceManagerMock), asset, currentAlbum: null });
 
       await expect.poll(() => page.getByTestId('detail-panel-row-probe').elements()).toHaveLength(5);
       const [descriptionProbe, ratingProbe, dateProbe, locationProbe, tagsProbe] = page
@@ -501,7 +518,7 @@ describe('DetailPanel', () => {
       authManagerMock.preferences.tags.enabled = true;
       const asset = factory.asset({ ownerId: 'someone-else', canEdit: false, tags: [] });
 
-      await renderWithTooltips(DetailPanel, { asset, currentAlbum: null });
+      await renderWithTooltips(DetailPanel, { assetFaces: assetFacesOf(faceManagerMock), asset, currentAlbum: null });
 
       await expect.poll(() => page.getByTestId('detail-panel-row-probe').elements()).toHaveLength(5);
       const [descriptionProbe, ratingProbe, dateProbe, locationProbe, tagsProbe] = page
@@ -540,7 +557,7 @@ describe('DetailPanel', () => {
 
       const asset = factory.asset({ ownerId: 'someone-else', canEdit: true });
 
-      await renderWithTooltips(DetailPanel, { asset, currentAlbum: null });
+      await renderWithTooltips(DetailPanel, { assetFaces: assetFacesOf(faceManagerMock), asset, currentAlbum: null });
 
       const peopleSection = page.getByTestId('detail-panel-people');
       await expect.element(peopleSection.getByText('Nora')).toBeInTheDocument();
