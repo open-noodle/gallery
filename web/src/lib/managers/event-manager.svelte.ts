@@ -1,12 +1,9 @@
 import type { TimelineAsset } from '#lib/managers/timeline-manager/types.ts';
 import { BaseEventManager } from '#lib/utils/base-event-manager.svelte.ts';
 import type {
-  AlbumResponseDto,
-  AlbumUserRole,
-  ApiKeyResponseDto,
+  AssetBulkUpdateDto,
   AssetResponseDto,
   LoginResponseDto,
-  PasskeyResponseDto,
   PersonResponseDto,
   ReleaseEventV1,
   StackResponseDto,
@@ -23,15 +20,8 @@ export type Events = {
 
   LanguageChange: [{ name: string; code: string; rtl?: boolean }];
 
-  ApiKeyCreate: [ApiKeyResponseDto];
-  ApiKeyUpdate: [ApiKeyResponseDto];
-  ApiKeyDelete: [ApiKeyResponseDto];
-
-  PasskeyCreate: [PasskeyResponseDto];
-  PasskeyUpdate: [PasskeyResponseDto];
-  PasskeyDelete: [PasskeyResponseDto];
-
   AssetUpdate: [AssetResponseDto];
+  AssetsUpdate: [AssetBulkUpdateDto];
   AssetsArchive: [string[]];
   AssetsUnarchive: [TimelineAsset[]];
   AssetsUndoArchive: [TimelineAsset[]];
@@ -42,12 +32,6 @@ export type Events = {
 
   AlbumAddAssets: [{ assetIds: string[]; albumIds: string[] }];
   AlbumRemoveAssets: [{ assetIds: string[]; albumIds: string[] }];
-  AlbumCreate: [AlbumResponseDto];
-  AlbumUpdate: [AlbumResponseDto];
-  AlbumDelete: [AlbumResponseDto];
-  AlbumShare: [];
-  AlbumUserUpdate: [{ albumId: string; userId: string; role: AlbumUserRole }];
-  AlbumUserDelete: [{ albumId: string; userId: string }];
 
   // #1041: `hiddenFromMyTimeline` tells listeners the receiving space is one the emitting user has
   // hidden from their own timeline, so a timeline showing those assets is now stale. Optional —

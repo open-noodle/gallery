@@ -683,9 +683,9 @@
               >
                 <Icon icon={MANUAL_STATE_ICON[state]} size="13" color={MANUAL_STATE_COLOR[state]} />
                 <span>{count}</span>
-                <span class="font-normal text-gray-500 dark:text-gray-400"
-                  >{$t(`admin.face_cleanup_review_tally_${TALLY_KEY_SUFFIX[state]}`)}</span
-                >
+                <span class="font-normal text-gray-500 dark:text-gray-400">
+                  {$t(`admin.face_cleanup_review_tally_${TALLY_KEY_SUFFIX[state]}`)}
+                </span>
               </span>
             {/each}
           </div>

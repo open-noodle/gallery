@@ -3,7 +3,7 @@
   import DetailPanelDescription from '#lib/components/asset-viewer/DetailPanelDescription.svelte';
   import DetailPanelLocation from '#lib/components/asset-viewer/DetailPanelLocation.svelte';
   import DetailPanelPeople from '#lib/components/asset-viewer/DetailPanelPeople.svelte';
-  import DetailPanelRating from '#lib/components/asset-viewer/DetailPanelStarRating.svelte';
+  import DetailPanelStarRating from '#lib/components/asset-viewer/DetailPanelStarRating.svelte';
   import DetailPanelTags from '#lib/components/asset-viewer/DetailPanelTags.svelte';
   import { timeToLoadTheMap } from '#lib/constants.ts';
   import AppearsInAlbum from '#lib/gallery/asset-viewer/AppearsInAlbum.svelte';
@@ -21,8 +21,9 @@
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
   import { getAlbumsByAssetQuery } from '#lib/queries/album.query.ts';
-  import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
+  import { createPreloadedQuery, createQuery } from '#lib/queries/client.ts';
   import { getPublicConfigQuery } from '#lib/queries/config-public.query.ts';
+  import { QueryKeys } from '#lib/queries/query-keys.ts';
   import { Route } from '#lib/route.ts';
   import { locale } from '#lib/stores/preferences.store.ts';
   import { truncateMiddle } from '#lib/utils.ts';
@@ -33,10 +34,9 @@
   import { lazyComponent } from '#lib/utils/lazy-component.svelte.ts';
   import { refreshAssetPeople } from '#lib/utils/refresh-asset-people.ts';
   import { getParentPath } from '#lib/utils/tree-utils.ts';
-  import { type AlbumResponseDto, type AssetResponseDto } from '@immich/sdk';
+  import { type AlbumResponseDto, type AssetFaceResponseDto, type AssetResponseDto } from '@immich/sdk';
   import { Icon, IconButton, LoadingSpinner, Text } from '@immich/ui';
   import { mdiCamera, mdiCameraIris, mdiClose, mdiImageOutline, mdiInformationOutline } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
   import { slide } from 'svelte/transition';
@@ -48,10 +48,11 @@
 
   interface Props {
     asset: AssetResponseDto;
+    assetFaces: AssetFaceResponseDto[];
     currentAlbum?: AlbumResponseDto | null;
   }
 
-  let { asset, currentAlbum = null }: Props = $props();
+  let { asset, assetFaces, currentAlbum = null }: Props = $props();
   const assetSpace = useAssetSpace(() => asset);
 
   let isOwner = $derived(authManager.authenticated && authManager.user.id === asset.ownerId);
@@ -73,10 +74,7 @@
   let previousId: string | undefined = $state();
   let previousRoute = $derived(currentAlbum?.id ? Route.viewAlbum(currentAlbum) : Route.photos());
 
-  const albumsQuery = createQuery(
-    () => ({ ...getAlbumsByAssetQuery(asset.id), enabled: !authManager.isSharedLink }),
-    () => queryClient,
-  );
+  const albumsQuery = createQuery(() => ({ ...getAlbumsByAssetQuery(asset.id), enabled: !authManager.isSharedLink }));
   const albums = $derived(albumsQuery.data ?? []);
 
   $effect(() => {
@@ -160,9 +158,10 @@
     {/if}
 
     <DetailPanelDescription {asset} isOwner={canEdit} {canFilter} />
-    <DetailPanelRating {asset} isOwner={canEdit} {canFilter} />
+    <DetailPanelStarRating {asset} isOwner={canEdit} {canFilter} />
     <DetailPanelPeople
       {asset}
+      {assetFaces}
       {isOwner}
       canEditSpacePeople={assetSpace.canEditSpacePeople}
       {canFilter}

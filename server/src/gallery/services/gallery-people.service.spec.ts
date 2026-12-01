@@ -409,10 +409,7 @@ describe(GalleryPeopleService.name, () => {
       mocks.galleryPerson.getRepresentativeFaceForUpdate.mockResolvedValue(face);
       mocks.asset.getForThumbnail.mockResolvedValue({ path: '/preview.jpg' } as any);
       vi.spyOn((sut as any).backendMedia, 'ensureLocalFile').mockResolvedValue({ localPath: '/preview.jpg', cleanup });
-      mocks.media.decodeImage.mockResolvedValue({
-        data: Buffer.from('decoded-image'),
-        info: { width: 250, height: 250, channels: 3 },
-      });
+      mocks.media.decodeImage.mockResolvedValue({ width: 250, height: 250, [Symbol.dispose]: () => {} } as Bitmap);
       mocks.media.generateThumbnail.mockImplementation(async (_input, _options, output) => {
         await writeFile(output, Buffer.from('cropped-face'));
       });

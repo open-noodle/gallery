@@ -20,6 +20,7 @@ export const galleryReadOperations: OperationId[] = [
 // (test/common/dispatcher.ts); a spec can override any of them with `api.on(...)`.
 export const galleryHandlers = (data: MockData): Handlers => ({
   ...galleryTimeBucketHandlers(data),
+  getAllGroups: () => ({ json: [] }),
   getAllSpaces: () => ({ json: [] }),
   // The editor loads the stored image adjustment, and the person page its face suggestions; neither here.
   getAssetAdjust: () => ({ json: { exposure: 0, contrast: 0, saturation: 0, invert: false } }),

@@ -1,3 +1,4 @@
+import { assetFacesOf } from '#lib/gallery/__mocks__/asset-faces.ts';
 import { renderInViewerSpace } from '#lib/gallery/viewer-space.test-helpers.ts';
 import { factory } from '#test/unit/factories.ts';
 import { AssetTypeEnum } from '@immich/sdk';
@@ -64,8 +65,6 @@ vi.mock('$app/navigation', async () => ({
 }));
 
 vi.mock('#lib/utils/people-utils.js', () => ({ zoomImageToBase64: zoomImageToBase64Mock }));
-
-vi.mock('#lib/stores/face.svelte.js', () => ({ faceManager: faceManagerMock }));
 
 vi.mock('#lib/managers/auth-manager.svelte.js', () => ({ authManager: authManagerMock }));
 
@@ -158,7 +157,11 @@ describe('DetailPanel people refresh propagates to the asset viewer', () => {
     const refreshed = { ...asset, people: [] };
     getAssetInfoMock.mockResolvedValue(refreshed);
 
-    await renderInViewerSpace(DetailPanel, { asset, currentAlbum: null }, { spaceId: 'space-1' });
+    await renderInViewerSpace(
+      DetailPanel,
+      { assetFaces: assetFacesOf(faceManagerMock), asset, currentAlbum: null },
+      { spaceId: 'space-1' },
+    );
 
     await page.getByTestId('trigger-refresh').click();
 
@@ -177,7 +180,11 @@ describe('DetailPanel people refresh propagates to the asset viewer', () => {
     });
     getAssetInfoMock.mockResolvedValue({ ...asset, people: [] });
 
-    await renderInViewerSpace(DetailPanel, { asset, currentAlbum: null }, { spaceId: 'space-1' });
+    await renderInViewerSpace(
+      DetailPanel,
+      { assetFaces: assetFacesOf(faceManagerMock), asset, currentAlbum: null },
+      { spaceId: 'space-1' },
+    );
 
     await page.getByTestId('trigger-refresh').click();
 
