@@ -20,6 +20,7 @@ import androidx.work.testing.WorkManagerTestInitHelper
 import de.opennoodle.gallery.core.api.Album
 import de.opennoodle.gallery.core.api.AlbumDetails
 import de.opennoodle.gallery.core.api.AlbumOrder
+import de.opennoodle.gallery.core.api.AssetVisibility
 import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.ServerLink
@@ -63,6 +64,7 @@ import java.lang.reflect.Proxy
 import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 /** The application as widgets see it. */
 class TestHost : Application(), WidgetHost {
@@ -87,6 +89,7 @@ class WidgetWorkTest {
   private val server = FakeServer().apply { memories = listOf(DayMemory(id(90), 2020, listOf(id(2)))) }
   private val asked get() = server.asked
   private var pictures: Boolean = true
+  private val problems = CopyOnWriteArrayList<Throwable>()
   private val reached = CopyOnWriteArrayList<Unit>()
   private val manager = AppWidgetManager.getInstance(app)
 
@@ -124,7 +127,7 @@ class WidgetWorkTest {
     val images = Images(app, scope, Settings, ServerImages { if (pictures) png else throw AppException(AppError.Offline) }, flowOf(null))
     app.widgets = Widgets(
       app, scope, sessions, timelines, collections, syncPort, link, images, server, store,
-      app::strings, MutableStateFlow(ThemeSettings()), { Intent("open").setPackage(app.packageName) }, { reached += Unit }, { throw AssertionError(it) },
+      app::strings, MutableStateFlow(ThemeSettings()), { Intent("open").setPackage(app.packageName) }, { reached += Unit }, { problems += it },
     )
     timelines.put(TimelineScope.Main(), listOf(photo(1)))
     timelines.put(TimelineScope.Favorites, listOf(photo(3)))
@@ -133,6 +136,7 @@ class WidgetWorkTest {
 
   @After
   fun stop() {
+    assertEquals(emptyList<Throwable>(), problems)
     scope.cancel()
     folder.deleteRecursively()
   }
@@ -144,6 +148,14 @@ class WidgetWorkTest {
       shadow.addBoundWidget(id, AppWidgetProviderInfo().apply { provider = ComponentName(app, receiver) })
     }
   }
+
+  /** As the system does, which waits for what a receiver goes on with. */
+  private fun deliver(receiver: PhotoWidgetReceiver, action: String, widget: Int) = shadowOf(receiver).onReceive(
+    app,
+    Intent(action).putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, intArrayOf(widget)).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget)
+      .putExtra(AppWidgetManager.EXTRA_APPWIDGET_OPTIONS, Bundle()),
+    AtomicBoolean(),
+  )
 
   private fun run(id: Int, kind: WidgetKind): Result = runBlocking {
     TestListenableWorkerBuilder<RefreshWorker>(app).setInputData(WidgetWork.data(id, kind, again = false)).build().doWork()
@@ -207,7 +219,7 @@ class WidgetWorkTest {
   @Test
   fun `a widget is scheduled when it is added, every 20 minutes, without the system's network and not on a low battery`() {
     val widget = bind(WidgetKind.Random)
-    RandomWidgetReceiver().onUpdate(app, manager, intArrayOf(widget))
+    deliver(RandomWidgetReceiver(), AppWidgetManager.ACTION_APPWIDGET_UPDATE, widget)
     val info = work(WidgetWork.periodic(widget)).single()
     assertEquals(WorkInfo.State.ENQUEUED, info.state)
     assertEquals(TimeUnit.MINUTES.toMillis(20), info.periodicityInfo!!.repeatIntervalMillis)
@@ -215,14 +227,14 @@ class WidgetWorkTest {
     assertNull(info.constraints.requiredNetworkRequest)
     assertTrue(info.constraints.requiresBatteryNotLow())
     // After a start of the phone it is asked again, and goes on as it did.
-    RandomWidgetReceiver().onUpdate(app, manager, intArrayOf(widget))
+    deliver(RandomWidgetReceiver(), AppWidgetManager.ACTION_APPWIDGET_UPDATE, widget)
     assertEquals(info.id, work(WidgetWork.periodic(widget)).single().id)
   }
 
   @Test
   fun `a resized widget is drawn anew once it rests`() {
     val widget = bind(WidgetKind.Memories)
-    repeat(3) { MemoriesWidgetReceiver().onAppWidgetOptionsChanged(app, manager, widget, Bundle()) }
+    repeat(3) { deliver(MemoriesWidgetReceiver(), AppWidgetManager.ACTION_APPWIDGET_OPTIONS_CHANGED, widget) }
     val info = work(WidgetWork.resized(widget)).single { it.state == WorkInfo.State.ENQUEUED }
     assertEquals(1_000, info.initialDelayMillis)
   }
@@ -231,12 +243,12 @@ class WidgetWorkTest {
   fun `a widget that is taken away is asked for no more, and forgotten`() {
     val widget = bind(WidgetKind.Random)
     blocking { app.widgets().set(widget, WidgetSettings(PhotoChoice.Favorites)) }
-    RandomWidgetReceiver().onUpdate(app, manager, intArrayOf(widget))
+    deliver(RandomWidgetReceiver(), AppWidgetManager.ACTION_APPWIDGET_UPDATE, widget)
     run(widget, WidgetKind.Random)
     assertNotNull(store[widget].shown)
     val other = widget + 1
     blocking { store.show(other, store[widget].shown!!, byteArrayOf(1)) }
-    RandomWidgetReceiver().onDeleted(app, intArrayOf(other))
+    deliver(RandomWidgetReceiver(), AppWidgetManager.ACTION_APPWIDGET_DELETED, other)
     run(other, WidgetKind.Random)
     assertEquals(setOf(widget), store.state.value.keys)
     assertEquals(WorkInfo.State.ENQUEUED, state(WidgetWork.periodic(widget)))
@@ -283,7 +295,8 @@ class WidgetWorkTest {
     started(widget)
     Thread.sleep(100)
     assertNotNull(store[widget].shown)
-    timelines.put(named, emptyList())
+    // A timeline that says otherwise is not believed.
+    timelines.put(named, listOf(photo(1, visibility = AssetVisibility.Locked)))
     eventually("gone") { store[widget].shown == null }
     assertEquals(listOf("widgets.json"), folder.list()!!.filter { it != "widgets.json.new" })
     eventually("another") { work(WidgetWork.once(widget)).isNotEmpty() }

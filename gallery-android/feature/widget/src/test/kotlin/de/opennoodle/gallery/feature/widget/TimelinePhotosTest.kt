@@ -55,6 +55,12 @@ class TimelinePhotosTest {
   }
 
   @Test
+  fun `the few photos among many videos are found`() {
+    timelines.put(TimelineScope.Main(), List(200) { photo(it + 2, AssetKind.Video) } + photo(1))
+    assertEquals(listOf(1), random(PhotoChoice.All, 5))
+  }
+
+  @Test
   fun `of those that are named, what is here and may be shown, videos too`() {
     val named = listOf(1, 2, 3).map(::id)
     timelines.put(TimelineScope.RemoteAssets(named), listOf(photo(1, AssetKind.Video), photo(3, visibility = AssetVisibility.Locked)))
