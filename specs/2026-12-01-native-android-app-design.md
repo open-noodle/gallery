@@ -653,7 +653,7 @@ Order within stages 3 and 4 is free, except: 23 after 22; 23's location parts af
 | Risk | Answer |
 | --- | --- |
 | Two mobile codebases: fork features built twice while iOS is Flutter | Accepted. Fixtures and contracts are shared; one core for both later would end the double logic |
-| The target moves | Ledger rows appear automatically; re-diff at cutover |
+| The target moves | Ledger rows appear automatically; re-diff at Milestone 3 |
 | Vendor and system limits on background work | Promises limited to what is possible (4.5), device matrix, honest status |
 | Custom grid lags on accessibility or form factors | In 13b and the definition of done |
 | The port boundary becomes ceremony | Six small ports, `core:rest` outside them, no mirrored types |
