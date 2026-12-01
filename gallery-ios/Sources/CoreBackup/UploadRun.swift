@@ -158,7 +158,9 @@ actor UploadRun {
     if context.sync.status.value.completedAt != nil {
       // The server has them by now, or nobody wants them.
       var over: [DeviceKey] = []
-      for attempt in try await context.journal.attempts(account) where try await !isNeeded(attempt.device) { over.append(attempt.device) }
+      for attempt in try await context.journal.attempts(account) where try await !isNeeded(attempt.device) {
+        over.append(attempt.device)
+      }
       if !over.isEmpty { try await context.journal.forget(account, over) }
     }
     for key in context.kept.keys where !preparing.keys.contains(key) {
@@ -215,7 +217,8 @@ actor UploadRun {
       }
       switch next {
       // What the user asked for is not in the way of that.
-      case let .blocked(reason): if busy.isEmpty, preparing.isEmpty, !wanted.contains(where: { $0.kind == .manual }) { stopping(.blocked(reason)) }
+      case let .blocked(reason):
+        if busy.isEmpty, preparing.isEmpty, !wanted.contains(where: { $0.kind == .manual }) { stopping(.blocked(reason)) }
       case .sessionOver: stopping(.sessionOver)
       case .upload, .nothing: break
       }
@@ -471,7 +474,8 @@ actor UploadRun {
     for (i, item) in items.enumerated() {
       let isRepair = item.task != .upload
       if !isRepair, accepted[i] != nil { continue }
-      if isBusy(item.device, nil) || ready.contains(where: { $0.key == item.device }) || wanted.contains(where: { $0.item.device == item.device })
+      if isBusy(item.device, nil) || ready.contains(where: { $0.key == item.device })
+        || wanted.contains(where: { $0.item.device == item.device })
         || batch.contains(where: { $0.device == item.device }) { continue }
       if let attempt = attempts[i], attempt.version == item.version || attempt.error == .changed, !attempt.isDue(now) {
         // A photo that keeps changing has to be left alone as those that fail do, at whatever version it is.
@@ -483,7 +487,9 @@ actor UploadRun {
         if mayFetch(item) { want(Wanted(item: item, kind: .automatic, network: true)) }
         continue
       }
-      if !isRepair, busy.values.contains(sha1) || ready.contains(where: { $0.sha1 == sha1 }) || batch.contains(where: { $0.sha1 == sha1 }) {
+      if !isRepair,
+        busy.values.contains(sha1) || ready.contains(where: { $0.sha1 == sha1 }) || batch.contains(where: { $0.sha1 == sha1 })
+      {
         // The same bytes once: the others are asked about when the server has them.
         again = true
         continue
@@ -513,7 +519,11 @@ actor UploadRun {
 
   private func want(_ new: Wanted) {
     if wanted.contains(where: { $0.item.device == new.item.device }) || preparing[new.item.device] != nil { return }
-    if new.kind == .manual { wanted.insert(new, at: wanted.firstIndex { $0.kind == .automatic } ?? wanted.count) } else { wanted.append(new) }
+    if new.kind == .manual {
+      wanted.insert(new, at: wanted.firstIndex { $0.kind == .automatic } ?? wanted.count)
+    } else {
+      wanted.append(new)
+    }
   }
 
   private func job(_ item: BackupItem, _ kind: UploadKind) -> UploadJob {
@@ -662,7 +672,8 @@ actor UploadRun {
       preparing[job.item.device] = kind
       try await context.journal.sending(account, job.item.device, job.item.version, sha1: job.item.sha1, .reading, request: "")
       context.board.show(job.item, kind, job.network ? .fetching(0) : .preparing)
-      let work = Preparing(context: context, item: job.item, kind: kind, parts: Preparing.parts(of: job.item), network: job.network)
+      let work = Preparing(
+        context: context, item: job.item, kind: kind, parts: Preparing.parts(of: job.item), network: job.network)
       reading[job.item.device] = Task { [post] in
         let end = await work.run()
         post.yield(.prepared(job, end))
@@ -673,7 +684,8 @@ actor UploadRun {
 
   private func mayPrepare(_ job: Wanted) -> Bool {
     if needsAlone.contains(job.item.device), !context.staging.isEmpty { return false }
-    if job.kind == .automatic, ready.filter({ $0.staged != nil }).count + busy.keys.filter({ context.kept.keys.contains($0) }).count
+    if job.kind == .automatic,
+      ready.filter({ $0.staged != nil }).count + busy.keys.filter({ context.kept.keys.contains($0) }).count
       >= context.limits.fetchedAhead { return false }
     return true
   }
@@ -753,14 +765,17 @@ actor UploadRun {
       again = true
       return
     }
-    if try await ask([UploadJob(item: wanted, kind: job.kind, sha1: sha1, videoAnswer: nil, staged: photo)]) != nil { stopping(.sessionOver) }
+    if try await ask([UploadJob(item: wanted, kind: job.kind, sha1: sha1, videoAnswer: nil, staged: photo)]) != nil {
+      stopping(.sessionOver)
+    }
   }
 }
 
 extension BackupItem {
   func with(_ task: BackupTask) -> BackupItem {
     BackupItem(
-      row: row, device: device, task: task, name: name, sha1: sha1, pairedSha1: pairedSha1, previousSha1: previousSha1, version: version,
+      row: row, device: device, task: task, name: name, sha1: sha1, pairedSha1: pairedSha1, previousSha1: previousSha1,
+      version: version,
       isLivePhoto: isLivePhoto, inCloud: inCloud, type: type, isInherited: isInherited
     )
   }

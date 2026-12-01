@@ -21,7 +21,9 @@ struct CloudPhotoTests {
     }
   }
 
-  private func id(_ app: App, _ name: String = "a.HEIC") throws -> String { try #require(app.phone.visible().first { $0.name == name }).id }
+  private func id(_ app: App, _ name: String = "a.HEIC") throws -> String {
+    try #require(app.phone.visible().first { $0.name == name }).id
+  }
   private func files(_ app: App) -> [String] {
     (try? FileManager.default.contentsOfDirectory(atPath: app.install.folder.url.appendingPathComponent("staging").path)) ?? []
   }
@@ -48,7 +50,9 @@ struct CloudPhotoTests {
         seen.change { $0 += engine.running.value.map(\.step) }
       }
       try await app.run()
-      #expect(seen.value.contains(.fetching(0)) && seen.value.contains(.fetching(0.5)) && seen.value.last == .sending && !seen.value.contains(.sendingVideo), "\(seen.value)")
+      #expect(
+        seen.value.contains(.fetching(0)) && seen.value.contains(.fetching(0.5)) && seen.value.last == .sending
+          && !seen.value.contains(.sendingVideo), "\(seen.value)")
     }
   }
 
@@ -322,7 +326,9 @@ struct CloudPhotoTests {
       let photo = app.phone.add("live.HEIC", content: "still", video: "moves")
       try await app.scan()
       app.phone.offload(photo)
-      try await app.db.write { try $0.execute("UPDATE device_asset SET in_cloud = 1, paired_checksum = NULL, inherited = 1 WHERE id = ?1", photo) }
+      try await app.db.write {
+        try $0.execute("UPDATE device_asset SET in_cloud = 1, paired_checksum = NULL, inherited = 1 WHERE id = ?1", photo)
+      }
       cloud.store("anna", "still")
       try await app.run()
       #expect(cloud.uploads == ["live.MOV"], "\(cloud.events) \(app.logged.all)")

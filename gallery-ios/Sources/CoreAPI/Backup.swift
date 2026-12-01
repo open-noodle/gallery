@@ -185,7 +185,8 @@ public struct RunningUpload: Hashable, Sendable {
   public var speed: Double
 
   public init(
-    device: DeviceKey, row: RowKey?, name: String, kind: UploadKind, step: Step, sent: Int64 = 0, total: Int64? = nil, speed: Double = 0
+    device: DeviceKey, row: RowKey?, name: String, kind: UploadKind, step: Step, sent: Int64 = 0, total: Int64? = nil,
+    speed: Double = 0
   ) {
     self.device = device
     self.row = row
@@ -267,7 +268,9 @@ public struct StandingPhoto: Hashable, Sendable {
   /// Of one that waits.
   public let reason: PhotoReason?
 
-  public init(device: DeviceKey, row: RowKey, name: String, createdAt: Int64, sha1: Data?, standing: PhotoStanding, reason: PhotoReason?) {
+  public init(
+    device: DeviceKey, row: RowKey, name: String, createdAt: Int64, sha1: Data?, standing: PhotoStanding, reason: PhotoReason?
+  ) {
     self.device = device
     self.row = row
     self.name = name

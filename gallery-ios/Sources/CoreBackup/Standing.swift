@@ -10,8 +10,8 @@ struct PhotoFacts: Hashable, Sendable {
   var isSupported = true
   var hash = PhotoHash.hashed
 
-  /// The table of 4.5. The server's own copy comes before anything else that is known, whatever the journal still says of it. What
-  /// the server has in any form is not uploaded; what it has in none is, also when it was deleted there for good.
+  /// The table of 4.5. The server's own copy comes before anything else that is known, whatever the journal still says of it.
+  /// What the server has in any form is not uploaded; what it has in none is, also when it was deleted there for good.
   var standing: PhotoStanding {
     switch copy {
     case .untrashed, .locked:

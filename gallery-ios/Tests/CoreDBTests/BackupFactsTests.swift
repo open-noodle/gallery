@@ -28,7 +28,8 @@ struct BackupFactsTests {
       #expect(names(try await facts.work(w.session, .inCloud, after: nil, limit: 10)) == ["new", "old"])
       #expect(names(try await facts.work(w.session, .hashed, after: nil, limit: 10)) == ["hashed"])
       guard case let .page(first, next) = try await facts.work(w.session, .inCloud, after: nil, limit: 1) else { throw Silence() }
-      #expect(first.map(\.device.localIdentifier) == ["new"] && first[0].type == .image && first[0].sha1 == nil && first[0].inCloud)
+      #expect(
+        first.map(\.device.localIdentifier) == ["new"] && first[0].type == .image && first[0].sha1 == nil && first[0].inCloud)
       #expect(names(try await facts.work(w.session, .inCloud, after: next, limit: 10)) == ["old"])
     }
   }
@@ -39,7 +40,9 @@ struct BackupFactsTests {
       try await w.album("selected", .selected)
       try await w.photo("a", in: "selected")
       try await w.asset("a")
-      for part in BackupPart.allCases { #expect(names(try await facts.work(w.session, part, after: nil, limit: 9)) == ["checking"]) }
+      for part in BackupPart.allCases {
+        #expect(names(try await facts.work(w.session, part, after: nil, limit: 9)) == ["checking"])
+      }
       #expect(try await facts.counts(w.session, sha1s: [], keys: []) == nil)
       #expect(try await !facts.isWork(w.session, DeviceKey("a")))
       #expect(try await facts.copies(w.session, [sha1("bytes of a")]).map(\.copy) == [.none])
@@ -73,7 +76,9 @@ struct BackupFactsTests {
       let found = try await facts.assets(w.session, [w.id("theirs"), w.id("nothing"), w.id("mine")])
       #expect(found[0]?.owner == w.id("partner") && found[0]?.sha1 == sha1("theirs") && found[0]?.isTrashed == false)
       #expect(found[1] == nil)
-      #expect(found[2]?.owner == w.id("viewer") && found[2]?.isTrashed == true && found[2]?.isLocked == true && found[2]?.video == w.id("v"))
+      #expect(
+        found[2]?.owner == w.id("viewer") && found[2]?.isTrashed == true && found[2]?.isLocked == true
+          && found[2]?.video == w.id("v"))
     }
   }
 
@@ -116,7 +121,8 @@ struct BackupFactsTests {
       try await w.photo("type", in: "selected", extension: ".xyz")
       try await facts.acceptTypes(w.session.account, [".jpg"])
       for (name, expected) in [
-        ("yes", true), ("unhashed", true), ("excluded", false), ("there", false), ("live", true), ("type", false), ("nothing", false),
+        ("yes", true), ("unhashed", true), ("excluded", false), ("there", false), ("live", true), ("type", false),
+        ("nothing", false),
       ] { #expect(try await facts.isWork(w.session, DeviceKey(name)) == expected, "\(name)") }
     }
   }
@@ -125,7 +131,9 @@ struct BackupFactsTests {
     try await synced { w, facts async throws in
       let row = try await w.photo("video", checksum: "v", type: .video)
       let item = try #require(try await facts.find(DeviceKey("video")))
-      #expect(item.row == RowKey(low: row) && item.type == .video && item.sha1 == sha1("v") && item.task == .upload && !item.isInherited)
+      #expect(
+        item.row == RowKey(low: row) && item.type == .video && item.sha1 == sha1("v") && item.task == .upload && !item.isInherited
+      )
       try await w.db.write { try $0.markUnavailable(row) }
       #expect(try await facts.find(DeviceKey("video")) == nil)
     }
@@ -135,7 +143,8 @@ struct BackupFactsTests {
     try await synced { w, facts async throws in
       for name in ["none", "shown", "locked", "trashed", "unsupported", "unread", "pending", "lame"] {
         try await w.photo(
-          name, in: "selected", checksum: ["unread", "pending"].contains(name) ? .some(nil) : nil, style: name == "lame" ? .livePhoto : .image,
+          name, in: "selected", checksum: ["unread", "pending"].contains(name) ? .some(nil) : nil,
+          style: name == "lame" ? .livePhoto : .image,
           extension: name == "unsupported" ? ".xyz" : ".jpg"
         )
       }
@@ -145,14 +154,19 @@ struct BackupFactsTests {
       try await w.asset("lame")
       try await w.db.write { try $0.execute("UPDATE device_asset SET state = 'unreadable' WHERE id = 'unread'") }
       try await facts.acceptTypes(w.session.account, [".jpg"])
-      let found = Dictionary(uniqueKeysWithValues: try await facts.selected(w.session, after: nil, limit: 100).map { ($0.item.device.localIdentifier, $0) })
+      let found = Dictionary(
+        uniqueKeysWithValues: try await facts.selected(w.session, after: nil, limit: 100).map {
+          ($0.item.device.localIdentifier, $0)
+        })
       #expect(found.mapValues(\.copy) == [
-        "none": .none, "shown": .untrashed, "locked": .locked, "trashed": .trashed, "unsupported": .none, "unread": .none, "pending": .none,
+          "none": .none, "shown": .untrashed, "locked": .locked, "trashed": .trashed, "unsupported": .none, "unread": .none,
+          "pending": .none,
         "lame": .untrashed,
       ])
       #expect(found.filter { !$0.value.isSupported }.map(\.key) == ["unsupported"])
       #expect(found["unread"]?.hash == .unreadable && found["pending"]?.hash == .pending && found["none"]?.hash == .hashed)
-      #expect(found.filter { $0.value.lacksVideo }.map(\.key) == ["lame"] && found["lame"]?.item.task == .attachVideo(to: w.id("lame")))
+      #expect(
+        found.filter { $0.value.lacksVideo }.map(\.key) == ["lame"] && found["lame"]?.item.task == .attachVideo(to: w.id("lame")))
       // In pages that follow each other.
       var all: [String] = [], after: BackupCursor?
       repeat {
@@ -230,6 +244,7 @@ private actor Counter {
 extension String {
   /// Without parameters.
   fileprivate var literal: String {
-    replacingOccurrences(of: "?1", with: "x'00'").replacingOccurrences(of: "?2", with: "1").replacingOccurrences(of: "?3", with: "x'00'")
+    replacingOccurrences(of: "?1", with: "x'00'").replacingOccurrences(of: "?2", with: "1").replacingOccurrences(
+      of: "?3", with: "x'00'")
   }
 }

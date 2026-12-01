@@ -4,9 +4,9 @@ import CryptoKit
 import Foundation
 import Synchronization
 
-/// Files that were read from the library, until they are sent. PhotoKit hands all files of the app over on one queue (measured), so
-/// a file is never read as slowly as a connection takes it: that would hold up every other one, hashing included. Small ones stay
-/// in memory. The rest is swept at the start: what was not sent is read again.
+/// Files that were read from the library, until they are sent. PhotoKit hands all files of the app over on one queue
+/// (measured), so a file is never read as slowly as a connection takes it: that would hold up every other one, hashing
+/// included. Small ones stay in memory. The rest is swept at the start: what was not sent is read again.
 public final class Staging: Sendable {
   /// What all of them may take together.
   public static let cap: Int64 = 1 << 30
@@ -158,7 +158,8 @@ final class StagedWriter: Sendable {
         throw Staging.Refused.noSpace
       }
       return StagedFile(
-        staging: staging, id: id, url: url, memory: state.file == nil ? state.memory : nil, size: state.size, sha1: Data(state.sha1.finalize())
+        staging: staging, id: id, url: url, memory: state.file == nil ? state.memory : nil, size: state.size,
+        sha1: Data(state.sha1.finalize())
       )
     }
   }

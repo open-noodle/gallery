@@ -41,7 +41,9 @@ struct LivePhotoTests {
       let phases = Events()
       app.onStep.value = { [app] step in
         if step.hasPrefix("upload "), step.hasSuffix("before") {
-          for attempt in (try? await app.journal.attempts(app.account)) ?? [] { phases.add("\(attempt.device.localIdentifier) \(attempt.phase)") }
+          for attempt in (try? await app.journal.attempts(app.account)) ?? [] {
+            phases.add("\(attempt.device.localIdentifier) \(attempt.phase)")
+          }
         }
       }
       try await app.run()
@@ -76,7 +78,9 @@ struct LivePhotoTests {
   @Test(arguments: [(413, "x"), (400, "Unsupported file type")])
   func aVideoThatIsRefusedDoesNotLeaveThePhotoBehind(_ code: Int, _ message: String) async throws {
     try await live { app, cloud async throws in
-      cloud.before.value = { $0.path == "/api/assets" && Form($0)?.fileName == "live.MOV" ? .json(#"{"message":"\#(message)"}"#, code) : nil }
+      cloud.before.value = {
+        $0.path == "/api/assets" && Form($0)?.fileName == "live.MOV" ? .json(#"{"message":"\#(message)"}"#, code) : nil
+      }
       try await app.run()
       #expect(cloud.uploads == ["live.HEIC"])
       #expect(try await app.standings() == ["live.HEIC": .needsAttention], "and it is said that its video is missing")
@@ -91,7 +95,9 @@ struct LivePhotoTests {
 
   @Test func aVideoThatFailsKeepsThePhotoBack() async throws {
     try await live { app, cloud async throws in
-      cloud.before.value = { $0.path == "/api/assets" && Form($0)?.fileName == "live.MOV" ? .json(#"{"message":"x"}"#, 500) : nil }
+      cloud.before.value = {
+        $0.path == "/api/assets" && Form($0)?.fileName == "live.MOV" ? .json(#"{"message":"x"}"#, 500) : nil
+      }
       try await app.run()
       #expect(cloud.uploads.isEmpty)
       #expect(try await app.standings() == ["live.HEIC": .waiting])

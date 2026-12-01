@@ -99,13 +99,17 @@ struct Verifier: Sendable {
   }
 
   private func groups(_ photos: [SelectedPhoto]) async throws -> [VerifyGroup] {
-    let sha1s = photos.flatMap { photo in [photo.item.sha1, photo.item.isLivePhoto ? photo.item.pairedSha1 : nil].compactMap(\.self) }
+    let sha1s = photos.flatMap { photo in
+      [photo.item.sha1, photo.item.isLivePhoto ? photo.item.pairedSha1 : nil].compactMap(\.self)
+    }
     let answers = sha1s.isEmpty ? [] : try await server.check(sha1s)
     let bySha1 = Dictionary(zip(sha1s, answers)) { first, _ in first }
     var out: [VerifyGroup] = []
     for photo in photos {
       guard photo.hash == .hashed, let sha1 = photo.item.sha1 else {
-        out.append(photo.copy != .none ? .notHashed : !photo.isSupported ? .notSupported : photo.hash == .unreadable ? .unreadable : .notHashed)
+        out.append(
+          photo.copy != .none
+            ? .notHashed : !photo.isSupported ? .notSupported : photo.hash == .unreadable ? .unreadable : .notHashed)
         continue
       }
       switch bySha1[sha1] ?? nil {
@@ -121,8 +125,12 @@ struct Verifier: Sendable {
     return out
   }
 
-  private func found(_ photo: SelectedPhoto, _ sha1: Data, _ id: RemoteId, _ isTrashed: Bool, video: CheckAnswer?) async throws -> VerifyGroup {
-    let synced = try await facts.assets(session, [id]).first.flatMap(\.self).flatMap { $0.owner == session.account.userId ? $0 : nil }
+  private func found(_ photo: SelectedPhoto, _ sha1: Data, _ id: RemoteId, _ isTrashed: Bool, video: CheckAnswer?) async throws
+    -> VerifyGroup
+  {
+    let synced = try await facts.assets(session, [id]).first.flatMap(\.self).flatMap {
+      $0.owner == session.account.userId ? $0 : nil
+    }
     if let synced, synced.sha1 == sha1 {
       if isTrashed { return .inServerTrash }
       if synced.isLocked { return .backedUpNotCheckable }

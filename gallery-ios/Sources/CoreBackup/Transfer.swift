@@ -5,9 +5,9 @@ import CryptoKit
 import Foundation
 import Synchronization
 
-/// One photo to the server: its files are read, the journal says `video` or `sending`, the bytes go out, the journal says `accepted`,
-/// and only then what is to be done after. Whatever ends it in between is found in the journal, and the server is asked before
-/// anything is sent again.
+/// One photo to the server: its files are read, the journal says `video` or `sending`, the bytes go out, the journal says
+/// `accepted`, and only then what is to be done after. Whatever ends it in between is found in the journal, and the server is
+/// asked before anything is sent again.
 struct Transfer: Sendable {
   let context: UploadContext
   let job: UploadJob
@@ -122,7 +122,8 @@ struct Transfer: Sendable {
     case .withdrawn: return try await gaveUp(.withdrawn, .checking)
     case .noNetwork: return try await gaveUp(.cloud, .failed)
     case let .failed(error):
-      return try await gaveUp(error == .gone ? .gone : error == .changed ? .changed : error == .cloud ? .cloud : .unreadable, .failed)
+      return try await gaveUp(
+        error == .gone ? .gone : error == .changed ? .changed : error == .cloud ? .cloud : .unreadable, .failed)
     case let .broken(error): throw error
     }
   }
@@ -456,12 +457,15 @@ struct Transfer: Sendable {
     try await journal.manualFailed(account, job.key, error, text)
   }
 
-  private func fail(_ error: UploadError, _ phase: AttemptPhase, _ first: Int64 = Backoff.first, _ text: String? = nil) async throws {
+  private func fail(_ error: UploadError, _ phase: AttemptPhase, _ first: Int64 = Backoff.first, _ text: String? = nil)
+    async throws
+  {
     try await fail(error, phase, text) { tries, _ in Backoff.wait(tries, from: first) }
   }
 
   private func fail(
-    _ error: UploadError, _ phase: AttemptPhase, _ text: String? = nil, wait: @escaping @Sendable (_ tries: Int, _ changes: Int) -> Int64
+    _ error: UploadError, _ phase: AttemptPhase, _ text: String? = nil,
+    wait: @escaping @Sendable (_ tries: Int, _ changes: Int) -> Int64
   ) async throws {
     try await journal.failed(
       account, job.key, job.item.version, sha1: job.sha1, phase: phase, error, text, now: context.now(), wait: wait
@@ -470,8 +474,8 @@ struct Transfer: Sendable {
   }
 }
 
-/// What is left to do once the server has `accepted` for a photo. Stacking only where the server has these very bytes: what it keeps
-/// instead of them is no edit of anything.
+/// What is left to do once the server has `accepted` for a photo. Stacking only where the server has these very bytes: what it
+/// keeps instead of them is no edit of anything.
 func followups(_ item: BackupItem, _ accepted: Accepted) -> [Followup] {
   if accepted.relation == .other { return [] }
   var out: [Followup] = []

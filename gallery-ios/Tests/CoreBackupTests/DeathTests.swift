@@ -50,7 +50,8 @@ struct Everything {
     await app.close()
     cloud.forget()
     let contents = [
-      "original", "edited", "plain", "still", "moves", "there", "twin", "lame", "cure", "from iCloud", "far still", "far moves", "kept",
+      "original", "edited", "plain", "still", "moves", "there", "twin", "lame", "cure", "from iCloud", "far still", "far moves",
+      "kept",
     ]
     all.expected = Set(contents.map { hex(sha1(Data($0.utf8))) })
     return all
@@ -67,7 +68,8 @@ struct Everything {
     #expect(try await app.attempts().isEmpty, "\(what)", sourceLocation: sourceLocation)
     let status = try await app.status()
     #expect(
-      status.totals.map { [$0.total, $0.backedUp, $0.keptAsDuplicate, $0.waiting] } == [10, 9, 1, 0], "\(what): \(status)", sourceLocation: sourceLocation
+      status.totals.map { [$0.total, $0.backedUp, $0.keptAsDuplicate, $0.waiting] } == [10, 9, 1, 0], "\(what): \(status)",
+      sourceLocation: sourceLocation
     )
     #expect(try await app.journal.followups(app.account).isEmpty, "\(what)", sourceLocation: sourceLocation)
     #expect(try await app.engine.manualUploads().isEmpty, "\(what)", sourceLocation: sourceLocation)
@@ -86,11 +88,17 @@ struct Everything {
     func asset(_ content: String) -> Cloud.Asset? { cloud.of("anna").first { $0.sha1 == sha1(Data(content.utf8)) } }
     for (still, video) in [("still", "moves"), ("lame", "cure"), ("far still", "far moves")] {
       let id = asset(video)?.id
-      #expect(id != nil && asset(still)?.video == id && asset(video)?.visibility == "hidden", "\(what): \(still)", sourceLocation: sourceLocation)
+      #expect(
+        id != nil && asset(still)?.video == id && asset(video)?.visibility == "hidden", "\(what): \(still)",
+        sourceLocation: sourceLocation)
     }
     let pair = Set([asset("edited")?.id, asset("original")?.id].compactMap(\.self))
-    for case let .stacked(ids) in cloud.events { #expect(Set(ids) == pair && ids.first == asset("edited")?.id, "\(what)", sourceLocation: sourceLocation) }
-    #expect(asset("edited")?.stack != nil && asset("edited")?.stack == asset("original")?.stack, "\(what)", sourceLocation: sourceLocation)
+    for case let .stacked(ids) in cloud.events {
+      #expect(Set(ids) == pair && ids.first == asset("edited")?.id, "\(what)", sourceLocation: sourceLocation)
+    }
+    #expect(
+      asset("edited")?.stack != nil && asset("edited")?.stack == asset("original")?.stack, "\(what)",
+      sourceLocation: sourceLocation)
   }
 }
 
@@ -115,7 +123,9 @@ struct DeathTests {
     init(_ moment: Moment?) { self.moment = moment }
 
     var isDead: Bool { state.withLock { $0.isDead } }
-    var moments: [Moment] { state.withLock { $0.seen }.flatMap { name, count in (1...count).map { Moment(name: name, nth: $0) } } }
+    var moments: [Moment] {
+      state.withLock { $0.seen }.flatMap { name, count in (1...count).map { Moment(name: name, nth: $0) } }
+    }
 
     /// True once it is dead.
     func tick(_ name: String) -> Bool {
@@ -133,7 +143,9 @@ struct DeathTests {
   }
 
   /// Ends at `moment`, if there is one. Returns all there were.
-  private func life(_ all: Everything, _ moment: Moment?, atOnce: Int, inServer: Bool) async throws -> (died: Bool, moments: [Moment]) {
+  private func life(_ all: Everything, _ moment: Moment?, atOnce: Int, inServer: Bool) async throws -> (
+    died: Bool, moments: [Moment]
+  ) {
     let fate = Fate(moment)
     var limits = UploadLimits()
     limits.inFront = atOnce
@@ -142,7 +154,9 @@ struct DeathTests {
       // The server has done what it was asked, and nobody hears of it.
       all.cloud.after.value = { request, reply in
         guard request.path.hasPrefix("/api/assets") || request.path == "/api/stacks" else { return reply }
-        let path = request.path.contains("check") || request.path == "/api/stacks" || request.path == "/api/assets" ? request.path : "asset"
+        let path =
+          request.path.contains("check") || request.path == "/api/stacks" || request.path == "/api/assets"
+          ? request.path : "asset"
         return fate.tick("\(request.method) \(path)") ? Reply(hangsUp: true) : reply
       }
       app.onStep.value = { _ in if fate.isDead { await forever() } }
@@ -185,7 +199,8 @@ struct DeathTests {
       #expect(deaths == ["POST /api/assets", "POST /api/assets/bulk-upload-check", "POST /api/stacks", "PUT asset"], "\(deaths)")
     } else {
       for step in [
-        "check", "upload photo", "upload pairedVideo", "journal video", "journal sending", "journal accept", "attach", "journal attached", "stack",
+        "check", "upload photo", "upload pairedVideo", "journal video", "journal sending", "journal accept", "attach",
+        "journal attached", "stack",
         "journal follow-up done", "journal settled", "journal recover",
       ] { #expect(deaths.contains("\(step): before") && deaths.contains("\(step): after"), "\(step)") }
     }

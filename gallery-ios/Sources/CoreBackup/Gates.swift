@@ -72,7 +72,8 @@ final class Gates: Sendable {
   let moves = LiveValue<Int64>(0)
 
   init(
-    _ sessions: any SessionPort, _ link: LiveValue<ServerLink?>, _ device: any DeviceCatalog, _ sync: any SyncStatusPort, _ journal: Journal,
+    _ sessions: any SessionPort, _ link: LiveValue<ServerLink?>, _ device: any DeviceCatalog, _ sync: any SyncStatusPort,
+    _ journal: Journal,
     _ network: LiveValue<NetworkCost>
   ) {
     self.sessions = sessions

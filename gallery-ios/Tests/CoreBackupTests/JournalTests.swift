@@ -11,7 +11,9 @@ struct JournalTests {
   private let anna = AccountKey(userId: .number(1), local: "a"), ben = AccountKey(userId: .number(2), local: "b")
   private let key = DeviceKey("photo"), bytes = Data(repeating: 1, count: 20), other = Data(repeating: 2, count: 20)
 
-  private func version(_ n: Int64 = 1) -> DeviceVersion { DeviceVersion(adjustedAt: n, createdAt: 5, width: 4, height: nil, resourceName: "ü \"x\"") }
+  private func version(_ n: Int64 = 1) -> DeviceVersion {
+    DeviceVersion(adjustedAt: n, createdAt: 5, width: 4, height: nil, resourceName: "ü \"x\"")
+  }
 
   private func journal(_ body: (Journal) async throws -> Void) async throws {
     let folder = Folder()
@@ -25,7 +27,9 @@ struct JournalTests {
   }
 
   private func fail(_ journal: Journal, _ n: Int64 = 1, _ error: UploadError = .failed, now: Int64 = 100) async throws {
-    try await journal.failed(anna, key, version(n), sha1: bytes, phase: .failed, error, "why", now: now) { tries, changes in Int64(tries * 10 + changes) }
+    try await journal.failed(anna, key, version(n), sha1: bytes, phase: .failed, error, "why", now: now) { tries, changes in
+      Int64(tries * 10 + changes)
+    }
   }
 
   @Test func aTryAndWhatBecomesOfIt() async throws {
@@ -33,11 +37,15 @@ struct JournalTests {
       #expect(try await journal.attempts(anna, [key]) == [nil])
       try await journal.sending(anna, key, version(), sha1: bytes, .video, request: "r")
       var attempt = try #require(try await journal.attempts(anna).first)
-      #expect(attempt.phase == .video && attempt.version == version() && attempt.sha1 == bytes && attempt.tries == 0 && attempt.error == nil)
+      #expect(
+        attempt.phase == .video && attempt.version == version() && attempt.sha1 == bytes && attempt.tries == 0
+          && attempt.error == nil)
       try await journal.sending(anna, key, version(), sha1: bytes, .sending, request: "s")
       try await fail(journal)
       attempt = try #require(try await journal.attempts(anna).first)
-      #expect(attempt.phase == .failed && attempt.tries == 1 && attempt.changes == 0 && attempt.failedAt == 100 && attempt.nextAt == 110)
+      #expect(
+        attempt.phase == .failed && attempt.tries == 1 && attempt.changes == 0 && attempt.failedAt == 100 && attempt.nextAt == 110
+      )
       #expect(attempt.error == .failed && attempt.detail == "why")
       try await fail(journal)
       #expect(try await journal.attempts(anna).first?.tries == 2)
@@ -137,7 +145,8 @@ struct JournalTests {
       try await journal.followupFailed(rows[0].row, now: 10, nextAt: 20)
       try await journal.followupDone(rows[1].row)
       let left = try #require(try await journal.followups(anna).first)
-      #expect(left.tries == 1 && left.failedAt == 10 && left.nextAt == 20 && left.what == .remember(key) && left.remote == .number(9))
+      #expect(
+        left.tries == 1 && left.failedAt == 10 && left.nextAt == 20 && left.what == .remember(key) && left.remote == .number(9))
     }
   }
 
@@ -248,7 +257,9 @@ struct JournalTests {
       let before = journal.version.value
       try await journal.limit(full: true)
       await #expect(throws: JournalError.self) { try await journal.accept(anna, accepted(bytes), [key], []) }
-      await #expect(throws: JournalError.self) { try await journal.sending(anna, key, version(), sha1: bytes, .sending, request: "") }
+      await #expect(throws: JournalError.self) {
+        try await journal.sending(anna, key, version(), sha1: bytes, .sending, request: "")
+      }
       #expect(try await journal.attempts(anna).first?.phase == .failed)
       #expect(try await journal.version.value == before)
       try await journal.limit(full: false)
@@ -297,7 +308,10 @@ struct JournalTests {
     let journal = try await Journal.open(path: path)
     await journal.close()
     let sql = try JournalSql(path: path)
-    #expect(try sql.query("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite%' ORDER BY name") { $0.text(0) } == [
+    #expect(
+      try sql.query("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite%' ORDER BY name") {
+        $0.text(0)
+      } == [
       "accepted", "account", "attempt", "followup", "install", "manual",
     ])
     #expect(try sql.long("PRAGMA user_version") == 1 && sql.long("PRAGMA integrity_check") == 0)

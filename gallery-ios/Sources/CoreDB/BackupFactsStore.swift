@@ -9,7 +9,9 @@ public struct DatabaseBackupFacts: BackupFacts {
   public init(_ db: CoreDatabase) { self.db = db }
 
   public func changes() -> AsyncThrowingStream<Void, any Error> {
-    db.observe([workStatement, countsStatement, assetStatement, "SELECT 1 FROM server_media_type", completedAtStatement, heldStatement]) { _ in }
+    db.observe([
+      workStatement, countsStatement, assetStatement, "SELECT 1 FROM server_media_type", completedAtStatement, heldStatement,
+    ]) { _ in }
   }
 
   public func work(_ session: Session, _ part: BackupPart, after: BackupCursor?, limit: Int) async throws -> BackupWork {
@@ -17,7 +19,8 @@ public struct DatabaseBackupFacts: BackupFacts {
       if part == .hashed { return try sql.backupWork(session, after: after, limit: limit) }
       guard try sql.isComplete(session) else { return .checking }
       let items = try sql.query(
-        cloudStatement, session.account.userId, sql.accountId(session.account), after?.createdAt ?? .max, after?.row ?? .max, limit,
+        cloudStatement, session.account.userId, sql.accountId(session.account), after?.createdAt ?? .max, after?.row ?? .max,
+        limit,
         row: backupItem
       )
       let last = items.count == limit ? items.last : nil
@@ -89,7 +92,8 @@ public struct DatabaseBackupFacts: BackupFacts {
     try await db.read { sql in
       guard try sql.isComplete(session) else { return [] }
       return try sql.query(
-        selectedStatement, session.account.userId, sql.accountId(session.account), after?.createdAt ?? .max, after?.row ?? .max, limit
+        selectedStatement, session.account.userId, sql.accountId(session.account), after?.createdAt ?? .max, after?.row ?? .max,
+        limit
       ) { row in
         let copy: ServerCopy = switch row.longOrNil(backupItemColumns) {
         case 3: .untrashed
@@ -108,7 +112,8 @@ public struct DatabaseBackupFacts: BackupFacts {
   public func hasSelection(_ account: AccountKey) async throws -> Bool {
     try await db.read { sql in
       try sql.single(
-        "SELECT 1 FROM device_album_choice WHERE account = ?1 AND selection = 'selected'", sql.accountId(account), row: { _ in true }
+        "SELECT 1 FROM device_album_choice WHERE account = ?1 AND selection = 'selected'", sql.accountId(account),
+        row: { _ in true }
       ) ?? false
     }
   }
@@ -147,7 +152,8 @@ private let cloudStatement = """
   """
 
 private let waits = """
-  d.available = 1 AND d.state <> 'unreadable' AND NOT EXISTS (SELECT 1 FROM \(onServer)) AND \(selectedForBackup) AND NOT \(unsupported)
+  d.available = 1 AND d.state <> 'unreadable' AND NOT EXISTS (SELECT 1 FROM \(onServer))
+  AND \(selectedForBackup) AND NOT \(unsupported)
   """
 
 let waitingBySha1 = """

@@ -23,7 +23,8 @@ public struct BackupParts: Sendable {
   var steps: Steps = { _ in }
 
   public init(
-    sessions: any SessionPort, connection: ServerConnection, facts: any BackupFacts, device: any DeviceCatalog, originals: any Originals,
+    sessions: any SessionPort, connection: ServerConnection, facts: any BackupFacts, device: any DeviceCatalog,
+    originals: any Originals,
     sync: any SyncStatusPort, journal: Journal, staging: Staging, network: LiveValue<NetworkCost>
   ) {
     self.sessions = sessions
@@ -89,7 +90,8 @@ public actor BackupEngine: Backup, RunOwner {
     board = UploadBoard(now: parts.now)
     gates = Gates(parts.sessions, parts.connection.link, parts.device, parts.sync, parts.journal, parts.network)
     settler = Settler(
-      facts: parts.facts, device: parts.device, sync: parts.sync, journal: parts.journal, now: parts.now, steps: parts.steps, log: parts.log
+      facts: parts.facts, device: parts.device, sync: parts.sync, journal: parts.journal, now: parts.now, steps: parts.steps,
+      log: parts.log
     )
     parts.staging.sweep()
   }
@@ -188,9 +190,12 @@ public actor BackupEngine: Backup, RunOwner {
 
   private func context(_ session: Session) -> UploadContext {
     UploadContext(
-      session: session, server: BackupServer(connection: parts.connection, session: session), sessions: parts.sessions, facts: parts.facts,
-      device: parts.device, originals: parts.originals, sync: parts.sync, journal: parts.journal, settler: settler, staging: parts.staging,
-      kept: kept, gates: gates, board: board, limits: parts.limits, clock: parts.clock, now: parts.now, steps: parts.steps, log: parts.log,
+      session: session, server: BackupServer(connection: parts.connection, session: session), sessions: parts.sessions,
+      facts: parts.facts,
+      device: parts.device, originals: parts.originals, sync: parts.sync, journal: parts.journal, settler: settler,
+      staging: parts.staging,
+      kept: kept, gates: gates, board: board, limits: parts.limits, clock: parts.clock, now: parts.now, steps: parts.steps,
+      log: parts.log,
       following: following
     )
   }
@@ -202,7 +207,9 @@ public actor BackupEngine: Backup, RunOwner {
     let mine = holders.filter { $0.value.loop == loop }
     let spent = mine.filter { isSpent($0.value, now) }
     // Whoever has had enough goes; the others go on.
-    if spent.count < mine.count { for holder in spent.values { holder.result.finish(.success(RunResult(stop: .budget, uploaded: holder.uploads))) } }
+    if spent.count < mine.count {
+      for holder in spent.values { holder.result.finish(.success(RunResult(stop: .budget, uploaded: holder.uploads))) }
+    }
     return mine.isEmpty || spent.count < mine.count
   }
 
@@ -290,14 +297,18 @@ public actor BackupEngine: Backup, RunOwner {
 
   public func settings(_ account: AccountKey) async throws -> BackupSettings { try await parts.journal.settings(account) }
 
-  public func choose(_ account: AccountKey, _ settings: BackupSettings) async throws { try await parts.journal.choose(account, settings) }
+  public func choose(_ account: AccountKey, _ settings: BackupSettings) async throws {
+    try await parts.journal.choose(account, settings)
+  }
 
   public func upload(_ photos: [AssetRef]) async throws -> [ManualUpload] {
     guard let account = active?.account else { return [] }
     var found: [BackupItem] = []
     for key in photos.compactMap(\.device) { if let item = try await parts.facts.find(key) { found.append(item) } }
     let requests = try await parts.journal.request(account, found.map { ($0.device, $0.name, $0.type) })
-    for item in found where board.tiles.value[item.row] == nil || board.tiles.value[item.row] == .failed { board.tile(item.row, .queued) }
+    for item in found where board.tiles.value[item.row] == nil || board.tiles.value[item.row] == .failed {
+      board.tile(item.row, .queued)
+    }
     return requests.map(\.upload)
   }
 
@@ -323,7 +334,8 @@ public actor BackupEngine: Backup, RunOwner {
   public func verify(progress: @escaping @Sendable (Int) -> Void) async -> VerifyOutcome {
     guard let session = active else { return .notPossible(.signedOut) }
     return await Verifier(
-      session: session, server: BackupServer(connection: parts.connection, session: session), facts: parts.facts, sync: parts.sync, gates: gates,
+      session: session, server: BackupServer(connection: parts.connection, session: session), facts: parts.facts,
+      sync: parts.sync, gates: gates,
       journal: parts.journal, now: parts.now, log: parts.log
     ).verify(progress)
   }
@@ -379,16 +391,22 @@ public actor BackupEngine: Backup, RunOwner {
         reason: reason, photos: photos, videos: videos, totals: totals, isUploading: !running.isEmpty, onlyPicked: onlyPicked,
         hasSelection: hasSelection
       ),
-      reason: reason, photos: photos, videos: videos, totals: totals, onlyPicked: onlyPicked, running: running, checkedAt: synced.completedAt,
+      reason: reason, photos: photos, videos: videos, totals: totals, onlyPicked: onlyPicked, running: running,
+      checkedAt: synced.completedAt,
       held: synced.held
     )
   }
 
-  private static func totals(_ session: Session, _ facts: any BackupFacts, _ journal: Journal, _ now: Int64) async throws -> BackupTotals? {
+  private static func totals(_ session: Session, _ facts: any BackupFacts, _ journal: Journal, _ now: Int64) async throws
+    -> BackupTotals?
+  {
     let accepted = try await journal.accepted(session.account)
     let known = Set(accepted.map(\.sha1))
-    let attempts = try await journal.attempts(session.account).filter { $0.error != nil && !$0.isDue(now) && !($0.sha1.map(known.contains) ?? false) }
-    guard let (counts, bySha1, byKey) = try await facts.counts(session, sha1s: accepted.map(\.sha1), keys: attempts.map(\.device)) else { return nil }
+    let attempts = try await journal.attempts(session.account).filter {
+      $0.error != nil && !$0.isDue(now) && !($0.sha1.map(known.contains) ?? false)
+    }
+    guard let (counts, bySha1, byKey) = try await facts.counts(session, sha1s: accepted.map(\.sha1), keys: attempts.map(\.device))
+    else { return nil }
     var totals = BackupTotals()
     totals.total = counts.total
     totals.backedUp = counts.backedUp
@@ -412,7 +430,9 @@ public actor BackupEngine: Backup, RunOwner {
       case .none: break
       }
     }
-    for (attempt, waits) in zip(attempts, byKey) where waits { if let error = attempt.error { totals.failing[error, default: 0] += 1 } }
+    for (attempt, waits) in zip(attempts, byKey) where waits {
+      if let error = attempt.error { totals.failing[error, default: 0] += 1 }
+    }
     return totals
   }
 
@@ -426,12 +446,14 @@ public actor BackupEngine: Backup, RunOwner {
     for (i, photo) in photos.enumerated() {
       let item = photo.item
       let facts = PhotoFacts(
-        copy: photo.copy, lacksVideo: photo.lacksVideo, journal: accepted[i]?.fact ?? .none, isSupported: photo.isSupported, hash: photo.hash
+        copy: photo.copy, lacksVideo: photo.lacksVideo, journal: accepted[i]?.fact ?? .none, isSupported: photo.isSupported,
+        hash: photo.hash
       )
       if facts.standing == .backedUp { continue }
       let attempt = attempts[i].flatMap { $0.version == item.version && !$0.isDue(now) ? $0 : nil }
       out.append(StandingPhoto(
-        device: item.device, row: item.row, name: item.name, createdAt: item.version.createdAt, sha1: item.sha1, standing: facts.standing,
+          device: item.device, row: item.row, name: item.name, createdAt: item.version.createdAt, sha1: item.sha1,
+          standing: facts.standing,
         reason: facts.standing == .waiting || facts.standing == .needsAttention
           ? photoReason(photo, attempt, hasNoRoom: noRoom[item.device] != nil, hasNoSpace: noSpace.contains(item.device)) : nil
       ))
@@ -444,7 +466,9 @@ public actor BackupEngine: Backup, RunOwner {
   func outlook(_ session: Session) async throws -> [String] {
     var out: [String] = []
     for part in BackupPart.allCases {
-      guard case let .page(items, _) = try await parts.facts.work(session, part, after: nil, limit: parts.limits.top) else { return ["checking"] }
+      guard case let .page(items, _) = try await parts.facts.work(session, part, after: nil, limit: parts.limits.top) else {
+        return ["checking"]
+      }
       out += items.map { "\($0.row.low) \($0.sha1?.hex ?? "-")" }
     }
     if let counts = try await parts.facts.counts(session, sha1s: [], keys: []) { out.append("\(counts.counts)") }

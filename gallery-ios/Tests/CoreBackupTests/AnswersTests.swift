@@ -10,7 +10,9 @@ import Testing
 /// The table of Android 4.5 and our 4.5 from outside: what the server has in what form, and what becomes of the photo (8.8).
 @Suite(.timeLimit(.minutes(2)))
 struct AnswersTests {
-  private func stacks(_ cloud: Cloud) -> [[RemoteId]] { cloud.events.compactMap { if case let .stacked(ids) = $0 { ids } else { nil } } }
+  private func stacks(_ cloud: Cloud) -> [[RemoteId]] {
+    cloud.events.compactMap { if case let .stacked(ids) = $0 { ids } else { nil } }
+  }
 
   /// By checksum, the one on top first.
   private func stacked(_ cloud: Cloud) -> [[String]] {
@@ -393,7 +395,9 @@ struct AnswersTests {
     try await app(["a.HEIC"]) { app, cloud async throws in
       try await app.run()
       try await edit(app, "edited")
-      cloud.before.value = { $0.path == "/api/stacks" ? .json(#"{"message":"Stacks can only be created from assets you own"}"#, 403) : nil }
+      cloud.before.value = {
+        $0.path == "/api/stacks" ? .json(#"{"message":"Stacks can only be created from assets you own"}"#, 403) : nil
+      }
       try await app.run()
       #expect(try await app.journal.followups(app.account).isEmpty)
       #expect(try await app.totals().backedUp == 1)
@@ -445,14 +449,17 @@ struct AnswersTests {
       app.phone.offload(cloudOnly)
       try await app.scan()
       let unreadable = try #require(app.phone.visible().first { $0.name == "unreadable.HEIC" })
-      try await app.db.write { try $0.execute("UPDATE device_asset SET state = 'unreadable', checksum = NULL WHERE id = ?1", unreadable.id) }
+      try await app.db.write {
+        try $0.execute("UPDATE device_asset SET state = 'unreadable', checksum = NULL WHERE id = ?1", unreadable.id)
+      }
       try await app.choose(false)
       try await app.run()
       try await app.store.choose(app.account, [Phone.recents: .selected])
       try await app.db.write { try $0.setServerMediaTypes([".heic"], of: app.account) }
       let result = try await verify(app)
       #expect(result.counts == [
-        .backedUp: 2, .backedUpNotCheckable: 1, .inServerTrash: 1, .keptAsDuplicate: 1, .needsAttention: 2, .missing: 1, .unreadable: 1,
+          .backedUp: 2, .backedUpNotCheckable: 1, .inServerTrash: 1, .keptAsDuplicate: 1, .needsAttention: 2, .missing: 1,
+          .unreadable: 1,
         .notSupported: 1, .notHashed: 1, .backedUpOtherVideo: 1,
       ])
       #expect(result.photos[.backedUp] == nil && result.photos[.missing]?.count == 1)

@@ -12,7 +12,9 @@ private let testServers = ProcessInfo.processInfo.environment["GNA_TESTSERVERS"]
 
 /// Against the servers of `gallery-android/tools/testserver.sh up gallery immich`, with a set and a port offset of its own:
 /// `GNA_SET=ios-s8 GNA_PORT_OFFSET=4300 … up`, then `GNA_TESTSERVERS=4300 swift test`. The truth is what the server answers.
-@Suite(.serialized, .timeLimit(.minutes(5)), .enabled(if: testServers != nil, "GNA_TESTSERVERS is the port offset of the servers; it is not set"))
+@Suite(
+  .serialized, .timeLimit(.minutes(5)),
+  .enabled(if: testServers != nil, "GNA_TESTSERVERS is the port offset of the servers; it is not set"))
 struct BackupEndToEndTests {
   struct Variant: Sendable, CustomTestStringConvertible {
     let name: String
@@ -42,11 +44,15 @@ struct BackupEndToEndTests {
       }
       let (data, response) = try await URLSession.shared.data(for: request)
       let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-      guard (200..<300).contains(code) else { throw Refused(text: "\(method) \(path) \(code) \(String(decoding: data, as: UTF8.self))") }
+      guard (200..<300).contains(code) else {
+        throw Refused(text: "\(method) \(path) \(code) \(String(decoding: data, as: UTF8.self))")
+      }
       return try? JSONSerialization.jsonObject(with: data)
     }
 
-    func asset(_ id: String) async throws -> [String: Any] { try #require(try await call("GET", "/assets/\(id)") as? [String: Any]) }
+    func asset(_ id: String) async throws -> [String: Any] {
+      try #require(try await call("GET", "/assets/\(id)") as? [String: Any])
+    }
 
     /// By the hex of the checksum, the ids the server has.
     func has(_ contents: String...) async throws -> [String?] {
@@ -57,14 +63,17 @@ struct BackupEndToEndTests {
   }
 
   private static func login(_ server: Variant, _ email: String) async throws -> Api {
-    let answer = try #require(try await Api(server: server).call("POST", "/auth/login", ["email": email, "password": "password"]) as? [String: Any])
+    let answer = try #require(
+      try await Api(server: server).call("POST", "/auth/login", ["email": email, "password": "password"]) as? [String: Any])
     return Api(server: server, token: answer["accessToken"] as? String ?? "", userId: answer["userId"] as? String ?? "")
   }
 
   /// The app as it is wired, but for the photo library, with its own sync.
   final class Wired: Sendable {
-    let folder = Folder(), phone = Phone(), db: CoreDatabase, store: DeviceStore, sessions: SessionManager, connection: ServerConnection
-    let wire: Wire, index: DeviceIndex, journal: Journal, sync: SyncCoordinator, engine: BackupEngine, foreground = LiveValue(false)
+    let folder = Folder(), phone = Phone(), db: CoreDatabase, store: DeviceStore, sessions: SessionManager,
+      connection: ServerConnection
+    let wire: Wire, index: DeviceIndex, journal: Journal, sync: SyncCoordinator, engine: BackupEngine,
+      foreground = LiveValue(false)
     let session: Session
     let logged = Events()
 
@@ -77,7 +86,8 @@ struct BackupEndToEndTests {
       wire = Wire(ClientIdentity(version: "5.12.0", deviceModel: "test"), log, nil, network, anchors: .init()) { _ in }
       connection = ServerConnection(sessions, wire, network, foreground: foreground, log: log, headers: { _ in [] })
       index = DeviceIndex(
-        phone, phone, store, session: sessions.state, foreground: foreground, conditions: LiveValue(HashConditions()), freeSpace: { .max }
+        phone, phone, store, session: sessions.state, foreground: foreground, conditions: LiveValue(HashConditions()),
+        freeSpace: { .max }
       )
       sync = SyncCoordinator(
         sessions, connection, db, DatabaseServerCache(db), foreground: foreground, zone: LiveValue(TimeZone.gmt), log: log
@@ -86,7 +96,8 @@ struct BackupEndToEndTests {
       let originals = DeviceOriginals(phone, phone)
       let staging = Staging(folder.url.appendingPathComponent("staging")) { .max }
       var parts = BackupParts(
-        sessions: sessions, connection: connection, facts: DatabaseBackupFacts(db), device: index, originals: originals, sync: sync,
+        sessions: sessions, connection: connection, facts: DatabaseBackupFacts(db), device: index, originals: originals,
+        sync: sync,
         journal: journal, staging: staging, network: LiveValue(NetworkCost())
       )
       parts.log = { [logged] text, error in logged.add("\(text): \(error.map { "\($0)" } ?? "")") }
@@ -95,7 +106,8 @@ struct BackupEndToEndTests {
       session = try await sessions.signIn(
         AccountKey(userId: try #require(RemoteId(api.userId)), local: "here"),
         SessionSecret(
-          endpoint: endpoint.text, token: api.token, user: .init(name: "", email: ""), origins: [endpoint.origin], verified: [endpoint.origin]
+          endpoint: endpoint.text, token: api.token, user: .init(name: "", email: ""), origins: [endpoint.origin],
+          verified: [endpoint.origin]
         )
       )
       try await scan()
@@ -138,7 +150,8 @@ struct BackupEndToEndTests {
   private func with(_ server: Variant, _ body: (Api, Wired) async throws -> Void) async throws {
     let admin = try await Self.login(server, "alice@test.local")
     let email = "backup-\(UUID().uuidString.lowercased())@test.local"
-    try await admin.call("POST", "/admin/users", ["email": email, "password": "password", "name": "B", "shouldChangePassword": false])
+    try await admin.call(
+      "POST", "/admin/users", ["email": email, "password": "password", "name": "B", "shouldChangePassword": false])
     let api = try await Self.login(server, email)
     let app = try await Wired(api)
     try await body(api, app)
@@ -162,9 +175,12 @@ struct BackupEndToEndTests {
         #expect((asset["fileCreatedAt"] as? String ?? "").hasPrefix("1970-01-01T00:16:40"), "\(asset["fileCreatedAt"] ?? "")")
         if photo.name == "cloud.png" {
           let metadata = try #require(try await api.call("GET", "/assets/\(id)/metadata") as? [[String: Any]])
-          #expect(((metadata.first { $0["key"] as? String == "mobile-app" })?["value"] as? [String: Any])?["iCloudId"] as? String == "icloud-id:x")
+          #expect(
+            ((metadata.first { $0["key"] as? String == "mobile-app" })?["value"] as? [String: Any])?["iCloudId"] as? String
+              == "icloud-id:x")
         } else if photo.name.hasPrefix("ü") {
-          #expect(asset["originalFileName"] as? String == "ü %221%22.png" || asset["originalFileName"] as? String == "ü \"1\".png")
+          #expect(
+            asset["originalFileName"] as? String == "ü %221%22.png" || asset["originalFileName"] as? String == "ü \"1\".png")
         }
       }
     }
@@ -187,7 +203,10 @@ struct BackupEndToEndTests {
       app.phone.change { $0.photos[lame]?.video = "moves \(two)" }
       app.phone.favorite(lame)
       await app.index.refresh()
-      try await app.db.write { try $0.execute("UPDATE device_asset SET playback_style = 'livePhoto', paired_checksum = ?2 WHERE id = ?1", lame, sha1("moves \(two)")) }
+      try await app.db.write {
+        try $0.execute(
+          "UPDATE device_asset SET playback_style = 'livePhoto', paired_checksum = ?2 WHERE id = ?1", lame, sha1("moves \(two)"))
+      }
       #expect(try await app.totals().lacksVideo == 1)
       try await app.runs("repaired") { try await app.totals().backedUp == 2 }
       let repaired = try await api.has("still \(two)", "moves \(two)")
@@ -212,7 +231,9 @@ struct BackupEndToEndTests {
       let again = try #require(try await api.has(content)[0])
       #expect(again != id)
       try await api.call("PUT", "/assets", ["ids": [again], "visibility": "locked"])
-      try await app.runs("locked") { try await app.engine.notBackedUp(after: nil, limit: 9).photos.first?.standing == .backedUpNotCheckable }
+      try await app.runs("locked") {
+        try await app.engine.notBackedUp(after: nil, limit: 9).photos.first?.standing == .backedUpNotCheckable
+      }
       guard case let .checked(result) = await app.engine.verify(progress: { _ in }) else { return #expect(Bool(false)) }
       #expect(result.counts == [.backedUpNotCheckable: 1] && !result.resynced, "\(result)")
     }
@@ -245,14 +266,20 @@ struct BackupEndToEndTests {
       #expect(try await api.has(content, String(content.reversed())) == [nil, nil], "nothing torn is there")
       // What Gallery does with a body that is whole and not what it was said to be.
       let form = UploadForm(fields: [
-        ("deviceAssetId", "a"), ("deviceId", "d"), ("fileCreatedAt", "2024-01-01T00:00:00.000Z"), ("fileModifiedAt", "2024-01-01T00:00:00.000Z"),
+          ("deviceAssetId", "a"), ("deviceId", "d"), ("fileCreatedAt", "2024-01-01T00:00:00.000Z"),
+          ("fileModifiedAt", "2024-01-01T00:00:00.000Z"),
       ], fileName: "b.png")
       let bytes = Data("other \(UUID())".utf8), body = UploadBody(length: form.length(of: Int64(bytes.count)))
       try body.write(form.head + bytes + form.tail)
       try body.finish()
       let answer = try await BackupServer(connection: app.connection, session: app.session)
         .upload(form, body, sha1: sha1(Data("not these".utf8)), onAnyNetwork: true) { _ in }
-      if server.isGallery { #expect(answer == .refused(.mismatch, "Checksum mismatch")) } else if case .taken = answer {} else { Issue.record("\(answer)") }
+      if server.isGallery {
+        #expect(answer == .refused(.mismatch, "Checksum mismatch"))
+      } else if case .taken = answer {
+      } else {
+        Issue.record("\(answer)")
+      }
     }
   }
 

@@ -53,10 +53,13 @@ struct OthersTests {
 
   // What the extension will do (9c)
 
-  private func outcome(_ app: App, _ name: String, _ remote: RemoteId, isRead: Bool = true, content: String? = nil) throws -> UploadOutcome {
+  private func outcome(_ app: App, _ name: String, _ remote: RemoteId, isRead: Bool = true, content: String? = nil) throws
+    -> UploadOutcome
+  {
     let photo = try #require(app.phone.visible().first { $0.name == name })
     return UploadOutcome(
-      account: app.account, device: DeviceKey(photo.id), version: Phone.version(photo), sha1: sha1(content ?? photo.content), isRead: isRead,
+      account: app.account, device: DeviceKey(photo.id), version: Phone.version(photo), sha1: sha1(content ?? photo.content),
+      isRead: isRead,
       remote: remote, finishedAt: app.install.wall.value
     )
   }
@@ -150,7 +153,9 @@ struct OthersTests {
   }
 
   /// Time goes by until `condition` holds.
-  private func passes(_ app: App, _ what: Comment, step: Duration = .milliseconds(300), _ condition: () async throws -> Bool) async throws {
+  private func passes(_ app: App, _ what: Comment, step: Duration = .milliseconds(300), _ condition: () async throws -> Bool)
+    async throws
+  {
     for _ in 0..<1500 {
       if try await condition() { return }
       app.clock.advance(step)
@@ -244,7 +249,9 @@ struct OthersTests {
       for n in 0..<40 { app.phone.add("\(n).HEIC") }
       try await app.scan()
       try await passes(app, "trouble", step: .milliseconds(10)) { app.engine.lastRun.value == .blocked(.serverTrouble) }
-      await eventually("it sleeps", within: 20) { app.engine.running.value.isEmpty && app.clock.sleeping.contains { $0 > .seconds(10) } }
+      await eventually("it sleeps", within: 20) {
+        app.engine.running.value.isEmpty && app.clock.sleeping.contains { $0 > .seconds(10) }
+      }
       let sent = cloud.server.sent("/api/assets").count
       app.clock.advance(.seconds(10))
       await aMoment()

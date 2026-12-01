@@ -105,8 +105,10 @@ final class UploadContext: Sendable {
 
   init(
     session: Session, server: BackupServer, sessions: any SessionPort, facts: any BackupFacts, device: any DeviceCatalog,
-    originals: any Originals, sync: any SyncStatusPort, journal: Journal, settler: Settler, staging: Staging, kept: Kept, gates: Gates,
-    board: UploadBoard, limits: UploadLimits, clock: any Clock<Duration>, now: @escaping @Sendable () -> Int64, steps: @escaping Steps,
+    originals: any Originals, sync: any SyncStatusPort, journal: Journal, settler: Settler, staging: Staging, kept: Kept,
+    gates: Gates,
+    board: UploadBoard, limits: UploadLimits, clock: any Clock<Duration>, now: @escaping @Sendable () -> Int64,
+    steps: @escaping Steps,
     log: @escaping @Sendable (String, (any Error)?) -> Void, following: AsyncLock
   ) {
     self.session = session
@@ -211,7 +213,8 @@ final class UploadBoard: Sendable {
       guard let first = mine.first, at > first.at else { return before?.speed ?? 0 }
       return max(0, Double(sent - first.bytes) / Double(at - first.at) * 1000)
     }
-    let now = RunningUpload(device: key, row: item.row, name: item.name, kind: kind, step: step, sent: sent, total: total, speed: speed)
+    let now = RunningUpload(
+      device: key, row: item.row, name: item.name, kind: kind, step: step, sent: sent, total: total, speed: speed)
     running.update { list in
       if let i = list.firstIndex(where: { $0.device == key }) { list[i] = now } else { list.append(now) }
     }

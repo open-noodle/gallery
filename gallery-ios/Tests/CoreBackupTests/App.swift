@@ -196,11 +196,13 @@ final class App: Sendable {
     let log = FileLog(folder: folder.appendingPathComponent("log"), redactor: Redactor())
     wire = Wire(ClientIdentity(version: "5.12.0", deviceModel: "test"), log, nil, networkState, anchors: .init()) { _ in }
     connection = ServerConnection(
-      sessions, wire, networkState, foreground: foreground, log: log, resolve: { _ in [IPAddress("127.0.0.1")!] }, headers: { _ in [] }
+      sessions, wire, networkState, foreground: foreground, log: log, resolve: { _ in [IPAddress("127.0.0.1")!] },
+      headers: { _ in [] }
     )
     sync = FakeSync(cloud, db, sessions, install)
     index = DeviceIndex(
-      install.phone, install.phone, store, session: sessions.state, foreground: foreground, conditions: LiveValue(HashConditions()),
+      install.phone, install.phone, store, session: sessions.state, foreground: foreground,
+      conditions: LiveValue(HashConditions()),
       freeSpace: { .max }
     )
     // Everything beyond a few bytes is on the disk.
@@ -210,7 +212,8 @@ final class App: Sendable {
     )
     let originals = DeviceOriginals(install.phone, install.phone)
     var parts = BackupParts(
-      sessions: sessions, connection: connection, facts: DatabaseBackupFacts(db), device: index, originals: other?(originals) ?? originals, sync: sync,
+      sessions: sessions, connection: connection, facts: DatabaseBackupFacts(db), device: index,
+      originals: other?(originals) ?? originals, sync: sync,
       journal: journal, staging: staging, network: install.network
     )
     parts.limits = limits
@@ -240,7 +243,8 @@ final class App: Sendable {
     install.signIns.change { $0 += 1 }
     let endpoint = other ?? cloud.server.endpoint
     let secret = SessionSecret(
-      endpoint: endpoint.text, token: Cloud.token(user, install.signIns.value), user: .init(name: "", email: ""), origins: [endpoint.origin],
+      endpoint: endpoint.text, token: Cloud.token(user, install.signIns.value), user: .init(name: "", email: ""),
+      origins: [endpoint.origin],
       verified: [endpoint.origin]
     )
     return try await sessions.signIn(AccountKey(userId: Cloud.id(user), local: "here"), secret)
@@ -249,7 +253,9 @@ final class App: Sendable {
   var token: String { sessions.secret?.token ?? "" }
 
   /// Recents is selected, and backup is on.
-  func choose(_ isOn: Bool = true, rules: NetworkRules = NetworkRules(), albums: [String: AlbumSelection] = [Phone.recents: .selected]) async throws {
+  func choose(
+    _ isOn: Bool = true, rules: NetworkRules = NetworkRules(), albums: [String: AlbumSelection] = [Phone.recents: .selected]
+  ) async throws {
     try await index.choose(account, albums)
     try await engine.choose(account, BackupSettings(isOn: isOn, rules: rules))
   }
@@ -264,7 +270,11 @@ final class App: Sendable {
       try await store.storeHashes(jobs.map { job in
         guard let photo = photos[job.key.localIdentifier] else { return (job, .failed(.gone, retryAt: .max, giveUp: true)) }
         if photo.isInCloud { return (job, .inCloud(retryAt: install.wall.value + 80_000_000)) }
-        return (job, .hashed(sha1: CoreBackupTests.sha1(photo.content), paired: photo.video.map { CoreBackupTests.sha1($0) }, isLocal: true))
+          return (
+            job,
+            .hashed(
+              sha1: CoreBackupTests.sha1(photo.content), paired: photo.video.map { CoreBackupTests.sha1($0) }, isLocal: true)
+          )
       })
     }
   }
@@ -311,7 +321,8 @@ func within<T: Sendable>(_ seconds: Double, _ body: @escaping @Sendable () async
 
 /// A cloud, and the app signed in as anna with everything selected.
 func app(
-  _ photos: [String] = [], isGallery: Bool = true, limits: UploadLimits = UploadLimits(), stagingCap: Int64 = Staging.cap, isOn: Bool = true,
+  _ photos: [String] = [], isGallery: Bool = true, limits: UploadLimits = UploadLimits(), stagingCap: Int64 = Staging.cap,
+  isOn: Bool = true,
   _ body: (App, Cloud) async throws -> Void
 ) async throws {
   let cloud = try await Cloud(isGallery: isGallery)

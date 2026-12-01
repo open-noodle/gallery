@@ -21,7 +21,9 @@ struct Settler: Sendable {
   private static let giveUp = 30
 
   /// What the server has under each id, for these bytes: from sync where sync knows it, else asked.
-  func resolve(_ session: Session, _ server: BackupServer, _ found: [(sha1: Data, id: RemoteId, isTrashed: Bool)]) async throws -> [Accepted] {
+  func resolve(_ session: Session, _ server: BackupServer, _ found: [(sha1: Data, id: RemoteId, isTrashed: Bool)]) async throws
+    -> [Accepted]
+  {
     let now = now(), syncedAt = sync.status.value.completedAt
     let synced = try await facts.assets(session, found.map(\.id))
     var out: [Accepted] = []
@@ -32,13 +34,15 @@ struct Settler: Sendable {
         try await self.asked(session, server, asked.sha1, asked.id, asked.isTrashed)
       }
       out.append(Accepted(
-        sha1: asked.sha1, id: asked.id, relation: relation, isTrashed: isTrashed, acceptedAt: now, syncedAt: syncedAt, absentAt: nil
+          sha1: asked.sha1, id: asked.id, relation: relation, isTrashed: isTrashed, acceptedAt: now, syncedAt: syncedAt,
+          absentAt: nil
       ))
     }
     return out
   }
 
-  static func relation(_ session: Session, _ sha1: Data, _ owner: RemoteId?, _ has: Data?, _ isTrashed: Bool) -> (Relation, Bool) {
+  static func relation(_ session: Session, _ sha1: Data, _ owner: RemoteId?, _ has: Data?, _ isTrashed: Bool) -> (Relation, Bool)
+  {
     guard owner == session.account.userId, let has else { return (.unknown, isTrashed) }
     return (has == sha1 ? .same : .other, isTrashed)
   }
@@ -112,7 +116,8 @@ struct Settler: Sendable {
 
   /// What is due of what was left to do. A failure is kept for later or given up; it never says anything about the upload.
   func followUp(_ session: Session, _ server: BackupServer) async throws {
-    for todo in try await journal.followups(session.account) where Backoff.isDue(now(), failedAt: todo.failedAt, nextAt: todo.nextAt) {
+    for todo in try await journal.followups(session.account)
+    where Backoff.isDue(now(), failedAt: todo.failedAt, nextAt: todo.nextAt) {
       do {
         if try await follow(session, server, todo) { try await journal.followupDone(todo.row) }
       } catch let error as AppError {

@@ -9,7 +9,10 @@ struct RulesTests {
   // The table
 
   @Test func theTable() {
-    func standing(_ copy: ServerCopy = .none, _ journal: JournalFact = .none, video: Bool = false, supported: Bool = true, hash: PhotoHash = .hashed) -> PhotoStanding {
+    func standing(
+      _ copy: ServerCopy = .none, _ journal: JournalFact = .none, video: Bool = false, supported: Bool = true,
+      hash: PhotoHash = .hashed
+    ) -> PhotoStanding {
       PhotoFacts(copy: copy, lacksVideo: video, journal: journal, isSupported: supported, hash: hash).standing
     }
     #expect(standing(.untrashed) == .backedUp)
@@ -33,7 +36,8 @@ struct RulesTests {
         for video in [false, true] {
           for supported in [false, true] {
             for hash in PhotoHash.allCases {
-              let standing = PhotoFacts(copy: copy, lacksVideo: video, journal: journal, isSupported: supported, hash: hash).standing
+              let standing = PhotoFacts(copy: copy, lacksVideo: video, journal: journal, isSupported: supported, hash: hash)
+                .standing
               let isBackedUp = standing == .backedUp || standing == .backedUpNotCheckable
               #expect(isBackedUp == ((copy == .untrashed || copy == .locked) && !video))
               #expect(standing.isUploaded == (copy == .none && journal == .none && supported && hash != .unreadable))
@@ -46,7 +50,10 @@ struct RulesTests {
 
   @Test func whatTheJournalSaysOfAnAnswer() {
     func fact(_ relation: Relation, _ trashed: Bool) -> JournalFact {
-      Accepted(sha1: Data(), id: .init(high: 0, low: 0), relation: relation, isTrashed: trashed, acceptedAt: 0, syncedAt: nil, absentAt: nil).fact
+      Accepted(
+        sha1: Data(), id: .init(high: 0, low: 0), relation: relation, isTrashed: trashed, acceptedAt: 0, syncedAt: nil,
+        absentAt: nil
+      ).fact
     }
     #expect(fact(.same, false) == .accepted && fact(.unknown, false) == .accepted)
     #expect(fact(.same, true) == .accepted && fact(.unknown, true) == .accepted, "what sync says of it comes first anyway")
@@ -59,14 +66,18 @@ struct RulesTests {
       _ error: UploadError? = nil, hash: PhotoHash = .hashed, inCloud: Bool = false, room: Bool = false, space: Bool = false
     ) -> PhotoReason {
       let item = BackupItem(
-        row: RowKey(low: 1), device: DeviceKey("d"), task: .upload, name: "", sha1: nil, pairedSha1: nil, previousSha1: nil, version: version,
+        row: RowKey(low: 1), device: DeviceKey("d"), task: .upload, name: "", sha1: nil, pairedSha1: nil, previousSha1: nil,
+        version: version,
         isLivePhoto: false, inCloud: inCloud, type: .image, isInherited: false
       )
       let attempt = error.map {
-        Attempt(device: DeviceKey("d"), version: version, sha1: nil, phase: .failed, tries: 1, changes: 0, failedAt: 0, nextAt: 9, error: $0, detail: "said")
+        Attempt(
+          device: DeviceKey("d"), version: version, sha1: nil, phase: .failed, tries: 1, changes: 0, failedAt: 0, nextAt: 9,
+          error: $0, detail: "said")
       }
       return photoReason(
-        SelectedPhoto(item: item, copy: .none, lacksVideo: false, isSupported: true, hash: hash), attempt, hasNoRoom: room, hasNoSpace: space
+        SelectedPhoto(item: item, copy: .none, lacksVideo: false, isSupported: true, hash: hash), attempt, hasNoRoom: room,
+        hasNoSpace: space
       )
     }
     #expect(reason() == .next)
@@ -103,7 +114,8 @@ struct RulesTests {
     (.networkNotApproved, { $0.link = ServerLink(address: "", unverifiedNetwork: UnverifiedNetwork("x")) }),
     (.offline, { $0.network.isConnected = false }), (.notThisServer, { $0.link = ServerLink(address: "", notThisServer: true) }),
     (.serverUnreachable, { $0.link = ServerLink(address: "", state: .unreachable) }), (.cannotReadServer, { $0.isHeld = true }),
-    (.checking, { $0.isChecking = true }), (.serverTrouble, { $0.hasServerTrouble = true }), (.quotaFull, { $0.isQuotaFull = true }),
+    (.checking, { $0.isChecking = true }), (.serverTrouble, { $0.hasServerTrouble = true }),
+    (.quotaFull, { $0.isQuotaFull = true }),
     (.noWiFi, { $0.network.isCellular = true }),
   ]
 
@@ -132,7 +144,11 @@ struct RulesTests {
         second.1(&facts)
         first.1(&facts)
         // Two of the link: the one set last replaced the other.
-        if facts.link != nil, [.localNetworkNotAllowed, .networkNotApproved, .notThisServer, .serverUnreachable].contains(second.0) { continue }
+        if facts.link != nil,
+          [.localNetworkNotAllowed, .networkNotApproved, .notThisServer, .serverUnreachable].contains(second.0)
+        {
+          continue
+        }
         if first.0 == .signedOut, second.0 == .signedOutByServer { continue }
         #expect(facts.reason(.automatic, .image) == first.0, "\(first.0) before \(second.0)")
       }
@@ -178,7 +194,8 @@ struct RulesTests {
     #expect([1, 2, 3, 4].map { Backoff.wait($0) } == [5_000, 20_000, 80_000, 320_000])
     #expect(Backoff.wait(0) == 5_000 && Backoff.wait(-5) == 5_000)
     for tries in [9, 20, 1000, Int.max] { #expect(Backoff.wait(tries) == Backoff.longest) }
-    #expect(Backoff.wait(1, from: Backoff.rejected) == Backoff.rejected && Backoff.wait(2, from: Backoff.rejected) == Backoff.longest)
+    #expect(
+      Backoff.wait(1, from: Backoff.rejected) == Backoff.rejected && Backoff.wait(2, from: Backoff.rejected) == Backoff.longest)
   }
 
   @Test func aClockThatWasChangedStallsNothing() {
@@ -197,11 +214,13 @@ struct RulesTests {
   }
 
   private func sentence(
-    _ totals: BackupTotals?, reason: BackupReason? = nil, photos: BackupReason? = nil, videos: BackupReason? = nil, uploading: Bool = false,
+    _ totals: BackupTotals?, reason: BackupReason? = nil, photos: BackupReason? = nil, videos: BackupReason? = nil,
+    uploading: Bool = false,
     picked: Bool = false, selection: Bool = true
   ) -> BackupSentence {
     backupSentence(
-      reason: reason, photos: photos, videos: videos, totals: totals, isUploading: uploading, onlyPicked: picked, hasSelection: selection
+      reason: reason, photos: photos, videos: videos, totals: totals, isUploading: uploading, onlyPicked: picked,
+      hasSelection: selection
     )
   }
 

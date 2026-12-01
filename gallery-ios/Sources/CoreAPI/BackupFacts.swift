@@ -1,7 +1,8 @@
 import CoreModel
 import Foundation
 
-// Between the uploader and the rest of the core: CoreDB answers what is stored, CoreDevice reads the photos. No screen uses these.
+// Between the uploader and the rest of the core: CoreDB answers what is stored, CoreDevice reads the photos. No screen uses
+// these.
 
 /// How the server has some bytes of the signed-in user's, as far as the last complete sync knows.
 public enum ServerCopy: String, CaseIterable, Sendable {
@@ -144,9 +145,9 @@ public protocol Originals: Sendable {
   /// Nil when it is gone or cannot be seen. Throws when the library cannot be read, which says nothing about the photo.
   func photo(_ key: DeviceKey) async throws -> OriginalPhoto?
 
-  /// Hands every byte to `take`, in order and from one thread at a time. While `take` runs no other file of the library is read by
-  /// anybody in the app, so it must not wait. Throws `OriginalError`, or what `take` threw. `progress` is from 0 to 1 and only comes
-  /// while bytes are fetched from iCloud.
+  /// Hands every byte to `take`, in order and from one thread at a time. While `take` runs no other file of the library is read
+  /// by anybody in the app, so it must not wait. Throws `OriginalError`, or what `take` threw. `progress` is from 0 to 1 and
+  /// only comes while bytes are fetched from iCloud.
   func read(
     _ key: DeviceKey, _ part: OriginalPart, network: Bool, progress: @escaping @Sendable (Double) -> Void,
     take: @escaping @Sendable (Data) throws -> Void

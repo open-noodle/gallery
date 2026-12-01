@@ -37,9 +37,12 @@ struct UploadsTests {
         if step == "journal accept: before" { steps.add("server has \(cloud.uploads.count)") }
       }
       try await app.run()
-      let steps = app.steps.all.filter { !$0.contains("device id") && !$0.contains("recover") && !$0.contains("prune") && !$0.contains("choose") }
+      let steps = app.steps.all.filter {
+        !$0.contains("device id") && !$0.contains("recover") && !$0.contains("prune") && !$0.contains("choose")
+      }
       #expect(steps.prefix(13) == [
-        "check: before", "check: after", "journal reading: before", "journal reading: after", "journal sending: before", "journal sending: after", "upload photo: before", "upload photo: after",
+          "check: before", "check: after", "journal reading: before", "journal reading: after", "journal sending: before",
+          "journal sending: after", "upload photo: before", "upload photo: after",
         "note: before", "journal accept: before", "server has 1", "journal accept: after", "journal follow-up done: before",
       ], "\(steps)")
     }

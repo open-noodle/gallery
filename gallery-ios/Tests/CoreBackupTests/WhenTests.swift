@@ -221,7 +221,9 @@ struct WhenTests {
       held.hold(app.phone)
       let task = await running(app, held)
       let annas = app.token
-      let manual = try await app.engine.upload([try #require(AssetRef(row: RowKey(low: 1), device: DeviceKey(app.phone.visible()[0].id)))])
+      let manual = try await app.engine.upload([
+        try #require(AssetRef(row: RowKey(low: 1), device: DeviceKey(app.phone.visible()[0].id)))
+      ])
       #expect(manual.count == 1)
       try await app.signIn("ben")
       held.release()
@@ -420,7 +422,8 @@ struct WhenTests {
       unanswered.hold(cloud)
       let task = await running(app, held)
       var shown = try #require(app.engine.running.value.first)
-      #expect(shown.name == "a.HEIC" && shown.kind == .automatic && shown.step == .preparing && shown.row == row && shown.total == nil)
+      #expect(
+        shown.name == "a.HEIC" && shown.kind == .automatic && shown.step == .preparing && shown.row == row && shown.total == nil)
       #expect(app.engine.tiles.value[row] == .sending(0))
       #expect(try await app.status().sentence == .uploading(left: 1))
       held.release()
@@ -453,7 +456,8 @@ struct WhenTests {
     let board = UploadBoard { now.value }
     let item = BackupItem(
       row: RowKey(low: 1), device: DeviceKey("d"), task: .upload, name: "n", sha1: nil, pairedSha1: nil, previousSha1: nil,
-      version: DeviceVersion(adjustedAt: nil, createdAt: 0, width: nil, height: nil, resourceName: ""), isLivePhoto: false, inCloud: false,
+      version: DeviceVersion(adjustedAt: nil, createdAt: 0, width: nil, height: nil, resourceName: ""), isLivePhoto: false,
+      inCloud: false,
       type: .image, isInherited: false
     )
     board.show(item, .manual, .sending, sent: 0, total: 10_000_000)

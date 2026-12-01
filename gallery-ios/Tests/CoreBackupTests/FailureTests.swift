@@ -44,7 +44,8 @@ struct FailureTests {
   func aHalfAnswerIsAskedAboutAndNotBelieved(_ body: String) async throws {
     try await app(["a.HEIC"]) { app, cloud async throws in
       cloud.after.value = { request, reply in
-        request.path == "/api/assets" ? Reply(code: 201, headers: [("Content-Type", "application/json")], body: Data(body.utf8)) : reply
+        request.path == "/api/assets"
+          ? Reply(code: 201, headers: [("Content-Type", "application/json")], body: Data(body.utf8)) : reply
       }
       try await app.run()
       #expect(cloud.uploads == ["a.HEIC"])
@@ -54,7 +55,9 @@ struct FailureTests {
 
   @Test func aPhotoThatFailsWaitsLongerEachTimeAndIsNeverInTheWayOfOthers() async throws {
     try await app(["bad.HEIC", "good.HEIC"]) { app, cloud async throws in
-      cloud.before.value = { $0.path == "/api/assets" && Form($0)?.fileName == "bad.HEIC" ? .json(#"{"message":"x"}"#, 500) : nil }
+      cloud.before.value = {
+        $0.path == "/api/assets" && Form($0)?.fileName == "bad.HEIC" ? .json(#"{"message":"x"}"#, 500) : nil
+      }
       try await app.run()
       #expect(cloud.uploads == ["good.HEIC"])
       var waits: [Int64] = []
@@ -157,7 +160,8 @@ struct FailureTests {
     try await app(["a.HEIC", "b.HEIC"]) { app, cloud async throws in
       let left = app.sha1(bytes("a.HEIC"))
       cloud.after.value = { request, reply in
-        guard request.path == "/api/assets/bulk-upload-check", let json = try? JSONSerialization.jsonObject(with: reply.body) as? [String: Any],
+        guard request.path == "/api/assets/bulk-upload-check",
+          let json = try? JSONSerialization.jsonObject(with: reply.body) as? [String: Any],
               let results = json["results"] as? [[String: Any]],
               let body = try? JSONSerialization.data(withJSONObject: ["results": results.filter { $0["id"] as? String != left }])
         else { return reply }
@@ -330,7 +334,9 @@ struct FailureTests {
       let running = Task { try await app.run() }
       await eventually("it hangs", within: 30) { left.all == ["hangs"] }
       for _ in 0..<3 {
-        await eventually("it is watched", within: 30) { app.clock.sleeping.contains { $0 <= .seconds(30) } || !cloud.uploads.isEmpty }
+        await eventually("it is watched", within: 30) {
+          app.clock.sleeping.contains { $0 <= .seconds(30) } || !cloud.uploads.isEmpty
+        }
         app.clock.advance(.seconds(30))
         try await Task.sleep(for: .milliseconds(50))
       }
@@ -361,7 +367,10 @@ struct FailureTests {
     let cloud = try await Cloud(), taken = Events()
     let deaf = try await RawServer { connection, request in
       func answer(_ body: String) async {
-        _ = await connection.write(Data("HTTP/1.1 200 X\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)".utf8))
+        _ = await connection.write(
+          Data(
+            "HTTP/1.1 200 X\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)"
+              .utf8))
       }
       if request.hasPrefix("POST /api/assets/bulk") {
         // The body may come apart from its head.
@@ -391,7 +400,9 @@ struct FailureTests {
     try await app.db.write { try $0.execute("UPDATE device_asset SET checksum = ?1", sha) }
     try await app.choose()
     let running = Task { try await app.run(RunBudget(uploads: 1)) }
-    await eventually("it is sent", within: 30) { taken.all.count == 1 && app.engine.running.value.contains { $0.step == .sending } }
+    await eventually("it is sent", within: 30) {
+      taken.all.count == 1 && app.engine.running.value.contains { $0.step == .sending }
+    }
     for _ in 0..<40 where try await app.attempts().first?.error == nil {
       app.clock.advance(.seconds(30))
       try await Task.sleep(for: .milliseconds(100))
@@ -435,7 +446,9 @@ struct FailureTests {
   @Test func anInheritedChecksumThatIsWrongIsCorrectedByWhatWasRead() async throws {
     try await app(["a.HEIC"]) { app, cloud async throws in
       let photo = try id(app, "a.HEIC")
-      try await app.db.write { try $0.execute("UPDATE device_asset SET inherited = 1, checksum = ?2 WHERE id = ?1", photo, sha1("of another device")) }
+      try await app.db.write {
+        try $0.execute("UPDATE device_asset SET inherited = 1, checksum = ?2 WHERE id = ?1", photo, sha1("of another device"))
+      }
       try await app.run()
       #expect(cloud.uploads.isEmpty)
       app.later(Backoff.longest)

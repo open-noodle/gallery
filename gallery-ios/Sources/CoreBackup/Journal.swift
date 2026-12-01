@@ -42,8 +42,10 @@ public final class Journal: Sendable {
   func settings(_ account: AccountKey) async throws -> BackupSettings {
     try await file.read { sql in
       try sql.single(
-        "SELECT is_on, photos_on_cellular, videos_on_cellular FROM account WHERE user_id = ?1 AND local = ?2", account.userId, account.local
-      ) { BackupSettings(isOn: $0.bool(0), rules: NetworkRules(photosOnCellular: $0.bool(1), videosOnCellular: $0.bool(2))) } ?? BackupSettings()
+        "SELECT is_on, photos_on_cellular, videos_on_cellular FROM account WHERE user_id = ?1 AND local = ?2", account.userId,
+        account.local
+      ) { BackupSettings(isOn: $0.bool(0), rules: NetworkRules(photosOnCellular: $0.bool(1), videosOnCellular: $0.bool(2))) }
+        ?? BackupSettings()
     }
   }
 
@@ -71,10 +73,13 @@ public final class Journal: Sendable {
   func recover(_ account: AccountKey, now: Int64) async throws {
     try await write("recover") { sql in
       let id = try sql.known(account)
-      let left = try sql.query("SELECT device, tries FROM attempt WHERE account = ?1 AND phase IN ('reading', 'video', 'sending')", id) { ($0.text(0), $0.int(1) + 1) }
+      let left = try sql.query(
+        "SELECT device, tries FROM attempt WHERE account = ?1 AND phase IN ('reading', 'video', 'sending')", id
+      ) { ($0.text(0), $0.int(1) + 1) }
       for (device, tries) in left {
         try sql.execute(
-          "UPDATE attempt SET phase = 'checking', tries = ?3, failed_at = ?4, next_at = ?5 WHERE account = ?1 AND device = ?2", id, device,
+          "UPDATE attempt SET phase = 'checking', tries = ?3, failed_at = ?4, next_at = ?5 WHERE account = ?1 AND device = ?2",
+          id, device,
           tries, now, tries < deaths ? now : now + Backoff.wait(tries - deaths + 1)
         )
       }
@@ -93,7 +98,9 @@ public final class Journal: Sendable {
   }
 
   /// Before it is read, and before the first byte of a file goes out. The tries of another version count no more, its changes do.
-  func sending(_ account: AccountKey, _ key: DeviceKey, _ version: DeviceVersion, sha1: Data?, _ phase: AttemptPhase, request: String) async throws {
+  func sending(
+    _ account: AccountKey, _ key: DeviceKey, _ version: DeviceVersion, sha1: Data?, _ phase: AttemptPhase, request: String
+  ) async throws {
     try await write(phase.rawValue) { sql in
       try sql.execute(
         """
@@ -146,10 +153,12 @@ public final class Journal: Sendable {
       let id = try sql.known(account)
       // Nothing of it went out, and nothing is known of it.
       try sql.execute(
-        "DELETE FROM attempt WHERE account = ?1 AND device = ?2 AND phase = 'reading' AND tries = 0 AND changes = 0", id, key.localIdentifier
+        "DELETE FROM attempt WHERE account = ?1 AND device = ?2 AND phase = 'reading' AND tries = 0 AND changes = 0", id,
+        key.localIdentifier
       )
       try sql.execute(
-        "UPDATE attempt SET phase = 'checking' WHERE account = ?1 AND device = ?2 AND phase IN ('reading', 'video', 'sending')", id,
+        "UPDATE attempt SET phase = 'checking' WHERE account = ?1 AND device = ?2 AND phase IN ('reading', 'video', 'sending')",
+        id,
         key.localIdentifier
       )
     }
@@ -159,7 +168,10 @@ public final class Journal: Sendable {
   func prune(_ account: AccountKey, before: Int64) async throws {
     try await write("prune") { sql in
       try sql.execute(
-        "DELETE FROM attempt WHERE account = ?1 AND phase NOT IN ('reading', 'video', 'sending') AND failed_at < ?2 AND next_at < ?2", sql.known(account), before
+        """
+        DELETE FROM attempt
+        WHERE account = ?1 AND phase NOT IN ('reading', 'video', 'sending') AND failed_at < ?2 AND next_at < ?2
+        """, sql.known(account), before
       )
     }
   }
@@ -170,7 +182,8 @@ public final class Journal: Sendable {
       let id = try sql.known(account)
       for key in keys {
         try sql.execute(
-          "DELETE FROM attempt WHERE account = ?1 AND device = ?2 AND phase NOT IN ('reading', 'video', 'sending')", id, key.localIdentifier
+          "DELETE FROM attempt WHERE account = ?1 AND device = ?2 AND phase NOT IN ('reading', 'video', 'sending')", id,
+          key.localIdentifier
         )
       }
     }
@@ -198,10 +211,12 @@ public final class Journal: Sendable {
     }
   }
 
-  /// The server has these bytes, as `accepted` says: the attempts of `keys` are over, what is to do for it is written down, and the
-  /// manual requests for `keys` are answered. Returns those.
+  /// The server has these bytes, as `accepted` says: the attempts of `keys` are over, what is to do for it is written down, and
+  /// the manual requests for `keys` are answered. Returns those.
   @discardableResult
-  func accept(_ account: AccountKey, _ accepted: Accepted, _ keys: [DeviceKey], _ followups: [Followup]) async throws -> [ManualRequest] {
+  func accept(_ account: AccountKey, _ accepted: Accepted, _ keys: [DeviceKey], _ followups: [Followup]) async throws
+    -> [ManualRequest]
+  {
     try await write("accept") { sql in
       let id = try sql.account(account)
       try sql.execute(
@@ -209,7 +224,8 @@ public final class Journal: Sendable {
         INSERT INTO accepted VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL)
         ON CONFLICT (account, sha1) DO UPDATE SET remote_id = ?3, relation = ?4, trashed = ?5, accepted_at = ?6, synced_at = ?7,
           absent_at = NULL
-        """, id, accepted.sha1, accepted.id, accepted.relation.rawValue, accepted.isTrashed, accepted.acceptedAt, accepted.syncedAt
+        """, id, accepted.sha1, accepted.id, accepted.relation.rawValue, accepted.isTrashed, accepted.acceptedAt,
+        accepted.syncedAt
       )
       for followup in followups {
         let (kind, device, target) = switch followup {
@@ -218,7 +234,8 @@ public final class Journal: Sendable {
         }
         try sql.execute(
           """
-          INSERT INTO followup (account, sha1, remote_id, kind, device, target) VALUES (?1, ?2, ?3, ?4, ?5, ?6) ON CONFLICT DO NOTHING
+          INSERT INTO followup (account, sha1, remote_id, kind, device, target) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+          ON CONFLICT DO NOTHING
           """, id, accepted.sha1, accepted.id, kind, device, target
         )
       }
@@ -234,7 +251,8 @@ public final class Journal: Sendable {
   func resolve(_ account: AccountKey, _ sha1: Data, _ relation: Relation, isTrashed: Bool) async throws {
     try await write("resolve") { sql in
       try sql.execute(
-        "UPDATE accepted SET relation = ?3, trashed = ?4 WHERE account = ?1 AND sha1 = ?2", sql.known(account), sha1, relation.rawValue,
+        "UPDATE accepted SET relation = ?3, trashed = ?4 WHERE account = ?1 AND sha1 = ?2", sql.known(account), sha1,
+        relation.rawValue,
         isTrashed
       )
     }
@@ -261,8 +279,9 @@ public final class Journal: Sendable {
   func followups(_ account: AccountKey) async throws -> [PendingFollowup] {
     try await file.read { sql in
       try sql.query(
-        "SELECT id, sha1, remote_id, kind, device, target, tries, failed_at, next_at FROM followup WHERE account = ?1 ORDER BY id",
-        sql.known(account)
+        """
+        SELECT id, sha1, remote_id, kind, device, target, tries, failed_at, next_at FROM followup WHERE account = ?1 ORDER BY id
+        """, sql.known(account)
       ) { row in
         PendingFollowup(
           row: row.long(0), sha1: row.blob(1), remote: row.id(2),
@@ -287,7 +306,9 @@ public final class Journal: Sendable {
 
   /// In the order they were asked for. A photo that is asked for again is one request, and one that waits for another try is
   /// tried now.
-  func request(_ account: AccountKey, _ photos: [(key: DeviceKey, name: String, type: DeviceAssetType)]) async throws -> [ManualRequest] {
+  func request(_ account: AccountKey, _ photos: [(key: DeviceKey, name: String, type: DeviceAssetType)]) async throws
+    -> [ManualRequest]
+  {
     try await write("request") { sql in
       let id = try sql.account(account)
       return try photos.compactMap { photo in
@@ -297,8 +318,10 @@ public final class Journal: Sendable {
           ON CONFLICT (account, device) DO UPDATE SET state = 'waiting', error = NULL, detail = NULL
           """, id, photo.key.localIdentifier, photo.name, photo.type == .video
         )
-        try sql.execute("UPDATE attempt SET next_at = 0, failed_at = 0 WHERE account = ?1 AND device = ?2", id, photo.key.localIdentifier)
-        return try sql.single("\(manualColumns) WHERE account = ?1 AND device = ?2", id, photo.key.localIdentifier, row: manualRow)
+        try sql.execute(
+          "UPDATE attempt SET next_at = 0, failed_at = 0 WHERE account = ?1 AND device = ?2", id, photo.key.localIdentifier)
+        return try sql.single(
+          "\(manualColumns) WHERE account = ?1 AND device = ?2", id, photo.key.localIdentifier, row: manualRow)
       }
     }
   }

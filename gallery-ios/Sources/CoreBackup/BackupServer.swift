@@ -48,7 +48,9 @@ struct BackupServer: Sendable {
     return sha1s.map { sha1 in
       guard let result = byId[sha1.hex] else { return nil }
       if result["action"] as? String == "accept" { return .wanted }
-      guard let id = (result["assetId"] as? String).flatMap({ RemoteId($0) }) else { return .refused(result["reason"] as? String) }
+      guard let id = (result["assetId"] as? String).flatMap({ RemoteId($0) }) else {
+        return .refused(result["reason"] as? String)
+      }
       return .has(id, isTrashed: result["isTrashed"] as? Bool ?? false)
     }
   }
@@ -102,7 +104,8 @@ struct BackupServer: Sendable {
   ) async throws -> ServerAnswer {
     // The server looks it up before it reads the body, and Gallery compares it with the bytes that came.
     let answer = try await connection.upload(
-      session, ["assets"], headers: [("x-immich-checksum", sha1.hex), ("Content-Type", form.contentType)], body, onAnyNetwork: onAnyNetwork,
+      session, ["assets"], headers: [("x-immich-checksum", sha1.hex), ("Content-Type", form.contentType)], body,
+      onAnyNetwork: onAnyNetwork,
       onSent: onSent
     )
     return Self.read(answer.code, answer.body, isWhole: body.taken == body.length)

@@ -170,7 +170,9 @@ final class JournalSql {
     }
   }
 
-  private func error(_ code: Int32) -> JournalError { JournalError(code: code, message: String(cString: sqlite3_errmsg(connection))) }
+  private func error(_ code: Int32) -> JournalError {
+    JournalError(code: code, message: String(cString: sqlite3_errmsg(connection)))
+  }
 }
 
 /// The journal's file and the thread it blocks.
@@ -249,8 +251,8 @@ private let journalSchema = """
     -- NULL: it could not even be read.
     sha1 BLOB CHECK (length(sha1) = 20),
     request_id TEXT NOT NULL,
-    -- reading: from the library. video: the video of a Live Photo is on its way. sending: the photo is. checking: nobody knows. failed: the server does not
-    -- have it. attached: its missing video was sent and attached.
+    -- reading: from the library. video: the video of a Live Photo is on its way. sending: the photo is. checking: nobody knows.
+    -- failed: the server does not have it. attached: its missing video was sent and attached.
     phase TEXT NOT NULL CHECK (phase IN ('reading', 'video', 'sending', 'checking', 'failed', 'attached')),
     tries INTEGER NOT NULL,
     changes INTEGER NOT NULL,

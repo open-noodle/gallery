@@ -11,7 +11,8 @@ struct UploadTests {
   private static let path = "/api/assets"
 
   private func send(
-    _ rig: ConnectionRig, _ session: Session, _ body: UploadBody, onAnyNetwork: Bool = true, onSent: @escaping @Sendable (Int64) -> Void = { _ in }
+    _ rig: ConnectionRig, _ session: Session, _ body: UploadBody, onAnyNetwork: Bool = true,
+    onSent: @escaping @Sendable (Int64) -> Void = { _ in }
   ) async throws -> Answer {
     try await rig.connection.upload(
       session, ["assets"], headers: [("x-immich-checksum", "ab")], body, onAnyNetwork: onAnyNetwork, onSent: onSent
@@ -66,7 +67,9 @@ struct UploadTests {
     rig.server.set(Self.path, .json("{}", 201))
     var dice = SystemRandomNumberGenerator()
     var all: [Data] = []
-    while all.reduce(0, { $0 + $1.count }) < 300_000 { all.append(Data((0..<Int.random(in: 1...700, using: &dice)).map { _ in UInt8.random(in: 0...255) })) }
+    while all.reduce(0, { $0 + $1.count }) < 300_000 {
+      all.append(Data((0..<Int.random(in: 1...700, using: &dice)).map { _ in UInt8.random(in: 0...255) }))
+    }
     let whole = all.reduce(Data(), +), body = UploadBody(length: Int64(whole.count))
     let fed = feed(body, all)
     _ = try await send(rig, session, body)
@@ -80,7 +83,8 @@ struct UploadTests {
     rig.server.set(Self.path, .json("{}", 201))
     for n in 0..<150 {
       rig.server.forget()
-      let size = [0, 1, 65_535, 65_536, 65_537, 1 << 20, (1 << 20) + 1, 2_500_000][n % 8] + n, piece = [1 << 20, 4_096, 65_536, 300_000][n % 4]
+      let size = [0, 1, 65_535, 65_536, 65_537, 1 << 20, (1 << 20) + 1, 2_500_000][n % 8] + n,
+        piece = [1 << 20, 4_096, 65_536, 300_000][n % 4]
       let body = UploadBody(length: Int64(size))
       let fed = feed(body, stride(from: 0, to: size, by: piece).map { Data(count: min(piece, size - $0)) })
       let sending = Task { try await send(rig, session, body) }
@@ -166,10 +170,14 @@ struct UploadTests {
     let rig = try await ConnectionRig()
     let raw = try await RawServer { connection, request in
       if request.hasPrefix("GET /api/users/me") {
-        _ = await connection.write(Data("HTTP/1.1 200 X\r\nContent-Type: application/json\r\nContent-Length: 45\r\n\r\n{\"id\":\"\(RemoteId.number(1))\"}\n".utf8))
+        _ = await connection.write(
+          Data(
+            "HTTP/1.1 200 X\r\nContent-Type: application/json\r\nContent-Length: 45\r\n\r\n{\"id\":\"\(RemoteId.number(1))\"}\n"
+              .utf8))
         return
       }
-      _ = await connection.write(Data("HTTP/1.1 200 X\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n{\"id\":\"x\"}".utf8))
+      _ = await connection.write(
+        Data("HTTP/1.1 200 X\r\nContent-Type: application/json\r\nContent-Length: 10\r\n\r\n{\"id\":\"x\"}".utf8))
       while await connection.read() != nil {}
     }
     let session = try await rig.signIn(nil, raw.endpoint)
@@ -187,10 +195,14 @@ struct UploadTests {
     let rig = try await ConnectionRig()
     let raw = try await RawServer { connection, request in
       if request.hasPrefix("GET /api/users/me") {
-        _ = await connection.write(Data("HTTP/1.1 200 X\r\nContent-Type: application/json\r\nContent-Length: 45\r\n\r\n{\"id\":\"\(RemoteId.number(1))\"}\n".utf8))
+        _ = await connection.write(
+          Data(
+            "HTTP/1.1 200 X\r\nContent-Type: application/json\r\nContent-Length: 45\r\n\r\n{\"id\":\"\(RemoteId.number(1))\"}\n"
+              .utf8))
         return
       }
-      _ = await connection.write(Data("HTTP/1.1 413 X\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: 4\r\n\r\nbig!".utf8))
+      _ = await connection.write(
+        Data("HTTP/1.1 413 X\r\nContent-Type: text/html\r\nConnection: close\r\nContent-Length: 4\r\n\r\nbig!".utf8))
       if drains { while await connection.read() != nil {} }
     }
     let session = try await rig.signIn(nil, raw.endpoint)
@@ -228,7 +240,9 @@ struct UploadTests {
       _ = await failure { try await send(rig, session, body) }
     }
     let lines = await rig.log.read(limit: 1000).joined(separator: "\n")
-    #expect(lines.contains("/assets") && !lines.contains("\(rig.server.port)") && !lines.contains("127.0.0.1") && !lines.contains("a-token"), "\(lines)")
+    #expect(
+      lines.contains("/assets") && !lines.contains("\(rig.server.port)") && !lines.contains("127.0.0.1")
+        && !lines.contains("a-token"), "\(lines)")
   }
 
   @Test func withoutASessionNothingGoesOut() async throws {
@@ -286,7 +300,8 @@ struct UploadTests {
   @Test func anAnswerWithoutAnEndIsCutOff() async throws {
     let rig = try await ConnectionRig()
     let session = try await rig.signIn()
-    rig.server.set(Self.path, Reply(headers: [("Content-Type", "application/json")], body: Data(repeating: 0x20, count: 2_000_000)))
+    rig.server.set(
+      Self.path, Reply(headers: [("Content-Type", "application/json")], body: Data(repeating: 0x20, count: 2_000_000)))
     let body = UploadBody(length: 10)
     _ = feed(body, pieces(1, 10))
     #expect(await failure { try await send(rig, session, body) }?.extent == .unknown)

@@ -133,7 +133,8 @@ struct FaultTests {
       // What was changed on the server.
       _ = await app.sync.sync()
       let result = try await app.run()
-      ledger.story.add("\(result), staged \(app.staging.total), \(app.kept.keys.map(\.localIdentifier)) \(try await app.attempts().map { "\($0.device.localIdentifier) \($0.phase) \($0.error.map { "\($0)" } ?? "-")" })")
+      let phases = try await app.attempts().map(\.phase)
+      ledger.story.add("\(result), staged \(app.staging.total), \(phases)")
       app.later(Backoff.longest)
     }
     try await look(app, cloud, ledger, seed)
@@ -142,12 +143,15 @@ struct FaultTests {
   }
 
   private func look(_ app: App, _ cloud: Cloud, _ ledger: Ledger, _ seed: UInt64) async throws {
-    let what = "seed \(seed), gallery \(cloud.isGallery)\n\(ledger.story.all.suffix(40).joined(separator: "\n"))\n\(app.logged.all.suffix(10))"
+    let story = ledger.story.all.suffix(40).joined(separator: "\n")
+    let what = "seed \(seed), gallery \(cloud.isGallery)\n\(story)\n\(app.logged.all.suffix(10))"
     let there = cloud.of("anna")
     let bySha1 = Dictionary(grouping: there, by: \.sha1)
     #expect(bySha1.values.allSatisfy { $0.count == 1 }, "\(what)")
     // Nothing torn, nothing made up.
-    for asset in there where asset.fields["deviceId"] != nil { #expect(ledger.contents.value.contains(asset.sha1), "\(asset.name)\n\(what)") }
+    for asset in there where asset.fields["deviceId"] != nil {
+      #expect(ledger.contents.value.contains(asset.sha1), "\(asset.name)\n\(what)")
+    }
     let kept = cloud.state.withLock { $0.tombstones }
     for photo in app.phone.visible() {
       let sha1 = CoreBackupTests.sha1(photo.content)
@@ -155,9 +159,7 @@ struct FaultTests {
       let asset = bySha1[sha1]?.first
       if asset == nil, !isKept {
         let item = try await app.engine.parts.facts.find(DeviceKey(photo.id))
-        let remote = try await app.db.read { try $0.query("SELECT id, name, mark, deleted_at FROM remote_asset WHERE checksum = ?1", sha1) { "\($0.id(0)) \($0.text(1)) \($0.long(2))" } }
-        let events = cloud.events.filter { "\($0)".contains(hex(sha1)) }
-        Issue.record("\(remote) \(events) \(try await app.journal.accepted(app.account)) ALL \(there.map { "\($0.name) \(hex($0.sha1).prefix(5)) \($0.owner)" }) \(photo) is missing, \(hex(sha1)); \(item.map { "\($0)" } ?? "no row") \(item?.sha1.map(hex) ?? "-")\n\(what)")
+        Issue.record("\(photo) is missing, \(hex(sha1)); \(item?.sha1.map(hex) ?? "-")\n\(what)")
       }
       if let video = photo.video, let asset, !asset.isTrashed {
         let there = bySha1[CoreBackupTests.sha1(video)]?.first
@@ -175,10 +177,15 @@ struct FaultTests {
     // What is said of it is true.
     let totals = try await app.totals()
     #expect(totals.waiting == 0 && totals.confirming == 0, "\(totals)\n\(what)")
-    let untrashed = app.phone.visible().filter { photo in bySha1[CoreBackupTests.sha1(photo.content)]?.first.map { !$0.isTrashed } ?? false }
-    #expect(totals.backedUp <= untrashed.count && totals.backedUp + totals.needsAttention >= untrashed.count, "\(totals)\n\(what)")
+    let untrashed = app.phone.visible().filter { photo in
+      bySha1[CoreBackupTests.sha1(photo.content)]?.first.map { !$0.isTrashed } ?? false
+    }
+    #expect(
+      totals.backedUp <= untrashed.count && totals.backedUp + totals.needsAttention >= untrashed.count, "\(totals)\n\(what)")
     #expect(app.staging.isEmpty, "\(what)")
-    for ids in cloud.events.compactMap({ if case let .stacked(ids) = $0 { ids } else { nil } }) { #expect(Set(ids).count == ids.count) }
+    for ids in cloud.events.compactMap({ if case let .stacked(ids) = $0 { ids } else { nil } }) {
+      #expect(Set(ids).count == ids.count)
+    }
   }
 
   private func add(_ phone: Phone, _ n: Int, _ dice: inout Dice) {
@@ -212,7 +219,8 @@ struct FaultTests {
     default:
       // Resolved as a duplicate of another: the photo stays, as another.
       let kept = all[dice.roll(all.count)]
-      guard kept.id != asset.id, cloud.isGallery, asset.visibility != "hidden", kept.visibility != "hidden", kept.video == nil, asset.video == nil
+      guard kept.id != asset.id, cloud.isGallery, asset.visibility != "hidden", kept.visibility != "hidden", kept.video == nil,
+        asset.video == nil
       else { return }
       ledger.lost.change { $0.insert(asset.sha1) }
       cloud.resolve(kept: kept.id, gone: asset)
@@ -250,7 +258,9 @@ struct FaultTests {
       }
     }
     @Sendable func told(_ reply: Reply, _ when: String, _ request: Received) -> Reply {
-      ledger.story.add("\(when) \(request.method) \(request.path) \(Form(request)?.fileName ?? ""): \(reply.hangsUp ? "hangs up" : "\(reply.code)")")
+      ledger.story.add(
+        "\(when) \(request.method) \(request.path) \(Form(request)?.fileName ?? ""): \(reply.hangsUp ? "hangs up" : "\(reply.code)")"
+      )
       return reply
     }
   }

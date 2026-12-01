@@ -7,9 +7,9 @@ import Synchronization
 func sha1(_ data: Data) -> Data { Data(Insecure.SHA1.hash(data: data)) }
 func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
 
-/// As much of a server as a backup talks to, with its rules: one asset per owner and bytes, the checksum looked up before the body
-/// is taken, resolved duplicates (Gallery), bytes compared with the checksum that came with them (Gallery), quota, stacks, videos
-/// of Live Photos. What it was asked is in `events`.
+/// As much of a server as a backup talks to, with its rules: one asset per owner and bytes, the checksum looked up before the
+/// body is taken, resolved duplicates (Gallery), bytes compared with the checksum that came with them (Gallery), quota, stacks,
+/// videos of Live Photos. What it was asked is in `events`.
 final class Cloud: Sendable {
   struct Asset: Sendable {
     let id: RemoteId
@@ -64,7 +64,8 @@ final class Cloud: Sendable {
     self.isGallery = isGallery
     server = try await LocalServer()
     for path in [
-      "/api/users/me", "/api/server/media-types", "/api/assets/bulk-upload-check", "/api/assets", "/api/stacks", "/api/server/ping",
+      "/api/users/me", "/api/server/media-types", "/api/assets/bulk-upload-check", "/api/assets", "/api/stacks",
+      "/api/server/ping",
     ] { route(path) }
   }
 
@@ -87,7 +88,9 @@ final class Cloud: Sendable {
   var events: [Event] { state.withLock { $0.events } }
   func forget() { state.withLock { $0.events = [] } }
 
-  func of(_ user: String) -> [Asset] { state.withLock { state in state.order.compactMap { state.assets[$0] }.filter { $0.owner == user } } }
+  func of(_ user: String) -> [Asset] {
+    state.withLock { state in state.order.compactMap { state.assets[$0] }.filter { $0.owner == user } }
+  }
   func named(_ name: String) -> Asset? { state.withLock { state in state.assets.values.first { $0.name == name } } }
   /// What a timeline shows.
   func shown(_ user: String) -> [String] { of(user).filter { $0.visibility != "hidden" && !$0.isTrashed }.map(\.name) }
@@ -98,7 +101,9 @@ final class Cloud: Sendable {
   var checks: [String] { events.compactMap { if case let .checked(sha1, _) = $0 { sha1 } else { nil } } }
 
   @discardableResult
-  func store(_ user: String, _ bytes: String, name: String = "x.jpg", _ change: @Sendable (inout Asset) -> Void = { _ in }) -> Asset {
+  func store(_ user: String, _ bytes: String, name: String = "x.jpg", _ change: @Sendable (inout Asset) -> Void = { _ in })
+    -> Asset
+  {
     let asset = state.withLock { state in
       Self.store(&state, user, sha1(Data(bytes.utf8)), bytes.utf8.count, name, [:], change)
     }
@@ -107,7 +112,8 @@ final class Cloud: Sendable {
   }
 
   private static func store(
-    _ state: inout State, _ user: String, _ sha1: Data, _ size: Int, _ name: String, _ fields: [String: String], _ change: (inout Asset) -> Void
+    _ state: inout State, _ user: String, _ sha1: Data, _ size: Int, _ name: String, _ fields: [String: String],
+    _ change: (inout Asset) -> Void
   ) -> Asset {
     state.next += 1
     var asset = Asset(id: .number(state.next), owner: user, sha1: sha1, name: name, fields: fields)
@@ -142,7 +148,9 @@ final class Cloud: Sendable {
   func used(_ user: String) -> Int64 { of(user).reduce(0) { $0 + Int64($1.size) } }
 
   private static func find(_ state: State, _ owner: String, _ sha1: String, isGallery: Bool) -> (RemoteId, Bool)? {
-    if let asset = state.assets.values.first(where: { $0.owner == owner && hex($0.sha1) == sha1 }) { return (asset.id, asset.isTrashed) }
+    if let asset = state.assets.values.first(where: { $0.owner == owner && hex($0.sha1) == sha1 }) {
+      return (asset.id, asset.isTrashed)
+    }
     if isGallery, let id = state.tombstones[owner + sha1] { return (id, false) }
     return nil
   }
@@ -159,7 +167,9 @@ final class Cloud: Sendable {
     }
   }
 
-  private static func error(_ message: String, _ code: Int = 400) -> Reply { .json(#"{"message":"\#(message)","statusCode":\#(code)}"#, code) }
+  private static func error(_ message: String, _ code: Int = 400) -> Reply {
+    .json(#"{"message":"\#(message)","statusCode":\#(code)}"#, code)
+  }
 
   private func json(_ value: Any, _ code: Int = 200) -> Reply {
     .json((try? JSONSerialization.data(withJSONObject: value)).map { String(decoding: $0, as: UTF8.self) } ?? "{}", code)
@@ -171,7 +181,10 @@ final class Cloud: Sendable {
     switch request.path {
     case "/api/users/me":
       let quota = state.withLock { $0.quotas[user] }
-      return json(["id": "\(Self.id(user))", "email": "", "name": user, "quotaSizeInBytes": quota.map { $0 as Any } ?? NSNull(), "quotaUsageInBytes": used(user)])
+      return json([
+        "id": "\(Self.id(user))", "email": "", "name": user, "quotaSizeInBytes": quota.map { $0 as Any } ?? NSNull(),
+        "quotaUsageInBytes": used(user),
+      ])
     case "/api/server/media-types":
       guard let types = state.withLock({ $0.types }) else { return Self.error("Cannot GET /api/server/media-types", 404) }
       return json(["image": types.filter { $0 != ".mov" }, "video": types.filter { $0 == ".mov" }, "sidecar": [".xmp"]])
@@ -213,7 +226,8 @@ final class Cloud: Sendable {
       }
     }
     return json([
-      "id": "\(id)", "ownerId": "\(Self.id(asset.owner))", "checksum": asset.sha1.base64EncodedString(), "isTrashed": asset.isTrashed,
+      "id": "\(id)", "ownerId": "\(Self.id(asset.owner))", "checksum": asset.sha1.base64EncodedString(),
+      "isTrashed": asset.isTrashed,
       "livePhotoVideoId": asset.video.map { "\($0)" as Any } ?? NSNull(),
     ])
   }
@@ -240,13 +254,17 @@ final class Cloud: Sendable {
         return (Self.error(why), nil)
       }
       if let found = Self.find(state, user, said, isGallery: isGallery) { return duplicate(found.0, said) }
-      if let types = state.types, !types.contains(where: { name.lowercased().hasSuffix($0) }) { return reject("Unsupported file type \(name)") }
+      if let types = state.types, !types.contains(where: { name.lowercased().hasSuffix($0) }) {
+        return reject("Unsupported file type \(name)")
+      }
       if form.file.isEmpty { return reject("File is empty") }
       if isGallery, !said.isEmpty, said != hex(bytes) { return reject("Checksum mismatch") }
       let used = state.assets.values.filter { $0.owner == user }.reduce(Int64(0)) { $0 + Int64($1.size) }
       if let quota = state.quotas[user], quota < used + Int64(form.file.count) { return reject("Quota has been exceeded!") }
       if let found = Self.find(state, user, hex(bytes), isGallery: isGallery) { return duplicate(found.0, hex(bytes)) }
-      if let video = form.fields["livePhotoVideoId"], state.assets[RemoteId(video) ?? .number(0)]?.owner != user { return reject("Not found or no asset.update access") }
+      if let video = form.fields["livePhotoVideoId"], state.assets[RemoteId(video) ?? .number(0)]?.owner != user {
+        return reject("Not found or no asset.update access")
+      }
       let asset = Self.store(&state, user, bytes, form.file.count, name, form.fields) { _ in }
       state.events.append(.uploaded(hex(bytes), isCreated: true, name: name))
       return (.json(#"{"id":"\#(asset.id)","status":"created"}"#, 201), asset.id)

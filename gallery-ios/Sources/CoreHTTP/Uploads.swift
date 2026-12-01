@@ -194,7 +194,9 @@ extension Wire {
     request.allowsConstrainedNetworkAccess = onAnyNetwork
   }
 
-  func upload(_ outgoing: Outgoing, _ body: UploadBody, onAnyNetwork: Bool, onSent: @escaping @Sendable (Int64) -> Void) async throws -> Answer {
+  func upload(_ outgoing: Outgoing, _ body: UploadBody, onAnyNetwork: Bool, onSent: @escaping @Sendable (Int64) -> Void)
+    async throws -> Answer
+  {
     var (request, scope) = try request(outgoing)
     request.timeoutInterval = Self.uploadSilence
     request.httpBodyStream = try body.open()

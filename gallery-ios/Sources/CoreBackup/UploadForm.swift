@@ -10,7 +10,9 @@ struct UploadForm: Sendable {
 
   init(fields: [(String, String)], fileName: String, boundary: String = "gallery-\(UUID().uuidString)") {
     var head = ""
-    for (name, value) in fields { head += "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n" }
+    for (name, value) in fields {
+      head += "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(name)\"\r\n\r\n\(value)\r\n"
+    }
     head += "--\(boundary)\r\nContent-Disposition: form-data; name=\"assetData\"; filename=\"\(Self.quoted(fileName))\"\r\n"
     head += "Content-Type: application/octet-stream\r\n\r\n"
     self.head = Data(head.utf8)
@@ -54,7 +56,8 @@ enum UploadFields {
     return [
       // Asked for by servers before 3.0.
       ("deviceAssetId", photo.key.localIdentifier), ("deviceId", deviceId),
-      ("fileCreatedAt", timestamp(photo.version.createdAt)), ("fileModifiedAt", timestamp(photo.modifiedAt ?? photo.version.createdAt)),
+      ("fileCreatedAt", timestamp(photo.version.createdAt)),
+      ("fileModifiedAt", timestamp(photo.modifiedAt ?? photo.version.createdAt)),
       ("isFavorite", photo.isFavorite ? "true" : "false"), ("duration", "\(photo.durationMs ?? 0)"),
     ]
   }
@@ -81,7 +84,8 @@ enum UploadFields {
     let dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100), month = (5 * dayOfYear + 2) / 153
     let day = dayOfYear - (153 * month + 2) / 5 + 1, realMonth = month < 10 ? month + 3 : month - 9
     let year = yearOfEra + era * 400 + (realMonth <= 2 ? 1 : 0)
-    return String(format: "%04d-%02d-%02dT%02d:%02d:%02d.000Z", year, realMonth, day, second / 3600, second / 60 % 60, second % 60)
+    return String(
+      format: "%04d-%02d-%02dT%02d:%02d:%02d.000Z", year, realMonth, day, second / 3600, second / 60 % 60, second % 60)
   }
 
   /// 0001-01-01 and 9999-12-31, which the server's dates end at.
