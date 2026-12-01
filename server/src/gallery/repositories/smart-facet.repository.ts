@@ -924,7 +924,7 @@ export class SmartFacetRepository {
           primaryProfile: { type: 'user-person' as const, id: row.id },
           count: row.count,
           isSelected: personIds.has(row.id),
-          isPet: !!row.isPet,
+          isPet: row.isPet,
         }))
         .toSorted(byPersonCount),
       hasUnnamedPeople: rows.some((row) => !row.name),
