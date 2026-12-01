@@ -27,10 +27,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.TimelineAnchor
+import de.opennoodle.gallery.core.api.anchorAt
+import de.opennoodle.gallery.core.api.positionOf
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.timeline.overview.AllPhotos
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -42,7 +45,7 @@ data class GridRoom(val topInset: Dp = 0.dp, val bottomInset: Dp = 0.dp, val hea
  * that was read, not a scroll position.
  */
 @Stable
-class TimelineState internal constructor(level: Int?, private var anchor: TimelineAnchor?, internal var wasSeen: Boolean) {
+class TimelineState internal constructor(level: Int?, private var anchor: TimelineAnchor?, internal var wasSeen: Boolean) : AllPhotos {
   constructor() : this(null, null, false)
 
   internal var view: TimelineView? = null
@@ -87,6 +90,21 @@ class TimelineState internal constructor(level: Int?, private var anchor: Timeli
     return position >= 0
   }
 
+  override fun position(): TimelineAnchor? {
+    val grid = view?.model?.takeIf { it.hasPhotos } ?: return anchor
+    return grid.snapshot!!.anchorAt(grid.topPosition(), 0)
+  }
+
+  override fun show(row: RowKey, day: Int) {
+    val to = TimelineAnchor(row, day, GridModel.UNDER_HEADER)
+    val grid = view
+    val position = grid?.model?.takeIf { it.hasPhotos }?.snapshot?.positionOf(to) ?: -1
+    if (position >= 0) grid!!.jumpTo(position) else if (grid?.land(to) != true) wanted = to
+  }
+
+  /** Where it goes once there are photos. */
+  private var wanted: TimelineAnchor? = null
+
   internal fun attach(view: TimelineView) {
     anchor = anchorNow()
     this.view = view
@@ -98,12 +116,15 @@ class TimelineState internal constructor(level: Int?, private var anchor: Timeli
     this.view = null
   }
 
-  internal fun takeAnchor(): TimelineAnchor? = anchor.also { anchor = null }
+  internal fun takeAnchor(): TimelineAnchor? = (wanted ?: anchor).also {
+    wanted = null
+    anchor = null
+  }
 
   private fun anchorNow(): TimelineAnchor? = view?.anchor ?: anchor
 
   internal fun save(): LongArray {
-    val at = anchorNow()
+    val at = wanted ?: anchorNow()
     return longArrayOf(level?.toLong() ?: -1, if (wasSeen) 1 else 0, if (at == null) 0 else 1, at?.row?.high ?: 0, at?.row?.low ?: 0, at?.day?.toLong() ?: 0, at?.offset?.toLong() ?: 0)
   }
 

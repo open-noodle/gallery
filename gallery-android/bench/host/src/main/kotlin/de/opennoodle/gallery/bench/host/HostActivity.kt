@@ -22,6 +22,7 @@ import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.ServerState
 import de.opennoodle.gallery.core.image.Images
+import de.opennoodle.gallery.core.image.ServerSize
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
 import de.opennoodle.gallery.ui.timeline.AppGridWords
@@ -46,10 +47,12 @@ enum class Slow { None, Busy }
 
 /**
  * `am start -n de.opennoodle.gallery.bench.host/.HostActivity --ez bench true --es run ID [--es only NAME] [--es slow busy]`.
- * Without `bench` it is a grid to play with; `--ez headings true` gives its days headings.
+ * Without `bench` it is a grid to play with; `--ez headings true` gives its days headings. `--ez overview true` is Years, Months and All in
+ * the shell, with what D6 leaves open as `--ez pinchApart|backSteps|noDays true --ei yearColumns 2`, and `--ez rtl true`.
  */
 class HostActivity : ComponentActivity() {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+  private val previews by lazy { Previews() }
   private var pictures: GridPictures? = null
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -68,7 +71,10 @@ class HostActivity : ComponentActivity() {
     // The app's own way to a picture, from a server that answers at once: the disk cache, the decoders, pages and tiles.
     val images = Images(
       this, scope, Settings,
-      { location -> photos.jpeg(RemoteId.parse(location.path[1])!!.low) },
+      { location ->
+        val key = RemoteId.parse(location.path[1])!!.low
+        if (location.size == ServerSize.Preview) previews.jpeg(key) else photos.jpeg(key)
+      },
       MutableStateFlow(ServerLink("https://photos.example.org", ServerState.Reachable)),
     )
     registerComponentCallbacks(object : ComponentCallbacks2 {
@@ -78,6 +84,8 @@ class HostActivity : ComponentActivity() {
       override fun onLowMemory() = Unit
     })
     val meter = DrawMeter()
+    // Made before anything is measured.
+    previews.jpeg(0)
     val selection = RowSelection()
     val made = GridPictures(images, core::details).also { pictures = it }
     val view = TimelineView(this).apply {
@@ -115,10 +123,12 @@ class HostActivity : ComponentActivity() {
       view.setRoom(bars.top.toFloat(), bars.bottom.toFloat(), 84 * dp, 120 * dp)
       insets
     }
+    val overview = OverviewStage(this, stage, grid, core, images, made, meter)
+    if (intent.getBooleanExtra("overview", false)) return overview.show()
     view.submit(core.first, wave = true)
     val load = Load(core) { snapshot -> view.post { view.submit(snapshot) } }
     if (intent.getBooleanExtra("bench", false)) {
-      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid), slow), meter)
+      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid), overview, slow), meter)
     }
   }
 
@@ -148,10 +158,10 @@ class HostActivity : ComponentActivity() {
   }
 }
 
-/** The grid's scenes, then those that run while a sync and the hasher do, then the shell's. Years and Months come with slice 14. */
+/** The grid's scenes, then those that run while a sync and the hasher do, then the shell's, then those of Years and Months. */
 private class GridScenes(
   private val view: TimelineView, private val core: FakeCore, private val selection: RowSelection, private val images: Images, private val load: Load,
-  private val shell: ShellStage, slow: Slow,
+  private val shell: ShellStage, private val overview: OverviewStage, slow: Slow,
 ) : SceneProvider {
   override val facts = mapOf("cells" to "200000", "variant" to slow.name.lowercase())
   override val countsDrawing = true
@@ -269,5 +279,6 @@ private class GridScenes(
     scene("tab first", Kind.TRANSITION) { for (tab in 1 until shell.tabs) { tap(shell.tab(tab)); pause(700) } }
     scene("tab cycle", Kind.TRANSITION) { repeat(3) { for (tab in 0 until shell.tabs) { tap(shell.tab(tab)); pause(500) } } }
     step { shell.hide() }
+    overview.scenes(this)
   }
 }

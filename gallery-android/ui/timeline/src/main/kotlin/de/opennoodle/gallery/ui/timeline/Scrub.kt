@@ -1,6 +1,10 @@
 package de.opennoodle.gallery.ui.timeline
 
 import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.ui.timeline.overview.Shades
+import de.opennoodle.gallery.ui.timeline.scrub.ScrubMark
+import de.opennoodle.gallery.ui.timeline.scrub.ScrubYear
+import de.opennoodle.gallery.ui.timeline.scrub.Scrubbed
 import java.time.LocalDate
 import kotlin.math.max
 
@@ -69,4 +73,63 @@ class ScrubTrack(private val layout: GridLayout, private val snapshot: IndexSnap
   private companion object {
     const val MIN_MONTHS = 12
   }
+}
+
+/** The grid as something to scrub. */
+internal class GridScrubbed(private val model: GridModel, private val words: () -> DateWords?, private val scrollTo: (Double) -> Unit) : Scrubbed {
+  /** Photos are ordered by the day they were taken. */
+  var isOffered = true
+
+  /** Anywhere, instead of from month to month. */
+  var isSmooth = false
+
+  private var track: ScrubTrack? = null
+  private var trackOf: IndexSnapshot? = null
+  private var trackIn: GridLayout? = null
+  private var said: ScrubMark? = null
+
+  private fun track(): ScrubTrack? {
+    val snapshot = model.snapshot ?: return null
+    val layout = model.layout()
+    track?.let { if (trackOf === snapshot && trackIn === layout) return it }
+    trackOf = snapshot
+    trackIn = layout
+    return ScrubTrack(layout, snapshot, model.maxScroll()).also { track = it }
+  }
+
+  /** Words, the layout or the list are others. */
+  fun forget() {
+    track = null
+    said = null
+  }
+
+  override val isScrubbable get() = isOffered && model.hasPhotos && model.maxScroll() >= model.metrics.height * 2
+  override val isFree get() = !model.isZooming
+  override val fraction: Float get() = model.maxScroll().let { if (it > 0) (model.scroll / it).toFloat().coerceIn(0f, 1f) else 0f }
+
+  override val mark: ScrubMark?
+    get() {
+      val snapshot = model.snapshot?.takeIf { it.size > 0 } ?: return null
+      val words = words() ?: return null
+      val day = snapshot.days[model.topPosition().coerceIn(0, snapshot.size - 1)]
+      val month = periodOf(day, Period.Month)
+      said?.let { if (it.key == month) return it }
+      return ScrubMark(month, Math.floorDiv(month, 12), words.monthAndYear(LocalDate.ofEpochDay(day.toLong()))).also { said = it }
+    }
+
+  override fun scrubTo(fraction: Float) {
+    val track = track() ?: return
+    scrollTo(if (isSmooth || !track.snaps) fraction * model.maxScroll() else track.snapped(fraction, model.metrics.readFrom))
+  }
+
+  override fun step(by: Int) {
+    scrollTo((track() ?: return).month(model.scroll, model.metrics.readFrom, by))
+  }
+
+  override fun ribbon(parts: Int): IntArray = track()?.ribbon(parts, Shades::strength)?.also {
+    for (k in it.indices) if (it[k] != 0) it[k] = Shades.ribbon(it[k])
+  } ?: IntArray(parts)
+
+  override fun years(): List<ScrubYear> =
+    words()?.let { words -> track()?.years()?.map { (year, at) -> ScrubYear(words.year(LocalDate.of(year, 1, 1)), at) } }.orEmpty()
 }

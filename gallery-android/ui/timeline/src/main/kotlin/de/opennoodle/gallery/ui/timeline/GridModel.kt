@@ -153,6 +153,7 @@ class GridModel(
 
   private fun restore(anchor: TimelineAnchor, at: IndexSnapshot) {
     val position = at.positionOf(anchor)
+    if (position >= 0 && anchor.offset == UNDER_HEADER) return jumpTo(position)
     if (position >= 0) scroll = (layout().top(position) - anchor.offset).coerceIn(0.0, maxScroll())
   }
 
@@ -840,6 +841,9 @@ class GridModel(
   val blended: Float get() = smooth(blend)
 
   companion object {
+    /** As the offset of an anchor: as [jumpTo] shows it. */
+    const val UNDER_HEADER = Int.MIN_VALUE
+
     /** How many levels a pinch can go past the first and the last one. */
     private const val GIVE = .16f
 

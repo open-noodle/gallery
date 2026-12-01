@@ -26,6 +26,9 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.MotionPolicy
+import de.opennoodle.gallery.ui.timeline.scrub.ScrubColors
+import de.opennoodle.gallery.ui.timeline.scrub.ScrubTrackArea
+import de.opennoodle.gallery.ui.timeline.scrub.Scrubber
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
@@ -104,7 +107,9 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     onLevel = { play(Haptic.Tick) },
   )
   internal val painter: GridPainter = GridPainter(model, dp, fontScale)
-  internal val scrubber = Scrubber(model, dp, fontScale, { play(it) }, { moveTo(it, byUser = false) })
+  private val scrubArea = ScrubTrackArea()
+  private val scrubbed = GridScrubbed(model, { words }) { moveTo(it, byUser = false) }
+  internal val scrubber = Scrubber(scrubArea, scrubbed, dp, fontScale) { play(it) }
   internal val nodes = GridNodes(this)
 
   init {
@@ -159,9 +164,8 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     set(value) {
       field = value
       painter.words = value
-      scrubber.words = value
       painter.forget()
-      scrubber.reset()
+      resetScrubber()
       nodes.changed()
       invalidate()
     }
@@ -177,22 +181,23 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     get() = painter.colors
     set(value) {
       painter.colors = value
+      scrubber.colors = ScrubColors(value.ink, value.surface, value.accent, value.onAccent, value.placeholder)
       invalidate()
     }
 
   var isSelectable = true
 
   var isSmoothScrubbing: Boolean
-    get() = scrubber.isSmooth
+    get() = scrubbed.isSmooth
     set(value) {
-      scrubber.isSmooth = value
+      scrubbed.isSmooth = value
     }
 
   /** Photos are ordered by the day they were taken. */
   var hasScrubber: Boolean
-    get() = scrubber.isOffered
+    get() = scrubbed.isOffered
     set(value) {
-      scrubber.isOffered = value
+      scrubbed.isOffered = value
       invalidate()
     }
 
@@ -242,6 +247,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
 
   private fun remeasure() {
     model.resize(GridMetrics(width, height, dp, topInset, bottomInset, head, foot, isRtl, GridPainter.textScale(fontScale)))
+    scrubArea.set(width, height, topInset + 96 * dp, height - bottomInset - 104 * dp, isRtl)
     waiting?.let { (snapshot, anchor) -> if (model.isLaidOut) place(snapshot, anchor) }
     layoutChanged()
   }
@@ -249,7 +255,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private fun layoutChanged() {
     scroller.abortAnimation()
     painter.forget()
-    scrubber.reset()
+    resetScrubber()
     restedAt = Double.NaN
     rangeFirst = -1
     nodes.changed()
@@ -324,13 +330,19 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
       }
       if (speed != 0f && abs(speed) > config.scaledMinimumFlingVelocity) fling(speed)
       painter.startReflow()
-      scrubber.reset()
+      resetScrubber()
       restedAt = Double.NaN
       rangeFirst = -1
       nodes.listChanged(before, snapshot)
     }
     reportEdge()
     invalidate()
+  }
+
+  /** Changes where a list that is not laid out yet will be. False: there is none. */
+  internal fun land(anchor: TimelineAnchor): Boolean {
+    waiting = (waiting ?: return false).first to anchor
+    return true
   }
 
   private fun place(snapshot: IndexSnapshot?, anchor: TimelineAnchor?) {
@@ -400,9 +412,14 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     scrolledBySelf()
   }
 
+  private fun resetScrubber() {
+    scrubbed.forget()
+    scrubber.reset()
+  }
+
   private fun scrolledBySelf() {
     painter.jumped()
-    scrubber.reset()
+    resetScrubber()
     reportEdge()
     listener.onScrolled(0f, model.scroll.toFloat(), false)
     listener.onMoved()
@@ -413,8 +430,9 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
 
   /** Where the scrubber's handle is and its track ends. */
   val handleY: Float get() = scrubber.handleY
-  val scrubTop: Float get() = scrubber.top
-  val scrubBottom: Float get() = scrubber.bottom
+  internal val scrubbedFraction: Float get() = scrubbed.fraction
+  val scrubTop: Float get() = scrubArea.top
+  val scrubBottom: Float get() = scrubArea.bottom
 
   /** Every photo on screen is as sharp as it gets. */
   val isComplete: Boolean get() = painter.isComplete()
@@ -451,7 +469,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
 
   private fun zoomEnded() {
     painter.zoomEnded(clock())
-    scrubber.reset()
+    resetScrubber()
     restedAt = Double.NaN
     rangeFirst = -1
     if (settledLevel != model.settled) {
@@ -593,7 +611,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private fun paint() {
     val canvas = canvas ?: return
     painter.paint(canvas, frameAt)
-    scrubber.paint(canvas, painter.colors)
+    scrubber.paint(canvas)
   }
 
   private var reportedEdge = Float.NaN
@@ -654,7 +672,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     if (!model.hasPhotos || model.isZooming || model.scroll != restedAt) return
     val busy = mode != Mode.None || !scroller.isFinished || hold || painter.isReflowing || model.isFading || isPrepared
     if (!busy && model.straighten()) {
-      scrubber.reset()
+      resetScrubber()
       rangeFirst = -1
       nodes.changed()
       invalidate()

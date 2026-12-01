@@ -19,6 +19,7 @@ import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.api.emptyTimeline
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.ui.timeline.overview.shownLibraryView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -73,11 +74,10 @@ class PhotosModel(
 ) {
   val grid: StateFlow<PhotoGridSettings> = settings.state.map { it.photoGrid }.stateIn(scope, SharingStarted.Eagerly, settings.state.value.photoGrid)
 
-  // Not known yet counts as one, so that a remembered view does not load the timeline twice.
   private val hasSpace: Flow<Boolean?> = timelines.hasTimelineSpace.map<Boolean, Boolean?> { it }.onStart { emit(null) }
 
   private val view: Flow<LibraryView> =
-    combine(settings.state.map { it.photoGrid.libraryView }, hasSpace) { chosen, has -> if (has == false) LibraryView.Both else chosen }.distinctUntilChanged()
+    combine(settings.state.map { it.photoGrid.libraryView }, hasSpace) { chosen, has -> shownLibraryView(chosen, has) }.distinctUntilChanged()
 
   private val source = MutableStateFlow<TimelineSource?>(null)
   private val selected = MutableStateFlow<Selection?>(null)

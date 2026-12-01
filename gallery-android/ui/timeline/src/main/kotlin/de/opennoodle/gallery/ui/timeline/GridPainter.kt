@@ -191,7 +191,10 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val snapshot = model.snapshot ?: return
     if (model.drawnCount == 0) return
     noticeSelection(snapshot, now)
-    for (k in 0 until model.drawnCount) planGrid(pictures, snapshot, model.drawn[k], now)
+    for (k in 0 until model.drawnCount) {
+      drawing = k
+      planGrid(pictures, snapshot, model.drawn[k], now)
+    }
     onScreen = wanted.size
     if (!isFast && !hold) planComing(pictures, snapshot, now)
     if (!model.isZooming && model.settled < Levels.PAGED && firstSeen <= lastSeen && model.layout().cell > MARKS_FROM * dp && !isFast) {
@@ -214,7 +217,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       else planCells(pictures, snapshot, grid, section, r0, r1, now)
     }
     if (grid.isMain && grid.level == model.settled && !model.isZooming) {
-      if (layout.isFlow) chips(layout, snapshot) else headings(grid, snapshot)
+      if (layout.isFlow) prepareChips(layout, snapshot) else headings(grid, snapshot)
     }
   }
 
@@ -278,6 +281,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       }
       if ((best == null || now - best.born < millis(Duration.Quick)) && canSeed(now)) planSeed(pictures.pages, snapshot, position)
       if (best != null && now - best.born < millis(Duration.Quick)) isAnimating = true
+      if (grid.layout.cell > MARKS_FROM * dp) facts?.get(snapshot.keyHigh(position), snapshot.keyLow(position))?.let(::prepareMarks)
     }
   }
 
@@ -703,8 +707,6 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   private val semibold = Typeface.create(sans, 600, false)
   private val medium = Typeface.create(sans, 500, false)
   private val regular = Typeface.create(sans, 400, false)
-  private val label = Paint(Paint.ANTI_ALIAS_FLAG)
-  private val chipText = Paint(Paint.ANTI_ALIAS_FLAG)
   private val markText = Paint(Paint.ANTI_ALIAS_FLAG).apply {
     color = Color.WHITE
     typeface = semibold
@@ -728,6 +730,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val pictures = pictures ?: return
     drawUploads(c)
     for (k in 0 until model.drawnCount) {
+      drawing = k
       val grid = model.drawn[k]
       val clip = c.save()
       // Nothing of the photos reaches under what is above them.
@@ -982,10 +985,9 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       }
       drawGlyph(c, glyphs, bitmap, end(x, size, margin, side), upper, alpha)
       val text = if (kind == KindMark.Video) facts?.duration else if (kind == KindMark.Stack) facts?.stack else null
-      if (text != null) {
-        val width = markText.measureText(text)
-        markText.alpha = (255 * alpha).toInt()
-        if (width + side + margin * 3 < size) c.drawText(text, end(x, size, margin + side + 3 * dp, width), upper + side / 2 - (markText.ascent() + markText.descent()) / 2, markText)
+      val layer = if (text == null) null else markTexts[drawing][text]
+      if (layer != null && layer.width + side + margin * 3 < size) {
+        layer.paint(c, end(x, size, margin + side + 3 * dp, layer.width), upper + side / 2 - markMiddle, alpha)
       }
     }
     if (favorite) drawGlyph(c, glyphs, glyphs.heart, if (model.metrics.rtl) x + size - margin - side else x + margin, lower, alpha)
@@ -1032,8 +1034,28 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     // Where a tile is narrow the number would run into what else it says.
     val text = facts.spaceText ?: return
     if (size < COUNT_FROM * dp) return
-    markText.alpha = (255 * alpha).toInt()
-    c.drawText(text, end(x, size, used + r * 2 + 3 * dp, markText.measureText(text)), cy - (markText.ascent() + markText.descent()) / 2, markText)
+    val layer = markTexts[drawing][text] ?: return
+    layer.paint(c, end(x, size, used + r * 2 + 3 * dp, layer.width), cy - markMiddle, alpha)
+  }
+
+  /** Which of the drawn grids it is at: each has the texts on its tiles itself, because it fades by itself. */
+  private var drawing = 0
+  private val markTexts = Array(GRIDS) { HashMap<String, TextLayer>() }
+  private val markMiddle = (markText.ascent() + markText.descent()) / 2
+
+  private fun prepareMarks(facts: TileFacts) {
+    facts.duration?.let(::prepareMark)
+    facts.stack?.let(::prepareMark)
+    facts.spaceText?.let(::prepareMark)
+  }
+
+  private fun prepareMark(text: String) {
+    val texts = markTexts[drawing]
+    val layer = texts[text] ?: TextLayer(markText, text).also {
+      if (texts.size >= TEXTS) texts.clear()
+      texts[text] = it
+    }
+    layer.prepare(Color.WHITE)
   }
 
   // ---- dense levels
@@ -1257,7 +1279,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
 
   // ---- headings
 
-  private class Title(val text: String, val sub: String)
+  private class Title(val layout: GridLayout, val text: TextLayer, val sub: TextLayer)
 
   private val titles = SparseArray<Title>()
   private val thisYear = LocalDate.now().year
@@ -1269,7 +1291,10 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     var section = layout.sectionAt(-grid.originY)
     while (section < layout.sections && layout.tops[section] < model.metrics.height - grid.originY) {
       val start = layout.starts[section]
-      if (titles[start] == null) titles.put(start, titleOf(snapshot, layout, section, words))
+      var title = titles[start]
+      if (title?.layout !== layout) title = titleOf(snapshot, layout, section, words).also { titles.put(start, it) }
+      title.text.prepare(colors.ink)
+      title.sub.prepare(colors.ink)
       section++
     }
   }
@@ -1278,12 +1303,27 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val start = layout.starts[section]
     val date = LocalDate.ofEpochDay(snapshot.days[start].toLong())
     val count = words.count(layout.end(section) - start)
-    return when (layout.period) {
-      Period.Day -> Title(words.heading(date, thisYear), "")
-      Period.Month -> Title(words.monthAndYear(date), count)
-      Period.Year -> Title(words.year(date), count)
+    val (text, sub) = when (layout.period) {
+      Period.Day -> words.heading(date, thisYear) to ""
+      Period.Month -> words.monthAndYear(date) to count
+      Period.Year -> words.year(date) to count
     }
+    val size = (if (layout.period == Period.Day) 18f else 26f) * dp * smaller(layout) * textScale
+    if (headingText.textSize != size) headingText = heading(bold, size)
+    return Title(layout, TextLayer(headingText, text), TextLayer(subText, sub))
   }
+
+  /** Text of one size and weight. Not changed afterwards: layers draw with it. */
+  private fun heading(face: Typeface, size: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    typeface = face
+    textSize = size
+  }
+
+  private var headingText = heading(bold, 18 * dp)
+  private val subText = heading(medium, 13 * dp * textScale)
+
+  /** Where days are shown small their headings are. */
+  private fun smaller(layout: GridLayout) = if (layout.period == Period.Day) (layout.header / (58 * dp * textScale)).coerceIn(.68f, 1f) else 1f
 
   /** The circle that selects a section. Its middle, from the trailing edge. */
   val sectionCheckInset: Float get() = 28 * dp
@@ -1304,24 +1344,14 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
 
   private fun drawHeading(c: Canvas, snapshot: IndexSnapshot, layout: GridLayout, section: Int, title: Title, y: Float, alpha: Float) {
     val width = model.metrics.width
-    val small = if (layout.period == Period.Day) (layout.header / (58 * dp * textScale)).coerceIn(.68f, 1f) else 1f
-    val base = y + layout.header - 14 * dp * small
-    label.typeface = bold
-    label.textSize = (if (layout.period == Period.Day) 18f else 26f) * dp * small * textScale
-    label.color = colors.ink
-    label.alpha = (255 * alpha).toInt()
-    val w = label.measureText(title.text)
+    val base = y + layout.header - 14 * dp * smaller(layout)
+    val w = title.text.width
     val start = 16 * dp
-    c.drawText(title.text, if (layout.rtl) width - start - w else start, base, label)
+    title.text.paint(c, if (layout.rtl) width - start - w else start, base, alpha)
     val isSelecting = selection.size > 0
-    if (title.sub.isNotEmpty()) {
-      label.typeface = medium
-      label.textSize = 13 * dp * textScale
-      label.alpha = (150 * alpha).toInt()
-      val sw = label.measureText(title.sub)
-      val room = if (isSelecting) 52 * dp else 8 * dp
-      if (26 * dp + w + sw < width - room) c.drawText(title.sub, if (layout.rtl) width - 26 * dp - w - sw else 26 * dp + w, base, label)
-    }
+    val sw = title.sub.width
+    val room = if (isSelecting) 52 * dp else 8 * dp
+    if (26 * dp + w + sw < width - room) title.sub.paint(c, if (layout.rtl) width - 26 * dp - w - sw else 26 * dp + w, base, alpha * .59f)
     if (!isSelecting) return
     val cx = if (layout.rtl) sectionCheckInset else width - sectionCheckInset
     val cy = base - 6 * dp
@@ -1344,7 +1374,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   // ---- chips: the months of a flow
 
   /** A date on the photos: which mark it is for, the row it starts in, and its text. */
-  class Chip(val mark: Int, val row: Int, val text: String, val year: String, val width: Float, val textWidth: Float)
+  class Chip internal constructor(val mark: Int, val row: Int, internal val text: TextLayer, internal val year: TextLayer, val width: Float)
 
   private val chips = HashMap<GridLayout, List<Chip>>()
   private val chipSize get() = 15 * sp
@@ -1363,7 +1393,6 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val words = words ?: return emptyList()
     if (chips.size > 12) chips.clear()
     val out = ArrayList<Chip>()
-    chipText.textSize = chipSize
     val room = chipHeight + 3 * dp
     var end = Double.NEGATIVE_INFINITY
     for (k in layout.marks.indices) {
@@ -1376,10 +1405,9 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       val date = LocalDate.ofEpochDay(snapshot.days[position].toLong())
       val text = if (layout.period == Period.Year) words.year(date) else words.shortMonth(date)
       val year = if (layout.period == Period.Year) "" else " " + words.year(date)
-      chipText.typeface = semibold
-      val width = chipText.measureText(text)
-      chipText.typeface = regular
-      out += Chip(k, row, text, year, width + chipText.measureText(year) + 18 * dp, width)
+      val first = TextLayer(chipText, text)
+      val second = TextLayer(chipYear, year)
+      out += Chip(k, row, first, second, first.width + second.width + 18 * dp)
     }
     chips[layout] = out
     return out
@@ -1390,18 +1418,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val chips = chips[layout] ?: return
     val alpha = GridModel.smooth(dateAlpha) * (if (reflow.isMoving) reflow.value.coerceIn(0f, 1f) else 1f)
     val high = chipHeight
-    chipText.textSize = chipSize
-    chipText.typeface = semibold
-    val middle = (chipText.ascent() + chipText.descent()) / 2
-    // Rows grow with the index, so the first on screen is found at once.
-    var from = 0
-    var to = chips.size
-    val topRow = (model.scroll - layout.first - high) / layout.pitch - 1
-    while (from < to) {
-      val at = (from + to) / 2
-      if (chips[at].row < topRow) from = at + 1 else to = at
-    }
-    for (k in from until chips.size) {
+    for (k in firstChip(layout, chips) until chips.size) {
       val chip = chips[k]
       val mid = chipMiddle(layout, chip)
       if (mid > model.metrics.height + high) break
@@ -1414,16 +1431,36 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       stroke.color = Color.BLACK
       stroke.alpha = (41 * alpha).toInt()
       c.drawRoundRect(rect, 9 * dp, 9 * dp, stroke)
-      val base = mid - middle
+      val base = mid - chipMiddle
       val monthFirst = !layout.rtl
-      chipText.typeface = semibold
-      chipText.color = 0xFF0F0F0F.toInt()
-      chipText.alpha = (255 * alpha).toInt()
-      c.drawText(chip.text, if (monthFirst) x + 9 * dp else x + chip.width - 9 * dp - chip.textWidth, base, chipText)
-      chipText.typeface = regular
-      chipText.color = 0xFF6B6B6B.toInt()
-      chipText.alpha = (255 * alpha).toInt()
-      c.drawText(chip.year, if (monthFirst) x + 9 * dp + chip.textWidth else x + 9 * dp, base, chipText)
+      chip.text.paint(c, if (monthFirst) x + 9 * dp else x + chip.width - 9 * dp - chip.text.width, base, alpha)
+      chip.year.paint(c, if (monthFirst) x + 9 * dp + chip.text.width else x + 9 * dp, base, alpha)
+    }
+  }
+
+  private val chipText = heading(semibold, chipSize)
+  private val chipYear = heading(regular, chipSize)
+  private val chipMiddle = (chipText.ascent() + chipText.descent()) / 2
+
+  /** Rows grow with the index, so the first on screen is found at once. */
+  private fun firstChip(layout: GridLayout, chips: List<Chip>): Int {
+    var from = 0
+    var to = chips.size
+    val topRow = (model.scroll - layout.first - chipHeight) / layout.pitch - 1
+    while (from < to) {
+      val at = (from + to) / 2
+      if (chips[at].row < topRow) from = at + 1 else to = at
+    }
+    return from
+  }
+
+  private fun prepareChips(layout: GridLayout, snapshot: IndexSnapshot) {
+    val chips = chips(layout, snapshot)
+    for (k in firstChip(layout, chips) until chips.size) {
+      val chip = chips[k]
+      if (chipMiddle(layout, chip) > model.metrics.height + chipHeight) break
+      chip.text.prepare(0xFF0F0F0F.toInt())
+      chip.year.prepare(0xFF6B6B6B.toInt())
     }
   }
 
@@ -1434,8 +1471,13 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     private const val FAST = 5f
 
     /** Finished pictures a frame takes at most. */
+    /** Grids are drawn at once at most. */
+    private const val GRIDS = 3
+
+    /** Texts on tiles that are kept. */
+    private const val TEXTS = 256
     private const val TAKEN_PER_FRAME = 4
-    private const val PAGES_PER_FRAME = 1
+    private const val PAGES_PER_FRAME = 2
     private const val PRESS_DELAY = 70
     const val SELECT_MS = 420L
     private const val DONE_MS = 1400f

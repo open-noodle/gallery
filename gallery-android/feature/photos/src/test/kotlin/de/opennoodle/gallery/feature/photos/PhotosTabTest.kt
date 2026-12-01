@@ -73,6 +73,9 @@ import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.motion.Haptics
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.timeline.GridPictures
+import de.opennoodle.gallery.ui.design.shell.DisplayOptionsButton
+import de.opennoodle.gallery.ui.timeline.overview.OverviewTiles
+import de.opennoodle.gallery.ui.design.shell.Grouping
 import de.opennoodle.gallery.ui.timeline.TimelineView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -129,10 +132,13 @@ class PhotosTabTest {
   private val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
   private val model = PhotosModel(scope, timelines, settings, status, link)
   private val squares = Squares(BitmapGraphics)
-  private val pictures = GridPictures(
-    { Pages(scope, BitmapGraphics, { emptyList() }, { _, _ -> awaitCancellation() }, squares, Dispatchers.Unconfined, { 0 }, 1, it) },
-    { Tiles(scope, BitmapGraphics, { emptyList() }, { _, _ -> awaitCancellation() }, BitmapGraphics::hash, squares, Dispatchers.Unconfined, { 0 }, 1, it) },
-    ImageBudgets.of(8L shl 30, false),
+  private fun tiles(onReady: () -> Unit) =
+    Tiles(scope, BitmapGraphics, { emptyList() }, { _, _ -> awaitCancellation() }, BitmapGraphics::hash, squares, Dispatchers.Unconfined, { 0 }, 1, onReady)
+  private val pictures = PhotosPictures(
+    GridPictures(
+      { Pages(scope, BitmapGraphics, { emptyList() }, { _, _ -> awaitCancellation() }, squares, Dispatchers.Unconfined, { 0 }, 1, it) }, ::tiles, ImageBudgets.of(8L shl 30, false),
+    ),
+    OverviewTiles(make = ::tiles), OverviewTiles(make = ::tiles),
   )
   private val dock = DockFold(1f)
   private val host = TabHost(Tab.Photos, dock).apply {
@@ -156,7 +162,10 @@ class PhotosTabTest {
           GalleryTheme {
             Box(Modifier.testTag("window").background(MaterialTheme.colorScheme.surface)) {
               PhotosTab(host, model, pictures, hooks = hooks)
-              Row(Modifier.testTag("actions")) { host.actions?.invoke(this) }
+              Row(Modifier.testTag("actions")) {
+                host.actions?.invoke(this)
+                host.display?.let { DisplayOptionsButton(it) }
+              }
             }
           }
         }
@@ -249,6 +258,33 @@ class PhotosTabTest {
     assertFalse(host.selecting)
     hold()
     assertFalse(host.selecting)
+  }
+
+  // ---- Years and Months
+
+  @Test fun `Years, Months and All are one list, and what is covered asks for nothing`() {
+    show()
+    val all = host.title
+    assertFalse(view.hold)
+    compose.runOnIdle { host.grouping!!.choose(Grouping.Years) }
+    compose.waitForIdle()
+    assertTrue(view.hold)
+    assertEquals("Years", host.title!!.text)
+    compose.onNodeWithTag("display-options").performClick()
+    compose.onNodeWithTag("display:Smaller photos").assertDoesNotExist()
+    compose.runOnIdle { host.grouping!!.choose(Grouping.All) }
+    compose.waitForIdle()
+    assertFalse(view.hold)
+    assertEquals(all, host.title)
+    assertEquals("looking moved nothing", 0.0, view.model.scroll, 0.0)
+  }
+
+  @Test fun `selecting says so also when it was begun before Years were opened`() {
+    show()
+    compose.runOnIdle { model.selection.value!!.set(view.model.snapshot!!, 0..1, true) }
+    compose.runOnIdle { host.grouping!!.choose(Grouping.Years) }
+    compose.waitForIdle()
+    assertEquals("2 selected", host.title!!.text)
   }
 
   // ---- display options

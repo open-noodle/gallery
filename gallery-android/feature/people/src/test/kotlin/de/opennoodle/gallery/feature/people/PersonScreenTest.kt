@@ -1,0 +1,304 @@
+package de.opennoodle.gallery.feature.people
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextReplacement
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.Person
+import de.opennoodle.gallery.core.api.PersonDetails
+import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.image.ImageError
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.SpaceRole
+import kotlinx.coroutines.CompletableDeferred
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import java.time.LocalDate
+
+/** `person.page.dart`, `person_sliver_app_bar.dart`, `person_option_sheet.widget.dart`, `person_edit_birthday_modal_test.dart`. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w800dp-h1280dp-mdpi")
+class PersonScreenTest {
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+  private val today = LocalDate.of(2026, 12, 1)
+  private val ann = person("Ann", birth = LocalDate.of(1990, 1, 2))
+  private val ben = person("Ben", space = "space")
+  private var state by mutableStateOf(PersonState())
+  private val named = ArrayList<Pair<PersonRef, String>>()
+  private val born = ArrayList<Pair<PersonRef, LocalDate>>()
+  private val asked = ArrayList<List<RowKey>>()
+  private var retries = 0
+  private var answer: AppError? = null
+  private val grid = PlainGrid { throw ImageError.Missing() }
+
+  private val actions = object : PersonActions {
+    override suspend fun name(person: PersonRef, name: String): AppError? {
+      named += person to name
+      return answer
+    }
+
+    override suspend fun birthday(person: PersonRef, day: LocalDate): AppError? {
+      born += person to day
+      return answer
+    }
+
+    override suspend fun details(rows: List<RowKey>): List<AssetDetails> {
+      asked += rows
+      return emptyList()
+    }
+
+    override fun retry() {
+      retries++
+    }
+
+    override fun back() = Unit
+  }
+
+  private fun state(person: Person?, photos: PhotosState = PhotosState.Photos(snapshot(12), "ann"), role: SpaceRole? = SpaceRole.Editor, online: Boolean = true, error: AppError? = null) =
+    PersonState(PersonDetails(person, error), photos, EditRules(context(online), listOf(space("space", role)).associateBy { it.id }))
+
+  private fun show(person: Person?, photos: PhotosState = PhotosState.Photos(snapshot(12), "ann"), role: SpaceRole? = SpaceRole.Editor, online: Boolean = true, error: AppError? = null) {
+    state = state(person, photos, role, online, error)
+    compose.setContent { Window { PersonScreen(state, DrawnFaces(), grid, actions, today = today) } }
+  }
+
+  private fun change(to: PersonState) {
+    state = to
+    compose.waitForIdle()
+  }
+
+  private fun gone(tag: String) = compose.onAllNodesWithTag(tag).assertCountEquals(0)
+
+  // Who they are
+
+  @Test
+  fun `the header says who they are, how many photos, when they were born and how old they are`() {
+    show(ann)
+    compose.onNodeWithTag("header-name").assertTextEquals("Ann").assert(isHeading())
+    compose.onNodeWithText("12 items").assertIsDisplayed()
+    compose.onNode(hasText("Jan 2, 1990 (36 years old)")).assertIsDisplayed()
+    change(state(ann.copy(birthDate = LocalDate.of(2025, 10, 1))))
+    compose.onNodeWithText("Oct 1, 2025 (1 year, 2 months old)").assertIsDisplayed()
+    change(state(ann.copy(birthDate = LocalDate.of(2026, 11, 1))))
+    compose.onNodeWithText("Nov 1, 2026 (1 month old)").assertIsDisplayed()
+    change(state(ann.copy(birthDate = LocalDate.of(2027, 1, 1))))
+    compose.onNodeWithText("Jan 1, 2027").assertIsDisplayed()
+  }
+
+  @Test
+  fun `before anything is known nothing is said of the server`() {
+    state = PersonState()
+    compose.setContent { Window { PersonScreen(state, DrawnFaces(), grid, actions, today = today) } }
+    gone("offline")
+    gone("person-more")
+  }
+
+  @Test
+  fun `the name moves into the bar when the header has gone`() {
+    show(ann, PhotosState.Photos(snapshot(400), "ann"))
+    compose.onAllNodesWithText("Ann").assertCountEquals(1)
+    compose.onNodeWithTag("person-photos").performScrollToIndex(300)
+    compose.waitForIdle()
+    compose.onNodeWithText("Ann").assertIsDisplayed()
+    gone("person-header")
+  }
+
+  // Who may change them
+
+  private fun touchable(tag: String) = compose.onNodeWithTag(tag).fetchSemanticsNode().config.contains(SemanticsActions.OnClick)
+
+  @Test
+  fun `an editor is asked for what is not known, and may change the rest`() {
+    show(person("x", "", space = "space"))
+    compose.onNodeWithText("Add a name").assertIsDisplayed()
+    compose.onNodeWithText("Add a birthday").assertIsDisplayed()
+    assertTrue(touchable("header-name") && touchable("header-birthday"))
+    change(state(ann))
+    assertTrue("the viewer's own", touchable("header-name") && touchable("header-birthday"))
+  }
+
+  @Test
+  fun `a viewer sees what is known and is asked for nothing`() {
+    show(ben.copy(birthDate = LocalDate.of(1990, 1, 2)), role = SpaceRole.Viewer)
+    assertEquals(listOf(false, false), listOf("header-name", "header-birthday").map(::touchable))
+    gone("person-more")
+    change(state(person("x", "", space = "space"), role = SpaceRole.Viewer))
+    for (tag in listOf("header-name", "header-birthday", "person-more")) gone(tag)
+  }
+
+  @Test
+  fun `without the server it is said of what would need it`() {
+    show(ann, online = false)
+    assertEquals(listOf(false, false), listOf("header-name", "header-birthday").map(::touchable))
+    compose.onNodeWithTag("offline").assertIsDisplayed()
+    compose.onNodeWithTag("person-more").performClick()
+    compose.onNodeWithTag("option-name").assertIsNotEnabled()
+    compose.onNodeWithTag("option-birthday").assertIsNotEnabled()
+    compose.onAllNodes(hasText("Offline") and hasAnyAncestor(hasTestTag("person-options"))).assertCountEquals(2)
+  }
+
+  @Test
+  fun `the options are the name and the birthday, as they are, and nothing else`() {
+    show(ann)
+    compose.onNodeWithTag("person-more").performClick()
+    compose.onNodeWithTag("option-birthday").assertIsEnabled().assertTextEquals("Edit birthday")
+    compose.onNodeWithTag("option-name").performClick()
+    compose.onNodeWithTag("person-name-field").performTextReplacement("Anna")
+    compose.onNodeWithTag("save").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(ann.ref to "Anna"), named)
+    gone("person-name-field")
+    gone("person-options")
+    change(state(ben))
+    compose.onNodeWithTag("person-more").performClick()
+    compose.onNodeWithTag("option-birthday").assertTextEquals("Add a birthday")
+  }
+
+  @Test
+  fun `an editor who is made a viewer has nothing open any more`() {
+    show(ben)
+    compose.onNodeWithTag("person-more").performClick()
+    compose.onNodeWithTag("option-name").assertIsDisplayed()
+    change(state(ben, role = SpaceRole.Viewer))
+    gone("option-name")
+  }
+
+  // The birthday
+
+  @Test
+  fun `the birthday begins where it was, and goes as the day that was chosen to the profile that is shown`() {
+    show(ben.copy(birthDate = LocalDate.of(1990, 1, 2)))
+    compose.onNodeWithTag("header-birthday").performClick()
+    compose.onNodeWithTag("birthday").assertIsDisplayed()
+    compose.onNodeWithText("Tuesday, January 16, 1990", substring = true).performClick()
+    compose.onNodeWithTag("save").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(ben.ref to LocalDate.of(1990, 1, 16)), born)
+    gone("birthday")
+  }
+
+  @Test
+  fun `without one it begins thirty years ago, and is saved as it stands`() {
+    show(ben)
+    compose.onNodeWithTag("header-birthday").performClick()
+    compose.onNodeWithTag("save").performClick()
+    compose.waitForIdle()
+    assertEquals(LocalDate.of(1996, 1, 1), born.single().second)
+  }
+
+  @Test
+  fun `a day to come cannot be chosen`() {
+    show(ben.copy(birthDate = today))
+    compose.onNodeWithTag("header-birthday").performClick()
+    compose.onNodeWithText("Wednesday, December 2, 2026", substring = true).assertIsNotEnabled()
+    compose.onNodeWithText("Tuesday, December 1, 2026", substring = true).assertIsEnabled()
+  }
+
+  @Test
+  fun `a birthday that was not saved stays, with why`() {
+    answer = AppError.Validation("Validation failed")
+    show(ben)
+    compose.onNodeWithTag("header-birthday").performClick()
+    compose.onNodeWithTag("save").performClick()
+    compose.onNodeWithText("Unable to save date of birth").assertIsDisplayed()
+    compose.onNodeWithTag("cancel").performClick()
+    gone("birthday")
+  }
+
+  @Test
+  @Config(qualifiers = "w915dp-h412dp-land-mdpi")
+  fun `in a low window the birthday is typed, and can be saved there`() {
+    state = state(ben)
+    compose.setContent { Window(PhoneLying) { PersonScreen(state, DrawnFaces(), grid, actions, today = today) } }
+    compose.onNodeWithTag("header-birthday").performClick()
+    compose.onNode(hasSetTextAction()).assertIsDisplayed()
+    compose.onNodeWithTag("save").assertIsDisplayed().performClick()
+    compose.waitForIdle()
+    assertEquals(LocalDate.of(1996, 1, 1), born.single().second)
+  }
+
+  // Their photos
+
+  @Test
+  fun `details are asked for a page at a time`() {
+    show(ann, PhotosState.Photos(snapshot(1_000), "ann"))
+    compose.waitForIdle()
+    assertTrue("${asked.size}", asked.isNotEmpty() && asked.all { it.size in 100..200 } && asked.size <= 2)
+    compose.onNodeWithTag("person-photos").performScrollToIndex(700)
+    compose.waitForIdle()
+    assertTrue(asked.last().any { it == RowKey(0, 701) })
+  }
+
+  @Test
+  fun `no photos, not yet, and not now`() {
+    show(ann, PhotosState.Loading)
+    for (tag in listOf("photos-empty", "photos-missing")) gone(tag)
+    compose.onNodeWithTag("header-name").assertIsDisplayed()
+    change(state(ann, PhotosState.Empty))
+    compose.onNodeWithText("No photos found for this person").assertIsDisplayed()
+    change(state(ann, PhotosState.Missing(AppError.Unreachable)))
+    compose.onNodeWithText("They show here as soon as the server answers.").assertIsDisplayed()
+    compose.onNodeWithTag("retry").performClick()
+    assertEquals(1, retries)
+    change(state(ann, PhotosState.Missing(null)))
+    compose.onNodeWithText("The photos could not be loaded").assertIsDisplayed()
+    compose.onAllNodesWithText("They show here as soon as the server answers.").assertCountEquals(0)
+  }
+
+  @Test
+  fun `nobody, not yet, and not now`() {
+    show(null)
+    compose.onNodeWithTag("person-loading", useUnmergedTree = true).assertExists()
+    for (error in listOf(AppError.Gone, AppError.Forbidden, AppError.Unsupported)) {
+      change(state(null, error = error))
+      compose.onNodeWithText("This person isn't available").assertIsDisplayed()
+      gone("retry")
+    }
+    change(state(null, error = AppError.Unreachable))
+    compose.onNodeWithText("They show here as soon as the server answers.").assertIsDisplayed()
+    compose.onNodeWithTag("retry").performClick()
+    assertEquals(1, retries)
+  }
+
+  @Test
+  fun `a process that ended comes back to the birthday that was chosen`() {
+    val tester = StateRestorationTester(compose)
+    state = state(ben.copy(birthDate = LocalDate.of(1990, 1, 2)))
+    tester.setContent { Window { PersonScreen(state, DrawnFaces(), grid, actions, today = today) } }
+    compose.onNodeWithTag("header-birthday").performClick()
+    compose.onNodeWithText("Tuesday, January 16, 1990", substring = true).performClick()
+    tester.emulateSavedInstanceStateRestore()
+    compose.onNodeWithTag("save").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(ben.ref to LocalDate.of(1990, 1, 16)), born)
+  }
+}

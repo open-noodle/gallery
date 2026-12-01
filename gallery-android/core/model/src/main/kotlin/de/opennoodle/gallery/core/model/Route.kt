@@ -49,8 +49,16 @@ sealed interface Route {
   @Serializable
   data class Space(val id: RemoteId) : Route
 
+  /** Everybody: the viewer's own people and those of the spaces in their timeline. */
   @Serializable
-  data class Person(val id: RemoteId) : Route
+  data object People : Route
+
+  @Serializable
+  data class SpacePeople(val space: RemoteId) : Route
+
+  /** With a [space], the person that space knows by this id. A link has none, and may mean either. */
+  @Serializable
+  data class Person(val id: RemoteId, val space: RemoteId? = null) : Route
 
   /** Null [id] is today's lane. */
   @Serializable

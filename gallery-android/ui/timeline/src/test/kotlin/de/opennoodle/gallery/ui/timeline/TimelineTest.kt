@@ -31,7 +31,10 @@ import de.opennoodle.gallery.ui.design.strings.AppLocale
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
 import java.util.concurrent.TimeUnit
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.api.TimelineAnchor
 import org.junit.Assert.assertEquals
+import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -153,6 +156,40 @@ class TimelineTest {
     stage.isShown = true
     compose.waitForIdle()
     assertEquals(y, view.rectOf(row)?.top ?: -1f, 2f)
+  }
+
+  @Test fun `Years and Months ask where it is and put it somewhere`() {
+    val list = photos(5000)
+    stage.snapshot = list
+    compose.setContent { stage.Show() }
+    compose.waitForIdle()
+    compose.runOnIdle { stage.state.show(list.key(2500), list.days[2500]) }
+    compose.waitForIdle()
+    assertEquals(list.key(2500), stage.state.position()!!.row)
+    assertTrue(view.rectOf(list.key(2500))!!.top >= 0)
+    compose.runOnIdle { stage.state.show(RowKey(9, 9), list.days[1200]) }
+    compose.waitForIdle()
+    assertEquals("a photo that is gone is found by its day", list.days[1200], stage.state.position()!!.day)
+  }
+
+  @Test fun `put somewhere before there are photos it goes there when they come`() {
+    val list = photos(5000)
+    compose.setContent { stage.Show() }
+    compose.waitForIdle()
+    compose.runOnIdle { stage.state.show(list.key(2500), list.days[2500]) }
+    stage.snapshot = list
+    compose.waitForIdle()
+    assertEquals(list.key(2500), stage.state.position()!!.row)
+  }
+
+  @Test fun `put somewhere while the list came but has no room yet, it goes there`() {
+    val list = photos(5000)
+    val grid = TimelineView(ApplicationProvider.getApplicationContext())
+    grid.submit(list)
+    assertTrue(grid.land(TimelineAnchor(list.key(2500), list.days[2500], GridModel.UNDER_HEADER)))
+    grid.layout(0, 0, 1080, 2000)
+    assertEquals(2500, grid.model.topPosition())
+    assertFalse(grid.land(TimelineAnchor(list.key(1), list.days[1], 0)))
   }
 
   @Test fun `another list starts at the top`() {

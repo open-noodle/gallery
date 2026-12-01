@@ -3,6 +3,8 @@ package de.opennoodle.gallery.core.sync
 import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.HidePreview
 import de.opennoodle.gallery.core.api.MemberPermission
+import de.opennoodle.gallery.core.api.Person
+import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.db.NewAlbum
 import de.opennoodle.gallery.core.db.NewSpace
 import de.opennoodle.gallery.core.http.ApiRequest
@@ -20,8 +22,9 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.time.Instant
+import java.time.LocalDate
 
-/** What changes albums and spaces on the server. Read by hand, like a sync: the answers of older servers have fewer fields. */
+/** What changes albums, spaces and people on the server. Read by hand, like a sync: the answers of older servers have fewer fields. */
 internal class CollectionServer(private val transport: HttpTransport) {
   /** What it did with one photo. [error] is null when it is new there. */
   class Added(val added: List<RemoteId>, val already: List<RemoteId>, val failed: Map<RemoteId, AppError>)
@@ -177,6 +180,35 @@ internal class CollectionServer(private val transport: HttpTransport) {
   suspend fun moveAlbum(space: RemoteId, album: RemoteId, folder: RemoteId?) =
     call("PUT", SPACES + listOf("$space", "albums", "$album", "folder"), "folderId" to (folder?.let { JsonPrimitive("$it") } ?: JsonNull))
 
+  // People
+
+  /** The viewer's own. A day is sent as one, without a time that another zone could move. */
+  suspend fun editPerson(person: RemoteId, name: String?, birthDate: LocalDate?) =
+    call("PATCH", listOf("people", "$person"), "name" to name?.let(::JsonPrimitive), "birthDate" to birthDate?.let { JsonPrimitive("$it") })
+
+  /** One of a space, for its editors. */
+  suspend fun editSpacePerson(space: RemoteId, person: RemoteId, name: String?, birthDate: LocalDate?) = call(
+    "PUT", SPACES + listOf("$space", "people", "$person"), "name" to name?.let(::JsonPrimitive), "birthDate" to birthDate?.let { JsonPrimitive("$it") },
+  )
+
+  /**
+   * Who is on a photo of somebody else's: the people of the space it is seen through, by that space's ids, where the server says
+   * which that is.
+   */
+  suspend fun peopleOn(asset: RemoteId): List<Person> {
+    val answer = json("GET", listOf("assets", "$asset")) as? JsonObject ?: throw AppException(AppError.Unreachable)
+    val space = Payload(answer).idOrNull("resolvedSpaceId")
+    return Payload(answer).list("people").filterIsInstance<JsonObject>().map(::Payload).mapNotNull { person ->
+      if (person.bool("isHidden")) return@mapNotNull null
+      val inSpace = person.idOrNull("spacePersonId").takeIf { space != null }
+      Person(
+        if (inSpace != null) PersonRef(inSpace, space) else PersonRef(person.idOrNull("id") ?: return@mapNotNull null),
+        ServerText.line(person.text("name")), person.timeOrNull("birthDate")?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY)) }, person.timeOrNull("updatedAt"),
+        isPet = person.text("type") == "pet",
+      )
+    }
+  }
+
   // Null leaves a field out; JsonNull sends one.
   private suspend fun call(method: String, path: List<String>, vararg body: Pair<String, JsonElement?>) {
     execute(method, path, body)
@@ -198,6 +230,7 @@ internal class CollectionServer(private val transport: HttpTransport) {
   companion object {
     private val ALBUMS = listOf("albums")
     private val SPACES = listOf("shared-spaces")
+    private const val DAY = 86_400_000L
     private fun folders(space: RemoteId) = SPACES + listOf("$space", "album-folders")
 
     fun wire(order: AlbumOrder) = if (order == AlbumOrder.OldestFirst) "asc" else "desc"

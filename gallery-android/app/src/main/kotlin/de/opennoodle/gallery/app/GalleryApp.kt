@@ -1,9 +1,16 @@
 package de.opennoodle.gallery.app
 
 import android.app.Application
+import android.content.Context
 import android.os.StrictMode
+import android.util.Log
+import androidx.work.Configuration
+import de.opennoodle.gallery.app.platform.LanguageSetting
+import de.opennoodle.gallery.feature.widget.WidgetHost
+import de.opennoodle.gallery.feature.widget.Widgets
+import de.opennoodle.gallery.ui.design.strings.Strings
 
-class GalleryApp : Application() {
+class GalleryApp : Application(), WidgetHost, Configuration.Provider {
   lateinit var graph: AppGraph
     private set
 
@@ -12,6 +19,14 @@ class GalleryApp : Application() {
     if (BuildConfig.DEBUG) strictMode()
     graph = AppGraph(this)
   }
+
+  override suspend fun widgets(): Widgets = graph.core.await().widgets
+  override fun strings(): Strings = graph.stringsNow()
+  override fun localized(base: Context): Context = LanguageSetting.wrap(base)
+
+  /** Made when a widget wants it, not at every start. Its jobs' numbers are not those of `AndroidJobs`. */
+  override val workManagerConfiguration: Configuration
+    get() = Configuration.Builder().setJobSchedulerJobIdRange(100_000, 199_999).setMinimumLoggingLevel(Log.WARN).build()
 
   private fun strictMode() {
     StrictMode.setThreadPolicy(StrictMode.ThreadPolicy.Builder().detectAll().penaltyLog().build())

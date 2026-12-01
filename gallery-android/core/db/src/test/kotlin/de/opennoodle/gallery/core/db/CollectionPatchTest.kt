@@ -95,7 +95,14 @@ class CollectionPatchTest {
     field("a folder moved", "g", null, "h", RemoteTable.SharedSpaceAlbumFolder, "parent_id", "f", line = { folderLine(parent = it as String?) }) { db.write { patchFolderMoved(id("f"), null, at) } },
     link("a folder deleted", RemoteTable.SharedSpaceAlbumFolder, false, "f", line = { folderLine() }) { db.write { patchFolderDeleted(id("space"), id("f"), at) } },
     field("what was in a folder that is deleted", "f", "g", "h", RemoteTable.SharedSpaceAlbumLink, "folder_id", "space", "album", line = { linkLine(folder = it as String?) }) { db.write { patchFolderDeleted(id("space"), id("f"), at) } },
+
+    field("the name of a person", "Ann", "mine", "theirs", RemoteTable.Person, "name", "ann", line = { personLine(it as String) }) { db.write { patchPerson(id("ann"), "mine", null, at) } },
+    field("a name taken away", "Ann", "", "theirs", RemoteTable.Person, "name", "ann", line = { personLine(it as String) }) { db.write { patchPerson(id("ann"), "", null, at) } },
+    field("a birthday", null, 864L, 432L, RemoteTable.Person, "birth_date", "ann", line = { personLine(birth = it as Long?) }) { db.write { patchPerson(id("ann"), null, 864, at) } },
   )
+
+  private suspend fun World.personLine(name: String = "Ann", birth: Long? = null) =
+    db.write { upsert(RemoteTable.Person, id("ann"), 0L, 0L, id(viewer), name, null, false, false, null, birth) }
 
   private suspend fun World.edit(name: String? = null, description: String? = null, createdAt: Long? = null, order: String? = null, activity: Boolean? = null, cover: String? = null) =
     db.write { patchAlbum(id("album"), name, description, createdAt, order, activity, cover?.let { id(it) }, at) }
@@ -117,6 +124,7 @@ class CollectionPatchTest {
     folderLine()
     folder("g", "space")
     folder("h", "space")
+    personLine()
     for (name in listOf("new", "other", "mine", "theirs")) id(name)
   }
 
@@ -280,6 +288,7 @@ class CollectionPatchTest {
       patchFolderMoved(id("gone"), null, at)
       patchAddedToAlbum(id("gone"), listOf(id("a")), at)
       patchAddedToSpace(id("gone"), listOf(id("a")), at)
+      patchPerson(id("gone"), "x", 1, at)
     }
     assertEquals(0L, patches())
   }

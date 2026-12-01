@@ -459,7 +459,7 @@ class TimelineViewTest {
     assertTrue("the handle was not held", view.scrubber.isActive)
     for (k in 1..10) {
       frames()
-      touch(MotionEvent.ACTION_MOVE, x, view.scrubber.top + (view.scrubber.bottom - view.scrubber.top) * fraction * k / 10)
+      touch(MotionEvent.ACTION_MOVE, x, view.scrubTop + (view.scrubBottom - view.scrubTop) * fraction * k / 10)
     }
   }
 
@@ -494,6 +494,20 @@ class TimelineViewTest {
     touch(MotionEvent.ACTION_MOVE, WIDTH - 10f, before + 61)
     assertEquals("nor when it starts to move", before + 1, view.scrubber.handleY, .5f)
     touch(MotionEvent.ACTION_UP, WIDTH - 10f, before + 60)
+  }
+
+  @Test fun `a list that changes while it is scrubbed changes the ribbon with it`() {
+    show()
+    scrubTo(.5f)
+    view.submit(photos(21_000))
+    frames(3)
+    assertTrue(view.scrubber.isActive)
+    val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+    view.draw(Canvas(bitmap))
+    // What is drawn at the edge, away from the photos, is the ribbon.
+    val column = (0 until HEIGHT).map { bitmap.getPixel(WIDTH - 8, it) }.toSet()
+    assertTrue("${column.size} colors", column.size > 20)
+    touch(MotionEvent.ACTION_UP, WIDTH - 10f, 1000f)
   }
 
   @Test fun `the system's back gesture leaves the handle alone while it shows`() {

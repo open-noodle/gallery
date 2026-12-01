@@ -15,6 +15,8 @@ data class AppSettings(
   val haptics: Boolean = true,
   val readOnly: Boolean = false,
   val photoGrid: PhotoGridSettings = PhotoGridSettings(),
+  val peopleSort: PeopleSort = PeopleSort.PhotoCount,
+  val peopleFilter: PeopleFilter = PeopleFilter.All,
 )
 
 /** How photos are laid out and marked. */

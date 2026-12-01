@@ -246,19 +246,19 @@ internal class GridNodes(private val view: TimelineView) : ExploreByTouchHelper(
   private fun scrubber(node: AccessibilityNodeInfoCompat, words: GridWords) {
     node.className = SEEK_BAR
     node.contentDescription = words.scrubber
-    node.stateDescription = view.scrubber.description()
-    node.setRangeInfo(RangeInfoCompat.obtain(RangeInfoCompat.RANGE_TYPE_PERCENT, 0f, 100f, view.scrubber.fraction * 100))
+    node.stateDescription = view.scrubber.description
+    node.setRangeInfo(RangeInfoCompat.obtain(RangeInfoCompat.RANGE_TYPE_PERCENT, 0f, 100f, view.scrubbedFraction * 100))
     node.setBoundsInParent(scrubberBounds())
     node.addAction(AccessibilityActionCompat.ACTION_SET_PROGRESS)
-    if (view.scrubber.fraction < 1f) node.addAction(AccessibilityActionCompat.ACTION_SCROLL_FORWARD)
-    if (view.scrubber.fraction > 0f) node.addAction(AccessibilityActionCompat.ACTION_SCROLL_BACKWARD)
+    if (view.scrubbedFraction < 1f) node.addAction(AccessibilityActionCompat.ACTION_SCROLL_FORWARD)
+    if (view.scrubbedFraction > 0f) node.addAction(AccessibilityActionCompat.ACTION_SCROLL_BACKWARD)
   }
 
   private fun scrubberBounds(): Rect {
     val width = (TOUCH * model.metrics.dp).roundToInt()
     val left = if (model.metrics.rtl) 0 else view.width - width
-    val top = view.scrubber.top.roundToInt()
-    return Rect(left, top, left + width, max(top + 1, view.scrubber.bottom.roundToInt()))
+    val top = view.scrubTop.roundToInt()
+    return Rect(left, top, left + width, max(top + 1, view.scrubBottom.roundToInt()))
   }
 
   // ---- what can be done
@@ -271,7 +271,7 @@ internal class GridNodes(private val view: TimelineView) : ExploreByTouchHelper(
       android.R.id.accessibilityActionSetProgress -> scrubbed {
         val percent = arguments?.getFloat(AccessibilityNodeInfoCompat.ACTION_ARGUMENT_PROGRESS_VALUE) ?: 0f
         view.scrubber.start(view.scrubber.handleY)
-        view.scrubber.move(view.scrubber.top + (view.scrubber.bottom - view.scrubber.top) * percent / 100)
+        view.scrubber.move(view.scrubTop + (view.scrubBottom - view.scrubTop) * percent / 100)
         view.scrubber.end(view.clock())
         view.invalidate()
       }
@@ -312,7 +312,7 @@ internal class GridNodes(private val view: TimelineView) : ExploreByTouchHelper(
     val position = if (id == SCRUBBER || isPeriod(id)) -1 else positionOf(id)
     event.contentDescription = when {
       words == null || snapshot == null -> ""
-      id == SCRUBBER -> view.scrubber.description()
+      id == SCRUBBER -> view.scrubber.description
       position >= 0 -> words.full(LocalDate.ofEpochDay(snapshot.days[position].toLong()))
       else -> ""
     }

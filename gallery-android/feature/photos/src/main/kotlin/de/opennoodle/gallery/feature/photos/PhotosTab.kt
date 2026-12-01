@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.LibraryView
 import de.opennoodle.gallery.core.api.PhotoGridSettings
@@ -36,24 +37,26 @@ import de.opennoodle.gallery.core.api.SavedSelection
 import de.opennoodle.gallery.core.api.SelectionState
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.backup.TileUpload
+import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.DisplayGroup
 import de.opennoodle.gallery.ui.design.shell.DisplayOption
 import de.opennoodle.gallery.ui.design.shell.DisplayOptions
-import de.opennoodle.gallery.ui.design.shell.DisplayOptionsButton
+import de.opennoodle.gallery.ui.design.shell.Grouping
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.shell.TabHost
 import de.opennoodle.gallery.ui.design.shell.TabTitle
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.timeline.AppGridWords
 import de.opennoodle.gallery.ui.timeline.FactsLoader
 import de.opennoodle.gallery.ui.timeline.GridListener
 import de.opennoodle.gallery.ui.timeline.GridPictures
-import de.opennoodle.gallery.ui.timeline.GridSelection
 import de.opennoodle.gallery.ui.timeline.GridRoom
+import de.opennoodle.gallery.ui.timeline.GridSelection
 import de.opennoodle.gallery.ui.timeline.GridStyle
 import de.opennoodle.gallery.ui.timeline.Levels
 import de.opennoodle.gallery.ui.timeline.MarkRules
@@ -64,7 +67,17 @@ import de.opennoodle.gallery.ui.timeline.TileUploads
 import de.opennoodle.gallery.ui.timeline.Timeline
 import de.opennoodle.gallery.ui.timeline.TimelineOptions
 import de.opennoodle.gallery.ui.timeline.TimelineState
-import de.opennoodle.gallery.ui.timeline.AppGridWords
+import de.opennoodle.gallery.ui.timeline.overview.OverviewListener
+import de.opennoodle.gallery.ui.timeline.overview.OverviewRoom
+import de.opennoodle.gallery.ui.timeline.overview.OverviewState
+import de.opennoodle.gallery.ui.timeline.overview.OverviewTiles
+import de.opennoodle.gallery.ui.timeline.overview.TimelineLayers
+import de.opennoodle.gallery.ui.timeline.overview.cardSizeGroup
+import de.opennoodle.gallery.ui.timeline.overview.dayHeadingsOption
+import de.opennoodle.gallery.ui.timeline.overview.libraryViewGroup
+import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewInTab
+import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewIndex
+import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewState
 import de.opennoodle.gallery.ui.timeline.rememberTimeOnScreen
 import de.opennoodle.gallery.ui.timeline.rememberTimelineState
 import kotlinx.coroutines.flow.Flow
@@ -84,9 +97,27 @@ class PhotosHooks(
   val lane: (@Composable () -> Unit)? = null,
 )
 
-/** The Photos tab: every photo, and why there is none. [pictures] outlive the page and belong to whoever made them. */
+/** Those of the grid, and those on the cards of Years and Months. They outlive the page and belong to whoever made them. */
+class PhotosPictures(val grid: GridPictures, val years: OverviewTiles, val months: OverviewTiles) : AutoCloseable {
+  override fun close() {
+    grid.close()
+    years.close()
+    months.close()
+  }
+
+  companion object {
+    /** [details] are those of the photos that are shown. */
+    fun of(images: Images, details: suspend (List<RowKey>) -> List<AssetDetails>): PhotosPictures {
+      // Cards beside a grid: on a phone with little memory they have less too.
+      val cards = minOf(OverviewTiles.BUDGET, images.budgets.tiles * 3 / 8)
+      return PhotosPictures(GridPictures(images, details), OverviewTiles(cards) { images.covers(details, it) }, OverviewTiles(cards) { images.covers(details, it) })
+    }
+  }
+}
+
+/** The Photos tab: every photo, as Years, Months or all of them, and why there is none. */
 @Composable
-fun PhotosTab(host: TabHost, model: PhotosModel, pictures: GridPictures, modifier: Modifier = Modifier, hooks: PhotosHooks = remember { PhotosHooks() }) {
+fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modifier: Modifier = Modifier, hooks: PhotosHooks = remember { PhotosHooks() }) {
   val state by model.state.collectAsStateWithLifecycle()
   val settings by model.grid.collectAsStateWithLifecycle()
   val timeline = rememberTimelineState()
@@ -94,6 +125,10 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: GridPictures, modifie
   val scope = rememberCoroutineScope()
   val content = state.content
   val snapshot = (content as? PhotosContent.Photos)?.snapshot
+  // An empty list is drawn as nothing, an unknown one as its skeleton.
+  val list = snapshot ?: if (content == PhotosContent.Loading) null else noPhotos
+  val overview = rememberOverviewState()
+  val index = rememberOverviewIndex(list)
   val canSelect = !host.policy.readOnly
 
   KeepSelection(model)
@@ -120,38 +155,38 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: GridPictures, modifie
   // ---- the shell's header and dock
   val told = rememberTimeOnScreen(timeline, snapshot, settings.dayHeadings)
   val selectedText = if (count > 0) tr(S.selected_count, "count" to count) else null
-  val options = displayOptions(state, settings, timeline, model)
+  val options = displayOptions(state, settings, timeline, overview, model)
+  val overviewTitle = rememberOverviewInTab(host, overview, index)
   SideEffect {
+    host.display = options
     host.title = when {
       selectedText != null -> TabTitle(selectedText, order = count.toLong(), kind = KIND_SELECTED)
+      overviewTitle != null -> overviewTitle
       told != null && snapshot != null -> TabTitle(told.line, told.under.ifEmpty { null }, told.order, KIND_TIME)
       else -> null
     }
     host.selecting = count > 0
   }
   val stopSelecting = tr(S.close)
-  LaunchedEffect(host, options, count > 0, chosen) {
-    host.actions = {
-      if (count > 0) IconButton({ chosen?.clear() }, Modifier.testTag("stop-selecting")) { Icon(Icons.Close, stopSelecting) }
-      // Until slice 14 brings the row of Years, Months and All, which has a place for it.
-      else DisplayOptionsButton(options)
-    }
+  LaunchedEffect(host, count > 0, chosen) {
+    host.actions = if (count == 0) null else ({ IconButton({ chosen?.clear() }, Modifier.testTag("stop-selecting")) { Icon(Icons.Close, stopSelecting) } })
   }
   DisposableEffect(host) {
     onDispose {
       host.title = null
+      host.display = null
       host.actions = null
       host.selecting = false
     }
   }
-  LaunchedEffect(host, timeline) { host.taps.collect { if (it.again) timeline.scrollToTop() } }
+  LaunchedEffect(host, timeline, overview) { host.taps.collect { if (it.again && overview.current == Grouping.All) timeline.scrollToTop() } }
 
   // Chosen in the settings, it starts there again.
   LaunchedEffect(settings.density, settings.tilesPerRow) { if (settings.density == null) timeline.snapTo(Levels.of(settings.tilesPerRow)) }
 
   // The time a start takes is until there are photos, or it is known that there are none.
   var shown by remember { mutableStateOf(false) }
-  ReportDrawnWhen { shown || content is PhotosContent.Empty || content == PhotosContent.Failed }
+  ReportDrawnWhen { shown || overview.current != Grouping.All && index != null || content is PhotosContent.Empty || content == PhotosContent.Failed }
 
   val room = gridRoom(host)
   val currentHooks by rememberUpdatedState(hooks)
@@ -176,30 +211,39 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: GridPictures, modifie
       override fun onLevel(level: Int) = model.change { it.copy(density = level) }
     }
   }
+  val cards = remember(host) {
+    object : OverviewListener {
+      override fun onScrolled(by: Float, offset: Float, atEnd: Boolean) = host.dock.scrolled(by, offset, atEnd)
+    }
+  }
   Box(modifier.fillMaxSize().testTag("page:${host.tab}")) {
-    Timeline(
-      timeline,
-      // An empty list is drawn as nothing, an unknown one as its skeleton.
-      snapshot ?: if (content == PhotosContent.Loading) null else noPhotos,
-      pictures,
-      list = state.view,
-      modifier = Modifier.fillMaxSize().testTag("grid"),
-      room = room,
-      options = TimelineOptions(
-        level = settings.density?.coerceIn(0, Levels.last) ?: Levels.of(settings.tilesPerRow),
-        style = GridStyle(dayHeadings = settings.dayHeadings),
-        rules = MarkRules.of(TimelineScope.Main(state.view), settings.storageIndicator, settings.spaceBadges),
-        smoothScrubbing = settings.smoothScrubbing,
-        isSelectable = canSelect,
-      ),
-      facts = facts,
-      selection = selection ?: GridSelection.None,
-      selectionVersion = selectionState.version,
-      uploads = uploads,
-      listener = listener,
-      hold = !host.isShown,
-      lane = hooks.lane.takeIf { snapshot != null && count == 0 },
-    )
+    TimelineLayers(
+      overview, index, pictures.years, pictures.months, state.view, Modifier.fillMaxSize(),
+      OverviewRoom(room.topInset, room.bottomInset, room.head, room.foot), listener = cards, isShown = host.isShown, allPhotos = timeline,
+    ) { isCovered ->
+      Timeline(
+        timeline,
+        list,
+        pictures.grid,
+        list = state.view,
+        modifier = Modifier.fillMaxSize().testTag("grid"),
+        room = room,
+        options = TimelineOptions(
+          level = settings.density?.coerceIn(0, Levels.last) ?: Levels.of(settings.tilesPerRow),
+          style = GridStyle(dayHeadings = settings.dayHeadings),
+          rules = MarkRules.of(TimelineScope.Main(state.view), settings.storageIndicator, settings.spaceBadges),
+          smoothScrubbing = settings.smoothScrubbing,
+          isSelectable = canSelect,
+        ),
+        facts = facts,
+        selection = selection ?: GridSelection.None,
+        selectionVersion = selectionState.version,
+        uploads = uploads,
+        listener = listener,
+        hold = !host.isShown || isCovered,
+        lane = hooks.lane.takeIf { snapshot != null && count == 0 },
+      )
+    }
     if (snapshot == null) {
       EmptyPhotos(
         content, state.view, EmptyActions({ model.choose(LibraryView.Both) }, model::retry, hooks.setUpBackup),
@@ -218,37 +262,27 @@ private fun gridRoom(host: TabHost): GridRoom {
 }
 
 @Composable
-private fun displayOptions(state: PhotosState, settings: PhotoGridSettings, timeline: TimelineState, model: PhotosModel): DisplayOptions {
-  val both = tr(S.library_view_both)
-  val personal = tr(S.library_view_personal)
-  val spaces = tr(S.library_view_spaces)
-  val shown = tr(S.library_view)
-  val headings = tr(S.timeline_day_headings)
-  val larger = tr(S.timeline_zoom_in)
-  val smaller = tr(S.timeline_zoom_out)
+private fun displayOptions(state: PhotosState, settings: PhotoGridSettings, timeline: TimelineState, overview: OverviewState, model: PhotosModel): DisplayOptions {
+  val strings = LocalStrings.current
   val canZoomIn = timeline.canZoomIn
   val canZoomOut = timeline.canZoomOut
-  return remember(state.view, state.canChooseView, settings.dayHeadings, canZoomIn, canZoomOut, both, model, timeline) {
-    val view = DisplayGroup(
-      shown,
-      listOf(Triple(both, Icons.Photos, LibraryView.Both), Triple(personal, Icons.Person, LibraryView.Personal), Triple(spaces, Icons.Spaces, LibraryView.Spaces))
-        .map { (label, icon, one) -> DisplayOption(label, icon, state.view == one, exclusive = true) { model.choose(one) } },
-    )
-    val grid = DisplayGroup(
+  val groups = listOfNotNull(
+    if (state.canChooseView) libraryViewGroup(strings, state.view, model::choose) else null,
+    if (overview.current != Grouping.All) cardSizeGroup(strings, overview) else DisplayGroup(
       null,
       listOf(
-        DisplayOption(headings, Icons.Tune, settings.dayHeadings, exclusive = false) { model.change { it.copy(dayHeadings = !it.dayHeadings) } },
-        DisplayOption(larger, Icons.ZoomIn, on = false, exclusive = false, isAction = true, enabled = canZoomIn) { timeline.zoomIn() },
-        DisplayOption(smaller, Icons.ZoomOut, on = false, exclusive = false, isAction = true, enabled = canZoomOut) { timeline.zoomOut() },
+        dayHeadingsOption(strings, settings.dayHeadings) { model.change { it.copy(dayHeadings = !it.dayHeadings) } },
+        DisplayOption(strings.get(S.timeline_zoom_in), Icons.ZoomIn, on = false, exclusive = false, isAction = true, enabled = canZoomIn) { timeline.zoomIn() },
+        DisplayOption(strings.get(S.timeline_zoom_out), Icons.ZoomOut, on = false, exclusive = false, isAction = true, enabled = canZoomOut) { timeline.zoomOut() },
       ),
-    )
-    val icon = when (state.view) {
-      LibraryView.Both -> Icons.Tune
-      LibraryView.Personal -> Icons.Person
-      LibraryView.Spaces -> Icons.Spaces
-    }
-    DisplayOptions(if (state.canChooseView) listOf(view, grid) else listOf(grid), icon, narrowed = state.view != LibraryView.Both)
+    ),
+  )
+  val icon = when (state.view) {
+    LibraryView.Both -> Icons.Tune
+    LibraryView.Personal -> Icons.Person
+    LibraryView.Spaces -> Icons.Spaces
   }
+  return DisplayOptions(groups, icon, narrowed = state.view != LibraryView.Both)
 }
 
 private val noPhotos = IndexSnapshot(0, 0, null, LongArray(0), IntArray(0), IntArray(0), IntArray(0), IntArray(0))
