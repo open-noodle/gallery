@@ -174,9 +174,12 @@ class TimelineTest {
 
   @Test fun `put somewhere before there are photos it goes there when they come`() {
     val list = photos(5000)
-    compose.setContent { stage.Show() }
+    val tester = StateRestorationTester(compose)
+    tester.setContent { stage.Show() }
     compose.waitForIdle()
     compose.runOnIdle { stage.state.show(list.key(2500), list.days[2500]) }
+    tester.emulateSavedInstanceStateRestore()
+    compose.waitForIdle()
     stage.snapshot = list
     compose.waitForIdle()
     assertEquals(list.key(2500), stage.state.position()!!.row)

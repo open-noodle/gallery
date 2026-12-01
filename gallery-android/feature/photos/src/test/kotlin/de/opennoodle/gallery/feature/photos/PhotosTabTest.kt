@@ -279,6 +279,14 @@ class PhotosTabTest {
     assertEquals("looking moved nothing", 0.0, view.model.scroll, 0.0)
   }
 
+  @Test fun `Months open where All is`() {
+    show()
+    compose.runOnIdle { view.jumpTo(2900) }
+    compose.runOnIdle { host.grouping!!.choose(Grouping.Months) }
+    compose.waitForIdle()
+    assertEquals("2023", host.title!!.text)
+  }
+
   @Test fun `selecting says so also when it was begun before Years were opened`() {
     show()
     compose.runOnIdle { model.selection.value!!.set(view.model.snapshot!!, 0..1, true) }

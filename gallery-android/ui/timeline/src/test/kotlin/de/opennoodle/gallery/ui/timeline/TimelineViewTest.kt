@@ -344,8 +344,24 @@ class TimelineViewTest {
     assertEquals(20_000, view.model.size)
     two(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 500f to 840f, 500f to 1560f)
     touch(MotionEvent.ACTION_UP, 500f, 840f)
-    frames(120)
+    var zooming = 0
+    while (view.model.isZooming && zooming++ < 120) frames()
     assertFalse(view.model.isZooming)
+    frames(10)
+    assertEquals("and until the pictures of the level have come", 20_000, view.model.size)
+    view.submit(plus(list, 900_001, 900_002))
+    frames(20)
+    assertEquals(20_002, view.model.size)
+  }
+
+  @Test fun `a list that waits is not lost when the page goes`() {
+    val list = photos(20_000)
+    show(list)
+    view.zoomIn()
+    frames(3)
+    view.submit(plus(list, 900_001))
+    assertEquals(20_000, view.model.size)
+    (view.parent as FrameLayout).removeView(view)
     assertEquals(20_001, view.model.size)
   }
 

@@ -214,6 +214,16 @@ class SmallPartsTest {
     assertEquals(150, small.ribbon(150) { 1f }.size)
   }
 
+  @Test fun `the grid's ribbon is made of its photos' colors, and its years are in words`() {
+    val (_, model) = track()
+    val scrubbed = GridScrubbed(model, { PlainGridWords }, { })
+    assertTrue(scrubbed.ribbon(150).count { it != 0 } > 100)
+    assertEquals(track().first.years().map { "${it.first}" }, scrubbed.years().map { it.text })
+    assertTrue(scrubbed.isScrubbable)
+    scrubbed.isOffered = false
+    assertFalse(scrubbed.isScrubbable)
+  }
+
   @Test fun `a list without photos has no months and does not fall over`() {
     val model = GridModel()
     model.resize(PHONE)

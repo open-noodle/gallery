@@ -308,8 +308,9 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
       return
     }
     // Nobody's fingers are on a photo that moves: the list changes when they have let go.
-    if (model.isZooming || mode == Mode.Pinch) {
+    if (isZoomOn) {
       pending = snapshot
+      landPending()
       return
     }
     if (snapshot.hasSamePlaces(before)) {
@@ -376,7 +377,10 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     removeCallbacks(rest)
     removeCallbacks(longPress)
     removeCallbacks(resting)
+    removeCallbacks(landing)
     mode = Mode.None
+    zoomedUntil = 0
+    applyPending()
     super.onDetachedFromWindow()
   }
 
@@ -482,12 +486,23 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     if (throwAfter != 0f && abs(throwAfter) > config.scaledMinimumFlingVelocity) fling(throwAfter)
     throwAfter = 0f
     nodes.changed()
-    applyPending()
+    zoomedUntil = clock() + CALM_MS
+    landPending()
+  }
+
+  // The pictures of a level come with its zoom; a changed list would have the GPU make most of them once more at the same time.
+  private var zoomedUntil = 0L
+  private val isZoomOn get() = model.isZooming || mode == Mode.Pinch || clock() < zoomedUntil
+  private val landing: Runnable = Runnable { applyPending() }
+
+  private fun landPending() {
+    removeCallbacks(landing)
+    if (pending != null && !model.isZooming && mode != Mode.Pinch) postDelayed(landing, max(0L, zoomedUntil - clock()))
   }
 
   private fun applyPending() {
     val next = pending ?: return
-    if (model.isZooming || mode == Mode.Pinch) return
+    if (isZoomOn) return landPending()
     pending = null
     submit(next)
   }
@@ -1171,6 +1186,9 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
 
   private companion object {
     const val REST_MS = 250L
+
+    /** After a zoom the list stays as it is for this long. */
+    const val CALM_MS = 300L
     const val REST_AGAIN_MS = 200L
     const val REST_TRIES = 60
     const val PRELOAD_MS = 40L
