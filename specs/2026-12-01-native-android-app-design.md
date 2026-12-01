@@ -170,10 +170,10 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 
 1. Write, then ack, in order, one run per type. Handlers are idempotent; deletes tolerate missing rows.
 2. No foreign keys where streams can arrive out of order. Memory links are therefore stored as they arrive instead of parked.
-3. Every type the app requests, and every entity type those can return, has a decoder and handler, enforced by an enum test. A type of a later server, or a line without its id, is held back: that type is not acknowledged from there on, so the server sends it again; everything else goes on, nothing is pruned in that stream, and `SyncCompleteV1` is not acknowledged.
-4. Declared `features.syncRequestTypes` beat version checks; absent is not empty; where nothing is declared, today's version rules apply, with one correction: space albums only from 5.2.0 and hidden ones from 5.6.0. The Flutter app asks for both from 5.0.1 on, which 5.1.0 to 5.2.2 answer with 400 for the whole stream (measured on 5.2.0).
+3. Every type the app requests, and every entity type those can return, has a decoder and handler, enforced by an enum test.
+4. Declared `features.syncRequestTypes` beat version checks; absent is not empty; where nothing is declared, today's version rules apply.
 5. Pruning runs only after `SyncCompleteV1` with a known user, over six paths: owner, partner, album, space, space album, space library. Types are never pruned on an incomplete stream, and a stream without `SyncCompleteV1` is incomplete (today it counts as success).
-6. `SyncResetV1` replaces remote and fork data and no device table. Existing rows are marked stale and **stay visible** until the resync's `SyncCompleteV1`, then whatever was not seen again is removed. Today the tables are emptied first, so after a month offline the timeline would go blank while it reloads. Rows marked stale never count as backed up. Links from device albums to server albums are stored per `AccountKey`, survive, are unusable until a complete sync, and are dropped only when a complete sync proves the album gone (today a reset loses them). What was not seen again goes in steps, so that other writes get in between. A stream asks the server to start over (`reset`) while nothing of this session has been stored: its checkpoints would be of rows that are not here.
+6. `SyncResetV1` replaces remote and fork data and no device table. Existing rows are marked stale and **stay visible** until the resync's `SyncCompleteV1`, then whatever was not seen again is removed. Today the tables are emptied first, so after a month offline the timeline would go blank while it reloads. Rows marked stale never count as backed up. Links from device albums to server albums are stored per `AccountKey`, survive, are unusable until a complete sync, and are dropped only when a complete sync proves the album gone (today a reset loses them).
 7. One writer at a time, one process. A new session for another account clears remote tables before its first stream.
 8. Websocket, foreground only: upload-ready batched (5 s, at most 10 s), edit-ready awaited by the editor, config updates refresh capabilities.
 9. **Sign-out** turns backup off and clears token, PIN, widget credentials, endpoint switching and its consent; it keeps hashes, server address, headers, certificate. Album choices are offered again only to the same `AccountKey`. **A 401** counts only from a host already verified as this account's server; another machine at the local address proves nothing. It ends the session and clears account data, PIN and widget token, but keeps backup on for the same account to resume. A late 401 for an old token changes nothing.
@@ -360,11 +360,22 @@ From `i18n/` plus the overlay, branded by `branding/i18n/`, formatted at runtime
 | Years, Months, All; pinch in All; scrubber; placeholders | Prototype + report section 2 |
 | Viewer: shared-element open and close, filmstrip, details by dragging up | Prototype |
 | Dock: Photos, Spaces or Albums, Library, Search; folds on scroll. On tablets the bar stays at the **bottom**, as on iOS, with Photos, Albums, Spaces, Library and Search (owner, 2026-12-01). Phones in landscape use the rail. A later setting may let tablet users choose the rail | `2026-11-17-mobile-nav-dock-design.md`. The prototype's pill becomes its grouping row |
-| Search mode | `2026-10-23-mobile-search-redesign-design.md` |
+| Search: what it does, including every filter and its counts | `2026-10-23-mobile-search-redesign-design.md`. Parity is required; its look is not (owner, 2026-12-01) |
 | Cleanup | `2026-10-29-mobile-library-cleanup-design.md` |
 | Motion language | `2026-10-23-mobile-motion-language-design.md`, carried into section 6 |
 
-Open from the report: pinch direction in Months and Years; headings at dense levels; Back from Years/Months/All; Years columns on a tablet in landscape; the days panel. Added by the review: the **Group by** (day, month) and **tiles per row** settings against density levels.
+**Dates and zooming in All** (owner, 2026-12-01, worked out in the iOS prototype; `research/2026-12-01-native-ios-prototype.md` on its branch, both apps alike):
+
+- A grid filled with photos, no day headings. Day headings are a choice in the display-options menu. This replaces the Group by setting; tiles per row seeds the starting density.
+- The title is the time on screen: a day, a range of days, months or years. It rolls, at most a few times a second.
+- The two middle dense levels are one unbroken flow. Months are light chips down the leading edge at the row where each starts; a long press selects the month. The furthest level has a gap between years and no labels.
+- Dates fade out when a pinch starts and return when it settles.
+- Photos do not slide sideways. Every other unbroken density starts part-way along its first row, so the pinched photo and its neighbours sit in the same cells at both. That row never changes; the others fade in place. The first row straightens once the top of the list rests on screen. Steps to or from day headings and year gaps cannot do this.
+- The incoming grid waits for its pictures (at most 0.5 s) and fades over at least 240 ms above an opaque background. Both ends of the list stay pinned.
+- The scrubber is on Months and Years too.
+- On a tablet the bar keeps its own width and does not fold; the grouping row is a pill of its own.
+
+Open from the report: pinch direction in Months and Years; Back from Years/Months/All; Years columns on a tablet in landscape; the days panel.
 
 ### 5.2 To prototype
 
@@ -463,9 +474,9 @@ Every row can be interrupted. Reduced motion is a `quick` fade unless stated.
 | Dock fold | All geometry on one `dock` value, 24 px down or up, 30 px from top [E] | |
 | Tab switch | Fade, 98.5→100%, `base`; highlight on `dock` [E] | Tick |
 | Years, Months, All | Upper layer swells 1→1.7 and fades, lower settles from the tapped card, `depth` [E] | Tick |
-| Pinch in All | Two anchored layouts cross-fade, speed carried into `density` [E] | Tick per level |
+| Pinch in All | The pinched row stays in place; the other rows fade to the next density, one spring settles size and position (5.1) [E] | Tick per level |
 | Pinch in Months, Years | Steps, following 45% of the finger, then `photo` [E] | Tick |
-| Scrubber | 1:1, ribbon bulge, hides when idle [E] | Start, fast tick per month, tick per year, end |
+| Scrubber (All, Months, Years) | 1:1, ribbon bulge, hides when idle [E] | Start, fast tick per month, tick per year, end |
 | Viewer open | Cell to full, crop and corner together, `flight` [E] | |
 | Viewer close | `flight`, starting with the finger's speed, to the photo's **current** cell; off screen: reveal, then fly [E]; no source (widget, link): shrink to 90% and fade [P] | End on drag |
 | Swipe photos | 1:1, 16 dp gap, controls stay [E] | |
@@ -635,7 +646,7 @@ On `main`: 372 test files, about 3,170 cases (v4.0 has slightly more). Dart cann
 **New scenes:** viewer open, close, close after scrolling away; swipe; zoom; details drag; back preview and cancel; dock fold; tab cycle; drag select; remove 24 with reflow; search cycle; album open; sheet drag; deck throw; first wave; favorite burst; add-to flight; undo; upload ring and pop; shelves; memory open; widget open. Each idle and under load.
 
 1. Slice 3 ports the harness and measures noise (ten runs of one build) on the prototype's grid; it moves to the real grid in 13.
-2. Slices touching drawing, images, database, motion or background work commit before and after results from both devices. `tools/compare.py` takes the median of three and fails on a missed budget or a regression beyond the noise.
+2. Slices touching drawing, images, database, motion or background work commit before and after results from both devices. `bench/compare.py` takes the median of three and fails on a missed budget or a regression beyond the noise.
 3. CI cannot host real devices, and the emulator passed the design that hung them. CI checks the results exist and pass, and runs the device-independent part.
 4. Macrobenchmark and profiles for startup; JankStats local only. Injected touches skip the input pipeline, so touch latency is checked with a high-speed camera once per milestone.
 
@@ -734,7 +745,7 @@ Order within stages 3 and 4 is free, except: 23 after 22; 23's location parts af
 | D3 | Oldest Android version? (3.3) | **Decided:** Android 11 |
 | D4 | Stale-backup notices, removed from Flutter by #892? (4.5) | **Decided:** yes |
 | D5 | Library direction? (5.3) | **Decided 2026-12-01:** A with C's pinned row |
-| D6 | Open timeline questions, Group by and tiles per row (5.1) | In the prototype |
+| D6 | Open timeline questions (5.1). Headings, Group by and zooming are decided | In the prototype |
 | D7 | Build slices 2 to 9 while the prototype is reviewed? | **Decided:** yes |
 | D8 | Test devices? Slice 9 wants Samsung, Xiaomi and Pixel over Android 11, 14, 16, and a 4 GB phone | **Decided:** start with A52 and Redmi, emulators marked as such; borrow the rest before slice 9 closes, because it unlocks device deletion |
 | D9 | How a photo opens and closes | **Decided 2026-12-01:** as energetic as the current app (`flight`, 6.2). "Even jumpier" can be compared in the prototype |
