@@ -173,4 +173,28 @@ class RedactionTest {
     val blocked = folder.newFile("not-a-folder")
     FileLog({ blocked }, Redactor()).write(LogLevel.Info, "t", "m")
   }
+
+  /** A log line is written on the caller's behalf, and a server can put anything in one. */
+  @Test fun `the time to redact grows with the text, whatever one long word looks like`() {
+    val shapes = listOf<(Int) -> String>(
+      { "a".repeat(it) },
+      { "a-".repeat(it / 2) },
+      { "a.".repeat(it / 2) },
+      { "a1".repeat(it / 2) },
+      { "aA1".repeat(it / 3) },
+      { "1:".repeat(it / 2) },
+      { "1.".repeat(it / 2) },
+      { "a/".repeat(it / 2) },
+      { "host a".repeat(it / 6) },
+      { "code=".repeat(it / 5) },
+      { "\"".repeat(it) },
+    )
+    for (shape in shapes) {
+      val text = shape(80_000)
+      val start = System.nanoTime()
+      Redactor().redact(text)
+      val ms = (System.nanoTime() - start) / 1_000_000
+      assertTrue("${text.take(12)}… took $ms ms", ms < 1_500)
+    }
+  }
 }
