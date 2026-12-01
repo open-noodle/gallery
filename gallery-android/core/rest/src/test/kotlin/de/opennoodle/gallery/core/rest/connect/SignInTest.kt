@@ -648,7 +648,7 @@ class SignInTest {
     password()
     val session = (rig().sessions.state.value as SessionState.Active).session
     val first = session.account
-    assertFalse("it does not know the token", rig().connection.allow(session, web.url("/api").newBuilder().port(closedPort()).build()))
+    assertNotEquals("it does not know the token", de.opennoodle.gallery.core.http.ServerConnection.Asked.Yes, rig().connection.allow(session, web.url("/api").newBuilder().port(closedPort()).build()))
     rig().signIn.signOut()
     val question = asked(password((rig().signIn.find("${evil.url("/")}") as FindResult.Found).server))
     assertEquals(SignInResult.SignedIn, rig().signIn.answerSameServer(question, false))
@@ -736,6 +736,12 @@ class SignInTest {
     assertNotEquals(first, second)
     assertEquals(listOf(first to SessionEnd.Replaced), rig().ended)
     evil.close()
+  }
+
+  @Test
+  fun `a server on a private network is known whole at once, over connections whose network is known`() {
+    val server = onLan()
+    assertTrue("${server.facts}", server.facts.isComplete)
   }
 
   private fun onLan(): FoundServer = runBlocking { (rig().signIn.find("http://nas.lan:${web.port}") as FindResult.Found).server }
