@@ -80,6 +80,24 @@ class IndexSnapshot(
     return IndexSnapshot(version, size, keysHigh, keysLow, days, colors, flags, sectionStarts, order, successors)
   }
 
+  /** The same without [rows], which are low halves of keys that have no high one. */
+  fun without(version: Long, rows: Set<Long>): IndexSnapshot {
+    val gone = RowKeys().also { set -> rows.forEach { set.add(RowKey(0, it)) } }
+    val kept = IntArray(size)
+    var count = 0
+    for (i in 0 until size) if (keyHigh(i) != 0L || !gone.contains(0, keysLow[i])) kept[count++] = i
+    if (count == size) return IndexSnapshot(version, size, keysHigh, keysLow, days, colors, flags, sectionStarts, order, successors)
+    fun of(values: IntArray) = IntArray(count) { values[kept[it]] }
+    val days = of(days)
+    val sections = IntArray(sectionStarts.size)
+    var sectionCount = 0
+    for (i in 0 until count) if (i == 0 || days[i] != days[i - 1]) sections[sectionCount++] = i
+    return IndexSnapshot(
+      version, count, keysHigh?.let { high -> LongArray(count) { high[kept[it]] } }, LongArray(count) { keysLow[kept[it]] }, days, of(colors),
+      of(flags), sections.copyOf(sectionCount), order, successors,
+    )
+  }
+
   /** The same photos in the same places with the same tiles: nothing to show anew. [version] and [successors] may differ. */
   fun shows(other: IndexSnapshot): Boolean = size == other.size && order == other.order && keysLow.contentEquals(other.keysLow) &&
     days.contentEquals(other.days) && colors.contentEquals(other.colors) && flags.contentEquals(other.flags) &&

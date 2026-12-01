@@ -21,7 +21,7 @@ class Migrations internal constructor(internal val scripts: List<() -> String>) 
   }
 
   companion object {
-    private const val LATEST = 3
+    private const val LATEST = 4
 
     val Core = Migrations(
       (1..LATEST).map { version ->
