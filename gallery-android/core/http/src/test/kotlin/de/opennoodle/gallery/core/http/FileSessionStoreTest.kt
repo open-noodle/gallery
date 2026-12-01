@@ -175,9 +175,9 @@ class FileSessionStoreTest {
       active()
       store().destroySecret(reason)
       assertTrue(file.readBytes().contentEquals(state))
+      assertEquals("nothing of the token", 0L, file.parentFile.listFiles()!!.filter { "ended" in it.name }.sumOf { it.length() })
       assertEquals(expected to reason, restarted())
       assertNull(store().load().secret)
-      assertEquals("nothing of the token", 0L, file.parentFile.listFiles()!!.filter { "ended" in it.name }.sumOf { it.length() })
       file.parentFile.deleteRecursively()
     }
   }
@@ -220,16 +220,20 @@ class FileSessionStoreTest {
 
   @Test
   fun `the secret can be destroyed where nothing can be written`() = runTest {
-    active()
-    val blocker = File(file.parentFile, "session.json.new").apply { mkdirs() }
-    File(blocker, "x").writeText("x")
-    try {
-      store().save(StoredSession(SessionState.SignedOut, 3, UnfinishedEnd(AccountKey(alice, "local-a"), SessionEnd.SignedOut)))
-      fail("hidden")
-    } catch (_: Exception) {
+    val account = AccountKey(alice, "local-a")
+    for ((state, reason) in listOf(SessionState.SignedOut to SessionEnd.SignedOut, SessionState.Expired(account) to SessionEnd.Expired)) {
+      active()
+      val blocker = File(file.parentFile, "session.json.new").apply { mkdirs() }
+      File(blocker, "x").writeText("x")
+      try {
+        store().save(StoredSession(state, 3, UnfinishedEnd(account, reason)))
+        fail("hidden")
+      } catch (_: Exception) {
+      }
+      assertFalse("gone even so", secretFile.exists())
+      assertEquals(state to reason, restarted())
+      file.parentFile.deleteRecursively()
     }
-    assertFalse("gone even so", secretFile.exists())
-    assertEquals(SessionState.SignedOut to SessionEnd.SignedOut, restarted())
   }
 
   @Test
