@@ -229,6 +229,8 @@ def update(b):
 def reboot(b):
     d = b.device
     d.home()
+    # Android writes down with a delay that a stopped app was opened again.
+    time.sleep(20)
     d.adb("reboot")
     time.sleep(15)
     d.adb("wait-for-device", timeout=300)

@@ -27,6 +27,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.app.background.AndroidHealth
 import de.opennoodle.gallery.app.platform.profilePhoto
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.LogLevel
@@ -424,7 +425,7 @@ private fun Device(graph: AppGraph, core: AppCore, activity: Activity, onBack: (
     core.health.shownBy(activity)
   }
   DeviceIndexScreen(
-    state, mediaPermissions(),
+    state, mediaPermissions() + listOfNotNull(AndroidHealth.LOCAL_NETWORK.takeIf { state?.health?.localNetworkAllowed == false }),
     onRefresh = { graph.scope.launch { core.device.refresh() } },
     onRetry = { graph.scope.launch { core.device.retryFailed() } },
     onBackUpNow = { graph.scope.launch { core.background.backUpNow() } },
