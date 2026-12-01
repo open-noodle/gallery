@@ -1,6 +1,9 @@
 package de.opennoodle.gallery.bench
 
+import android.content.ContentValues
+import android.graphics.Bitmap
 import android.graphics.Rect
+import android.provider.MediaStore
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -16,6 +19,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import java.util.regex.Pattern
+import kotlin.random.Random
 
 /**
  * Backup through the screens of the build that ships: the first run, a photo that arrives on a real server, the process killed, the
@@ -48,10 +52,18 @@ class BackupScreensTest {
 
   private fun scan() = shell("content call --uri content://media/external/file --method scan_volume --arg external_primary")
 
-  /** Another one every time: what the screen showed is in it. */
+  /** Another one every time: two pictures of the same screen are one photo to a server. */
   private fun photo(name: String) {
-    shell("screencap -p $FOLDER/$name.png")
-    scan()
+    val resolver = InstrumentationRegistry.getInstrumentation().context.contentResolver
+    val values = ContentValues().apply {
+      put(MediaStore.MediaColumns.DISPLAY_NAME, "$name.png")
+      put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+      put(MediaStore.MediaColumns.RELATIVE_PATH, "Pictures/gna-s10")
+    }
+    val uri = checkNotNull(resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values))
+    val picture = Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888)
+    for (x in 0 until 64) for (y in 0 until 64) picture.setPixel(x, y, Random.nextInt() or (0xFF shl 24))
+    checkNotNull(resolver.openOutputStream(uri)).use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
   }
 
   private fun launch() = shell("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $ACTIVITY")
@@ -141,6 +153,7 @@ class BackupScreensTest {
       assertEquals("1 photo is waiting for an unmetered network", sentence())
       tap("remedy:Options")
       tap("mobile-photos")
+      find(By.res("mobile-photos").checked(true))
       device.pressBack()
     }
     tag("case:Done", 90_000)
