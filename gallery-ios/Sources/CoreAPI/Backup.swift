@@ -1,0 +1,458 @@
+import CoreModel
+import Foundation
+
+// The backup facade (spec 4.5): what screens and background runs may ask and say. Nothing here deletes or changes a photo.
+
+/// What the user chose, for one account.
+public struct BackupSettings: Hashable, Codable, Sendable {
+  public var isOn: Bool
+  public var rules: NetworkRules
+
+  public init(isOn: Bool = false, rules: NetworkRules = NetworkRules()) {
+    self.isOn = isOn
+    self.rules = rules
+  }
+}
+
+/// Which types may go over a network that is not plain Wi-Fi.
+public struct NetworkRules: Hashable, Codable, Sendable {
+  public var photosOnCellular: Bool
+  public var videosOnCellular: Bool
+
+  public init(photosOnCellular: Bool = false, videosOnCellular: Bool = false) {
+    self.photosOnCellular = photosOnCellular
+    self.videosOnCellular = videosOnCellular
+  }
+
+  public func allow(_ type: DeviceAssetType, on network: DeviceNetwork) -> Bool {
+    network.isFree || (type == .video ? videosOnCellular : photosOnCellular)
+  }
+}
+
+/// What the device's network costs. Wi-Fi is not enough: a personal hotspot is expensive, and Low Data Mode constrains.
+public struct DeviceNetwork: Hashable, Sendable {
+  public var isConnected: Bool
+  public var isCellular: Bool
+  public var isExpensive: Bool
+  public var isConstrained: Bool
+
+  public init(isConnected: Bool = true, isCellular: Bool = false, isExpensive: Bool = false, isConstrained: Bool = false) {
+    self.isConnected = isConnected
+    self.isCellular = isCellular
+    self.isExpensive = isExpensive
+    self.isConstrained = isConstrained
+  }
+
+  public var isFree: Bool { isConnected && !isCellular && !isExpensive && !isConstrained }
+}
+
+/// Why nothing is uploaded, for all photos at once. In the order they are asked: the first that holds is the reason, so that the
+/// user is told of what has to be put right first.
+public enum BackupReason: String, CaseIterable, Sendable {
+  case signedOut
+  /// The server ended the session. Backup goes on when the same user signs in.
+  case signedOutByServer
+  case off
+  case noPhotoAccess
+  /// The journal cannot be written.
+  case deviceFull
+  case localNetworkNotAllowed
+  /// The server's address is a private one, and the user has not said that this network is the server's.
+  case networkNotApproved
+  case offline
+  /// Something else answers at the server's address.
+  case notThisServer
+  case serverUnreachable
+  /// Part of what the server says about the user's photos cannot be read. Update the app.
+  case cannotReadServer
+  /// No complete sync in this session yet: every photo would look missing.
+  case checking
+  /// The server fails at one photo after the other.
+  case serverTrouble
+  case quotaFull
+  case noWiFi
+}
+
+/// Who wants an upload. What the user asked for goes before everything else and over any network.
+public enum UploadKind: String, CaseIterable, Sendable { case automatic, manual }
+
+/// Why the last try of a photo did not work.
+public enum UploadError: String, CaseIterable, Sendable {
+  /// It was edited while it was read or sent, or is not what it was hashed as.
+  case changed
+  /// The library does not have it any more.
+  case gone
+  case unreadable
+  /// It is only in iCloud, which did not give it.
+  case cloud
+  /// A proxy or the server takes no request of its size.
+  case tooLarge
+  case rejected
+  /// The connection or the server failed.
+  case failed
+}
+
+/// Why one photo waits, when nothing is in the way of all of them.
+public enum PhotoReason: Hashable, Sendable {
+  /// Nothing is in its way.
+  case next
+  case hashing
+  /// Only in iCloud; fetched when its turn comes.
+  case inCloud
+  /// Only in iCloud, or too large to be prepared: less would stay free on the device than has to.
+  case noSpace
+  case unreadable
+  case changed(retryAt: Int64)
+  case cloud(retryAt: Int64)
+  case tooLarge(retryAt: Int64)
+  /// The account has less room left than it needs.
+  case noRoom
+  /// `message` is the server's own.
+  case rejected(message: String?, retryAt: Int64)
+  case failed(retryAt: Int64)
+}
+
+/// The table "what backed up means" (Android 4.5 and spec 4.5).
+public enum PhotoStanding: String, CaseIterable, Sendable {
+  case backedUp
+  /// In the locked folder, so it cannot be looked at.
+  case backedUpNotCheckable
+  /// The server took it and no sync has said so yet.
+  case confirming
+  case inServerTrash
+  /// The server keeps another asset instead, as the user decided there.
+  case keptAsDuplicate
+  /// What the server keeps instead is in its trash, or it has a Live Photo without its video.
+  case needsAttention
+  case waiting
+  case unreadable
+  /// Outside the totals.
+  case notSupported
+
+  /// Whether it is sent by itself.
+  public var isUploaded: Bool { self == .waiting }
+}
+
+/// Photos of the albums selected for backup. `total` is the sum of `backedUp`, `inServerTrash`, `confirming`, `keptAsDuplicate`,
+/// `needsAttention`, `waiting` and `unreadable`; `notSupported` are outside it.
+public struct BackupTotals: Hashable, Sendable {
+  public var total = 0
+  public var backedUp = 0
+  /// Of `backedUp`: by a checksum that came by iCloud id and not from the bytes.
+  public var inherited = 0
+  public var inServerTrash = 0
+  public var confirming = 0
+  public var keptAsDuplicate = 0
+  public var needsAttention = 0
+  /// Of `needsAttention`: Live Photos whose video the server lacks, which are repaired.
+  public var lacksVideo = 0
+  public var waiting = 0
+  /// Of `waiting`.
+  public var hashing = 0
+  /// Of `waiting`: only in iCloud.
+  public var inCloud = 0
+  /// Of `waiting`: they were tried and wait for another try.
+  public var failing: [UploadError: Int] = [:]
+  public var unreadable = 0
+  public var notSupported = 0
+
+  public init() {}
+
+  /// Of `waiting`: can be sent now.
+  public var ready: Int { max(0, waiting - hashing - inCloud - failing.values.reduce(0, +)) }
+}
+
+/// One photo on its way. `sent` and `total` are bytes; `total` is nil until it is known.
+public struct RunningUpload: Hashable, Sendable {
+  public enum Step: Hashable, Sendable {
+    /// Read from the library.
+    case preparing
+    /// From iCloud, from 0 to 1.
+    case fetching(Double)
+    /// The video of a Live Photo, which goes first.
+    case sendingVideo
+    case sending
+  }
+
+  public let device: DeviceKey
+  public let row: RowKey?
+  public let name: String
+  public let kind: UploadKind
+  public var step: Step
+  public var sent: Int64
+  public var total: Int64?
+  /// Bytes per second, over the last seconds.
+  public var speed: Double
+
+  public init(
+    device: DeviceKey, row: RowKey?, name: String, kind: UploadKind, step: Step, sent: Int64 = 0, total: Int64? = nil,
+    speed: Double = 0
+  ) {
+    self.device = device
+    self.row = row
+    self.name = name
+    self.kind = kind
+    self.step = step
+    self.sent = sent
+    self.total = total
+    self.speed = speed
+  }
+}
+
+/// What a tile shows of a manual or automatic upload. A row without one shows what sync says.
+public enum TileUpload: Hashable, Sendable {
+  case queued
+  /// From 0 to 1.
+  case sending(Double)
+  case uploaded
+  case failed
+}
+
+/// The one true sentence, as facts. The words are the screen's.
+public enum BackupSentence: Hashable, Sendable {
+  /// Nothing is uploaded and nothing can be said about photos.
+  case blocked(BackupReason)
+  case noAlbumSelected
+  /// `left` photos are still to come, some of them now.
+  case uploading(left: Int)
+  /// `left` photos wait for `reason`; nil: only for each other, or for being prepared.
+  case waiting(left: Int, reason: BackupReason?)
+  /// None can be uploaded now, and these could not be.
+  case failed(Int)
+  /// The server took everything, and no sync has said so yet of these.
+  case confirming(Int)
+  /// Nothing is left to upload, and these are not simply backed up.
+  case attention(Int)
+  /// The server has all that can be seen. `onlyPicked`: that is only what the user picked, so it is never "all".
+  case backedUp(Int, onlyPicked: Bool)
+}
+
+/// `reason` is in the way of all; where it is nil, `photos` or `videos` may have one of their own. `totals` is nil while nothing
+/// is known. `checkedAt` is the end of the last complete sync of this session.
+public struct BackupStatus: Hashable, Sendable {
+  public var sentence: BackupSentence
+  public var reason: BackupReason?
+  public var photos: BackupReason?
+  public var videos: BackupReason?
+  public var totals: BackupTotals?
+  public var onlyPicked: Bool
+  public var running: [RunningUpload]
+  public var checkedAt: Int64?
+  /// Parts of the server's data this version cannot read.
+  public var held: Set<String>
+
+  public init(
+    sentence: BackupSentence, reason: BackupReason?, photos: BackupReason?, videos: BackupReason?, totals: BackupTotals?,
+    onlyPicked: Bool, running: [RunningUpload], checkedAt: Int64?, held: Set<String>
+  ) {
+    self.sentence = sentence
+    self.reason = reason
+    self.photos = photos
+    self.videos = videos
+    self.totals = totals
+    self.onlyPicked = onlyPicked
+    self.running = running
+    self.checkedAt = checkedAt
+    self.held = held
+  }
+}
+
+/// A photo that is not simply backed up.
+public struct StandingPhoto: Hashable, Sendable {
+  public let device: DeviceKey
+  public let row: RowKey
+  public let name: String
+  public let createdAt: Int64
+  public let sha1: Data?
+  public let standing: PhotoStanding
+  /// Of one that waits.
+  public let reason: PhotoReason?
+
+  public init(
+    device: DeviceKey, row: RowKey, name: String, createdAt: Int64, sha1: Data?, standing: PhotoStanding, reason: PhotoReason?
+  ) {
+    self.device = device
+    self.row = row
+    self.name = name
+    self.createdAt = createdAt
+    self.sha1 = sha1
+    self.standing = standing
+    self.reason = reason
+  }
+}
+
+/// A page may be short; `next` is nil on the last.
+public struct StandingPage: Sendable {
+  public let photos: [StandingPhoto]
+  public let next: BackupCursor?
+
+  public init(photos: [StandingPhoto], next: BackupCursor?) {
+    self.photos = photos
+    self.next = next
+  }
+}
+
+/// What the user asked to upload.
+public struct ManualUpload: Hashable, Sendable, Identifiable {
+  public enum State: Hashable, Sendable {
+    case waiting
+    case failed(UploadError, message: String?)
+  }
+
+  public let id: Int64
+  public let device: DeviceKey
+  public let name: String
+  public let state: State
+
+  public init(id: Int64, device: DeviceKey, name: String, state: State) {
+    self.id = id
+    self.device = device
+    self.name = name
+    self.state = state
+  }
+}
+
+/// What the server itself says about a photo, and for the last three what is known without asking it.
+public enum VerifyGroup: String, CaseIterable, Sendable {
+  case backedUp
+  /// It has the photo, and another video than the Live Photo's. Never enough to free the copy.
+  case backedUpOtherVideo
+  case backedUpNotCheckable
+  case inServerTrash
+  case keptAsDuplicate
+  case needsAttention
+  case missing
+  case notHashed
+  case unreadable
+  case notSupported
+}
+
+public struct VerifyResult: Sendable {
+  public let counts: [VerifyGroup: Int]
+  /// Of every group that is not simply backed up.
+  public let photos: [VerifyGroup: [DeviceKey]]
+  public let checkedAt: Int64
+  /// The server did not agree with what was synced, so everything is synced again: it may have been restored from a backup.
+  public let resynced: Bool
+
+  public init(counts: [VerifyGroup: Int], photos: [VerifyGroup: [DeviceKey]], checkedAt: Int64, resynced: Bool) {
+    self.counts = counts
+    self.photos = photos
+    self.checkedAt = checkedAt
+    self.resynced = resynced
+  }
+}
+
+public enum VerifyOutcome: Sendable {
+  case checked(VerifyResult)
+  case notPossible(BackupReason)
+}
+
+/// Who runs the uploader.
+public enum RunReason: Sendable {
+  /// The app is in front.
+  case front
+  /// A background task.
+  case background
+}
+
+/// How much a run may do. Nil is as much as there is.
+public struct RunBudget: Sendable {
+  public var uploads: Int?
+  public var time: Duration?
+
+  public init(uploads: Int? = nil, time: Duration? = nil) {
+    self.uploads = uploads
+    self.time = time
+  }
+}
+
+public enum RunStop: Hashable, Sendable {
+  /// Nothing is left that could go now.
+  case done
+  case budget
+  case blocked(BackupReason)
+  case sessionOver
+}
+
+/// `retryAt` is when something that failed may be tried again, or has to be looked at.
+public struct RunResult: Sendable {
+  public let stop: RunStop
+  public let uploaded: Int
+  public let failed: Int
+  public let retryAt: Int64?
+
+  public init(stop: RunStop, uploaded: Int = 0, failed: Int = 0, retryAt: Int64? = nil) {
+    self.stop = stop
+    self.uploaded = uploaded
+    self.failed = failed
+    self.retryAt = retryAt
+  }
+}
+
+/// What something else than the app uploaded, such as the upload extension (9c).
+public struct UploadOutcome: Sendable {
+  public let account: AccountKey
+  public let device: DeviceKey
+  public let version: DeviceVersion
+  public let sha1: Data
+  /// Whoever uploaded it digested the bytes on this device. Else the server did, and they count as read only once the hasher has.
+  public let isRead: Bool
+  public let remote: RemoteId
+  public let finishedAt: Int64
+
+  public init(
+    account: AccountKey, device: DeviceKey, version: DeviceVersion, sha1: Data, isRead: Bool, remote: RemoteId, finishedAt: Int64
+  ) {
+    self.account = account
+    self.device = device
+    self.version = version
+    self.sha1 = sha1
+    self.isRead = isRead
+    self.remote = remote
+    self.finishedAt = finishedAt
+  }
+}
+
+public protocol Backup: Sendable {
+  /// Computed anew whenever something it is about changes. Nil until it was computed once.
+  var status: LiveValue<BackupStatus?> { get }
+
+  var running: LiveValue<[RunningUpload]> { get }
+
+  var tiles: LiveValue<[RowKey: TileUpload]> { get }
+
+  /// How the last run ended.
+  var lastRun: LiveValue<RunStop?> { get }
+
+  func settings(_ account: AccountKey) async throws -> BackupSettings
+
+  /// Takes effect at once, on what is on its way too.
+  func choose(_ account: AccountKey, _ settings: BackupSettings) async throws
+
+  /// Uploads until nothing is left that can go now, whoever else runs it meanwhile. Cancelling the last one that runs it stops
+  /// what is on its way; the journal knows.
+  func run(_ reason: RunReason, _ budget: RunBudget) async throws -> RunResult
+
+  /// Uploads photos of the library, whatever album they are in, with backup off and over any network, before everything else.
+  /// Those that are not on this device are left out.
+  func upload(_ photos: [AssetRef]) async throws -> [ManualUpload]
+
+  func manualUploads() async throws -> [ManualUpload]
+
+  /// What is on its way for them stops, unless automatic backup wants it too.
+  func cancel(_ uploads: [Int64]) async throws
+
+  /// Everything that failed, at once.
+  func retryFailed() async throws
+
+  /// Photos selected for backup that are not simply backed up, the newest first, each with why.
+  func notBackedUp(after: BackupCursor?, limit: Int) async throws -> StandingPage
+
+  /// Asks the server about every selected photo, whatever is believed of it.
+  func verify(progress: @escaping @Sendable (Int) -> Void) async -> VerifyOutcome
+
+  /// Takes over what others uploaded. Before any sync after a start or a return: a server row that arrives before the checksum
+  /// makes a second row of the same photo. When it returns they may be forgotten; until then they may be absorbed again.
+  func absorb(_ outcomes: [UploadOutcome]) async throws
+}

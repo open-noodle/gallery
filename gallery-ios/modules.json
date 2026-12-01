@@ -7,7 +7,7 @@
     "CoreDB": ["CoreModel", "CoreAPI", "CSQLite"],
     "CoreSync": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB"],
     "CoreDevice": ["CoreModel", "CoreAPI"],
-    "CoreBackup": ["CoreModel", "CoreAPI", "CoreHTTP"],
+    "CoreBackup": ["CoreModel", "CoreAPI", "CoreHTTP", "CSQLite"],
     "GalleryPhotos": ["CoreModel", "CoreAPI", "CoreDevice"],
     "GalleryImages": ["CoreModel", "CoreAPI", "CoreHTTP"],
     "UIMotion": [],
@@ -34,6 +34,7 @@
   },
   "tests": {
     "CoreDeviceTests": ["CoreModel", "CoreAPI", "CoreDevice", "CoreDB"],
+    "CoreBackupTests": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup"],
     "FixtureTests": ["CoreModel"], "GraphTests": []
   },
   "plain": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup", "GalleryStrings"],

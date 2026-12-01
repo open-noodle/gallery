@@ -281,6 +281,8 @@ public final class ServerConnection: ServerLinks, Sendable {
     return try await proceeding(outgoing.url, active) { try await wire.send(outgoing, watch: isUpload ? nil : reach?.watch) }
   }
 
+  func countUploads(_ more: Int) { known.withLock { $0.uploads += more } }
+
   /// What a request that gets no answer says about the server.
   func proceeding<T>(_ url: ServerURL, _ active: SessionManager.Current, _ send: () async throws -> T) async throws -> T {
     do {

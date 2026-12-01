@@ -141,7 +141,7 @@ mobile/test/infrastructure/repositories/timeline_temporal_scope_repository_test.
 mobile/test/infrastructure/repositories/timeline_year_grouping_test.dart,bf49063c0f66,database,14,todo,,
 mobile/test/infrastructure/repositories/viewer_visibility_test.dart,a5e68f3841e2,database,15,na,Counts the joins of a Drift query builder; what is visible is SpaceTimelineTests and MainTimelineTests,
 mobile/test/medium/providers/view_in_timeline_destination_test.dart,71cbf96b8ed2,database,15,ported,,"swift_test: ViewInTimelineTests, ViewerLibraryTests"
-mobile/test/medium/repositories/backup_repository_test.dart,cfa3aec55a00,database,8,todo,,
+mobile/test/medium/repositories/backup_repository_test.dart,cfa3aec55a00,database,8,ported,,swift_test: BackupTests
 mobile/test/medium/repositories/local_album_repository_test.dart,1f0657f922cb,database,17,todo,,
 mobile/test/medium/repositories/local_asset_repository_test.dart,91a0f3246a10,database,7,ported,,"swift_test: DeviceRowsTests, IdentityTests, BackupTests; per case; removal candidates are 33, the previous remote id 8"
 mobile/test/medium/repositories/memory_repository_test.dart,f673c33da74f,database,25,todo,,
@@ -305,14 +305,14 @@ mobile/test/repositories/asset_media_repository_test.dart,cf50f3ca7c56,database,
 mobile/test/repositories/auth_api_repository_test.dart,3c7df9cae664,service,5,todo,,
 mobile/test/repositories/memory_api_repository_test.dart,b687f0c6672e,service,25,todo,,
 mobile/test/repositories/person_api_repository_test.dart,4b5e4866c51a,service,22,todo,,
-mobile/test/repositories/upload_repository_test.dart,ec70745263a0,database,8,todo,,
+mobile/test/repositories/upload_repository_test.dart,ec70745263a0,database,8,ported,,"swift_test: FailureTests, UploadTests, WhenTests"
 mobile/test/routing/router_test.dart,6ff3b83ea415,database,2,na,auto_route router: Flutter navigation internals,
 mobile/test/services/action.service_test.dart,37b5e9b95054,database,16,todo,,
 mobile/test/services/auth.service_test.dart,945ea2e9c639,database,5,todo,,
-mobile/test/services/background_upload.service_test.dart,0a56154d5b5c,database,8,todo,,
+mobile/test/services/background_upload.service_test.dart,0a56154d5b5c,database,8,ported,,"swift_test: AnswersTests, FormTests, LivePhotoTests, ResourcesTests, WhenTests"
 mobile/test/services/cleanup.service_test.dart,15184fdebdf0,service,39,todo,,
 mobile/test/services/deep_link_service_test.dart,855c73c50472,service,31,todo,,what a link opens; parsing is in DeepLinkTests and WebLinkTests
-mobile/test/services/foreground_upload.service_test.dart,a0209bc36368,database,8,todo,,
+mobile/test/services/foreground_upload.service_test.dart,a0209bc36368,database,8,ported,,"swift_test: AnswersTests, FailureTests, FormTests, LivePhotoTests, ResourcesTests"
 mobile/test/services/immich_logger.service_test.dart,25ce67f18001,widget,5,todo,,
 mobile/test/services/local_files_manager.service_test.dart,62fd608b12dc,pure,33,na,Not carried: the unused LocalFilesManagerPlugin,
 mobile/test/services/oauth_service_test.dart,46d1ff9ac671,pure,5,todo,,
