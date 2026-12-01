@@ -36,6 +36,8 @@ class PhotosTest {
     tag(tag).text = text
   }
 
+  private fun grid() = find(By.clazz("android.widget.GridView"))
+
   private val photo = By.clazz("android.widget.ImageView").descStartsWith("Image")
 
   private fun photos(): List<UiObject2> = device.wait(Until.findObjects(photo), TIMEOUT).orEmpty()
@@ -90,7 +92,7 @@ class PhotosTest {
     Thread.sleep(1_000)
     assertTrue("${photos().size} at once", photos().size > first.size)
     // Two fingers make them larger again.
-    tag("grid").pinchOpen(.6f, 800)
+    grid().pinchOpen(.6f, 800)
     Thread.sleep(1_500)
     device.setOrientationLandscape()
     assertTrue(photos().isNotEmpty())
@@ -102,7 +104,7 @@ class PhotosTest {
   fun aPlaceIsKeptWhenTheProcessDies() {
     photos()
     repeat(2) {
-      tag("grid").fling(androidx.test.uiautomator.Direction.DOWN)
+      grid().fling(androidx.test.uiautomator.Direction.DOWN)
       device.waitForIdle()
     }
     Thread.sleep(1_500)
@@ -113,7 +115,10 @@ class PhotosTest {
     while (System.currentTimeMillis() < deadline && same == 0) {
       same = photos().count { before[it.contentDescription]?.let { was -> kotlin.math.abs(was.top - it.visibleBounds.top) < 12 } == true }
     }
-    assertTrue("nothing is where it was: ${before.keys.take(3)}", same >= before.size / 2)
+    assertTrue(
+      "$same are where they were.\nbefore ${before.entries.joinToString("\n")}\nnow ${photos().joinToString("\n") { "${it.contentDescription} ${it.visibleBounds}" }}",
+      same >= before.size / 2,
+    )
   }
 
   @Test
@@ -122,7 +127,7 @@ class PhotosTest {
     some[0].longClick()
     tag("stop-selecting")
     photos()[1].click()
-    find(By.textContains("2 selected"))
+    find(By.descContains("2 selected"))
     device.pressBack()
     assertTrue(device.wait(Until.gone(By.res("stop-selecting")), TIMEOUT))
     tag("dock")
