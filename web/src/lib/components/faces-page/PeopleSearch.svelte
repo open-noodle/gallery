@@ -2,9 +2,11 @@
   import { initInput } from '#lib/actions/focus.ts';
   import { maximumLengthSearchPeople, timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
   import SearchBar from '#lib/elements/SearchBar.svelte';
+  import { isPeopleSearchComplete, searchPersonAfterPause } from '#lib/gallery/people/people-search-request.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { searchNameLocal } from '#lib/utils/person.ts';
-  import { searchPerson, type PersonResponseDto } from '@immich/sdk';
+  import { type PersonResponseDto } from '@immich/sdk';
+  import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
 
   let searchedPeople: PersonResponseDto[] = [];
@@ -31,7 +33,9 @@
       clearTimeout(timeout);
       timeout = null;
     }
+    showLoadingSpinner = false;
   };
+  onDestroy(cancelPreviousRequest);
 
   interface Props {
     searchName: string;
@@ -75,7 +79,7 @@
     if (
       !force &&
       searchedPeople.length > 0 &&
-      searchedPeople.length < maximumLengthSearchPeople &&
+      isPeopleSearchComplete(searchedPeople.length, withSharedSpaces) &&
       searchName.startsWith(searchWord)
     ) {
       search();
@@ -85,9 +89,9 @@
     abortController = new AbortController();
     timeout = setTimeout(() => (showLoadingSpinner = true), timeBeforeShowLoadingSpinner);
     try {
-      const data = await searchPerson(
-        { name: searchName, ...(withSharedSpaces && { withSharedSpaces }) },
-        { signal: abortController?.signal },
+      const data = await searchPersonAfterPause(
+        { name: searchName, withSharedSpaces },
+        { signal: abortController?.signal, immediate: force },
       );
       searchedPeople = data;
       searchWord = searchName;
