@@ -8,6 +8,7 @@ import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Session
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import java.nio.file.Files
 import java.security.MessageDigest
 import java.time.Instant
@@ -143,7 +144,8 @@ fun world(block: suspend World.() -> Unit) = runBlocking {
     try {
       val world = World(db, path)
       db.write { startSession(world.session) }
-      world.block()
+      // A test that waits for what never comes is a failure, not a hang.
+      withTimeout(60_000) { world.block() }
     } finally {
       db.close()
     }
