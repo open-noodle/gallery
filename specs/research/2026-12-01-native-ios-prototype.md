@@ -22,6 +22,8 @@ stack as theirs, and screens that do not depend on what sits under them.
 | Memories are the spotlight at the top of Photos | As today: a lane above the first day, scrolling with it |
 | A memory opens full screen | One photo at a time, moving on by itself every few seconds or on a tap, as today's viewer works; animations may improve |
 | The tab bar stays at the bottom on a tablet | So photos get the room. Photos, Albums, Spaces, Library and Search all fit there |
+| Opening and closing a photo is as energetic as today's app, memories too | Today: gentle spring squeezed into 300 ms, there in 82 ms, 7.6% over. Now a real spring of 1100 / .635, there in 88 ms |
+| Zooming in All must not jump around | Two grids blending, dates over photos and gaps opening were distracting. Being tried: see Zooming |
 | Long-press selects photos | Over the iOS preview with a menu, so it stays as in today's app |
 
 The timeline decisions from the Android report apply unchanged.
@@ -58,6 +60,22 @@ opening wave, video and motion photos, stack strip, pinching together, reduced m
   part-way down it landed in the wrong place and corrected itself one card per frame, which the owner saw as flashing, and the corrections
   were taken for scrolling and moved the shared position. Only a finger may move that position.
 - The memory lane is a plain view inside the grid's scroll view; the grid's own recognizers must ignore touches on it.
+
+## Zooming in All
+
+Panel, "Dates and zooming": headings as before, **labels when dense** (default, not yet reviewed by the owner), labels everywhere. In the two label modes:
+
+- A dense level is one unbroken flow without headings or half-empty rows. The first photo of each month or year carries a small label; a
+  long press on it selects the span.
+- Dates of either kind fade out when a pinch starts and return when it settles.
+- The two grids swap in a 150 ms dissolve past the middle, on its own clock, and only once the incoming one has pictures (at most 0.5 s).
+  The outgoing one has an opaque background, so there is no double exposure.
+- 64 px squares of photos seen lately are kept in memory (64 MB), and the next denser level is prepared while nothing moves and the
+  current one is complete. Without that, a short dissolve uncovers colour blocks.
+- Both ends of the list stay pinned, so nothing snaps back after a pinch.
+
+Left: the densest level on an iPad is about 2,000 photos, so part of the screen is still colours for around half a second. An on-disk cache
+of small decoded thumbnails is the likely answer, as the Android report also suggests. Untested there too.
 
 ## Our pages against UICollectionView
 

@@ -164,6 +164,10 @@ final class Tile: Still {
         break
       }
     }
+    if best == nil, let i = Smalls.get(uid) {
+      best = i
+      got = -1
+    }
     if best == nil, let h = Hashes.get(src) {
       best = h
       got = -1
@@ -350,7 +354,12 @@ final class PageLayer: Still {
 
   var hasPhoto: Bool { !photo.isHidden }
 
-  func show(_ s: IOSurface) {
+  func show(_ s: IOSurface, instant: Bool) {
+    if instant && photo.isHidden {
+      photo.isHidden = false
+      photo.contents = s
+      return
+    }
     let a = CATransition()
     a.type = .fade
     a.duration = Pages.fade
@@ -387,6 +396,37 @@ final class PageLayer: Still {
         l.removeFromSuperlayer()
       }
     }
+  }
+}
+
+/// A date on the first photo of its day, month or year.
+final class LabelLayer: Still {
+  private(set) var mark = -1
+
+  func set(_ g: GridLayout, _ k: Int, _ look: Look) {
+    mark = k
+    let i = g.marks[k], lib = g.lib, c = Day.civil(Int(lib.day[i]))
+    let text: String = switch g.group {
+    case .day: "\(c.d) \(Day.shortMonths[c.m - 1])" + (c.y == Day.civil(Day.today).y ? "" : " \(c.y)")
+    case .month: "\(Day.shortMonths[c.m - 1])" + (c.m == 1 || k == 0 ? " \(c.y)" : "")
+    case .year: "\(c.y)"
+    }
+    let pt: CGFloat = switch g.group { case .day: g.cell > 110 ? 13 : 11.5; case .month: 12; case .year: 15 }
+    let t = NSAttributedString(string: text, attributes: [.font: UIFont.systemFont(ofSize: pt, weight: .semibold), .foregroundColor: UIColor.white])
+    let ts = t.size()
+    let size = CGSize(width: ceil(ts.width) + 14, height: ceil(ts.height) + 6)
+    contents = Marks.image("l\(text)|\(pt)", size, look.scale) { x in
+      let p = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: size.height / 2)
+      UIColor(white: 0.06, alpha: 0.62).setFill()
+      p.fill()
+      UIColor(white: 1, alpha: 0.16).setStroke()
+      let q = UIBezierPath(roundedRect: CGRect(x: 0.5, y: 0.5, width: size.width - 1, height: size.height - 1), cornerRadius: size.height / 2)
+      q.lineWidth = 0.75
+      q.stroke()
+      t.draw(at: CGPoint(x: 7, y: 3))
+    }
+    bounds = CGRect(origin: .zero, size: size)
+    anchorPoint = .zero
   }
 }
 

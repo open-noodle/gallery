@@ -28,6 +28,13 @@ struct Root: View {
     }
     .onChange(of: proto.shown) { app.photos.refresh() }
     .task {
+      if UserDefaults.standard.bool(forKey: "zoomtest") {
+        // Steps through the densities by itself, for recordings.
+        for z in [1, 2, 3, 4, 5, 4, 3, 2] {
+          try? await Task.sleep(for: .seconds(1.6))
+          app.photos.view?.zoomTo(z)
+        }
+      }
       if UserDefaults.standard.bool(forKey: "bench") { await Bench.run(app) }
     }
   }
@@ -249,8 +256,9 @@ struct TimelineHost: UIViewRepresentable {
     v.selectable = !Proto.shared.readOnly
     v.head = Double(head)
     v.foot = Double(foot)
-    if v.always != Proto.shared.alwaysDays {
+    if v.always != Proto.shared.alwaysDays || v.dates != Proto.shared.dates {
       v.always = Proto.shared.alwaysDays
+      v.dates = Proto.shared.dates
       v.relayout()
     }
   }
@@ -302,7 +310,7 @@ struct PhotosHeader: View {
           .font(.system(size: 34, weight: .bold)).kerning(-0.5)
           .contentTransition(Policy.reduced ? .opacity : .numericText(value: Double(m)))
         if m >= 0 {
-          Text(s.mode == 0 ? "\(photosText(s.lib.size)) since \(String(Int(s.lib.month[s.lib.size - 1]) / 12))" : s.mode == 1 ? "Months" : String(m / 12))
+          Text(s.mode == 0 ? "\(photosText(s.lib.size)) since \(String(Int(s.lib.month[s.lib.size - 1]) / 12))" : s.mode == 1 ? "Months" : s.titleDay ?? String(m / 12))
             .font(.subheadline.weight(.medium)).foregroundStyle(.secondary).contentTransition(.numericText(value: Double(m)))
         }
       }

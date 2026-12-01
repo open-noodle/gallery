@@ -9,6 +9,7 @@ final class Thumbs {
   private let lock = NSCondition()
   private var queue: [Int] = [] // uid * 4 + tier
   private var ahead: [Int] = []
+  private var idle: [Int] = [] // uids, small pictures for the next density
   private var wanted = Set<Int>()
   private var open = true
   /// While a page flies in, nothing is decoded.
@@ -94,9 +95,18 @@ final class Thumbs {
     lock.unlock()
   }
 
+  /// Small pictures of photos the next density would show. Only when there is nothing else to do.
+  func prepare(_ uids: [Int]) {
+    let list = uids.filter { Smalls.get($0) == nil && allowed($0, 0) }
+    lock.lock()
+    idle = list.reversed()
+    if !list.isEmpty { lock.broadcast() }
+    lock.unlock()
+  }
+
   private func work() -> Bool {
     lock.lock()
-    var key = -1
+    var key = -1, small = -1
     while open {
       if !held {
         while let k = queue.popLast() {
@@ -107,13 +117,22 @@ final class Thumbs {
         }
         if key < 0, !ahead.isEmpty { key = ahead.removeFirst() }
         if key >= 0 { break }
+        if let u = idle.popLast() {
+          small = u
+          break
+        }
       }
       lock.wait()
     }
     let go = open
     lock.unlock()
     if !go { return false }
+    if small >= 0 {
+      autoreleasepool { if let i = Thumbs.square(Int(store.src[small]), 64) { Smalls.keep(small, i) } }
+      return true
+    }
     let img = autoreleasepool { Thumbs.square(Int(store.src[key / 4]), Thumbs.sides[key % 4]) }
+    if let img { Smalls.keep(key / 4, img) }
     lock.lock()
     done.append((key, img))
     let post = !scheduled
@@ -188,5 +207,28 @@ enum Hashes {
     let sq = full.cropping(to: CGRect(x: (full.width - s) / 2, y: (full.height - s) / 2, width: s, height: s)) ?? full
     cache[src] = sq
     return sq
+  }
+}
+
+/// 64 px squares of photos seen lately, so another density starts from pictures and not from colours. Any thread.
+enum Smalls {
+  private static let cache: NSCache<NSNumber, CGImage> = {
+    let c = NSCache<NSNumber, CGImage>()
+    c.totalCostLimit = 64 << 20
+    return c
+  }()
+
+  static func get(_ uid: Int) -> CGImage? { cache.object(forKey: NSNumber(value: uid)) }
+  static func clear() { cache.removeAllObjects() }
+
+  static func keep(_ uid: Int, _ img: CGImage) {
+    if get(uid) != nil { return }
+    var i = img
+    if img.width > 70, let c = Thumbs.context(64, 64) {
+      c.interpolationQuality = .low
+      c.draw(img, in: CGRect(x: 0, y: 0, width: 64, height: 64))
+      i = c.makeImage() ?? img
+    }
+    cache.setObject(i, forKey: NSNumber(value: uid), cost: i.bytesPerRow * i.height)
   }
 }

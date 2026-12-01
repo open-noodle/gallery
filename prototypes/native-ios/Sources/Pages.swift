@@ -77,7 +77,7 @@ final class Pages {
       let t = Thread { [weak self] in
         while self?.work() == true {}
       }
-      t.qualityOfService = .utility
+      t.qualityOfService = .userInitiated
       t.start()
     }
   }
@@ -168,6 +168,7 @@ final class Pages {
   private func run(_ job: Job) {
     switch job {
     case .base(let p):
+      var known = 0
       lock.lock()
       let c = p.soft
       lock.unlock()
@@ -175,13 +176,20 @@ final class Pages {
         c.setFillColor(UIColor(rgb: background).cgColor)
         c.fill(CGRect(x: 0, y: 0, width: p.width, height: p.height))
         for i in p.first..<p.until {
+          if let s = Smalls.get(p.g.lib.uid(i)) {
+            blit(s, c, p.rect(i), p)
+            known += 1
+            continue
+          }
           c.setFillColor(UIColor(rgb: p.g.lib.color[i]).cgColor)
           c.fill(flip(p, p.rect(i)))
         }
       }
       lock.lock()
       p.based = true
-      p.published = CACurrentMediaTime() - Pages.fade / 2
+      // Worth showing at once when any of it is already pictures.
+      p.published = CACurrentMediaTime() - (known > 0 ? Pages.fade * 2 : Pages.fade / 2)
+      if known > 0 { p.dirty = true }
       lock.broadcast()
       lock.unlock()
     case .item(let p, let i):
@@ -195,6 +203,7 @@ final class Pages {
       let c = p.dead ? nil : p.soft
       lock.unlock()
       // Cells never overlap, so different cells of one page need no lock.
+      if let img { Smalls.keep(l.uid(i), img) }
       if let c, let img { blit(img, c, p.rect(i), p) }
       lock.lock()
       p.left -= 1

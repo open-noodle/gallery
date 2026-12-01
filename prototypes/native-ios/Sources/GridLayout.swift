@@ -4,11 +4,13 @@ enum Group: Int { case day, month, year }
 
 /// Fixed-cell layout. Everything is arithmetic plus a binary search, so any row is O(log sections).
 final class GridLayout {
-  let lib: Library, width: Double, cols: Int, gap: Double, group: Group, header: Double, rtl: Bool
+  let lib: Library, width: Double, cols: Int, gap: Double, group: Group, header: Double, rtl: Bool, flow: Bool
   let cell: Double, pitch: Double
   let starts: [Int], tops: [Double], height: Double
+  /// Where each day, month or year starts, when they are labels and not sections.
+  let marks: [Int]
 
-  init(_ lib: Library, width: Double, cols: Int, gap: Double, group: Group, header: Double, top: Double, bottom: Double, rtl: Bool) {
+  init(_ lib: Library, width: Double, cols: Int, gap: Double, group: Group, header: Double, top: Double, bottom: Double, rtl: Bool, flow: Bool = false) {
     self.lib = lib
     self.width = width
     self.cols = cols
@@ -16,6 +18,7 @@ final class GridLayout {
     self.group = group
     self.header = header
     self.rtl = rtl
+    self.flow = flow
     cell = (width - gap * Double(cols - 1)) / Double(cols)
     pitch = cell + gap
     var s: [Int] = []
@@ -31,6 +34,8 @@ final class GridLayout {
         last = k
       }
     }
+    marks = flow ? s : []
+    if flow { s = lib.size > 0 ? [0] : [] }
     starts = s
     var t: [Double] = []
     t.reserveCapacity(s.count)
@@ -45,6 +50,9 @@ final class GridLayout {
   }
 
   var sections: Int { starts.count }
+  /// The mark an item belongs to, as a range of items.
+  func span(_ k: Int) -> Range<Int> { marks[k]..<(k + 1 < marks.count ? marks[k + 1] : lib.size) }
+  func markOf(_ i: Int) -> Int { floorIndex(marks, i) }
   func end(_ s: Int) -> Int { s + 1 < starts.count ? starts[s + 1] : lib.size }
   func rows(_ s: Int) -> Int { (end(s) - starts[s] + cols - 1) / cols }
 

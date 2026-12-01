@@ -33,7 +33,7 @@ enum LibraryLook: Int, CaseIterable {
   private func flag(_ k: String, _ v: Bool = false) -> Bool { get(k, v ? 1 : 0) == 1 }
 
   func reset() {
-    for k in ["big", "mode", "theme", "rtl", "reduced", "haptics", "readOnly", "look", "albumsInDock", "shown", "fps", "landing", "d12", "d6pinch", "d6days", "d6years"] {
+    for k in ["big", "mode", "theme", "rtl", "reduced", "haptics", "readOnly", "look", "albumsInDock", "shown", "fps", "landing", "dates", "d12", "d6pinch", "d6days", "d6years"] {
       d.removeObject(forKey: k)
     }
     tick += 1
@@ -61,6 +61,8 @@ enum LibraryLook: Int, CaseIterable {
   var fps: Bool { get { flag("fps") } set { set("fps", newValue ? 1 : 0) } }
 
   // Open decisions shared with Android.
+  /// How All shows dates: headings as they were, labels on photos when dense, labels everywhere.
+  var dates: Int { get { get("dates", 1) } set { set("dates", newValue) } }
   var landing: Int { get { get("landing", 0) } set { set("landing", newValue) } } // energetic, between, soft
   var reducedKeepsFades: Bool { get { flag("d12", true) } set { set("d12", newValue ? 1 : 0) } }
   var pinchInForMore: Bool { get { flag("d6pinch", true) } set { set("d6pinch", newValue ? 1 : 0) } }

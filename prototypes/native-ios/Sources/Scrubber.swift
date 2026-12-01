@@ -174,11 +174,12 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
     }
     years = []
     var prev = Int32.min, prevY = -1e9
-    for s in 0..<g.sections {
-      let yr = lib.month[g.starts[s]] / 12
+    let firsts = g.flow ? g.marks : g.starts
+    for i in firsts {
+      let yr = lib.month[i] / 12
       if yr == prev { continue }
       prev = yr
-      let y = top + (bottom - top) * (g.tops[s] / max(1, g.height - Double(bounds.height))).clamped(0, 1)
+      let y = top + (bottom - top) * ((g.flow ? g.top(i) : g.top(i) - g.header) / max(1, g.height - Double(bounds.height))).clamped(0, 1)
       if y - prevY < 26 { continue }
       prevY = y
       let t = CATextLayer()

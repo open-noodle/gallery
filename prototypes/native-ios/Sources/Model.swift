@@ -28,6 +28,8 @@ struct Toast: Identifiable {
   var focus = UnitPoint.center
   @ObservationIgnored var top = 0
   var titleMonth = -1
+  /// The day at the top, when days are labels and there is no heading to read it from.
+  var titleDay: String?
   var selected = 0
   var scrollY = 0.0
   var yearColumns = 0
@@ -80,7 +82,9 @@ struct Toast: Identifiable {
       titleMonth = -1
       return
     }
-    let m = Int(lib.month[top.clamped(0, lib.size - 1)])
+    let t = top.clamped(0, lib.size - 1), m = Int(lib.month[t])
+    let day = mode == 2 && view?.dayLabels == true ? Day.long(Int(lib.day[t])) : nil
+    if day != titleDay { titleDay = day }
     if m == titleMonth { return }
     let now = CACurrentMediaTime()
     if !force && now - titleAt < 0.12 {
@@ -156,6 +160,7 @@ struct Open: Equatable {
 
   func rebuild() {
     thumbs.close()
+    Smalls.clear()
     viewer = nil
     paths = [:]
     grids = [:]

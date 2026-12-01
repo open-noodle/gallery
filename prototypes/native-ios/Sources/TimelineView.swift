@@ -15,6 +15,16 @@ final class LevelLayer: Still {
   private var pool: [Tile] = []
   private var headPool: [HeadLayer] = []
   private var gapMask: CGImage?
+  private(set) var labels: [Int: LabelLayer] = [:]
+  private var labelPool: [LabelLayer] = []
+  /// Dates of either kind, shown and hidden together while pinching.
+  private let over = Still()
+  /// Hides the level underneath until it is this one's turn.
+  private let back = Still()
+  /// Pages; during a pinch repeated to both sides, where each row simply continues.
+  private let pageBox = CAReplicatorLayer()
+  /// Covers the row the repeats would show above the first one.
+  private let lid = Still()
   let tier: Int
   let radius: CGFloat
   private(set) var first = Int.max
@@ -30,6 +40,22 @@ final class LevelLayer: Still {
     radius = CGFloat(((g.cell - 48) / 60).clamped(0, 1) * 8)
     super.init()
     anchorPoint = .zero
+    back.anchorPoint = .zero
+    back.zPosition = -2
+    back.isHidden = true
+    back.backgroundColor = view.look.surface.cgColor
+    addSublayer(back)
+    pageBox.anchorPoint = .zero
+    pageBox.zPosition = -1
+    pageBox.actions = ["sublayerTransform": NSNull(), "instanceCount": NSNull(), "instanceTransform": NSNull()]
+    addSublayer(pageBox)
+    lid.zPosition = -0.5
+    lid.isHidden = true
+    lid.backgroundColor = view.look.surface.cgColor
+    addSublayer(lid)
+    over.zPosition = 6
+    over.anchorPoint = .zero
+    addSublayer(over)
     if level >= PAGED { gapMask = makeGaps() }
   }
 
@@ -44,6 +70,30 @@ final class LevelLayer: Still {
   }
 
   required init?(coder: NSCoder) { fatalError() }
+
+  /// While pinching: its own background, rows running on past the edges, and no dates.
+  func pinching(_ on: Bool, calm: Bool) {
+    back.isHidden = !(on && calm)
+    lid.isHidden = !(on && g.flow)
+    pageBox.instanceCount = on ? 3 : 1
+    pageBox.instanceTransform = CATransform3DMakeTranslation(Double(g.cols) * g.pitch, -g.pitch, 0)
+    pageBox.sublayerTransform = on ? CATransform3DMakeTranslation(-Double(g.cols) * g.pitch, g.pitch, 0) : CATransform3DIdentity
+    if calm { dates(!on, animated: true) }
+  }
+
+  func dates(_ on: Bool, animated: Bool) {
+    let v: Float = on ? 1 : 0
+    if over.opacity == v { return }
+    let was = over.presentation()?.opacity ?? over.opacity
+    over.opacity = v
+    over.add(fadeIn(from: animated ? was : over.opacity, on ? Motion.base : 0.1), forKey: "dates")
+  }
+
+  /// Where a label is on screen, for touches.
+  func label(at p: CGPoint, _ offset: Double) -> Int? {
+    for (k, l) in labels where l.frame.offsetBy(dx: 0, dy: base - offset).insetBy(dx: -4, dy: -4).contains(p) { return k }
+    return nil
+  }
 
   /// Surface-coloured lines where the photos have gaps, shared by every page of the level.
   private func makeGaps() -> CGImage? {
@@ -66,6 +116,8 @@ final class LevelLayer: Still {
     var y = oy + base * s
     if s == 1 { y = (y * view.look.scale).rounded() / view.look.scale }
     setAffineTransform(CGAffineTransform(a: s, b: 0, c: 0, d: s, tx: ox, ty: y))
+    if !lid.isHidden, let t = g.tops.first { lid.frame = CGRect(x: -g.width * 2, y: t - g.pitch * 1.5 - base, width: g.width * 5, height: g.pitch * 1.5 - g.gap) }
+    if !back.isHidden { back.frame = CGRect(x: -ox / s - width, y: (-y) / s - height, width: width * 3 / s + width, height: height * 3 / s) }
     fill(lo, hi, Int((-ox / s / g.pitch).rounded(.down)), Int(((width - ox - 0.5) / s / g.pitch).rounded(.down)), fast)
   }
 
@@ -75,6 +127,7 @@ final class LevelLayer: Still {
     for t in tiles.values { t.position.y += d }
     for h in heads.values { h.position.y += d }
     for p in pages.values { p.position.y += d }
+    for l in labels.values { l.position.y += d }
   }
 
   private func fill(_ lo: Double, _ hi: Double, _ colA: Int, _ colB: Int, _ fast: Bool) {
@@ -87,14 +140,14 @@ final class LevelLayer: Still {
     var s = g.sectionAt(lo)
     while s < g.sections && g.tops[s] < hi {
       let top = g.tops[s] + g.header, start = g.starts[s], end = g.end(s)
-      if top > lo {
+      if top > lo && !g.flow {
         keepH.insert(s)
         if heads[s] == nil {
           let h = headPool.popLast() ?? HeadLayer()
           h.set(g, s, view.look)
           h.position = CGPoint(x: 0, y: g.tops[s] - base)
           h.mark(g, view.chosen, view.look)
-          addSublayer(h)
+          over.addSublayer(h)
           heads[s] = h
         }
       }
@@ -150,6 +203,7 @@ final class LevelLayer: Still {
       headPool.append(h)
       heads[k] = nil
     }
+    if g.flow { label(lo, hi) }
     // Pages just outside stay for a moment, so turning back costs nothing.
     if pages.count > keepP.count + 6 {
       let mid = (lo + hi) / 2 - base
@@ -164,12 +218,52 @@ final class LevelLayer: Still {
     }
   }
 
+  private func label(_ lo: Double, _ hi: Double) {
+    var keep = Set<Int>()
+    if !g.marks.isEmpty {
+      let a = g.markOf(g.at(0, max(0, lo))), z = g.at(g.width - 1, max(0, hi))
+      var k = a, lastRow = -1, end = 0.0
+      while k < g.marks.count && g.marks[k] <= z {
+        let i = g.marks[k], row = i / g.cols
+        let l = labels[k] ?? {
+          let n = labelPool.popLast() ?? LabelLayer()
+          n.set(g, k, view.look)
+          return n
+        }()
+        let w = Double(l.bounds.width), inset = g.cell > 50 ? 4.0 : 2.0
+        var x = g.left(i) + inset
+        if g.rtl { x = g.left(i) + g.cell - inset - w }
+        x = x.clamped(2, g.width - w - 2)
+        // Two that would touch: the newer one stays.
+        let hit = row == lastRow && (g.rtl ? x + w > end - 4 : x < end + 4)
+        if hit {
+          if labels[k] == nil { labelPool.append(l) }
+        } else {
+          keep.insert(k)
+          lastRow = row
+          end = g.rtl ? x : x + w
+          if labels[k] == nil {
+            l.position = CGPoint(x: x, y: g.top(i) + inset - base)
+            over.addSublayer(l)
+            labels[k] = l
+          }
+        }
+        k += 1
+      }
+    }
+    for (k, l) in labels where !keep.contains(k) {
+      l.removeFromSuperlayer()
+      labelPool.append(l)
+      labels[k] = nil
+    }
+  }
+
   func page(_ f: Int, _ until: Int, _ y: Double) -> PageLayer {
     if let l = pages[f] { return l }
     let l = PageLayer(Page(g, f, until, view.look.scale), gapMask: gapMask, scale: view.look.scale)
     l.position = CGPoint(x: 0, y: y - base)
     l.mark(view.chosen, hidden: view.absent, view.look)
-    insertSublayer(l, at: 0)
+    pageBox.addSublayer(l)
     pages[f] = l
     return l
   }
@@ -192,6 +286,15 @@ final class LevelLayer: Still {
     for t in tiles.values { view.thumbs.cancel(t.uid, tier) }
     removeFromSuperlayer()
   }
+
+  /// Something better than colours is up.
+  var ready: Bool {
+    if level >= PAGED { return wantPages.allSatisfy { pages[$0.first]?.hasPhoto == true } }
+    return tiles.values.filter { $0.shownTier >= -1 }.count * 10 >= tiles.count * 8
+  }
+
+  /// Everything on screen is as sharp as it gets.
+  var finished: Bool { level >= PAGED ? wantPages.allSatisfy { $0.complete } : tiles.values.allSatisfy { $0.complete } }
 
   func markAll() {
     for p in pages.values { p.mark(view.chosen, hidden: view.absent, view.look) }
@@ -216,6 +319,11 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
   var badges = true
   var selectable = true
   var always = false
+  /// 0 headings, 1 labels when dense, 2 labels everywhere.
+  var dates = 1
+  private var calm: Bool { dates > 0 }
+  func flows(_ l: Int) -> Bool { dates == 2 || (dates == 1 && l >= 3) }
+  var dayLabels: Bool { flows(settled) && settled < 3 }
   var rtl = false
   var head: Double = 60 { didSet { if head != oldValue { relayout() } } }
   /// Scrolls with the photos, above the first section.
@@ -261,7 +369,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     addSubview(scrubber)
     scrubber.owner = self
     pageStore.publish = { [weak self] p, s in
-      self?.levels.values.first { $0.g === p.g }?.pages[p.first]?.show(s)
+      self?.levels.values.first { $0.g === p.g }?.pages[p.first]?.show(s, instant: self!.calm && (self!.zooming || self!.covering > 0))
     }
     listen()
     gestures()
@@ -336,7 +444,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     let group: Group = always ? .day : mixed[l]
     let g = GridLayout(
       lib!, width: bounds.width, cols: max(2, Int((bounds.width / cells[l]).rounded())), gap: l >= 4 ? 1 : 2, group: group,
-      header: group == .day ? 54 : group == .month ? 62 : 88, top: padTop, bottom: foot, rtl: rtl
+      header: flows(l) ? 0 : group == .day ? 54 : group == .month ? 62 : 88, top: padTop, bottom: foot, rtl: rtl, flow: flows(l)
     )
     layouts[l] = g
     return g
@@ -346,6 +454,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     if let x = levels[l] { return x }
     let x = LevelLayer(layout(l), l, self)
     levels[l] = x
+    if zooming && calm { x.dates(false, animated: false) }
     canvas.addSublayer(x)
     return x
   }
@@ -516,6 +625,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     let dt = min(0.05, max(0.004, l.timestamp - lastFrame))
     lastFrame = l.timestamp
     var more = false
+    if zooming && zoomSpring.target == -1 { more = calm } // the dissolve runs on its own clock under the fingers
     if zooming && zoomSpring.target != -1 {
       more = zoomSpring.step(dt)
       zoom = zoomSpring.value.clamped(0, Double(last))
@@ -533,7 +643,25 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     render(dt)
     if pace > 0.05 { more = true }
     if scrubber.step(dt) { more = true }
-    if !more { l.isPaused = true }
+    if !more {
+      l.isPaused = true
+    }
+  }
+
+  private var restAt = -1.0
+
+  /// Nothing moves: get ready for a pinch outwards, around the middle of the screen.
+  private func rest() {
+    guard let lib, lib.size > 0, !zooming, abs(offset - restAt) < 1, settled < last, bounds.width > 0 else { return }
+    // What is on screen comes first.
+    if levels[settled]?.finished != true {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.rest() }
+      return
+    }
+    let mid = layout(settled).at(bounds.width / 2, offset + bounds.height * 0.45), g = layout(settled + 1)
+    let n = Int(bounds.height / g.pitch + 2) * g.cols
+    let a = max(0, mid - n / 2), b = min(lib.size, mid + n / 2)
+    if a < b { thumbs.prepare((a..<b).sorted { abs($0 - mid) < abs($1 - mid) }.map { lib.uid($0) }) }
   }
 
   private func render(_ dt: Double = 1 / 60) {
@@ -549,6 +677,10 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     // Screens per second. Above a few, nobody can read the photos, so nothing is worth loading yet.
     let speed = zooming ? 0 : abs(offset - drawnAt) / h / dt
     drawnAt = offset
+    if speed == 0 && !zooming && restAt != offset {
+      restAt = offset
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in self?.rest() }
+    }
     pace = max(speed, pace * pow(0.6, dt * 60))
     fast = pace > 5 || hold
     var want: [Page] = []
@@ -556,6 +688,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     if !zooming {
       let x = levelLayer(settled)
       x.opacity = 1
+      x.pinching(false, calm: calm)
       x.place(0, -offset - slip, 1, h, w, fast: fast)
       for (k, l) in levels where k != settled {
         l.clear()
@@ -589,10 +722,17 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
       let ax = la.left(anchor) + la.cell / 2, bx = lb.left(anchor) + lb.cell / 2
       let px = ax + (bx - ax) * f
       let sa = pitch / la.pitch, sb = pitch / lb.pitch
+      // Neither end of the list comes away from the edge of the screen, so nothing has to snap back afterwards.
+      func pin(_ g: GridLayout, _ s: Double) -> Double {
+        let oy = anchorY - (g.top(anchor) + g.cell / 2) * s
+        let top = g.tops[0] * (1 - s)
+        return oy.clamped(min(top, h - foot * (1 - s) - g.height * s), top) - oy
+      }
+      let shiftA = calm ? pin(la, sa) : 0, shiftB = calm ? pin(lb, sb) : 0
       // The banner keeps its size and rides on top of the first section.
       if let n = banner {
         let ya = anchorY + (la.tops[0] - la.top(anchor) - la.cell / 2) * sa, yb = anchorY + (lb.tops[0] - lb.top(anchor) - lb.cell / 2) * sb
-        n.transform = CGAffineTransform(translationX: 0, y: ya + (yb - ya) * f - bannerHeight - (head - offset))
+        n.transform = CGAffineTransform(translationX: 0, y: ya + shiftA + (yb + shiftB - ya - shiftA) * f - bannerHeight - (head - offset))
       }
       for (k, l) in levels where k != a && k != b {
         l.clear()
@@ -602,13 +742,32 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         let x = levelLayer(b)
         x.zPosition = 0
         x.opacity = 1
-        x.place(px - bx * sb, anchorY - (lb.top(anchor) + lb.cell / 2) * sb, sb, h, w, fast: false)
+        x.pinching(true, calm: calm)
+        x.place(px - bx * sb, anchorY - (lb.top(anchor) + lb.cell / 2) * sb + shiftB, sb, h, w, fast: false)
         want += x.wantPages
       }
       let x = levelLayer(a)
       x.zPosition = 1
-      x.opacity = Float(1 - f * f * (3 - 2 * f))
-      x.place(px - ax * sa, anchorY - (la.top(anchor) + la.cell / 2) * sa, sa, h, w, fast: false)
+      // A short dissolve past the middle, once the other level has its pictures. Or the old blend all the way.
+      if calm {
+        if pair != a {
+          pair = a
+          blend = f > 0.5 ? 1 : 0
+          waited = 0
+        }
+        let want: Double = f > 0.5 ? 1 : 0
+        if blend != want {
+          waited += dt
+          if blend != 0 && blend != 1 || waited > 0.45 || (want == 1 ? levels[b]?.ready ?? true : x.ready) {
+            let d = dt / (Policy.reduced ? 0.02 : 0.15)
+            blend = want > blend ? min(want, blend + d) : max(want, blend - d)
+          }
+        } else { waited = 0 }
+      }
+      let q = calm ? blend : f
+      x.opacity = Float(1 - q * q * (3 - 2 * q))
+      x.pinching(true, calm: calm)
+      x.place(px - ax * sa, anchorY - (la.top(anchor) + la.cell / 2) * sa + shiftA, sa, h, w, fast: false)
       want += x.wantPages
       visible = want.count
     }
@@ -617,6 +776,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
   }
 
   private var lastAhead: [Int] = []
+  private var pair = -1, blend = 0.0, waited = 0.0
 
   // MARK: scrolling
 
@@ -717,6 +877,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
   private func beginZoom(_ p: CGPoint) {
     scroll.setContentOffset(scroll.contentOffset, animated: false)
     scroll.isScrollEnabled = false
+    thumbs.prepare([])
     if !zooming {
       let g = layout(settled)
       anchor = g.at(p.x, offset + p.y)
@@ -734,6 +895,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
       beginZoom(r.location(in: self))
     case .changed:
       guard zooming else { return }
+      wake()
       cellWant = (cellWant * r.scale).clamped(layout(last).pitch * 0.94, layout(0).pitch * 1.06)
       r.scale = 1
       zoom = zoomFor(cellWant)
@@ -762,14 +924,27 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
   private func finishZoom(_ l: Int) {
     guard zooming else { return }
+    let was = levels, shown = settledLook(l)
     zoom = Double(l)
     settled = l
     zooming = false
+    pair = -1
+    if calm, let keep = was[l], shown < 0.999 {
+      for (k, x) in was where k != l {
+        levels[k] = nil
+        x.zPosition = 3
+        let o = k < l ? Float(1 - shown) : Float(1 - shown)
+        x.opacity = o
+        covering += 1
+        leave(x, for: l, since: CACurrentMediaTime(), from: nil)
+      }
+      keep.opacity = 1
+    }
     let g = layout(l)
     let want = g.top(anchor) + g.cell / 2 - anchorY
     applySize()
     setOffset(want)
-    slip = want - offset
+    slip = calm ? 0 : want - offset
     scroll.isScrollEnabled = true
     tick()
     scrubber.reset()
@@ -778,6 +953,29 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     drawnAt = offset
     wake()
     render()
+  }
+
+  /// Outgoing densities still on top of the settled one.
+  private var covering = 0
+
+  private func leave(_ x: LevelLayer, for l: Int, since: Double, from: Double?) {
+    let at = from ?? offset
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { [weak self] in
+      guard let self else { return x.clear() }
+      let t = CACurrentMediaTime() - since
+      if t < 0.5 && !zooming && settled == l && abs(offset - at) < 2 && levels[l]?.ready == false { return leave(x, for: l, since: since, from: at) }
+      covering -= 1
+      let o = x.opacity
+      x.opacity = 0
+      x.add(fadeIn(from: o, 0.15), forKey: "out")
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { x.clear() }
+    }
+  }
+
+  /// How much of level l can be seen, 0 to 1, in the middle of a pinch.
+  private func settledLook(_ l: Int) -> Double {
+    guard calm, pair >= 0 else { return 1 }
+    return l == pair ? 1 - blend : l == pair + 1 ? blend : 1
   }
 
   func zoomTo(_ l: Int) {
@@ -843,7 +1041,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
   private func heading(_ p: CGPoint) -> Int {
     let g = layout(settled), y = offset + slip + p.y
-    if y < g.tops[0] { return -1 }
+    if g.flow || y < g.tops[0] { return -1 }
     let s = g.sectionAt(y), d = y - g.tops[s]
     return d > g.header * 0.25 && d < g.header ? s : -1
   }
@@ -891,7 +1089,11 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     case .began:
       unpress()
       let i = index(p)
-      if i >= 0 {
+      if let k = levels[settled]?.label(at: p, offset + slip), flows(settled) {
+        // A label selects its day, as a heading does.
+        Haptics.longPress()
+        selectSpan(layout(settled).span(k))
+      } else if i >= 0 {
         startSweep(i, on: true)
         Haptics.longPress()
         scroll.isScrollEnabled = false
@@ -967,9 +1169,11 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     onSelection(chosen.count)
   }
 
-  private func selectSection(_ s: Int) {
+  private func selectSection(_ s: Int) { selectSpan(layout(settled).starts[s]..<layout(settled).end(s)) }
+
+  private func selectSpan(_ r: Range<Int>) {
     guard let lib else { return }
-    let g = layout(settled), all = (g.starts[s]..<g.end(s)).map { lib.uid($0) }
+    let all = r.map { lib.uid($0) }
     let on = !all.allSatisfy { chosen.contains($0) }
     for u in all { if chosen.contains(u) != on { set(u, on) } }
     Haptics.toggle()
