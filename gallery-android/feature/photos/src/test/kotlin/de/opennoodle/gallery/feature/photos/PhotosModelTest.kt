@@ -11,6 +11,8 @@ import de.opennoodle.gallery.core.api.ServerState
 import de.opennoodle.gallery.core.api.SyncStatus
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineState
+import de.opennoodle.gallery.core.backup.TileUpload
+import de.opennoodle.gallery.ui.timeline.TileUploads
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -161,6 +163,50 @@ class PhotosModelTest {
     assertEquals(LibraryView.Spaces, model.state.value.view)
     assertEquals(LibraryView.Spaces, settings.state.value.photoGrid.libraryView)
   }
+
+  @Test fun `what is selected outlives the page for a while, and another view has its own`() = scene {
+    timelines.hasTimelineSpace.value = true
+    val job = watch()
+    test.runCurrent()
+    val list = list(5)
+    timelines.opened.single().state.value = TimelineState.Ready(list)
+    test.runCurrent()
+    model.selection.value!!.set(list, 1..3, true)
+    assertEquals(3, model.selection.value!!.state.value.size)
+    job.cancel()
+    test.advanceTimeBy(60_000)
+    assertEquals(null, model.selection.value)
+    watch()
+    test.runCurrent()
+    timelines.opened.last().state.value = TimelineState.Ready(list)
+    test.runCurrent()
+    assertEquals(3, model.selection.value!!.state.value.size)
+    model.choose(LibraryView.Personal)
+    test.runCurrent()
+    assertEquals(0, model.selection.value!!.state.value.size)
+  }
+
+  @Test fun `what is selected comes back after the process ended`() = scene {
+    watch()
+    test.runCurrent()
+    val list = list(5)
+    timelines.opened.single().state.value = TimelineState.Ready(list)
+    test.runCurrent()
+    model.selection.value!!.set(list, 1..3, true)
+    val saved = model.saveSelection()!!
+    val next = PhotosModel(test.backgroundScope, timelines, settings, status, link)
+    next.restoreSelection(saved)
+    test.backgroundScope.launch { next.state.collect { } }
+    test.runCurrent()
+    timelines.opened.last().state.value = TimelineState.Ready(list)
+    test.runCurrent()
+    assertEquals(3, next.selection.value!!.state.value.size)
+  }
+
+  @Test fun `an upload's state is the tile's`() = assertEquals(
+    listOf(TileUploads.WAITING, .4f, 1f, TileUploads.DONE, TileUploads.FAILED),
+    listOf(TileUpload.Queued, TileUpload.Sending(.4f), TileUpload.Sending(1.2f), TileUpload.Uploaded, TileUpload.Failed).map { it.mark },
+  )
 
   @Test fun `details and marks are those of the timeline that is shown`() = scene {
     watch()

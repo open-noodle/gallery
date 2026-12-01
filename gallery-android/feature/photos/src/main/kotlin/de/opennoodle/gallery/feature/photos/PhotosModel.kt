@@ -6,6 +6,9 @@ import de.opennoodle.gallery.core.api.EmptyTimeline
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.LibraryView
 import de.opennoodle.gallery.core.api.PhotoGridSettings
+import de.opennoodle.gallery.core.api.SavedSelection
+import de.opennoodle.gallery.core.api.Selection
+import de.opennoodle.gallery.core.api.SelectionFiles
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.SyncStatus
 import de.opennoodle.gallery.core.api.TileMarks
@@ -14,9 +17,12 @@ import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineSource
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.api.emptyTimeline
+import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.RowKey
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -62,6 +68,8 @@ class PhotosModel(
   /** Null when nobody is signed in. */
   status: Flow<SyncStatus?>,
   link: Flow<ServerLink?>,
+  private val account: () -> AccountKey? = { null },
+  private val selections: SelectionFiles? = null,
 ) {
   val grid: StateFlow<PhotoGridSettings> = settings.state.map { it.photoGrid }.stateIn(scope, SharingStarted.Eagerly, settings.state.value.photoGrid)
 
@@ -72,16 +80,36 @@ class PhotosModel(
     combine(settings.state.map { it.photoGrid.libraryView }, hasSpace) { chosen, has -> if (has == false) LibraryView.Both else chosen }.distinctUntilChanged()
 
   private val source = MutableStateFlow<TimelineSource?>(null)
+  private val selected = MutableStateFlow<Selection?>(null)
+  private val parent = scope
+  private var saved: SavedSelection? = null
+
+  /** What is selected of the photos that are shown. Null while none are read. */
+  val selection: StateFlow<Selection?> = selected
+
+  /** For a page that is left, and for a process that ends. */
+  fun saveSelection(): SavedSelection? = selected.value?.save() ?: saved
+
+  /** What an earlier process saved. Nothing happens when something is selected already, or the list is another one. */
+  fun restoreSelection(from: SavedSelection) {
+    if (saved == null && selected.value == null) saved = from
+  }
 
   private val shown: Flow<Pair<LibraryView, TimelineState>> = view.flatMapLatest { now ->
     flow {
       val opened = timelines.open(TimelineScope.Main(now)) ?: return@flow emit(now to TimelineState.Loading)
       source.value = opened
+      val job = SupervisorJob(parent.coroutineContext[Job])
+      selected.value = Selection(CoroutineScope(parent.coroutineContext + job), opened, account(), selections, restored = saved)
+      saved = null
       try {
         emitAll(opened.state.map { now to it })
         awaitCancellation()
       } finally {
         source.compareAndSet(opened, null)
+        selected.value?.let { if (it.state.value.size > 0) saved = it.save() }
+        selected.value = null
+        job.cancel()
         opened.close()
       }
     }

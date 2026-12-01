@@ -16,7 +16,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,7 +32,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.LibraryView
 import de.opennoodle.gallery.core.api.PhotoGridSettings
+import de.opennoodle.gallery.core.api.SavedSelection
+import de.opennoodle.gallery.core.api.SelectionState
 import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.backup.TileUpload
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.shell.BackLayer
@@ -50,12 +52,14 @@ import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.timeline.FactsLoader
 import de.opennoodle.gallery.ui.timeline.GridListener
 import de.opennoodle.gallery.ui.timeline.GridPictures
+import de.opennoodle.gallery.ui.timeline.GridSelection
 import de.opennoodle.gallery.ui.timeline.GridRoom
 import de.opennoodle.gallery.ui.timeline.GridStyle
 import de.opennoodle.gallery.ui.timeline.Levels
 import de.opennoodle.gallery.ui.timeline.MarkRules
 import de.opennoodle.gallery.ui.timeline.PhotoPlaces
-import de.opennoodle.gallery.ui.timeline.RowSelection
+import de.opennoodle.gallery.ui.timeline.RowUploads
+import de.opennoodle.gallery.ui.timeline.SelectionOnGrid
 import de.opennoodle.gallery.ui.timeline.TileUploads
 import de.opennoodle.gallery.ui.timeline.Timeline
 import de.opennoodle.gallery.ui.timeline.TimelineOptions
@@ -63,6 +67,10 @@ import de.opennoodle.gallery.ui.timeline.TimelineState
 import de.opennoodle.gallery.ui.timeline.AppGridWords
 import de.opennoodle.gallery.ui.timeline.rememberTimeOnScreen
 import de.opennoodle.gallery.ui.timeline.rememberTimelineState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.serialization.json.Json
 
 /** What the Photos tab hands on. Slice 15 opens the photo, slice 16 acts on what is selected, slice 25 fills the lane. */
 @Stable
@@ -72,13 +80,13 @@ class PhotosHooks(
   /** A finger rests on it. */
   val preload: (RowKey) -> Unit = {},
   val setUpBackup: (() -> Unit)? = null,
-  val uploads: TileUploads = TileUploads.Nothing,
+  val uploads: Flow<Map<RowKey, TileUpload>> = emptyFlow(),
   val lane: (@Composable () -> Unit)? = null,
 )
 
 /** The Photos tab: every photo, and why there is none. [pictures] outlive the page and belong to whoever made them. */
 @Composable
-fun PhotosTab(host: TabHost, model: PhotosModel, pictures: GridPictures, modifier: Modifier = Modifier, hooks: PhotosHooks = remember { PhotosHooks() }, uploadsVersion: Any? = null) {
+fun PhotosTab(host: TabHost, model: PhotosModel, pictures: GridPictures, modifier: Modifier = Modifier, hooks: PhotosHooks = remember { PhotosHooks() }) {
   val state by model.state.collectAsStateWithLifecycle()
   val settings by model.grid.collectAsStateWithLifecycle()
   val timeline = rememberTimelineState()
@@ -88,12 +96,21 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: GridPictures, modifie
   val snapshot = (content as? PhotosContent.Photos)?.snapshot
   val canSelect = !host.policy.readOnly
 
-  var selectionVersion by remember { mutableLongStateOf(0L) }
-  val selection = rememberSaveable(saver = selectionSaver) { RowSelection() }
-  SideEffect { selection.onChange = { selectionVersion = selection.version } }
-  val count = remember(selectionVersion, selection) { selection.size }
-  LaunchedEffect(canSelect) { if (!canSelect) selection.clear() }
-  OnBack(BackLayer.Selection, count > 0) { selection.clear() }
+  KeepSelection(model)
+  val chosen by model.selection.collectAsStateWithLifecycle()
+  val selection = remember(chosen) { chosen?.let(::SelectionOnGrid) }
+  val selectionState by remember(chosen) { chosen?.state ?: NothingSelected }.collectAsStateWithLifecycle()
+  val count = selectionState.size
+  LaunchedEffect(canSelect, chosen) { if (!canSelect) chosen?.clear() }
+  OnBack(BackLayer.Selection, count > 0) { chosen?.clear() }
+
+  val uploads = remember { RowUploads() }
+  LaunchedEffect(hooks.uploads) {
+    hooks.uploads.collect { tiles ->
+      uploads.set(tiles.mapValues { it.value.mark })
+      timeline.redraw()
+    }
+  }
 
   val facts = remember(model, strings, scope) {
     val words = AppGridWords(strings)
@@ -113,9 +130,9 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: GridPictures, modifie
     host.selecting = count > 0
   }
   val stopSelecting = tr(S.close)
-  LaunchedEffect(host, options, count > 0) {
+  LaunchedEffect(host, options, count > 0, chosen) {
     host.actions = {
-      if (selection.size > 0) IconButton(selection::clear, Modifier.testTag("stop-selecting")) { Icon(Icons.Close, stopSelecting) }
+      if (count > 0) IconButton({ chosen?.clear() }, Modifier.testTag("stop-selecting")) { Icon(Icons.Close, stopSelecting) }
       // Until slice 14 brings the row of Years, Months and All, which has a place for it.
       else DisplayOptionsButton(options)
     }
@@ -176,10 +193,9 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: GridPictures, modifie
         isSelectable = canSelect,
       ),
       facts = facts,
-      selection = selection,
-      selectionVersion = selectionVersion,
-      uploads = hooks.uploads,
-      uploadsVersion = uploadsVersion,
+      selection = selection ?: GridSelection.None,
+      selectionVersion = selectionState.version,
+      uploads = uploads,
       listener = listener,
       hold = !host.isShown,
       lane = hooks.lane.takeIf { snapshot != null && count == 0 },
@@ -240,9 +256,24 @@ private val noPhotos = IndexSnapshot(0, 0, null, LongArray(0), IntArray(0), IntA
 private const val KIND_TIME = 3
 private const val KIND_SELECTED = 4
 
-/** A large selection is cut to what a saved state may hold; slice 16a keeps it on the disk. */
-private val selectionSaver = Saver<RowSelection, LongArray>(
-  save = { selection -> selection.keys.take(MOST_SAVED).flatMap { listOf(it.high, it.low) }.toLongArray() },
-  restore = { saved -> RowSelection().also { selection -> for (i in saved.indices step 2) selection.add(RowKey(saved[i], saved[i + 1])) } },
-)
-private const val MOST_SAVED = 2_000
+private val NothingSelected = MutableStateFlow(SelectionState.Empty)
+
+/** What is selected comes back with the page, after the process ended too. Many rows are in a file of the selection's own. */
+@Composable
+private fun KeepSelection(model: PhotosModel) {
+  rememberSaveable(
+    saver = Saver<Unit, String>(
+      save = { model.saveSelection()?.let { Json.encodeToString(it) } ?: "" },
+      restore = { saved -> if (saved.isNotEmpty()) runCatching { Json.decodeFromString<SavedSelection>(saved) }.getOrNull()?.let(model::restoreSelection) },
+    ),
+  ) { }
+}
+
+/** As [TileUploads] has it. */
+internal val TileUpload.mark: Float
+  get() = when (this) {
+    TileUpload.Queued -> TileUploads.WAITING
+    is TileUpload.Sending -> fraction.coerceIn(0f, 1f)
+    TileUpload.Uploaded -> TileUploads.DONE
+    TileUpload.Failed -> TileUploads.FAILED
+  }

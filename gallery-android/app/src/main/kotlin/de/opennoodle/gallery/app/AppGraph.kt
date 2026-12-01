@@ -78,6 +78,7 @@ import de.opennoodle.gallery.core.rest.transfer.OutgoingShares
 import de.opennoodle.gallery.core.sync.AssetMutations
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
+import de.opennoodle.gallery.feature.photos.PhotosHooks
 import de.opennoodle.gallery.feature.photos.PhotosModel
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
 import de.opennoodle.gallery.ui.timeline.GridPictures
@@ -224,13 +225,6 @@ class AppCore(
     })
   }
 
-  /** The Photos tab's, kept while the app runs: a window that turns finds them as they were. Nothing is read while it is not shown. */
-  val photos = PhotosModel(
-    scope, timelines, appSettings,
-    combine(sessions.state, sync.status) { session, status -> status.takeIf { session is SessionState.Active } }, connection.link,
-  )
-  val photoPictures by lazy { GridPictures(images, photos::details) }
-
   /** Photos of this phone, with or without a server. */
   private val originals = AndroidOriginals(app)
   val device: DeviceCatalogPort = AndroidMediaEvents(app).let { events ->
@@ -263,6 +257,15 @@ class AppCore(
   val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
   val selections = SelectionFiles(app.noBackupFilesDir.resolve("selections"))
+
+  /** The Photos tab's, kept while the app runs: a window that turns finds them as they were. Nothing is read while it is not shown. */
+  val photos = PhotosModel(
+    scope, timelines, appSettings,
+    combine(sessions.state, sync.status) { session, status -> status.takeIf { session is SessionState.Active } }, connection.link,
+    { (sessions.state.value as? SessionState.Active)?.session?.account }, selections,
+  )
+  val photoPictures by lazy { GridPictures(images, photos::details) }
+  val photosHooks = PhotosHooks(uploads = backup.tiles)
 
   val settings = object : ConnectionSettings {
     override fun originOf(address: String) = ServerAddress.parse(address)?.url?.origin

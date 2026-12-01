@@ -1,6 +1,8 @@
 package de.opennoodle.gallery.ui.timeline
 
+import de.opennoodle.gallery.core.api.DragSelection
 import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.Selection
 import de.opennoodle.gallery.core.api.TileFlags
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.RowKey
@@ -85,6 +87,18 @@ interface TileUploads {
   }
 }
 
+/** [TileUploads] of rows that are set. Main thread. */
+class RowUploads : TileUploads {
+  private var states = RowMap<FloatArray>()
+
+  fun set(all: Map<RowKey, Float>) {
+    states.clear()
+    for ((row, state) in all) states.put(row.high, row.low, floatArrayOf(state))
+  }
+
+  override fun state(high: Long, low: Long): Float = states.get(high, low)?.get(0) ?: TileUploads.NONE
+}
+
 /**
  * The selection as the grid needs it: what `core:api`'s Selection (slice 16a) has, asked for every tile in every frame, so it makes
  * no objects. Main thread.
@@ -118,6 +132,24 @@ interface GridSelection {
     override fun dragTo(list: IndexSnapshot, anchor: Int, to: Int) = Unit
     override fun dragEnd() = Unit
   }
+}
+
+/** [selection] on the grid. */
+class SelectionOnGrid(val selection: Selection) : GridSelection {
+  private val drag = DragSelection(selection)
+
+  override val version get() = selection.state.value.version
+  override val size get() = selection.state.value.size
+  override fun contains(list: IndexSnapshot, position: Int) = selection.contains(list, position)
+  override fun set(list: IndexSnapshot, first: Int, until: Int, selected: Boolean) = selection.set(list, first until until, selected)
+  override fun dragStart() = drag.end()
+
+  override fun dragTo(list: IndexSnapshot, anchor: Int, to: Int) {
+    if (!drag.isActive) drag.begin(list, anchor)
+    drag.moveTo(list, to)
+  }
+
+  override fun dragEnd() = drag.end()
 }
 
 /** A selection that only the grid changes. */
