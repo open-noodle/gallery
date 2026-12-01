@@ -110,6 +110,16 @@ class Images(
     return tiles
   }
 
+  /** Photos large on cards: not cut to a square, as [tiles] of cells are. Main thread; [onReady] may come on any. */
+  fun covers(details: suspend (List<RowKey>) -> List<AssetDetails>, onReady: () -> Unit): Tiles<Bitmap> {
+    val tiles = Tiles(scope, BitmapGraphics, photosOf(details), ::cover, BitmapGraphics::hash, squares, threads, SystemClock::uptimeMillis, WORKERS / 2, onReady)
+    register(object : Open {
+      override fun recovered() = tiles.recovered()
+      override fun release() = tiles.clear()
+    }, tiles::onClose)
+    return tiles
+  }
+
   /** Main thread. Out of sight nothing is held; under pressure in front the squares go. */
   fun onTrimMemory(level: Int) {
     if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
@@ -139,6 +149,8 @@ class Images(
     { rows -> details(rows).map(ImageSubject.Photo::of) }
 
   private suspend fun cell(photo: ImageSubject.Photo, side: Int) = loader.load(ImageRequest(photo, ImagePurpose.Cell, side))
+
+  private suspend fun cover(photo: ImageSubject.Photo, side: Int) = loader.load(ImageRequest(photo, coverPurpose(side), side))
 
   private fun register(entry: Open, onClose: (() -> Unit) -> Unit) {
     synchronized(open) { open += entry }

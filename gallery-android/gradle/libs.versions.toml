@@ -9,6 +9,7 @@ lifecycle = "2.10.0"
 core = "1.18.0"
 browser = "1.9.0"
 exif = "1.4.1"
+customview = "1.2.0"
 coroutines = "1.11.0"
 serialization = "1.12.0"
 okhttp = "5.4.0"
@@ -48,7 +49,9 @@ activity-compose = { module = "androidx.activity:activity-compose", version.ref 
 lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 lifecycle-viewmodel-savedstate = { module = "androidx.lifecycle:lifecycle-viewmodel-savedstate", version.ref = "lifecycle" }
 androidx-core = { module = "androidx.core:core", version.ref = "core" }
+androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "core" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "browser" }
+androidx-customview = { module = "androidx.customview:customview", version.ref = "customview" }
 androidx-exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exif" }
 glance-appwidget = { module = "androidx.glance:glance-appwidget", version.ref = "glance" }
 glance-material3 = { module = "androidx.glance:glance-material3", version.ref = "glance" }
