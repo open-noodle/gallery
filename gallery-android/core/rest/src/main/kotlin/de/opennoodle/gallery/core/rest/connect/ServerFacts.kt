@@ -125,6 +125,8 @@ data class ServerFacts(
       if (declared?.contains("SharedSpaceAlbumsV1") ?: (version >= ServerVersion(5, 2, 0))) add(Capability.SpaceAlbums)
       if (declared != null && "SharedSpaceAlbumFoldersV1" in declared) add(Capability.SpaceAlbumFolders)
       if (declared?.contains("SharedSpaceAlbumHiddensV1") ?: (version >= ServerVersion(5, 6, 0))) add(Capability.SpaceAlbumHiding)
+      // Declared nowhere. A server without it takes the space and leaves it out.
+      if (Capability.SharedSpaces in this && version >= ServerVersion(5, 5, 0)) add(Capability.SpaceLinks)
     }
     return Capabilities(available, loaded = true)
   }

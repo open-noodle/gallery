@@ -44,7 +44,7 @@ class ServerFactsTest {
   @Test
   fun `each server offers what it has`() {
     assertEquals(
-      setOf(Memories, Trash, Map, DeclaredSyncTypes, ViewerFavorites, SharedSpaces, SpaceAlbums, AlbumEditors, SpaceAlbumFolders, SpaceAlbumHiding), can("gallery-5.11.1"),
+      setOf(Memories, Trash, Map, DeclaredSyncTypes, ViewerFavorites, SharedSpaces, SpaceAlbums, AlbumEditors, SpaceAlbumFolders, SpaceAlbumHiding, Capability.SpaceLinks), can("gallery-5.11.1"),
     )
     assertEquals("by version where nothing is declared", setOf(Memories, Trash, Map, SharedSpaces, SpaceAlbums, AlbumEditors), can("gallery-5.2.0"))
     assertEquals("no fork feature on stock Immich", setOf(Memories, Trash, Map, AlbumEditors), can("immich-3.4.2"))
@@ -78,6 +78,17 @@ class ServerFactsTest {
     for (capability in listOf(SpaceAlbums, SpaceAlbumHiding, SpaceAlbumFolders)) assertFalse("$capability", has(capability, 9, 0, 0, emptySet()))
     assertFalse(has(AlbumEditors, 2, 6, 1))
     assertTrue(has(AlbumEditors, 2, 6, 2))
+  }
+
+  @Test
+  fun `links of a space are by the release that brought them, and only where there are spaces`() {
+    fun has(major: Int, minor: Int, patch: Int, types: Set<String>? = null) =
+      Capability.SpaceLinks in ServerFacts(ServerVersion(major, minor, patch), ServerFeatures(syncRequestTypes = types)).capabilities()
+    assertFalse(has(5, 4, 9))
+    assertTrue(has(5, 5, 0))
+    assertTrue(has(5, 11, 1, setOf("SharedSpacesV1")))
+    assertFalse("stock Immich takes the space and leaves it out", has(3, 4, 2, setOf("AssetsV2")))
+    assertFalse(has(9, 0, 0, emptySet()))
   }
 
   @Test

@@ -65,6 +65,7 @@ class SaidLists : CollectionLists {
     override val state: StateFlow<ServerListState<T>> = current
     override suspend fun refresh(): AppError? = null
     override suspend fun loadMore(): AppError? = null
+    override suspend fun patch(change: (T) -> T) = Unit
   }
 
   private val all = HashMap<String, Said<*>>()
@@ -106,13 +107,16 @@ abstract class CollectionConformance {
 
     fun user(name: String) = model.put("UserV1", data("id" to id(name), "name" to name, "email" to "$name@test.local", "hasProfileImage" to false, "profileChangedAt" to at))
 
-    fun photoOf(name: String, owner: String = "viewer", visibility: String = "timeline") = model.put(
-      if (owner == "viewer") "AssetV2" else "SharedSpaceAlbumAssetCreateV1",
+    fun photoOf(name: String, owner: String = "viewer", visibility: String = "timeline", type: String = if (owner == "viewer") "AssetV2" else "SharedSpaceAlbumAssetCreateV1") = model.put(
+      type,
       data(
         "id" to id(name), "checksum" to java.util.Base64.getEncoder().encodeToString(name.toByteArray()), "originalFileName" to name, "type" to "IMAGE", "visibility" to visibility,
         "ownerId" to id(owner), "isFavorite" to false, "isEdited" to false, "fileCreatedAt" to at, "fileModifiedAt" to at, "localDateTime" to at, "createdAt" to at,
       ),
     )
+
+    fun partner(by: String, with: String, shown: Boolean = false) =
+      model.put("PartnerV1", data("sharedById" to id(by), "sharedWithId" to id(with), "inTimeline" to shown), "sharedById", "sharedWithId")
 
     fun album(name: String, title: String = name, owner: String = "viewer", vararg photos: String) {
       model.put("AlbumV2", data("id" to id(name), "name" to title, "description" to "", "createdAt" to at, "updatedAt" to at, "isActivityEnabled" to true, "order" to "desc"))
@@ -255,6 +259,39 @@ abstract class CollectionConformance {
     val result = collections.start(CollectionChange.EditAlbum(ref("album"), name = "x")).await()
     assertEquals(AppError.Unreachable, result.error)
     assertEquals("album", collections.albums.first().single().name)
+  }
+
+  @Test
+  fun `partners are listed each way, and showing one's photos is not undone by a sync that began before`() = scene {
+    for (name in listOf("viewer", "ben", "eve")) user(name)
+    photoOf("theirs", owner = "ben", type = "PartnerAssetV2")
+    partner("viewer", "eve")
+    partner("ben", "viewer")
+    signIn()
+    core.sync.sync()
+    val partners = collections.partners.until { it.sharedBy.isNotEmpty() && it.sharedWith.isNotEmpty() }
+    assertEquals(listOf("eve") to listOf("ben" to false), partners.sharedWith.map { it.user.name } to partners.sharedBy.map { it.user.name to it.inTimeline })
+    partner("ben", "viewer")
+    duringSync { assertTrue(collections.start(CollectionChange.ShowPartnerInTimeline(ref("ben"), true)).await().isSuccess) }
+    assertEquals(true, collections.partners.first().sharedBy.single().inTimeline)
+  }
+
+  @Test
+  fun `a partner that is added shows once confirmed, one that is removed does not come back`() = scene {
+    for (name in listOf("viewer", "ben", "eve")) user(name)
+    partner("viewer", "eve")
+    signIn()
+    core.sync.sync()
+    answer = { json(JsonObject(emptyMap()), 400) }
+    assertFalse(collections.start(CollectionChange.AddPartner(ref("ben"))).await().isSuccess)
+    assertEquals(listOf("eve"), collections.partners.first().sharedWith.map { it.user.name })
+    answer = { json(JsonObject(emptyMap()), 201) }
+    assertTrue(collections.start(CollectionChange.AddPartner(ref("ben"))).await().isSuccess)
+    collections.partners.until { partners -> partners.sharedWith.map { it.user.name } == listOf("ben", "eve") }
+    partner("viewer", "eve")
+    answer = { MockResponse.Builder().code(204).build() }
+    duringSync { assertTrue(collections.start(CollectionChange.RemovePartner(ref("eve"))).await().isSuccess) }
+    assertEquals(listOf("ben"), collections.partners.first().sharedWith.map { it.user.name })
   }
 
   @Test
