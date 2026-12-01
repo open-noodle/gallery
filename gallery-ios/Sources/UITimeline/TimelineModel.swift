@@ -49,6 +49,9 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   public var badges = true
   public var badgeRules = BadgeRules()
   public var selectable = true
+  /// To choose photos: a tap selects, and `locked` ones are there already.
+  public var picking = false
+  public var locked: Set<RowKey> = []
   /// Years and Months exist here: not in the trash and the locked folder.
   public var hasPeriods = true
   /// What is shown was narrowed by the user, which `menu` undoes.
@@ -165,6 +168,8 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     v.onVanished = { [weak self] in self?.onVanished($0) }
     v.badges = badges
     v.badgeRules = badgeRules
+    v.picking = picking
+    v.locked = locked
     v.headings = headings
     v.show(index, thumbs, at: restored?.0, density: restored?.1)
     if index.size > 0 { restoreNow(v) }
@@ -338,6 +343,8 @@ struct TimelineHost: UIViewRepresentable {
     if v.accent != accent { v.accent = accent }
     v.rtl = rtl
     v.selectable = s.selectable
+    v.picking = s.picking
+    v.locked = s.locked
     v.badgeRules = s.badgeRules
     v.head = Double(head)
     v.foot = Double(foot)

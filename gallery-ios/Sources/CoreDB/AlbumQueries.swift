@@ -22,11 +22,12 @@ public final class DatabaseAlbums: Sendable {
   }
 
   public func albums() -> AsyncStream<AlbumsState> {
-    follow(.loading, failed: .failed, albumStatements) { account, sql in .ready(try sql.albums(account)) }
+    follow(first: .loading, signedOut: .loading, failed: .failed, albumStatements) { account, sql in .ready(try sql.albums(account)) }
   }
 
   public func album(_ id: RemoteId) -> AsyncStream<AlbumDetails?> {
-    follow(nil, failed: nil, albumStatements + [albumMembersStatement]) { account, sql in
+    // What cannot be read is not gone: the last that could stays.
+    follow(first: nil, signedOut: nil, failed: nil, albumStatements + [albumMembersStatement]) { account, sql in
       try sql.albums(account, only: id).first.map { AlbumDetails($0, members: try sql.albumMembers(id)) }
     }
   }
@@ -60,15 +61,18 @@ public final class DatabaseAlbums: Sendable {
 
   private var account: AccountKey? { session.value.account }
 
-  /// `none` while nobody is signed in, and before what another account had could be taken for this one's.
+  /// `first` goes ahead of an account's first answer, so that what another one had is not taken for it.
   private func follow<T: Sendable & Equatable>(
-    _ none: T, failed: T, _ statements: [String], _ query: @escaping @Sendable (AccountKey, Sql) throws -> T
+    first: T?, signedOut: T, failed: T?, _ statements: [String], _ query: @escaping @Sendable (AccountKey, Sql) throws -> T
   ) -> AsyncStream<T> {
     let (stream, put) = AsyncStream.makeStream(of: T.self, bufferingPolicy: .bufferingNewest(1))
     let task = Task { [db, session, pause, onFailure] in
       await followAccounts(session) { account in
-        put.yield(none)
-        guard let account else { return }
+        guard let account else {
+          put.yield(signedOut)
+          return
+        }
+        if let first { put.yield(first) }
         while !Task.isCancelled {
           do {
             var last: T?
@@ -80,7 +84,7 @@ public final class DatabaseAlbums: Sendable {
           } catch {
             if Task.isCancelled { return }
             onFailure(error)
-            put.yield(failed)
+            if let failed { put.yield(failed) }
             try? await Task.sleep(for: .seconds(5))
           }
         }

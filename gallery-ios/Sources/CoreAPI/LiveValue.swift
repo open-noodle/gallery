@@ -13,6 +13,9 @@ public final class LiveValue<Value: Sendable & Equatable>: Sendable {
 
   package init(_ value: Value) { state = Mutex(State(value: value)) }
 
+  /// One that never changes.
+  public static func fixed(_ value: Value) -> LiveValue { LiveValue(value) }
+
   public var value: Value { state.withLock { $0.value } }
   var readers: Int { state.withLock { $0.streams.count } }
 

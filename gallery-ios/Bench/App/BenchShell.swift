@@ -1,3 +1,5 @@
+import CoreModel
+import FeatureAlbums
 import FeatureShell
 import GalleryStrings
 import SwiftUI
@@ -11,18 +13,27 @@ struct BenchShell: View {
   let t: Timeline, o: Options
   @State private var shell = ShellContext()
   @State private var stage = GridStage()
+  @State private var albums: BenchAlbums?
   @State private var model = ShellModel(ShellBar(registered: Set(ShellPlace.allCases), spacesInBar: !UserDefaults.standard.bool(forKey: "albums")))
 
   var body: some View {
+    ZStack { if let albums { content(albums.feature) } }
+      .onAppear { if albums == nil { albums = BenchAlbums(t) } }
+  }
+
+  private func content(_ albums: AlbumsFeature) -> some View {
     ShellView(
       model,
       tabs: [
         ShellTab(
           .photos, hasOwnHeader: true, root: { AnyView(BenchPhotos(t: t, o: o)) },
           again: { if t.model.mode == .all { t.model.view?.toTop() } else { t.model.go(.all) } }),
-        stand(.albums, "Albums"), stand(.spaces, "Spaces"), stand(.library, "Library"), stand(.search, "Search"),
+        ShellTab(.albums, root: { AnyView(AlbumsScreen(albums) { model.open(.album($0)) }.shellToolbar()) }), stand(.spaces, "Spaces"), stand(.library, "Library"), stand(.search, "Search"),
       ],
-      destinations: []
+      destinations: [{ route in
+        guard case let .album(id) = route else { return nil }
+        return AnyView(AlbumPage(albums, id).environment(\.shellPlace, ShellPlace.albums.rawValue))
+      }]
     )
     .environment(shell)
     .environment(stage)

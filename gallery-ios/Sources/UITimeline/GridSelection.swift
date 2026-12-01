@@ -4,6 +4,8 @@ import CoreModel
 /// thousands of photos only touches the ones it crosses.
 struct GridSelection {
   private(set) var chosen = Set<RowKey>()
+  /// Cannot be selected: they are there already.
+  var locked = Set<RowKey>() { didSet { chosen.subtract(locked) } }
 
   private struct Sweep {
     var from: RowKey
@@ -22,7 +24,7 @@ struct GridSelection {
   func contains(_ k: RowKey) -> Bool { chosen.contains(k) }
 
   private mutating func put(_ k: RowKey, _ on: Bool) -> Bool {
-    on ? chosen.insert(k).inserted : chosen.remove(k) != nil
+    on ? !locked.contains(k) && chosen.insert(k).inserted : chosen.remove(k) != nil
   }
 
   mutating func set(_ k: RowKey, _ on: Bool) -> [RowKey] { put(k, on) ? [k] : [] }
@@ -31,7 +33,7 @@ struct GridSelection {
 
   /// Selects them all, or none when they all are.
   mutating func toggle(_ r: Range<Int>, _ index: TimelineIndex) -> [RowKey] {
-    let keys = r.map { index.key($0) }
+    let keys = r.map { index.key($0) }.filter { !locked.contains($0) }
     let on = !keys.allSatisfy { chosen.contains($0) }
     return keys.filter { put($0, on) }
   }
@@ -40,7 +42,7 @@ struct GridSelection {
     sweep = nil
     var s = Set<RowKey>(minimumCapacity: index.size)
     for i in 0..<index.size { s.insert(index.key(i)) }
-    chosen = s
+    chosen = locked.isEmpty ? s : s.subtracting(locked)
   }
 
   mutating func clear() -> [RowKey] {

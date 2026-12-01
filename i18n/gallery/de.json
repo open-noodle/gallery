@@ -485,9 +485,13 @@
     "transcoding_data_saver_video_codec": "Video-Codec",
     "transcoding_data_saver_video_codec_description": "HEVC braucht für dasselbe Bild etwa die halbe Bitrate von H.264, und jedes aktuelle Smartphone kann es abspielen."
   },
+  "album_delete_photos_stay": "Die Fotos selbst werden nicht gelöscht.",
+  "album_leave_confirmation": "Bist du sicher, dass du das Album {album} verlassen willst?",
   "album_linked_to_space": "Mit \"{space}\" verknüpft",
+  "album_needs_server": "Alben lassen sich nur ändern, solange der Server antwortet.",
   "album_stack_count_in_album": "In Stapeln nur die Fotos dieses Albums zählen",
   "album_stack_strip_in_album": "Beim Öffnen eines Stapels nur die Fotos dieses Albums zeigen",
+  "album_uploads_first": "{count, plural, one {# Foto wird zuerst hochgeladen und dann hinzugefügt} other {# Fotos werden zuerst hochgeladen und dann hinzugefügt}}",
   "all_albums_and_spaces": "Alle",
   "apply_changes": "Änderungen übernehmen",
   "asset_count": "Anzahl der Dateien",

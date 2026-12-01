@@ -483,9 +483,13 @@
     "transcoding_data_saver_video_codec": "Codec vidéo",
     "transcoding_data_saver_video_codec_description": "Le HEVC demande environ la moitié du débit du H.264 pour la même image, et tous les téléphones récents le lisent."
   },
+  "album_delete_photos_stay": "Les photos elles-mêmes ne sont pas supprimées.",
+  "album_leave_confirmation": "Voulez-vous vraiment quitter l'album {album} ?",
   "album_linked_to_space": "Lié à \"{space}\"",
+  "album_needs_server": "Les albums ne peuvent être modifiés que si le serveur répond.",
   "album_stack_count_in_album": "Ne compter que les photos de cet album dans les piles",
   "album_stack_strip_in_album": "N'afficher que les photos de cet album à l'ouverture d'une pile",
+  "album_uploads_first": "{count, plural, one {# photo est d'abord envoyée, puis ajoutée} other {# photos sont d'abord envoyées, puis ajoutées}}",
   "all_albums_and_spaces": "Tout",
   "apply_changes": "Appliquer les modifications",
   "asset_count": "Nombre de médias",

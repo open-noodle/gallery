@@ -487,9 +487,13 @@
     "transcoding_data_saver_video_codec": "视频编码格式",
     "transcoding_data_saver_video_codec_description": "同样的画质下，HEVC 所需码率约为 H.264 的一半，且近年的手机都能播放。"
   },
+  "album_delete_photos_stay": "照片本身不会被删除。",
+  "album_leave_confirmation": "确定要退出相册“{album}”吗？",
   "album_linked_to_space": "已关联到“{space}”",
+  "album_needs_server": "只有服务器有响应时才能更改相册。",
   "album_stack_count_in_album": "堆叠中仅统计此相册的照片",
   "album_stack_strip_in_album": "打开堆叠时仅显示此相册的照片",
+  "album_uploads_first": "{count, plural, other {# 张照片会先上传，然后添加}}",
   "all_albums_and_spaces": "全部",
   "apply_changes": "应用更改",
   "asset_count": "资源数量",

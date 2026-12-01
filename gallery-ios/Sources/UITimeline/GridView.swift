@@ -72,6 +72,18 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   /// Which of them.
   public var badgeRules = BadgeRules() { didSet { if badgeRules != oldValue { refreshTiles() } } }
   public var selectable = true
+  /// A tap selects, also the first.
+  public var picking = false
+  /// Shown as selected for good, see `GridSelection.locked`.
+  public var locked: Set<RowKey> {
+    get { selection.locked }
+    set {
+      if newValue == selection.locked { return }
+      selection.locked = newValue
+      for l in levels.values { for t in l.tiles.values { tick(t, animated: false) } }
+      flip([])
+    }
+  }
   var density = Density()
   /// Days with headings, years with gaps, instead of one filled grid.
   public var headings: Bool {
@@ -347,7 +359,9 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       listen()
     }
     index = new
+    let locked = selection.locked
     selection = GridSelection()
+    selection.locked = locked
     onSelection(0)
     topKey = nil
     if let level { settled = level.clamped(0, last) }
@@ -442,7 +456,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     for x in levels.values {
       for t in x.tiles.values {
         t.badgeIfNeeded(self)
-        if flipped.contains(t.key) { t.select(chosen.contains(t.key), animated: true, look.accent, look.scale) }
+        if flipped.contains(t.key) { tick(t, animated: true) }
       }
     }
     render()
@@ -936,6 +950,14 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   var selection = GridSelection()
   public var chosen: Set<RowKey> { selection.chosen }
+  /// What carries a check.
+  var ticked: Set<RowKey> { locked.isEmpty ? chosen : chosen.union(locked) }
+
+  func tick(_ t: Tile, animated: Bool) {
+    let isLocked = selection.locked.contains(t.key)
+    t.select(isLocked || chosen.contains(t.key), animated: animated, isLocked ? .systemGray : look.accent, look.scale)
+  }
+
   private var pulling = 0.0
   private var sweepPoint: CGPoint?
   private let tapper = UITapGestureRecognizer()
@@ -976,7 +998,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     if r === sweeper {
       // While selecting, a sideways drag sweeps over photos; up and down still scrolls.
       let v = sweeper.velocity(in: self)
-      return !Fingers.several && !chosen.isEmpty && abs(v.x) > abs(v.y) * 1.4 && hit(sweeper.location(in: self)) >= 0
+      return !Fingers.several && (picking || !chosen.isEmpty) && abs(v.x) > abs(v.y) * 1.4 && hit(sweeper.location(in: self)) >= 0
     }
     if r === holder { return selectable && !zooming && !Fingers.several }
     return true
@@ -1001,7 +1023,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   @objc private func pressed(_ r: UILongPressGestureRecognizer) {
     switch r.state {
     case .began:
-      guard !zooming, let l = levels[settled], chosen.isEmpty else { return }
+      guard !zooming, !picking, let l = levels[settled], chosen.isEmpty else { return }
       let i = hit(r.location(in: self))
       if i >= 0, let t = l.tiles[i * 4] {
         t.press(true)
@@ -1024,7 +1046,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   @objc private func tapped(_ r: UITapGestureRecognizer) {
     guard !zooming, !Fingers.several else { return }
     let p = r.location(in: self), i = hit(p)
-    if chosen.isEmpty {
+    if chosen.isEmpty, !picking {
       if i >= 0 { activate(i) }
     } else if i >= 0 {
       flip(selection.toggle(index.key(i)))
@@ -1037,7 +1059,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   /// A tap on a photo: opens it, or while selecting takes it in or out.
   func activate(_ i: Int) {
     let k = index.key(i)
-    if chosen.isEmpty {
+    if chosen.isEmpty, !picking {
       if let f = rect(k) { onOpen(k, f) }
     } else {
       flip(selection.toggle(k))
@@ -1118,7 +1140,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       let set = Set(keys)
       for l in levels.values {
         for t in l.tiles.values where set.contains(t.key) {
-          t.select(chosen.contains(t.key), animated: true, look.accent, look.scale)
+          tick(t, animated: true)
         }
       }
     }
@@ -1137,7 +1159,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   public func selectAll() {
     selection.all(index)
-    for l in levels.values { for t in l.tiles.values { t.select(true, animated: true, look.accent, look.scale) } }
+    for l in levels.values { for t in l.tiles.values { tick(t, animated: true) } }
     flip([])
   }
 
