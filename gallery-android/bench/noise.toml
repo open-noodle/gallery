@@ -1,8 +1,10 @@
-# Written by `tools/compare.py noise slice-3`. How far two medians of 3 of one build are apart, 99th percentile.
-# Until a fresh control passes on it (bench/README.md), after which this line goes.
+# Written by `tools/compare.py noise`. How far two medians of 3 of one build, or two sessions, are apart, 99th percentile.
+# No control has passed there yet (bench/README.md): a regression only warns.
 preliminary = ["tablet"]
-tag = "slice-3"
-runs = 10
+
+[tags]
+phone = "slice-3"
+tablet = "slice-3-sessions"
 
 [phone."fling days"]
 gap = 0.4
@@ -95,91 +97,91 @@ ui = 0.06
 issue = 2.09
 
 [tablet."fling days"]
-gap = 58.34
-over33 = 0.36
-total = 1.21
-ui = 0.29
-issue = 0.48
+gap = 79.18
+over33 = 0.67
+total = 3.03
+ui = 0.34
+issue = 0.53
 
 [tablet."(whole run)"]
-pss = 29
+pss = 21
 
 [tablet."scrub days"]
-gap = 8.28
+gap = 8.29
 over33 = 0
-total = 1.06
-ui = 0.09
-issue = 0.33
+total = 1.14
+ui = 0.29
+issue = 0.67
 
 [tablet."open and back"]
-gap = 8.34
+gap = 4.17
 over33 = 0.46
-total = 1.06
-ui = 0.12
-issue = 0.26
+total = 1.39
+ui = 0.19
+issue = 0.29
 
 [tablet."drag select"]
-gap = 0.11
-over33 = 0.48
-total = 1.82
-ui = 0.09
-issue = 0.45
+gap = 5.34
+over33 = 0.49
+total = 2.96
+ui = 0.19
+issue = 0.58
 
 [tablet."pinch out"]
-gap = 16.67
-over33 = 0.24
-total = 6.93
-ui = 0.51
-issue = 4.77
+gap = 66.68
+over33 = 0.48
+total = 7.58
+ui = 0.34
+issue = 4.95
 
 [tablet."fling dense"]
-gap = 0.01
-over33 = 0
-total = 1.24
-ui = 0.3
-issue = 0.77
+gap = 16.67
+over33 = 1.05
+total = 3.81
+ui = 0.31
+issue = 1.55
 
 [tablet."dwell dense"]
-gap = 0.08
+gap = 0.09
 over33 = 0
-total = 0.86
-ui = 0.21
-issue = 0.56
+total = 8.39
+ui = 0.24
+issue = 6.67
 
 [tablet."scrub sweep"]
 gap = 0.12
 over33 = 0
-total = 0.13
-ui = 0.08
-issue = 0.37
+total = 9.93
+ui = 0.2
+issue = 3.15
 
 [tablet."scrub shake"]
-gap = 0.12
-over33 = 0
-total = 1.28
-ui = 0.08
-issue = 0.18
+gap = 16.63
+over33 = 0.48
+total = 5.22
+ui = 0.17
+issue = 3.29
 
 [tablet."scrub steps"]
-gap = 0.1
+gap = 4.17
 over33 = 0
-total = 1.25
-ui = 0.25
-issue = 0.32
+total = 8.05
+ui = 0.28
+issue = 2.56
 
 [tablet."wait: screen full"]
-wait = 47
+wait = 122
 
 [tablet."dense drag"]
 gap = 0.07
 over33 = 0
-total = 2.82
-ui = 0.38
-issue = 0.05
+total = 3.15
+ui = 0.41
+issue = 0.14
 
 [tablet."pinch in"]
-gap = 33.34
+gap = 41.68
 over33 = 0.57
-total = 7.27
-ui = 0.18
-issue = 4.12
+total = 7.38
+ui = 0.19
+issue = 4.05
