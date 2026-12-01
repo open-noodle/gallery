@@ -60,6 +60,16 @@ class SyncValuesTest {
   }
 
   @Test
+  fun `an asset without dates is from now, and stays there`() {
+    val undated = JsonObject(asset("a") + data("fileCreatedAt" to null, "fileModifiedAt" to null, "localDateTime" to null))
+    val row = stored(SyncEntity.AssetV2, "remote_asset", undated).single()
+    assertEquals(listOf("1000", "1970-01-01"), listOf(row.value("created_at"), row.value("group_date")))
+    // One that had dates keeps them.
+    val dated = stored(SyncEntity.AssetV2, "remote_asset", asset("a"), undated).single()
+    assertEquals("2024-01-01", dated.value("group_date"))
+  }
+
+  @Test
   fun `roles and orders fall back to the least`() {
     each(
       SyncEntity.AlbumUserV1, "remote_album_user", "role", "role", data("albumId" to id("a"), "userId" to id("u"), "role" to "x"),

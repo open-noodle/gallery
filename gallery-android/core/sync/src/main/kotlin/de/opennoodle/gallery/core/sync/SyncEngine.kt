@@ -14,6 +14,8 @@ import de.opennoodle.gallery.core.db.sweep
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Session
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.time.ZoneId
 
 internal sealed interface SyncResult {
@@ -30,8 +32,8 @@ internal fun interface Faults {
 }
 
 /**
- * One sync of one session: write, then acknowledge, in the order of the stream (4.4). Nothing here runs twice at a time;
- * [SyncCoordinator] sees to that.
+ * One sync of one session: write, then acknowledge, in the order of the stream (4.4). One at a time: a cancelled one has written
+ * its last before the next begins, or it could put older rows over newer ones.
  */
 internal class SyncEngine(
   private val db: CoreDatabase,
@@ -44,6 +46,7 @@ internal class SyncEngine(
 ) {
   /** Something may have lost its last path since the last [prune]; after a start nobody knows. */
   @Volatile private var pruneDue = true
+  private val running = Mutex()
 
   /** Rows were written by other means than a stream. */
   fun rowsChanged() {
@@ -51,19 +54,21 @@ internal class SyncEngine(
   }
 
   /** Everything again, with what is here staying visible meanwhile. */
-  suspend fun forget(session: Session) = db.write {
-    startSession(session)
-    beginReset()
+  suspend fun forget(session: Session) = running.withLock {
+    db.write {
+      startSession(session)
+      beginReset()
+    }
   }
 
-  suspend fun sync(session: Session, server: SyncServer, facts: SyncServerFacts): SyncResult {
+  suspend fun sync(session: Session, server: SyncServer, facts: SyncServerFacts): SyncResult = running.withLock {
     val types = requestTypes(facts)
     db.write { startSession(session) }
     faults.at("started")
     // A reset ends the stream that asks for it; the next one starts over.
     repeat(2) {
-      val end = stream(session, server, types) ?: return SyncResult.Incomplete
-      if (end is SyncResult.Complete) return end
+      val end = stream(session, server, types) ?: return@withLock SyncResult.Incomplete
+      if (end is SyncResult.Complete) return@withLock end
     }
     throw AppException(AppError.Bug(IllegalStateException("the server asked for a second reset")))
   }

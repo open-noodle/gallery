@@ -14,9 +14,13 @@ import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.json
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.line
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.lines
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -318,6 +322,25 @@ class SyncEngineTest {
       assertEquals(Outcome.Dropped, outcome.await())
       assertEquals(emptyList<String>(), names())
       assertEquals("nothing of it was acknowledged", emptyList<String>(), (server.streams as SyncServerModel.Script).asked.single().acks.toList())
+    }
+  }
+
+  /** It is still writing what it had read, and older rows must not come after newer ones. */
+  @Test
+  fun `a cancelled sync has written its last before the next begins`() {
+    val reached = CompletableDeferred<Unit>()
+    val gate = CompletableDeferred<Unit>()
+    world({ step -> if (step == "written AssetV2" && reached.complete(Unit)) withContext(NonCancellable) { gate.await() } }) {
+      val script = script(assetLine("a", 1) + complete(), complete())
+      val first = rig.scope.launch { rig.sync() }
+      reached.await()
+      first.cancel()
+      val second = rig.scope.async { rig.sync() }
+      delay(500)
+      assertEquals(1, script.asked.size)
+      gate.complete(Unit)
+      assertEquals(SyncResult.Complete(emptySet()), second.await())
+      assertEquals(2, script.asked.size)
     }
   }
 

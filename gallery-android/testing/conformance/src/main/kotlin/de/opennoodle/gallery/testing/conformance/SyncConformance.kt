@@ -18,6 +18,7 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
@@ -39,6 +40,7 @@ import org.junit.experimental.categories.Category
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.util.Base64
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** Behaviour only Gallery has: the list of what another core would need (4.10, rule 6). */
 interface Fork
@@ -256,6 +258,22 @@ abstract class SyncConformance {
     assertEquals(2, model.streamed.size)
   }
 
+  @Test
+  fun `what was asked for during a sync that failed waits for the next one`() = scene {
+    mine("a")
+    broken()
+    signIn()
+    val hold = server.holdStreams()
+    val first = CoroutineScope(Dispatchers.Default).async { core.sync.sync() }
+    until("the stream is open") { server.held > 0 }
+    core.sync.request()
+    delay(1_500)
+    hold.countDown()
+    assertFalse(first.await())
+    delay(1_000)
+    assertEquals(1, model.streamed.size)
+  }
+
   // By itself
 
   @Test
@@ -266,9 +284,14 @@ abstract class SyncConformance {
     assertEquals(0, model.streamed.size)
     core.front(true)
     until("a") { names() == listOf("a") }
+    // And the one a new connection asks for.
+    until("connected") { model.streamed.size == 2 }
+    until("idle") { !status().isRunning }
+    val before = model.streamed.size
     core.front(false)
     mine("b")
-    delay(300)
+    delay(2_000)
+    assertEquals(before, model.streamed.size)
     core.front(true)
     until("b") { names() == listOf("a", "b") }
   }
@@ -289,6 +312,8 @@ abstract class SyncConformance {
     until("a") { names() == listOf("a") }
     until("idle") { !status().isRunning }
     mine("b")
+    val errors = CopyOnWriteArrayList<AppError>()
+    val watch = CoroutineScope(Dispatchers.Default).launch { core.sync.status.collect { status -> status.error?.let(errors::add) } }
     val hold = server.holdStreams()
     core.sync.request()
     until("a stream hangs") { server.held > 0 }
@@ -297,6 +322,8 @@ abstract class SyncConformance {
     server.holdStreams(null)
     core.front(true)
     until("b") { names() == listOf("a", "b") }
+    assertEquals("giving up is no error", emptyList<AppError>(), errors)
+    watch.cancel()
     hold.countDown()
   }
 
@@ -381,7 +408,7 @@ abstract class SyncConformance {
     repeat(50) { server.emit("on_asset_update", JsonPrimitive("$it")) }
     until("a") { "a" in names() }
     delay(1_500)
-    assertTrue("${model.streamed.size - syncs} syncs", model.streamed.size - syncs <= 2)
+    assertEquals(syncs + 1, model.streamed.size)
   }
 
   @Test

@@ -8,6 +8,7 @@ import de.opennoodle.gallery.core.db.upsertAssets
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.testing.conformance.CoreUnderTest
 import de.opennoodle.gallery.testing.conformance.SyncConformance
+import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.data
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,10 +26,13 @@ import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration
 
 /** This core against the suite every core has to pass, and what is only its own. */
 class SyncCoordinatorTest : SyncConformance() {
   private val stored = HashMap<File, StoredSession>()
+
+  private var timings = SyncTimings()
 
   private inner class Core(private val folder: File, server: HttpUrl) : CoreUnderTest {
     val rig = Rig(folder, server, stored = stored[folder] ?: StoredSession())
@@ -36,7 +40,7 @@ class SyncCoordinatorTest : SyncConformance() {
     val serverChanges = AtomicInteger()
     override val session get() = rig.sessions
     override val sync = SyncCoordinator(
-      rig.scope, rig.sessions, rig.connection, rig.db, rig.cache, rig.foreground, zone, { level, text, e -> rig.logged += "$level $text $e" },
+      rig.scope, rig.sessions, rig.connection, rig.db, rig.cache, rig.foreground, zone, { level, text, e -> rig.logged += "$level $text $e" }, timings,
     ) { serverChanges.incrementAndGet() }
 
     override fun front(visible: Boolean) {
@@ -79,19 +83,19 @@ class SyncCoordinatorTest : SyncConformance() {
   }
 
   @Test
-  fun `a failed sync is tried again by itself`() = scene {
-    mine("a")
-    broken()
-    signIn()
-    val core = own
-    val quick = SyncCoordinator(
-      core.rig.scope, core.rig.sessions, core.rig.connection, core.rig.db, core.rig.cache, core.rig.foreground, core.zone,
-      { _, _, _ -> }, SyncTimings(firstRetry = kotlin.time.Duration.parse("100ms")),
-    )
-    core.front(true)
-    until("it broke off") { quick.status.value.error != null }
-    model.transmit = de.opennoodle.gallery.testing.conformance.SyncServerModel::lines
-    until("again") { quick.status.value.completedAt != null }
+  fun `a failed sync is tried again by itself`() {
+    timings = SyncTimings(firstRetry = Duration.parse("4s"))
+    scene {
+      mine("a")
+      broken()
+      signIn()
+      core.front(true)
+      until("it broke off") { status().error != null }
+      // What the new connection asks for breaks off as well; after that nothing asks any more.
+      delay(2_500)
+      model.transmit = SyncServerModel::lines
+      until("again") { status().completedAt != null }
+    }
   }
 
   @Test
