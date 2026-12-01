@@ -1,0 +1,117 @@
+import com.android.build.api.artifact.SingleArtifact
+import de.opennoodle.gallery.buildlogic.ApkSizeReport
+import de.opennoodle.gallery.buildlogic.NativeAlignmentCheck
+import de.opennoodle.gallery.buildlogic.RecordApkSize
+
+plugins {
+  id("com.android.application")
+  id("androidx.baselineprofile")
+  id("org.jetbrains.kotlin.plugin.serialization")
+  id("gallery.checks")
+  id("gallery.compose")
+}
+
+fun env(name: String) = providers.environmentVariable(name)
+
+android {
+  namespace = "de.opennoodle.gallery.app"
+  compileSdk = 36
+  defaultConfig {
+    applicationId = "de.opennoodle.gallery.preview"
+    minSdk = 30
+    targetSdk = 36
+    versionCode = env("GALLERY_ANDROID_VERSION_CODE").orElse("1").get().toInt()
+    versionName = env("GALLERY_ANDROID_VERSION_NAME").orElse("0.1.0").get()
+  }
+  // Previews have their own key. Without one in the environment the debug key signs, so a build always installs.
+  signingConfigs {
+    create("preview") {
+      val keystore = env("GALLERY_PREVIEW_KEYSTORE").orNull
+      if (keystore == null) {
+        initWith(getByName("debug"))
+      } else {
+        storeFile = file(keystore)
+        storePassword = env("GALLERY_PREVIEW_KEYSTORE_PASSWORD").get()
+        keyAlias = env("GALLERY_PREVIEW_KEY_ALIAS").get()
+        keyPassword = env("GALLERY_PREVIEW_KEY_PASSWORD").get()
+      }
+    }
+  }
+  buildTypes {
+    debug { applicationIdSuffix = ".debug" }
+    release {
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+      signingConfig = signingConfigs.getByName("preview")
+    }
+  }
+  buildFeatures { buildConfig = true }
+  packaging { resources.excludes += setOf("META-INF/*.version", "DebugProbesKt.bin", "kotlin/**", "META-INF/*.kotlin_module") }
+  lint {
+    warningsAsErrors = true
+    checkDependencies = true
+    // Versions are pinned on purpose (gradle/libs.versions.toml); the target moves with the spec.
+    disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
+  }
+}
+
+kotlin {
+  jvmToolchain(21)
+  compilerOptions { allWarningsAsErrors = true }
+}
+
+androidComponents.onVariants { variant ->
+  if (variant.name !in setOf("debug", "release")) return@onVariants
+  val name = variant.name.replaceFirstChar(Char::uppercase)
+  val apk = variant.artifacts.get(SingleArtifact.APK)
+  val alignment = tasks.register<NativeAlignmentCheck>("nativeAlignmentCheck$name") {
+    group = "verification"
+    description = "Fails on a native library that cannot be loaded on 16 KB pages."
+    apkFolder = apk
+    marker = layout.buildDirectory.file("checks/native-alignment-$name.txt")
+  }
+  val size = tasks.register<ApkSizeReport>("apkSize$name") {
+    group = "verification"
+    description = "Reports the size of the APK and of its largest parts."
+    this.variant = variant.name
+    apkFolder = apk
+    report = layout.buildDirectory.file("reports/apk-size/$name.txt")
+  }
+  tasks.matching { it.name == "assemble$name" }.configureEach { finalizedBy(size) }
+  if (variant.name == "release") {
+    tasks.named("check") { dependsOn(alignment) }
+    tasks.register<RecordApkSize>("recordApkSize") {
+      group = "verification"
+      description = "Adds the release size to bench/apk-size.tsv under -Plabel=…"
+      label = providers.gradleProperty("label")
+      report = size.flatMap { it.report }
+      history = layout.settingsDirectory.file("bench/apk-size.tsv")
+    }
+  }
+}
+
+dependencies {
+  implementation(project(":core:api"))
+  implementation(project(":core:backup"))
+  implementation(project(":core:db"))
+  implementation(project(":core:http"))
+  implementation(project(":core:image"))
+  implementation(project(":core:media"))
+  implementation(project(":core:model"))
+  implementation(project(":core:rest"))
+  implementation(project(":core:sync"))
+  implementation(project(":feature:connect"))
+  implementation(project(":ui:design"))
+  implementation(project(":ui:motion"))
+  implementation(project(":ui:timeline"))
+  implementation(libs.activity.compose)
+  implementation(libs.androidx.core)
+  implementation(libs.lifecycle.runtime.compose)
+  implementation(libs.lifecycle.viewmodel.savedstate)
+  implementation(libs.profileinstaller)
+  implementation(libs.serialization.json)
+  baselineProfile(project(":bench"))
+  testImplementation(libs.junit)
+  testImplementation(libs.coroutines.test)
+}

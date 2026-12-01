@@ -1,0 +1,2 @@
+# Release APK size in bytes, by `./gradlew :app:recordApkSize -Plabel=…`
+slice-2	2896057
