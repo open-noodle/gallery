@@ -284,7 +284,7 @@ def next_number(out):
 
 def build_info(apk, built):
     root = compare.git(GALLERY, 'rev-parse', '--show-toplevel').strip()
-    globs = compare.load_toml(GALLERY / 'bench/budgets.toml')['ci']['watch']
+    globs = compare.covered_globs(compare.load_toml(GALLERY / 'bench/budgets.toml'))
     status = compare.git(root, 'status', '--porcelain', '--untracked-files=all', '-z', '--', 'gallery-android').split('\0')
     return {
         'commit': compare.git(root, 'rev-parse', 'HEAD').strip(),

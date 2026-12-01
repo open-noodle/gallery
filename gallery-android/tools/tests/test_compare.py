@@ -12,8 +12,12 @@ import compare
 BUDGETS = '''
 [gate]
 baseline = "base"
-[ci]
-watch = ["ui/timeline/src/main/**", "core/db/src/main/**"]
+[[ci.covered]]
+paths = ["ui/timeline/src/main/**"]
+scenes = ["fling days"]
+[[ci.covered]]
+paths = ["ui/motion/src/main/**"]
+scenes = ["open and back"]
 [kinds.grid]
 gap = 50
 over33 = 1.0
@@ -39,6 +43,7 @@ issue = 0.5
 pss = 25
 wait = 100
 '''
+GLOBS = ['ui/timeline/src/main/**', 'ui/motion/src/main/**']
 NOISE = '''
 tag = "noise"
 [phone."fling days"]
@@ -273,6 +278,39 @@ class CheckTest(Base):
         self.assertEqual(2, self.check('new', '--baseline', 'gone')[0])
 
 
+class CommittedTest(unittest.TestCase):
+    """The files this repository really uses."""
+
+    def test_every_scene_that_is_said_to_cover_code_exists(self):
+        budgets = compare.load_toml(compare.BENCH / 'budgets.toml')
+        sources = ''.join(p.read_text() for p in compare.BENCH.parent.glob('**/src/**/*.kt') if '/build/' not in str(p))
+        for entry in budgets['ci']['covered']:
+            self.assertTrue(entry['scenes'])
+            for scene in entry['scenes']:
+                self.assertIn(f'scene("{scene}"', sources)
+
+    def test_core_and_features_are_not_asked_for_until_a_scene_covers_them(self):
+        globs = compare.covered_globs(compare.load_toml(compare.BENCH / 'budgets.toml'))
+        for path, covered in (
+            ('core/db/src/main/kotlin/A.kt', False), ('core/sync/src/main/kotlin/A.kt', False), ('core/backup/src/main/kotlin/A.kt', False),
+            ('feature/connect/src/main/kotlin/A.kt', False), ('ui/timeline/src/main/kotlin/A.kt', True),
+            ('ui/motion/src/main/kotlin/A.kt', True), ('core/image/src/main/kotlin/A.kt', True),
+            ('bench/probe/src/main/kotlin/A.kt', True), ('bench/host/src/main/kotlin/A.kt', True),
+            ('bench/probe/src/test/kotlin/A.kt', False),
+        ):
+            self.assertEqual(covered, compare.watched(f'gallery-android/{path}', globs), path)
+
+
+class PreliminaryTest(Base):
+    def test_preliminary_noise_says_so_on_every_comparison(self):
+        (self.bench / 'noise.toml').write_text('preliminary = ["tablet"]\n' + NOISE)
+        samples.both(self.results, 'new')
+        code, text = self.check('new')
+        self.assertEqual(0, code)
+        self.assertRegex(text, r'note.*tablet.*preliminary')
+        self.assertNotRegex(text, r'phone.*preliminary')
+
+
 class NoiseTest(Base):
     def make(self, spread):
         rng = random.Random(1)
@@ -346,7 +384,7 @@ class CiTest(Base):
         self.git('commit', '-q', '-m', 'x')
 
     def digest(self):
-        return compare.sources_digest(self.repo, 'HEAD', ['ui/timeline/src/main/**', 'core/db/src/main/**'])
+        return compare.sources_digest(self.repo, 'HEAD', GLOBS)
 
     def ci(self):
         out = io.StringIO()
@@ -368,6 +406,58 @@ class CiTest(Base):
         self.commit()
         code, text = self.ci()
         self.assertEqual(0, code, text)
+
+    def test_code_no_scene_covers_needs_no_results(self):
+        for path in ('core/db', 'core/sync', 'core/backup', 'feature/connect'):
+            self.put(f'gallery-android/{path}/src/main/A.kt', 'y')
+        self.commit()
+        code, text = self.ci()
+        self.assertEqual(0, code, text)
+
+    def test_code_is_covered_from_the_branch_that_adds_its_scene(self):
+        self.put('gallery-android/core/db/src/main/A.kt', 'y')
+        more = BUDGETS + '[[ci.covered]]\npaths = ["core/db/src/main/**"]\nscenes = ["search"]\n'
+        self.put('gallery-android/bench/budgets.toml', more)
+        self.commit()
+        self.assertEqual(1, self.ci()[0], 'no results')
+        digest = compare.sources_digest(self.repo, 'HEAD', [*GLOBS, 'core/db/src/main/**'])
+        self.measure(sources=digest)
+        code, text = self.ci()
+        self.assertEqual(1, code)
+        self.assertRegex(text, r'FAIL.*search.*covers core/db/src/main')
+        self.measure(sources=digest, scenes={**samples.SCENES, 'search': 'grid'})
+        code, text = self.ci()
+        self.assertEqual(0, code, text)
+
+    def test_only_the_scenes_of_the_touched_paths_are_asked_for(self):
+        self.put('gallery-android/bench/budgets.toml', BUDGETS.replace('scenes = ["open and back"]', 'scenes = ["dock"]'))
+        self.slow()
+        self.measure()
+        code, text = self.ci()
+        self.assertEqual(0, code, text)
+
+    def test_a_branch_cannot_drop_a_path_to_get_out_of_it(self):
+        self.put('gallery-android/bench/budgets.toml', BUDGETS.replace('"ui/timeline/src/main/**"', '"elsewhere/**"'))
+        self.slow()
+        self.assertEqual(1, self.ci()[0])
+
+    def test_covered_paths_without_a_scene_are_refused(self):
+        self.put('gallery-android/bench/budgets.toml', BUDGETS.replace('scenes = ["fling days"]', 'scenes = []'))
+        self.slow()
+        self.assertEqual(2, self.ci()[0])
+
+    def test_results_from_before_a_path_was_listed_count_while_their_commit_holds_the_same_code(self):
+        self.slow()
+        self.measure(sources='of another list', commit=self.git('rev-parse', 'HEAD'))
+        code, text = self.ci()
+        self.assertEqual(0, code, text)
+        self.measure(sources='of another list', commit='0' * 40)
+        self.assertEqual(1, self.ci()[0])
+        before = self.git('rev-parse', 'HEAD')
+        self.put('gallery-android/ui/timeline/src/main/Grid.kt', '9')
+        self.commit()
+        self.measure(sources='of another list', commit=before)
+        self.assertEqual(1, self.ci()[0])
 
     def test_drawing_without_results_fails(self):
         self.slow()

@@ -36,9 +36,9 @@ git add bench/results/slice-N               # CI checks them: tools/compare.py c
 
 - Devices are plugged in, unlocked and left alone. A locked screen, a touch, a crash, a missing scene or a throttling device
   is an error (`run-N.failed.txt`), never a result. The run counts allocations in a third pass, which says nothing about time.
-- `bench/budgets.toml` holds the budgets and the paths that make results necessary, `bench/noise.toml` how far two medians
+- `bench/budgets.toml` holds the budgets and which code needs results (`bench/README.md`), `bench/noise.toml` how far two medians
   of three of one build are apart (`tools/compare.py noise TAG`, ten runs), `bench/results/TAG/MODEL/` the runs.
-- Results are tied to the content of the watched paths, so they survive a rebase and not a change to the code. Builds with
+- Results are tied to the content of the covered paths, so they survive a rebase and not a change to the code. Builds with
   uncommitted changes, `--only` and `--extra` are for looking and do not count in CI; `--apk` counts only beside runs of
   the same tag that built the same bytes.
 - `bench/probe` is the harness and knows no screen: a screen gives it a `SceneProvider`. `bench/host` is the sample it

@@ -3,7 +3,7 @@
 
   compare.py check TAG [--baseline TAG]   medians against bench/budgets.toml and against the baseline beyond the noise
   compare.py noise TAG                    measures the noise of ten runs of one build into bench/noise.toml
-  compare.py ci --base REF                what CI runs: a branch that touches watched paths has results, and they pass
+  compare.py ci --base REF                what CI runs: a branch that touches code a scene covers has results, and they pass
 
 Exits with 0 when everything passes, 1 when something fails, 2 when there is nothing to compare.
 """
@@ -165,6 +165,8 @@ def noise_of(noise, budgets, device, scene, metric):
 def judge(new, old, budgets, noise, verdict, classes=CLASSES):
     """Both are {class: Results}; `old` may lack a device."""
     for device in classes:
+        if device in noise.get('preliminary', []):
+            verdict.note(f'{device}: its noise is preliminary (bench/README.md)')
         if device not in new:
             verdict.fail(device, '', f'no results from a {device}')
             continue
@@ -352,25 +354,34 @@ def sources_digest(root, ref, globs):
     return h.hexdigest()[:16]
 
 
+def covered_globs(*configs):
+    return list(dict.fromkeys(g for c in configs for entry in c.get('ci', {}).get('covered', []) for g in entry['paths']))
+
+
 def ci(bench, base, head='HEAD'):
     root = pathlib.Path(git(bench, 'rev-parse', '--show-toplevel').strip())
     budgets = load_toml(bench / 'budgets.toml')
     noise = load_toml(bench / 'noise.toml') if (bench / 'noise.toml').exists() else {}
-    globs = budgets['ci']['watch']
     fork = git(root, 'merge-base', base, head).strip()
+    before = base_budgets(root, fork, bench)
+    entries = budgets['ci']['covered'] + before.get('ci', {}).get('covered', [])
+    for entry in entries:
+        if not entry['scenes']:
+            raise Unusable(f'budgets.toml: {", ".join(entry["paths"])} is covered by no scene')
+    # What the base covers stays covered: a branch does not take its own paths off the list.
+    globs = covered_globs(budgets, before)
     changed = [p for p in git(root, 'diff', '--name-only', '-z', fork, head).split('\0') if p]
     touched = [p for p in changed if watched(p, globs)]
     if not touched:
-        print('No drawing, image, database, motion or background code changed: no results needed.')
+        print('No code that a benchmark scene covers changed: no results needed.')
         return 0
     results = bench.resolve().relative_to(root.resolve()) / 'results'
-    digest = sources_digest(root, head, globs)
     tags = {pathlib.PurePath(p).relative_to(results).parts[0] for p in changed if p.startswith(f'{results}/') and p.endswith('.jsonl')}
     tags = {t for t in tags if (bench / 'results' / t).is_dir()}
     print('Changed:', *touched[:8], *(['and more'] if len(touched) > 8 else []), sep='\n  ')
 
     verdict = Verdict()
-    baseline = base_baseline(root, fork, bench)
+    baseline = base_baseline(root, fork, bench, before)
     if baseline:
         edited = [p for p in changed if p.startswith(f'{results}/{baseline}/')]
         if edited:
@@ -382,7 +393,7 @@ def ci(bench, base, head='HEAD'):
     current = {}
     for tag in sorted(tags):
         found, broken = read_tag(bench / 'results', tag)
-        why = unfit(found, digest)
+        why = unfit(found, Sources(root, head, globs))
         if why:
             print(f'{tag} does not count: {why}')
         else:
@@ -396,35 +407,67 @@ def ci(bench, base, head='HEAD'):
         print(f'\n{tag} against {baseline}')
         table(found, old, noise, budgets)
         judge(found, old, budgets, noise, verdict)
+        for entry in entries:
+            hit = next((p for p in touched if watched(p, entry['paths'])), None)
+            for device, scene in itertools.product(found, entry['scenes'] if hit else []):
+                if scene not in found[device].median:
+                    verdict.fail(device, scene, f'missing, and it covers {hit.removeprefix("gallery-android/")}')
     return show(verdict)
 
 
-def unfit(found, digest):
+class Sources:
+    """The covered code at `head`, and whether a run measured the same."""
+
+    def __init__(self, root, head, globs):
+        self.root, self.globs = root, globs
+        self.digest = sources_digest(root, head, globs)
+        self.of_commit = {}
+
+    def same(self, device):
+        # A digest also depends on the list of paths. A run from before the list changed still names its commit.
+        return device.get('sources') == self.digest or self._at(device.get('commit')) == self.digest
+
+    def _at(self, commit):
+        if commit and commit not in self.of_commit:
+            try:
+                self.of_commit[commit] = sources_digest(self.root, commit, self.globs)
+            except Unusable:
+                self.of_commit[commit] = None
+        return self.of_commit.get(commit)
+
+
+def unfit(found, sources):
+    runs = [r for results in found.values() for r in results.runs]
     # A device that runs elsewhere may be handed the very APK another was built for.
-    ours = {
-        r.device['apk'] for results in found.values() for r in results.runs
-        if r.device.get('built') and not r.device.get('dirty') and r.device.get('sources') == digest and r.device.get('apk')
-    }
-    for results in found.values():
-        for r in results.runs:
-            d = r.device
-            if d.get('sources') != digest:
-                return f'{r.name} measured other sources'
-            if d.get('dirty'):
-                return f'{r.name} measured uncommitted changes'
-            if not d.get('built') and d.get('apk') not in ours:
-                return f'{r.name} measured an APK built elsewhere'
-            if d.get('extras') or d.get('only'):
-                return f'{r.name} was not a plain run'
+    ours = {r.device.get('apk') for r in runs if r.device.get('built') and not r.device.get('dirty') and sources.same(r.device)}
+    for r in runs:
+        d = r.device
+        if not sources.same(d):
+            return f'{r.name} measured other sources'
+        if d.get('dirty'):
+            return f'{r.name} measured uncommitted changes'
+        if not d.get('built') and (d.get('apk') is None or d['apk'] not in ours):
+            return f'{r.name} measured an APK built elsewhere'
+        if d.get('extras') or d.get('only'):
+            return f'{r.name} was not a plain run'
     return None
 
 
-def base_baseline(root, fork, bench):
-    """The baseline of the base: a branch may propose a new one, but is held to the old."""
+def base_budgets(root, fork, bench):
     path = bench.resolve().relative_to(root.resolve()) / 'budgets.toml'
     try:
-        name = tomllib.loads(git(root, 'show', f'{fork}:{path}'))['gate']['baseline']
-        git(root, 'cat-file', '-e', f'{fork}:{path.parent}/results/{name}')
+        return tomllib.loads(git(root, 'show', f'{fork}:{path}'))
+    except Unusable:
+        return {}
+
+
+def base_baseline(root, fork, bench, before):
+    """The baseline of the base: a branch may propose a new one, but is held to the old."""
+    if not before:
+        return None
+    name = before['gate']['baseline']
+    try:
+        git(root, 'cat-file', '-e', f'{fork}:{bench.resolve().relative_to(root.resolve())}/results/{name}')
         return name
     except Unusable:
         return None

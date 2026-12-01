@@ -1,4 +1,6 @@
 # Written by `tools/compare.py noise slice-3`. How far two medians of 3 of one build are apart, 99th percentile.
+# Until a fresh control passes on it (bench/README.md), after which this line goes.
+preliminary = ["tablet"]
 tag = "slice-3"
 runs = 10
 
