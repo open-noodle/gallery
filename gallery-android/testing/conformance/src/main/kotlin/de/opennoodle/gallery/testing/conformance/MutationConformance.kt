@@ -428,7 +428,7 @@ abstract class MutationConformance {
   fun `when the server goes away, what was done is done and the rest failed, and nothing is asked again later`() = scene {
     photos(*NAMES.take(7).toTypedArray())
     val timeline = open()
-    assets.instead = { call -> if ("\"d\"" in call) json(data("message" to "busy"), 503) else null }
+    assets.instead = { call -> if ("\"d\"" in call) json(data("message" to "busy"), 500) else null }
     val result = perform(Mutation.Archive(ids(*NAMES.take(7).toTypedArray())))
     assertEquals(ids("a", "b", "c"), result.done)
     assertEquals(ids("d", "e", "f", "g").toSet(), result.failed.keys)

@@ -191,6 +191,14 @@ class TransferTest {
   }
 
   @Test
+  fun `what is no file is not saved as one`() = runBlocking {
+    original("text", type = "text/plain")
+    original("json", type = "application/json")
+    assertEquals(2, downloads.start(listOf(photo("text"), photo("json"))).await().failed.size)
+    assertEquals(0, phone.files.size)
+  }
+
+  @Test
   fun `a full phone says so`() = runBlocking {
     original("a")
     phone.full = true
@@ -298,6 +306,7 @@ class TransferTest {
   @Test
   fun `without a preview the phone's own file does, unless it is not what the photo looks like`() {
     assertEquals(listOf("a.jpg on the phone"), texts(share(photo("a", onDevice = true), quality = ShareQuality.Preview)))
+    original("a")
     val edited = share(photo("a", onDevice = true, edited = true), quality = ShareQuality.Preview)
     assertEquals(emptyList<String>() to AppError.Gone, texts(edited) to edited.error)
     assertEquals(1, edited.failed)
