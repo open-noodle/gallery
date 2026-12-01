@@ -109,15 +109,22 @@ class App(
   val logged = CopyOnWriteArrayList<String>()
   @Volatile private var dead = false
 
+  val isDead get() = dead
+
+  /** At this very moment: what the rest of the process still writes does not count. */
+  @Synchronized
+  fun die(at: String): Killed {
+    if (!dead) {
+      dead = true
+      install.crash()
+    }
+    return Killed(at)
+  }
+
   private val watch = Steps { step ->
     if (dead) throw Killed(step)
     steps += step
-    if (killAt(step)) {
-      dead = true
-      // At this very moment: what the rest of the process still writes does not count.
-      install.crash()
-      throw Killed(step)
-    }
+    if (killAt(step)) throw die(step)
     onStep(step)
   }
 
