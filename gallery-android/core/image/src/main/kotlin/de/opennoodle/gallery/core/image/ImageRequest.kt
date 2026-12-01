@@ -109,6 +109,16 @@ internal fun otherSizes(photo: ImageSubject.Photo, location: ImageLocation.Serve
   return order.filter { it != location.size }.map { serverLocation(remote, photo, it) }
 }
 
+/** Every name [photo] may lie in the cache under, also from before it was locked, and where only its id was known. */
+internal fun keptAs(photo: ImageSubject.Photo): List<ImageLocation.Server> {
+  val remote = photo.ref.remote ?: return emptyList()
+  return listOf(ServerSize.Thumbnail, ServerSize.Preview).flatMap { size ->
+    listOf(photo.thumbHash, null).distinct().flatMap { hash ->
+      listOf(false, true).map { serverLocation(remote, photo.copy(thumbHash = hash, isEdited = it, isLocked = false), size) }
+    }
+  }
+}
+
 /** The server's thumbnail is 250 pixels on its shorter side; drawn larger than this it is visibly soft. */
 internal const val THUMBNAIL_REACHES = 375
 

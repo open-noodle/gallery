@@ -121,6 +121,43 @@ class ImageLoaderTest {
   }
 
   @Test
+  fun `a photo that is locked is forgotten, whatever it was kept by`() = scene {
+    val ways = listOf(
+      photo(hash = "h"), photo(hash = "h", edited = true),
+      // Named by its id alone.
+      photo(hash = null), photo(hash = null, edited = true),
+    )
+    for (way in ways) {
+      load(cell(way))
+      load(ImageRequest(way, ImagePurpose.Preview, 1_000))
+    }
+    val other = photo(remote = de.opennoodle.gallery.core.model.RemoteId(5, 5), hash = "h")
+    load(cell(other))
+    asked.clear()
+    loader.forget(listOf(photo(hash = "h", locked = true)))
+    assertEquals(0L, previews.size)
+    load(cell(other))
+    assertEquals("and no other is", 0, asked.size)
+    for (way in ways) load(cell(way))
+    assertEquals(4, asked.size)
+  }
+
+  @Test
+  fun `one that is under way while it is locked is not kept either`() = scene {
+    val answer = kotlinx.coroutines.CompletableDeferred<Unit>()
+    serverHas = { answer.await(); "late".toByteArray() }
+    val loading = test.backgroundScope.async { runCatching { load() } }
+    test.runCurrent()
+    val forgetting = test.backgroundScope.async { loader.forget(listOf(photo(locked = true))) }
+    test.runCurrent()
+    answer.complete(Unit)
+    test.runCurrent()
+    forgetting.await()
+    assertTrue(loading.await().exceptionOrNull() is ImageError.Unavailable)
+    assertEquals(0L, thumbnails.size)
+  }
+
+  @Test
   fun `what cannot be decoded is fetched again once, and not kept`() = scene {
     load()
     decode = { _, _ -> throw ImageError.Undecodable("text") }

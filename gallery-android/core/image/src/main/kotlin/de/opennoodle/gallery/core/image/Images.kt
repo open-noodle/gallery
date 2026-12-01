@@ -137,6 +137,13 @@ class Images(
     squares.clear()
   }
 
+  /** They were locked: neither on the disk nor in memory. Main thread, for what is in memory. */
+  suspend fun forget(photos: Collection<AssetDetails>) {
+    if (photos.isEmpty()) return
+    loader.forget(photos.map(ImageSubject.Photo::of))
+    squares.clear()
+  }
+
   /** Bytes on the disk. Blocking. */
   fun diskBytes(): Long = thumbnails.size + previews.size
 

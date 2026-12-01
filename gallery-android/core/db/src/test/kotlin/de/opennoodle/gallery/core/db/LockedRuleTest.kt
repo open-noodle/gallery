@@ -138,7 +138,7 @@ class LockedRuleTest {
     Reads.Locked to setOf("ScopeTimelines.LOCKED"),
     Reads.Matches to setOf(
       "BackupQueries.COPY", "BackupQueries.COUNTS", "BackupQueries.SELECTED_FILES", "BackupQueries.WAITING", "BackupQueries.WORK", "BackupQueries.syncedAsset",
-      "DatabaseLockedPhotos.IS_LOCKED", "DatabaseLockedPhotos.PHOTOS", "ScopeTimelines.DEVICE_ALBUM", "Timeline.COPIES",
+      "DatabaseLockedPhotos.IS_LOCKED", "DatabaseLockedPhotos.ROWS", "ScopeTimelines.DEVICE_ALBUM", "Timeline.COPIES",
     ),
     Reads.Keeps to setOf(
       "DeviceRows.REMEMBER", "DeviceRows.leaveServerPhoto", "Patches.before", "Patches.here", "Patches.patchUnstacked", "Patches.row", "Patches.state",

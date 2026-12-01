@@ -94,6 +94,15 @@ class ImageLoader<B : Any>(
     return true
   }
 
+  /** Nothing of [photos] is kept any longer, whatever they were asked for by, and nothing that is under way is. */
+  suspend fun forget(photos: Collection<ImageSubject.Photo>) {
+    for (location in photos.flatMap(::keptAs)) {
+      val key = location.cacheKey!!
+      synchronized(flights) { flights.remove(key) }?.bytes?.cancelAndJoin()
+      withContext(io) { cacheOf(location)?.remove(key) }
+    }
+  }
+
   /** Everything kept, and everything under way that would be. Returns when nothing more can come. */
   suspend fun clear() {
     val running = synchronized(flights) { flights.values.toList().also { flights.clear() } }

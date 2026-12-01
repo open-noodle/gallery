@@ -425,14 +425,17 @@ class DatabaseTimelinesTest {
     val photos = DatabaseLockedPhotos(world.db)
     world.asset("a", thumbHash = byteArrayOf(1, 2, 3))
     world.asset("theirs", owner = "peer")
-    assertEquals(emptyList<Any>(), photos.photos.first())
+    assertEquals(emptySet<Any>(), photos.rows.first())
     world.db.write(urgent = true) { patchVisibility(listOf(world.id("a")), "locked", 1) }
-    val found = photos.photos.first().single()
-    assertEquals(world.id("a") to listOf<Byte>(1, 2, 3), found.id to found.thumbHash!!.toList())
+    val rows = photos.rows.first()
+    val found = photos.details(rows).single()
+    assertEquals(world.id("a") to listOf<Byte>(1, 2, 3), found.ref.remote to found.thumbHash!!.toList())
     assertTrue(photos.contains(world.id("a")))
     assertEquals(false, photos.contains(world.id("theirs")))
     assertEquals(false, photos.contains(world.id("nowhere")))
     world.asset("theirs", owner = "peer", visibility = "locked")
-    withTimeout(5_000) { photos.photos.first { it.size == 2 } }
+    withTimeout(5_000) { photos.rows.first { it.size == 2 } }
+    world.asset("a")
+    assertEquals("unlocked meanwhile", emptyList<Any>(), photos.details(rows))
   }
 }
