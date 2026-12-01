@@ -39,7 +39,7 @@ Returns `{ name, index }` where `name` is the filename with `(N)` removed
 and `index` is the number as a string (or `''` when no index is present).
 */
 export function extractFileIndex(filename: string): { name: string; index: string } {
-  const match = filename.match(/^(.*)\((\d+)\)(\.[^.]*)?$/);
+  const match = /^(.*)\((\d+)\)(\.[^.]*)?$/.exec(filename);
   if (!match) {
     return { name: filename, index: '' };
   }
