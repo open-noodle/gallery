@@ -1,0 +1,63 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/albums/00000000-0000-4000-8000-000000000009"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "albumName": "Alps 2024",
+      "description": "",
+      "albumThumbnailAssetId": "00000000-0000-4000-8000-000000000004",
+      "createdAt": "2026-12-01T18:35:05.975Z",
+      "updatedAt": "2026-12-01T18:35:06.645Z",
+      "id": "00000000-0000-4000-8000-000000000009",
+      "albumUsers": [
+        {
+          "user": {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "email": "me@test.local",
+            "name": "Me",
+            "profileImagePath": "",
+            "avatarColor": "red",
+            "profileChangedAt": "2026-12-01T18:34:57.597365+00:00"
+          },
+          "role": "owner"
+        },
+        {
+          "user": {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "email": "ben@test.local",
+            "name": "Ben",
+            "profileImagePath": "",
+            "avatarColor": "yellow",
+            "profileChangedAt": "2026-12-01T18:34:57.749197+00:00"
+          },
+          "role": "editor"
+        }
+      ],
+      "shared": true,
+      "hasSharedLink": false,
+      "startDate": "2024-03-01T00:00:00.000Z",
+      "endDate": "2024-03-01T00:00:00.000Z",
+      "assetCount": 1,
+      "isActivityEnabled": false,
+      "order": "asc",
+      "lastModifiedAssetTimestamp": "2026-12-01T18:34:57.949Z",
+      "contributorCounts": [
+        {
+          "userId": "00000000-0000-4000-8000-000000000001",
+          "assetCount": 1
+        }
+      ],
+      "sharedSpaceLinks": [
+        {
+          "spaceId": "00000000-0000-4000-8000-00000000000c",
+          "spaceName": "The family",
+          "linkedById": "00000000-0000-4000-8000-000000000001",
+          "showInTimeline": true
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,344 @@
+package de.opennoodle.gallery.core.db
+
+import de.opennoodle.gallery.core.api.Album
+import de.opennoodle.gallery.core.api.AlbumDetails
+import de.opennoodle.gallery.core.api.AlbumMember
+import de.opennoodle.gallery.core.api.AlbumOrder
+import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.CollectionUser
+import de.opennoodle.gallery.core.api.RemovableSpace
+import de.opennoodle.gallery.core.api.Space
+import de.opennoodle.gallery.core.api.SpaceAlbum
+import de.opennoodle.gallery.core.api.SpaceAlbums
+import de.opennoodle.gallery.core.api.SpaceFolder
+import de.opennoodle.gallery.core.api.SpaceMember
+import de.opennoodle.gallery.core.api.spaceRole
+import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.AlbumRole
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.SpaceRole
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
+import kotlin.time.TimeMark
+
+/**
+ * Albums and spaces as they were synced. Every read is one snapshot, and is done again when something it reads changed: at once
+ * for what the user did, and otherwise no sooner than [Pace] says, so that a sync cannot keep a core busy with it.
+ *
+ * A photo counts, and stands for a collection, where that collection's page shows it: never a locked one or one in the trash.
+ */
+class DatabaseCollections internal constructor(private val db: CoreDatabase, private val pace: Pace) {
+  constructor(db: CoreDatabase) : this(db, Pace())
+
+  /** The lists as they were read last: a page that is opened again shows them before they are read anew. */
+  private val lastAlbums = Last<List<Album>>()
+  private val lastSpaces = Last<List<Space>>()
+
+  fun albums(account: AccountKey): Flow<List<Album>> = lastAlbums.before(ALBUM_STATEMENTS, account) { albums(account, null) }
+
+  fun album(account: AccountKey, id: RemoteId): Flow<AlbumDetails?> = observe(ALBUM_STATEMENTS + ALBUM_MEMBERS) {
+    albums(account, id).singleOrNull()?.let { album -> AlbumDetails(album, albumMembers(id)) }
+  }
+
+  suspend fun rowsOfAlbum(id: RemoteId): Set<RowKey> =
+    db.read { query(ALBUM_ROWS, id) { RowKey(0, it.long(0)) }.toSet() }
+
+  suspend fun albumsWith(account: AccountKey, asset: RemoteId): List<Album> = db.read {
+    query("SELECT album_id FROM remote_album_asset WHERE asset_id = ?1", asset) { it.id(0) }.flatMap { albums(account, it) }
+  }
+
+  fun spaces(account: AccountKey): Flow<List<Space>> = lastSpaces.before(SPACE_STATEMENTS, account) { spaces(account, null) }
+
+  fun space(account: AccountKey, id: RemoteId): Flow<Space?> = observe(SPACE_STATEMENTS) { spaces(account, id).singleOrNull() }
+
+  fun spaceAlbums(account: AccountKey, space: RemoteId): Flow<SpaceAlbums> = observe(listOf(SPACE_ALBUMS, FOLDERS, HOLDS)) { spaceAlbums(account, space) }
+
+  suspend fun removableSpaces(account: AccountKey, assets: Collection<RemoteId>): List<RemovableSpace> {
+    if (assets.isEmpty()) return emptyList()
+    val found = LinkedHashMap<RemoteId, RemovableSpace>()
+    db.read {
+      query(REMOVABLE, account.userId, idList(assets)) { row ->
+        val id = row.id(0)
+        val before = found[id]
+        found[id] = RemovableSpace(id, row.text(1), row.textOrNull(2), before?.assets.orEmpty() + row.id(3))
+      }
+    }
+    return found.values.sortedWith(compareByDescending<RemovableSpace> { it.assets.size }.thenBy { it.name.lowercase() }.thenBy { it.id.toString() })
+  }
+
+  suspend fun spaceOf(account: AccountKey, asset: RemoteId): RemoteId? = db.read { single(SPACE_OF, account.userId, asset) { it.id(0) } }
+
+  /** Whether [album] is an album of the viewer's, of a space, or both: what changes in it changes there. */
+  suspend fun spacesOf(album: RemoteId): List<RemoteId> =
+    db.read { query("SELECT space_id FROM shared_space_album_link WHERE album_id = ?1", album) { it.id(0) } }
+
+  private fun <T> observe(statements: List<String>, query: suspend Sql.() -> T): Flow<T> = reading(statements, query).map { it.second }
+
+  /** With the commit it has at least. */
+  private fun <T> reading(statements: List<String>, query: suspend Sql.() -> T): Flow<Pair<Long, T>> = flow {
+    val tables = db.tablesOf(statements)
+    var seen: Long? = null
+    var next: TimeMark? = null
+    while (true) {
+      val now = db.version.value
+      val before = seen
+      val changes = before?.let(db::changesSince)
+      if (changes == null || changes.touch(tables)) {
+        val rest = -(next?.elapsedNow() ?: Duration.ZERO)
+        if (changes != null && !changes.urgent && rest.isPositive()) {
+          // More may have come meanwhile, and some of it may be the user's doing.
+          withTimeoutOrNull(rest) { db.version.first { db.changesSince(before).urgent } }
+          continue
+        }
+        val start = pace.time.markNow()
+        val read = db.version.value
+        emit(read to db.read(query))
+        seen = read
+        next = pace.time.markNow() + maxOf(start.elapsedNow() * pace.rest, pace.least)
+      } else {
+        seen = now
+        db.version.first { it != now }
+      }
+    }
+  }
+
+  private inner class Last<T> {
+    private inner class Kept(val account: AccountKey, val generation: Long?, val version: Long, val value: T)
+
+    @Volatile private var kept: Kept? = null
+
+    /**
+     * What was read last, where it is of the same sign-in and the user has changed nothing since: another one's rows are not these,
+     * even of the same account, and what was just renamed has its new name.
+     */
+    fun before(statements: List<String>, account: AccountKey, query: suspend Sql.() -> T): Flow<T> = flow {
+      val generation = db.read { if (holds(account)) single("SELECT generation FROM sync_state") { it.longOrNull(0) } else null }
+      val tables = db.tablesOf(statements)
+      kept?.takeIf { generation != null && it.account == account && it.generation == generation }?.let { last ->
+        val changes = db.changesSince(last.version)
+        if (!(changes.urgent && changes.touch(tables))) emit(last.value)
+      }
+      reading(statements, query).collect { (version, value) ->
+        kept = Kept(account, generation, version, value)
+        emit(value)
+      }
+    }
+  }
+
+  // Albums
+
+  private fun Sql.albums(account: AccountKey, only: RemoteId?): List<Album> {
+    if (!holds(account)) return emptyList()
+    class Row(
+      val id: RemoteId, val name: String, val description: String, val createdAt: Long, val updatedAt: Long, val activity: Boolean, val order: String,
+      val owner: CollectionUser?, val ownerId: RemoteId?, val role: String?, val others: Boolean, val photos: Int, val first: Long?, val last: Long?, val cover: RowKey?,
+    )
+    val rows = query(ALBUMS, account.userId, only) { row ->
+      Row(
+        row.id(0), row.text(1), row.text(2), row.long(3), row.long(4), row.boolean(5), row.text(6),
+        row.idOrNull(7)?.let { row.user(7) }, row.idOrNull(13), row.textOrNull(14), row.boolean(15), row.int(16), row.longOrNull(17), row.longOrNull(18),
+        row.longOrNull(19)?.let { RowKey(0, it) },
+      )
+    }
+    val covers = covers(account, rows.mapNotNull { it.cover })
+    return rows.map { row ->
+      Album(
+        row.id, row.name, row.description, row.createdAt, row.updatedAt, row.cover?.let(covers::get), row.activity, albumOrder(row.order), row.photos,
+        row.first, row.last, row.owner, if (row.ownerId == account.userId) AlbumRole.Owner else AlbumRole.of(row.role), row.others,
+      )
+    }
+  }
+
+  private fun Sql.albumMembers(album: RemoteId): List<AlbumMember> = query(ALBUM_MEMBERS, album) { AlbumMember(it.user(0), AlbumRole.of(it.text(6))) }
+    .sortedWith(compareBy({ it.role != AlbumRole.Owner }, { it.user.name.lowercase() }, { it.user.id.toString() }))
+
+  // Spaces
+
+  private fun Sql.spaces(account: AccountKey, only: RemoteId?): List<Space> {
+    if (!holds(account)) return emptyList()
+    val members = HashMap<RemoteId, ArrayList<SpaceMember>>()
+    query(SPACE_MEMBERS, only) { row ->
+      members.getOrPut(row.id(0)) { ArrayList() } += SpaceMember(
+        row.user(1), SpaceRole.of(row.text(7)), row.long(8), row.boolean(9),
+      )
+    }
+    class Row(
+      val id: RemoteId, val name: String, val description: String?, val color: String?, val createdBy: RemoteId, val cropY: Int?, val people: Boolean,
+      val pets: Boolean, val activity: Long?, val createdAt: Long, val updatedAt: Long, val albums: Int, val cover: RowKey?, val role: String?, val shown: Boolean,
+    )
+    val rows = query(SPACES, account.userId, only) { row ->
+      Row(
+        row.id(0), row.text(1), row.textOrNull(2), row.textOrNull(3), row.id(4), row.longOrNull(5)?.toInt(), row.boolean(6), row.boolean(7),
+        row.longOrNull(8), row.long(9), row.long(10), row.int(11), row.longOrNull(12)?.let { RowKey(0, it) },
+        row.textOrNull(13), row.boolean(14),
+      )
+    }
+    class Photos(val count: Int, val recent: List<RowKey>)
+    val photos = rows.associate { row ->
+      row.id to single(SPACE_PHOTOS, account.userId, row.id) { shown ->
+        Photos(shown.int(0), shown.textOrNull(1)?.split(',').orEmpty().map { RowKey(0, it.toLong()) })
+      }!!
+    }
+    val covers = covers(account, rows.mapNotNull { it.cover } + photos.values.flatMap { it.recent })
+    return rows.map { row ->
+      val all = members[row.id].orEmpty()
+        .sortedWith(compareBy({ it.role != SpaceRole.Owner }, { it.user.name.lowercase() }, { it.user.id.toString() }))
+      val there = photos.getValue(row.id)
+      Space(
+        row.id, row.name, row.description, row.color, row.createdBy, row.cover?.let(covers::get), row.cropY, row.people, row.pets, row.activity, row.createdAt,
+        row.updatedAt, all, there.count, row.albums, there.recent.mapNotNull(covers::get), spaceRole(row.createdBy, SpaceRole.of(row.role), account.userId),
+        row.shown,
+      )
+    }
+  }
+
+  private fun Sql.spaceAlbums(account: AccountKey, space: RemoteId): SpaceAlbums {
+    if (!holds(account)) return SpaceAlbums.None
+    val albums = ArrayList<(Map<RowKey, AssetDetails>) -> SpaceAlbum>()
+    val wanted = ArrayList<RowKey>()
+    query(SPACE_ALBUMS, account.userId, space) { row ->
+      val cover = row.longOrNull(12)?.let { RowKey(0, it) }?.also { wanted += it }
+      val id = row.id(0)
+      val name = row.text(1)
+      val description = row.textOrNull(2)
+      val shown = row.boolean(3)
+      val hidden = row.boolean(4)
+      val folder = row.idOrNull(5)
+      val photos = row.int(6)
+      val first = row.longOrNull(7)?.let(::utcDay)
+      val last = row.longOrNull(8)?.let(::utcDay)
+      val linked = row.long(9)
+      val updated = row.long(10)
+      val created = row.long(11)
+      val order = albumOrder(row.text(13))
+      albums += { covers -> SpaceAlbum(id, space, name, description, cover?.let(covers::get), shown, hidden, folder, photos, linked, updated, created, first, last, order) }
+    }
+    val covers = covers(account, wanted)
+    return SpaceAlbums(albums.map { it(covers) }, query(FOLDERS, space) { SpaceFolder(it.id(0), it.idOrNull(1), it.text(2)) })
+  }
+
+  private fun utcDay(at: Long) = Math.floorDiv(clampTime(at), DAY) * DAY
+
+  private fun Sql.covers(account: AccountKey, rows: List<RowKey>): Map<RowKey, AssetDetails> =
+    assetDetails(rows.distinct(), account).associateBy { it.ref.row }
+
+  private fun Sql.holds(account: AccountKey) = long(HOLDS, account.userId, account.local) == 1L
+
+  private fun Row.user(from: Int) = CollectionUser(id(from), text(from + 1), text(from + 2), text(from + 3), boolean(from + 4), long(from + 5))
+
+  internal companion object {
+    private const val DAY = 86_400_000L
+
+    /** [RemoteId]s as one parameter, which is not bound by SQLite's number of them. Read with `unhex(value)` of `json_each`. */
+    fun idList(ids: Collection<RemoteId>): String = ids.joinToString("\",\"", "[\"", "\"]") { it.toString().replace("-", "") }
+
+    fun albumOrder(wire: String) = if (wire == "asc") AlbumOrder.OldestFirst else AlbumOrder.NewestFirst
+  }
+}
+
+private const val HOLDS = "SELECT count(*) FROM sync_state s JOIN account a ON a.id = s.account WHERE a.user_id = ?1 AND a.local = ?2"
+
+private const val USER = "u.id, u.name, u.email, u.avatar_color, u.has_profile_image, u.profile_changed_at"
+
+/** The chosen cover where it may be shown, or else the newest of the album's photos. */
+private fun cover(chosen: String, members: String, album: String) = """coalesce(
+    (SELECT r.row_key FROM remote_asset r WHERE r.id = $chosen AND $SHOWN),
+    (
+      SELECT r.row_key FROM $members m CROSS JOIN remote_asset r ON r.id = m.asset_id WHERE m.album_id = $album AND $SHOWN
+      ORDER BY r.group_day DESC, r.created_at DESC, r.row_key DESC LIMIT 1
+    )
+  )"""
+
+// One that nobody is known to own is shown all the same: its rows have just not all arrived.
+private val ALBUMS = """
+SELECT a.id, a.name, a.description, a.created_at, a.updated_at, a.is_activity_enabled, a.asset_order, $USER, o.user_id, me.role,
+  EXISTS (SELECT 1 FROM remote_album_user other WHERE other.album_id = a.id AND other.role <> 'owner'),
+  coalesce(p.n, 0), p.first, p.last, ${cover("a.thumbnail_asset_id", "remote_album_asset", "a.id")}
+FROM remote_album a
+LEFT JOIN remote_album_user o ON o.album_id = a.id AND o.user_id = (
+  SELECT user_id FROM remote_album_user one WHERE one.album_id = a.id AND one.role = 'owner' ORDER BY user_id = ?1 DESC, user_id LIMIT 1
+)
+LEFT JOIN user u ON u.id = o.user_id
+LEFT JOIN remote_album_user me ON me.album_id = a.id AND me.user_id = ?1
+LEFT JOIN (
+  SELECT l.album_id, count(*) AS n, min(r.local_date_time) AS first, max(r.local_date_time) AS last
+  FROM remote_album_asset l CROSS JOIN remote_asset r ON r.id = l.asset_id WHERE $SHOWN AND (?2 IS NULL OR l.album_id = ?2) GROUP BY l.album_id
+) p ON p.album_id = a.id
+WHERE ?2 IS NULL OR a.id = ?2
+ORDER BY a.updated_at DESC, a.id"""
+
+private const val ALBUM_MEMBERS = "SELECT $USER, m.role FROM remote_album_user m JOIN user u ON u.id = m.user_id WHERE m.album_id = ?1"
+
+private const val ALBUM_ROWS = """
+SELECT r.row_key FROM remote_album_asset a CROSS JOIN remote_asset r ON r.id = a.asset_id WHERE a.album_id = ?1
+UNION
+SELECT r.row_key FROM shared_space_album_asset a CROSS JOIN remote_asset r ON r.id = a.asset_id WHERE a.album_id = ?1"""
+
+private const val SPACE_MEMBERS =
+  "SELECT m.space_id, $USER, m.role, m.joined_at, m.show_in_timeline FROM shared_space_member m JOIN user u ON u.id = m.user_id WHERE ?1 IS NULL OR m.space_id = ?1"
+
+private const val SPACES = """
+SELECT s.id, s.name, s.description, s.color, s.created_by_id, s.thumbnail_crop_y, s.face_recognition_enabled, s.pets_enabled, s.last_activity_at,
+  s.created_at, s.updated_at,
+  (SELECT count(*) FROM shared_space_album_link l JOIN shared_space_album a ON a.id = l.album_id WHERE l.space_id = s.id),
+  (SELECT r.row_key FROM remote_asset r WHERE r.id = s.thumbnail_asset_id AND $SHOWN), me.role, coalesce(me.show_in_timeline, 1)
+FROM shared_space s
+LEFT JOIN shared_space_member me ON me.space_id = s.id AND me.user_id = ?1
+WHERE (?2 IS NULL OR s.id = ?2) AND (s.created_by_id = ?1 OR me.user_id IS NOT NULL)
+ORDER BY s.name COLLATE NOCASE, s.id"""
+
+/** How many the space's page shows, and the newest four pictures of them. */
+private const val SPACE_PHOTOS = """
+WITH $SPACE_PATH,
+shown AS MATERIALIZED (SELECT r.row_key, r.group_day, r.created_at, r.type = 'image' AND r.thumb_hash IS NOT NULL AS is_picture $SPACE_SHOWN)
+SELECT (SELECT count(*) FROM shown), (SELECT group_concat(row_key) FROM (
+  SELECT row_key FROM shown WHERE is_picture ORDER BY group_day DESC, created_at DESC, row_key DESC LIMIT 4
+))"""
+
+private val SPACE_ALBUMS = """
+SELECT a.id, a.name, a.description, l.show_in_timeline,
+  EXISTS (SELECT 1 FROM shared_space_album_hidden h WHERE h.space_id = l.space_id AND h.album_id = l.album_id AND h.user_id = ?1),
+  l.folder_id, count(r.row_key), min(r.local_date_time), max(r.local_date_time), l.created_at, a.updated_at, a.created_at,
+  ${cover("a.thumbnail_asset_id", "shared_space_album_asset", "a.id")}, a.asset_order
+FROM shared_space_album_link l
+JOIN shared_space_album a ON a.id = l.album_id
+LEFT JOIN shared_space_album_asset m ON m.album_id = l.album_id
+LEFT JOIN remote_asset r ON r.id = m.asset_id AND $SHOWN
+WHERE l.space_id = ?2
+GROUP BY a.id
+ORDER BY a.name COLLATE NOCASE, a.id"""
+
+private const val FOLDERS = "SELECT id, parent_id, name FROM shared_space_album_folder WHERE space_id = ?1 ORDER BY name COLLATE NOCASE, id"
+
+// The three ways into a space, hidden ones too, of the spaces the viewer may remove from.
+private const val REMOVABLE = """
+WITH selected (asset_id) AS (SELECT unhex(value) FROM json_each(?2)),
+path (space_id, asset_id) AS (
+  SELECT sa.space_id, sa.asset_id FROM selected s CROSS JOIN shared_space_asset sa ON sa.asset_id = s.asset_id
+  UNION
+  SELECT l.space_id, aa.asset_id FROM selected s CROSS JOIN shared_space_album_asset aa ON aa.asset_id = s.asset_id
+  CROSS JOIN shared_space_album_link l ON l.album_id = aa.album_id
+  UNION
+  SELECT sl.space_id, r.id FROM selected s CROSS JOIN remote_asset r ON r.id = s.asset_id CROSS JOIN shared_space_library sl ON sl.library_id = r.library_id
+)
+SELECT s.id, s.name, s.color, p.asset_id FROM path p JOIN shared_space s ON s.id = p.space_id
+WHERE s.created_by_id = ?1 OR EXISTS (
+  SELECT 1 FROM shared_space_member m WHERE m.space_id = s.id AND m.user_id = ?1 AND m.role IN ('owner', 'editor')
+)
+ORDER BY p.asset_id"""
+
+// As the server's own lookup, which does not look into linked albums.
+private const val SPACE_OF = """
+SELECT space_id FROM (
+  SELECT sa.space_id, 0 AS way FROM shared_space_asset sa JOIN remote_asset r ON r.id = sa.asset_id WHERE r.id = ?2 AND r.deleted_at IS NULL
+  UNION ALL
+  SELECT sl.space_id, 1 FROM remote_asset r JOIN shared_space_library sl ON sl.library_id = r.library_id WHERE r.id = ?2 AND r.deleted_at IS NULL
+) p JOIN shared_space_member m USING (space_id) WHERE m.user_id = ?1 ORDER BY way, space_id LIMIT 1"""
+
+private val ALBUM_STATEMENTS = listOf(ALBUMS, HOLDS)
+private val SPACE_STATEMENTS = listOf(SPACES, SPACE_MEMBERS, SPACE_PHOTOS, HOLDS)

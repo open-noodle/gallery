@@ -119,8 +119,12 @@ data class ServerFacts(
       if (declared != null) add(Capability.DeclaredSyncTypes)
       // The endpoint and the stream came together; a version says nothing (release candidates carry others).
       if (declared != null && "AssetFavoritesV1" in declared) add(Capability.ViewerFavorites)
+      if (version >= ServerVersion(2, 6, 2)) add(Capability.AlbumEditors)
       if (syncs("SharedSpacesV1")) add(Capability.SharedSpaces)
-      if (syncs("SharedSpaceAlbumsV1")) add(Capability.SpaceAlbums)
+      // Undeclared, they came with 5.2.0 and hiding with 5.6.0 (4.4, rule 4); folders are younger than the declaration.
+      if (declared?.contains("SharedSpaceAlbumsV1") ?: (version >= ServerVersion(5, 2, 0))) add(Capability.SpaceAlbums)
+      if (declared != null && "SharedSpaceAlbumFoldersV1" in declared) add(Capability.SpaceAlbumFolders)
+      if (declared?.contains("SharedSpaceAlbumHiddensV1") ?: (version >= ServerVersion(5, 6, 0))) add(Capability.SpaceAlbumHiding)
     }
     return Capabilities(available, loaded = true)
   }

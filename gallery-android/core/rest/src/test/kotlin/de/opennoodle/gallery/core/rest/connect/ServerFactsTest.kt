@@ -1,10 +1,13 @@
 package de.opennoodle.gallery.core.rest.connect
 
 import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.model.Capability.AlbumEditors
 import de.opennoodle.gallery.core.model.Capability.DeclaredSyncTypes
 import de.opennoodle.gallery.core.model.Capability.Map
 import de.opennoodle.gallery.core.model.Capability.Memories
 import de.opennoodle.gallery.core.model.Capability.SharedSpaces
+import de.opennoodle.gallery.core.model.Capability.SpaceAlbumFolders
+import de.opennoodle.gallery.core.model.Capability.SpaceAlbumHiding
 import de.opennoodle.gallery.core.model.Capability.SpaceAlbums
 import de.opennoodle.gallery.core.model.Capability.Trash
 import de.opennoodle.gallery.core.model.Capability.ViewerFavorites
@@ -40,9 +43,11 @@ class ServerFactsTest {
 
   @Test
   fun `each server offers what it has`() {
-    assertEquals(setOf(Memories, Trash, Map, DeclaredSyncTypes, ViewerFavorites, SharedSpaces, SpaceAlbums), can("gallery-5.11.1"))
-    assertEquals("by version where nothing is declared", setOf(Memories, Trash, Map, SharedSpaces, SpaceAlbums), can("gallery-5.2.0"))
-    assertEquals("no fork feature on stock Immich", setOf(Memories, Trash, Map), can("immich-3.4.2"))
+    assertEquals(
+      setOf(Memories, Trash, Map, DeclaredSyncTypes, ViewerFavorites, SharedSpaces, SpaceAlbums, AlbumEditors, SpaceAlbumFolders, SpaceAlbumHiding), can("gallery-5.11.1"),
+    )
+    assertEquals("by version where nothing is declared", setOf(Memories, Trash, Map, SharedSpaces, SpaceAlbums, AlbumEditors), can("gallery-5.2.0"))
+    assertEquals("no fork feature on stock Immich", setOf(Memories, Trash, Map, AlbumEditors), can("immich-3.4.2"))
     for (server in listOf("gallery-5.11.1", "gallery-5.2.0", "immich-3.4.2")) {
       assertTrue(server, facts(server).isComplete && facts(server).capabilities().loaded)
       assertEquals(server, "Sign in with Test IdP", facts(server).config?.oauthButtonText)
@@ -58,6 +63,21 @@ class ServerFactsTest {
     assertFalse(spaces(ServerVersion(6, 0, 0), emptySet()))
     assertFalse("5.0.0 has none", spaces(ServerVersion(5, 0, 0), null))
     assertTrue(spaces(ServerVersion(5, 0, 1), null))
+  }
+
+  @Test
+  fun `what albums can do is by the release that brought it, where nothing is declared`() {
+    fun has(capability: Capability, major: Int, minor: Int, patch: Int, types: Set<String>? = null) =
+      capability in ServerFacts(ServerVersion(major, minor, patch), ServerFeatures(syncRequestTypes = types)).capabilities()
+    assertFalse("5.1 answers 400 for the whole stream", has(SpaceAlbums, 5, 1, 9))
+    assertTrue(has(SpaceAlbums, 5, 2, 0))
+    assertFalse(has(SpaceAlbumHiding, 5, 5, 9))
+    assertTrue(has(SpaceAlbumHiding, 5, 6, 0))
+    assertFalse("younger than the declaration", has(SpaceAlbumFolders, 9, 0, 0))
+    assertTrue(has(SpaceAlbumFolders, 5, 9, 0, setOf("SharedSpaceAlbumFoldersV1")))
+    for (capability in listOf(SpaceAlbums, SpaceAlbumHiding, SpaceAlbumFolders)) assertFalse("$capability", has(capability, 9, 0, 0, emptySet()))
+    assertFalse(has(AlbumEditors, 2, 6, 1))
+    assertTrue(has(AlbumEditors, 2, 6, 2))
   }
 
   @Test
