@@ -19,6 +19,7 @@ dependencies {
   implementation(libs.lifecycle.runtime.compose)
   implementation(libs.serialization.json)
   implementation(libs.work.runtime)
+  testImplementation(project(":bench:pure"))
   testImplementation(libs.coroutines.test)
   testImplementation(libs.glance.appwidget.testing)
   testImplementation(libs.work.testing)

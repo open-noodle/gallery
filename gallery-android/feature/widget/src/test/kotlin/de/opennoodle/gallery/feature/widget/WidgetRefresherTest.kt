@@ -83,6 +83,15 @@ class WidgetRefresherTest {
   }
 
   @Test
+  fun `a name is one line, whatever the server calls it`() {
+    photos.albums[id(50)] = listOf(photo(3))
+    albums[id(50)] = "a\u202Eb\nc" + "d".repeat(500)
+    set(PhotoChoice.Album(id(50)), showName = true)
+    refresh()
+    assertEquals(PhotoTitle.Album("ab c" + "d".repeat(196)), shown!!.title)
+  }
+
+  @Test
   fun `what is remembered of a photo is what its tap and its description need`() {
     photos.library += photo(5)
     refresh()

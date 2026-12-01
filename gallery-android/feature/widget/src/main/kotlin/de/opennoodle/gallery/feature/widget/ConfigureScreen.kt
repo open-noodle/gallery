@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.Album
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.PageBar
 import de.opennoodle.gallery.ui.design.strings.S
@@ -58,7 +59,7 @@ internal sealed interface ConfigureState {
 internal fun configureState(signedIn: Boolean, albums: List<Album>?): ConfigureState = when {
   !signedIn -> ConfigureState.SignedOut
   albums == null -> ConfigureState.Loading
-  else -> ConfigureState.Ready(albums.map { AlbumRow(it.id, it.name) }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }))
+  else -> ConfigureState.Ready(albums.map { AlbumRow(it.id, ServerText.line(it.name)) }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name }))
 }
 
 /** An album that is not there any more is as if none had been chosen. */

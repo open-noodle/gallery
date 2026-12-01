@@ -65,6 +65,16 @@ class DayMemoriesTest {
     )
   }
 
+  @Test
+  fun `a server that says too much, or nonsense, is not believed`() {
+    val many = (1L..150).joinToString(",") { """{"id":"${uuid(it)}"}""" }
+    val found = memories((1L..150).joinToString(",", "[", "]") { """{"id":"${uuid(it)}","type":"on_this_day","data":{"year":2020},"assets":[$many]}""" })
+    assertEquals(100 to 100, found.size to found.first().assets.size)
+    for (year in listOf(Int.MIN_VALUE, -1, 0, 999, 10_000, Int.MAX_VALUE)) {
+      assertEquals("$year", 0, memories("""[{"id":"${uuid(1)}","type":"on_this_day","data":{"year":$year},"assets":[{"id":"${uuid(2)}"}]}]""").size)
+    }
+  }
+
   private fun shown(body: String, code: Int = 200) = runBlocking {
     answer(body, code)
     mayShow(caller, id(7))
@@ -84,6 +94,17 @@ class DayMemoriesTest {
 
   @Test
   fun `no answer is not a no`() {
+    try {
+      shown("[]")
+      fail()
+    } catch (e: AppException) {
+      assertTrue("${e.error}", e.error is AppError.Bug)
+    }
+    try {
+      shown("""{"id":"${uuid(7)}","visibility":"timeline","more":"${"x".repeat(2_000_000)}"}""")
+      fail()
+    } catch (_: AppException) {
+    }
     for ((code, error) in mapOf(500 to AppError.Unreachable, 401 to AppError.Unauthorized)) {
       try {
         shown("{}", code)

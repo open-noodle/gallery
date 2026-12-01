@@ -151,6 +151,7 @@ class ConfigureScreenTest {
     assertEquals(ConfigureState.Loading, configureState(true, null))
     val state = configureState(true, listOf(album(1, "b"), album(2, "C"), album(3, "a"))) as ConfigureState.Ready
     assertEquals(listOf("a", "b", "C"), state.albums.map { it.name })
+    assertEquals("ab c", (configureState(true, listOf(album(1, "a\u202Eb\nc"))) as ConfigureState.Ready).albums.single().name)
     assertTrue((configureState(true, emptyList()) as ConfigureState.Ready).albums.isEmpty())
   }
 

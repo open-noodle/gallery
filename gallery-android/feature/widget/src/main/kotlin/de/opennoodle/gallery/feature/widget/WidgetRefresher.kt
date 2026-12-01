@@ -8,6 +8,7 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.ApiCaller
@@ -121,7 +122,7 @@ class WidgetRefresher(
       val title = if (settings.showName) when (val choice = settings.choice) {
         PhotoChoice.All -> null
         PhotoChoice.Favorites -> PhotoTitle.Favorites
-        is PhotoChoice.Album -> albumName(choice.id)?.let { PhotoTitle.Album(it) }
+        is PhotoChoice.Album -> albumName(choice.id)?.let { PhotoTitle.Album(ServerText.line(it)) }
       } else null
       return first(some) { shownOf(it, title) }
     }

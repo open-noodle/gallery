@@ -51,7 +51,7 @@ internal class TimelinePhotos(private val timelines: TimelinePort, private val r
   }
 
   /** Every photo is as likely as any other. One pass, and no list of them all. */
-  private fun sample(index: IndexSnapshot, count: Int): List<RowKey> {
+  internal fun sample(index: IndexSnapshot, count: Int): List<RowKey> {
     val taken = ArrayList<Int>(count)
     var seen = 0
     for (position in 0 until index.size) {
