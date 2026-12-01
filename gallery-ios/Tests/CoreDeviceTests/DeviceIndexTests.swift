@@ -129,13 +129,14 @@ struct DeviceIndexTests {
       // Nothing asks but the times to wait.
       try await CoreDeviceTests.eventually {
         w.rig.clock.advance(.seconds(2))
-        return w.rig.problems.withLock { $0.filter { $0 == "photo library" }.count } >= 4
+        return w.rig.problems.withLock { $0.filter { $0 == "photo library" }.count } >= 3
       }
       isBroken.withLock { $0 = false }
-      try await CoreDeviceTests.eventually {
-        w.rig.clock.advance(.seconds(2))
-        return try await w.rig.names() == ["1.jpg"]
-      }
+      // After the last of them only the next return to the app asks.
+      w.foreground.set(false)
+      try await w.eventually { w.rig.phone.state.withLock { $0.listeners.isEmpty } }
+      w.foreground.set(true)
+      try await w.eventually { try await w.rig.names() == ["1.jpg"] }
       try await w.eventually { w.index.index.value.phase == .upToDate }
     }
   }
@@ -324,15 +325,7 @@ struct DeviceIndexTests {
       try await w.eventually { w.index.index.value.phase == .upToDate }
       // The server tells of it afterwards.
       let created = try #require(try await w.rig.row(id)).version.createdAt
-      try await w.rig.db.write { transaction in
-        let user = RemoteId(high: 1, low: 1), asset = RemoteId(high: 5, low: 5)
-        try transaction.upsertAssets([
-          RemoteAssetRow(
-            id: asset, ownerId: user, checksum: sha1("there"), name: "1.jpg", type: "image", visibility: "timeline", createdAt: 1, updatedAt: 1
-          ),
-        ], viewer: user, now: 5, zone: TimeZone(identifier: "UTC")!)
-        try transaction.upsert(.remoteAssetCloudId, asset, "guid:1:hash", created, nil, nil, nil)
-      }
+      try await w.rig.server(has: sha1("there"), "guid:1:hash", created)
       try await CoreDeviceTests.eventually {
         w.rig.clock.advance(.seconds(2))
         return try await w.rig.row(id)?.isInherited == true

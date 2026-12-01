@@ -26,6 +26,7 @@ struct ResourcesTests {
   @Test func theOneTheLibraryCallsCurrentThenTheEditThenTheOriginal() {
     #expect(current(.image, file(.photo, current: false), file(.fullSizePhoto, current: true)) == .fullSizePhoto)
     #expect(current(.image, file(.photo, current: true), file(.alternatePhoto, current: false)) == .photo)
+    #expect(current(.image, file(.photo, current: true), file(.fullSizePhoto, current: false)) == .photo)
     #expect(current(.image, file(.photo), file(.fullSizePhoto)) == .fullSizePhoto)
     #expect(current(.video, file(.video), file(.fullSizeVideo)) == .fullSizeVideo)
     // Today's app gives up on this one.

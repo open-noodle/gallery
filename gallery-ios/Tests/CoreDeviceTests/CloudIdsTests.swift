@@ -25,6 +25,19 @@ struct CloudIdsTests {
     }
   }
 
+  @Test func whatTheServerKnowsOfThemIsTakenOverAtOnce() async throws {
+    try await rig { r in
+      let id = r.phone.add("1.jpg")
+      r.phone.cloudId(id, .known("a:1:c"))
+      try await r.scanned()
+      let created = try #require(try await r.row(id)).version.createdAt
+      try await r.server(has: sha1("there"), "a:1:c", created)
+      try await CloudIds(r.phone, r.store).resolve([])
+      #expect(try await r.row(id)?.checksum == sha1("there"))
+      #expect(try await r.row(id)?.isInherited == true)
+    }
+  }
+
   @Test func noneOfThemOnceItIsCancelled() async throws {
     try await rig { r in
       r.phone.cloudId(r.phone.add("1.jpg"), .known("a:1:c"))
