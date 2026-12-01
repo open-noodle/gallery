@@ -20,10 +20,10 @@
   import SpacePoolListItem from '#lib/components/shared-components/collection-selection/space-pool-list-item.svelte';
   import { MAX_SPACE_ASSETS_PER_REQUEST } from '#lib/constants.ts';
   import { authManager } from '#lib/managers/auth-manager.svelte.ts';
-  import { eventManager } from '#lib/managers/event-manager.svelte.ts';
+  import { createAlbumMutation } from '#lib/queries/album.query.ts';
+  import { executeMutation } from '#lib/queries/client.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import {
-    createAlbum,
     createSpace,
     getAlbumAddTargets,
     getAllAlbums,
@@ -376,12 +376,9 @@
 
   const onNewAlbum = async (name: string) => {
     name = name.trim();
-    try {
-      const album = await createAlbum({ createAlbumDto: { albumName: name } });
-      eventManager.emit('AlbumCreate', album);
+    const album = await executeMutation(createAlbumMutation, [{ createAlbumDto: { albumName: name } }]);
+    if (album) {
       onClose([albumToCollection(album)]);
-    } catch (error) {
-      handleError(error, $t('errors.failed_to_create_album'));
     }
   };
 

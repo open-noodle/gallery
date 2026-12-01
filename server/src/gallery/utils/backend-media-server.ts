@@ -446,18 +446,16 @@ export class BackendMediaServer {
     const outputPath = join(tempDir, 'thumbnail.jpeg');
 
     try {
-      const decoded = await this.deps.mediaRepository.decodeImage(source.localPath, {
-        colorspace: image.colorspace,
-        processInvalidImages: process.env.IMMICH_PROCESS_INVALID_IMAGES === 'true',
+      using decoded = await this.deps.mediaRepository.decodeImage(source.localPath, {
+        profile: image.colorspace,
+        strict: process.env.IMMICH_PROCESS_INVALID_IMAGES !== 'true',
       });
 
       const thumbnailOptions: GenerateThumbnailOptions = {
-        colorspace: image.colorspace,
         format: ImageFormat.Jpeg,
         quality: image.thumbnail.quality,
         progressive: false,
         effort: image.thumbnail.effort,
-        processInvalidImages: false,
         size: FACE_THUMBNAIL_SIZE,
         decodingTier: THUMBNAIL_DECODING_TIER,
         edits: [
@@ -466,7 +464,7 @@ export class BackendMediaServer {
             parameters: this.getFaceThumbnailCrop(
               {
                 old: { width: face.imageWidth, height: face.imageHeight },
-                new: { width: decoded.info.width, height: decoded.info.height },
+                new: { width: decoded.width, height: decoded.height },
               },
               cropBox,
             ),

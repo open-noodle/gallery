@@ -14,6 +14,9 @@ fork_surface:
   preferred_namespaces:
     server:
       - server/src/gallery/**
+      - native/crates/native_core/src/gallery.rs
+      - native/crates/native_core/tests/gallery.rs
+      - native/crates/native_core_node/src/gallery.rs
       # fork tests of upstream code, beside the upstream spec (AGENTS.md rule 6)
       - server/src/**/*.gallery.spec.ts
       - server/test/medium/specs/gallery/**

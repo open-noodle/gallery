@@ -61,7 +61,7 @@ describe('Space editor face edits propagate to the asset owner (spec §6.3.1 rev
   /** Bob's own view of his own asset, with no space context — the People row's source of truth. */
   const ownerPeopleNames = async (): Promise<string[]> => {
     const asset = await getAssetInfo({ id: ctx.spaceAssetId }, { headers: asBearerAuth(ctx.spaceOwner.token!) });
-    return (asset.people ?? []).map((person) => person.name);
+    return (asset.people ?? []).map((person) => person.name ?? '');
   };
 
   /** Anna names a freshly seeded unassigned face, in one create-and-attach call. */

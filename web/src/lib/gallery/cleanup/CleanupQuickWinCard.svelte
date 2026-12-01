@@ -83,9 +83,9 @@
           {/if}
           <span>{label({ ...count, count: Math.round(shownCount.current) })}</span>
           {#if count.bytes > 0}
-            · <span class="font-semibold text-green-300" data-testid="cleanup-card-bytes"
-              >−{getByteUnitString(Math.round(shownBytes.current), $locale ?? undefined)}</span
-            >
+            · <span class="font-semibold text-green-300" data-testid="cleanup-card-bytes">
+              −{getByteUnitString(Math.round(shownBytes.current), $locale ?? undefined)}
+            </span>
           {/if}
         </span>
       {/if}
