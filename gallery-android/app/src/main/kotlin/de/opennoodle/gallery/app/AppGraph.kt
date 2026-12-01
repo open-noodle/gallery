@@ -71,9 +71,11 @@ class AppGraph(private val app: Application) {
   val language = LanguageSetting(app) { strings.shipped }
   private val foreground = AppForeground(app)
 
-  val startup = Startup(CoroutineScope(scope.coroutineContext + Dispatchers.IO)) {
+  private val network by lazy { AndroidNetworkState(app) }
+
+  val startup = Startup(CoroutineScope(scope.coroutineContext + Dispatchers.IO)) { attempt ->
     try {
-      AppCore(app, scope, log, logDisk, redactor, AndroidNetworkState(app), foreground)
+      AppCore(app, CoroutineScope(attempt.scope.coroutineContext + Dispatchers.Default), attempt::ifItFails, log, logDisk, redactor, network, foreground)
     } catch (e: Exception) {
       log.write(LogLevel.Error, "start", "failed", e)
       throw e
@@ -88,6 +90,7 @@ class AppGraph(private val app: Application) {
 class AppCore(
   private val app: Application,
   private val scope: CoroutineScope,
+  ifItFails: (suspend () -> Unit) -> Unit,
   private val log: FileLog,
   logDisk: CoroutineDispatcher,
   private val redactor: Redactor,
@@ -115,7 +118,7 @@ class AppCore(
   val database = runBlocking {
     val file = app.noBackupFilesDir.resolve("core/core.sqlite").apply { parentFile?.mkdirs() }
     CoreDatabase.open(BundledSQLiteDriver(), file.path)
-  }
+  }.also { database -> ifItFails { database.close() } }
   private val serverCache = DatabaseServerCache(database)
   private val clearCookies = SessionEndHook { _, _ -> cookies.clear() }
 

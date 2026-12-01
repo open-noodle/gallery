@@ -5,8 +5,13 @@ import de.opennoodle.gallery.core.http.FileLog
 import de.opennoodle.gallery.core.http.Redactor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -32,6 +37,36 @@ class StartupTest {
       startup.retry()
       assertEquals("up", startup.result.await())
       assertNull(startup.failure.value)
+    }
+  }
+
+  @Test
+  fun `what a failed try opened is closed, and what it started has ended, before the next one`() = runBlocking {
+    val events = java.util.concurrent.CopyOnWriteArrayList<String>()
+    var tries = 0
+    val startup = Startup(CoroutineScope(Dispatchers.Default)) { attempt ->
+      val number = ++tries
+      events += "open database $number"
+      attempt.ifItFails { events += "close database $number" }
+      attempt.ifItFails { events += "close what was opened on top of it $number" }
+      attempt.scope.launch {
+        try {
+          awaitCancellation()
+        } finally {
+          withContext(NonCancellable) { delay(50) }
+          events += "writer ended $number"
+        }
+      }
+      delay(20)
+      if (number == 1) throw IllegalStateException("after it was opened")
+      "up"
+    }
+    withTimeout(5_000) {
+      startup.failure.first { it != null }
+      assertEquals(listOf("open database 1", "writer ended 1", "close what was opened on top of it 1", "close database 1"), events.toList())
+      startup.retry()
+      assertEquals("up", startup.result.await())
+      assertEquals(listOf("open database 2"), events.drop(4))
     }
   }
 
