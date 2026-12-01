@@ -37,6 +37,15 @@ class ManifestTest {
   }
 
   @Test
+  fun `locked photos are handed out by a provider of their own, from a folder of their own`() {
+    val provider = application.getElementsByTagName("provider").elements().single { it.getAttribute("android:name") == ".platform.LockedShareProvider" }
+    assertEquals("false", provider.getAttribute("android:exported"))
+    fun paths(file: String) = xml("res/xml/$file").childNodes.elements().map { it.tagName to it.getAttribute("path") }
+    assertEquals(listOf("cache-path" to "outgoing-locked/"), paths("locked_files.xml"))
+    assertTrue("the other one, which any preview may ask, has nothing of them", paths("shared_files.xml").none { "outgoing-locked/".startsWith(it.second) })
+  }
+
+  @Test
   fun `plain http and user certificates are allowed`() {
     assertEquals("@xml/network_security_config", application.getAttribute("android:networkSecurityConfig"))
     val config = xml("res/xml/network_security_config.xml")

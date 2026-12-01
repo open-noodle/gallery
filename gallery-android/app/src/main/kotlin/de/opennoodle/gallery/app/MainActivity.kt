@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
     lifecycleScope.launch { connect.pages.collect { if (!browser.open(it)) connect.noBrowser() } }
     // Only the end of the attempt ends the claim on the scheme, not whoever sends an answer.
     lifecycleScope.launch { connect.awaitsBrowser.collect { if (it == false) browser.done() } }
+    lifecycleScope.launch { graph.core.await().locked.leaves.collect { model.navigate { it.withoutLocked() } } }
     if (savedInstanceState == null) open(intent)
     keepSplashUntilReady()
     setContent {

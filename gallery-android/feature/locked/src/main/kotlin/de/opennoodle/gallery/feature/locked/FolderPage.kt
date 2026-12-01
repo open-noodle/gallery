@@ -23,7 +23,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RectangleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -49,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -169,7 +169,7 @@ private fun ActionButton(icon: ImageVector, label: String, tag: String, enabled:
   val source = remember { MutableInteractionSource() }
   val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .38f)
   Column(
-    Modifier.widthIn(min = 72.dp, max = 160.dp).heightIn(min = 56.dp).testTag(tag).focusRing(source, RoundedCornerShape(20.dp)).pressed(source, Press.Control)
+    Modifier.widthIn(min = 72.dp, max = 220.dp).heightIn(min = 56.dp).testTag(tag).focusRing(source, RoundedCornerShape(20.dp)).pressed(source, Press.Control)
       .clip(RoundedCornerShape(20.dp)).combinedClickable(source, ripple(), enabled, role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
     Arrangement.Center, Alignment.CenterHorizontally,
   ) {

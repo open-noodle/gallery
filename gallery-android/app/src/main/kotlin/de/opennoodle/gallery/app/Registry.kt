@@ -2,11 +2,14 @@ package de.opennoodle.gallery.app
 
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.feature.locked.lockedRows
 import de.opennoodle.gallery.feature.sharing.sharingRows
 import de.opennoodle.gallery.feature.shell.SearchPage
 import de.opennoodle.gallery.feature.shell.skeletonPage
 import de.opennoodle.gallery.ui.design.components.LibraryRows
 import de.opennoodle.gallery.ui.design.shell.TabPage
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 
 /**
  * What the slices add to the shell, and the only place it is said. A slice replaces its line here; the shell does not change.
@@ -17,7 +20,9 @@ object Registry {
   fun tabs(core: () -> AppCore): List<TabPage> = Tab.entries.map { tab -> if (tab == Tab.Library) libraryTab { core().libraryRows } else skeletonPage(tab) }
 
   /** Rows of Library's quiet group, in their order. */
-  fun library(core: AppCore): List<LibraryRows> = listOf(sharingRows(core.collections.partners, core.sharingPictures))
+  fun library(core: AppCore): List<LibraryRows> = listOf(
+    lockedRows(core.facts.state.map { it.capabilities() }.distinctUntilChanged()), sharingRows(core.collections.partners, core.sharingPictures),
+  )
 
   /** Slice 21. Null: no search button. */
   fun search(): SearchPage? = null
@@ -28,6 +33,8 @@ object Registry {
     is Route.HeaderSettings -> true
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> true
     Route.People, is Route.SpacePeople, is Route.Person -> true
+    // Nobody comes here but by the Library.
+    Route.LockedFolder -> false
     Route.Connect, is Route.Asset, is Route.Album, is Route.Space, is Route.Memory -> false
   }
 }

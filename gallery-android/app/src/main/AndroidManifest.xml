@@ -11,6 +11,9 @@
   <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
   <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
 
+  <!-- Opens the locked folder. -->
+  <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
   <!-- The browser that signs in with an identity provider. -->
   <queries>
     <intent>
@@ -95,5 +98,12 @@
         android:name="android.support.FILE_PROVIDER_PATHS"
         android:resource="@xml/shared_files" />
     </provider>
+
+    <!-- Locked photos, for the app they are shared with and not for the system's list of apps. -->
+    <provider
+      android:name=".platform.LockedShareProvider"
+      android:authorities="${applicationId}.locked"
+      android:exported="false"
+      android:grantUriPermissions="true" />
   </application>
 </manifest>

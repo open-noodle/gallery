@@ -155,6 +155,7 @@ dependencies {
   implementation(project(":core:rest"))
   implementation(project(":core:sync"))
   implementation(project(":feature:connect"))
+  implementation(project(":feature:locked"))
   implementation(project(":feature:people"))
   implementation(project(":feature:settings"))
   implementation(project(":feature:sharing"))

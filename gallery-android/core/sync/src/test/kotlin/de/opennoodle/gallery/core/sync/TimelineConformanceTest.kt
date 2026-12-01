@@ -18,7 +18,8 @@ class TimelineConformanceTest : TimelineConformance() {
     private val zone = MutableStateFlow(ZoneId.of("UTC"))
     override val session get() = rig.sessions
     override val sync = SyncCoordinator(rig.scope, rig.sessions, rig.connection, rig.db, rig.cache, rig.foreground, zone, { _, _, _ -> })
-    override val timelines = DatabaseTimelines(rig.scope, rig.db, rig.sessions.state, zone)
+    override val lockedFolder = MutableStateFlow(false)
+    override val timelines = DatabaseTimelines(rig.scope, rig.db, rig.sessions.state, zone, lockedFolder = lockedFolder)
 
     override fun close() {
       stored[folder] = rig.stored

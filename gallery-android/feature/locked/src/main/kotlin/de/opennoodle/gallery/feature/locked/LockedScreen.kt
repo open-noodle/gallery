@@ -42,8 +42,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -123,7 +123,7 @@ fun LockedScreen(model: LockedModel, grid: LockedGrid, onBack: () -> Unit, modif
 @Composable
 private fun Cover() {
   val owner = LocalLifecycleOwner.current
-  val lifecycle by owner.lifecycle.currentStateFlow.collectAsStateWithLifecycle(owner)
+  val lifecycle by owner.lifecycle.currentStateFlow.collectAsState()
   if (!lifecycle.isAtLeast(Lifecycle.State.RESUMED)) {
     Surface(Modifier.fillMaxSize().testTag("covered"), color = MaterialTheme.colorScheme.surface) { }
   }

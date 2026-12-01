@@ -38,7 +38,7 @@ sealed interface LockedView {
   /** The server has not said anything, so there is nothing to ask for. */
   data class Missing(val error: AppError) : LockedView
 
-  /** [hint]: of the PIN that was typed, how many digits there are; never which. */
+  /** [digits]: how many were typed, and never which. */
   data class Pin(val step: PinStep, val digits: Int, val problem: PinProblem?, val busy: Boolean) : LockedView
 
   data class Reset(val problem: PinProblem?, val busy: Boolean) : LockedView
