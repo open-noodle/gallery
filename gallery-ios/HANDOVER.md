@@ -25,7 +25,8 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | 4 fixtures, ledger | Code complete, merged 2026-12-01. Action rules (857 + 17,920 + 41 cases), search state (552 contracts) and cleanup sessions (76) in `CoreModel` and `CoreREST`; ledger in `parity/`; `FixtureCoverageTests` fails on anything new in the shared fixtures. Also done early: 16.2, 16.9, 16.10, the logic of 21 and 39, people sort, folders, stack rule, memory titles (facts and key, not words) |
 | 6a database | Code complete, merged 2026-12-01 (236 tests, numbers in `specs/research/2026-12-01-native-ios-database-spike.md`, none from a device) |
 | 5 sign-in | Built, merged 2026-12-01 (343 tests on its branch, 12 cases against real servers). **First attack round done and merged:** 23 kinds of attack worked, 22 fixed with tests, 72 attack tests stay. **Second round open.** Open: language picker, links waiting for a sign-in, translated Info.plist texts; never run: certificate import in its screen, share sheet, startup failure's clear and retry |
-| 3, 13 (grid), 6b to 6d, 7 | With agents, on `feat/native-ios-s13`, `-s6`, `-s7` |
+| 6b to 6d sync | Code complete, merged 2026-12-01: 21 of 21 shared scenarios, 29 of 29 conformance cases, 20 cases against three real servers, 108 simulated deaths. Not on a device or simulator |
+| 3, 13 (grid), 7 | With agents, on `feat/native-ios-s13`, `-s7` |
 
 ## Working in parallel
 
@@ -46,6 +47,11 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 | Pushing, merging | Never without asking |
 
 ## Surprises
+
+- **A hand-written continuation asks `Task.isCancelled` once.** Asked twice, it is resumed twice and the app ends; that happened in sign-out (`Later`, `LaterTests`) and explained a test run that vanished.
+- **Open: memory of a first sync.** 232 MB took 55 to 84 MB with a pool per line and 84 to 277 without (release, taken in turns); under heavy load up to 458 with it. Not explained: probably `URLSession` holds more than a suspended task should while the database writes. No test holds the pool in place. To be measured on a device before a sync runs in the background (9).
+- `URLSession` takes a chunked body without its last chunk as whole: only `SyncCompleteV1` proves a stream. It may drop bytes that arrive with a break; they are not acked and come again.
+- **No artificial load, and few agents at a time:** the Mac is shared with the owner and the Android session.
 
 - Run `CoreHTTPTests` with `--no-parallel`: they use real connections with 1.5 s limits, and at a load of 130 eight of them fail in parallel and none in series. Read such a failure before calling it load: the question is whether something was **sent**.
 - `JSONSerialization` follows depth until the stack ends: any server could crash the app. `parsedJSON` in `CoreModel`, and a source rule.

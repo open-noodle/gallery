@@ -147,7 +147,7 @@ Android 4.4, all ten rules, as changed by its slice 6b (`b2402c2e81d`):
 - `reset: true` while nothing of this session is stored. The sweep runs in steps.
 - Declared sync types are remembered per account, because a failed `features` call would fall back to version rules and a reset would drop fork rows.
 - Payloads and socket events are decoded by hand, tolerant; only a missing id fails a line.
-- The server may be silent for minutes: no read timeout (`URLSession`'s 60 s must go), a probe after 15 s of silence, runs cut at 5,000 lines or 4 MB, one run read ahead, a cut last line dropped, whole runs kept on a break.
+- The server may be silent for minutes: no read timeout (`URLSession`'s 60 s must go), a probe after 15 s of silence, runs cut at 5,000 lines or 4 MB, one run read ahead, a cut last line dropped, whole runs kept on a break. `URLSession` takes a chunked body without its end as whole, so only `SyncCompleteV1` proves a stream. An autorelease pool per line keeps a first sync's memory down; how much it needs is measured on a device. A hook before every sync absorbs the extensions' outcomes (4.1).
 
 The websocket lives while the app is in front. iOS adds: a photo's iCloud id metadata is a synced type (finding 6), and sign-out and 401 rules also cover the app group and the extensions' credentials.
 

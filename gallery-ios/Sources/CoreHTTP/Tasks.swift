@@ -63,8 +63,11 @@ final class Later<T: Sendable>: Sendable {
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { waiter in
         let now = state.withLock { state -> Result<T, any Error>? in
-          if state.result == nil, !Task.isCancelled { state.waiting[id] = waiter }
-          return state.result ?? (Task.isCancelled ? .failure(CancellationError()) : nil)
+          if let result = state.result { return result }
+          // Asked once: a caller is either answered here or kept for `onCancel` and `finish`, never both.
+          if Task.isCancelled { return .failure(CancellationError()) }
+          state.waiting[id] = waiter
+          return nil
         }
         if let now { waiter.resume(with: now) }
       }
