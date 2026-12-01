@@ -1,7 +1,7 @@
 # Native Android app: design and slices
 
 **Date:** 2026-12-01
-**Status:** Approved by the owner 2026-12-01, after a six-part review. Slices 1 to 9 started that day. Section 4.12 (offline) added the same day at the owner's request. Open: D13 and D14; D5, D6 and D9 to D12 are answered in the prototype.
+**Status:** Approved by the owner 2026-12-01, after a six-part review. Slices 1 to 9 started that day. Section 4.12 (offline) added the same day at the owner's request. Open: D5, D6 and D9 to D12, answered in the prototype.
 **Input:** [`research/2026-12-01-native-android-prototype.md`](./research/2026-12-01-native-android-prototype.md), prototype code in `prototypes/native-android/`.
 **Read against:** `main` at `e7b3b79b795` and `rebase/upstream-rolling-v4.0`. Claims about today's app come from reading code, not running it, unless marked measured. Nothing in this spec has been tried on a device yet.
 
@@ -40,7 +40,7 @@ Everything else was proposed here and approved as a whole.
 - iOS. It stays on Flutter. Taking Immich's native iOS app is a separate project.
 - Replacing the installed Flutter app. Notes for that later spec: [`research/2026-12-01-native-android-replacement-notes.md`](./research/2026-12-01-native-android-replacement-notes.md).
 - New server features. If a slice needs a server change, stop and raise it.
-- Editing while offline beyond D13. Search offline. Both need the server today.
+- Editing and searching while offline. Both need the server today (D13).
 - Resumable uploads. The server has no endpoint for them.
 - Features the Flutter app lacks on mobile: video trimming, color adjustment, person merge and hide, app lock, a Tags page, picture-in-picture.
 - Passkeys. Gallery's Flutter build has them switched off (`mobile/lib/gallery/passkeys.dart`).
@@ -330,7 +330,7 @@ From `i18n/` plus the overlay, branded by `branding/i18n/`, formatted at runtime
 | Locked folder | Closed: opening it needs the server |
 | Backup status | True, with the time of the last contact |
 
-**Actions.** An action that needs the server is shown disabled with "Offline" instead of failing after a wait. Device-only actions work. Deleting a device copy needs a live check, so it is disabled. If D13 is accepted, favorite, archive and add to album are applied at once, stored in an outbox per `AccountKey`, shown as pending, and sent in order on reconnect; one the server refuses is undone with a message. Delete, move, sharing and role changes are never queued.
+**Actions.** An action that needs the server is shown disabled with "Offline" instead of failing after a wait. Device-only actions work. Deleting a device copy needs a live check, so it is disabled. Nothing is queued (D13): a late archive could take a photo out of the locked folder, a late favorite could undo a newer choice from another device, and an album may be gone. Uploads are the only deferred work.
 
 **Being told.** One quiet "Offline" mark in the header, and no repeated toasts or dialogs. Going back online makes no noise either.
 
@@ -735,8 +735,8 @@ Order within stages 3 and 4 is free, except: 23 after 22; 23's location parts af
 | D10 | Dock: tinted, or blurred glass on Android 12+? | Tinted unless blur passes the benchmark |
 | D11 | Viewer back: pulled towards its tile (prototype) or the platform's 90% preview? | Towards the tile, with the platform's curve |
 | D12 | Reduced motion: keep short fades, or nothing at all? | Keep short fades |
-| D13 | While offline, queue favorite, archive and add to album? Today's app queues nothing | Yes, as slice 16e after the rest of 16; everything else stays disabled offline |
-| D14 | Show the camera folder in the timeline even when it is not selected for backup? (4.12) | Yes |
+| D13 | Queue edits made offline? | **Decided 2026-12-01:** no, because favorite, archive and add to album can all conflict (4.12) |
+| D14 | Show the camera folder in the timeline even when it is not selected for backup? (4.12) | **Decided 2026-12-01:** yes |
 
 ## 13. Left to the builder
 
