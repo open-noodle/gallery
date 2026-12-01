@@ -160,6 +160,8 @@ public struct RollingTitle<Beside: View>: View {
     }
     .padding(.horizontal, 18)
     .padding(.top, 2)
+    // A window of its own on a tablet has its controls in the corner.
+    .containerCornerOffset(.horizontal, sizeToFit: true)
   }
 
   private func line(_ text: String) -> some View {
@@ -232,6 +234,7 @@ public struct SelectionHeader: View {
     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
     .padding(.horizontal, 16)
     .padding(.top, 4)
+    .containerCornerOffset(.horizontal, sizeToFit: true)
   }
 }
 

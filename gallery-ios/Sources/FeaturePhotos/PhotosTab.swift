@@ -78,7 +78,6 @@ public struct PhotosTab: View {
   @Environment(ShellContext.self) private var shell
   @Environment(GridStage.self) private var stage
   @Environment(\.horizontalSizeClass) private var width
-  @Environment(\.verticalSizeClass) private var height
   @Environment(\.layoutDirection) private var direction
   @Environment(\.strings) private var tr
   @Environment(\.scenePhase) private var phase
@@ -138,8 +137,6 @@ public struct PhotosTab: View {
 
   private func header(_ grid: TimelineModel) -> some View {
     RollingTitle(grid, name: tr(S.photos)) {
-      // Lying down, a phone's row is folded into the bar and has no room for it.
-      if height == .compact, width != .regular, grid.grouped, let menu = grid.menu { GridMenuButton(grid, menu) }
       OfflineMark()
       AvatarButton()
     }

@@ -56,7 +56,6 @@ private struct BenchPhotos: View {
   let t: Timeline, o: Options
   @Environment(GridStage.self) private var stage
   @Environment(\.horizontalSizeClass) private var width
-  @Environment(\.verticalSizeClass) private var height
   @Environment(\.layoutDirection) private var direction
 
   var body: some View {
@@ -73,7 +72,6 @@ private struct BenchPhotos: View {
           UITimeline.SelectionHeader(s).transition(.opacity)
         } else {
           RollingTitle(s, name: "Photos") {
-            if height == .compact, width != .regular, s.grouped, let menu = s.menu { GridMenuButton(s, menu) }
             OfflineMark()
             AvatarButton()
           }
