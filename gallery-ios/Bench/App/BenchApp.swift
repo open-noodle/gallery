@@ -18,6 +18,7 @@ struct Root: View {
   @State private var tab = 0
   @State private var monitor = Monitor()
   @State private var bench: Bench?
+  @State private var viewing: Viewing?
   @Environment(\.horizontalSizeClass) private var width
 
   struct Viewer: Equatable { var key: RowKey, rect: CGRect }
@@ -26,7 +27,7 @@ struct Root: View {
     ZStack {
       TabView(selection: Binding(get: { tab }, set: select)) {
         Tab("Photos", systemImage: "photo.on.rectangle.angled", value: 0) {
-          PhotosPage(t: t, o: o, open: $viewer).environment(\.horizontalSizeClass, width)
+          PhotosPage(t: t, o: o, open: $viewer, viewing: viewing).environment(\.horizontalSizeClass, width)
         }
         if width == .regular {
           Tab("Albums", systemImage: "rectangle.stack", value: 4) { Color.clear }
@@ -58,9 +59,15 @@ struct Root: View {
 
   private func start() async {
     if o.reduced { GridView.motion = MotionPolicy(reduced: true) }
+    if o.moves.isEmpty { viewing = Viewing(t, o) }
     try? await Task.sleep(for: .seconds(0.6))
     if let z = o.zoom { t.model.view?.zoomTo(z) }
     if let j = o.jump { t.model.view?.jump(j) }
+    if let n = o.show {
+      try? await Task.sleep(for: .seconds(0.8))
+      let key = t.index.key(n)
+      viewing?.show(key, o.loose ? nil : t.model.view?.rect(key))
+    }
     if !o.moves.isEmpty {
       monitor.t = t
       await monitor.run(o.moves, every: o.every) { viewer?.key }
@@ -76,6 +83,7 @@ struct Root: View {
 struct PhotosPage: View {
   let t: Timeline, o: Options
   @Binding var open: Root.Viewer?
+  var viewing: Viewing?
   @Environment(\.horizontalSizeClass) private var width
 
   var body: some View {
@@ -106,11 +114,14 @@ struct PhotosPage: View {
       }
     }
     .toolbarVisibility(s.selecting ? .hidden : .automatic, for: .tabBar)
-    .onAppear {
+    .onChange(of: viewing == nil, initial: true) {
       s.onOpen = { k, r in
+        if let viewing { return viewing.show(k, r) }
         s.view?.open = k
         open = Root.Viewer(key: k, rect: r)
       }
+      let ready = viewing?.readiness
+      s.view?.onRest = { [weak view = s.view] in if let view { ready?.prepare(view.onScreen) } }
       s.onVanished = { v in
         guard let old = v.open else { return }
         // As the viewer will: on to the photo that took its place.

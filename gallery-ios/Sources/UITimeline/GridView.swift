@@ -36,6 +36,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   public var onSelection: (Int) -> Void = { _ in }
   public var onScroll: (Double) -> Void = { _ in }
   public var onVanished: (Vanished) -> Void = { _ in }
+  /// Nothing moves, and what is on screen is drawn.
+  public var onRest: () -> Void = {}
   /// Further actions on a photo, for VoiceOver.
   public var photoActions: (RowKey) -> [UIAccessibilityCustomAction] = { _ in [] }
   public var badges = true
@@ -478,6 +480,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       DispatchQueue.main.asyncAfter(deadline: .now() + GridTimes.restRetry) { [weak self] in self?.rest() }
       return
     }
+    onRest()
     if settled == last { return }
     let mid = grid.at(bounds.width / 2, offset + bounds.height * 0.45), g = layout(settled + 1)
     let n = Int(bounds.height / g.pitch + 2) * g.cols
