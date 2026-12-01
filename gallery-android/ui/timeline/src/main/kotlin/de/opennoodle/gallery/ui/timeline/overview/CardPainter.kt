@@ -72,8 +72,6 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
     val back = RenderNode("behind")
     val front = RenderNode("photo")
     var position = -1
-    private var high = 0L
-    private var low = -1L
     var left = 0f
     var top = 0f
     var w = 0f
@@ -87,19 +85,12 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
     private var fades = false
     var alpha = 1f
     var wasDrawn = false
+
+    /** The GPU has this one: it was drawn. */
+    var uploaded: Bitmap? = null
     private var isBackEmpty = false
 
     fun place(position: Int, left: Float, top: Float, w: Float, h: Float, zoom: Float = 1f) {
-      // The photo, not its place in the list, which changes with it.
-      val snapshot = scroll.index!!.snapshot
-      if (snapshot.keyLow(position) != low || snapshot.keyHigh(position) != high) {
-        tile = null
-        blur = null
-        wasDrawn = false
-        fades = false
-      }
-      high = snapshot.keyHigh(position)
-      low = snapshot.keyLow(position)
       this.position = position
       this.left = left
       this.top = top
@@ -122,7 +113,7 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
       recordFront()
     }
 
-    /** True while it fades. */
+    /** Which photo this is the snapshot says, so what was shown for another row is gone here. True while it fades. */
     fun update(now: Long): Boolean {
       val covers = covers ?: return false
       val index = scroll.index ?: return false
@@ -222,8 +213,8 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
       tile = null
       blur = null
       position = -1
-      low = -1
       wasDrawn = false
+      uploaded = null
       fades = false
       back.discardDisplayList()
       front.discardDisplayList()
@@ -657,6 +648,7 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
       covers?.indexChanged()
     }
     isAnimating = more
+    toUpload = null
     if (places == null || !scroll.hasCards) {
       first = 0
       last = -1
@@ -704,7 +696,9 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
         }
       }
       update(card, now, seconds, asks)
+      faces.get(card.key)?.let { ahead -> for (p in 0 until ahead.used) uploadLater(ahead.pics[p]) }
     }
+    if (toUpload != null) isAnimating = true
   }
 
   private fun update(card: Card, now: Long, seconds: Float, asks: Boolean): Boolean {
@@ -747,6 +741,7 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
 
   fun paint(canvas: Canvas) {
     val places = scroll.places ?: return
+    drawUpload(canvas)
     for (k in first..last) {
       val card = places.cards[k]
       val face = faces.get(card.key) ?: continue
@@ -759,6 +754,7 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
         root.translationY = y
         root.scaleX = face.press.value
         root.scaleY = face.press.value
+        for (p in 0 until face.used) face.pics[p].let { it.uploaded = it.tile?.picture }
         if (root.alpha != alpha) root.alpha = alpha
         canvas.drawRenderNode(root)
       } else {
@@ -789,6 +785,24 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
   }
 
   // ---- for touches and screen readers
+
+  // The GPU gets a picture when it is first drawn, which takes it a millisecond or more. So those of the next cards are drawn once
+  // where nobody sees it, one a frame, before the cards come in.
+  private var toUpload: Pic? = null
+
+  private fun uploadLater(pic: Pic) {
+    if (toUpload == null && pic.tile != null && pic.uploaded !== pic.tile!!.picture) toUpload = pic
+  }
+
+  private fun drawUpload(c: Canvas) {
+    val pic = toUpload ?: return
+    val bitmap = pic.tile?.picture ?: return
+    picture.alpha = 1
+    rect.set(0f, 0f, 4f, 4f)
+    c.drawBitmap(bitmap, null, rect, picture)
+    picture.alpha = 255
+    pic.uploaded = bitmap
+  }
 
   private fun face(card: Card): Face? = faces.get(card.key)?.takeIf { it.madeFor != null }
 
@@ -826,7 +840,7 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
     const val DRIFT = .1f
     const val PRESSED = .96f
     const val AHEAD = 2
-    const val MOST_PICTURES = 2
+    const val MOST_PICTURES = 1
     const val MOST_POOLED = 24
 
     /** Screens a second above which nothing is asked for that will be gone. */

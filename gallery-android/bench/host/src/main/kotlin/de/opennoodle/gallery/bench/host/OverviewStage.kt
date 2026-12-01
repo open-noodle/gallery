@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -60,9 +59,7 @@ import de.opennoodle.gallery.feature.shell.ShellActions
 import de.opennoodle.gallery.feature.shell.ShellContent
 import de.opennoodle.gallery.feature.shell.ShellState
 import de.opennoodle.gallery.feature.shell.skeletonPage
-import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.Grouping
-import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.shell.TabHost
 import de.opennoodle.gallery.ui.design.shell.TabPage
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
@@ -77,7 +74,7 @@ import de.opennoodle.gallery.ui.timeline.overview.OverviewState
 import de.opennoodle.gallery.ui.timeline.overview.OverviewTiles
 import de.opennoodle.gallery.ui.timeline.overview.TimelineLayers
 import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewIndex
-import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewTitle
+import de.opennoodle.gallery.ui.timeline.overview.rememberOverviewInTab
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -252,13 +249,8 @@ class OverviewStage(private val activity: ComponentActivity, private val stage: 
   @Composable
   private fun Page(host: TabHost) {
     val index = rememberOverviewIndex(snapshot)
-    val title = rememberOverviewTitle(state, index)
-    SideEffect {
-      host.grouping = state
-      host.title = title
-    }
-    OnBack(BackLayer.Page, flags.backSteps && host.isShown && state.current != Grouping.All) { state.stepBack() }
-    LaunchedEffect(host) { host.taps.collect { if (it.again) state.scrollToTop() } }
+    val title = rememberOverviewInTab(host, state, index, flags)
+    SideEffect { host.title = title }
     val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
     val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val listener = remember(host) {

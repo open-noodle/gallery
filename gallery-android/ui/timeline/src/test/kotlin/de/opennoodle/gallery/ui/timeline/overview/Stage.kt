@@ -31,7 +31,9 @@ import de.opennoodle.gallery.core.api.TimelineAnchor
 import de.opennoodle.gallery.core.api.anchorAt
 import de.opennoodle.gallery.core.api.positionOf
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
+import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
 import de.opennoodle.gallery.ui.design.theme.ColorPreset
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
@@ -65,6 +67,7 @@ internal class Stage(list: IndexSnapshot?) {
   var reduced by mutableStateOf(false)
   var isCovered = false
   var taps = 0
+  var strings: Strings? = null
   var size by mutableStateOf(DpSize(411.dp, 900.dp))
   var dark = false
   var language = "en"
@@ -78,7 +81,7 @@ internal class Stage(list: IndexSnapshot?) {
 
   /** [restored]: whoever keeps it, as a screen that comes back does. */
   @Composable
-  fun Show(restored: OverviewState? = null) {
+  fun Show(restored: OverviewState? = null, beside: @Composable (OverviewIndex?) -> Unit = {}) {
     val context = LocalView.current.context
     // A phone without right-to-left support in its manifest is forced to the left.
     context.applicationInfo.flags = context.applicationInfo.flags or android.content.pm.ApplicationInfo.FLAG_SUPPORTS_RTL
@@ -90,16 +93,18 @@ internal class Stage(list: IndexSnapshot?) {
       val view = LocalView.current
       ProvideStrings(rememberStringsLoader()) {
         CompositionLocalProvider(LocalMotionPolicy provides if (reduced) MotionPolicy.Reduced else MotionPolicy.Full, LocalHaptics provides Haptics(view)) {
-          GalleryTheme(ThemeSettings(preset = ColorPreset.Indigo)) { Layers(restored ?: state) }
+          GalleryTheme(ThemeSettings(preset = ColorPreset.Indigo)) { Layers(restored ?: state, beside) }
         }
       }
     }
   }
 
   @Composable
-  private fun Layers(state: OverviewState) {
+  private fun Layers(state: OverviewState, beside: @Composable (OverviewIndex?) -> Unit) {
     kept = state
     val index = rememberOverviewIndex(snapshot, Dispatchers.Unconfined)
+    strings = LocalStrings.current
+    beside(index)
     val listener = remember { object : OverviewListener { override fun onScrolled(by: Float, offset: Float, atEnd: Boolean) { scrolled += by } } }
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("window")) {
       TimelineLayers(

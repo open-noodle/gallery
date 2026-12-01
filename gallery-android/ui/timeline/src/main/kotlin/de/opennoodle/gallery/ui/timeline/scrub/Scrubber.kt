@@ -6,6 +6,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.RenderNode
 import android.graphics.Shader
 import android.graphics.Typeface
 import de.opennoodle.gallery.ui.motion.FrameSpring
@@ -97,6 +98,7 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
   private val medium = Typeface.create(sans, 500, false)
   private val scale = min(1.3f, max(1f, fontScale))
   private val scrim = Paint()
+  private val ahead = RenderNode("scrubber")
   private var scrimFor = Long.MIN_VALUE
   var colors = ScrubColors()
 
@@ -283,6 +285,10 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     if (scrimFor == key) return
     scrim.shader = LinearGradient(a, 0f, b, 0f, colors.surface and 0xFFFFFF, (colors.surface and 0xFFFFFF) or (0xE6 shl 24), Shader.TileMode.CLAMP)
     scrimFor = key
+    // The system makes its side of a shader when that is first drawn, which would be in the middle of a frame.
+    ahead.setPosition(0, 0, 1, 1)
+    ahead.beginRecording().drawRect(0f, 0f, 1f, 1f, scrim)
+    ahead.endRecording()
   }
 
   private fun paintScrim(c: Canvas, held: Float) {

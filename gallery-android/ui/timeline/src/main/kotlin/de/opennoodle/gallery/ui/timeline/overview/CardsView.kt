@@ -250,11 +250,10 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
     covers?.let { if (it.onReady === wake) it.onReady = {} }
     stop()
     removeCallbacks(resting)
-    painter.forget()
     super.onDetachedFromWindow()
   }
 
-  /** Out of sight its layers would keep pictures that were let go. */
+  /** Out of sight, or out of its window, its layers would keep pictures that were let go. */
   override fun onWindowVisibilityChanged(visibility: Int) {
     super.onWindowVisibilityChanged(visibility)
     if (visibility != VISIBLE) painter.forget()

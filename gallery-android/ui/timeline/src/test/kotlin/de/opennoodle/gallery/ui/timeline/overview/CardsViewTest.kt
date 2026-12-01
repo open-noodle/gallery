@@ -388,9 +388,10 @@ class CardsViewTest {
     assertTrue(fake.requested.any { it.second == 720 })
     assertTrue("the small ones of a mosaic are thumbnails", fake.requested.any { it.second <= 320 })
     assertTrue(view.isComplete)
-    drag(2000f, 300f)
-    frames(3)
-    assertTrue("cards held: ${view.painter.held}", view.painter.held < 24)
+    repeat(40) {
+      drag(2000f, 300f, hold = false)
+      assertTrue("cards held: ${view.painter.held}", view.painter.held <= 14)
+    }
   }
 
   @Test fun `covered, no covers are asked for`() {

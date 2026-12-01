@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.ui.timeline.overview
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -11,7 +12,18 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.RowSuccessors
 import de.opennoodle.gallery.core.api.TimelineOrder
+import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.ui.design.shell.BackLayer
+import de.opennoodle.gallery.ui.design.shell.BackOrder
+import de.opennoodle.gallery.ui.design.shell.DockFold
 import de.opennoodle.gallery.ui.design.shell.Grouping
+import de.opennoodle.gallery.ui.design.shell.LocalBackOrder
+import de.opennoodle.gallery.ui.design.shell.TabHost
+import de.opennoodle.gallery.ui.design.shell.TabTap
+import de.opennoodle.gallery.ui.design.shell.TabTitle
+import de.opennoodle.gallery.ui.design.strings.Strings
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -429,6 +441,95 @@ class TimelineLayersTest {
     compose.onNodeWithTag("all").assertDoesNotExist()
     compose.onNodeWithTag("months").assertExists()
     compose.onNodeWithTag("years").assertDoesNotExist()
+  }
+
+  // ---- in the shell
+
+  private val host = TabHost(Tab.Photos, DockFold(1f)).apply { isShown = true }
+  private val back = BackOrder()
+  private var title: TabTitle? = null
+
+  private fun showInTab() {
+    compose.setContent {
+      stage.Show { index ->
+        CompositionLocalProvider(LocalBackOrder provides back) { title = rememberOverviewInTab(host, stage.state, index, stage.flags) }
+      }
+    }
+    compose.waitForIdle()
+  }
+
+  @Test fun `the dock's Years, Months, All is this page's`() {
+    showInTab()
+    assertEquals(Grouping.All, host.grouping!!.current)
+    compose.runOnIdle { host.grouping!!.choose(Grouping.Years) }
+    compose.waitForIdle()
+    assertEquals(Grouping.Years, state.current)
+    assertEquals("Years", title!!.text)
+  }
+
+  @Test fun `the header says the year that is read, and follows it`() {
+    showInTab()
+    choose(Grouping.Months)
+    assertEquals("2025", title!!.text)
+    scrollMonths(index().months[60])
+    compose.mainClock.advanceTimeBy(500)
+    compose.waitForIdle()
+    assertEquals("${monthRead().year}", title!!.text)
+  }
+
+  @Test fun `tapped again, the tab goes to its top, and All is told`() {
+    stage.reduced = true
+    stage.all.at = index().months[47].start
+    showInTab()
+    choose(Grouping.Months)
+    scrollMonths(index().months[60])
+    compose.runOnIdle { host.tap(TabTap(again = true)) }
+    compose.waitForIdle()
+    assertEquals(0f, idle { state.months!!.scroll.y }, 0f)
+    choose(Grouping.All)
+    assertEquals(listOf(0), stage.all.shown)
+  }
+
+  @Test fun `back leaves the tab, unless the owner wants it to step up`() {
+    showInTab()
+    choose(Grouping.Years)
+    assertNull(back.next)
+    stage.flags = OverviewFlags(backSteps = true)
+    compose.waitForIdle()
+    assertEquals(BackLayer.Page, back.next)
+    compose.runOnIdle { runBlocking { back.go(emptyFlow()) } }
+    compose.waitForIdle()
+    assertEquals(Grouping.Months, state.current)
+    choose(Grouping.All)
+    assertNull(back.next)
+  }
+
+  @Test fun `scrolling folds the dock, looking does not`() {
+    show()
+    stage.all.at = index().months[47].start
+    choose(Grouping.Months)
+    assertTrue(stage.scrolled.isEmpty())
+    scrollMonths(index().months[60])
+    assertFalse(stage.scrolled.isEmpty())
+  }
+
+  @Test fun `the menu offers what two fingers do, where there is something to do`() {
+    show()
+    lateinit var strings: Strings
+    assertNull(cardSizeGroup(stage.strings!!, state))
+    choose(Grouping.Months)
+    strings = stage.strings!!
+    val options = idle { cardSizeGroup(strings, state)!!.options }
+    assertEquals(listOf("Smaller cards"), options.map { it.label })
+    idle { options.single().choose() }
+    compose.waitForIdle()
+    assertEquals(listOf("Larger cards"), idle { cardSizeGroup(strings, state)!!.options.map { it.label } })
+    var on = false
+    dayHeadingsOption(strings, on) { on = !on }.let {
+      assertEquals("Day headings", it.label)
+      it.choose()
+    }
+    assertTrue(on)
   }
 
   // ---- cards in a row
