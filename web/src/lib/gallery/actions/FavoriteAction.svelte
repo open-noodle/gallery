@@ -1,8 +1,8 @@
 <script lang="ts">
   import MenuOption from '#lib/components/shared-components/context-menu/MenuOption.svelte';
+  import type { OnFavorite } from '#lib/gallery/actions/on-archive.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
-  import { toggleFavoriteAssets } from '#lib/services/asset.service.ts';
-  import type { OnFavorite } from '#lib/utils/actions.ts';
+  import { handleFavoriteAssets } from '#lib/services/asset.service.ts';
   import { IconButton } from '@immich/ui';
   import { mdiHeartMinusOutline, mdiHeartOutline, mdiTimerSand } from '@mdi/js';
   import { t } from 'svelte-i18n';
@@ -26,7 +26,7 @@
 
     try {
       const assets = assetMultiSelectManager.assets.filter((asset) => asset.isFavorite !== isFavorite);
-      await toggleFavoriteAssets(assets, isFavorite, onFavorite);
+      await handleFavoriteAssets(assets, isFavorite, onFavorite);
       assetMultiSelectManager.clear();
     } finally {
       loading = false;

@@ -1,7 +1,7 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import sharp from 'sharp';
+import { PNG } from 'pngjs';
 import {
   CLEANUP_ANALYSIS_SIZE,
   CLEANUP_QUALITY_VERSION,
@@ -191,19 +191,18 @@ describe('Library Cleanup analysis pin', () => {
     // The decode step too: a 1600x1200 photo-like image read at CLEANUP_ANALYSIS_SIZE, as the job reads a preview.
     const path = join(dir, 'preview.png');
     const big = { width: 1600, height: 1200 };
-    const raw = Buffer.alloc(big.width * big.height * 3);
+    const png = new PNG(big);
     for (let y = 0; y < big.height; y++) {
       for (let x = 0; x < big.width; x++) {
-        const i = (y * big.width + x) * 3;
+        const i = (y * big.width + x) * 4;
         const tile = (Math.floor(x / 100) + Math.floor(y / 100)) % 2;
-        raw[i] = tile ? 200 : 40;
-        raw[i + 1] = (x * 255) / big.width;
-        raw[i + 2] = (y * 255) / big.height;
+        png.data[i] = tile ? 200 : 40;
+        png.data[i + 1] = (x * 255) / big.width;
+        png.data[i + 2] = (y * 255) / big.height;
+        png.data[i + 3] = 255;
       }
     }
-    await sharp(raw, { raw: { ...big, channels: 3 } })
-      .png()
-      .toFile(path);
+    writeFileSync(path, PNG.sync.write(png, { colorType: 2 }));
     const { data, width, height } = await readGreyscalePixels(path, CLEANUP_ANALYSIS_SIZE);
     results.decodedPreview = { ...score(data, width, height), width, height };
 

@@ -9,7 +9,7 @@
   import UserAvatar from '#lib/components/shared-components/UserAvatar.svelte';
   import SettingSwitch from '#lib/components/shared-components/settings/SettingSwitch.svelte';
   import PartnerSelectionModal from '#lib/modals/PartnerSelectionModal.svelte';
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import {
     createPartnerMutation,
     getPartnersQuery,
@@ -19,7 +19,6 @@
   import { PartnerDirection, type PartnerResponseDto } from '@immich/sdk';
   import { Button, Icon, IconButton, Text, modalManager } from '@immich/ui';
   import { mdiCheck, mdiClose } from '@mdi/js';
-  import { createQuery } from '@tanstack/svelte-query';
   import { t } from 'svelte-i18n';
 
   type PartnerSharing = {
@@ -29,14 +28,8 @@
   };
 
   const queries = {
-    sharedBy: createQuery(
-      () => getPartnersQuery(PartnerDirection.SharedBy),
-      () => queryClient,
-    ),
-    sharedWith: createQuery(
-      () => getPartnersQuery(PartnerDirection.SharedWith),
-      () => queryClient,
-    ),
+    sharedBy: createQuery(() => getPartnersQuery(PartnerDirection.SharedBy)),
+    sharedWith: createQuery(() => getPartnersQuery(PartnerDirection.SharedWith)),
   };
 
   const partners = $derived.by(() => {
@@ -109,9 +102,9 @@
             <Text class="my-4" size="small" fontWeight="medium">
               {$t('shared_with_partner', { values: { partner: partner.user.name } })}
             </Text>
-            <Text size="tiny" fontWeight="medium"
-              >{$t('partner_can_access', { values: { partner: partner.user.name } })}</Text
-            >
+            <Text size="tiny" fontWeight="medium">
+              {$t('partner_can_access', { values: { partner: partner.user.name } })}
+            </Text>
             <ul class="text-sm">
               <li class="mt-2 flex place-items-center gap-2 py-1">
                 <Icon icon={mdiCheck} />

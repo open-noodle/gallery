@@ -1,7 +1,9 @@
 <script lang="ts">
   import VideoFaceSightings from '#lib/gallery/asset-viewer/VideoFaceSightings.svelte';
   import { videoPersonSightings } from '#lib/gallery/asset-viewer/video-person-sightings.svelte.ts';
-  import { faceManager } from '#lib/stores/face.svelte.ts';
+  import { queryClient } from '#lib/queries/client.ts';
+  import { getFacesQuery } from '#lib/queries/face.query.ts';
+  import { QueryKeys } from '#lib/queries/query-keys.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { mergeVideoFaces, type AssetResponseDto } from '@immich/sdk';
   import { IconButton, Text, toastManager } from '@immich/ui';
@@ -27,13 +29,13 @@
   // When the person has no face left in the asset (their only one moved or deleted), their moments close.
   // The strip follows the person's faces as they now are: one gained by a move back, ones merged away.
   const reloadFaces = async () => {
-    faceManager.clear();
-    await faceManager.getAssetFaces(asset.id);
+    await queryClient.invalidateQueries({ queryKey: QueryKeys.faces({ id: asset.id }) });
+    const faces = await queryClient.query(getFacesQuery(asset.id));
     const current = videoPersonSightings.current;
     if (!current) {
       return;
     }
-    const faceIds = (faceManager.facesByPersonId.get(current.personId) ?? []).map(({ id }) => id);
+    const faceIds = faces.filter(({ person }) => person?.id === current.personId).map(({ id }) => id);
     if (faceIds.length === 0) {
       videoPersonSightings.clear();
     } else if (faceIds.length !== current.faceIds.length || faceIds.some((id) => !current.faceIds.includes(id))) {

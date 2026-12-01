@@ -175,7 +175,7 @@ impl Bitmap {
         self.linear.image().hasalpha()
     }
 
-    fn output(&self, transform: &Transform, hdr: Option<Hdr>) -> Result<Image> {
+    pub(crate) fn output(&self, transform: &Transform, hdr: Option<Hdr>) -> Result<Image> {
         let pq = |linear: &Linear| Colour::Pq.encode(&transform.apply(linear)?);
         let image = match (self.colour, &self.restored, hdr) {
             (Colour::Pq, _, Some(Hdr::Native)) => {
