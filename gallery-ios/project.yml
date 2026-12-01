@@ -103,7 +103,57 @@ targets:
         EXAppExtensionAttributes: { EXExtensionPointIdentifier: com.apple.photos.background-upload }
     entitlements: { path: Extensions/BackgroundUpload/BackgroundUpload.entitlements, properties: *shared }
     settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).upload } }
+  # Reads and writes photos, so it exists for simulators only, where the photos are its own (tools/photo-library.sh).
+  PhotoLibraryHost:
+    type: application
+    platform: iOS
+    sources: [SimulatorTests/Host, SimulatorTests/Shared]
+    dependencies:
+      - { package: GalleryKit, product: CoreModel }
+      - { package: GalleryKit, product: CoreAPI }
+      - { package: GalleryKit, product: CoreDB }
+      - { package: GalleryKit, product: CoreDevice }
+      - { package: GalleryKit, product: GalleryPhotos }
+      - { package: GalleryKit, product: GalleryStrings }
+      - { package: GalleryKit, product: UIDesign }
+    info:
+      path: SimulatorTests/Host/Info.plist
+      properties:
+        CFBundleDisplayName: Photo tests
+        UILaunchScreen: {}
+        NSPhotoLibraryUsageDescription: Reads the photos the tests made.
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.photo-tests
+        SUPPORTED_PLATFORMS: iphonesimulator
+        # PhotoKit hands its objects around.
+        SWIFT_VERSION: "5.0"
+  PhotoLibraryTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [SimulatorTests/PhotoLibraryTests, SimulatorTests/Shared]
+    dependencies: [{ target: PhotoLibraryHost }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.photo-tests.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "5.0"
+        SUPPORTED_PLATFORMS: iphonesimulator
+  PromptTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [SimulatorTests/PromptTests]
+    dependencies: [{ target: PhotoLibraryHost }]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.opennoodle.gallery.photo-tests.prompts
+        GENERATE_INFOPLIST_FILE: YES
+        SUPPORTED_PLATFORMS: iphonesimulator
 schemes:
+  PhotoLibrary:
+    build: { targets: { PhotoLibraryHost: all, PhotoLibraryTests: [test], PromptTests: [test] } }
+    test: { targets: [PhotoLibraryTests, PromptTests] }
   GalleryPreview:
     build: { targets: { GalleryPreview: all } }
     run: { config: Debug }

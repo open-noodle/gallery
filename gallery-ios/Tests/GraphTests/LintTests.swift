@@ -17,6 +17,11 @@ struct LintTests {
     Rule(pattern: #"URLSession\b|URLSessionConfiguration"#, why: "a URLSession outside CoreHTTP and CoreBackup", except: ["CoreHTTP", "CoreBackup"]),
     Rule(pattern: #"HTTPCookieStorage"#, why: "a cookie store", except: []),
     Rule(pattern: #"\bprint\(|\bNSLog\("#, why: "a log that is not redacted", except: []),
+    // Nothing writes to the photo library before 16 and 31 say what may, and nothing deletes from it before 11.
+    Rule(
+      pattern: #"performChanges|PHAsset(Collection|Creation)?(Change|Creation)Request|PHContentEditingOutput"#,
+      why: "a change to the photo library", except: []
+    ),
     Rule(pattern: #"try!|as!|fatalError\("#, why: "a crash", except: []),
   ]
 
@@ -44,7 +49,8 @@ struct LintTests {
   @Test(arguments: [
     "withAnimation(.spring(duration: 1)) {}", "x.animation(.snappy(extraBounce: 1), value: y)", ".easeInOut(duration: 0.2)",
     "UIImpactFeedbackGenerator()", ".sensoryFeedback(.success, trigger: x)", "URLSession.shared", "HTTPCookieStorage.shared",
-    "print(token)", "try! x()", "y as! Z", "fatalError()",
+    "print(token)", "PHPhotoLibrary.shared().performChanges {}", "PHAssetChangeRequest.deleteAssets(x)",
+    "PHAssetCollectionChangeRequest(for: x)", "PHAssetCreationRequest.forAsset()", "PHContentEditingOutput(contentEditingInput: x)", "try! x()", "y as! Z", "fatalError()",
   ])
   func eachRuleCanFail(_ code: String) { #expect(!Self.violations(module: "FeatureConnect", source: code).isEmpty) }
 
