@@ -117,6 +117,12 @@ export const Route = {
   // partners
   viewPartner: ({ id }: { id: string }) => `/partners/${id}`,
 
+  // family trees
+  familyTrees: () => '/family',
+  viewFamilyTree: ({ id }: { id: string }) => `/family/${id}`,
+  viewSpaceFamilyTrees: ({ spaceId }: { spaceId: string }) => `/spaces/${spaceId}/family`,
+  viewSpaceFamilyTree: ({ spaceId, id }: { spaceId: string; id: string }) => `/spaces/${spaceId}/family/${id}`,
+
   // people
   people: () => '/people',
   viewPerson: ({ id }: { id: string }, params?: { previousRoute?: string; action?: 'merge' }) =>

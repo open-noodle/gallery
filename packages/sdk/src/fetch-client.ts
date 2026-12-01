@@ -525,6 +525,8 @@ export type AdminConfigReverseGeocodingDto = {
 export type AdminConfigServerDto = {
     /** External domain */
     externalDomain: string;
+    /** Let users create family trees and share them */
+    familyTrees?: boolean;
     /** Login page message */
     loginPageMessage: string;
     /** Allow a people merge to combine two of another user's people, or two people in a shared space the actor cannot edit, into one (a destructive collapse). Re-points that only move a single person to another identity are always allowed. When off, such combining merges are blocked; when on, each still requires an explicit confirmation. */
@@ -2503,6 +2505,256 @@ export type VideoFaceSightingSplitResponseDto = {
     /** The sightings the original face has left, as GET /faces/{id}/sightings lists them */
     sightings: VideoFaceSightingDto[];
 };
+export type FamilyTreeProfile = {
+    /** Search filter token */
+    filterId?: string;
+    id: string;
+    spaceId?: string;
+    "type": Type;
+    /** When the profile last changed, for thumbnail caching */
+    updatedAt?: string;
+};
+export type FamilyMemberSyncDto = {
+    /** Agreement ID */
+    id: string;
+    /** The other tree, when you can open it */
+    treeId?: string;
+    /** Its name, when you can open it */
+    treeName?: string;
+};
+export type FamilyMemberResponseDto = {
+    /** Birth date */
+    born: string | null;
+    /** Whether the birth date is approximate */
+    bornApprox: boolean;
+    /** Death date */
+    died: string | null;
+    /** Whether the death date is approximate */
+    diedApprox: boolean;
+    /** Linked to someone you cannot see, for editors */
+    hasHiddenLink?: boolean;
+    /** Member ID */
+    id: string;
+    /** Whether the person has died */
+    isDeceased: boolean;
+    /** Whether this is you */
+    isMe?: boolean;
+    /** Whether this is a place kept for someone unnamed */
+    isPlaceholder: boolean;
+    /** Name */
+    name: string;
+    /** Notes */
+    notes: string;
+    /** Set when there is an uploaded portrait */
+    portraitVersion?: string;
+    /** The recognised person, when you can see them */
+    profile?: FamilyTreeProfile;
+    /** The name of the recognised person, when you can see them and the tree has none */
+    profileName?: string;
+    /** Other members linked to the same recognised person */
+    sameAs?: string[];
+    /** Agreements with other trees, for editors */
+    syncs?: FamilyMemberSyncDto[];
+    /** Row version, for editors */
+    version?: number;
+};
+export type FamilyParentResponseDto = {
+    /** Child */
+    childId: string;
+    /** Whether drawn as a main parent */
+    isMain: boolean;
+    kind: (FamilyParentKind) | null;
+    /** Parent */
+    parentId: string;
+    /** Row version, for editors */
+    version?: number;
+};
+export type FamilyPartnershipResponseDto = {
+    /** End */
+    endDate: string | null;
+    /** Partnership ID */
+    id: string;
+    /** One partner */
+    memberAId: string;
+    /** The other partner */
+    memberBId: string;
+    /** Start */
+    startDate: string | null;
+    status: FamilyPartnershipStatus;
+    /** Row version, for editors */
+    version?: number;
+};
+export type FamilyTreeSpaceDto = {
+    /** Space ID */
+    id: string;
+    /** Space name */
+    name: string;
+};
+export type FamilyTreeUserDto = {
+    role: FamilyTreeShareRole;
+    user: UserResponseDto;
+};
+export type FamilyTreeSummaryResponseDto = {
+    /** Tree ID */
+    id: string;
+    /** Preview, absent for a large tree */
+    members?: FamilyMemberResponseDto[];
+    /** Tree name */
+    name: string;
+    openingMemberId?: string | null;
+    parents?: FamilyParentResponseDto[];
+    partnerships?: FamilyPartnershipResponseDto[];
+    /** People in the tree, placeholders not counted */
+    peopleCount: number;
+    role: FamilyTreeRole;
+    /** Whether it was shared with you directly */
+    sharedWithYou: boolean;
+    /** Earliest birth year */
+    since: string | null;
+    /** Spaces it is shared into, as far as you may know */
+    spaces: FamilyTreeSpaceDto[];
+    /** Direct shares, for the owner */
+    users?: FamilyTreeUserDto[];
+};
+export type FamilyTreeCreateDto = {
+    /** Tree name */
+    name: string;
+    /** Space to share it into */
+    spaceId?: string;
+};
+export type FamilyTreeResponseDto = {
+    /** Tree ID */
+    id: string;
+    members: FamilyMemberResponseDto[];
+    /** Tree name */
+    name: string;
+    /** Whose line the tree opens on */
+    openingMemberId: string | null;
+    parents: FamilyParentResponseDto[];
+    partnerships: FamilyPartnershipResponseDto[];
+    /** Tree revision, for editors */
+    revision?: number;
+    role: FamilyTreeRole;
+    /** Whether it was shared with you directly */
+    sharedWithYou: boolean;
+    /** Spaces it is shared into, as far as you may know */
+    spaces: FamilyTreeSpaceDto[];
+    /** Direct shares, for the owner */
+    users?: FamilyTreeUserDto[];
+};
+export type FamilySelfResponseDto = {
+    /** The person you are, when you can still see them */
+    profile: (FamilyTreeProfile) | null;
+};
+export type ScopedPersonProfileRefDto = {
+    /** Scoped profile ID */
+    id: string;
+    /** Space ID for Space Person refs */
+    spaceId?: string;
+    "type": ScopedPersonProfileType;
+};
+export type FamilySelfUpdateDto = {
+    /** The person you are */
+    profile: ScopedPersonProfileRefDto;
+};
+export type FamilyTreeSpaceCountResponseDto = {
+    count: number;
+};
+export type FamilyTreeUpdateDto = {
+    /** Tree name */
+    name: string;
+};
+export type FamilyTreeMatchDto = {
+    born: string | null;
+    died: string | null;
+    /** The person there */
+    memberId: string;
+    /** Their name there */
+    name: string;
+    portraitVersion?: string;
+    profile?: FamilyTreeProfile;
+    /** Tree you can edit */
+    treeId: string;
+    /** Its name */
+    treeName: string;
+};
+export type FamilyOperationDto = {
+    /** Birth date */
+    born?: string | null;
+    /** Whether the birth date is approximate */
+    bornApprox?: boolean;
+    /** Death date */
+    died?: string | null;
+    /** Whether the death date is approximate */
+    diedApprox?: boolean;
+    /** End of the partnership */
+    endDate?: string | null;
+    /** Main parents the editor saw */
+    expectedParentIds?: string[];
+    /** Whether the person has died */
+    isDeceased?: boolean;
+    /** Whether a parent is drawn as a main parent */
+    isMain?: boolean;
+    /** Whether this is a place kept for someone unnamed */
+    isPlaceholder?: boolean;
+    /** Leave a placeholder where the person was */
+    keepPlace?: boolean;
+    /** Keep replaced main parents as extra parents */
+    keepReplaced?: boolean;
+    kind?: (FamilyParentKind) | null;
+    /** Keep the copy in step with its source */
+    link?: boolean;
+    /** The person the operation is about (the child, for a parent) */
+    memberId?: string;
+    /** Name */
+    name?: string;
+    /** Notes */
+    notes?: string;
+    /** The other person: partner, parent, or the placeholder to take */
+    otherMemberId?: string;
+    /** Main parents to set */
+    parentIds?: string[];
+    /** Partnership ID */
+    partnershipId?: string;
+    /** Recognised person to link */
+    profile?: ScopedPersonProfileRefDto;
+    /** Person to copy */
+    sourceMemberId?: string;
+    /** Tree to copy from */
+    sourceTreeId?: string;
+    /** Start of the partnership */
+    startDate?: string | null;
+    status?: FamilyPartnershipStatus;
+    /** Agreement to end */
+    syncId?: string;
+    "type": FamilyOperationType;
+    /** Version the editor saw */
+    version?: number;
+};
+export type FamilyTreeChangesDto = {
+    /** Operations, applied as one change */
+    operations: FamilyOperationDto[];
+};
+export type FamilyTreeChangeResponseDto = {
+    /** Use it to undo */
+    changeId: string | null;
+    tree: FamilyTreeResponseDto;
+};
+export type FamilyTreePortraitUploadDto = {
+    file: Blob;
+};
+export type FamilyTreePersonResponseDto = {
+    /** Birth date */
+    birthDate: string | null;
+    /** The same person in other trees you can edit */
+    matches: FamilyTreeMatchDto[];
+    /** Name */
+    name: string;
+    profile: FamilyTreeProfile;
+};
+export type FamilyTreeUserShareDto = {
+    role: FamilyTreeShareRole;
+};
 export type QueueStatisticsDto = {
     /** Number of active jobs */
     active: number;
@@ -2851,13 +3103,6 @@ export type PeopleUpdateItem = {
 export type PeopleUpdateDto = {
     /** People to update */
     people: PeopleUpdateItem[];
-};
-export type ScopedPersonProfileRefDto = {
-    /** Scoped profile ID */
-    id: string;
-    /** Space ID for Space Person refs */
-    spaceId?: string;
-    "type": ScopedPersonProfileType;
 };
 export type DetachScopedPersonDto = {
     /** Scoped profile to detach */
@@ -4121,6 +4366,8 @@ export type ServerFeaturesDto = {
     email: boolean;
     /** Whether facial recognition is enabled */
     facialRecognition: boolean;
+    /** Whether family trees are available. Absent on older servers. */
+    familyTrees?: boolean;
     /** Whether face import is enabled */
     importFaces: boolean;
     /** Whether takenAfter/takenBefore filters compare the local (wall-clock) taken time with an exclusive end. Absent on older servers, which compare the UTC instant with an inclusive end. */
@@ -8230,6 +8477,296 @@ export function getAssetFaceThumbnail({ id }: {
     }>(`/faces/${encodeURIComponent(id)}/thumbnail`, {
         ...opts
     }));
+}
+/**
+ * List family trees
+ */
+export function getFamilyTrees({ spaceId }: {
+    spaceId?: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FamilyTreeSummaryResponseDto[];
+    }>(`/family-trees${QS.query(QS.explode({
+        spaceId
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Create a family tree
+ */
+export function createFamilyTree({ familyTreeCreateDto }: {
+    familyTreeCreateDto: FamilyTreeCreateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: FamilyTreeResponseDto;
+    }>("/family-trees", oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: familyTreeCreateDto
+    })));
+}
+/**
+ * Forget the person you are
+ */
+export function clearFamilySelf(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText("/family-trees/me", {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
+ * Get the person you are
+ */
+export function getFamilySelf(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FamilySelfResponseDto;
+    }>("/family-trees/me", {
+        ...opts
+    }));
+}
+/**
+ * Set the person you are
+ */
+export function setFamilySelf({ familySelfUpdateDto }: {
+    familySelfUpdateDto: FamilySelfUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FamilySelfResponseDto;
+    }>("/family-trees/me", oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: familySelfUpdateDto
+    })));
+}
+/**
+ * Count family trees in a space
+ */
+export function getFamilyTreeSpaceCount({ spaceId }: {
+    spaceId: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FamilyTreeSpaceCountResponseDto;
+    }>(`/family-trees/space-count${QS.query(QS.explode({
+        spaceId
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Delete a family tree
+ */
+export function deleteFamilyTree({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/family-trees/${encodeURIComponent(id)}`, {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
+ * Get a family tree
+ */
+export function getFamilyTree({ id }: {
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FamilyTreeResponseDto;
+    }>(`/family-trees/${encodeURIComponent(id)}`, {
+        ...opts
+    }));
+}
+/**
+ * Rename a family tree
+ */
+export function updateFamilyTree({ id, familyTreeUpdateDto }: {
+    id: string;
+    familyTreeUpdateDto: FamilyTreeUpdateDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FamilyTreeResponseDto;
+    }>(`/family-trees/${encodeURIComponent(id)}`, oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: familyTreeUpdateDto
+    })));
+}
+/**
+ * Find people in your other trees
+ */
+export function getFamilyTreeCandidates({ id, query }: {
+    id: string;
+    query: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FamilyTreeMatchDto[];
+    }>(`/family-trees/${encodeURIComponent(id)}/candidates${QS.query(QS.explode({
+        query
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Change a family tree
+ */
+export function changeFamilyTree({ id, familyTreeChangesDto }: {
+    id: string;
+    familyTreeChangesDto: FamilyTreeChangesDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: FamilyTreeChangeResponseDto;
+    }>(`/family-trees/${encodeURIComponent(id)}/changes`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: familyTreeChangesDto
+    })));
+}
+/**
+ * Undo a change
+ */
+export function undoFamilyTreeChange({ changeId, id }: {
+    changeId: string;
+    id: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: FamilyTreeChangeResponseDto;
+    }>(`/family-trees/${encodeURIComponent(id)}/changes/${encodeURIComponent(changeId)}/undo`, {
+        ...opts,
+        method: "POST"
+    }));
+}
+/**
+ * Remove a portrait
+ */
+export function deleteFamilyMemberPortrait({ id, memberId, version }: {
+    id: string;
+    memberId: string;
+    version: number;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FamilyTreeChangeResponseDto;
+    }>(`/family-trees/${encodeURIComponent(id)}/members/${encodeURIComponent(memberId)}/portrait${QS.query(QS.explode({
+        version
+    }))}`, {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
+ * Get a portrait
+ */
+export function getFamilyMemberPortrait({ id, memberId }: {
+    id: string;
+    memberId: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/family-trees/${encodeURIComponent(id)}/members/${encodeURIComponent(memberId)}/portrait`, {
+        ...opts
+    }));
+}
+/**
+ * Upload a portrait
+ */
+export function uploadFamilyMemberPortrait({ id, memberId, version, familyTreePortraitUploadDto }: {
+    id: string;
+    memberId: string;
+    version: number;
+    familyTreePortraitUploadDto: FamilyTreePortraitUploadDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FamilyTreeChangeResponseDto;
+    }>(`/family-trees/${encodeURIComponent(id)}/members/${encodeURIComponent(memberId)}/portrait${QS.query(QS.explode({
+        version
+    }))}`, oazapfts.multipart({
+        ...opts,
+        method: "PUT",
+        body: familyTreePortraitUploadDto
+    })));
+}
+/**
+ * List people to add
+ */
+export function getFamilyTreePeople({ id, query, spaceId }: {
+    id: string;
+    query?: string;
+    spaceId?: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FamilyTreePersonResponseDto[];
+    }>(`/family-trees/${encodeURIComponent(id)}/people${QS.query(QS.explode({
+        query,
+        spaceId
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * Unlink from a space
+ */
+export function unlinkFamilyTreeFromSpace({ id, spaceId }: {
+    id: string;
+    spaceId: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/family-trees/${encodeURIComponent(id)}/spaces/${encodeURIComponent(spaceId)}`, {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
+ * Share into a space
+ */
+export function linkFamilyTreeToSpace({ id, spaceId }: {
+    id: string;
+    spaceId: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FamilyTreeResponseDto;
+    }>(`/family-trees/${encodeURIComponent(id)}/spaces/${encodeURIComponent(spaceId)}`, {
+        ...opts,
+        method: "PUT"
+    }));
+}
+/**
+ * Stop sharing with a user
+ */
+export function unshareFamilyTreeWithUser({ id, userId }: {
+    id: string;
+    userId: string;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchText(`/family-trees/${encodeURIComponent(id)}/users/${encodeURIComponent(userId)}`, {
+        ...opts,
+        method: "DELETE"
+    }));
+}
+/**
+ * Share with a user
+ */
+export function shareFamilyTreeWithUser({ id, userId, familyTreeUserShareDto }: {
+    id: string;
+    userId: string;
+    familyTreeUserShareDto: FamilyTreeUserShareDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FamilyTreeResponseDto;
+    }>(`/family-trees/${encodeURIComponent(id)}/users/${encodeURIComponent(userId)}`, oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: familyTreeUserShareDto
+    })));
 }
 /**
  * Get filtered map markers
@@ -12981,6 +13518,51 @@ export enum SourceType {
     Exif = "exif",
     Manual = "manual"
 }
+export enum FamilyParentKind {
+    Birth = "birth",
+    Adoptive = "adoptive",
+    Foster = "foster",
+    Step = "step",
+    Guardian = "guardian"
+}
+export enum FamilyPartnershipStatus {
+    Married = "married",
+    Partnered = "partnered",
+    Separated = "separated",
+    Divorced = "divorced",
+    Widowed = "widowed"
+}
+export enum FamilyTreeRole {
+    Owner = "owner",
+    Editor = "editor",
+    Viewer = "viewer"
+}
+export enum FamilyTreeShareRole {
+    Viewer = "viewer",
+    Editor = "editor"
+}
+export enum ScopedPersonProfileType {
+    Person = "person",
+    SpacePerson = "space-person"
+}
+export enum FamilyOperationType {
+    PersonAdd = "person-add",
+    PersonUpdate = "person-update",
+    PersonRemove = "person-remove",
+    PlaceholderTake = "placeholder-take",
+    PartnershipAdd = "partnership-add",
+    PartnershipUpdate = "partnership-update",
+    PartnershipRemove = "partnership-remove",
+    ParentAdd = "parent-add",
+    ParentUpdate = "parent-update",
+    ParentRemove = "parent-remove",
+    MainParentsSet = "main-parents-set",
+    OpeningSet = "opening-set",
+    PhotoLink = "photo-link",
+    PhotoUnlink = "photo-unlink",
+    Copy = "copy",
+    SyncRemove = "sync-remove"
+}
 export enum AssetAspectClass {
     Landscape = "landscape",
     Square = "square",
@@ -13065,10 +13647,6 @@ export enum PartnerDirection {
 export enum PersonType {
     Person = "person",
     Pet = "pet"
-}
-export enum ScopedPersonProfileType {
-    Person = "person",
-    SpacePerson = "space-person"
 }
 export enum SharingDirection {
     SharedBy = "shared-by",

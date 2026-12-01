@@ -4,6 +4,7 @@ import { Mocked } from 'vitest';
 import { SearchSuggestionType } from 'src/dtos/search.dto.js';
 import { AssetVisibility, JobName, SharedSpaceRole, SourceType, UserMetadataKey } from 'src/enum.js';
 import { FaceSearchRepository } from 'src/gallery/repositories/face-search.repository.js';
+import { FamilyTreeRepository } from 'src/gallery/repositories/family-tree.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { QueueMaintenanceRepository } from 'src/gallery/repositories/queue-maintenance.repository.js';
@@ -62,6 +63,7 @@ const setup = (db?: Kysely<DB>) => {
       SearchRepository,
       FaceSearchRepository,
       SmartFacetRepository,
+      FamilyTreeRepository,
       SharedSpaceRepository,
     ],
     mock: [JobRepository, LoggingRepository, QueueMaintenanceRepository, SystemMetadataRepository, UserRepository],
@@ -103,6 +105,7 @@ const setupSharedSpace = (db?: Kysely<DB>) => {
       SearchRepository,
       FaceSearchRepository,
       SmartFacetRepository,
+      FamilyTreeRepository,
       SharedSpaceRepository,
       SystemMetadataRepository,
     ],
@@ -167,6 +170,7 @@ const setupSearch = (db?: Kysely<DB>) => {
       SearchRepository,
       FaceSearchRepository,
       SmartFacetRepository,
+      FamilyTreeRepository,
       SharedSpaceRepository,
       PartnerRepository,
     ],

@@ -285,6 +285,7 @@ const updatedConfig = Object.freeze<SystemConfig>({
     mergePeopleAcrossOwners: false,
     spaceEditorsCanAddMembers: false,
     spaceEditorsCanChangeRoles: false,
+    familyTrees: true,
   },
   storageTemplate: {
     enabled: false,

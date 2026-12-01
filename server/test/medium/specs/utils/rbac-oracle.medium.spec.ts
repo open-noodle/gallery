@@ -13,11 +13,14 @@ import { MetadataSearchDto, SearchSuggestionType } from 'src/dtos/search.dto.js'
 import { TimeBucketDto } from 'src/dtos/time-bucket.dto.js';
 import { AlbumUserRole, AssetStatus, AssetVisibility, MemoryType, SharedLinkType, TimeBucketSize } from 'src/enum.js';
 import { SearchOptionsRequestDto, searchOptionsDimensions } from 'src/gallery/dtos/search.dto.js';
+import { FamilyOperationType, FamilyTreeRole } from 'src/gallery/enum.js';
+import { FamilyTreeRepository } from 'src/gallery/repositories/family-tree.repository.js';
 import { FilterSuggestionRepository } from 'src/gallery/repositories/filter-suggestion.repository.js';
 import { GalleryAssetRepository } from 'src/gallery/repositories/gallery-asset.repository.js';
 import { GalleryPersonRepository } from 'src/gallery/repositories/gallery-person.repository.js';
 import { SmartFacetRepository } from 'src/gallery/repositories/smart-facet.repository.js';
 import { SpaceAlbumRepository } from 'src/gallery/repositories/space-album.repository.js';
+import { FamilyTreeService } from 'src/gallery/services/family-tree.service.js';
 import { GalleryAlbumService } from 'src/gallery/services/gallery-album.service.js';
 import { GalleryAssetService } from 'src/gallery/services/gallery-asset.service.js';
 import { GalleryPeopleService } from 'src/gallery/services/gallery-people.service.js';
@@ -92,6 +95,7 @@ const seed = async () => {
       DownloadRepository,
       DuplicateRepository,
       FaceIdentityRepository,
+      FamilyTreeRepository,
       FilterSuggestionRepository,
       MapRepository,
       MemoryRepository,
@@ -453,6 +457,67 @@ beforeAll(async () => {
 });
 
 describe('viewer-scope RBAC oracle', () => {
+  // Family trees: one private, one shared into the space, one shared with the stranger. Who gets each tree, with which
+  // role, and whether the linked photo of its member is named. Deleted again, so the other surfaces see no tree.
+  it('family trees', async () => {
+    const sut = world.ctx.getService(FamilyTreeService);
+    const owner = user(world.ids.owner);
+    const trees = {
+      privateTree: await sut.create(owner, { name: 'privateTree' }),
+      spaceTree: await sut.create(owner, { name: 'spaceTree', spaceId: world.ids.space }),
+      directTree: await sut.create(owner, { name: 'directTree' }),
+    };
+    await sut.shareWithUser(owner, trees.directTree.id, me(world.actors.stranger), { role: FamilyTreeRole.Viewer });
+    for (const [label, { id }] of Object.entries(trees)) {
+      world.labels.set(id, label);
+      await sut.change(owner, id, {
+        operations: [
+          {
+            type: FamilyOperationType.PersonAdd,
+            memberId: newUuid(),
+            name: `Ann ${label}`,
+            profile: { type: 'person', id: world.ids.people.human },
+          },
+        ],
+      });
+    }
+    const result: Record<string, unknown> = {};
+    for (const [actor, auth] of Object.entries(world.actors)) {
+      const graphs: Record<string, unknown> = {};
+      for (const [label, { id }] of Object.entries(trees)) {
+        graphs[label] = {
+          graph: await attempt(
+            () => sut.get(auth, id),
+            ({ role, members }) => ({
+              role,
+              members: members.map(({ name: memberName, profile }) => ({
+                name: memberName,
+                profile: profile ? relabel(profile.id) : null,
+              })),
+            }),
+          ),
+          people: await attempt(
+            () => sut.getPeople(auth, id, {}),
+            (people) => sorted(people.map(({ name: personName }) => personName)),
+          ),
+          candidates: await attempt(
+            () => sut.getCandidates(auth, id, { query: 'Ann' }),
+            (candidates) => relabel(candidates.map(({ name: matchName, treeId }) => ({ name: matchName, treeId }))),
+          ),
+        };
+      }
+      result[actor] = {
+        list: await attempt(() => sut.list(auth, {}), labelsOf),
+        space: await attempt(() => sut.list(auth, { spaceId: world.ids.space }), labelsOf),
+        graphs,
+      };
+    }
+    for (const { id } of Object.values(trees)) {
+      await sut.delete(owner, id);
+    }
+    expect(result).toMatchSnapshot();
+  });
+
   it('timeline buckets and bucket contents', async () => {
     const sut = world.ctx.getService(TimelineService);
     const { owner, space, ownAlbum, spaceAlbum, tagOwn, tagSpace } = world.ids;

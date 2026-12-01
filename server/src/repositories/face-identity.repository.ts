@@ -5,6 +5,7 @@ import { DummyValue, GenerateSql } from 'src/decorators.js';
 import { PeopleResponseDto, PersonResponseDto, ScopedPersonProfileRefDto } from 'src/dtos/person.dto.js';
 import { AssetVisibility, SharedSpaceRole, SourceType } from 'src/enum.js';
 import type { PeopleFaceStatistics } from 'src/gallery/repositories/gallery-person.repository.js';
+import { moveDetachedFamilyProfile, moveFamilyIdentities } from 'src/gallery/utils/family-identity.js';
 import { identityFavorite, moveIdentityFavorites } from 'src/gallery/utils/identity-favorite.js';
 import {
   clearOrphanPersonIdentities,
@@ -256,7 +257,12 @@ type AccessiblePeopleStatisticsRow = AccessiblePeopleCountRow & {
   detectedFaceCount: string | number | null;
 };
 
+export type MemberProfile = { person: PersonResponseDto; ownName: string };
+
 type HydratedAccessiblePersonRow = {
+  /** Selected only for `resolveMemberProfiles`. */
+  identityId?: string;
+  ownName?: string;
   profileType: 'user-person' | 'space-person';
   profileId: string;
   spaceId: string | null;
@@ -1463,6 +1469,8 @@ export class FaceIdentityRepository {
         .execute();
     }
 
+    await moveDetachedFamilyProfile(trx, profileRef, profile.identityId, identity.id);
+
     const faceIds = await this.getScopedProfileFaceIds(profileRef, trx);
     if (faceIds.length > 0) {
       // Re-key the faces onto the fresh identity and touch NOTHING else. `source` is deliberately absent:
@@ -2070,6 +2078,38 @@ export class FaceIdentityRepository {
     /** Resolved by the caller when it runs several of these queries, to avoid repeating the lookup. */
     hasTimelineSpaces?: boolean;
   }): Promise<PersonResponseDto[]> {
+    const rows = await this.queryAccessibleProfiles(input);
+    return rows.map((row) => this.mapAccessiblePerson(row));
+  }
+
+  /**
+  Which profile a caller sees for each identity, from every space they belong to that has face recognition on
+  (specs/2026-11-29-family-trees-design.md, "Resolver"). Hiding a space tidies a timeline and never restricts access,
+  so unlike `hydrateAccessiblePeople` this does not stop at timeline spaces. `ownName` is the profile's own name, never
+  the caller's private alias. Pets never resolve.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, [DummyValue.UUID]] })
+  async resolveMemberProfiles(userId: string, identityIds: string[]): Promise<Map<string, MemberProfile>> {
+    const rows = await this.queryAccessibleProfiles({
+      userId,
+      identityIds: [...new Set(identityIds)],
+      withHidden: false,
+      hasTimelineSpaces: true,
+      everyMembership: true,
+    });
+    return new Map(
+      rows
+        .filter((row) => row.type !== 'pet')
+        .map((row) => {
+          const person = this.mapAccessiblePerson(row);
+          return [row.identityId!, { person, ownName: row.ownName ?? '' }];
+        }),
+    );
+  }
+
+  private async queryAccessibleProfiles(
+    input: Parameters<FaceIdentityRepository['hydrateAccessiblePeople']>[0] & { everyMembership?: boolean },
+  ): Promise<HydratedAccessiblePersonRow[]> {
     const countedIdentities = input.assetCounts
       ? input.identityIds
           .map((identityId) => [identityId, input.assetCounts?.get(identityId)] as const)
@@ -2142,13 +2182,52 @@ export class FaceIdentityRepository {
       ? sql``
       : sql`LEFT JOIN asset_counts ON asset_counts."identityId" = requested_identities."identityId"`;
 
+    const spaceScope = input.everyMembership
+      ? sql`SELECT shared_space_member."spaceId"
+        FROM shared_space_member
+        INNER JOIN shared_space ON shared_space.id = shared_space_member."spaceId"
+        WHERE shared_space_member."userId" = ${input.userId}
+          AND shared_space."faceRecognitionEnabled" = true`
+      : sql`SELECT "spaceId"
+        FROM shared_space_member
+        WHERE "userId" = ${input.userId}
+          AND "showInTimeline" = true`;
+    // An identity can be accessible through a photo of the caller's own while the profile's photos are not: the profile
+    // itself has to be seen.
+    const profileIsAccessible = input.everyMembership
+      ? sql`AND EXISTS (
+                SELECT 1
+                FROM accessible_faces
+                WHERE accessible_faces."identityId" = shared_space_person."identityId"
+                  AND accessible_faces."assetId" = profile_face."assetId"
+              )`
+      : sql``;
+    const ownNameColumn = (column: string) =>
+      input.everyMembership
+        ? sql`
+          ${sql.ref(column)} AS "ownName",`
+        : sql``;
+    const identityColumns = input.everyMembership
+      ? sql`
+        primary_profiles."identityId",
+        COALESCE(
+          NULLIF(primary_profiles."ownName", ''),
+          (
+            SELECT named."ownName"
+            FROM ranked_profiles AS named
+            WHERE named."identityId" = requested_identities."identityId"
+              AND named."ownName" != ''
+            ORDER BY named.primary_rn
+            LIMIT 1
+          ),
+          ''
+        ) AS "ownName",`
+      : sql``;
+
     const result = await sql<HydratedAccessiblePersonRow>`
       WITH requested_identities AS (${requestedIdentities}),
       timeline_spaces AS (
-        SELECT "spaceId"
-        FROM shared_space_member
-        WHERE "userId" = ${input.userId}
-          AND "showInTimeline" = true
+        ${spaceScope}
       ),
       ${accessibleFacesCte}
       profiles AS (
@@ -2157,7 +2236,7 @@ export class FaceIdentityRepository {
           person."personGroupId" AS "profileId",
           NULL::uuid AS "spaceId",
           ${personIdentityId()} AS "identityId",
-          person.name,
+          person.name,${ownNameColumn('person.name')}
           person."birthDate",
           CASE WHEN person."birthDate" IS NOT NULL THEN 'manual' ELSE 'none' END AS "birthDateSource",
           person."updatedAt" AS "birthDateSourceUpdatedAt",
@@ -2179,7 +2258,7 @@ export class FaceIdentityRepository {
           shared_space_person.id AS "profileId",
           shared_space_person."spaceId",
           shared_space_person."identityId",
-          COALESCE(NULLIF(shared_space_person_alias.alias, ''), shared_space_person.name, '') AS name,
+          COALESCE(NULLIF(shared_space_person_alias.alias, ''), shared_space_person.name, '') AS name,${ownNameColumn('shared_space_person.name')}
           shared_space_person."birthDate",
           shared_space_person."birthDateSource",
           shared_space_person."birthDateSourceUpdatedAt",
@@ -2206,6 +2285,7 @@ export class FaceIdentityRepository {
             WHERE shared_space_person_face."personId" = shared_space_person.id
               AND profile_face."deletedAt" IS NULL
               AND profile_face."isVisible" = true
+              ${profileIsAccessible}
           )
       ),
       ranked_profiles AS (
@@ -2250,7 +2330,7 @@ export class FaceIdentityRepository {
         ${accessibilityFilter}
       )
       SELECT
-        primary_profiles."profileType",
+        primary_profiles."profileType",${identityColumns}
         primary_profiles."profileId",
         primary_profiles."spaceId",
         COALESCE(NULLIF(display_profiles.name, ''), primary_profiles.name, '') AS name,
@@ -2277,7 +2357,7 @@ export class FaceIdentityRepository {
       ORDER BY requested_identities.ord
     `.execute(this.db);
 
-    return result.rows.map((row) => this.mapAccessiblePerson(row));
+    return result.rows;
   }
 
   private mapAccessiblePerson(row: HydratedAccessiblePersonRow): PersonResponseDto {
@@ -3544,6 +3624,7 @@ export class FaceIdentityRepository {
       // identities are deleted (identityId FK is SET NULL, but we re-key so identity-first reads keep working).
       await rekeyVerdictIdentity(trx, mergeableSourceIdentityIds, input.targetIdentityId);
       await moveIdentityFavorites(trx, mergeableSourceIdentityIds, input.targetIdentityId);
+      await moveFamilyIdentities(trx, mergeableSourceIdentityIds, input.targetIdentityId);
 
       const deletable = await trx
         .selectFrom('face_identity')
@@ -3682,6 +3763,7 @@ export class FaceIdentityRepository {
     // D1: same re-key as mergeIdentities, on the production person-merge path.
     await rekeyVerdictIdentity(db, sourceIdentityIds, input.targetIdentityId);
     await moveIdentityFavorites(db, sourceIdentityIds, input.targetIdentityId);
+    await moveFamilyIdentities(db, sourceIdentityIds, input.targetIdentityId);
 
     const deletable = await db
       .selectFrom('face_identity')

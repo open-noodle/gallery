@@ -19,7 +19,7 @@ export const GalleryMergePersonExtension = {
     ),
 };
 
-const ScopedPersonProfileRefSchema = z
+export const ScopedPersonProfileRefSchema = z
   .object({
     type: z.enum(['person', 'space-person']).describe('Scoped profile type').meta({ id: 'ScopedPersonProfileType' }),
     id: z.uuidv4().describe('Scoped profile ID'),

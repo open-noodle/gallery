@@ -10131,6 +10131,1234 @@
         "x-immich-state": "Stable"
       }
     },
+    "/family-trees": {
+      "get": {
+        "description": "Return the family trees you can open, optionally only those shared into a space.",
+        "operationId": "getFamilyTrees",
+        "parameters": [
+          {
+            "name": "spaceId",
+            "required": false,
+            "in": "query",
+            "description": "Only trees shared into this space",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FamilyTreeSummaryResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "List family trees",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      },
+      "post": {
+        "description": "Create an empty family tree, optionally shared into a space.",
+        "operationId": "createFamilyTree",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilyTreeCreateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyTreeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Create a family tree",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/family-trees/me": {
+      "delete": {
+        "description": "Remove your choice of which recognised person you are.",
+        "operationId": "clearFamilySelf",
+        "parameters": [],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Forget the person you are",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      },
+      "get": {
+        "description": "Return the recognised person you said you are in family trees.",
+        "operationId": "getFamilySelf",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilySelfResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get the person you are",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      },
+      "put": {
+        "description": "Choose which recognised person you are in family trees.",
+        "operationId": "setFamilySelf",
+        "parameters": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilySelfUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilySelfResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Set the person you are",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/family-trees/space-count": {
+      "get": {
+        "description": "Return how many family trees are shared into a space you belong to.",
+        "operationId": "getFamilyTreeSpaceCount",
+        "parameters": [
+          {
+            "name": "spaceId",
+            "required": true,
+            "in": "query",
+            "description": "Space ID",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyTreeSpaceCountResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Count family trees in a space",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/family-trees/{id}": {
+      "delete": {
+        "description": "Delete a family tree you own.",
+        "operationId": "deleteFamilyTree",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Delete a family tree",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      },
+      "get": {
+        "description": "Return everyone in a family tree and how they are related.",
+        "operationId": "getFamilyTree",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyTreeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get a family tree",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      },
+      "put": {
+        "description": "Rename a family tree you own.",
+        "operationId": "updateFamilyTree",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilyTreeUpdateDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyTreeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Rename a family tree",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/family-trees/{id}/candidates": {
+      "get": {
+        "description": "Return people by name from other family trees you can edit.",
+        "operationId": "getFamilyTreeCandidates",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "query",
+            "required": true,
+            "in": "query",
+            "description": "Name to look for",
+            "schema": {
+              "minLength": 1,
+              "maxLength": 200,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FamilyTreeMatchDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Find people in your other trees",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/family-trees/{id}/changes": {
+      "post": {
+        "description": "Apply operations to a family tree as one change that can be undone.",
+        "operationId": "changeFamilyTree",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilyTreeChangesDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyTreeChangeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Change a family tree",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/family-trees/{id}/changes/{changeId}/undo": {
+      "post": {
+        "description": "Undo a change you made to a family tree in the last 24 hours.",
+        "operationId": "undoFamilyTreeChange",
+        "parameters": [
+          {
+            "name": "changeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyTreeChangeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Undo a change",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/family-trees/{id}/members/{memberId}/portrait": {
+      "delete": {
+        "description": "Remove the uploaded portrait of a person in a family tree you can edit.",
+        "operationId": "deleteFamilyMemberPortrait",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "query",
+            "description": "Version of the person the editor saw",
+            "schema": {
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyTreeChangeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Remove a portrait",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      },
+      "get": {
+        "description": "Return the uploaded portrait of a person in a family tree.",
+        "operationId": "getFamilyMemberPortrait",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Get a portrait",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      },
+      "put": {
+        "description": "Upload a portrait for a person in a family tree you can edit.",
+        "operationId": "uploadFamilyMemberPortrait",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "version",
+            "required": true,
+            "in": "query",
+            "description": "Version of the person the editor saw",
+            "schema": {
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991,
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilyTreePortraitUploadDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyTreeChangeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Upload a portrait",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/family-trees/{id}/people": {
+      "get": {
+        "description": "Return recognised people who are not in a family tree you can edit.",
+        "operationId": "getFamilyTreePeople",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "query",
+            "required": false,
+            "in": "query",
+            "description": "Name to look for",
+            "schema": {
+              "maxLength": 200,
+              "type": "string"
+            }
+          },
+          {
+            "name": "spaceId",
+            "required": false,
+            "in": "query",
+            "description": "Linked space whose people come first",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/FamilyTreePersonResponseDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "List people to add",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/family-trees/{id}/spaces/{spaceId}": {
+      "delete": {
+        "description": "Remove a family tree from a space. The tree is kept.",
+        "operationId": "unlinkFamilyTreeFromSpace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "spaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Unlink from a space",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      },
+      "put": {
+        "description": "Share a family tree you own into a space you can edit.",
+        "operationId": "linkFamilyTreeToSpace",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "spaceId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyTreeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Share into a space",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
+    "/family-trees/{id}/users/{userId}": {
+      "delete": {
+        "description": "Remove a direct share, or leave a family tree shared with you.",
+        "operationId": "unshareFamilyTreeWithUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Stop sharing with a user",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      },
+      "put": {
+        "description": "Share a family tree you own with a user, or change their role.",
+        "operationId": "shareFamilyTreeWithUser",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FamilyTreeUserShareDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FamilyTreeResponseDto"
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          },
+          {
+            "cookie": []
+          },
+          {
+            "api_key": []
+          }
+        ],
+        "summary": "Share with a user",
+        "tags": [
+          "Family Trees"
+        ],
+        "x-immich-history": [
+          {
+            "version": "v5.12.0",
+            "state": "Added"
+          },
+          {
+            "version": "v5.12.0",
+            "state": "Alpha"
+          }
+        ],
+        "x-immich-state": "Alpha"
+      }
+    },
     "/gallery/map/markers": {
       "get": {
         "description": "Retrieve map markers with rich content filtering (people, camera, tags, etc.)",
@@ -29690,6 +30918,10 @@
       "description": "Endpoints for managing auto-classification categories that automatically tag and archive photos based on CLIP similarity."
     },
     {
+      "name": "Family Trees",
+      "description": "Endpoints for building family trees and sharing them."
+    },
+    {
       "name": "Cleanup",
       "description": "Endpoints for reviewing and clearing out space hogs, bursts, screenshots, and blurry photos."
     }
@@ -31209,6 +32441,10 @@
           "externalDomain": {
             "description": "External domain",
             "type": "string"
+          },
+          "familyTrees": {
+            "description": "Let users create family trees and share them",
+            "type": "boolean"
           },
           "loginPageMessage": {
             "description": "Login page message",
@@ -36551,6 +37787,865 @@
         },
         "required": [
           "acted"
+        ],
+        "type": "object"
+      },
+      "FamilyMemberResponseDto": {
+        "properties": {
+          "born": {
+            "description": "Birth date",
+            "nullable": true,
+            "type": "string"
+          },
+          "bornApprox": {
+            "description": "Whether the birth date is approximate",
+            "type": "boolean"
+          },
+          "died": {
+            "description": "Death date",
+            "nullable": true,
+            "type": "string"
+          },
+          "diedApprox": {
+            "description": "Whether the death date is approximate",
+            "type": "boolean"
+          },
+          "hasHiddenLink": {
+            "description": "Linked to someone you cannot see, for editors",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "Member ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "isDeceased": {
+            "description": "Whether the person has died",
+            "type": "boolean"
+          },
+          "isMe": {
+            "description": "Whether this is you",
+            "type": "boolean"
+          },
+          "isPlaceholder": {
+            "description": "Whether this is a place kept for someone unnamed",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Name",
+            "type": "string"
+          },
+          "notes": {
+            "description": "Notes",
+            "type": "string"
+          },
+          "portraitVersion": {
+            "description": "Set when there is an uploaded portrait",
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/FamilyTreeProfile",
+            "description": "The recognised person, when you can see them"
+          },
+          "profileName": {
+            "description": "The name of the recognised person, when you can see them and the tree has none",
+            "type": "string"
+          },
+          "sameAs": {
+            "description": "Other members linked to the same recognised person",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "syncs": {
+            "description": "Agreements with other trees, for editors",
+            "items": {
+              "$ref": "#/components/schemas/FamilyMemberSyncDto"
+            },
+            "type": "array"
+          },
+          "version": {
+            "description": "Row version, for editors",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "born",
+          "bornApprox",
+          "died",
+          "diedApprox",
+          "id",
+          "isDeceased",
+          "isPlaceholder",
+          "name",
+          "notes"
+        ],
+        "type": "object"
+      },
+      "FamilyMemberSyncDto": {
+        "properties": {
+          "id": {
+            "description": "Agreement ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "treeId": {
+            "description": "The other tree, when you can open it",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "treeName": {
+            "description": "Its name, when you can open it",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "FamilyOperationDto": {
+        "properties": {
+          "born": {
+            "description": "Birth date",
+            "nullable": true,
+            "type": "string"
+          },
+          "bornApprox": {
+            "description": "Whether the birth date is approximate",
+            "type": "boolean"
+          },
+          "died": {
+            "description": "Death date",
+            "nullable": true,
+            "type": "string"
+          },
+          "diedApprox": {
+            "description": "Whether the death date is approximate",
+            "type": "boolean"
+          },
+          "endDate": {
+            "description": "End of the partnership",
+            "nullable": true,
+            "type": "string"
+          },
+          "expectedParentIds": {
+            "description": "Main parents the editor saw",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "isDeceased": {
+            "description": "Whether the person has died",
+            "type": "boolean"
+          },
+          "isMain": {
+            "description": "Whether a parent is drawn as a main parent",
+            "type": "boolean"
+          },
+          "isPlaceholder": {
+            "description": "Whether this is a place kept for someone unnamed",
+            "type": "boolean"
+          },
+          "keepPlace": {
+            "description": "Leave a placeholder where the person was",
+            "type": "boolean"
+          },
+          "keepReplaced": {
+            "description": "Keep replaced main parents as extra parents",
+            "type": "boolean"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FamilyParentKind"
+              }
+            ],
+            "nullable": true
+          },
+          "link": {
+            "description": "Keep the copy in step with its source",
+            "type": "boolean"
+          },
+          "memberId": {
+            "description": "The person the operation is about (the child, for a parent)",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Name",
+            "maxLength": 200,
+            "type": "string"
+          },
+          "notes": {
+            "description": "Notes",
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "otherMemberId": {
+            "description": "The other person: partner, parent, or the placeholder to take",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "parentIds": {
+            "description": "Main parents to set",
+            "items": {
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+              "type": "string"
+            },
+            "maxItems": 2,
+            "type": "array"
+          },
+          "partnershipId": {
+            "description": "Partnership ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/ScopedPersonProfileRefDto",
+            "description": "Recognised person to link"
+          },
+          "sourceMemberId": {
+            "description": "Person to copy",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "sourceTreeId": {
+            "description": "Tree to copy from",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "startDate": {
+            "description": "Start of the partnership",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FamilyPartnershipStatus"
+          },
+          "syncId": {
+            "description": "Agreement to end",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/FamilyOperationType"
+          },
+          "version": {
+            "description": "Version the editor saw",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "type": "object"
+      },
+      "FamilyOperationType": {
+        "description": "What an operation does",
+        "enum": [
+          "person-add",
+          "person-update",
+          "person-remove",
+          "placeholder-take",
+          "partnership-add",
+          "partnership-update",
+          "partnership-remove",
+          "parent-add",
+          "parent-update",
+          "parent-remove",
+          "main-parents-set",
+          "opening-set",
+          "photo-link",
+          "photo-unlink",
+          "copy",
+          "sync-remove"
+        ],
+        "type": "string"
+      },
+      "FamilyParentKind": {
+        "description": "How a parent is a parent",
+        "enum": [
+          "birth",
+          "adoptive",
+          "foster",
+          "step",
+          "guardian"
+        ],
+        "type": "string"
+      },
+      "FamilyParentResponseDto": {
+        "properties": {
+          "childId": {
+            "description": "Child",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "isMain": {
+            "description": "Whether drawn as a main parent",
+            "type": "boolean"
+          },
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FamilyParentKind"
+              }
+            ],
+            "nullable": true
+          },
+          "parentId": {
+            "description": "Parent",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "version": {
+            "description": "Row version, for editors",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "childId",
+          "isMain",
+          "kind",
+          "parentId"
+        ],
+        "type": "object"
+      },
+      "FamilyPartnershipResponseDto": {
+        "properties": {
+          "endDate": {
+            "description": "End",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "description": "Partnership ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "memberAId": {
+            "description": "One partner",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "memberBId": {
+            "description": "The other partner",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "startDate": {
+            "description": "Start",
+            "nullable": true,
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/FamilyPartnershipStatus"
+          },
+          "version": {
+            "description": "Row version, for editors",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "endDate",
+          "id",
+          "memberAId",
+          "memberBId",
+          "startDate",
+          "status"
+        ],
+        "type": "object"
+      },
+      "FamilyPartnershipStatus": {
+        "description": "Partnership status",
+        "enum": [
+          "married",
+          "partnered",
+          "separated",
+          "divorced",
+          "widowed"
+        ],
+        "type": "string"
+      },
+      "FamilySelfResponseDto": {
+        "properties": {
+          "profile": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FamilyTreeProfile"
+              }
+            ],
+            "description": "The person you are, when you can still see them",
+            "nullable": true
+          }
+        },
+        "required": [
+          "profile"
+        ],
+        "type": "object"
+      },
+      "FamilySelfUpdateDto": {
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/ScopedPersonProfileRefDto",
+            "description": "The person you are"
+          }
+        },
+        "required": [
+          "profile"
+        ],
+        "type": "object"
+      },
+      "FamilyTreeChangeResponseDto": {
+        "properties": {
+          "changeId": {
+            "description": "Use it to undo",
+            "format": "uuid",
+            "nullable": true,
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "tree": {
+            "$ref": "#/components/schemas/FamilyTreeResponseDto"
+          }
+        },
+        "required": [
+          "changeId",
+          "tree"
+        ],
+        "type": "object"
+      },
+      "FamilyTreeChangesDto": {
+        "properties": {
+          "operations": {
+            "description": "Operations, applied as one change",
+            "items": {
+              "$ref": "#/components/schemas/FamilyOperationDto"
+            },
+            "maxItems": 500,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "operations"
+        ],
+        "type": "object"
+      },
+      "FamilyTreeCreateDto": {
+        "properties": {
+          "name": {
+            "description": "Tree name",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          },
+          "spaceId": {
+            "description": "Space to share it into",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12})$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "FamilyTreeMatchDto": {
+        "properties": {
+          "born": {
+            "nullable": true,
+            "type": "string"
+          },
+          "died": {
+            "nullable": true,
+            "type": "string"
+          },
+          "memberId": {
+            "description": "The person there",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Their name there",
+            "type": "string"
+          },
+          "portraitVersion": {
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/FamilyTreeProfile"
+          },
+          "treeId": {
+            "description": "Tree you can edit",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "treeName": {
+            "description": "Its name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "born",
+          "died",
+          "memberId",
+          "name",
+          "treeId",
+          "treeName"
+        ],
+        "type": "object"
+      },
+      "FamilyTreePersonResponseDto": {
+        "properties": {
+          "birthDate": {
+            "description": "Birth date",
+            "nullable": true,
+            "type": "string"
+          },
+          "matches": {
+            "description": "The same person in other trees you can edit",
+            "items": {
+              "$ref": "#/components/schemas/FamilyTreeMatchDto"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Name",
+            "type": "string"
+          },
+          "profile": {
+            "$ref": "#/components/schemas/FamilyTreeProfile"
+          }
+        },
+        "required": [
+          "birthDate",
+          "matches",
+          "name",
+          "profile"
+        ],
+        "type": "object"
+      },
+      "FamilyTreePortraitUploadDto": {
+        "properties": {
+          "file": {
+            "format": "binary",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "type": "object"
+      },
+      "FamilyTreeProfile": {
+        "properties": {
+          "filterId": {
+            "description": "Search filter token",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "spaceId": {
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "user-person",
+              "space-person"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "description": "When the profile last changed, for thumbnail caching",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type"
+        ],
+        "type": "object"
+      },
+      "FamilyTreeResponseDto": {
+        "properties": {
+          "id": {
+            "description": "Tree ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/FamilyMemberResponseDto"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Tree name",
+            "type": "string"
+          },
+          "openingMemberId": {
+            "description": "Whose line the tree opens on",
+            "format": "uuid",
+            "nullable": true,
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "parents": {
+            "items": {
+              "$ref": "#/components/schemas/FamilyParentResponseDto"
+            },
+            "type": "array"
+          },
+          "partnerships": {
+            "items": {
+              "$ref": "#/components/schemas/FamilyPartnershipResponseDto"
+            },
+            "type": "array"
+          },
+          "revision": {
+            "description": "Tree revision, for editors",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "role": {
+            "$ref": "#/components/schemas/FamilyTreeRole"
+          },
+          "sharedWithYou": {
+            "description": "Whether it was shared with you directly",
+            "type": "boolean"
+          },
+          "spaces": {
+            "description": "Spaces it is shared into, as far as you may know",
+            "items": {
+              "$ref": "#/components/schemas/FamilyTreeSpaceDto"
+            },
+            "type": "array"
+          },
+          "users": {
+            "description": "Direct shares, for the owner",
+            "items": {
+              "$ref": "#/components/schemas/FamilyTreeUserDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "members",
+          "name",
+          "openingMemberId",
+          "parents",
+          "partnerships",
+          "role",
+          "sharedWithYou",
+          "spaces"
+        ],
+        "type": "object"
+      },
+      "FamilyTreeRole": {
+        "description": "Role on a family tree",
+        "enum": [
+          "owner",
+          "editor",
+          "viewer"
+        ],
+        "type": "string"
+      },
+      "FamilyTreeShareRole": {
+        "description": "Role given by a direct share",
+        "enum": [
+          "viewer",
+          "editor"
+        ],
+        "type": "string"
+      },
+      "FamilyTreeSpaceCountResponseDto": {
+        "properties": {
+          "count": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count"
+        ],
+        "type": "object"
+      },
+      "FamilyTreeSpaceDto": {
+        "properties": {
+          "id": {
+            "description": "Space ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "name": {
+            "description": "Space name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object"
+      },
+      "FamilyTreeSummaryResponseDto": {
+        "properties": {
+          "id": {
+            "description": "Tree ID",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "members": {
+            "description": "Preview, absent for a large tree",
+            "items": {
+              "$ref": "#/components/schemas/FamilyMemberResponseDto"
+            },
+            "type": "array"
+          },
+          "name": {
+            "description": "Tree name",
+            "type": "string"
+          },
+          "openingMemberId": {
+            "format": "uuid",
+            "nullable": true,
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "type": "string"
+          },
+          "parents": {
+            "items": {
+              "$ref": "#/components/schemas/FamilyParentResponseDto"
+            },
+            "type": "array"
+          },
+          "partnerships": {
+            "items": {
+              "$ref": "#/components/schemas/FamilyPartnershipResponseDto"
+            },
+            "type": "array"
+          },
+          "peopleCount": {
+            "description": "People in the tree, placeholders not counted",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "role": {
+            "$ref": "#/components/schemas/FamilyTreeRole"
+          },
+          "sharedWithYou": {
+            "description": "Whether it was shared with you directly",
+            "type": "boolean"
+          },
+          "since": {
+            "description": "Earliest birth year",
+            "nullable": true,
+            "type": "string"
+          },
+          "spaces": {
+            "description": "Spaces it is shared into, as far as you may know",
+            "items": {
+              "$ref": "#/components/schemas/FamilyTreeSpaceDto"
+            },
+            "type": "array"
+          },
+          "users": {
+            "description": "Direct shares, for the owner",
+            "items": {
+              "$ref": "#/components/schemas/FamilyTreeUserDto"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "peopleCount",
+          "role",
+          "sharedWithYou",
+          "since",
+          "spaces"
+        ],
+        "type": "object"
+      },
+      "FamilyTreeUpdateDto": {
+        "properties": {
+          "name": {
+            "description": "Tree name",
+            "maxLength": 200,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "FamilyTreeUserDto": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/FamilyTreeShareRole"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserResponseDto"
+          }
+        },
+        "required": [
+          "role",
+          "user"
+        ],
+        "type": "object"
+      },
+      "FamilyTreeUserShareDto": {
+        "properties": {
+          "role": {
+            "$ref": "#/components/schemas/FamilyTreeShareRole"
+          }
+        },
+        "required": [
+          "role"
         ],
         "type": "object"
       },
@@ -43484,6 +45579,10 @@
           },
           "facialRecognition": {
             "description": "Whether facial recognition is enabled",
+            "type": "boolean"
+          },
+          "familyTrees": {
+            "description": "Whether family trees are available. Absent on older servers.",
             "type": "boolean"
           },
           "importFaces": {
