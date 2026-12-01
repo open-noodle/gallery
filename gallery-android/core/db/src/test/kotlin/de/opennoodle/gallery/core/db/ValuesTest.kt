@@ -55,4 +55,19 @@ class ValuesTest {
     // Black is a color.
     assertEquals(0xFF, thumbhashColor(ByteArray(25)) ushr 24)
   }
+
+  /** On Android `androidx.sqlite.SQLiteException` is an alias, not a class: compiled against the JVM's it is not found there. */
+  @Test
+  fun `nothing here refers to the exception that only the JVM library has`() {
+    val location = java.io.File(CoreDatabase::class.java.protectionDomain.codeSource.location.toURI())
+    val classes: Map<String, ByteArray> = if (location.isDirectory) {
+      location.walk().filter { it.extension == "class" }.associate { it.name to it.readBytes() }
+    } else {
+      java.util.zip.ZipFile(location).use { zip ->
+        zip.entries().asSequence().filter { it.name.endsWith(".class") }.associate { it.name to zip.getInputStream(it).readBytes() }
+      }
+    }
+    assertEquals(true, classes.size > 20)
+    assertEquals(emptyList<String>(), classes.filterValues { "androidx/sqlite/SQLiteException" in String(it, Charsets.ISO_8859_1) }.keys.toList())
+  }
 }

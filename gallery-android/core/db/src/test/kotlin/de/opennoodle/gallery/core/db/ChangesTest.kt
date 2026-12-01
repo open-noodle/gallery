@@ -192,4 +192,16 @@ class ChangesTest {
       assertEquals(50L, withTimeout(10_000) { results.sumOf { it.await() } })
     }
   }
+
+  @Test
+  fun `a failure says which statement it was, a cancellation is left alone`() = world {
+    val failure = assertThrows(RuntimeException::class.java) { runBlocking { db.write { execute("INSERT INTO nowhere VALUES (1)") } } }
+    // Under assertions coroutines hand out a copy of an exception, with the one thrown as its cause.
+    val thrown = generateSequence<Throwable>(failure) { it.cause }.last()
+    assertEquals(listOf("INSERT INTO nowhere VALUES (1)"), thrown.suppressed.map { it.message })
+    val cancelled = assertThrows(kotlinx.coroutines.CancellationException::class.java) {
+      runBlocking { db.read { query("SELECT 1") { throw kotlinx.coroutines.CancellationException("stop") } } }
+    }
+    assertEquals(0, generateSequence<Throwable>(cancelled) { it.cause }.last().suppressed.size)
+  }
 }

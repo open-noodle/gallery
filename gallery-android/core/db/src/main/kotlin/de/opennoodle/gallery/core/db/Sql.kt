@@ -1,9 +1,9 @@
 package de.opennoodle.gallery.core.db
 
 import androidx.sqlite.SQLiteConnection
-import androidx.sqlite.SQLiteException
 import androidx.sqlite.SQLiteStatement
 import de.opennoodle.gallery.core.model.RemoteId
+import kotlinx.coroutines.CancellationException
 import java.nio.ByteBuffer
 
 /**
@@ -37,19 +37,25 @@ class Sql internal constructor(internal val connection: SQLiteConnection) : Auto
   fun long(sql: String, vararg args: Any?): Long = single(sql, *args) { it.longOrNull(0) } ?: 0
 
   /** For the bulk reads: [block] steps the statement itself, with no object per row. */
-  internal inline fun <T> use(sql: String, args: Array<out Any?>, block: SQLiteStatement.() -> T): T {
+  internal inline fun <T> use(sql: String, args: Array<out Any?>, block: SQLiteStatement.() -> T): T = naming(sql) {
     // A statement is taken out while it runs, so the same SQL may run inside its own loop.
     val statement = prepared.remove(sql) ?: connection.prepare(sql)
     try {
       args.forEachIndexed { index, value -> statement.bind(index + 1, value) }
-      return statement.block()
-    } catch (e: SQLiteException) {
-      throw SQLiteException("${e.message} in ${sql.trim().lineSequence().first()}")
+      statement.block()
     } finally {
       statement.reset()
       statement.clearBindings()
       prepared.put(sql, statement)?.close()
     }
+  }
+
+  /** SQLite's message does not say which statement failed. Its exception class has another name on Android (ValuesTest). */
+  private inline fun <T> naming(sql: String, block: () -> T): T = try {
+    block()
+  } catch (e: RuntimeException) {
+    if (e !is CancellationException && e.suppressed.none { it is InStatement }) e.addSuppressed(InStatement(sql))
+    throw e
   }
 
   internal fun tables(sql: String): Tables = programs.getOrPut(sql) {
@@ -60,12 +66,14 @@ class Sql internal constructor(internal val connection: SQLiteConnection) : Auto
     val reads = HashSet<String>()
     val writes = HashSet<String>()
     // addr, opcode, p1, p2, p3, ...: the root page is p2 and the database p3, except for Clear.
-    connection.prepare("EXPLAIN $sql").use { program ->
-      while (program.step()) {
-        when (program.getText(1)) {
-          "OpenRead", "ReopenIdx" -> if (program.getLong(4) == 0L) names[program.getLong(3)]?.let { reads += it }
-          "OpenWrite" -> if (program.getLong(4) == 0L) names[program.getLong(3)]?.let { writes += it }
-          "Clear" -> if (program.getLong(3) == 0L) names[program.getLong(2)]?.let { writes += it }
+    naming(sql) {
+      connection.prepare("EXPLAIN $sql").use { program ->
+        while (program.step()) {
+          when (program.getText(1)) {
+            "OpenRead", "ReopenIdx" -> if (program.getLong(4) == 0L) names[program.getLong(3)]?.let { reads += it }
+            "OpenWrite" -> if (program.getLong(4) == 0L) names[program.getLong(3)]?.let { writes += it }
+            "Clear" -> if (program.getLong(3) == 0L) names[program.getLong(2)]?.let { writes += it }
+          }
         }
       }
     }
@@ -97,6 +105,9 @@ class Sql internal constructor(internal val connection: SQLiteConnection) : Auto
     }
   }
 }
+
+/** Hangs on the failure of a statement, to say which one. Never thrown. */
+internal class InStatement(sql: String) : Exception(sql.trim().lineSequence().first())
 
 class Row internal constructor(private val statement: SQLiteStatement) {
   fun long(column: Int): Long = statement.getLong(column)
