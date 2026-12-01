@@ -1,18 +1,24 @@
 package de.opennoodle.gallery.core.device
 
 import de.opennoodle.gallery.core.api.AlbumSelection
+import de.opennoodle.gallery.core.api.DeviceIndexStore
 import de.opennoodle.gallery.core.api.HashCounts
 import de.opennoodle.gallery.core.api.HashFailure
 import de.opennoodle.gallery.core.api.HashPhase
 import de.opennoodle.gallery.core.device.Rig.Companion.hex
+import de.opennoodle.gallery.core.model.AccountKey
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -20,35 +26,73 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.Semaphore
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** 4.5, hash: which bytes, when, and what a failure does. Real database, real threads. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class HasherTest {
-  private class Hashing(val rig: Rig, val hasher: DeviceHasher, val parallel: MutableStateFlow<Int>) {
-    var now = 0L
-    val outdated = ArrayList<Long>()
+  private class Hashing(val rig: Rig, val hasher: DeviceHasher, val parallel: MutableStateFlow<Int>, private val told: AtomicInteger) {
+    @Volatile var now = 0L
+    val outdated = CopyOnWriteArrayList<Long>()
     lateinit var job: Job
+
+    /** And the hasher has heard of it. */
+    suspend fun scanned() {
+      val before = told.get()
+      rig.scanned()
+      withTimeout(LONG) { while (told.get() == before) delay(5) }
+    }
 
     /** Nothing is being read and nothing waits. */
     suspend fun settled(counts: (HashCounts) -> Boolean) {
-      withTimeout(20_000) { rig.store.hashCounts(rig.account).first(counts) }
+      withTimeout(LONG) { rig.store.hashCounts(rig.account).first(counts) }
     }
   }
 
-  private fun hashing(stall: kotlin.time.Duration = 5.seconds, prepare: suspend Rig.() -> Unit, block: suspend Hashing.() -> Unit) = rig {
+  /** Counts what the hasher has been told of. */
+  private class Told(private val store: DeviceIndexStore) : DeviceIndexStore by store {
+    val times = AtomicInteger()
+
+    override fun hashCounts(account: AccountKey) = flow {
+      store.hashCounts(account).collect {
+        emit(it)
+        times.incrementAndGet()
+      }
+    }
+  }
+
+  private fun hashing(
+    stall: kotlin.time.Duration = LONG.milliseconds, context: CoroutineContext = Dispatchers.Default,
+    prepare: suspend Rig.() -> Unit, block: suspend Hashing.() -> Unit,
+  ) = rig {
     prepare()
     scanned()
     val parallel = MutableStateFlow(4)
+    val told = Told(store)
     lateinit var hashing: Hashing
-    val hasher = DeviceHasher(store, phone, parallel, { hashing.now }, stall = stall, onOutdated = { hashing.outdated += it.key.id })
-    hashing = Hashing(this, hasher, parallel)
+    val hasher = DeviceHasher(told, phone, parallel, { hashing.now }, stall = stall, onOutdated = { hashing.outdated += it.key.id })
+    hashing = Hashing(this, hasher, parallel, told.times)
     coroutineScope {
-      hashing.job = launch(Dispatchers.Default) { hasher.run(account) }
+      hashing.job = launch(context) { hasher.run(account) }
       hashing.block()
-      hashing.job.cancelAndJoin()
+      // On a clock that stands still nothing would end it.
+      hashing.job.cancel()
+      (context as? TestDispatcher)?.scheduler?.until { hashing.job.isCompleted }
+      hashing.job.join()
+    }
+  }
+
+  /** Lets the hasher work, on [this] clock that stands still meanwhile, until [condition]. */
+  private suspend fun TestCoroutineScheduler.until(condition: suspend () -> Boolean) = withTimeout(LONG) {
+    while (!condition()) {
+      runCurrent()
+      delay(5)
     }
   }
 
@@ -99,9 +143,8 @@ class HasherTest {
       rig.phone.now++
       rig.phone.add("99.jpg")
       rig.phone.faults["99.jpg"] = { order += it.name; null }
-      rig.scanned()
+      scanned()
       parallel.value = 1
-      delay(100)
       most.set(0)
       gate.countDown()
       while (order.size < 10) delay(5)
@@ -221,7 +264,8 @@ class HasherTest {
   @Test
   fun `one that gives no bytes is left behind, the others go on, and stopping does not wait for it`() {
     val gate = CountDownLatch(1)
-    hashing(stall = 300.milliseconds, prepare = {
+    val clock = TestCoroutineScheduler()
+    hashing(stall = 30.seconds, context = StandardTestDispatcher(clock), prepare = {
       for (i in 1..9) phone.add("$i.jpg")
       phone.faults["9.jpg"] = {
         object : InputStream() {
@@ -233,30 +277,57 @@ class HasherTest {
         }
       }
     }) {
-      settled { it.hashed == 8 && it.failed == mapOf(HashFailure.Stalled to 1) }
-      withTimeout(2_000) { job.cancelAndJoin() }
+      suspend fun counts() = rig.store.hashCounts(rig.account).first()
+      // Everything but that one is read without any time passing.
+      clock.until { rig.phone.opened == 9 }
+      // They are written down together, and not at once.
+      var passed = 0
+      clock.until {
+        if (counts().hashed < 8 && passed < 25_000) clock.advanceTimeBy(500).also { passed += 500 }
+        counts().hashed == 8
+      }
+      assertEquals(emptyMap<HashFailure, Int>(), counts().failed)
+      clock.advanceTimeBy(60_000)
+      clock.until { counts().failed == mapOf(HashFailure.Stalled to 1) }
+      job.cancel()
+      clock.until { job.isCompleted }
       gate.countDown()
     }
   }
 
   @Test
-  fun `a slow file is not a stuck one`() = hashing(stall = 300.milliseconds, prepare = {
-    phone.add("a.jpg", content = "slow!")
-    phone.faults["a.jpg"] = { file ->
-      val bytes = file.content.toByteArray().iterator()
-      object : InputStream() {
-        override fun read() = throw IOException()
-        override fun read(b: ByteArray): Int {
-          Thread.sleep(150)
-          if (!bytes.hasNext()) return -1
-          b[0] = bytes.next()
-          return 1
+  fun `a slow file is not a stuck one`() {
+    val clock = TestCoroutineScheduler()
+    val bytes = Semaphore(0)
+    val asked = AtomicInteger()
+    hashing(stall = 30.seconds, context = StandardTestDispatcher(clock), prepare = {
+      phone.add("a.jpg", content = "slow!")
+      phone.faults["a.jpg"] = { file ->
+        val content = file.content.toByteArray().iterator()
+        object : InputStream() {
+          override fun read() = throw IOException()
+          override fun read(b: ByteArray): Int {
+            asked.incrementAndGet()
+            bytes.acquire()
+            if (!content.hasNext()) return -1
+            b[0] = content.next()
+            return 1
+          }
         }
       }
+    }) {
+      for (i in 1..5) {
+        clock.until { asked.get() == i }
+        bytes.release()
+        clock.until { asked.get() == i + 1 }
+        // Two minutes and a half in all, and a byte in every half minute.
+        clock.advanceTimeBy(30_000)
+        clock.runCurrent()
+      }
+      bytes.release()
+      clock.until { rig.store.hashCounts(rig.account).first().hashed == 1 }
+      assertEquals(hex("slow!"), checksum("a.jpg"))
     }
-  }) {
-    settled { it.hashed == 1 }
-    assertEquals(hex("slow!"), checksum("a.jpg"))
   }
 
   @Test
@@ -288,7 +359,7 @@ class HasherTest {
     for (i in 1..9) phone.add("$i.jpg")
     phone.location = false
   }) {
-    withTimeout(5_000) { job.join() }
+    withTimeout(LONG) { job.join() }
     assertEquals(HashPhase.NeedsMediaLocation, hasher.phase.value)
     assertEquals(HashCounts(0, 9, 0, emptyMap()), rig.store.hashCounts(rig.account).first())
   }
@@ -302,15 +373,18 @@ class HasherTest {
       mortal.dieAt = dieAt
       mortal.committed = committed
       val hasher = DeviceHasher(mortal, phone, MutableStateFlow(4))
-      val failure = runCatching { withTimeout(20_000) { hasher.run(account) } }.exceptionOrNull()
+      val failure = runCatching { withTimeout(LONG) { hasher.run(account) } }.exceptionOrNull()
       assertTrue("$failure", failure is Died)
       restart()
       assertTrue(index().all { it.checksum == null || it.checksum == hex("bytes of ${it.name}") })
     }
+    // On a clock that stands still, so that what is written down now and then is not counted.
+    val clock = TestCoroutineScheduler()
     coroutineScope {
-      val job = launch(Dispatchers.Default) { DeviceHasher(mortal, phone, MutableStateFlow(4)).run(account) }
-      store.hashCounts(account).first { it.hashed == 400 }
-      job.cancelAndJoin()
+      val job = launch(StandardTestDispatcher(clock)) { DeviceHasher(mortal, phone, MutableStateFlow(4)).run(account) }
+      clock.until { store.hashCounts(account).first().hashed == 400 }
+      job.cancel()
+      clock.until { job.isCompleted }
     }
     assertTrue("${mortal.writes}", mortal.writes < 40)
   }

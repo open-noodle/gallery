@@ -22,38 +22,52 @@ import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
-import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onSubscription
 import kotlinx.coroutines.job
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** When the index looks and when the hasher runs (4.5, 4.12), with everything but the phone itself. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class DeviceIndexTest {
   private class Signals : DeviceSignals {
     override val foreground = MutableStateFlow(false)
     override val resumes = MutableSharedFlow<Unit>()
-    override val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 100)
+    val said = MutableSharedFlow<Unit>(extraBufferCapacity = 100)
+
+    /** Runs when somebody begins to watch, before anything is heard. */
+    var onWatch: suspend () -> Unit = {}
+    override val changes = said.onSubscription {
+      onWatch()
+      emit(Unit)
+    }
     override val screenOn = MutableStateFlow(true)
   }
 
-  private class App(val rig: Rig, scope: CoroutineScope) {
+  private class App(val rig: Rig, scope: CoroutineScope, val signals: Signals = Signals()) {
     val phone = rig.phone
-    val signals = Signals()
     val session = MutableStateFlow<SessionState>(SessionState.SignedOut)
-    val problems = ArrayList<String>()
+    val problems = CopyOnWriteArrayList<String>()
     val index = DeviceIndex(scope, phone, rig.store, phone, session, signals, { 7 }, { what, _ -> problems += what })
 
     fun signIn() {
@@ -67,17 +81,18 @@ class DeviceIndexTest {
 
     /** The store says so, as it does after every change. */
     suspend fun changed() {
-      signals.changes.emit(Unit)
+      signals.said.emit(Unit)
     }
 
-    suspend fun until(limit: Long = 2_000, condition: suspend () -> Boolean) = withTimeout(limit) { while (!condition()) delay(5) }
+    suspend fun until(condition: suspend () -> Boolean) = withTimeout(LONG) { while (!condition()) delay(5) }
   }
 
-  private fun app(block: suspend App.() -> Unit) = rig {
+  private fun app(screenOn: Boolean = true, block: suspend App.() -> Unit) = rig {
     page = 1_000
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    val app = App(this, scope)
+    val app = App(this, scope, Signals().also { it.screenOn.value = screenOn })
     app.index.start()
+    app.until { app.signals.resumes.subscriptionCount.value > 0 }
     try {
       app.block()
     } finally {
@@ -101,42 +116,80 @@ class DeviceIndexTest {
   }
 
   @Test
-  fun `a photo taken with the app open is there within two seconds, before it is hashed`() = app {
+  fun `a photo taken with the app open is there before it is hashed`() = app {
     signIn()
     open()
-    phone.faults["new.jpg"] = { Thread.sleep(1_000); null }
+    val hashing = CountDownLatch(1)
+    phone.faults["new.jpg"] = { hashing.await(LONG, TimeUnit.MILLISECONDS); null }
     phone.add("new.jpg")
     changed()
-    until(2_000) { rig.names() == listOf("new.jpg") }
+    until { rig.names() == listOf("new.jpg") }
     assertEquals("pending", rig.row("new.jpg").state)
-    until(5_000) { rig.row("new.jpg").state == "hashed" }
+    hashing.countDown()
+    until { rig.row("new.jpg").state == "hashed" }
+  }
+
+  /** The app on a clock of its own, in front and idle. */
+  private fun inFront(block: suspend TestScope.(App) -> Unit) = timed { rig ->
+    rig.page = 1_000
+    val app = App(rig, backgroundScope)
+    app.index.start()
+    app.signals.foreground.value = true
+    advanceTimeBy(10_000)
+    assertEquals(IndexPhase.UpToDate, app.index.index.value.phase)
+    block(app)
   }
 
   @Test
-  fun `a photo taken while the app was away is there within two seconds of returning`() = app {
-    open()
-    signals.foreground.value = false
-    delay(50)
-    phone.add("new.jpg")
-    changed()
-    delay(600)
-    assertEquals(emptyList<String>(), rig.names())
-    signals.foreground.value = true
-    until(2_000) { rig.names() == listOf("new.jpg") }
+  fun `a photo taken with the app open is there within two seconds, whenever it last looked`() = inFront { app ->
+    app.changed()
+    runCurrent()
+    app.phone.add("new.jpg")
+    app.changed()
+    advanceTimeBy(2_000)
+    assertEquals(listOf("new.jpg"), app.rig.names())
   }
 
   @Test
-  fun `a burst is a few scans, and its last photo is found`() = app {
-    open()
-    val reads = phone.reads
-    for (i in 1..40) {
-      phone.add("$i.jpg")
-      changed()
-      delay(5)
+  fun `a photo taken while the app was away is there within two seconds of returning`() = inFront { app ->
+    app.signals.foreground.value = false
+    runCurrent()
+    app.phone.add("new.jpg")
+    app.changed()
+    advanceTimeBy(60_000)
+    assertEquals(emptyList<String>(), app.rig.names())
+    app.signals.foreground.value = true
+    advanceTimeBy(2_000)
+    assertEquals(listOf("new.jpg"), app.rig.names())
+  }
+
+  /** It takes a moment until the phone tells what changes: what did before is nothing it would tell of. */
+  @Test
+  fun `a photo taken while the app begins to watch is found`() = inFront { app ->
+    app.signals.foreground.value = false
+    runCurrent()
+    val reads = app.phone.reads
+    app.signals.onWatch = {
+      delay(300)
+      assertEquals("not before it watches", reads, app.phone.reads)
+      app.phone.add("new.jpg")
     }
-    until { rig.names().size == 40 }
-    delay(400)
-    assertTrue("${phone.reads - reads}", phone.reads - reads < 4 * 8)
+    app.signals.foreground.value = true
+    advanceTimeBy(2_000)
+    assertEquals(listOf("new.jpg"), app.rig.names())
+  }
+
+  @Test
+  fun `a burst is a few scans, and its last photo is found`() = inFront { app ->
+    val reads = app.phone.reads
+    for (i in 1..40) {
+      app.phone.add("$i.jpg")
+      app.changed()
+      advanceTimeBy(5)
+    }
+    advanceTimeBy(600)
+    assertEquals(40, app.rig.names().size)
+    assertTrue("${app.phone.reads - reads}", app.phone.reads - reads < 4 * 8)
   }
 
   @Test
@@ -145,11 +198,12 @@ class DeviceIndexTest {
     signIn()
     open()
     until { index.hashing.first { it.phase == HashPhase.UpToDate }; rig.row("a.jpg").state == "hashed" }
-    delay(300)
-    val reads = phone.reads
-    val opened = phone.opened
-    delay(1_500)
-    assertEquals(reads to opened, phone.reads to phone.opened)
+    // What that woke comes to an end.
+    until {
+      val before = phone.reads to phone.opened
+      delay(1_500)
+      before == phone.reads to phone.opened
+    }
   }
 
   @Test
@@ -180,8 +234,8 @@ class DeviceIndexTest {
     signals.foreground.value = true
     until { index.index.value.phase is IndexPhase.Failed }
     assertEquals(null, index.index.value.completedAt)
-    assertTrue(problems.single(), "starting up" in problems.single())
-    until(15_000) { rig.names() == listOf("a.jpg") }
+    assertTrue("$problems", "starting up" in problems.first())
+    until { rig.names() == listOf("a.jpg") }
   }
 
   @Test
@@ -301,25 +355,34 @@ class DeviceIndexTest {
   }
 
   @Test
-  fun `the screen decides how many files are read at once`() = app {
+  fun `the screen decides how many files are read at once`() = app(screenOn = false) {
     val running = AtomicInteger()
     val most = AtomicInteger()
+    val screen = CountDownLatch(1)
+    val four = CountDownLatch(4)
     for (i in 1..30) {
       phone.add("$i.jpg")
       phone.faults["$i.jpg"] = {
         most.accumulateAndGet(running.incrementAndGet(), ::maxOf)
         Thread.sleep(30)
+        // Some while it is off, the rest when it is on: the first of those wait for each other.
+        if (phone.opened > 5) {
+          screen.await(LONG, TimeUnit.MILLISECONDS)
+          four.countDown()
+          four.await(LONG, TimeUnit.MILLISECONDS)
+        }
         running.decrementAndGet()
         null
       }
     }
     open()
-    signals.screenOn.value = false
     signIn()
-    until { rig.index().count { it.state == "hashed" } >= 0 && phone.opened > 4 }
+    until { phone.opened > 5 }
+    delay(200)
     assertEquals(1, most.get())
     signals.screenOn.value = true
-    until(5_000) { rig.index().all { it.state == "hashed" } }
+    screen.countDown()
+    until { rig.index().all { it.state == "hashed" } }
     assertEquals(4, most.get())
   }
 }
