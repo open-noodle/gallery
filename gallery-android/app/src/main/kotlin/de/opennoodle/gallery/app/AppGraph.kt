@@ -18,13 +18,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.async
 
 /** Wires everything by hand. The only place that sees implementations. */
 class AppGraph(context: Context) {
   val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   val redactor = Redactor()
-  val log = FileLog(context.noBackupFilesDir.resolve("log"), redactor)
+  val log = FileLog({ context.noBackupFilesDir.resolve("log") }, redactor, executor = Dispatchers.IO.limitedParallelism(1).asExecutor())
   val strings = StringsLoader(context)
 
   val http by lazy { galleryHttpClient(ClientIdentity(BuildConfig.VERSION_NAME, Build.MODEL), log) }

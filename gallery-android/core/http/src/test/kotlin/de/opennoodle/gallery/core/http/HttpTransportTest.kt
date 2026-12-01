@@ -33,7 +33,7 @@ class HttpTransportTest {
   fun start() {
     server.start()
     endpoint = server.url("/api")
-    log = FileLog(folder.root, Redactor())
+    log = FileLog({ folder.root }, Redactor())
     transport = HttpTransport(galleryHttpClient(ClientIdentity("0.1.0", "SM-A525F"), log), { endpoint })
   }
 

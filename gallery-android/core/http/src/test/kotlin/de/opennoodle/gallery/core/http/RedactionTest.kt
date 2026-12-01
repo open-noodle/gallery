@@ -80,7 +80,7 @@ class RedactionTest {
   }
 
   private fun log(redactor: Redactor = Redactor(), maxBytes: Long = 1_000_000) =
-    FileLog(folder.root, redactor, Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC), maxBytes)
+    FileLog({ folder.root }, redactor, Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC), maxBytes)
 
   private fun FileLog.exported(about: List<String> = emptyList()) =
     ByteArrayOutputStream().also { export(it, about) }.toString(Charsets.UTF_8)
@@ -115,8 +115,22 @@ class RedactionTest {
   }
 
   @Test
+  fun `the caller does not touch the disk, and the time is when it logged`() {
+    val waiting = mutableListOf<Runnable>()
+    val log = FileLog({ if (waiting.isEmpty()) error("on the caller") else folder.root }, Redactor(), executor = waiting::add)
+    val before = Instant.now()
+    log.write(LogLevel.Info, "t", "m")
+    assertEquals(1, waiting.size)
+    Thread.sleep(20)
+    val written = Instant.now()
+    waiting.single().run()
+    val time = Instant.parse(log.exported().substringBefore(' '))
+    assertTrue("$time", time >= before && time < written)
+  }
+
+  @Test
   fun `a log that cannot be written does not throw`() {
     val blocked = folder.newFile("not-a-folder")
-    FileLog(blocked, Redactor()).write(LogLevel.Info, "t", "m")
+    FileLog({ blocked }, Redactor()).write(LogLevel.Info, "t", "m")
   }
 }

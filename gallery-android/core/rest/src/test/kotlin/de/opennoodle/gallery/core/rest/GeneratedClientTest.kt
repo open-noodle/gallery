@@ -96,7 +96,7 @@ class GeneratedClientTest {
 
   private fun withServer(block: suspend (MockWebServer, ApiCaller) -> Unit) = MockWebServer().use { server ->
     server.start()
-    val client = galleryHttpClient(ClientIdentity("0.1.0", "m"), FileLog(folder.root, Redactor()))
+    val client = galleryHttpClient(ClientIdentity("0.1.0", "m"), FileLog({ folder.root }, Redactor()))
     runBlocking { block(server, ApiCaller(HttpTransport(client, { server.url("/api") }))) }
   }
 
