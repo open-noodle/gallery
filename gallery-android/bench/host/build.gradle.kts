@@ -23,6 +23,7 @@ android {
       signingConfig = signingConfigs.getByName("debug")
     }
   }
+  testOptions { unitTests.isIncludeAndroidResources = true }
   lint {
     warningsAsErrors = true
     disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi", "UseKtx")
@@ -33,6 +34,8 @@ kotlin {
   jvmToolchain(21)
   compilerOptions { allWarningsAsErrors = true }
 }
+
+tasks.withType<Test>().configureEach { systemProperty("robolectric.graphicsMode", "NATIVE") }
 
 dependencies {
   implementation(project(":bench:probe"))
@@ -47,4 +50,6 @@ dependencies {
   implementation(libs.androidx.core)
   implementation(libs.coroutines.android)
   testImplementation(libs.junit)
+  testImplementation(libs.androidx.junit)
+  testImplementation(libs.robolectric)
 }

@@ -51,10 +51,13 @@ internal fun photo(low: Long, side: Int): Bitmap {
 internal class FakePictures(var loads: Boolean = true, var now: () -> Long = { 0 }) {
   private val scope = CoroutineScope(Job())
   val requested = ArrayList<Long>()
+
+  /** Photos that come. The others never do. */
+  var arrives: (Long) -> Boolean = { true }
   private val photos: suspend (List<RowKey>) -> List<ImageSubject.Photo> = { rows -> rows.map { ImageSubject.Photo(AssetRef(it, RemoteId(1, it.low)), 1) } }
   private val load: suspend (ImageSubject.Photo, Int) -> Loaded<Bitmap> = { photo, side ->
     requested += photo.ref.row.low
-    if (!loads) kotlinx.coroutines.awaitCancellation()
+    if (!loads || !arrives(photo.ref.row.low)) kotlinx.coroutines.awaitCancellation()
     Loaded(photo(photo.ref.row.low, side), true)
   }
   private val squares = Squares(SoftwareGraphics)

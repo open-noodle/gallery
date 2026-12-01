@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -45,6 +46,7 @@ internal class FakeGraphics : PageGraphics<FakePicture> {
 
   inner class FakeCanvas : PageCanvas<FakePicture> {
     val cells = HashMap<Pair<Float, Float>, String>()
+    val fills = HashMap<Pair<Float, Float>, Int>()
     private var isRecycled = false
 
     override fun photo(left: Float, top: Float, side: Float, picture: FakePicture) {
@@ -52,7 +54,11 @@ internal class FakeGraphics : PageGraphics<FakePicture> {
       cells[left to top] = picture.text
     }
 
-    override fun fill(left: Float, top: Float, side: Float, argb: Int) = check(!isRecycled)
+    override fun fill(left: Float, top: Float, side: Float, argb: Int) {
+      check(!isRecycled)
+      check(left to top !in cells) { "a color over a picture" }
+      fills[left to top] = argb
+    }
 
     override fun hash(left: Float, top: Float, side: Float, pixels: HashPixels) {
       check(!isRecycled)
@@ -195,6 +201,57 @@ class PagesTest {
     want(dark)
     settle(dark)
     assertEquals(listOf(-1, -2), graphics.backgrounds)
+  }
+
+  @Test
+  fun `making room takes nothing from the frame that is being drawn`() = scene {
+    val index = rows(*LongArray(40) { it + 1L })
+    val gone = (0 until 8).map { pages.get(two, index, it * 4, it * 4 + 4) }
+    want(*gone.toTypedArray())
+    settle(*gone.toTypedArray())
+    val seen = pages.get(two, index, 36, 40)
+    want(seen, budget = 1)
+    assertTrue("there was room to make", gone.any { it.dead })
+    assertSame("what was planned is there to be drawn", seen, pages.peek(two, 36))
+    for ((i, page) in gone.withIndex()) if (page.dead) assertNull(pages.peek(two, i * 4))
+  }
+
+  @Test
+  fun `a page that covers what is under it has the colors of the photos that have not come`() = scene {
+    pages.background = -1
+    val gate = CompletableDeferred<Unit>()
+    load = { photo, side ->
+      if (photo.ref.row.low == 2L || photo.ref.row.low == 4L) gate.await()
+      Loaded(graphics.picture("${photo.ref.row.low}v${photo.version}", side), true)
+    }
+    val page = pages.get(two, rows(1, 2, 3, 4), -1, 4)
+    want(page)
+    test.advanceTimeBy(1000)
+    test.runCurrent()
+    assertTrue("shown early", pages.isThere(page))
+    val fills = graphics.canvases.single().fills
+    assertEquals("also those that are there by now, and no cell without a photo", setOf(1, 2, 3, 4), fills.values.toSet())
+    assertEquals(4, fills.size)
+    assertEquals("and where the photo will be", 2, fills[two.left(2) to two.top(2)])
+    gate.complete(Unit)
+    settle(page)
+  }
+
+  @Test
+  fun `a photo whose color is not known yet has the placeholder's`() = scene {
+    pages.background = -1
+    pages.placeholder = 77
+    load = { _, _ -> kotlinx.coroutines.awaitCancellation() }
+    rows(1, 2)
+    val unknown = IndexSnapshot(1, 2, null, longArrayOf(1, 2), IntArray(2), intArrayOf(0, 5), IntArray(2), intArrayOf(0))
+    val page = pages.get(two, unknown, 0, 2)
+    assertEquals("77 5", page.tiny.text)
+    want(page)
+    test.advanceTimeBy(500)
+    test.runCurrent()
+    assertEquals(setOf(77, 5), graphics.canvases.single().fills.values.toSet())
+    pages.placeholder = 78
+    assertNotSame(page, pages.get(two, unknown, 0, 2))
   }
 
   @Test

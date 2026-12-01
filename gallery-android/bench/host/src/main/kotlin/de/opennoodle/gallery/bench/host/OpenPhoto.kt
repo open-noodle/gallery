@@ -33,12 +33,12 @@ class OpenPhoto(context: Context, private val places: PhotoPlaces, private val p
 
     override fun handleOnBackProgressed(backEvent: BackEventCompat) {
       pulled = backEvent.progress
-      invalidate()
+      nextFrame()
     }
 
     override fun handleOnBackCancelled() {
       pulled = 0f
-      invalidate()
+      nextFrame()
     }
 
     override fun handleOnBackPressed() {
@@ -46,7 +46,7 @@ class OpenPhoto(context: Context, private val places: PhotoPlaces, private val p
       flight.value -= pulled * .3f
       pulled = 0f
       flight.target = 0f
-      postInvalidateOnAnimation()
+      nextFrame()
     }
   }
 
@@ -59,14 +59,20 @@ class OpenPhoto(context: Context, private val places: PhotoPlaces, private val p
     flight.target = 1f
     back.isEnabled = true
     lastFrame = 0
-    postInvalidateOnAnimation()
+    nextFrame()
   }
+
+  /** A test's own. */
+  internal var nextFrame: () -> Unit = { postInvalidateOnAnimation() }
+  internal var clock: () -> Long = { drawingTime }
 
   override fun onDraw(canvas: Canvas) {
     val bitmap = bitmap ?: return
-    val now = drawingTime
+    val now = clock()
     val more = flight.step(if (lastFrame == 0L) 0f else (now - lastFrame) / 1000f)
     lastFrame = now
+    // Before anything is drawn: what is drawn last stays until the view is drawn again, and nothing asks for that.
+    if (!more && flight.target == 0f) return landed()
     val f = flight.value - pulled * .3f
     fill.color = Color.BLACK
     fill.alpha = (255 * f.coerceIn(0f, 1f)).toInt()
@@ -76,11 +82,13 @@ class OpenPhoto(context: Context, private val places: PhotoPlaces, private val p
     fun mix(a: Float, b: Float) = a + (b - a) * f
     rect.set(mix(from.left, 0f), mix(from.top, top), mix(from.right, side), mix(from.bottom, top + side))
     canvas.drawBitmap(bitmap, null, rect, smooth)
-    if (more) return postInvalidateOnAnimation()
-    if (flight.value == 0f) {
-      places.hidden = null
-      this.bitmap = null
-      row = null
-    }
+    // The cell under it is drawn again for the frame in which it goes.
+    if (flight.value == 0f && flight.target == 0f) places.hidden = null
+    if (more) nextFrame()
+  }
+
+  private fun landed() {
+    bitmap = null
+    row = null
   }
 }

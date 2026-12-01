@@ -69,6 +69,14 @@ class Pages<B : Any>(
       clear()
     }
 
+  /** What a photo has whose color is not known. Another one starts everything anew. Main thread. */
+  var placeholder = 0
+    set(value) {
+      if (field == value) return
+      field = value
+      clear()
+    }
+
   /** While a page flies in nothing is decoded. */
   var hold = false
     set(value) {
@@ -89,6 +97,7 @@ class Pages<B : Any>(
       all += it
     }
     bySlot[slot] = page
+    page.slot = slot
     return page
   }
 
@@ -211,7 +220,7 @@ class Pages<B : Any>(
     val rows = (until - first + geometry.cols - 1) / geometry.cols
     return IntArray(geometry.cols * rows) { cell ->
       val slot = if (geometry.rtl) cell - cell % geometry.cols + geometry.cols - 1 - cell % geometry.cols else cell
-      if (first + slot in 0 until until) snapshot.colors[first + slot] else 0
+      if (first + slot in 0 until until) snapshot.colors[first + slot].let { if (it == 0) placeholder else it } else 0
     }
   }
 
@@ -243,8 +252,8 @@ class Pages<B : Any>(
 
   private fun forget(page: Page<B>) {
     byContent.remove(page.content, page)
-    // Slots are found again through the content.
-    bySlot.clear()
+    // Only this one's: the others are those the frame that is planned now will draw.
+    if (bySlot[page.slot] === page) bySlot.remove(page.slot)
   }
 
   /** With the lock. */
@@ -401,12 +410,15 @@ class Pages<B : Any>(
         page.canvas
       } else null
     } ?: return made?.recycle() ?: Unit
+    // It covers the colors that are drawn under a page that has none of its pictures, so it has them itself.
+    val isNew = canvas === made
     var seen = 0
     for (slot in 0 until page.size) {
-      val photo = list[slot] ?: continue
       val left = page.geometry.left(slot)
       val top = page.geometry.top(slot)
       val side = page.geometry.cell
+      if (isNew) page.color(slot).let { if (it != 0) canvas.fill(left, top, side, it) }
+      val photo = list[slot] ?: continue
       val known = squares.use(photo) {
         canvas.photo(left, top, side, it)
         graphics.shorterSide(it)

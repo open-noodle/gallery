@@ -53,7 +53,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       dropGhosts()
       seeds.clear()
       field = value
-      value?.pages?.background = colors.surface
+      value?.pages?.let { colorsOf(it) }
     }
   var facts: FactsLoader? = null
   var selection: GridSelection = GridSelection.None
@@ -72,8 +72,13 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       dropGhosts()
       waveShader = null
       checkMark = null
-      pictures?.pages?.background = value.surface
+      pictures?.pages?.let { colorsOf(it) }
     }
+
+  private fun colorsOf(pages: Pages<Bitmap>) {
+    pages.background = colors.surface
+    pages.placeholder = colors.placeholder
+  }
 
   /** While the page flies in, nothing is asked for or decoded. */
   var hold = false

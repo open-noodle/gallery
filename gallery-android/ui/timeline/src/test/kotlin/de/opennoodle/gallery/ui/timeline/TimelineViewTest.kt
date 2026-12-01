@@ -464,6 +464,48 @@ class TimelineViewTest {
     assertEquals(0.0, view.model.scroll, 0.0)
   }
 
+  // ---- always something to see
+
+  /** Cells in the middle of the screen with nothing but the page's own color. */
+  private fun blank(): Int {
+    val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+    bitmap.eraseColor(android.graphics.Color.MAGENTA)
+    view.draw(Canvas(bitmap))
+    val layout = view.model.layout()
+    var blank = 0
+    for (position in layout.at(0f, view.model.scroll + 500, false)..layout.at(WIDTH - 1f, view.model.scroll + 1300, false)) {
+      val x = layout.left(position) + layout.cell / 2
+      val y = layout.top(position) - view.model.scroll + layout.cell / 2
+      val color = bitmap.getPixel(x.toInt(), y.toInt())
+      if (color == android.graphics.Color.MAGENTA || color == view.colors.surface) blank++
+    }
+    return blank
+  }
+
+  @Test fun `at every level and however fast, no cell is ever without a color`() {
+    // Most photos take for ever, some are there at once: pages are shown before they are whole.
+    fake.arrives = { it % 7 == 0L }
+    view.isSmoothScrubbing = true
+    show()
+    for (level in 0..5) {
+      view.snapTo(level)
+      frames(30)
+      assertEquals("level $level at rest", 0, blank())
+      for (k in 1..60) {
+        view.jumpTo(19_000 * k / 61)
+        frames()
+        if (k % 7 == 0) frames(25)
+        assertEquals("level $level, jump $k", 0, blank())
+      }
+      for (k in 1..12) {
+        drag(1500f, 500f, 2)
+        touch(MotionEvent.ACTION_UP, 400f, 500f)
+        frames(k)
+        assertEquals("level $level, fling $k", 0, blank())
+      }
+    }
+  }
+
   // ---- the scrubber
 
   private fun scrubTo(fraction: Float) {
