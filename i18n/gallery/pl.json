@@ -1676,6 +1676,12 @@
   "view_person": "Pokaż osobę",
   "view_space": "Zobacz Space",
   "view_tag": "Pokaż etykietę",
+  "widget_album_empty_hint": "Gdy wybór nie zawiera zdjęć, widżet pokazuje dowolne z twoich.",
+  "widget_random_description": "Zdjęcie z twojej biblioteki, ulubionych lub albumu.",
+  "widget_random_title": "Losowe zdjęcie",
+  "widget_show_album_name": "Pokaż nazwę albumu",
+  "widget_sign_in": "Zaloguj się, aby zobaczyć tu swoje zdjęcia",
+  "widget_unreachable": "Nie można połączyć się z serwerem",
   "workflow_close_summary": "Zamknij podsumowanie",
   "workflow_space_album_choose_space_first": "Najpierw wybierz Space",
   "workflow_space_unavailable": "Space niedostępny"

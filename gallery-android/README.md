@@ -169,8 +169,20 @@ What only the server knows is a `ServerList` from the one `ServerLists`: kept pe
 a change invalidated its topic (`CollectionTopics`), or with `eachVisit`. Later server lists are made the same way
 (`LiveCollectionLists`). The server's answers are read by hand: the generated models fail on what an older server leaves out.
 
+## Widgets
+
+`feature:widget`: `WidgetRefresher` chooses a photo from what was synced (`WidgetPhotos`), asks the server whether it may still be
+seen, and puts it into `WidgetStore`, which holds no address and no secret; `PhotoWidget` draws what is there. Requests and pictures
+go through the session like every other, and its end empties the store (`sessionEnd`). `WidgetWork` is one periodic job per widget,
+without the system's network constraint, which asks for the internet. The names of receivers and worker never change.
+`WidgetHost` is the application; WorkManager is made when a widget first wants it, with job numbers of its own.
+
+`./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.app.WidgetOnDeviceTest`
+binds them as a launcher does, on an emulator where nobody is signed in.
+
 ## Generated, never committed
 
 - `core:rest`: models and calls from `open-api/immich-openapi-specs.json`, by `build-logic`'s `OpenApi` (its comment says
   why not OpenAPI Generator).
-- `ui:design`: string catalogs from `tools/brand-i18n.sh`, which runs the Flutter build's own merge and branding.
+- `ui:design`: string catalogs from `tools/brand-i18n.sh`, which runs the Flutter build's own merge and branding. The few strings
+  the system shows without the app (widget names) become resources too: `systemStrings`.
