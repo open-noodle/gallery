@@ -349,7 +349,7 @@ class ServerSignIn(
   private fun transport(endpoint: HttpUrl, place: String?, token: String? = null): HttpTransport {
     val scope = RequestScope(endpoint, headers(endpoint), token, cookies.current(), places.guard(place, allowPrivate = true))
     val clean = endpoint.newBuilder().username("").password("").build()
-    return HttpTransport(client, { clean }, { tag(RequestScope::class.java, scope) }, isOffline)
+    return HttpTransport(client, { clean }, { tag(RequestScope::class.java, scope) }, isOffline = isOffline)
   }
 
   private suspend inline fun <reified T> call(server: FoundServer, place: String?, vararg path: String, body: String? = null): T =
