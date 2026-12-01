@@ -105,7 +105,15 @@ fun MainButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
 }
 
 @Composable
-fun Confirm(title: String?, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun Confirm(
+  title: String?,
+  text: String,
+  confirm: String,
+  onConfirm: () -> Unit,
+  onDismiss: () -> Unit,
+  other: String = tr(S.cancel),
+  onOther: () -> Unit = onDismiss,
+) {
   AlertDialog(
     onDismissRequest = onDismiss,
     // A dialog is a window of its own and does not inherit it.
@@ -113,6 +121,6 @@ fun Confirm(title: String?, text: String, confirm: String, onConfirm: () -> Unit
     title = title?.let { { Text(it) } },
     text = { Text(text) },
     confirmButton = { TextButton(onConfirm, Modifier.testTag("confirm")) { Text(confirm) } },
-    dismissButton = { TextButton(onDismiss) { Text(tr(S.cancel)) } },
+    dismissButton = { TextButton(onOther, Modifier.testTag("other")) { Text(other) } },
   )
 }

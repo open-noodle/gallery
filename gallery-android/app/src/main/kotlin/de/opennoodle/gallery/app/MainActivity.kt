@@ -24,15 +24,12 @@ import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.rest.connect.ServerVersion
 import de.opennoodle.gallery.feature.connect.ConnectModel
 import de.opennoodle.gallery.feature.connect.OAuthBrowser
-import de.opennoodle.gallery.feature.connect.Step
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.ProvideMotionPolicy
 import de.opennoodle.gallery.ui.motion.rememberHaptics
 import kotlinx.coroutines.async
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -66,8 +63,8 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     browser = OAuthBrowser(this, this, ComponentName(this, OAuthCallbackActivity::class.java), ::answered)
     lifecycleScope.launch { connect.pages.collect { if (!browser.open(it)) connect.noBrowser() } }
-    // No server is chosen, so no sign-in is under way.
-    lifecycleScope.launch { connect.state.map { it.step == Step.Address }.distinctUntilChanged().collect { if (it) browser.done() } }
+    // Only the end of the attempt ends the claim on the scheme, not whoever sends an answer.
+    lifecycleScope.launch { connect.awaitsBrowser.collect { if (it == false) browser.done() } }
     if (savedInstanceState == null) open(intent)
     keepSplashUntilReady()
     setContent {
@@ -98,10 +95,7 @@ class MainActivity : ComponentActivity() {
     }
   }
 
-  private fun answered(callback: String?) {
-    browser.done()
-    connect.oauthAnswered(callback)
-  }
+  private fun answered(callback: String?) = connect.oauthAnswered(callback)
 
   private fun keepSplashUntilReady() {
     val content = findViewById<android.view.View>(android.R.id.content)

@@ -6,8 +6,8 @@ import androidx.lifecycle.viewModelScope
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.rest.connect.FindResult
 import de.opennoodle.gallery.core.rest.connect.FoundServer
-import de.opennoodle.gallery.core.rest.connect.OAuthRequest
 import de.opennoodle.gallery.core.rest.connect.OAuthStart
+import de.opennoodle.gallery.core.rest.connect.PendingAccount
 import de.opennoodle.gallery.core.rest.connect.PendingPassword
 import de.opennoodle.gallery.core.rest.connect.ServerVersion
 import de.opennoodle.gallery.core.rest.connect.SignIn
@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -32,6 +34,9 @@ sealed interface Question {
   data class PlainHttp(val server: String) : Question
 
   data class Redirect(val from: String, val to: String) : Question
+
+  /** [user] signed in at another address before. */
+  data class SameServer(val address: String, val user: String) : Question
 }
 
 sealed interface Problem {
@@ -82,7 +87,10 @@ data class ConnectState(
   val passwordChanged: Boolean = false,
 )
 
-/** The sign-in form. Address, e-mail, step and a running OAuth attempt survive the process; passwords are never saved. */
+/**
+ * The sign-in form. Address, e-mail and step survive the process; no password does, neither the user's nor a proxy's. A
+ * running OAuth attempt is [SignIn]'s to keep.
+ */
 class ConnectModel(
   private val saved: SavedStateHandle,
   private val signIn: Deferred<SignIn>,
@@ -91,9 +99,10 @@ class ConnectModel(
   scope: CoroutineScope? = null,
 ) : ViewModel() {
   private val scope = scope ?: viewModelScope
-  private var server: FoundServer? = saved.get<String>(SERVER)?.let { json.decodeFromString(it) }
-  private var oauth: OAuthRequest? = saved.get<String>(OAUTH)?.let { json.decodeFromString(it) }
+  private var server: FoundServer? =
+    saved.get<String>(SERVER)?.let { json.decodeFromString(FoundServer.serializer(), it) }?.takeUnless { it.isIncomplete }
   private var pending: PendingPassword? = null
+  private var account: PendingAccount? = null
   private var work: Job? = null
   private var allowedPlain: String? = saved[PLAIN]
   private var whenAllowed: (() -> Unit)? = null
@@ -104,6 +113,9 @@ class ConnectModel(
   val state: StateFlow<ConnectState> = current.asStateFlow()
 
   private val browser = Channel<String>(Channel.CONFLATED)
+
+  /** An answer from a browser is waited for. Null until that is known. */
+  val awaitsBrowser: Flow<Boolean?> = flow { emitAll(signIn.await().awaitsBrowser) }
 
   /** Pages to open for OAuth. */
   val pages: Flow<String> = browser.receiveAsFlow()
@@ -118,7 +130,7 @@ class ConnectModel(
   }
 
   fun setAddress(text: String) {
-    saved[ADDRESS] = text
+    saved[ADDRESS] = SignIn.withoutPassword(text)
     current.update { it.copy(address = text, problem = null) }
   }
 
@@ -134,7 +146,7 @@ class ConnectModel(
     if (text.isBlank()) return problem(Problem.EmptyAddress)
     start(Busy.Find) { signIn ->
       if (!signIn.isAddress(text)) return@start problem(Problem.Find(FindResult.Reason.InvalidAddress))
-      if (signIn.exposesSecrets(text) && allowedPlain != text) return@start ask(Question.PlainHttp(text.substringAfterLast('@'))) {
+      if (signIn.exposesSecrets(text) && allowedPlain != text) return@start ask(Question.PlainHttp(SignIn.withoutPassword(text))) {
         allow(text)
         find()
       }
@@ -155,6 +167,7 @@ class ConnectModel(
     val server = (signIn.findDemo() as? FindResult.Found)?.server ?: return@start problem(Problem.Demo)
     when (val result = signIn.withDemo(server)) {
       SignInResult.SignedIn -> reset()
+      is SignInResult.SameServer -> finish(result, Problem.Demo)
       else -> problem(Problem.Demo)
     }
   }
@@ -165,8 +178,7 @@ class ConnectModel(
       start(Busy.OAuth) { signIn ->
         when (val start = signIn.startOAuth(server)) {
           is OAuthStart.Ready -> {
-            remember(start.request)
-            browser.send(start.request.url)
+            browser.send(start.url)
           }
           OAuthStart.Disabled -> problem(Problem.OAuthOff)
           is OAuthStart.Failed -> problem(if (start.error.isSilence) Problem.Unreachable else Problem.OAuthUnreachable)
@@ -175,23 +187,28 @@ class ConnectModel(
     }
   }
 
-  /** [callback] is null when the browser was closed. The answer may still come, so the attempt is kept. */
+  /**
+   * [callback] is null when the browser was closed; the answer may still come. One that is not ours, whoever sent it,
+   * changes nothing.
+   */
   fun oauthAnswered(callback: String?) {
     if (callback == null) return
-    val request = oauth
-    val server = server
-    if (request == null || server == null) return
-    start(Busy.OAuth) { signIn ->
-      val result = signIn.finishOAuth(server, request, callback)
-      // An answer to something else does not use up the attempt.
-      if (result != SignInResult.Failed(AppError.Validation(null))) remember(null)
+    scope.launch {
+      val result = signIn.await().finishOAuth(callback)
+      if (result == SignInResult.NotOurs) return@launch
+      work?.cancel()
+      current.update { it.copy(busy = null, problem = null) }
       finish(result, Problem.OAuth(null))
     }
   }
 
   fun noBrowser() {
-    remember(null)
+    endOAuth()
     problem(Problem.NoBrowser)
+  }
+
+  private fun endOAuth() {
+    scope.launch { signIn.await().run { if (awaitsBrowser.value == true) cancelOAuth() } }
   }
 
   /** Reads how the server signs in, if that failed. */
@@ -221,7 +238,7 @@ class ConnectModel(
       is Step.Login -> {
         server = null
         saved.remove<String>(SERVER)
-        remember(null)
+        endOAuth()
         current.update { it.copy(step = Step.Address, busy = null, problem = null, passwordChanged = false) }
       }
       is Step.ChangePassword -> {
@@ -237,6 +254,11 @@ class ConnectModel(
     val question = current.value.question ?: return
     current.update { it.copy(question = null) }
     val then = whenAllowed.also { whenAllowed = null }
+    if (question is Question.SameServer) {
+      val given = account ?: return
+      account = null
+      return start(Busy.Password) { finish(it.answerSameServer(given, yes), Problem.NotSaved) }
+    }
     if (!yes) return
     when (question) {
       is Question.PlainHttp -> then?.invoke()
@@ -244,7 +266,16 @@ class ConnectModel(
         setAddress(question.to)
         find()
       }
+      is Question.SameServer -> Unit
     }
+  }
+
+  /** Neither yes nor no. */
+  fun dismiss() {
+    whenAllowed = null
+    current.update { it.copy(question = null) }
+    account?.let { given -> scope.launch { signIn.await().forget(given) } }
+    account = null
   }
 
   private fun overHttp(server: FoundServer, then: () -> Unit) {
@@ -257,7 +288,7 @@ class ConnectModel(
 
   private fun allow(address: String) {
     allowedPlain = address
-    saved[PLAIN] = address
+    saved[PLAIN] = SignIn.withoutPassword(address)
   }
 
   private fun ask(question: Question, then: (() -> Unit)? = null) {
@@ -294,7 +325,11 @@ class ConnectModel(
   private fun finish(result: SignInResult, refused: Problem) {
     when (result) {
       SignInResult.SignedIn -> reset()
-      SignInResult.Cancelled -> Unit
+      SignInResult.Cancelled, SignInResult.NotOurs -> Unit
+      is SignInResult.SameServer -> {
+        account = result.pending
+        ask(Question.SameServer(result.pending.address, result.pending.user))
+      }
       is SignInResult.MustChangePassword -> {
         pending = result.pending
         current.update { it.copy(step = Step.ChangePassword(result.pending.name), passwordChanged = false) }
@@ -316,14 +351,9 @@ class ConnectModel(
   private fun reset() {
     server = null
     pending = null
-    listOf(SERVER, OAUTH, EMAIL, ADDRESS, PLAIN).forEach { saved.remove<String>(it) }
-    oauth = null
-    current.value = ConnectState(current.value.address, "")
-  }
-
-  private fun remember(request: OAuthRequest?) {
-    oauth = request
-    if (request == null) saved.remove<String>(OAUTH) else saved[OAUTH] = json.encodeToString(OAuthRequest.serializer(), request)
+    account = null
+    listOf(SERVER, EMAIL, ADDRESS, PLAIN).forEach { saved.remove<String>(it) }
+    current.value = ConnectState(SignIn.withoutPassword(current.value.address), "")
   }
 
   private fun problem(problem: Problem) = current.update { it.copy(problem = problem) }
@@ -345,7 +375,6 @@ class ConnectModel(
     private const val ADDRESS = "connect.address"
     private const val EMAIL = "connect.email"
     private const val SERVER = "connect.server"
-    private const val OAUTH = "connect.oauth"
     private const val PLAIN = "connect.plain"
     private val json = Json { ignoreUnknownKeys = true }
 

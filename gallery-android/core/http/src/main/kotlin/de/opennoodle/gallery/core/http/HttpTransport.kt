@@ -10,7 +10,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import okhttp3.Call
 import okhttp3.Callback
-import okhttp3.CookieJar
 import okhttp3.Dispatcher
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
@@ -25,12 +24,11 @@ import kotlin.coroutines.resumeWithException
 
 /**
  * The one client. Images, video, uploads and the socket take theirs from [OkHttpClient.newBuilder], so identity, log,
- * credentials and certificates stay on.
+ * credentials and certificates stay on. It follows no redirect: a body, a token and a certificate belong to one server.
  */
 fun galleryHttpClient(
   identity: ClientIdentity,
   log: FileLog,
-  cookies: CookieJar = CookieJar.NO_COOKIES,
   tls: ClientTls? = null,
 ): OkHttpClient =
   OkHttpClient.Builder()
@@ -38,7 +36,8 @@ fun galleryHttpClient(
     .addInterceptor(RequestLog(log))
     .addNetworkInterceptor(CredentialsInterceptor)
     .addNetworkInterceptor(NoStoredFailures)
-    .cookieJar(cookies)
+    .followRedirects(false)
+    .followSslRedirects(false)
     .apply { if (tls != null) sslSocketFactory(tls.socketFactory, tls.trustManager) }
     .dispatcher(Dispatcher().apply { maxRequestsPerHost = 64 })
     .connectTimeout(Duration.ofSeconds(10))
@@ -69,10 +68,12 @@ class HttpTransport(
       client.newCall(build(base, request)).answer()
     } catch (e: ServerUnavailable) {
       throw AppException(e.error, e)
+    } catch (e: Refused) {
+      throw AppException(e.unavailable.error, e)
     } catch (e: IOException) {
       throw AppException(if (isOffline()) AppError.Offline else AppError.Unreachable, e)
     }
-    if (response.foreign) throw AppException(AppError.Unreachable)
+    if (response.foreign || response.redirect != null) throw AppException(AppError.Unreachable)
     return if (response.code in 200..299) response.body else throw AppException(errorFor(response.code, response.body))
   }
 
@@ -90,7 +91,7 @@ class HttpTransport(
       .tag(Asked::class.java, Asked(url)).apply(decorate).build()
   }
 
-  /** Where a request was meant to go, for an answer that a redirect brought from somewhere else. */
+  /** Where a request was meant to go. */
   internal class Asked(val url: HttpUrl)
 
   companion object {
@@ -98,7 +99,7 @@ class HttpTransport(
     internal fun Response.isForeign(): Boolean {
       val asked = request.tag(Asked::class.java)?.url
       val page = body.contentType()?.let { it.type == "text" && it.subtype == "html" } ?: false
-      return (page && code != 413) || code == 511 || (asked != null && asked.host != request.url.host)
+      return (page && code != 413) || code == 511 || (asked != null && !asked.sameOrigin(request.url))
     }
 
     private val JSON = "application/json".toMediaType()

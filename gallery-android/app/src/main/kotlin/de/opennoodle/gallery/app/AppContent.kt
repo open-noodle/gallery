@@ -17,6 +17,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -69,7 +70,7 @@ fun AppContent(graph: AppGraph, model: MainViewModel, connect: ConnectModel, mai
       if (main.session is SessionState.Active) Connected(graph, ready, model) else Connect(main, connect, model)
     } else {
       BackPage(page, model::pop) {
-        states.SaveableStateProvider("$page") { Page(page, graph, ready, model, activity) }
+        states.SaveableStateProvider("$page") { Page(page, graph, ready, model, connect, activity) }
       }
     }
   }
@@ -90,6 +91,7 @@ private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel
       override fun retryOptions() = connect.retryOptions()
       override fun changePassword(current: String, new: String) = connect.changePassword(current, new)
       override fun answer(yes: Boolean) = connect.answer(yes)
+      override fun dismiss() = connect.dismiss()
       override fun back() {
         connect.back()
       }
@@ -105,24 +107,35 @@ private fun Connected(graph: AppGraph, core: AppCore, model: MainViewModel) {
   val link by core.connection.link.collectAsStateWithLifecycle()
   val facts by core.facts.state.collectAsStateWithLifecycle()
   val name = androidx.compose.ui.res.stringResource(R.string.app_name)
+  var approving by remember { mutableStateOf(false) }
+  var signOutFailed by rememberSaveable { mutableStateOf(false) }
   ConnectedScreen(
-    ConnectedState(name, core.sessions.secret?.user, link, facts),
+    ConnectedState(name, core.sessions.secret?.user, link, facts, approving, signOutFailed),
     onSettings = { model.push(Route.Settings) },
-    onSignOut = { graph.scope.launch { core.signIn.signOut() } },
+    onApproveNetwork = {
+      approving = true
+      graph.scope.launch {
+        val session = (core.sessions.state.value as? SessionState.Active)?.session
+        val shown = link?.unverifiedNetwork
+        if (session != null && shown != null) core.connection.approveNetwork(session, shown)
+        approving = false
+      }
+    },
+    onSignOut = { graph.scope.launch { signOutFailed = !core.signIn.signOut() } },
   )
 }
 
 @Composable
-private fun Page(page: Route, graph: AppGraph, core: AppCore, model: MainViewModel, activity: Activity) {
+private fun Page(page: Route, graph: AppGraph, core: AppCore, model: MainViewModel, connect: ConnectModel, activity: Activity) {
   val scope = rememberCoroutineScope()
   val back = model::pop
   when (page) {
     Route.Settings -> SettingsScreen({ back() }, { model.push(it) })
     Route.LanguageSettings -> LanguageScreen(graph.strings.shipped, graph.language.current(), { graph.language.choose(it, activity) }, { back() })
-    Route.AdvancedSettings -> Advanced(graph, core, model, activity)
-    Route.HeaderSettings -> {
+    Route.AdvancedSettings -> Advanced(graph, core, model, connect, activity)
+    is Route.HeaderSettings -> {
       val headers by core.settings.headers.collectAsStateWithLifecycle()
-      HeadersScreen(headers, { graph.scope.launch { core.settings.setHeaders(it) }; back() }, { back() })
+      HeadersScreen(page.origin, headers[page.origin].orEmpty(), { graph.scope.launch { core.settings.setHeaders(page.origin, it) }; back() }, { back() })
     }
     Route.Logs -> {
       var lines by remember { mutableStateOf<List<String>?>(null) }
@@ -145,20 +158,25 @@ private fun Page(page: Route, graph: AppGraph, core: AppCore, model: MainViewMod
 }
 
 @Composable
-private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, activity: Activity) {
+private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, connect: ConnectModel, activity: Activity) {
   val level by core.appLog.level.collectAsStateWithLifecycle()
   val headers by core.settings.headers.collectAsStateWithLifecycle()
   val certificate by core.settings.certificate.collectAsStateWithLifecycle()
   var message by remember { mutableStateOf<CertificateMessage?>(null) }
+  val link by core.connection.link.collectAsStateWithLifecycle()
+  // What headers and certificate are for: the server in use, or the one about to be.
+  val server = link?.address ?: connect.state.collectAsStateWithLifecycle().value.address
   val actions = remember(core) {
     object : AdvancedActions {
       override fun setLevel(level: LogLevel) {
         graph.scope.launch { core.appLog.setLevel(level) }
       }
 
-      override fun openHeaders() = model.push(Route.HeaderSettings)
+      override fun originOf(address: String) = core.settings.originOf(address)
 
-      override fun importCertificate(file: android.net.Uri, password: String) {
+      override fun openHeaders(origin: String) = model.push(Route.HeaderSettings(origin))
+
+      override fun importCertificate(origin: String, file: android.net.Uri, password: String) {
         graph.scope.launch {
           val bytes = withContext(Dispatchers.IO) {
             try {
@@ -167,13 +185,13 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, activ
               null
             }
           }
-          val imported = bytes != null && core.settings.importCertificate(bytes, password)
+          val imported = bytes != null && core.settings.importCertificate(origin, bytes, password)
           message = if (imported) CertificateMessage.Imported else CertificateMessage.Invalid
         }
       }
 
-      override fun useInstalledCertificate(alias: String) {
-        graph.scope.launch { core.settings.useInstalledCertificate(alias) }
+      override fun useInstalledCertificate(origin: String, alias: String) {
+        graph.scope.launch { core.settings.useInstalledCertificate(origin, alias) }
       }
 
       override fun removeCertificate() {
@@ -184,7 +202,7 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, activ
       }
     }
   }
-  AdvancedScreen(AdvancedState(level, headers, certificate, message), actions, { model.pop() })
+  AdvancedScreen(AdvancedState(level, server, headers, certificate, message), actions, { model.pop() })
 }
 
 private fun InputStream.readAtMost(limit: Int): ByteArray {

@@ -1,14 +1,46 @@
 package de.opennoodle.gallery.core.rest.connect
 
 import de.opennoodle.gallery.core.api.SessionPort
+import de.opennoodle.gallery.core.http.ServerAddress
+import de.opennoodle.gallery.core.http.forDisplay
 import de.opennoodle.gallery.core.model.AppError
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/** A server that answered. Not a data class: its endpoint may hold a proxy's password, which no log may show. */
+/**
+ * A server that answered. What is written of it holds no secret: a proxy's user name and password stay in memory, and are
+ * [lost][isIncomplete] with it.
+ */
 @Serializable
-class FoundServer(internal val endpoint: String, val address: String, val isPlainHttp: Boolean, val facts: ServerFacts) {
-  internal fun with(facts: ServerFacts) = FoundServer(endpoint, address, isPlainHttp, facts)
+class FoundServer internal constructor(
+  internal val endpoint: String,
+  val address: String,
+  val isPlainHttp: Boolean,
+  val facts: ServerFacts,
+  private val hasUserInfo: Boolean = false,
+  @Transient internal val secretEndpoint: String? = null,
+) {
+  /** For screens and their tests. [ServerSignIn] makes the ones that work. */
+  constructor(endpoint: String, address: String, isPlainHttp: Boolean, facts: ServerFacts) :
+    this(endpoint, address, isPlainHttp, facts, false, null)
+
+  /** It came back from saved state without the proxy's password; the address has to be typed again. */
+  val isIncomplete: Boolean get() = hasUserInfo && secretEndpoint == null
+
+  /** With user name and password. */
+  internal val url: HttpUrl get() = (secretEndpoint ?: endpoint).toHttpUrl()
+
+  internal fun with(facts: ServerFacts) = FoundServer(endpoint, address, isPlainHttp, facts, hasUserInfo, secretEndpoint)
+
+  companion object {
+    internal fun of(url: HttpUrl, facts: ServerFacts = ServerFacts()): FoundServer {
+      val clean = url.newBuilder().username("").password("").build()
+      return FoundServer("$clean", url.forDisplay(), !url.isHttps, facts, url != clean, "$url")
+    }
+  }
 }
 
 sealed interface FindResult {
@@ -31,16 +63,31 @@ sealed interface SignInResult {
   /** The user stopped at the identity provider. */
   data object Cancelled : SignInResult
 
+  /** The user is known from another address, and only the user can say whether it is the same server. */
+  class SameServer(val pending: PendingAccount) : SignInResult
+
+  /** An OAuth answer to something this app did not ask. Nothing happened. */
+  data object NotOurs : SignInResult
+
   data class Failed(val error: AppError) : SignInResult
 }
 
-class PendingPassword(internal val server: FoundServer, internal val token: String, val name: String)
+class PendingPassword(internal val server: FoundServer, internal val token: String, val name: String, internal val place: String? = null)
 
-@Serializable
-class OAuthRequest(val url: String, internal val state: String, internal val verifier: String)
+/** Signed in, and waiting to know whose data it is. */
+class PendingAccount internal constructor(
+  val address: String,
+  val user: String,
+  internal val complete: suspend (sameServer: Boolean) -> SignInResult,
+  internal val forget: suspend () -> Unit,
+) {
+  /** For screens and their tests. */
+  constructor(address: String, user: String) : this(address, user, { SignInResult.SignedIn }, { })
+}
 
 sealed interface OAuthStart {
-  class Ready(val request: OAuthRequest) : OAuthStart
+  /** [url] is the page to open. The rest of the attempt is kept, sealed, until it ends. */
+  data class Ready(val url: String) : OAuthStart
 
   data object Disabled : OAuthStart
 
@@ -72,8 +119,21 @@ interface SignIn {
 
   suspend fun startOAuth(server: FoundServer): OAuthStart
 
+  /**
+   * An attempt is under way, perhaps since before this process; null until that is known. Whatever signs in or out ends it,
+   * and its answer, if one still comes, is nobody's.
+   */
+  val awaitsBrowser: StateFlow<Boolean?>
+
   /** [callback] is the whole URL the browser came back with. */
-  suspend fun finishOAuth(server: FoundServer, request: OAuthRequest, callback: String): SignInResult
+  suspend fun finishOAuth(callback: String): SignInResult
+
+  suspend fun cancelOAuth()
+
+  suspend fun answerSameServer(pending: PendingAccount, same: Boolean): SignInResult
+
+  /** Gives up [pending]; nobody is signed in. */
+  suspend fun forget(pending: PendingAccount)
 
   /** Null when it worked. */
   suspend fun changePassword(pending: PendingPassword, current: String, new: String): AppError?
@@ -81,10 +141,19 @@ interface SignIn {
   /** Gives up [pending] without changing anything. */
   suspend fun forget(pending: PendingPassword)
 
-  /** Works without the server; the server is told if it can be. */
-  suspend fun signOut()
+  /** Works without the server; the server is told if it can be. False when the token could not be removed from this device. */
+  suspend fun signOut(): Boolean
 
   companion object {
+    /** [address] as it may be shown and saved, by the parser that decides where it goes. Empty for what is no address (yet). */
+    fun withoutPassword(address: String): String {
+      val url = ServerAddress.parse(address)?.url ?: return ""
+      if (url.username.isEmpty() && url.password.isEmpty()) return address
+      return url.newBuilder().username("").password("").build().toString().removeSuffix("/")
+    }
+
+    const val DEMO = "https://demo.opennoodle.de"
+
     /**
      * What every identity provider has registered. Branding also registers `de.opennoodle.gallery`, for the Flutter app
      * alone (`specs/2026-07-13-oauth-mobile-callback-dual-scheme.md`).

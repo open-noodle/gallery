@@ -59,6 +59,7 @@ interface ConnectActions {
   fun retryOptions()
   fun changePassword(current: String, new: String)
   fun answer(yes: Boolean)
+  fun dismiss()
   fun back()
   fun openSettings()
 }
@@ -73,11 +74,16 @@ fun ConnectScreen(frame: ConnectFrame, state: ConnectState, actions: ConnectActi
   when (val question = state.question) {
     is Question.PlainHttp -> Confirm(
       tr(S.connect_http_title), tr(S.connect_http_warning, "server" to question.server), tr(S.`continue`),
-      { actions.answer(true) }, { actions.answer(false) },
+      { actions.answer(true) }, actions::dismiss,
     )
     is Question.Redirect -> Confirm(
       tr(S.warning), tr(S.connect_redirect, "from" to question.from, "to" to question.to), tr(S.`continue`),
-      { actions.answer(true) }, { actions.answer(false) },
+      { actions.answer(true) }, actions::dismiss,
+    )
+    is Question.SameServer -> Confirm(
+      tr(S.connect_same_server), tr(S.connect_same_server_text, "user" to question.user, "address" to question.address),
+      tr(S.connect_same_server_yes), { actions.answer(true) }, actions::dismiss,
+      tr(S.connect_same_server_no), { actions.answer(false) },
     )
     null -> Unit
   }

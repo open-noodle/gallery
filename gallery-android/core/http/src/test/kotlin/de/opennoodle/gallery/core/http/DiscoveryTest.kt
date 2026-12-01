@@ -45,28 +45,50 @@ class DiscoveryTest {
   }
 
   @Test
-  fun `a well-known file may name a path or another server, which is pinged, not the first`() {
+  fun `a well-known file may name a path of the server`() {
     server.answers.remove("/api/server/ping")
     server.answers["/photos/api/server/ping"] = { json("""{"res":"pong"}""") }
     server.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"/photos/api"}}""") }
     assertEquals(Discovered.Found(server.url("/photos/api")), resolve(server.url("/")))
-    server.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"${other.url("/api")}"}}""") }
-    assertEquals(Discovered.Found(other.url("/api")), resolve(server.url("/")))
-    assertEquals(listOf("/api/server/ping"), other.paths)
   }
 
   @Test
-  fun `a proxy's password goes with the same host, and never to another`() {
+  fun `another server in a well-known file is the user's to confirm, and is told nothing`() {
+    headers = listOf(CustomHeader("X-Secret", "s"))
+    server.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"http://x:y@${other.web.hostName}:${other.web.port}/api"}}""") }
+    assertEquals(Discovered.Elsewhere(other.url("/api")), resolve(server.url("/").newBuilder().username("me").password("pw").build()))
+    assertEquals(listOf("/api/server/ping"), other.paths)
+    val asked = other.requests.single().headers
+    assertEquals(listOf(null, null, null), listOf("X-Secret", "Authorization", "Cookie").map { asked[it] })
+    other.answers.remove("/api/server/ping")
+    assertEquals("nor is it offered when it is none", Discovered.NotAServer, resolve(server.url("/")))
+  }
+
+  @Test
+  fun `a server with https never sends to one without`() {
+    val secure = FakeServer()
+    val held = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
+    val tls = HandshakeCertificates.Builder().heldCertificate(held).addTrustedCertificate(held.certificate).build()
+    secure.web.useHttps(tls.sslSocketFactory())
+    secure.start()
+    val trusting = client.newBuilder().sslSocketFactory(tls.sslSocketFactory(), tls.trustManager).build()
+    fun found() = runBlocking {
+      Discovery(trusting) { headers }.resolve(ServerAddress(secure.web.url("/").newBuilder().host("localhost").username("u").password("p").build()))
+    }
+    secure.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"${other.url("/api")}"}}""") }
+    assertTrue("it is asked itself", found() is Discovered.Found)
+    secure.answers["/.well-known/immich"] = { redirect("${other.url("/.well-known/immich")}") }
+    assertEquals(Discovered.NotAServer, found())
+    assertEquals(emptyList<String>(), other.paths)
+    secure.web.close()
+  }
+
+  @Test
+  fun `a proxy's password goes to its own server, and stays with it`() {
     server.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"/api"}}""") }
     val found = resolve(server.url("/").newBuilder().username("me").password("pw").build()) as Discovered.Found
     assertEquals(listOf("me", "pw"), listOf(found.endpoint.username, found.endpoint.password))
     assertTrue(server.requests.all { it.headers["Authorization"] == "Basic bWU6cHc=" })
-    // MockWebServer answers on every loopback name.
-    val elsewhere = other.url("/api").newBuilder().host(if (server.web.hostName == "localhost") "127.0.0.1" else "localhost").build()
-    server.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"$elsewhere"}}""") }
-    val moved = resolve(server.url("/").newBuilder().username("me").password("pw").build()) as Discovered.Found
-    assertEquals("", moved.endpoint.username)
-    assertNull(other.requests.single().headers["Authorization"])
   }
 
   @Test
@@ -104,11 +126,11 @@ class DiscoveryTest {
   fun `a redirect to another server is reported, and nothing is sent there`() {
     headers = listOf(CustomHeader("X-Secret", "s"))
     server.answers["/.well-known/immich"] = { redirect("${other.url("/.well-known/immich")}") }
-    assertEquals(Discovered.Redirects(other.url("/.well-known/immich")), resolve(server.url("/")))
+    assertEquals(Discovered.Elsewhere(other.url("/.well-known/immich")), resolve(server.url("/")))
     assertEquals(emptyList<String>(), other.paths)
     server.answers.remove("/.well-known/immich")
     server.answers["/api/server/ping"] = { redirect("${other.url("/login")}", 302) }
-    assertEquals(Discovered.Redirects(other.url("/login")), resolve(server.url("/")))
+    assertEquals(Discovered.Elsewhere(other.url("/login")), resolve(server.url("/")))
     assertEquals(emptyList<String>(), other.paths)
   }
 

@@ -18,7 +18,7 @@ sealed interface Route {
   data object AdvancedSettings : Route
 
   @Serializable
-  data object HeaderSettings : Route
+  data class HeaderSettings(val origin: String) : Route
 
   @Serializable
   data object Logs : Route
