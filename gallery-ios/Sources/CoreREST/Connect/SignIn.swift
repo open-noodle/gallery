@@ -124,6 +124,9 @@ public protocol SignIn: Sendable {
   var lastServer: String? { get }
   func isAddress(_ text: String) -> Bool
 
+  /// Which network this is, as far as it can be told: a warning counts for one.
+  var place: String { get }
+
   /// The address would carry the proxy's password or custom headers without encryption.
   func exposesSecrets(_ text: String) -> Bool
   func find(_ text: String) async throws -> FindResult
@@ -152,6 +155,10 @@ public protocol SignIn: Sendable {
 
   /// Works without the server; the server is told if it can be. False when the token could not be removed from this device.
   func signOut() async -> Bool
+}
+
+extension SignIn {
+  public var place: String { "" }
 }
 
 public enum SignInAddress {

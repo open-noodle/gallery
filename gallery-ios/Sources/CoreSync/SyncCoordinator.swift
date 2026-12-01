@@ -151,8 +151,9 @@ public final class SyncCoordinator: SyncStatusPort {
 
   /// The running sync, or a new one. Nil while nobody is signed in.
   private func start() -> Task<Bool, Never>? {
-    guard let session = active else { return nil }
-    return state.withLock { state in
+    state.withLock { state in
+      // In the lock, or the session that came meanwhile could be replaced by the one before.
+      guard let session = active else { return nil }
       if let current = state.current, current.session == session { return current.task }
       state.next += 1
       let id = state.next
@@ -227,26 +228,41 @@ public final class SyncCoordinator: SyncStatusPort {
   private func sync(_ session: Session) async throws -> SyncResult {
     let server = SyncServer(connection, session) { [log] in log.write($0, "sync", $1, nil) }
     let version = try await server.version()
-    guard let facts = SyncServerFacts.of(version: version, features: try await features(session, server)) else {
+    guard let facts = SyncServerFacts.of(version: version, features: try await features(session, server, version)) else {
       throw AppError.unreachable
     }
     return try await engine.sync(session, server, facts)
   }
 
-  /// What was declared last, when it cannot be read now: without it a reset would drop what the server still has.
-  private func features(_ session: Session, _ server: SyncServer) async throws -> JSONObject? {
+  /// What was declared last, when it cannot be read now, or when the same version says nothing of it any more: without it a
+  /// reset would drop what the server still has.
+  private func features(_ session: Session, _ server: SyncServer, _ version: JSONObject) async throws -> JSONObject? {
+    let names = ["major", "minor", "patch", "prerelease"]
+    let running = names.map { version.int($0).map(String.init) ?? "" }.joined(separator: ".")
+    var said: JSONObject?
     do {
-      let features = try await server.features()
-      try await cache.write(session.account, Self.features, features.json)
-      return features
+      said = try await server.features()
     } catch let error as AppError {
       try Task.checkCancellation()
       log.warning("sync", "no features", error)
-      return try await cache.read(session.account, Self.features).flatMap { JSONObject(parsing: $0) }
     }
+    let declared = said?.list(Self.types)?.compactMap { $0 as? String } ?? []
+    if declared.isEmpty {
+      let kept = try await cache.read(session.account, Self.features).flatMap { JSONObject(parsing: $0) }
+      if said == nil || kept?.text("version") == running { return kept }
+    }
+    let text = try JSONEncoder().encode(Declared(version: running, syncRequestTypes: declared.isEmpty ? nil : declared))
+    try await cache.write(session.account, Self.features, String(decoding: text, as: UTF8.self))
+    return declared.isEmpty ? .empty : said
+  }
+
+  private struct Declared: Codable {
+    let version: String
+    let syncRequestTypes: [String]?
   }
 
   private static let features = "sync.features"
+  private static let types = "syncRequestTypes"
 
   private static func error(_ error: any Error) -> AppError {
     switch error {
@@ -380,7 +396,12 @@ public final class SyncCoordinator: SyncStatusPort {
 
   private func keepTrying() async {
     var pause = timings.firstRetry
-    while !Task.isCancelled, await !sync() {
+    while !Task.isCancelled {
+      if await sync() {
+        pause = timings.firstRetry
+        // Of the syncs that events ask for: after one that fails nothing else asks.
+        _ = await status.first { !$0.isRunning && $0.error != nil }
+      }
       try? await Task.sleep(for: pause)
       pause = min(pause * 2, timings.longestRetry)
     }
@@ -389,18 +410,20 @@ public final class SyncCoordinator: SyncStatusPort {
   // MARK: The server's events
 
   private func listen(_ session: Session) async {
-    let pause = Box(timings.firstReconnect)
+    var pause = timings.firstReconnect
     while !Task.isCancelled {
-      let uploads = Batcher<ServerEvent>(quiet: timings.uploadsQuiet, longest: timings.uploadsLongest) { [self] batch in
+      let uploads = Batcher<ServerEvent>(
+        quiet: timings.uploadsQuiet, longest: timings.uploadsLongest, onDropped: { [weak self] in self?.request() }
+      ) { [self] batch in
         _ = await store(session, read(uploads: batch))
       }
-      await events.listen(session) { [self] event in
-        if event.name == ServerEvents.connected { pause.value = timings.firstReconnect }
-        await handle(session, event, uploads)
-      }
+      let began = ContinuousClock.now
+      await events.listen(session) { [self] event in await handle(session, event, uploads) }
       await uploads.stop()
-      try? await Task.sleep(for: pause.value)
-      pause.value = min(pause.value * 2, timings.longestReconnect)
+      // One that opens and ends at once is no connection.
+      if ContinuousClock.now - began >= timings.longestReconnect { pause = timings.firstReconnect }
+      try? await Task.sleep(for: pause)
+      pause = min(pause * 2, timings.longestReconnect)
     }
   }
 
@@ -416,6 +439,7 @@ public final class SyncCoordinator: SyncStatusPort {
     case "on_new_release":
       guard let news = event.data.flatMap(readRelease) else { return }
       described.withLock { if $0 == session { release.set(news) } }
+    case ServerEvents.unread: request()
     case let name where Self.changes.contains(name): request()
     default: break
     }

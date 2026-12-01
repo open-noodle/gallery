@@ -15,9 +15,12 @@ public struct ServerURL: Hashable, Sendable {
   /// Encoded.
   public var query: String?
 
+  /// The longest path of an address that is kept and shown.
+  package static let longestPath = 500
+
   /// Nil for what is not one.
   public init?(_ text: String) {
-    guard let parts = URLComponents(string: text), let host = Self.checked(parts.encodedHost) else { return nil }
+    guard text.utf8.count <= 8_192, let parts = URLComponents(string: text), let host = Self.checked(parts.encodedHost) else { return nil }
     switch parts.scheme?.lowercased() {
     case "http": isHTTPS = false
     case "https": isHTTPS = true

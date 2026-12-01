@@ -15,10 +15,12 @@ public struct Notice: View {
   public enum Kind: Sendable { case note, warning, problem }
   private let text: String
   private let kind: Kind
+  private let aloud: String
 
-  public init(_ text: String, _ kind: Kind = .warning) {
+  public init(_ text: String, _ kind: Kind = .warning, aloud: String? = nil) {
     self.text = text
     self.kind = kind
+    self.aloud = aloud ?? text
   }
 
   public var body: some View {
@@ -30,8 +32,9 @@ public struct Notice: View {
         .accessibilityHidden(true)
     }
     .accessibilityElement(children: .combine)
-    .onAppear { AccessibilityNotification.Announcement(text).post() }
-    .onChange(of: text) { AccessibilityNotification.Announcement(text).post() }
+    .accessibilityLabel(aloud)
+    .onAppear { AccessibilityNotification.Announcement(aloud).post() }
+    .onChange(of: aloud) { AccessibilityNotification.Announcement(aloud).post() }
   }
 }
 
@@ -44,6 +47,7 @@ public struct PlainField: View {
   private let prompt: String?
   @State private var isShown = false
   @Environment(\.strings) private var tr
+  @Environment(\.scenePhase) private var phase
 
   public init(_ title: String, text: Binding<String>, content: Content, prompt: String? = nil) {
     self.title = title
@@ -53,6 +57,16 @@ public struct PlainField: View {
   }
 
   private var isSecret: Bool { content == .password || content == .newPassword }
+
+  /// The system keeps a picture of what is on the screen when the app leaves it. An address may hold a proxy's password.
+  static func hides(_ content: Content, _ text: String, in phase: ScenePhase) -> Bool {
+    guard phase != .active else { return false }
+    return switch content {
+    case .password, .newPassword: true
+    case .address: text.contains("@")
+    case .email, .text: false
+    }
+  }
 
   public var body: some View {
     HStack {
@@ -66,6 +80,7 @@ public struct PlainField: View {
       .environment(\.layoutDirection, .leftToRight)
       .autocorrectionDisabled()
       .modifier(Keyboard(content: content))
+      .opacity(Self.hides(content, text, in: phase) ? 0 : 1)
       if isSecret {
         Button(isShown ? tr(S.hide_password) : tr(S.show_password), systemImage: isShown ? "eye.slash" : "eye") { isShown.toggle() }
           .labelStyle(.iconOnly)

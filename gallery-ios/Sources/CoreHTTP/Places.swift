@@ -83,6 +83,12 @@ package struct Places: Sendable {
     ServerUnavailable(error: network.isConnected ? .unreachable : .offline, why: why, cause: cause, isHandshake: isHandshake)
   }
 
+  /// Holds what is asked over plain http to the network the user was on.
+  package func staying(_ place: String?) -> Guardian {
+    let objection = { @Sendable (url: ServerURL) in isSafe(url) || self.place() == place ? nil : unavailable("the network changed") }
+    return Guardian({ url, _ in objection(url) }, answered: objection)
+  }
+
   /// Asked in the moment a request is handed over. `stillValid` is asked too.
   package func guardian(_ place: String?, allowPrivate: Bool, stillValid: @escaping @Sendable () -> Bool = { true }) -> Guardian {
     Guardian { url, pinned in

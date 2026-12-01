@@ -97,6 +97,7 @@ public struct ApiCaller: Sendable {
 
   func fetch<T: Decodable>(_ request: ApiRequest) async throws -> T {
     let data = try await transport.execute(request)
+    guard isShallowJSON(data) else { throw AppError.bug(UndecodableAnswer()) }
     do {
       return try JSONDecoder().decode(T.self, from: data)
     } catch let error as DecodingError {
@@ -108,6 +109,8 @@ public struct ApiCaller: Sendable {
 /// The error's own text quotes the answer, which may hold anything, so only its kind is kept.
 struct UndecodableAnswer: Error, CustomStringConvertible {
   let description: String
+  init() { description = "undecodable answer: too deep" }
+
   init(_ error: DecodingError) {
     description = switch error {
     case .typeMismatch: "undecodable answer: type mismatch"

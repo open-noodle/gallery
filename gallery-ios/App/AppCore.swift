@@ -45,12 +45,8 @@ struct AppBase: Sendable {
 
   /// Everything of the app, as after installing it.
   func clear() throws {
-    try vault.wipe()
-    for folder in [Self.folder, .cachesDirectory, .temporaryDirectory] {
-      let inside = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
-      for file in inside { try FileManager.default.removeItem(at: file) }
-    }
     if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+    try InstallMarker.clear(vault, folders: [Self.folder, .cachesDirectory, .temporaryDirectory])
   }
 }
 

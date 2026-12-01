@@ -14,6 +14,9 @@ struct ServerEvent: Sendable {
 struct ServerEvents: Sendable {
   static let connected = "connect"
   private static let kept = 512
+  /// No event is longer. What is, is not read: the sync brings what it was about.
+  private static let longest = 65_536
+  static let unread = "unread"
   private static let pingInterval = 25_000
   private static let pingTimeout = 20_000
 
@@ -96,6 +99,7 @@ struct ServerEvents: Sendable {
 
   /// `["name", …]`, perhaps after the number of an acknowledgement nobody waits for.
   static func event(_ text: Substring) -> ServerEvent? {
+    guard text.utf8.count <= longest else { return ServerEvent(name: unread, data: nil) }
     let array = text.drop { $0.isASCII && $0.isNumber }
     guard let parts = parsedJSON(Data(array.utf8)) as? [Any], let name = parts.first as? String else {
       return nil
@@ -104,9 +108,10 @@ struct ServerEvents: Sendable {
   }
 
   /// How long a silent connection may still be one, in milliseconds: the server pings.
-  private static func patience(_ handshake: String) -> Int {
+  static func patience(_ handshake: String) -> Int {
     let json = JSONObject(parsing: handshake)
-    return (json?.int("pingInterval") ?? pingInterval) + (json?.int("pingTimeout") ?? pingTimeout)
+    let parts = [json?.int("pingInterval") ?? pingInterval, json?.int("pingTimeout") ?? pingTimeout]
+    return max(100, parts.reduce(0) { $0 + min(max($1, 0), 300_000) })
   }
 
   private final class Heard: Sendable {

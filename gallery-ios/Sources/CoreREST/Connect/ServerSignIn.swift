@@ -57,8 +57,9 @@ public final class ServerSignIn: SignIn {
     self.cookies = cookies
     self.demoServer = demoServer
     self.now = now
-    places = Places(network: network, resolve: resolve)
-    discovery = Discovery(wire, cookies: cookies) { settings.headers(for: $0) }
+    let places = Places(network: network, resolve: resolve)
+    self.places = places
+    discovery = Discovery(wire, cookies: cookies, guardian: { places.staying(places.place()) }) { settings.headers(for: $0) }
     // Signed in by whatever means, or out: the attempt of before is over.
     sessions.state.observe { [weak self] in self?.cancelOAuth() }
   }
@@ -66,6 +67,8 @@ public final class ServerSignIn: SignIn {
   // MARK: Finding a server
 
   public func isAddress(_ text: String) -> Bool { ServerAddress.parse(text) != nil }
+
+  public var place: String { places.place() ?? "" }
 
   public func exposesSecrets(_ text: String) -> Bool {
     guard let url = ServerAddress.parse(text)?.url else { return false }
@@ -91,7 +94,7 @@ public final class ServerSignIn: SignIn {
   private static func elsewhere(_ to: ServerURL) -> ServerURL {
     var url = to.clean
     url.query = nil
-    if !url.path.hasSuffix("/api") { url.path = "/" }
+    if !url.path.hasSuffix("/api") || url.path.utf8.count > ServerURL.longestPath { url.path = "/" }
     return url
   }
 
@@ -194,7 +197,7 @@ public final class ServerSignIn: SignIn {
       if let account = known.account { return try await activate(endpoint, place, login, me, account, key, after) }
       guard let last = known.last else { return try await activate(endpoint, place, login, me, store.newAccount(id), key, after) }
       return .sameServer(PendingAccount(
-        address: endpoint.forDisplay, user: [me.name, me.email].map(ServerText.line).first { !$0.isEmpty } ?? "",
+        address: endpoint.forDisplay, user: [me.name, me.email].map { ServerText.clean($0, limit: 64, keeps: 0) }.first { !$0.isEmpty } ?? "",
         complete: { [self] same in
           try await orLogOut(endpoint, place, login.accessToken.text) { [self] in
             let still = isStill(endpoint, place) ? key : nil
@@ -280,25 +283,31 @@ public final class ServerSignIn: SignIn {
 
   public func signOut() async -> Bool {
     cancelOAuth()
-    let secret = sessions.secret
-    let told = Task { [self] in
-      // Where the address was never verified it is told nothing, and the server keeps a session no one has a token for.
-      let place = places.place()
-      guard let secret, let url = ServerURL(secret.endpoint), let entry = places.entry(url, place), secret.verified.contains(entry) else { return }
-      await logOut(url, place, secret.token)
-    }
+    // Made here, with the cookies of this session: what the answer sets is not the next one's.
+    let farewell = farewell
+    let told = Task { if let farewell { await Self.logOut(farewell) } }
     var done = true
     do { try await sessions.signOut() } catch { done = !(error is SessionError) }
     await told.value
     return done
   }
 
-  /// Best effort. The session ends here whatever the server says.
+  /// Nil where the address was never verified: it is told nothing, and the server keeps a session no one has a token for.
+  private var farewell: SignInTransport? {
+    let place = places.place()
+    guard let secret = sessions.secret, let url = ServerURL(secret.endpoint), let entry = places.entry(url, place),
+          secret.verified.contains(entry) else { return nil }
+    return transport(url, place, secret.token, deadline: Self.logoutTimeout)
+  }
+
   private func logOut(_ endpoint: ServerURL, _ place: String?, _ token: String) async {
+    await Self.logOut(transport(endpoint, place, token, deadline: Self.logoutTimeout))
+  }
+
+  /// Best effort. The session ends here whatever the server says.
+  private static func logOut(_ transport: SignInTransport) async {
     // In a task of its own: whoever is cancelled still gives the token back.
-    await Task.detached { [self] in
-      _ = try? await transport(endpoint, place, token, deadline: Self.logoutTimeout).execute(ApiRequest(method: "POST", path: ["auth", "logout"]))
-    }.value
+    await Task.detached { _ = try? await transport.execute(ApiRequest(method: "POST", path: ["auth", "logout"])) }.value
   }
 
   // MARK: Calls

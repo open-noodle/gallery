@@ -25,7 +25,7 @@ struct BrokenStream: Error {
   let why: String
 }
 
-/// The server's side of a sync, for one session.
+/// The server's side of a sync, for one session and the address it has now: what came from one is not acknowledged at another.
 final class SyncServer: Sendable {
   struct Limits: Sendable {
     /// A run is cut here, so that memory stays bounded and a slow connection makes progress.
@@ -34,6 +34,9 @@ final class SyncServer: Sendable {
     /// The server may think for minutes before the next line. After this much silence it is asked whether it is still there.
     var doubtAfter = Duration.seconds(15)
     var longestLine = 16_000_000
+    /// Names of types are short, and a server has not many that this version does not know.
+    var longestType = 100
+    var held = 200
   }
 
   private let connection: ServerConnection
@@ -41,13 +44,15 @@ final class SyncServer: Sendable {
   private let log: SyncLog
   private let limits: Limits
   private let transport: any HTTPTransport
+  private let address: String?
 
   init(_ connection: ServerConnection, _ session: Session, limits: Limits = Limits(), log: @escaping SyncLog) {
     self.connection = connection
     self.session = session
     self.limits = limits
     self.log = log
-    transport = connection.transport(session)
+    address = connection.address(of: session)
+    transport = connection.transport(session, at: address)
   }
 
   func version() async throws -> JSONObject { try await get("version") }
@@ -70,7 +75,7 @@ final class SyncServer: Sendable {
     var body: [String: Any] = ["types": types.map(\.rawValue)]
     if reset { body["reset"] = true }
     let request = ApiRequest(method: "POST", path: ["sync", "stream"], body: try JSONSerialization.data(withJSONObject: body))
-    let answer = try await connection.stream(session, request, accept: "application/jsonlines+json")
+    let answer = try await connection.stream(session, request, accept: "application/jsonlines+json", at: address)
     let reader = RunReader(answer, limits: limits, log: log) { [connection] in await connection.check() }
     return RunStream(reader) { answer.cancel() }
   }
@@ -227,6 +232,7 @@ struct RunBuilder {
     // Not a line of this server's: whatever follows cannot be trusted either.
     guard let json = JSONObject(parsing: line) else { throw BrokenStream(why: "a line that is no JSON") }
     guard let type = json.text("type") else { throw BrokenStream(why: "a line without a type") }
+    guard type.utf8.count <= limits.longestType, held.count <= limits.held else { throw BrokenStream(why: "types of no server") }
     guard let entity = SyncEntity(rawValue: type), let change = read(entity, json.object("data") ?? .empty) else {
       // The server keeps it for a version that can read it: nothing of this type is acknowledged from here on.
       if held.insert(type).inserted { log(.error, "held back: \(type)") }
@@ -253,7 +259,7 @@ struct RunBuilder {
     do {
       return try entity.read(Payload(data))
     } catch {
-      log(.error, "unreadable \(entity): \((error as? Undecodable)?.why ?? "\(error)")")
+      if !held.contains(entity.rawValue) { log(.error, "unreadable \(entity): \((error as? Undecodable)?.why ?? "\(error)")") }
       return nil
     }
   }

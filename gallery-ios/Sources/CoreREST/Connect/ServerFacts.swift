@@ -68,7 +68,7 @@ public struct ServerFeatures: Hashable, Codable, Sendable {
     map = box.lenient(Bool.self, .map)
     smartSearch = box.lenient(Bool.self, .smartSearch)
     ocr = box.lenient(Bool.self, .ocr)
-    syncRequestTypes = box.lenient(Set<String>.self, .syncRequestTypes)
+    syncRequestTypes = box.lenient(Set<String>.self, .syncRequestTypes).map { Set($0.filter { $0.utf8.count <= 100 }.sorted().prefix(500)) }
     localTakenRange = box.lenient(Bool.self, .localTakenRange)
     searchOptions = box.lenient(Bool.self, .searchOptions)
     spatialScene = box.lenient(Bool.self, .spatialScene)
@@ -92,12 +92,14 @@ public struct ServerConfig: Hashable, Codable, Sendable {
 
   public init(from decoder: any Decoder) throws {
     let box = try decoder.container(keyedBy: CodingKeys.self)
-    oauthButtonText = box.lenient(String.self, .oauthButtonText)
-    loginPageMessage = box.lenient(String.self, .loginPageMessage)
+    // It is kept, with the form and in the cache, so it has a size.
+    func text(_ key: CodingKeys, _ limit: Int = 2_000) -> String? { box.lenient(String.self, key).map { String($0.unicodeScalars.prefix(limit)) } }
+    oauthButtonText = text(.oauthButtonText)
+    loginPageMessage = text(.loginPageMessage, 16_000)
     trashDays = box.lenient(Int.self, .trashDays)
-    externalDomain = box.lenient(String.self, .externalDomain)
-    mapDarkStyleUrl = box.lenient(String.self, .mapDarkStyleUrl)
-    mapLightStyleUrl = box.lenient(String.self, .mapLightStyleUrl)
+    externalDomain = text(.externalDomain)
+    mapDarkStyleUrl = text(.mapDarkStyleUrl)
+    mapLightStyleUrl = text(.mapLightStyleUrl)
     minFaces = box.lenient(Int.self, .minFaces)
   }
 }
