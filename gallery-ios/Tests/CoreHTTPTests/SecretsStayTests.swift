@@ -424,7 +424,8 @@ struct SecretsStayTests {
     rig.store.onSave.value = { if $0.secret?.verified.isEmpty == false { throw VaultError.failed(-1) } }
     _ = await rig.get(of: session)
     await eventually("ended") { rig.sessions.state.value == .expired(rig.alice) }
-    #expect(rig.store.value.secret == nil)
+    // The state comes first.
+    await eventually("no secret") { rig.store.value.secret == nil }
   }
 
   @Test func aProxysCookieThatComesAfterSignOutIsNotTheNextUsers() async throws {
