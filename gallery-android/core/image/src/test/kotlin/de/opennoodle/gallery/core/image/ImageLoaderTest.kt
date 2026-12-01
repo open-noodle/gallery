@@ -8,9 +8,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -44,11 +47,16 @@ class ImageLoaderTest {
         squares += isSquare
         decode(bytes.decodeToString(), side)
       },
-      thumbnails, previews, { preferRemote }, dispatcher, dispatcher,
+      thumbnails, previews, { preferRemote }, dispatcher, dispatcher, now = { test.currentTime },
     )
 
     suspend fun load(request: ImageRequest = cell()) = loader.load(request)
     suspend fun fails(request: ImageRequest = cell()): ImageError = runCatching { loader.load(request) }.exceptionOrNull() as ImageError
+    fun pass(ms: Long) {
+      test.advanceTimeBy(ms)
+      test.runCurrent()
+    }
+
     fun offline() {
       serverHas = { throw AppException(AppError.Offline) }
     }
@@ -150,20 +158,83 @@ class ImageLoaderTest {
   }
 
   @Test
-  fun `a request ends with the last who waits for it`() = scene {
+  fun `a request ends with the last who waits for it, unless somebody comes again`() = scene {
     var cancelled = false
     serverHas = { try { awaitCancellation() } finally { cancelled = true } }
     val one = test.launch { load() }
     val two = test.launch { load() }
     test.runCurrent()
     one.cancelAndJoin()
-    test.runCurrent()
+    pass(ImageLoader.LINGER + 1)
     assertFalse(cancelled)
     two.cancelAndJoin()
-    test.runCurrent()
+    pass(ImageLoader.LINGER - 100)
+    assertFalse("the answer may be on its way", cancelled)
+    pass(101)
     assertTrue(cancelled)
     serverHas = { "again".toByteArray() }
     assertEquals("again at 100", load().picture)
+  }
+
+  @Test
+  fun `the answer to what nobody waits for any more is kept, and is whose who asks again`() = scene {
+    serverHas = { delay(1_000); "x".toByteArray() }
+    val one = test.launch { load() }
+    pass(100)
+    one.cancelAndJoin()
+    pass(100)
+    val again = test.async { load() }
+    pass(700)
+    assertFalse(again.isCompleted)
+    pass(200)
+    assertEquals("x at 100", again.await().picture)
+    val other = cell(photo(remote = de.opennoodle.gallery.core.model.RemoteId(9, 9)))
+    val gone = test.launch { load(other) }
+    pass(100)
+    gone.cancelAndJoin()
+    pass(1_000)
+    assertEquals("x at 100", loader.near(other)?.picture)
+    assertEquals("one request each", 2, asked.size)
+  }
+
+  @Test
+  fun `what was not sent yet is not sent when nobody waits for it`() = scene {
+    serverHas = { awaitCancellation() }
+    val loads = List(10) { i -> test.launch { load(cell(photo(remote = de.opennoodle.gallery.core.model.RemoteId(9, i.toLong())))) } }
+    test.runCurrent()
+    assertEquals(6, asked.size)
+    loads.drop(6).forEach { it.cancelAndJoin() }
+    loads[0].cancelAndJoin()
+    pass(ImageLoader.LINGER + 1)
+    assertEquals(6, asked.size)
+    loads.forEach { it.cancel() }
+  }
+
+  @Test
+  fun `near is the phone and the disk, and asks no server`() = scene {
+    assertEquals(null, loader.near(cell()))
+    assertEquals("device", loader.near(cell(photo(device = deviceKey)))?.picture)
+    deviceHas = { throw ImageError.Missing() }
+    assertEquals(null, loader.near(cell(photo(device = deviceKey))))
+    assertEquals(null, loader.near(cell(photo(remote = null, device = deviceKey))))
+    assertFalse("Thumbnail" in asked)
+    load()
+    assertEquals("Thumbnail of the server at 100", loader.near(cell())?.picture)
+    assertEquals(1, asked.count { it == "Thumbnail" })
+    preferRemote = true
+    deviceHas = { "device" }
+    assertEquals("the server's comes first", null, loader.near(cell(photo(remote = de.opennoodle.gallery.core.model.RemoteId(9, 9), device = deviceKey))))
+  }
+
+  @Test
+  fun `a damaged file is not near, and heals`() = scene {
+    load()
+    val fine = decode
+    decode = { _, _ -> throw ImageError.Undecodable("text") }
+    assertEquals(null, loader.near(cell()))
+    assertEquals(0L, thumbnails.size)
+    decode = fine
+    assertEquals("Thumbnail of the server at 100", load().picture)
   }
 
   @Test
@@ -178,22 +249,21 @@ class ImageLoaderTest {
   }
 
   @Test
-  fun `at most eight requests at a time, the others wait their turn`() = scene {
-    var open = 0
-    var most = 0
+  fun `few thumbnails at a time, and a preview does not wait for them`() = scene {
+    val open = HashMap<ServerSize, Int>()
     val gate = CompletableDeferred<Unit>()
     serverHas = {
-      most = maxOf(most, ++open)
+      open.merge(it.size, 1, Int::plus)
       gate.await()
-      open--
       "x".toByteArray()
     }
-    val loads = List(20) { i -> test.async { load(cell(photo(remote = de.opennoodle.gallery.core.model.RemoteId(9, i.toLong())))) } }
+    fun remote(i: Int) = photo(remote = de.opennoodle.gallery.core.model.RemoteId(9, i.toLong()))
+    val cells = List(20) { i -> test.async { load(cell(remote(i))) } }
+    val previews = List(20) { i -> test.async { load(ImageRequest(remote(i), ImagePurpose.Preview, 1_000)) } }
     test.runCurrent()
-    assertEquals(8, open)
+    assertEquals(mapOf(ServerSize.Thumbnail to 6, ServerSize.Preview to 8), open)
     gate.complete(Unit)
-    loads.forEach { it.await() }
-    assertEquals(8, most)
+    (cells + previews).forEach { it.await() }
   }
 
   @Test
