@@ -75,7 +75,10 @@ internal enum class SyncEntity(val read: (Payload) -> Change) {
   AssetEditV1(::edit),
   AssetEditDeleteV1(remove(RemoteTable.AssetEdit, "editId")),
   AssetMetadataV1(::metadata),
-  AssetMetadataDeleteV1({ if (it.text("key") == MOBILE_METADATA) drop(RemoteTable.RemoteAssetCloudId, it.id("assetId")) else Change.None }),
+  AssetMetadataDeleteV1({ p ->
+    val asset = p.id("assetId")
+    if (p.text("key") == MOBILE_METADATA) drop(RemoteTable.RemoteAssetCloudId, asset) else Change.None
+  }),
   AssetOcrV1(::ocr),
   AssetOcrDeleteV1(remove("assetId") { id, _ -> deleteOcr(id) }),
   AssetFavoriteV1({ favorite(it, true) }),
@@ -286,8 +289,10 @@ private fun exif(p: Payload): Change {
 private fun edit(p: Payload): Change = editRow(p)?.let { put(RemoteTable.AssetEdit, *it) } ?: Change.None
 
 private fun editRow(p: Payload): Array<Any?>? {
+  val id = p.id("id")
+  val asset = p.id("assetId")
   val action = p.text("action").takeIf { it in setOf("crop", "rotate", "mirror") } ?: return null
-  return arrayOf(p.id("id"), p.id("assetId"), action, p.jsonText("parameters"), p.int("sequence"))
+  return arrayOf(id, asset, action, p.jsonText("parameters"), p.int("sequence"))
 }
 
 /** All edits of [asset], as an event brings them. */

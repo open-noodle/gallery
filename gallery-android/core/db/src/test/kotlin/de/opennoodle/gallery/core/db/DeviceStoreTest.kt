@@ -180,6 +180,20 @@ class DeviceStoreTest {
   }
 
   @Test
+  fun `what sync could not read holds the plan only where it decides about own photos, and nothing unavailable is in it either way`() = store {
+    store.put(volume, v1, listOf(file(1), file(2)))
+    store.choose(account, mapOf(DeviceAlbumId(volume, "camera") to AlbumSelection.Selected))
+    store.finish(volume, Checkpoint(v1, 1), longArrayOf(1), MediaAccess.Partial)
+    suspend fun held(decides: Boolean) = db.write { completeSync(world.session, 1, HeldBack(mapOf("AssetV9" to decides), emptySet())) }
+    held(decides = true)
+    assertEquals(BackupWork.Checking, db.read { backupWork(world.session, limit = 9, hashedOnly = false) })
+    assertEquals(BackupSummary.Checking, db.read { backupSummary(world.session) })
+    held(decides = false)
+    assertEquals(listOf(1L), (db.read { backupWork(world.session, limit = 9, hashedOnly = false) } as BackupWork.Page).items.map { it.device.id })
+    assertEquals(1, (db.read { backupSummary(world.session) } as BackupSummary.Known).counts.total)
+  }
+
+  @Test
   fun `the newest photos of albums that show are hashed first, rechecks last`() = store {
     store.put(volume, v1, listOf(file(1), file(2), file(3, bucket = "other"), file(4)))
     store.storeHashes(listOf(queue().first { it.key.id == 4L } to HashResult.Hashed(sha1("d"))))

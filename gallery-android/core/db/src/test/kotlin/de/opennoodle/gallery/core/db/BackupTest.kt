@@ -315,7 +315,7 @@ class BackupTest {
     album("selected", AlbumSelection.Selected)
     asset("remote", checksum = "same")
     file("photo", "selected", checksum = "same")
-    db.write { execute("UPDATE sync_state SET mark = mark + 1") }
+    db.write { execute("UPDATE sync_state SET mark = mark + 1, completed_mark = mark + 1") }
     assertEquals(listOf("photo"), candidates())
     assertEquals(Pair(0, 1), Pair(counts().backedUp, counts().waiting))
   }
