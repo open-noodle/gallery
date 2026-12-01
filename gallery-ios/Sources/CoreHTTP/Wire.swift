@@ -101,25 +101,6 @@ public struct Answer: Sendable {
   }
 }
 
-/// Nil for what is no JSON, and for JSON of a depth no server of ours has: `JSONSerialization` follows it until the stack ends.
-func parsedJSON(_ data: Data) -> Any? {
-  var depth = 0, inText = false, escaped = false
-  for byte in data {
-    if inText {
-      if escaped { escaped = false } else if byte == UInt8(ascii: "\\") { escaped = true } else if byte == UInt8(ascii: "\"") { inText = false }
-      continue
-    }
-    switch byte {
-    case UInt8(ascii: "\""): inText = true
-    case UInt8(ascii: "["), UInt8(ascii: "{"): depth += 1
-    case UInt8(ascii: "]"), UInt8(ascii: "}"): depth -= 1
-    default: break
-    }
-    if depth > 64 { return nil }
-  }
-  return try? JSONSerialization.jsonObject(with: data)
-}
-
 /// The only place with a `URLSession`. It keeps no cookie, no password and no answer, follows no redirect, and shows the client
 /// certificate to its own server alone. After a network change it goes on with a new session object, because the socket a
 /// request uses cannot be seen; what was under way over plain http ends with the old one.

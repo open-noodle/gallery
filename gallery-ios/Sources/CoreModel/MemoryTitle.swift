@@ -85,7 +85,7 @@ public enum MemoryKind: Hashable, Sendable { case onThisDay, rule, birthday }
 public struct MemoryFacts: @unchecked Sendable {
   // Parsed JSON, never changed.
   private let json: [String: Any]
-  public init(json data: Data) { json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:] }
+  public init(json data: Data) { json = parsedJSON(data) as? [String: Any] ?? [:] }
 
   private static func number(_ value: Any?) -> Int? {
     // A flag is a number to Foundation, not to a server.

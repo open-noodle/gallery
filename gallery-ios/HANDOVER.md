@@ -24,8 +24,8 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | 2 skeleton | Code complete: package, module graph and source rules as tests, app and three extension targets (not embedded until their slice), shared types, API client (`tools/openapi.mjs`), strings (`tools/strings.mjs`), motion tokens, log with redaction, privacy manifest, CI workflow (**never run**) |
 | 4 fixtures, ledger | Code complete, merged 2026-12-01. Action rules (857 + 17,920 + 41 cases), search state (552 contracts) and cleanup sessions (76) in `CoreModel` and `CoreREST`; ledger in `parity/`; `FixtureCoverageTests` fails on anything new in the shared fixtures. Also done early: 16.2, 16.9, 16.10, the logic of 21 and 39, people sort, folders, stack rule, memory titles (facts and key, not words) |
 | 6a database | Code complete, merged 2026-12-01 (236 tests, numbers in `specs/research/2026-12-01-native-ios-database-spike.md`, none from a device) |
-| 5 sign-in | Built, merged 2026-12-01 (343 tests on its branch, 12 cases against real servers). **Not closed: the two attack rounds.** Open: language picker, links waiting for a sign-in, translated Info.plist texts; never run: certificate import in its screen, share sheet, startup failure's clear and retry |
-| 3, 13 (grid), 6b to 6d, 7 | With agents, on `feat/native-ios-s13`, `-s6`, `-s7`; the first attack on 5 on `-s5-attack` |
+| 5 sign-in | Built, merged 2026-12-01 (343 tests on its branch, 12 cases against real servers). **First attack round done and merged:** 23 kinds of attack worked, 22 fixed with tests, 72 attack tests stay. **Second round open.** Open: language picker, links waiting for a sign-in, translated Info.plist texts; never run: certificate import in its screen, share sheet, startup failure's clear and retry |
+| 3, 13 (grid), 6b to 6d, 7 | With agents, on `feat/native-ios-s13`, `-s6`, `-s7` |
 
 ## Working in parallel
 
@@ -40,13 +40,20 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 | 40.4 text search on the device | Not decided |
 | Aspect-ratio search filter | Not decided |
 | Approval of feel, device checks, TestFlight | Collected for the milestones |
+| OAuth sheet | It shares Safari's cookies, as Flutter's does, so the next user may be signed in as the last one. Kept as Flutter; a private sheet would ask for the password each time |
 | Device checks of 5 | Local network prompt and denial, fingerprint on Wi-Fi, VPN and cellular, a start before first unlock, certificate import, VoiceOver |
 | Wording of the local network permission | English only so far |
 | Pushing, merging | Never without asking |
 
 ## Surprises
 
-- **`URLSession` sends a broken GET again by itself, twice, on new connections.** Nothing turns it off. Mitigated (changes of network and session cancel what runs, the background cancels plain-http GETs, answers from another network are not believed); milliseconds remain. A relay inside the process would close it: decided after the attack.
+- Run `CoreHTTPTests` with `--no-parallel`: they use real connections with 1.5 s limits, and at a load of 130 eight of them fail in parallel and none in series. Read such a failure before calling it load: the question is whether something was **sent**.
+- `JSONSerialization` follows depth until the stack ends: any server could crash the app. `parsedJSON` in `CoreModel`, and a source rule.
+- A session ends on a 401 only if it is the server's own (`X-Correlation-ID`, which Gallery and stock set on every error). Behind a proxy that strips it, an ended session looks unreachable.
+- Answers are limited (1 MB sign-in, 128 MB JSON, 256 MB media): 6, 7, 13 and 16 must stream what is larger.
+- `AppBase.clear` and the install marker do not know the database's folder yet: when 6 is wired.
+
+- **`URLSession` sends a broken GET again by itself, twice, on new connections.** Nothing turns it off. Mitigated (changes of network and session cancel what runs, the background cancels plain-http GETs, answers from another network are not believed); milliseconds remain. A token reached a wrong server only over plain http, with the network changed within 1 to 5 ms and the app not yet told. **No relay** (a loopback port every app can reach, all bytes copied, rebuilt after each suspension). Second round: forbid cellular per request where the address was verified on Wi-Fi.
 - `NWPath` has no DNS servers: the network fingerprint is gateways and subnet.
 - A locked keychain fails the start instead of ending the session: iOS may start the app before the first unlock.
 - Building without signing gives no entitlements; build ad hoc (`CODE_SIGN_IDENTITY=-`) to use the app on a simulator.

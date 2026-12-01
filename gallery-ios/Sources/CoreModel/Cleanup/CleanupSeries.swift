@@ -198,7 +198,7 @@ public struct CleanupSeriesMarks: Hashable, Sendable {
 
 extension CleanupSeriesMarks {
   public init(saved: Data) {
-    guard let json = try? JSONSerialization.jsonObject(with: saved) as? [String: Any] else { return }
+    guard let json = parsedJSON(saved) as? [String: Any] else { return }
     func pairs(_ raw: Any?) -> [(String, Any)] {
       (raw as? [Any] ?? []).compactMap { entry in
         guard let pair = entry as? [Any], pair.count == 2, let id = pair[0] as? String else { return nil }

@@ -56,4 +56,4 @@ jobs:
 
       - name: Tests
         # SwiftPM caches the manifest, and a test folder it does not know is skipped without a word.
-        run: swift test --manifest-cache none
+        run: swift test --manifest-cache none --no-parallel
