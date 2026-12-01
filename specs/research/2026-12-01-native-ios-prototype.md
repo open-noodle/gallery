@@ -26,6 +26,8 @@ stack as theirs, and screens that do not depend on what sits under them.
 | Zooming in All must not jump around | Two grids blending, dates over photos and gaps opening were distracting. Owner likes the calmer zooming below |
 | The furthest out, a gap between years and no label | A year label was hard to see and turned up in the middle of the screen |
 | The scrubber is on Months and Years too | The same one; the drop shows month and year, or the year alone |
+| A grid filled with photos, no day headings | Day headings are an opt-in, in the same menu as what is shown. The title is the time on screen: a day, a range of days, months or years |
+| On a tablet the bar does not take the whole width | With the system's accessory row the bar stretches, and resizes between tabs that have the row and tabs that do not. So the row is a pill of ours there, the bar keeps its size and neither folds |
 | Long-press selects photos | Over the iOS preview with a menu, so it stays as in today's app |
 
 The timeline decisions from the Android report apply unchanged.
@@ -65,7 +67,7 @@ opening wave, video and motion photos, stack strip, pinching together, reduced m
 
 ## Zooming in All
 
-Panel, "Dates and zooming": headings as before, **labels when dense** (default), no headings at all (the range of days under the title, chips for
+Panel, "Dates and zooming": headings as before, labels when dense (the opt-in), **no headings at all** (default: the time on screen is the title, chips for
 months and years). In the last two:
 
 - The two middle dense levels are one unbroken flow without headings or half-empty rows. Months are light chips in a

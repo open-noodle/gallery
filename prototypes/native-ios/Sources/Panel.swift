@@ -40,9 +40,9 @@ struct PanelView: View {
         }
         Section("Open decisions") {
           Picker("Dates and zooming", selection: $p.dates) {
-            Text("Headings, as before").tag(0)
-            Text("Labels when dense").tag(1)
-            Text("No headings").tag(2)
+            Text("Filled grid").tag(2)
+            Text("Day headings").tag(1)
+            Text("As before").tag(0)
           }
           Picker("D9. How a photo lands", selection: $p.landing) {
             Text("Energetic, like today").tag(0)

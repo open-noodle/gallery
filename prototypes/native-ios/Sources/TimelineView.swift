@@ -328,16 +328,16 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
   var selectable = true
   var always = false
   /// 0 headings, 1 labels when dense, 2 no headings at all.
-  var dates = 1
+  var dates = 2
   private var calm: Bool { dates > 0 }
   func flows(_ l: Int) -> Bool { dates == 2 || (dates == 1 && l >= 3 && l < last) }
   /// The furthest out, years are blocks with a gap between them: a label would turn up anywhere.
   func gaps(_ l: Int) -> Bool { dates == 1 && l == last }
-  /// The days on screen, where nothing in the grid says so.
-  var dayRange: String? {
-    guard dates == 2, mixed[settled] == .day, let lib, lib.size > 0, bounds.width > 0, topIndex >= 0, topIndex < lib.size else { return nil }
+  /// The time on screen, where nothing in the grid says so: days, months or years, as dense as it is.
+  var timeRange: (String, String)? {
+    guard dates == 2, let lib, lib.size > 0, bounds.width > 0, topIndex >= 0, topIndex < lib.size else { return nil }
     let z = layout(settled).at(rtl ? 0 : bounds.width - 1, offset + bounds.height - 130)
-    return Day.range(Int(lib.day[max(topIndex, z)]), Int(lib.day[topIndex]))
+    return Day.range(Int(lib.day[max(topIndex, z)]), Int(lib.day[topIndex]), always ? .day : mixed[settled])
   }
   var rtl = false
   var head: Double = 60 { didSet { if head != oldValue { relayout() } } }

@@ -31,7 +31,9 @@ struct Toast: Identifiable {
   @ObservationIgnored var scrubbing = false
   var titleMonth = -1
   /// The day at the top, when days are labels and there is no heading to read it from.
-  var titleDay: String?
+  var titleRange: String?
+  var titleUnder = ""
+  @ObservationIgnored private var rangeAt = 0.0
   var selected = 0
   var scrollY = 0.0
   var yearColumns = 0
@@ -43,6 +45,7 @@ struct Toast: Identifiable {
   /// Keeps the action bar up while photos fly into it.
   var barHeld = false
   @ObservationIgnored private var titleAt = 0.0
+  @ObservationIgnored private var rangeDue = false
 
   init(_ app: Model, _ surface: Surface) {
     self.app = app
@@ -51,6 +54,8 @@ struct Toast: Identifiable {
     apply(compute())
   }
 
+  /// Years, Months and All apply here, now.
+  var grouped: Bool { !selecting && lib.size > 0 && surface != .trash && surface != .locked }
   var selecting: Bool { selected > 0 || barHeld }
 
   private func compute() -> Library {
@@ -85,8 +90,22 @@ struct Toast: Identifiable {
       return
     }
     let t = top.clamped(0, lib.size - 1), m = Int(lib.month[t])
-    let day = mode == 2 ? view?.dayRange : nil
-    if day != titleDay { titleDay = day }
+    let r = mode == 2 ? view?.timeRange : nil
+    if r?.0 != titleRange || r?.1 ?? "" != titleUnder {
+      // Plain text, at most eight times a second.
+      let now = CACurrentMediaTime()
+      if force || now - rangeAt > 0.12 {
+        rangeAt = now
+        titleRange = r?.0
+        titleUnder = r?.1 ?? ""
+      } else if !rangeDue {
+        rangeDue = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) { [weak self] in
+          self?.rangeDue = false
+          self?.setTitle(force: false)
+        }
+      }
+    }
     if m == titleMonth { return }
     let now = CACurrentMediaTime()
     if !force && now - titleAt < 0.12 {

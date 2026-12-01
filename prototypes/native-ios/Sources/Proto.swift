@@ -62,7 +62,9 @@ enum LibraryLook: Int, CaseIterable {
 
   // Open decisions shared with Android.
   /// How All shows dates: headings as they were, labels on photos when dense, no headings at all.
-  var dates: Int { get { get("dates", 1) } set { set("dates", newValue) } }
+  var dates: Int { get { get("dates", 2) } set { set("dates", newValue) } }
+  /// Day blocks with headings, off unless asked for.
+  var dayHeadings: Bool { get { dates != 2 } set { dates = newValue ? 1 : 2 } }
   var landing: Int { get { get("landing", 0) } set { set("landing", newValue) } } // energetic, between, soft
   var reducedKeepsFades: Bool { get { flag("d12", true) } set { set("d12", newValue ? 1 : 0) } }
   var pinchInForMore: Bool { get { flag("d6pinch", true) } set { set("d6pinch", newValue ? 1 : 0) } }

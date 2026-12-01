@@ -83,6 +83,7 @@ struct GridPage: View {
   let app: Model, tab: Int, surface: Surface
   @State private var s: SurfaceState?
   @State private var askEmpty = false
+  @Environment(\.horizontalSizeClass) private var width
 
   var body: some View {
     GeometryReader { geo in
@@ -91,9 +92,10 @@ struct GridPage: View {
         if let s {
           let top = geo.safeAreaInsets.top
           let hero: CGFloat = surface.hero ? 320 : 0
-          TimelineLayers(app: app, s: s, head: surface.hero ? hero + 4 : top + 10, foot: geo.safeAreaInsets.bottom + 20, overviewHead: surface.hero ? hero + 12 : top + 12)
+          TimelineLayers(app: app, s: s, head: surface.hero ? hero + 4 : top + 10, foot: geo.safeAreaInsets.bottom + 20 + (width == .regular ? GroupingPill.height : 0), overviewHead: surface.hero ? hero + 12 : top + 12)
           if surface.hero { HeroHeader(app: app, s: s, height: hero).ignoresSafeArea().allowsHitTesting(false) }
           if s.lib.size == 0 { EmptyState(app: app, surface: surface) }
+          GroupingPill(app: app, s: s)
           SelectionBar(app: app, s: s)
         }
       }
@@ -102,6 +104,17 @@ struct GridPage: View {
     .navigationBarTitleDisplayMode(.inline)
     .navigationBarBackButtonHidden(s?.selecting ?? false)
     .toolbar {
+      if !under.isEmpty {
+        ToolbarItem(placement: .principal) {
+          VStack(spacing: 0) {
+            Text(title).font(.headline).lineLimit(1)
+            Text(under).font(.footnote.weight(.semibold)).foregroundStyle(.primary.opacity(0.78)).lineLimit(1).monospacedDigit()
+          }
+          .padding(.horizontal, 16)
+          .frame(height: 44)
+          .glassEffect(.regular, in: .capsule)
+        }
+      }
       if let s, s.selecting {
         ToolbarItem(placement: .topBarLeading) { Button("Cancel", systemImage: "xmark") { s.view?.clearSelection() } }
         ToolbarItem(placement: .topBarTrailing) { Button("All") { s.view?.selectAll() } }
@@ -125,6 +138,12 @@ struct GridPage: View {
       if !(app.grids[tab] ?? []).contains(where: { $0 === x }) { app.grids[tab, default: []].append(x) }
     }
     .onDisappear { app.grids[tab]?.removeAll { $0 === s } }
+  }
+
+  /// Without day headings this is where the time on screen can be read.
+  private var under: String {
+    guard let s, !s.selecting, s.mode == 2, let r = s.titleRange, !title.isEmpty else { return "" }
+    return s.titleUnder.isEmpty ? r : "\(r) \(s.titleUnder)"
   }
 
   private var title: String {

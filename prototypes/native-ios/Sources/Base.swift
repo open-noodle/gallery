@@ -54,12 +54,17 @@ enum Day {
     return "\(c.d) \(months[c.m - 1]) \(c.y)"
   }
 
-  static func range(_ a: Int, _ b: Int) -> String {
+  /// What is on screen from the oldest day a to the newest b: a line to read and the year under it.
+  static func range(_ a: Int, _ b: Int, _ by: Group) -> (String, String) {
     let x = civil(a), y = civil(b)
-    func m(_ k: Int) -> String { shortMonths[k - 1] }
-    if a == b { return "\(x.d) \(m(x.m)) \(x.y)" }
-    if x.y == y.y && x.m == y.m { return "\(x.d) – \(y.d) \(m(y.m)) \(y.y)" }
-    return x.y == y.y ? "\(x.d) \(m(x.m)) – \(y.d) \(m(y.m)) \(y.y)" : "\(x.d) \(m(x.m)) \(x.y) – \(y.d) \(m(y.m)) \(y.y)"
+    let years = x.y == y.y ? "\(y.y)" : "\(x.y) – \(y.y)"
+    switch by {
+    case .year: return (years, "")
+    case .month: return (x.y == y.y && x.m == y.m ? months[y.m - 1] : "\(shortMonths[x.m - 1]) – \(shortMonths[y.m - 1])", years)
+    case .day:
+      if a == b { return ("\(y.d) \(months[y.m - 1])", "\(days[weekday(b)]), \(y.y)") }
+      return (x.y == y.y && x.m == y.m ? "\(x.d) – \(y.d) \(months[y.m - 1])" : "\(x.d) \(shortMonths[x.m - 1]) – \(y.d) \(shortMonths[y.m - 1])", years)
+    }
   }
 
   static func month(_ m: Int) -> String { "\(months[m % 12]) \(m / 12)" }

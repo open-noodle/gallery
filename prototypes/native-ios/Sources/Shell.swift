@@ -27,6 +27,11 @@ struct Root: View {
       if new == .loading || old == .loading { app.grid?.view?.reload() }
     }
     .onChange(of: proto.shown) { app.photos.refresh() }
+    .onChange(of: proto.dates) {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+        for g in [app.photos!] + app.grids.values.flatMap({ $0 }) { g.setTitle(force: true) }
+      }
+    }
     .task {
       if UserDefaults.standard.bool(forKey: "zoomtest") {
         // Steps through the densities by itself, for recordings.
@@ -62,7 +67,8 @@ struct Tabs: View {
       Tab("Library", systemImage: "books.vertical", value: 2) { stack(2) { LibraryTab(app: app) } }
       Tab(value: 3, role: .search) { stack(3) { SearchTab(app: app) } }
     }
-    .tabBarMinimizeBehavior(.onScrollDown)
+    // On a tablet the bar is small enough to stay; folded, the system would send its ends to the corners.
+    .tabBarMinimizeBehavior(width == .regular ? .never : .onScrollDown)
     .onChange(of: width) { if width != .regular && app.tab == 4 { app.tab = 2 } }
     .tabViewBottomAccessory(isEnabled: accessory) { GroupingRow(app: app) }
     // At the bottom on a tablet too: glass over photos that folds away, instead of a row of its own at the top.
@@ -70,8 +76,9 @@ struct Tabs: View {
   }
 
   private var accessory: Bool {
-    guard let g = app.grid, app.tab != 3 || !(app.grids[3] ?? []).isEmpty else { return false }
-    return !g.selecting && g.lib.size > 0 && g.surface != .trash && g.surface != .locked
+    // On a tablet the system stretches the whole bar for this row, and resizes it again on tabs without one.
+    guard width != .regular, let g = app.grid, app.tab != 3 || !(app.grids[3] ?? []).isEmpty else { return false }
+    return g.grouped
   }
 
   private func select(_ t: Int) {
@@ -111,14 +118,35 @@ struct Tabs: View {
   }
 }
 
+/// On a tablet: the same row as a pill of its own, as wide as the tab bar it sits above.
+struct GroupingPill: View {
+  let app: Model, s: SurfaceState
+  @Environment(\.horizontalSizeClass) private var width
+  static let height: CGFloat = 56
+
+  var body: some View {
+    if width == .regular && s.grouped {
+      VStack {
+        Spacer()
+        GroupingRow(app: app, state: s)
+          .frame(width: 412, height: 48)
+          .glassEffect(.regular.interactive(), in: .capsule)
+          .padding(.bottom, 8)
+      }
+      .transition(Policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    }
+  }
+}
+
 /// Years, Months, All, above the tab bar; folds into it while scrolling. Steers whichever grid is showing.
 struct GroupingRow: View {
   let app: Model
+  var state: SurfaceState?
   @Environment(\.tabViewBottomAccessoryPlacement) private var place
   @Namespace private var ns
 
   var body: some View {
-    if let g = app.grid {
+    if let g = state ?? app.grid {
       HStack(spacing: 0) {
         ForEach(Array(["Years", "Months", "All"].enumerated()), id: \.0) { k, t in
           Button {
@@ -142,6 +170,7 @@ struct GroupingRow: View {
               Label("Only my photos", systemImage: "person").tag(1)
               Label("Only spaces", systemImage: "person.2").tag(2)
             }
+            Section { Toggle("Day headings", systemImage: "list.bullet.below.rectangle", isOn: Binding(get: { Proto.shared.dayHeadings }, set: { Proto.shared.dayHeadings = $0 })) }
           } label: {
             Image(systemName: Proto.shared.shown == 0 ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
               .font(.body.weight(.semibold)).frame(width: 46).frame(maxHeight: .infinity).contentShape(Rectangle())
@@ -275,15 +304,17 @@ struct TimelineHost: UIViewRepresentable {
 
 struct PhotosTab: View {
   let app: Model
+  @Environment(\.horizontalSizeClass) private var width
   var body: some View {
     let s = app.photos!
     GeometryReader { geo in
       ZStack(alignment: .top) {
-        TimelineLayers(app: app, s: s, head: geo.safeAreaInsets.top + 78, foot: geo.safeAreaInsets.bottom + 20, overviewHead: geo.safeAreaInsets.top + 88)
+        TimelineLayers(app: app, s: s, head: geo.safeAreaInsets.top + 78, foot: geo.safeAreaInsets.bottom + 20 + (width == .regular ? GroupingPill.height : 0), overviewHead: geo.safeAreaInsets.top + 88)
         if s.lib.size == 0 { EmptyState(app: app, surface: .photos) }
         Scrim(height: geo.safeAreaInsets.top + 92).ignoresSafeArea()
         if s.selected > 0 { SelectionHeader(app: app, s: s).transition(.opacity) } else { PhotosHeader(app: app, s: s).transition(.opacity) }
         SyncLine().padding(.top, 2)
+        GroupingPill(app: app, s: s)
         SelectionBar(app: app, s: s)
       }
     }
@@ -308,14 +339,20 @@ struct PhotosHeader: View {
     let m = s.titleMonth
     HStack(alignment: .center) {
       VStack(alignment: .leading, spacing: 0) {
-        Text(m < 0 ? "Photos" : s.mode == 0 ? "Years" : s.mode == 1 ? String(m / 12) : Day.months[m % 12])
-          .font(.system(size: 34, weight: .bold)).kerning(-0.5)
-          .contentTransition(Policy.reduced ? .opacity : .numericText(value: Double(m)))
-        if m >= 0 {
-          Text(s.mode == 0 ? "\(photosText(s.lib.size)) since \(String(Int(s.lib.month[s.lib.size - 1]) / 12))" : s.mode == 1 ? "Months" : s.titleDay ?? String(m / 12))
-            .font(.subheadline.weight(.medium)).foregroundStyle(.secondary).contentTransition(.numericText(value: Double(m)))
+        if m >= 0, s.mode == 2, let r = s.titleRange {
+          Text(r).font(.system(size: 34, weight: .bold)).kerning(-0.5).lineLimit(1).minimumScaleFactor(0.6)
+          if !s.titleUnder.isEmpty { Text(s.titleUnder).font(.subheadline.weight(.medium)).foregroundStyle(.secondary) }
+        } else {
+          Text(m < 0 ? "Photos" : s.mode == 0 ? "Years" : s.mode == 1 ? String(m / 12) : Day.months[m % 12])
+            .font(.system(size: 34, weight: .bold)).kerning(-0.5)
+            .contentTransition(Policy.reduced ? .opacity : .numericText(value: Double(m)))
+          if m >= 0 {
+            Text(s.mode == 0 ? "\(photosText(s.lib.size)) since \(String(Int(s.lib.month[s.lib.size - 1]) / 12))" : s.mode == 1 ? "Months" : String(m / 12))
+              .font(.subheadline.weight(.medium)).foregroundStyle(.secondary).contentTransition(.numericText(value: Double(m)))
+          }
         }
       }
+      .frame(height: 64, alignment: .topLeading)
       .contentShape(Rectangle())
       .onLongPressGesture { openPanel(app) }
       Spacer()
