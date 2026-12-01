@@ -75,9 +75,9 @@ describe('readFaceGreyscalePixels', () => {
   let dir: string;
   const size = PERSON_COVER_CROP_SIZE;
   const face = { x1: 100, y1: 80, x2: 164, y2: 144 };
+  const isFace = (x: number, y: number) => x >= face.x1 && x < face.x2 && y >= face.y1 && y < face.y2;
   const photo = (name: string, faceAt: (x: number, y: number) => number) => {
     const path = join(dir, name);
-    const isFace = (x: number, y: number) => x >= face.x1 && x < face.x2 && y >= face.y1 && y < face.y2;
     writeFileSync(
       path,
       greyPng(400, 300, (x, y) => (isFace(x, y) ? faceAt(x - face.x1, y - face.y1) : 128)),

@@ -3,7 +3,7 @@ export function parseDurationToSeconds(duration: string | null): number | null {
     return null;
   }
 
-  const match = duration.match(/^(\d+):(\d{2}):(\d{2})(?:\.(\d+))?$/);
+  const match = /^(\d+):(\d{2}):(\d{2})(?:\.(\d+))?$/.exec(duration);
   if (!match) {
     return null;
   }
