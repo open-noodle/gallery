@@ -1,0 +1,538 @@
+import CoreAPI
+import CoreModel
+import Foundation
+import Synchronization
+
+/// The session's server. `transport` is for JSON calls, `media` for images and video, `openSocket` for events. A request names
+/// no host; here it gets the current address, credentials and certificate, and
+///
+/// - belongs to one session: without one, or with an older one, it is not sent, and ends when the session does;
+/// - is not sent to an address that has not answered `GET /users/me` as this account. Over https that holds for good; over
+///   plain http only on the network it was seen on, and a private address on a new network is not even asked before the user
+///   says yes (`approveNetwork`): another machine may have the same address there (`Places`);
+/// - fails at once while the server is known not to answer (`Reachability`);
+/// - follows no redirect. The server's own move to https is noticed by the probe. Media may be fetched from another host, which
+///   gets nothing of the session;
+/// - never takes a web page for the server's answer;
+/// - ends the session on a 401, once `GET /users/me` says the same and the address is this account's server.
+public final class ServerConnection: ServerLinks, Sendable {
+  private struct Trouble: Hashable {
+    enum Kind { case notThisServer, unverifiedNetwork, localNetworkDenied }
+    let session: Session
+    let endpoint: String
+    let kind: Kind
+    /// Where it was found.
+    let place: String?
+  }
+
+  private struct Known {
+    /// What reachability is about.
+    var key: String?
+    /// Verified, and not yet in the store.
+    var seen: Set<String> = []
+    var trouble: Trouble?
+    var confirming: Session?
+    var uploads = 0
+    var asked = false
+  }
+
+  private let sessions: SessionManager
+  private let wire: Wire
+  /// For questions about the server itself.
+  private let plain: Wire
+  private let headers: @Sendable (ServerURL) -> [CustomHeader]
+  private let network: any NetworkState
+  private let places: Places
+  private let foreground: LiveValue<Bool>
+  private let log: any AppLog
+  private let cookies: ProxyCookies?
+  private let localNetworkDenied: LocalNetworkDenied
+  /// Another address became one of the account's server; by its key of `Places.accountKey`.
+  private let onServer: @Sendable (AccountKey, String) -> Void
+  private let known = Mutex(Known())
+  private let identifying = AsyncMutex()
+  private let reachability = Mutex<Reachability?>(nil)
+
+  public let link = LiveValue<ServerLink?>(nil)
+
+  private static let smallBody = 64 * 1024
+  private static let maxHops = 5
+  private static let maxVerified = 50
+
+  public convenience init(
+    _ sessions: SessionManager, _ wire: Wire, _ network: any NetworkState, foreground: LiveValue<Bool>, log: any AppLog,
+    cookies: ProxyCookies? = nil, headers: @escaping @Sendable (ServerURL) -> [CustomHeader],
+    onServer: @escaping @Sendable (AccountKey, String) -> Void = { _, _ in }
+  ) {
+    self.init(
+      sessions, wire, network, foreground: foreground, log: log, cookies: cookies, resolve: systemResolve, timers: SystemTimers(),
+      localNetworkDenied: systemLocalNetworkDenied, headers: headers, onServer: onServer
+    )
+  }
+
+  init(
+    _ sessions: SessionManager, _ wire: Wire, _ network: any NetworkState, foreground: LiveValue<Bool>, log: any AppLog,
+    cookies: ProxyCookies? = nil, resolve: @escaping Resolve, timers: any Timers = SystemTimers(),
+    localNetworkDenied: @escaping LocalNetworkDenied = { _ in false }, headers: @escaping @Sendable (ServerURL) -> [CustomHeader],
+    onServer: @escaping @Sendable (AccountKey, String) -> Void = { _, _ in }
+  ) {
+    self.sessions = sessions
+    self.wire = wire
+    plain = wire.another()
+    self.headers = headers
+    self.network = network
+    places = Places(network: network, resolve: resolve)
+    self.foreground = foreground
+    self.log = log
+    self.cookies = cookies
+    self.localNetworkDenied = localNetworkDenied
+    self.onServer = onServer
+    let reachability = Reachability(
+      foreground: foreground.value, timers: timers, busy: { [weak self] in self?.known.withLock { $0.uploads > 0 } ?? false },
+      onChange: { [weak self] in self?.reachabilityChanged() }
+    ) { [weak self] done in
+      let task = Task { done(await self?.probe() ?? nil) }
+      return { task.cancel() }
+    }
+    self.reachability.withLock { $0 = reachability }
+    network.onChange { [weak self] in
+      self?.known.withLock { $0.trouble = nil }
+      reachability.networkChanged()
+      self?.refreshLink()
+    }
+    sessions.state.observe { [weak self] in self?.sessionChanged() }
+    foreground.observe { [weak self] in
+      guard let self else { return }
+      if !self.foreground.value {
+        wire.endWhatIsSentAgain()
+        plain.endWhatIsSentAgain()
+      }
+      reachability.foreground(self.foreground.value)
+      confirmOnScreen()
+    }
+    refreshLink()
+    reachability.start()
+  }
+
+  /// Of `init`, and never nil after it.
+  private var reach: Reachability? { reachability.withLock { $0 } }
+
+  private func sessionChanged() {
+    // What is under way belongs to the session that is over.
+    wire.endAll()
+    _ = current()
+    refreshLink()
+    if foreground.value, sessions.active != nil { reach?.check { _ in } }
+  }
+
+  private func reachabilityChanged() {
+    refreshLink()
+    confirmOnScreen()
+  }
+
+  /// A session may have been ended on the server while no screen was up; nothing else may ask for a while.
+  private func confirmOnScreen() {
+    let up = foreground.value && reach?.server == .reachable
+    let was = known.withLock { known in
+      defer { known.asked = up }
+      return known.asked
+    }
+    if up, !was, let active = current() { confirm(active) }
+  }
+
+  private func refreshLink() {
+    guard let active = sessions.active, let url = ServerURL(active.secret.endpoint) else { return link.set(nil) }
+    let trouble = known.withLock { $0.trouble }
+    let found = trouble?.session == active.session && trouble?.endpoint == active.secret.endpoint ? trouble : nil
+    link.set(ServerLink(
+      address: url.forDisplay, state: reach?.server ?? .unknown, offline: !network.isConnected,
+      notThisServer: found?.kind == .notThisServer,
+      unverifiedNetwork: found?.kind == .unverifiedNetwork ? UnverifiedNetwork(found?.place ?? "") : nil,
+      localNetworkDenied: found?.kind == .localNetworkDenied
+    ))
+  }
+
+  // MARK: Requests
+
+  /// JSON calls of `session`.
+  public func transport(_ session: Session) -> any HTTPTransport { SessionTransport(connection: self, session: session) }
+
+  private struct SessionTransport: HTTPTransport {
+    let connection: ServerConnection
+    let session: Session
+
+    func execute(_ request: ApiRequest) async throws -> Data {
+      try await answering(isOffline: { !connection.network.isConnected }) {
+        try await connection.send(session, request, isMedia: false)
+      }
+    }
+  }
+
+  /// An image or a video, which the server may keep elsewhere. Any status but a page is the caller's to judge.
+  public func media(_ session: Session, _ path: [String], query: [(String, [String])] = [], headers: [(String, String)] = []) async throws -> Answer {
+    try await send(session, ApiRequest(method: "GET", path: path, query: query), headers: headers, isMedia: true)
+  }
+
+  /// The only way to open a socket.
+  public func openSocket(_ session: Session, _ path: [String], query: [(String, [String])] = []) async throws -> EventSocket {
+    let ready = try await prepare(session)
+    let socket = try wire.socket(Outgoing(url: ready.endpoint.appending(path, query: query).clean, headers: [], scope: ready.scope))
+    do {
+      try await socket.open()
+    } catch is CancellationError {
+      socket.close()
+      throw CancellationError()
+    } catch {
+      throw places.unavailable("no socket")
+    }
+    return socket
+  }
+
+  /// No connection there is will be used again: the certificate changed.
+  public func reconnect() {
+    wire.reconnect()
+    plain.reconnect()
+  }
+
+  /// Asks the server now, also for work that runs without a screen.
+  public func check() async -> Bool { await reach?.check() ?? false }
+
+  private struct Ready {
+    let active: SessionManager.Current
+    let endpoint: ServerURL
+    let scope: RequestScope
+  }
+
+  private func prepare(_ session: Session) async throws -> Ready {
+    guard let active = current(), active.session == session, let endpoint = ServerURL(active.secret.endpoint) else {
+      throw ServerUnavailable(error: .unauthorized, why: "the session is over")
+    }
+    guard reach?.mayTry() == true else { throw places.unavailable("the server did not answer a moment ago") }
+    let place = places.isSafe(endpoint) ? nil : places.place()
+    try await requireIdentity(active, endpoint, place)
+    guard sessions.active?.session == session else { throw ServerUnavailable(error: .unauthorized, why: "the session is over") }
+    return Ready(active: active, endpoint: endpoint, scope: scope(active, endpoint, place, allowPrivate: isVerified(active, endpoint, place)))
+  }
+
+  private func send(_ session: Session, _ request: ApiRequest, headers: [(String, String)] = [], isMedia: Bool) async throws -> Answer {
+    let ready = try await prepare(session)
+    var outgoing = Outgoing(
+      url: ready.endpoint.appending(request.path, query: request.query).clean, method: request.method, body: body(request), scope: ready.scope
+    )
+    if request.body != nil { outgoing.headers.append(("Content-Type", "application/json")) }
+    if isMedia { outgoing.headers = headers }
+    var answer = try await proceed(outgoing, ready.active)
+    if isMedia { answer = try await follow(answer, outgoing, ready.endpoint) }
+    if (502...504).contains(answer.code) || answer.isForeign {
+      reach?.failed()
+      if answer.isForeign { throw places.unavailable("a page where data belongs") }
+      return answer
+    }
+    reach?.answered()
+    if answer.code == 401 { confirm(ready.active) }
+    return answer
+  }
+
+  private func body(_ request: ApiRequest) -> Data? { request.body ?? (["POST", "PUT", "PATCH"].contains(request.method) ? Data() : nil) }
+
+  private func proceed(_ outgoing: Outgoing, _ active: SessionManager.Current) async throws -> Answer {
+    let isUpload = (outgoing.body?.count ?? 0) > Self.smallBody
+    if isUpload { known.withLock { $0.uploads += 1 } }
+    defer { if isUpload { known.withLock { $0.uploads -= 1 } } }
+    do {
+      return try await wire.send(outgoing, watch: isUpload ? nil : reach?.watch)
+    } catch let error as ServerUnavailable {
+      guard sessions.active?.session == active.session else { throw ServerUnavailable(error: .unauthorized, why: "the session is over") }
+      // Without a cause it was not sent, or the network changed, which says nothing about the server.
+      guard error.cause != nil else { throw error }
+      reach?.failed()
+      guard await isDenied(outgoing.url, error) else { throw error }
+      report(active, .localNetworkDenied, places.place())
+      throw ServerUnavailable(error: .localNetworkNotAllowed, why: error.why, cause: error.cause)
+    }
+  }
+
+  /// Without access to the local network the system says there is no network at all.
+  func isDenied(_ url: ServerURL, _ error: ServerUnavailable) async -> Bool {
+    guard error.cause == .notConnectedToInternet, network.isConnected else { return false }
+    return await localNetworkDenied(url)
+  }
+
+  /// Fetches from where the server keeps it, without anything of the session, and never less protected than the server.
+  private func follow(_ first: Answer, _ asked: Outgoing, _ endpoint: ServerURL) async throws -> Answer {
+    var answer = first
+    var hops = 0
+    while answer.isRedirect {
+      hops += 1
+      guard let to = answer.redirect?.clean, !(endpoint.isHTTPS && !to.isHTTPS), hops <= Self.maxHops else { return answer }
+      let kept = asked.headers.filter { ["accept", "range", "if-range"].contains($0.0.lowercased()) }
+      answer = try await wire.send(Outgoing(url: to, headers: kept))
+    }
+    return answer
+  }
+
+  // MARK: Whose server it is
+
+  private func scope(_ active: SessionManager.Current, _ endpoint: ServerURL, _ place: String?, allowPrivate: Bool) -> RequestScope {
+    RequestScope(
+      server: endpoint, headers: headers(endpoint), token: active.secret.token, cookies: cookies?.epoch(),
+      guardian: places.guardian(place, allowPrivate: allowPrivate) { [sessions] in sessions.active?.session == active.session }
+    )
+  }
+
+  private func current() -> SessionManager.Current? {
+    let active = sessions.active
+    let key = active.map { "\($0.session.generation) \($0.secret.endpoint)" }
+    let changed = known.withLock { known in
+      guard known.key != key else { return false }
+      known.key = key
+      known.seen = []
+      return true
+    }
+    if changed { reach?.forget() }
+    return active
+  }
+
+  /// This address is known to be this account's server, here and now.
+  private func isVerified(_ active: SessionManager.Current, _ endpoint: ServerURL, _ place: String?) -> Bool {
+    guard let entry = places.entry(endpoint, place) else { return false }
+    return active.secret.verified.contains(entry) || known.withLock { $0.seen.contains("\(active.session.generation) \(entry)") }
+  }
+
+  private func requireIdentity(_ active: SessionManager.Current, _ endpoint: ServerURL, _ place: String?) async throws {
+    if isVerified(active, endpoint, place) { return }
+    let isPrivate: Bool
+    do {
+      isPrivate = try await places.isPrivate(endpoint)
+    } catch let error as ServerUnavailable {
+      reach?.failed()
+      throw error
+    }
+    if isPrivate {
+      report(active, .unverifiedNetwork, place)
+      throw ServerUnavailable(error: .unverifiedNetwork, why: "a new network")
+    }
+    try await identifying.withLock {
+      if isVerified(active, endpoint, place) { return }
+      let answer = try await identify(active, endpoint, place, allowPrivate: false)
+      verified(active, endpoint, answer, place)
+      if answer == .same, isVerified(active, endpoint, place) { return }
+      reach?.failed()
+      throw places.unavailable(answer == .unknown ? "no answer" : "not this account's server")
+    }
+  }
+
+  private func report(_ active: SessionManager.Current, _ kind: Trouble.Kind?, _ place: String?) {
+    // A late answer says nothing about the session, or the address, that came after.
+    guard sessions.active?.session == active.session else { return }
+    let next = kind.map { Trouble(session: active.session, endpoint: active.secret.endpoint, kind: $0, place: place) }
+    known.withLock { known in
+      // What it was found to be is more than not knowing it.
+      if next?.kind == .unverifiedNetwork, let now = known.trouble, now.kind == .notThisServer, now.session == next?.session,
+         now.endpoint == next?.endpoint, now.place == next?.place { return }
+      known.trouble = next
+    }
+    refreshLink()
+  }
+
+  private enum Identity { case same, other, unauthorized, unknown }
+
+  private func verified(_ active: SessionManager.Current, _ endpoint: ServerURL, _ answer: Identity, _ place: String?) {
+    if answer == .unknown { return }
+    guard answer == .same else {
+      log.warning("session", "the server's identity: \(answer)")
+      return report(active, .notThisServer, place)
+    }
+    // Over plain http the answer proves something about the network it came from, if it came from one.
+    guard places.isSafe(endpoint) || places.place() == place, let entry = places.entry(endpoint, place),
+          sessions.active?.session == active.session else { return }
+    known.withLock { _ = $0.seen.insert("\(active.session.generation) \(entry)") }
+    report(active, nil, place)
+    Task { [sessions, log] in
+      do {
+        try await sessions.update(active.session) { secret in
+          if secret.endpoint == active.secret.endpoint { secret.verified = Self.remembered(secret.verified, entry) }
+        }
+      } catch {
+        log.error("session", "a verified address could not be kept", error)
+      }
+    }
+  }
+
+  private static func remembered(_ verified: [String], _ entry: String) -> [String] { (verified.filter { $0 != entry } + [entry]).suffix(maxVerified) }
+
+  /// Who the server says the token is. Never asked of an address that became a private one meanwhile.
+  private func identify(_ active: SessionManager.Current, _ endpoint: ServerURL, _ place: String?, allowPrivate: Bool) async throws -> Identity {
+    let scope = scope(active, endpoint, place, allowPrivate: allowPrivate)
+    do {
+      let answer = try await ask(endpoint, scope, ["users", "me"], pinned: allowPrivate ? nil : places.pin(endpoint))
+      if answer.code == 200, let id = answer.text("id") { return RemoteId(id) == active.session.account.userId ? .same : .other }
+      // A proxy's 401 has no message in the server's form.
+      return answer.code == 401 && answer.text("message") != nil ? .unauthorized : .unknown
+    } catch is ServerUnavailable {
+      return .unknown
+    }
+  }
+
+  private func confirm(_ active: SessionManager.Current) {
+    let mine = known.withLock { known in
+      if known.confirming == active.session { return false }
+      known.confirming = active.session
+      return true
+    }
+    guard mine, let endpoint = ServerURL(active.secret.endpoint) else { return }
+    Task { [self] in
+      defer { known.withLock { if $0.confirming == active.session { $0.confirming = nil } } }
+      let place = places.place()
+      guard isVerified(active, endpoint, place), (try? await identify(active, endpoint, place, allowPrivate: true)) == .unauthorized,
+            places.isSafe(endpoint) || place == places.place() else { return }
+      log.warning("session", "the server ended the session")
+      await sessions.onUnauthorized(active.session, fromVerifiedServer: true)
+    }
+  }
+
+  /// `GET /server/ping`'s answer, or nil when there is nobody to ask.
+  private func probe() async -> Bool? {
+    guard let active = current(), let endpoint = ServerURL(active.secret.endpoint) else { return nil }
+    do {
+      return try await probe(active, endpoint)
+    } catch let error as ServerUnavailable {
+      if await isDenied(endpoint, error) { report(active, .localNetworkDenied, places.place()) }
+      return false
+    } catch {
+      return false
+    }
+  }
+
+  private func probe(_ active: SessionManager.Current, _ endpoint: ServerURL) async throws -> Bool? {
+    let place = places.place()
+    let isVerified = isVerified(active, endpoint, place)
+    let isPrivate = isVerified ? false : try await places.isPrivate(endpoint)
+    // Never the token. On an unverified private network nothing at all.
+    let scope = isPrivate ? nil : RequestScope(
+      server: endpoint, headers: headers(endpoint), cookies: cookies?.epoch(), guardian: places.guardian(place, allowPrivate: isVerified)
+    )
+    let answer = try await ask(endpoint, scope, ["server", "ping"], pinned: scope == nil || isVerified ? nil : places.pin(endpoint))
+    if let to = answer.redirect, answer.url.isUpgraded(by: to) {
+      log.info("session", "the server moves to https")
+      return await use(active.session, endpoint.upgraded)
+    }
+    guard answer.code == 200, answer.text("res") == "pong" else { return false }
+    if known.withLock({ $0.trouble?.kind == .localNetworkDenied }) { report(active, nil, place) }
+    if isVerified { return true }
+    if isPrivate {
+      report(active, .unverifiedNetwork, place)
+      return true
+    }
+    let who = try await identify(active, endpoint, place, allowPrivate: false)
+    verified(active, endpoint, who, place)
+    return who == .same
+  }
+
+  private func ask(_ endpoint: ServerURL, _ scope: RequestScope?, _ path: [String], pinned: IPAddress?) async throws -> Answer {
+    try await plain.send(Outgoing(url: endpoint.appending(path).clean, scope: scope, pinned: pinned, deadline: Reachability.probeTimeout))
+  }
+
+  // MARK: The user's word
+
+  private func isStill(_ endpoint: ServerURL, _ place: String?) -> Bool { places.isSafe(endpoint) || places.place() == place }
+
+  private func linked(_ account: AccountKey, _ endpoint: ServerURL, _ place: String?) async {
+    if let key = try? await places.accountKey(endpoint, place) { onServer(account, key) }
+  }
+
+  /// The user, here and now, made `endpoint` another address of this account's server. It becomes one, for `use` too, only if
+  /// this account's server answers there.
+  public func allow(_ session: Session, _ endpoint: ServerURL) async -> Bool {
+    guard let active = sessions.active, active.session == session else { return false }
+    let place = places.place()
+    guard let entry = places.entry(endpoint, place), (try? await identify(active, endpoint, place, allowPrivate: true)) == .same,
+          isStill(endpoint, place) else { return false }
+    await linked(active.session.account, endpoint, place)
+    return (try? await sessions.update(session) {
+      $0.origins.insert(endpoint.origin)
+      $0.verified = Self.remembered($0.verified, entry)
+    }) ?? false
+  }
+
+  /// Moves `session` to `endpoint`, the address up to and including `/api`, if it is one of the account's and this account's
+  /// server answers there. Until then, and otherwise, everything keeps using the old address. A private plain http address is
+  /// not asked on a network where it was never verified.
+  public func use(_ session: Session, _ endpoint: ServerURL) async -> Bool {
+    guard let active = sessions.active, active.session == session else { return false }
+    let place = places.place()
+    let isSecured = ServerURL(active.secret.endpoint)?.isSecured(by: endpoint) ?? false
+    guard isSecured || active.secret.origins.contains(endpoint.origin), let entry = places.entry(endpoint, place) else { return false }
+    let isKnown = active.secret.verified.contains(entry)
+    if !isKnown, (try? await places.isPrivate(endpoint)) != false { return false }
+    guard (try? await identify(active, endpoint, place, allowPrivate: isKnown)) == .same, isStill(endpoint, place) else { return false }
+    if isSecured { await linked(active.session.account, endpoint, place) }
+    let done = (try? await sessions.update(session) {
+      $0.endpoint = endpoint.text
+      $0.origins.insert(endpoint.origin)
+      $0.verified = Self.remembered($0.verified, entry)
+    }) ?? false
+    if done {
+      _ = current()
+      refreshLink()
+    }
+    return done
+  }
+
+  public func approveNetwork(_ session: Session, _ shown: UnverifiedNetwork) async -> Bool {
+    guard let active = sessions.active, active.session == session, let endpoint = ServerURL(active.secret.endpoint) else { return false }
+    guard let place = places.place(), place == shown.id else {
+      // Another network, and another question.
+      known.withLock { $0.trouble = nil }
+      refreshLink()
+      reach?.networkChanged()
+      return false
+    }
+    guard let answer = try? await identify(active, endpoint, place, allowPrivate: true) else { return false }
+    verified(active, endpoint, answer, place)
+    _ = await check()
+    return answer == .same
+  }
+}
+
+/// Whether a screen of the app is up.
+public final class Foreground: Sendable {
+  public let isUp = LiveValue(false)
+  public init() {}
+  public func set(_ up: Bool) { isUp.set(up) }
+}
+
+/// The body of a successful answer. Throws `AppError`, never an error of the transport.
+func answering(isOffline: () -> Bool, _ send: () async throws -> Answer) async throws -> Data {
+  let answer: Answer
+  do {
+    answer = try await send()
+  } catch let error as ServerUnavailable {
+    throw error.error
+  } catch let error as CancellationError {
+    throw error
+  } catch {
+    throw isOffline() ? AppError.offline : AppError.unreachable
+  }
+  if answer.isForeign || answer.isRedirect { throw AppError.unreachable }
+  if (200..<300).contains(answer.code) { return answer.body }
+  throw AppError(code: answer.code, body: answer.body)
+}
+
+extension AppError {
+  init(code: Int, body: Data) {
+    let sent = ((try? JSONSerialization.jsonObject(with: body)) as? [String: Any])?["message"]
+    let message = sent as? String ?? (sent as? [Any]).map { $0.compactMap { $0 as? String }.joined(separator: "\n") }
+    switch code {
+    case 401: self = .unauthorized
+    case 403: self = .forbidden
+    // A route this server does not have, as opposed to a thing that is not there.
+    case 404 where (message ?? "").hasPrefix("Cannot "): self = .unsupported
+    case 404, 410: self = .gone
+    case 507: self = .quota
+    case 400 where (message ?? "").hasPrefix("Quota "): self = .quota
+    case 400...499: self = .validation(message)
+    default: self = .unreachable
+    }
+  }
+}

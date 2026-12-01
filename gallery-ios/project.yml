@@ -21,6 +21,12 @@ targets:
     sources: [App]
     dependencies:
       - { package: GalleryKit, product: CoreModel }
+      - { package: GalleryKit, product: CoreAPI }
+      - { package: GalleryKit, product: CoreHTTP }
+      - { package: GalleryKit, product: CoreREST }
+      - { package: GalleryKit, product: FeatureConnect }
+      - { package: GalleryKit, product: FeatureSettings }
+      - { package: GalleryKit, product: GalleryStrings }
       - { package: GalleryKit, product: UIDesign }
       - { package: GalleryKit, product: UIMotion }
       # The extensions are built by the Extensions scheme and embedded by the slice that gives them something to do
@@ -29,6 +35,13 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Gallery Preview
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # The Gallery version this app speaks, for the warning about older and newer servers.
+        GalleryVersion: "5.11.1"
+        # An app group is a keychain group too; the widgets and extensions read the token from it.
+        KeychainGroup: $(GROUP_ID)
+        NSLocalNetworkUsageDescription: Gallery connects to a photo server in your home network.
         UILaunchScreen: {}
         CADisableMinimumFrameDurationOnPhone: true
         UIApplicationSupportsIndirectInputEvents: true

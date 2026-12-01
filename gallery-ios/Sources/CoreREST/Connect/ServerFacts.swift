@@ -1,0 +1,164 @@
+import CoreAPI
+import CoreHTTP
+import CoreModel
+import Foundation
+
+/// `prerelease` is the number of a release candidate, which comes before its release.
+public struct ServerVersion: Hashable, Codable, Sendable, Comparable, CustomStringConvertible {
+  public var major: Int
+  public var minor: Int
+  public var patch: Int
+  public var prerelease: Int?
+
+  public init(_ major: Int, _ minor: Int, _ patch: Int, prerelease: Int? = nil) {
+    self.major = major
+    self.minor = minor
+    self.patch = patch
+    self.prerelease = prerelease
+  }
+
+  public init?(_ text: String) {
+    guard let parts = text.wholeMatch(of: /[vV]?(\d+)\.(\d+)\.(\d+)(?:-[rR][cC]\.(\d+))?(?:[-+].*)?/)?.output,
+          let major = Int(parts.1), let minor = Int(parts.2), let patch = Int(parts.3) else { return nil }
+    self.init(major, minor, patch, prerelease: parts.4.flatMap { Int($0) })
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    major = try box.decode(Int.self, forKey: .major)
+    minor = try box.decode(Int.self, forKey: .minor)
+    patch = try box.decode(Int.self, forKey: .patch)
+    prerelease = box.lenient(Int.self, .prerelease)
+  }
+
+  public static func < (a: ServerVersion, b: ServerVersion) -> Bool {
+    (a.major, a.minor, a.patch, a.prerelease ?? .max) < (b.major, b.minor, b.patch, b.prerelease ?? .max)
+  }
+
+  public var description: String { "\(major).\(minor).\(patch)" + (prerelease.map { "-rc.\($0)" } ?? "") }
+}
+
+/// Every field may be missing: older servers and stock Immich lack some. One of another form than ours counts as missing and
+/// takes no other with it.
+public struct ServerFeatures: Hashable, Codable, Sendable {
+  public var passwordLogin: Bool?
+  public var oauth: Bool?
+  public var trash: Bool?
+  public var map: Bool?
+  public var smartSearch: Bool?
+  public var ocr: Bool?
+  /// Absent is not empty: a server that does not declare its types is asked by version (Android spec 4.4, rule 4).
+  public var syncRequestTypes: Set<String>?
+  public var localTakenRange: Bool?
+  public var searchOptions: Bool?
+  public var spatialScene: Bool?
+  public var dataSaverVideo: Bool?
+
+  public init(passwordLogin: Bool? = nil, oauth: Bool? = nil, syncRequestTypes: Set<String>? = nil) {
+    self.passwordLogin = passwordLogin
+    self.oauth = oauth
+    self.syncRequestTypes = syncRequestTypes
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    passwordLogin = box.lenient(Bool.self, .passwordLogin)
+    oauth = box.lenient(Bool.self, .oauth)
+    trash = box.lenient(Bool.self, .trash)
+    map = box.lenient(Bool.self, .map)
+    smartSearch = box.lenient(Bool.self, .smartSearch)
+    ocr = box.lenient(Bool.self, .ocr)
+    syncRequestTypes = box.lenient(Set<String>.self, .syncRequestTypes)
+    localTakenRange = box.lenient(Bool.self, .localTakenRange)
+    searchOptions = box.lenient(Bool.self, .searchOptions)
+    spatialScene = box.lenient(Bool.self, .spatialScene)
+    dataSaverVideo = box.lenient(Bool.self, .dataSaverVideo)
+  }
+}
+
+public struct ServerConfig: Hashable, Codable, Sendable {
+  public var oauthButtonText: String?
+  public var loginPageMessage: String?
+  public var trashDays: Int?
+  public var externalDomain: String?
+  public var mapDarkStyleUrl: String?
+  public var mapLightStyleUrl: String?
+  public var minFaces: Int?
+
+  public init(oauthButtonText: String? = nil, loginPageMessage: String? = nil) {
+    self.oauthButtonText = oauthButtonText
+    self.loginPageMessage = loginPageMessage
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: CodingKeys.self)
+    oauthButtonText = box.lenient(String.self, .oauthButtonText)
+    loginPageMessage = box.lenient(String.self, .loginPageMessage)
+    trashDays = box.lenient(Int.self, .trashDays)
+    externalDomain = box.lenient(String.self, .externalDomain)
+    mapDarkStyleUrl = box.lenient(String.self, .mapDarkStyleUrl)
+    mapLightStyleUrl = box.lenient(String.self, .mapLightStyleUrl)
+    minFaces = box.lenient(Int.self, .minFaces)
+  }
+}
+
+extension KeyedDecodingContainer {
+  func lenient<T: Decodable>(_ type: T.Type, _ key: Key) -> T? { (try? decodeIfPresent(type, forKey: key)) ?? nil }
+}
+
+/// What a server says about itself. A part that could not be read is nil, which is not the same as "no".
+public struct ServerFacts: Hashable, Codable, Sendable {
+  public var version: ServerVersion?
+  public var features: ServerFeatures?
+  public var config: ServerConfig?
+
+  public init(version: ServerVersion? = nil, features: ServerFeatures? = nil, config: ServerConfig? = nil) {
+    self.version = version
+    self.features = features
+    self.config = config
+  }
+
+  public var isComplete: Bool { version != nil && features != nil && config != nil }
+
+  /// Keeps what was known where `newer` could not be read.
+  public func updated(by newer: ServerFacts) -> ServerFacts {
+    ServerFacts(version: newer.version ?? version, features: newer.features ?? features, config: newer.config ?? config)
+  }
+
+  public var capabilities: Capabilities {
+    guard let features, let version else { return .unknown }
+    // Fork servers count from 5.0; stock Immich is below. 5.0.0 itself has no spaces.
+    let isGallery = version > ServerVersion(5, 0, 0)
+    func syncs(_ type: String) -> Bool { features.syncRequestTypes?.contains(type) ?? isGallery }
+    var available: Set<Capability> = [.memories]
+    if features.trash == true { available.insert(.trash) }
+    if features.map == true { available.insert(.map) }
+    if features.smartSearch == true { available.insert(.smartSearch) }
+    if features.syncRequestTypes != nil { available.insert(.declaredSyncTypes) }
+    if syncs("SharedSpacesV1") { available.insert(.sharedSpaces) }
+    if syncs("SharedSpaceAlbumsV1") { available.insert(.spaceAlbums) }
+    return Capabilities(available, loaded: true)
+  }
+
+  /// Each part on its own: one that fails takes nothing with it.
+  static func load(_ transport: any HTTPTransport) async -> ServerFacts {
+    async let version = read(ServerVersion.self, "version", transport)
+    async let features = read(ServerFeatures.self, "features", transport)
+    async let config = read(ServerConfig.self, "config", transport)
+    return await ServerFacts(version: version, features: features, config: config)
+  }
+
+  private static func read<T: Decodable>(_: T.Type, _ what: String, _ transport: any HTTPTransport) async -> T? {
+    guard let data = try? await transport.execute(ApiRequest(method: "GET", path: ["server", what])) else { return nil }
+    return try? JSONDecoder().decode(T.self, from: data)
+  }
+}
+
+/// Warned about, never enforced (`version_compatibility.dart`).
+public enum VersionMismatch: Sendable {
+  case appTooOld, serverTooOld
+
+  public init?(server: ServerVersion, app: ServerVersion) {
+    if app.major < server.major { self = .appTooOld } else if app.major > server.major + 1 { self = .serverTooOld } else { return nil }
+  }
+}

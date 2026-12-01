@@ -1,0 +1,105 @@
+import CoreAPI
+import CoreHTTP
+import CoreModel
+import CoreREST
+import FeatureSettings
+import Foundation
+import UIKit
+
+/// What there is before anything is read: the log, and whether a screen is up.
+struct AppBase: Sendable {
+  let redactor = Redactor()
+  let log: FileLog
+  let network = SystemNetwork()
+  let foreground = Foreground()
+  let vault: KeychainVault
+
+  init() {
+    log = FileLog(folder: Self.folder.appendingPathComponent("log"), redactor: redactor)
+    vault = KeychainVault(service: Bundle.main.bundleIdentifier ?? "gallery", group: Self.info("KeychainGroup"))
+  }
+
+  /// Not in the app group: the system ends a suspended app that holds a lock there (spec 2.9).
+  static let folder = URL.applicationSupportDirectory.appendingPathComponent("Gallery")
+
+  static func info(_ key: String) -> String? { Bundle.main.object(forInfoDictionaryKey: key) as? String }
+  static let version = info("CFBundleShortVersionString") ?? "0"
+  static let name = info("CFBundleDisplayName") ?? "Gallery"
+
+  /// As the Flutter app names it, such as "iPhone17,1".
+  static let deviceModel: String = {
+    var system = utsname()
+    uname(&system)
+    let machine = withUnsafeBytes(of: &system.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
+    return ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? machine
+  }()
+
+  static func about() -> [String] {
+    [
+      "app \(Bundle.main.bundleIdentifier ?? "?") \(version) (\(info("CFBundleVersion") ?? "?"))",
+      "device \(deviceModel), \(ProcessInfo.processInfo.operatingSystemVersionString)",
+    ]
+  }
+
+  /// Everything of the app, as after installing it.
+  func clear() throws {
+    try vault.wipe()
+    for folder in [Self.folder, .cachesDirectory, .temporaryDirectory] {
+      let inside = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+      for file in inside { try FileManager.default.removeItem(at: file) }
+    }
+    if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+  }
+}
+
+/// What needs the disk and the keychain to come up. No network is involved.
+final class AppCore: Sendable {
+  let sessions: SessionManager
+  let connection: ServerConnection
+  let facts: LiveServerFacts
+  let signIn: any SignIn
+  let settings: SettingsTools
+
+  init(_ base: AppBase) async throws {
+    let log = base.log, vault = base.vault, redactor = base.redactor
+    let folder = AppBase.folder.appendingPathComponent("connection")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    var outOfBackups = URLResourceValues()
+    outOfBackups.isExcludedFromBackup = true
+    var all = AppBase.folder
+    try all.setResourceValues(outOfBackups)
+    try InstallMarker.check(folder.appendingPathComponent("installed"), vault)
+
+    let problem: @Sendable (any Error) -> Void = { log.error("storage", "cannot be read", $0) }
+    let stored = try NetworkSettings(vault, onProblem: problem)
+    let certificates = ClientCertificates(vault, stored, onProblem: problem)
+    let cookies = ProxyCookies(vault, onProblem: problem)
+    let store = DeviceSessionStore(file: folder.appendingPathComponent("session.json"), vault: vault, log: log)
+    sessions = try await SessionManager.restore(store, hooks: [SessionEndHook { _, _ in try cookies.clear() }]) {
+      log.error("session", "end hook", $0)
+    }
+    if let secret = sessions.secret {
+      redactor.remember(secret.token)
+      if let url = ServerURL(secret.endpoint) {
+        redactor.remember(url.host)
+        redactor.remember(url.password)
+      }
+    }
+    let identity = ClientIdentity(version: AppBase.version, deviceModel: AppBase.deviceModel)
+    let wire = Wire(identity, log, certificates, base.network), other = wire.another()
+    let connection = ServerConnection(
+      sessions, wire, base.network, foreground: base.foreground.isUp, log: log, cookies: cookies,
+      headers: { stored.headers(for: $0) }, onServer: { try? store.link($0, $1) }
+    )
+    self.connection = connection
+    facts = LiveServerFacts(sessions, link: connection.link) { connection.transport($0) }
+    signIn = ServerSignIn(sessions, store, other, stored, base.network, redactor, cookies)
+    settings = SettingsTools(
+      connection: DeviceConnectionSettings(stored, certificates, redactor) {
+        connection.reconnect()
+        other.reconnect()
+      },
+      log: LogBook(log, stored, about: AppBase.about)
+    )
+  }
+}
