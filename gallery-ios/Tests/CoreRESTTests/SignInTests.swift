@@ -443,6 +443,15 @@ struct SignInTests {
     #expect(server.sent("/api/oauth/callback").isEmpty)
   }
 
+  @Test func anAttemptOfBeforeASessionIsOverAlsoAfterIt() async throws {
+    let server = try await server(), rig = try await start(server)
+    let state = try await startOAuth(rig, server)
+    _ = try await rig.sessions.signIn(rig.store.newAccount(bob), SessionSecret(endpoint: "http://x/api", token: "bob", user: .init(name: "B", email: "b")))
+    try await rig.sessions.signOut()
+    #expect(try await finish(rig, "app.immich:///oauth-callback?code=c&state=\(state)") == "notOurs")
+    #expect(server.sent("/api/oauth/callback").isEmpty)
+  }
+
   @Test func anOAuthAnswerThatIsUnderWayWhenSomeoneSignsInDoesNotReplaceThem() async throws {
     let server = try await server(), rig = try await start(server)
     let state = try await startOAuth(rig, server)
@@ -597,6 +606,21 @@ struct SignInTests {
     #expect(name(try await rig.signIn.withPassword(found, "u", "password")) == "failed unreachable")
     await aMoment()
     #expect(server.sent("/api/users/me").isEmpty, "the token stays here")
+  }
+
+  @Test func whatWaitedForTheUserGoesOnOnlyWhereItWasStarted() async throws {
+    let server = try await server(), rig = try await start(server, Names())
+    _ = try await password(rig, server)
+    _ = await rig.signIn.signOut()
+    let asked = try question(await lan(rig, server))
+    server.accounts(alice, "alice-token", ["shouldChangePassword": true])
+    let pending = try mustChange(await lan(rig, server))
+    device.network.moveTo("cafe")
+    server.forget()
+    #expect(kind(try await rig.signIn.changePassword(pending, current: "password", new: "new")) == "unreachable")
+    await rig.signIn.forget(pending)
+    await rig.signIn.forget(asked)
+    #expect(server.requests.isEmpty, "neither the passwords nor the tokens")
   }
 
   @Test func aCancelledSignInSignsNobodyInWheneverItIsCancelled() async throws {

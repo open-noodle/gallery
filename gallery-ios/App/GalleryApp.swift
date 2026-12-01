@@ -21,7 +21,8 @@ struct GalleryApp: App {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in startup.unlocked() }
     }
     .onChange(of: phase, initial: true) {
-      startup.base.foreground.set(phase == .active)
+      // A system sheet in front leaves the screen up.
+      startup.base.foreground.set(phase != .background)
       if phase == .active { startup.unlocked() }
     }
   }
