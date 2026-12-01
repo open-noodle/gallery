@@ -54,17 +54,23 @@ class HttpTransportTest {
   }
 
   @Test
-  fun `every request says it is Gallery, through redirects too`() = runBlocking {
-    server.enqueue(MockResponse.Builder().code(307).addHeader("Location", "/api/elsewhere").build())
+  fun `every request says it is Gallery`() = runBlocking {
     answer(200, "ok")
     assertEquals("ok", transport.execute(ApiRequest("GET", listOf("server", "ping"))))
-    repeat(2) {
-      val headers = server.takeRequest().headers
-      assertEquals("0.1.0", headers["x-gallery-app"])
-      assertEquals("immich-android/0.1.0", headers["User-Agent"])
-      assertEquals("SM-A525F", headers["deviceModel"])
-      assertEquals("Android", headers["deviceType"])
+    val headers = server.takeRequest().headers
+    assertEquals("0.1.0", headers["x-gallery-app"])
+    assertEquals("immich-android/0.1.0", headers["User-Agent"])
+    assertEquals("SM-A525F", headers["deviceModel"])
+    assertEquals("Android", headers["deviceType"])
+  }
+
+  @Test
+  fun `no redirect is followed, with a body or without`() {
+    for ((method, code) in listOf("GET" to 302, "POST" to 307, "PUT" to 308, "POST" to 301, "GET" to 303)) {
+      server.enqueue(MockResponse.Builder().code(code).addHeader("Location", "/api/elsewhere").build())
+      assertEquals(AppError.Unreachable, error(ApiRequest(method, listOf("x"), body = if (method == "GET") null else "{}")))
     }
+    assertEquals(5, server.requestCount)
   }
 
   @Test

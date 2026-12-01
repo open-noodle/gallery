@@ -1,14 +1,45 @@
 package de.opennoodle.gallery.core.rest.connect
 
 import de.opennoodle.gallery.core.api.SessionPort
+import de.opennoodle.gallery.core.http.forDisplay
 import de.opennoodle.gallery.core.model.AppError
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/** A server that answered. Not a data class: its endpoint may hold a proxy's password, which no log may show. */
+/**
+ * A server that answered. What is written of it holds no secret: a proxy's user name and password stay in memory, and are
+ * [lost][isIncomplete] with it.
+ */
 @Serializable
-class FoundServer(internal val endpoint: String, val address: String, val isPlainHttp: Boolean, val facts: ServerFacts) {
-  internal fun with(facts: ServerFacts) = FoundServer(endpoint, address, isPlainHttp, facts)
+class FoundServer internal constructor(
+  internal val endpoint: String,
+  val address: String,
+  val isPlainHttp: Boolean,
+  val facts: ServerFacts,
+  private val hasUserInfo: Boolean = false,
+  @Transient internal val secretEndpoint: String? = null,
+) {
+  /** For screens and their tests. [ServerSignIn] makes the ones that work. */
+  constructor(endpoint: String, address: String, isPlainHttp: Boolean, facts: ServerFacts) :
+    this(endpoint, address, isPlainHttp, facts, false, null)
+
+  /** It came back from saved state without the proxy's password; the address has to be typed again. */
+  val isIncomplete: Boolean get() = hasUserInfo && secretEndpoint == null
+
+  /** With user name and password. */
+  internal val url: HttpUrl get() = (secretEndpoint ?: endpoint).toHttpUrl()
+
+  internal fun with(facts: ServerFacts) = FoundServer(endpoint, address, isPlainHttp, facts, hasUserInfo, secretEndpoint)
+
+  companion object {
+    internal fun of(url: HttpUrl, facts: ServerFacts = ServerFacts()): FoundServer {
+      val clean = url.newBuilder().username("").password("").build()
+      return FoundServer("$clean", url.forDisplay(), !url.isHttps, facts, url != clean, "$url")
+    }
+  }
 }
 
 sealed interface FindResult {
@@ -31,16 +62,17 @@ sealed interface SignInResult {
   /** The user stopped at the identity provider. */
   data object Cancelled : SignInResult
 
+  /** An OAuth answer to something this app did not ask. Nothing happened. */
+  data object NotOurs : SignInResult
+
   data class Failed(val error: AppError) : SignInResult
 }
 
-class PendingPassword(internal val server: FoundServer, internal val token: String, val name: String)
-
-@Serializable
-class OAuthRequest(val url: String, internal val state: String, internal val verifier: String)
+class PendingPassword(internal val server: FoundServer, internal val token: String, val name: String, internal val place: String? = null)
 
 sealed interface OAuthStart {
-  class Ready(val request: OAuthRequest) : OAuthStart
+  /** [url] is the page to open. The rest of the attempt is kept, sealed, until it ends. */
+  data class Ready(val url: String) : OAuthStart
 
   data object Disabled : OAuthStart
 
@@ -72,8 +104,13 @@ interface SignIn {
 
   suspend fun startOAuth(server: FoundServer): OAuthStart
 
+  /** An attempt is under way, perhaps since before this process. */
+  suspend fun isOAuthPending(): Boolean
+
   /** [callback] is the whole URL the browser came back with. */
-  suspend fun finishOAuth(server: FoundServer, request: OAuthRequest, callback: String): SignInResult
+  suspend fun finishOAuth(callback: String): SignInResult
+
+  suspend fun cancelOAuth()
 
   /** Null when it worked. */
   suspend fun changePassword(pending: PendingPassword, current: String, new: String): AppError?
@@ -81,8 +118,8 @@ interface SignIn {
   /** Gives up [pending] without changing anything. */
   suspend fun forget(pending: PendingPassword)
 
-  /** Works without the server; the server is told if it can be. */
-  suspend fun signOut()
+  /** Works without the server; the server is told if it can be. False when the token could not be removed from this device. */
+  suspend fun signOut(): Boolean
 
   companion object {
     const val DEMO = "https://demo.opennoodle.de"

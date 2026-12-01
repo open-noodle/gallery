@@ -61,6 +61,34 @@ class ServerAddressTest {
   }
 
   @Test
+  fun `what means something on one network only is private`() {
+    for (host in listOf(
+      "192.168.1.5", "10.0.0.1", "172.16.0.1", "172.31.255.1", "169.254.1.1", "100.64.0.1", "100.127.0.1", "fe80::1", "fd00::5", "fc00::1",
+      "nas", "nas.local", "photos.lan", "server.home.arpa", "immich.internal", "127.0.0.2", "0.0.0.0",
+    )) assertTrue(host, isPrivateHost(host))
+    for (host in listOf("172.32.0.1", "100.63.0.1", "100.128.0.1", "8.8.8.8", "2001:db8::1", "photos.example.org", "local.example.org", "192.168.1.5.example.org")) {
+      assertFalse(host, isPrivateHost(host))
+    }
+  }
+
+  @Test
+  fun `loopback is this device and not a name that looks like it`() {
+    for (host in listOf("localhost", "127.0.0.1", "127.1.2.3", "[::1]")) assertTrue(host, "http://$host/".toHttpUrl().isLoopback)
+    for (host in listOf("127.evil.test", "127.0.0.1.evil.test", "localhost.evil.test", "nas")) assertFalse(host, "http://$host/".toHttpUrl().isLoopback)
+  }
+
+  @Test
+  fun `an origin is scheme, host and port`() {
+    assertEquals("https://photos.test:443", "https://u:p@photos.test/api?x".toHttpUrl().origin)
+    assertEquals("http://[2001:db8::1]:2283", "http://[2001:db8::1]:2283/".toHttpUrl().origin)
+    val plain = "http://nas.lan:2283/".toHttpUrl()
+    assertTrue(plain.isSecuredBy("https://nas.lan:2283/api".toHttpUrl()))
+    assertFalse(plain.isSecuredBy("https://nas.lan/api".toHttpUrl()))
+    assertTrue("http://nas.lan/".toHttpUrl().isSecuredBy("https://nas.lan/api".toHttpUrl()))
+    assertFalse("https://nas.lan/".toHttpUrl().isSecuredBy("http://nas.lan/".toHttpUrl()))
+  }
+
+  @Test
   fun `only the same address over https is an upgrade`() {
     val from = "http://immich.test/photos/.well-known/immich".toHttpUrl()
     assertTrue(from.isUpgradedBy("https://immich.test/photos/.well-known/immich".toHttpUrl()))

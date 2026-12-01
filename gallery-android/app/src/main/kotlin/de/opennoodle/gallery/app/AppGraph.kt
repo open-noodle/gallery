@@ -13,7 +13,6 @@ import de.opennoodle.gallery.core.api.ClientCertificate
 import de.opennoodle.gallery.core.api.ConnectionSettings
 import de.opennoodle.gallery.core.api.CustomHeader
 import de.opennoodle.gallery.core.api.LogLevel
-import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.http.ClientIdentity
 import de.opennoodle.gallery.core.http.ClientTls
@@ -25,11 +24,12 @@ import de.opennoodle.gallery.core.http.NetworkState
 import de.opennoodle.gallery.core.http.ProxyCookies
 import de.opennoodle.gallery.core.http.Redactor
 import de.opennoodle.gallery.core.http.SealedFile
+import de.opennoodle.gallery.core.http.ServerAddress
 import de.opennoodle.gallery.core.http.ServerConnection
 import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.StoredNetwork
 import de.opennoodle.gallery.core.http.galleryHttpClient
-import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.http.origin
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
@@ -86,9 +86,9 @@ class AppCore(
   )
   private val certificates = ClientCertificates(app, stored, ::reconnect)
   private val tls = ClientTls(certificates.source)
-  private val base = galleryHttpClient(ClientIdentity(BuildConfig.VERSION_NAME, Build.MODEL), log, cookies, tls)
+  private val base = galleryHttpClient(ClientIdentity(BuildConfig.VERSION_NAME, Build.MODEL), log, tls)
   private val store = FileSessionStore(folder.resolve("session"), cipher, log)
-  private val clearCookies = SessionEndHook { _, why -> if (why != SessionEnd.Replaced) cookies.clear() }
+  private val clearCookies = SessionEndHook { _, _ -> cookies.clear() }
 
   val sessions: SessionManager = runBlocking {
     SessionManager.restore(scope, store, listOf(clearCookies)) { log.write(LogLevel.Error, "session", "end hook", it) }
@@ -102,26 +102,33 @@ class AppCore(
         redactor.remember(it.password)
       }
     }
-    stored.state.value.headers.forEach { redactor.rememberHeader(it.name, it.value) }
+    stored.state.value.headersByOrigin.values.flatten().forEach { redactor.rememberHeader(it.name, it.value) }
   }
 
-  val connection = ServerConnection(scope, sessions, base, { stored.state.value.headers }, network, foreground, log)
-  val api = ApiCaller(connection.transport)
+  val connection =
+    ServerConnection(scope, sessions, base, { stored.state.value.headersFor(it) }, network, foreground, log, cookies, store::addOrigin)
   val facts = LiveServerFacts(scope, sessions, connection.link, connection::transport)
-  val signIn: SignIn = ServerSignIn(scope, sessions, store, base, stored, network, redactor)
+  val signIn: SignIn = ServerSignIn(
+    scope, sessions, store, base, stored, network, redactor, cookies,
+    SealedFile(folder.resolve("oauth"), cipher, ServerSignIn.PendingOAuth.serializer(), problem("oauth")),
+  )
   val appLog: AppLog = LogBook(log, stored, scope, logDisk) { aboutDevice(app) }
 
   val settings = object : ConnectionSettings {
-    override val headers: StateFlow<List<CustomHeader>> = part { it.headers }
+    override fun originOf(address: String) = ServerAddress.parse(address)?.url?.origin
+
+    override val headers: StateFlow<Map<String, List<CustomHeader>>> = part { it.headersByOrigin }
     override val certificate: StateFlow<ClientCertificate?> = part { it.certificate }
 
-    override suspend fun setHeaders(headers: List<CustomHeader>) {
+    override suspend fun setHeaders(origin: String, headers: List<CustomHeader>) {
       headers.forEach { redactor.rememberHeader(it.name, it.value) }
-      stored.update { it.copy(headers = headers) }
+      stored.setHeaders(origin, headers)
     }
 
-    override suspend fun importCertificate(pkcs12: ByteArray, password: String) = certificates.import(pkcs12, password)
-    override suspend fun useInstalledCertificate(alias: String) = certificates.useInstalled(alias)
+    override suspend fun importCertificate(origin: String, pkcs12: ByteArray, password: String) =
+      certificates.import(origin, pkcs12, password)
+
+    override suspend fun useInstalledCertificate(origin: String, alias: String) = certificates.useInstalled(origin, alias)
     override suspend fun removeCertificate() = certificates.remove()
   }
 

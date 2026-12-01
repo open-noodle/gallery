@@ -61,6 +61,10 @@ class ServerConnectionTest {
     override suspend fun save(stored: StoredSession) {
       value = stored
     }
+
+    override suspend fun destroySecret() {
+      value = value.copy(secret = null)
+    }
   }
   private val sessions = runBlocking { SessionManager.restore(scope, store, emptyList()) { throw it } }
   private lateinit var connection: ServerConnection
@@ -94,35 +98,40 @@ class ServerConnectionTest {
     answers["/api/x"] = { json("""{"message":"Invalid user token"}""", 401) }
   }
 
-  private fun connect() = ServerConnection(scope, sessions, galleryHttpClient(ClientIdentity("1", "m"), log), { headers }, network, foreground, log)
+  /** Every host is this machine, as a home network's DNS would have it. */
+  private fun http() = galleryHttpClient(ClientIdentity("1", "m"), log).newBuilder()
+    .dns { listOf(java.net.InetAddress.getByName("127.0.0.1")) }.build()
+
+  private fun connect(jar: ProxyCookies? = null) = ServerConnection(scope, sessions, http(), { headers }, network, foreground, log, jar, { _, origin -> origins += origin })
     .also { connection = it }
+
+  private val origins = mutableListOf<String>()
 
   private fun signIn(
     account: AccountKey = alice,
     endpoint: HttpUrl = server.web.url("/api"),
     token: String = "a-token",
     verifiedOn: String? = "home",
-  ): Session = runBlocking { sessions.signIn(account, SessionSecret("$endpoint", token, SignedInUser("", ""), verifiedOn)) }
+  ): Session = runBlocking { sessions.signIn(account, SessionSecret("$endpoint", token, SignedInUser("", ""), setOf(endpoint.origin), verified(endpoint, verifiedOn))) }
+
+  private fun verified(endpoint: HttpUrl, on: String?): Set<String> =
+    setOfNotNull(on?.let { if (endpoint.isLoopback) endpoint.origin else "${endpoint.origin} $it" })
 
   /** An address that is not this machine itself, for which loopback is exempt from the rule about networks. */
   private fun FakeServer.lan(): HttpUrl = web.url("/api").newBuilder().host("nas.lan").build()
 
-  /** Every host is this machine, as a home network's DNS would have it. */
-  private fun connectOnLan() = ServerConnection(
-    scope, sessions,
-    galleryHttpClient(ClientIdentity("1", "m"), log).newBuilder()
-      .dns { listOf(java.net.InetAddress.getByName("127.0.0.1")) }.build(),
-    { headers }, network, foreground, log,
-  ).also { connection = it }
+  private fun connectOnLan() = connect()
 
   private fun get(path: String = "x", of: Session? = null): AppError? = runBlocking {
     try {
-      (of?.let(connection::transport) ?: connection.transport).execute(ApiRequest("GET", listOf(path)))
+      transport(of).execute(ApiRequest("GET", listOf(path)))
       null
     } catch (e: AppException) {
       e.error
     }
   }
+
+  private fun transport(of: Session? = null) = connection.transport(of ?: sessions.active?.session ?: Session(alice, -1))
 
   private fun eventually(what: String, condition: () -> Boolean) {
     val deadline = System.nanoTime() + 5_000_000_000
@@ -167,15 +176,14 @@ class ServerConnectionTest {
   }
 
   @Test
-  fun `neither token nor headers follow a redirect to another host, and its answer is not the server's`() {
+  fun `no redirect is followed`() {
     connect()
     headers = listOf(CustomHeader("X-Proxy", "p"))
     signIn()
     val elsewhere = other.web.url("/api/x").newBuilder().host(if (other.web.hostName == "localhost") "127.0.0.1" else "localhost").build()
     server.answers["/api/x"] = { redirect("$elsewhere", 307) }
     assertEquals(AppError.Unreachable, get())
-    val leaked = other.requests.single().headers
-    assertEquals(listOf(null, null), listOf(leaked["X-Proxy"], leaked["Cookie"]))
+    assertEquals("it is not even asked", 0, other.requests.size)
   }
 
   @Test
@@ -184,7 +192,7 @@ class ServerConnectionTest {
     val session = signIn()
     server.answers["/api/assets/1/thumbnail"] = { redirect("${other.web.url("/bucket/1")}", 302) }
     other.answers["/bucket/1"] = { json("image") }
-    connection.client.newCall(connection.request(session, listOf("assets", "1", "thumbnail"), listOf("size" to "preview")).build()).execute().use {
+    connection.client.newCall(connection.media(session, listOf("assets", "1", "thumbnail"), listOf("size" to "preview")).build()).execute().use {
       assertEquals("image", it.body.string())
     }
     assertEquals("size=preview", server.requests.single().url.query)
@@ -199,8 +207,8 @@ class ServerConnectionTest {
     server.answers["/api/socket.io"] = {
       mockwebserver3.MockResponse.Builder().webSocketUpgrade(object : WebSocketListener() {}).build()
     }
-    val socket = connection.client.newWebSocket(
-      connection.request(session, listOf("socket.io")).build(),
+    val socket = connection.openSocket(
+      session, listOf("socket.io"), listOf("a" to "b"),
       object : WebSocketListener() {
         override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) = opened.countDown()
       },
@@ -220,7 +228,7 @@ class ServerConnectionTest {
     assertEquals(listOf("/api/users/me", "/api/x"), server.paths)
     assertNull(get())
     assertEquals("once", 3, server.requests.size)
-    eventually("kept") { store.value.secret?.verifiedOn == "home" }
+    eventually("kept") { store.value.secret?.verified == setOf(server.web.url("/").origin) }
   }
 
   @Test
@@ -243,30 +251,71 @@ class ServerConnectionTest {
   }
 
   @Test
-  fun `over plain http another network may have another machine at the address`() {
+  fun `on a new network a private plain http address is sent nothing before the user says yes`() {
+    foreground.value = false
     connectOnLan()
-    val session = signIn(endpoint = server.lan())
+    headers = listOf(CustomHeader("X-Proxy", "p"))
+    val session = signIn(endpoint = server.lan().newBuilder().username("u").password("p").build())
     assertNull(get())
-    assertEquals(listOf("/api/x"), server.paths)
     network.moveTo("friend")
     server.requests.clear()
+    assertEquals(AppError.UnverifiedNetwork, get())
+    assertEquals("not even who it is", emptyList<String>(), server.paths)
+    assertEquals("said", true, runBlocking { withTimeoutOrNull(2_000) { connection.link.first { it?.unverifiedNetwork == true } } }?.unverifiedNetwork)
+    assertFalse(connection.link.value!!.isAvailable)
+    assertTrue("it answers, though", runBlocking { connection.check() })
+    val probe = server.requests.single()
+    assertEquals(listOf("/api/server/ping", null, null, null), listOf(probe.url.encodedPath) + listOf("X-Proxy", "Authorization", "Cookie").map { probe.headers[it] })
+    assertTrue(runBlocking { connection.approveNetwork(session) })
+    assertNull(get())
+    eventually("kept") { store.value.secret?.verified.orEmpty().any { it.endsWith(" friend") } }
+    eventually("no longer asked") { connection.link.value?.unverifiedNetwork == false }
+    network.moveTo("home")
+    assertNull("and home is not forgotten", get())
+  }
+
+  @Test
+  fun `approving a network where another server answers sends it one question and ends nothing`() {
+    connectOnLan()
+    val session = signIn(endpoint = server.lan())
+    network.moveTo("friend")
     server.endNow()
-    assertEquals(AppError.Unreachable, get())
-    assertEquals("only the question who it is", setOf("/api/users/me"), server.paths.toSet())
+    assertFalse(runBlocking { connection.approveNetwork(session) })
+    assertFalse("/api/x" in server.paths)
     assertStaysSignedIn(session)
     eventually("said") { connection.link.value?.notThisServer == true }
-    assertFalse(connection.link.value!!.isAvailable)
+    assertEquals(AppError.UnverifiedNetwork, get())
     network.moveTo("home")
     server.me("a-token", alice)
     server.answers["/api/x"] = { json("{}") }
-    connection.let { runBlocking { it.check() } }
+    runBlocking { connection.check() }
     assertNull(get())
   }
 
   @Test
-  fun `use moves to an address of the same account, and only there`() = runBlocking {
+  fun `a public plain http address is asked who it is on a new network, and works`() {
+    // Through a proxy, so that a public name needs no public server.
+    val proxy = java.net.Proxy(java.net.Proxy.Type.HTTP, java.net.InetSocketAddress("127.0.0.1", server.web.port))
+    val client = http().newBuilder().proxy(proxy).dns { listOf(java.net.InetAddress.getByAddress(it, byteArrayOf(8, 8, 8, 8))) }.build()
+    connection = ServerConnection(scope, sessions, client, { headers }, network, foreground, log)
+    signIn(endpoint = "http://photos.example.org/api".toHttpUrl())
+    assertNull(get())
+    assertEquals(listOf("/api/x"), server.paths)
+    network.moveTo("café")
+    server.requests.clear()
+    assertNull(get())
+    assertEquals(listOf("/api/users/me", "/api/x"), server.paths)
+  }
+
+  @Test
+  fun `use moves to an address of the account, and to no other`() = runBlocking {
     connect()
     val session = signIn()
+    other.me("a-token", alice)
+    assertFalse("the user did not add it", connection.use(session, other.web.url("/api")))
+    assertEquals("so it is not even asked", emptyList<String>(), other.paths)
+    connection.allow(session, other.web.url("/api"))
+    assertEquals(listOf(other.web.url("/").origin), origins)
     other.me("a-token", bob)
     assertFalse(connection.use(session, other.web.url("/api")))
     assertNull(get())
@@ -280,6 +329,16 @@ class ServerConnectionTest {
     assertEquals("${other.web.url("/api")}", store.value.secret?.endpoint)
     sessions.signIn(alice, store.value.secret!!)
     assertFalse("an older session moves nothing", connection.use(session, server.web.url("/api")))
+  }
+
+  @Test
+  fun `a private plain http address of the account is not tried where it was never verified`() = runBlocking {
+    connect()
+    val session = signIn()
+    other.me("a-token", alice)
+    connection.allow(session, other.lan())
+    assertFalse(connection.use(session, other.lan()))
+    assertEquals(emptyList<String>(), other.paths)
   }
 
   // 401
@@ -377,7 +436,7 @@ class ServerConnectionTest {
   @Test
   fun `a proxy's cookie and the token go together`() {
     val jar = ProxyCookies(SealedFile(java.io.File(folder.root, "c"), MemoryCipher(), ProxyCookies.serializer) { throw it })
-    ServerConnection(scope, sessions, galleryHttpClient(ClientIdentity("1", "m"), log, jar), { headers }, network, foreground, log).also { connection = it }
+    connect(jar)
     signIn()
     server.answers["/api/x"] = { json("{}").newBuilder().addHeader("Set-Cookie", "CF_Authorization=abc; Path=/").build() }
     get()

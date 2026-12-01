@@ -27,6 +27,13 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import de.opennoodle.gallery.core.http.origin
+import de.opennoodle.gallery.core.http.SealedFile
+import de.opennoodle.gallery.core.http.ProxyCookies
+import de.opennoodle.gallery.core.http.Places
+import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
@@ -41,13 +48,28 @@ class ServerSignIn(
   private val store: FileSessionStore,
   base: OkHttpClient,
   private val settings: NetworkSettings,
-  private val network: NetworkState,
+  network: NetworkState,
   private val redactor: Redactor,
+  private val cookies: ProxyCookies,
+  private val pendingOAuth: SealedFile<PendingOAuth>,
   private val demoServer: String = SignIn.DEMO,
+  private val now: () -> Long = System::currentTimeMillis,
 ) : SignIn {
-  private val client = base.newBuilder().callTimeout(Duration.ofSeconds(30)).build()
-  private val discovery = Discovery(base) { headers() }
+  /** One attempt. Sealed on disk, because the app may be killed while the browser is in front of it. */
+  @Serializable
+  class PendingOAuth internal constructor(
+    internal val endpoint: String,
+    internal val state: String,
+    internal val verifier: String,
+    internal val place: String?,
+    internal val startedAt: Long,
+  )
+
+  private val places = Places(network, base.dns)
+  private val client = base.newBuilder().socketFactory(places.sockets).callTimeout(Duration.ofSeconds(30)).build()
+  private val discovery = Discovery(base, cookies, ::headers)
   private val random = SecureRandom()
+  private val isOffline = { !network.isConnected() }
 
   override val session get() = sessions
 
@@ -57,22 +79,17 @@ class ServerSignIn(
 
   override fun exposesSecrets(text: String): Boolean {
     val url = ServerAddress.parse(text)?.url ?: return false
-    return !url.isHttps && (url.username.isNotEmpty() || headers().isNotEmpty())
+    return !url.isHttps && (url.username.isNotEmpty() || headers(url).isNotEmpty())
   }
 
   override suspend fun find(text: String): FindResult {
     val address = ServerAddress.parse(text) ?: return FindResult.Failed(FindResult.Reason.InvalidAddress)
     redactor.remember(address.url.host)
     return when (val found = discovery.resolve(address)) {
-      is Discovered.Found -> {
-        redactor.remember(found.endpoint.host)
-        val server = FoundServer("${found.endpoint}", found.endpoint.forDisplay(), !found.endpoint.isHttps, ServerFacts())
-        FindResult.Found(refresh(server))
-      }
-      is Discovered.Redirects -> {
+      is Discovered.Found -> FindResult.Found(refresh(FoundServer.of(found.endpoint)))
+      is Discovered.Elsewhere -> {
         redactor.remember(found.to.host)
-        val origin = found.to.newBuilder().username("").password("").encodedPath("/").query(null).fragment(null).build()
-        FindResult.Redirects(address.url.forDisplay(), origin.forDisplay())
+        FindResult.Redirects(address.url.forDisplay(), elsewhere(found.to).forDisplay())
       }
       Discovered.Unreachable -> FindResult.Failed(FindResult.Reason.Unreachable)
       Discovered.Handshake -> FindResult.Failed(FindResult.Reason.Handshake)
@@ -80,56 +97,84 @@ class ServerSignIn(
     }
   }
 
-  override suspend fun refresh(server: FoundServer) = server.with(server.facts.updatedBy(ServerFacts.load(transport(server))))
+  /** An API's path is part of where the server is; a page's is not. */
+  private fun elsewhere(to: HttpUrl): HttpUrl = to.newBuilder().username("").password("").query(null).fragment(null)
+    .apply { if (!to.encodedPath.endsWith("/api")) encodedPath("/") }.build()
+
+  override suspend fun refresh(server: FoundServer) =
+    server.with(server.facts.updatedBy(ServerFacts.load(transport(server.url, places.place()))))
 
   override suspend fun findDemo() = find(demoServer)
 
   override suspend fun withPassword(server: FoundServer, email: String, password: String): SignInResult = attempt {
-    val answer: Login = call(server, "auth", "login", body = ApiCaller.json.encodeToString(Credentials(email, password)))
+    val place = places.place()
+    val answer: Login = call(server, place, "auth", "login", body = ApiCaller.json.encodeToString(Credentials(email, password)))
     redactor.remember(answer.accessToken)
     if (answer.shouldChangePassword && !answer.isAdmin && server.facts.features?.passwordLogin != false) {
-      SignInResult.MustChangePassword(PendingPassword(server, answer.accessToken, answer.name.orEmpty()))
+      SignInResult.MustChangePassword(PendingPassword(server, answer.accessToken, answer.name.orEmpty(), place))
     } else {
-      complete(server, answer)
+      complete(server.url, place, answer)
     }
   }
 
-  override suspend fun withDemo(server: FoundServer): SignInResult = attempt { complete(server, call(server, "auth", "demo-login")) }
+  override suspend fun withDemo(server: FoundServer): SignInResult = attempt {
+    val place = places.place()
+    complete(server.url, place, call(server, place, "auth", "demo-login"))
+  }
 
   override suspend fun startOAuth(server: FoundServer): OAuthStart {
+    val place = places.place()
     val state = randomText(24)
     val verifier = randomText(42)
     val challenge = base64(MessageDigest.getInstance("SHA-256").digest(verifier.encodeToByteArray()))
     return try {
       val answer: Authorize =
-        call(server, "oauth", "authorize", body = ApiCaller.json.encodeToString(AuthorizeRequest(SignIn.CALLBACK, state, challenge)))
+        call(server, place, "oauth", "authorize", body = ApiCaller.json.encodeToString(AuthorizeRequest(SignIn.CALLBACK, state, challenge)))
       // It is opened in a browser, so it must be a page and not a command to another app.
       if (answer.url.toHttpUrlOrNull() == null) return OAuthStart.Disabled
       listOf(state, verifier, challenge).forEach(redactor::remember)
-      OAuthStart.Ready(OAuthRequest(answer.url, state, verifier))
+      withContext(Dispatchers.IO) { pendingOAuth.write(PendingOAuth("${server.url}", state, verifier, place, now())) }
+      OAuthStart.Ready(answer.url)
     } catch (e: AppException) {
       if (e.error is AppError.Validation) OAuthStart.Disabled else OAuthStart.Failed(e.error)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      OAuthStart.Failed(AppError.Bug(e))
     }
   }
 
-  override suspend fun finishOAuth(server: FoundServer, request: OAuthRequest, callback: String): SignInResult = attempt {
+  override suspend fun isOAuthPending() = pending() != null
+
+  private suspend fun pending(): PendingOAuth? =
+    withContext(Dispatchers.IO) { pendingOAuth.read() }?.takeIf { now() - it.startedAt in 0..OAUTH_MINUTES * 60_000L }
+
+  override suspend fun cancelOAuth() = withContext(Dispatchers.IO) { pendingOAuth.delete() }
+
+  override suspend fun finishOAuth(callback: String): SignInResult {
+    val request = pending() ?: return SignInResult.NotOurs
     val url = normalizeCallback(callback)
     val answer = if (url.startsWith("${SignIn.CALLBACK}?")) queryOf(url) else emptyMap()
-    when {
-      // Not the answer to this request, whoever sent it.
-      answer["state"] != request.state -> SignInResult.Failed(AppError.Validation(null))
-      answer["error"] == "access_denied" -> SignInResult.Cancelled
-      "error" in answer -> SignInResult.Failed(AppError.Validation(answer["error_description"] ?: answer["error"]))
-      else -> {
-        answer["code"]?.let(redactor::remember)
-        val body = ApiCaller.json.encodeToString(Callback(url, request.state, request.verifier))
-        complete(server, call(server, "oauth", "callback", body = body))
+    // Anyone can send one. Whoever does not know the state changes nothing, least of all the attempt.
+    if (answer["state"]?.singleOrNull() != request.state) return SignInResult.NotOurs
+    cancelOAuth()
+    return attempt {
+      when {
+        answer["error"]?.first() == "access_denied" -> SignInResult.Cancelled
+        "error" in answer -> SignInResult.Failed(AppError.Validation((answer["error_description"] ?: answer.getValue("error")).first()))
+        else -> {
+          answer["code"]?.forEach(redactor::remember)
+          val endpoint = request.endpoint.toHttpUrl()
+          val body = ApiCaller.json.encodeToString(Callback(url, request.state, request.verifier))
+          val login: Login = decode(transport(endpoint, request.place).execute(ApiRequest("POST", listOf("oauth", "callback"), body = body)))
+          complete(endpoint, request.place, login)
+        }
       }
     }
   }
 
   override suspend fun changePassword(pending: PendingPassword, current: String, new: String): AppError? = try {
-    val transport = transport(pending.server, pending.token)
+    val transport = transport(pending.server.url, pending.place, pending.token)
     val body = ApiCaller.json.encodeToString(NewPassword(current, new))
     transport.execute(ApiRequest("POST", listOf("auth", "change-password"), body = body))
     clearDemand(transport, new)
@@ -150,44 +195,61 @@ class ServerSignIn(
     }
   }
 
-  override suspend fun forget(pending: PendingPassword) = logOut(pending.server.endpoint, pending.token)
+  override suspend fun forget(pending: PendingPassword) = logOut(pending.server.url, pending.place, pending.token)
 
-  override suspend fun signOut() {
-    val told = sessions.secret?.let { scope.launch { logOut(it.endpoint, it.token) } }
-    sessions.signOut()
+  override suspend fun signOut(): Boolean {
+    val secret = sessions.secret
+    val told = secret?.let {
+      scope.launch {
+        // Where the address was never verified it is told nothing, and the server keeps a session no one has a token for.
+        val url = it.endpoint.toHttpUrl()
+        val place = places.place()
+        if (places.entry(url, place) in it.verified) logOut(url, place, it.token)
+      }
+    }
+    val done = try {
+      sessions.signOut()
+      true
+    } catch (_: IllegalStateException) {
+      false
+    }
     told?.join()
+    return done
   }
 
-  private suspend fun complete(server: FoundServer, login: Login): SignInResult {
+  private suspend fun complete(endpoint: HttpUrl, place: String?, login: Login): SignInResult {
     redactor.remember(login.accessToken)
     try {
-      val text = transport(server, login.accessToken).execute(ApiRequest("GET", listOf("users", "me")))
+      val text = transport(endpoint, place, login.accessToken).execute(ApiRequest("GET", listOf("users", "me")))
       val me: Me = decode(text)
       val id = RemoteId.parse(me.id)
       if (id == null || !me.id.equals(login.userId, ignoreCase = true)) throw AppException(AppError.Bug(IllegalStateException("another user")))
-      // Where the network is told from now on: here this address is this account's server.
-      val verifiedOn = network.fingerprint().orEmpty()
+      // On this network this address is this account's server, if it still is this network.
+      val entry = places.entry(endpoint, place)?.takeIf { places.isSafe(endpoint) || places.place() == place }
       val user = SignedInUser(me.name, me.email, me.isAdmin)
-      sessions.signIn(store.accountOf(id), SessionSecret(server.endpoint, login.accessToken, user, verifiedOn))
+      val secret = SessionSecret("$endpoint", login.accessToken, user, setOf(endpoint.origin), setOfNotNull(entry))
+      sessions.signIn(store.accountOf(id, "$endpoint"), secret)
     } catch (e: Exception) {
-      scope.launch { logOut(server.endpoint, login.accessToken) }
+      scope.launch { logOut(endpoint, place, login.accessToken) }
       throw e
     }
-    try {
-      settings.update { it.copy(lastServer = server.address) }
-    } catch (e: CancellationException) {
-      throw e
-    } catch (_: Exception) {
-      // It only saves typing the address next time.
+    // It only saves typing the address next time.
+    scope.launch {
+      try {
+        settings.update { it.copy(lastServer = endpoint.forDisplay()) }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (_: Exception) {
+      }
     }
     return SignInResult.SignedIn
   }
 
   /** Best effort. The session ends here whatever the server says. */
-  private suspend fun logOut(endpoint: String, token: String) {
+  private suspend fun logOut(endpoint: HttpUrl, place: String?, token: String) {
     withTimeoutOrNull(LOGOUT_TIMEOUT) {
       try {
-        transport(endpoint, token).execute(ApiRequest("POST", listOf("auth", "logout")))
+        transport(endpoint, place, token).execute(ApiRequest("POST", listOf("auth", "logout")))
       } catch (_: AppException) {
       }
     }
@@ -204,17 +266,17 @@ class ServerSignIn(
     SignInResult.Failed(AppError.Bug(e))
   }
 
-  private fun headers(): List<CustomHeader> = settings.state.value.headers
+  private fun headers(url: HttpUrl): List<CustomHeader> = settings.state.value.headersFor(url)
 
-  private fun transport(server: FoundServer, token: String? = null) = transport(server.endpoint, token)
-
-  private fun transport(endpoint: String, token: String?): HttpTransport {
-    val url = endpoint.toHttpUrl()
-    return HttpTransport(client, { url }, { tag(RequestScope::class.java, RequestScope(url, headers(), token)) }) { !network.isConnected() }
+  /** [place] is where the user was when they asked for this; it goes nowhere else. */
+  private fun transport(endpoint: HttpUrl, place: String?, token: String? = null): HttpTransport {
+    val scope = RequestScope(endpoint, headers(endpoint), token, cookies.current(), places.guard(place, allowPrivate = true))
+    val clean = endpoint.newBuilder().username("").password("").build()
+    return HttpTransport(client, { clean }, { tag(RequestScope::class.java, scope) }, isOffline)
   }
 
-  private suspend inline fun <reified T> call(server: FoundServer, vararg path: String, body: String? = null): T =
-    decode(transport(server).execute(ApiRequest("POST", path.toList(), body = body)))
+  private suspend inline fun <reified T> call(server: FoundServer, place: String?, vararg path: String, body: String? = null): T =
+    decode(transport(server.url, place).execute(ApiRequest("POST", path.toList(), body = body)))
 
   private inline fun <reified T> decode(text: String): T = try {
     ApiCaller.json.decodeFromString(text)
@@ -258,6 +320,7 @@ class ServerSignIn(
 
   internal companion object {
     const val LOGOUT_TIMEOUT = 7_000L
+    const val OAUTH_MINUTES = 15
 
     private val callback = Regex("^(?!https?:)([a-z][a-z0-9+.-]*):/{1,3}oauth-callback(?=[?#]|$)", RegexOption.IGNORE_CASE)
 
@@ -267,10 +330,10 @@ class ServerSignIn(
       return match.groupValues[1] + ":///oauth-callback" + url.substring(match.range.last + 1)
     }
 
-    private fun queryOf(url: String): Map<String, String> {
+    private fun queryOf(url: String): Map<String, List<String>> {
       val query = url.substringAfter('?').substringBefore('#')
       val parsed = "http://x/?$query".toHttpUrlOrNull() ?: return emptyMap()
-      return parsed.queryParameterNames.associateWith { parsed.queryParameter(it).orEmpty() }
+      return parsed.queryParameterNames.associateWith { name -> parsed.queryParameterValues(name).map { it.orEmpty() } }
     }
   }
 }

@@ -9,8 +9,9 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.ApiCaller
 import de.opennoodle.gallery.core.rest.api.TagsApi
-import de.opennoodle.gallery.core.rest.api.UsersApi
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -54,6 +55,7 @@ class SignInTest {
     server.start()
   }
   private var rig: Rig? = null
+  private var now = 1_000_000L
 
   init {
     answers["/api/server/ping"] = { json("""{"res":"pong"}""") }
@@ -67,7 +69,7 @@ class SignInTest {
     web.close()
   }
 
-  private fun rig() = (rig ?: Rig(folder.root, "${web.url("/")}")).also { rig = it }
+  private fun rig() = (rig ?: Rig(folder.root, "${web.url("/")}", hosts = { listOf(java.net.InetAddress.getByName("127.0.0.1")) }, clock = { now })).also { rig = it }
 
   private fun restart(): Rig {
     rig?.close()
@@ -170,8 +172,9 @@ class SignInTest {
     assertFalse(rig.signIn.exposesSecrets("http://nas"))
     assertTrue(rig.signIn.exposesSecrets("http://u:p@nas"))
     assertFalse(rig.signIn.exposesSecrets("https://u:p@nas"))
-    rig.settings.update { it.copy(headers = listOf(CustomHeader("k", "v"))) }
+    rig.settings.setHeaders("http://nas:80", listOf(CustomHeader("k", "v")))
     assertTrue(rig.signIn.exposesSecrets("http://nas"))
+    assertFalse("another server gets none", rig.signIn.exposesSecrets("http://other"))
     assertFalse(rig.signIn.exposesSecrets("nas"))
   }
 
@@ -183,7 +186,9 @@ class SignInTest {
     val state = rig().sessions.state.value as SessionState.Active
     assertEquals(RemoteId.parse(alice), state.session.account.userId)
     val secret = rig().sessions.secret!!
-    assertEquals(listOf("${web.url("/api")}", "alice-token", SignedInUser("U", "u@test"), "home"), listOf(secret.endpoint, secret.token, secret.user, secret.verifiedOn))
+    assertEquals(listOf("${web.url("/api")}", "alice-token", SignedInUser("U", "u@test")), listOf(secret.endpoint, secret.token, secret.user))
+    assertEquals(setOf("http://${web.hostName}:${web.port}"), secret.verified)
+    assertEquals(secret.verified, secret.origins)
     assertEquals("the password goes to the server once and the token is not yet there", null, sent("/api/auth/login").single().headers["Cookie"])
     assertEquals(state, restart().sessions.state.value)
     assertEquals(secret, rig().sessions.secret)
@@ -243,7 +248,7 @@ class SignInTest {
     assertEquals(SignInResult.Failed(AppError.Unauthorized), password(server))
     assertEquals(before, rig().sessions.secret)
     requests.clear()
-    runBlocking { rig().connection.transport.execute(de.opennoodle.gallery.core.http.ApiRequest("GET", listOf("users", "me"))) }
+    runBlocking { rig().call(listOf("users", "me")) }
     assertEquals("alice-token" in sent("/api/users/me").single().headers["Cookie"].orEmpty(), true)
     other.close()
   }
@@ -272,6 +277,7 @@ class SignInTest {
       assertEquals("u", sent("/api/auth/login").single().headers["Authorization"]!!.let { String(Base64.getDecoder().decode(it.substringAfter(' '))) }.substringBefore(':'))
       rig().signIn.signOut()
     }
+    eventually("kept") { rig().signIn.lastServer.value != null }
     assertEquals("http://${web.hostName}:${web.port}", restart().signIn.lastServer.value)
   }
 
@@ -285,19 +291,11 @@ class SignInTest {
   }
 
   @Test
-  fun `calls made ready before sign-in go to the server of the moment`() = runBlocking {
-    val users = UsersApi(ApiCaller(rig().connection.transport))
-    val tags = TagsApi(ApiCaller(rig().connection.transport))
-    try {
-      tags.getAllTags()
-      throw AssertionError("signed out")
-    } catch (e: AppException) {
-      assertEquals(AppError.Unauthorized, e.error)
-    }
+  fun `calls go to the server of their session and no other`() = runBlocking {
     answers["/api/tags"] = { json("[]") }
     password()
-    assertEquals(0, tags.getAllTags().size)
-    assertEquals(1, sent("/api/tags").size)
+    val first = TagsApi(ApiCaller(rig().connection.transport((rig().sessions.state.value as SessionState.Active).session)))
+    assertEquals(0, first.getAllTags().size)
     val other = MockWebServer().apply {
       dispatcher = web.dispatcher
       start()
@@ -306,10 +304,16 @@ class SignInTest {
     login(bob, "bob-token")
     password(server)
     requests.clear()
-    tags.getAllTags()
+    try {
+      first.getAllTags()
+      throw AssertionError("an ended session's call was sent")
+    } catch (e: AppException) {
+      assertEquals(AppError.Unauthorized, e.error)
+    }
+    assertEquals(0, sent("/api/tags").size)
+    TagsApi(ApiCaller(rig().connection.transport((rig().sessions.state.value as SessionState.Active).session))).getAllTags()
     assertEquals(other.port, sent("/api/tags").single().url.port)
     assertTrue("bob-token" in sent("/api/tags").single().headers["Cookie"].orEmpty())
-    assertEquals(other.port, runCatching { users.getMyUser() }.let { sent("/api/users/me").last().url.port })
     other.close()
   }
 
@@ -422,89 +426,108 @@ class SignInTest {
 
   // OAuth
 
-  private fun startOAuth(): OAuthRequest {
+  /** The state of the attempt that was started. */
+  private fun startOAuth(): String {
     answers["/api/oauth/authorize"] = { json("""{"url":"https://idp.test/authorize?x=1"}""", 201) }
-    return (runBlocking { rig().signIn.startOAuth(found()) } as OAuthStart.Ready).request
+    answers["/api/oauth/callback"] = { json(lastOf("""{"accessToken":"alice-token","userId":"$alice"}"""), 201) }
+    assertEquals(OAuthStart.Ready("https://idp.test/authorize?x=1"), runBlocking { rig().signIn.startOAuth(found()) })
+    return body(sent("/api/oauth/authorize").last())["state"]!!.jsonPrimitive.content
   }
 
-  private fun finish(request: OAuthRequest, callback: String) = runBlocking { rig().signIn.finishOAuth(found(), request, callback) }
+  private fun finish(callback: String) = runBlocking { rig().signIn.finishOAuth(callback) }
+
+  private fun pending() = runBlocking { rig().signIn.isOAuthPending() }
 
   @Test
   fun `an OAuth request has a fresh state, an S256 challenge and the registered redirect`() {
-    val first = startOAuth()
-    val second = startOAuth()
-    assertNotEquals(first.state, second.state)
-    assertNotEquals(first.verifier, second.verifier)
-    val body = body(sent("/api/oauth/authorize").first())
-    val challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(first.verifier.toByteArray()))
-    assertEquals(
-      mapOf("redirectUri" to "app.immich:///oauth-callback", "state" to first.state, "codeChallenge" to challenge),
-      body.mapValues { it.value.jsonPrimitive.content },
-    )
-    assertTrue(first.verifier, Regex("[A-Za-z0-9_-]{43,128}").matches(first.verifier))
-    assertTrue(first.state.length >= 32)
-    assertEquals("https://idp.test/authorize?x=1", first.url)
+    val states = listOf(startOAuth(), startOAuth())
+    val bodies = sent("/api/oauth/authorize").map { request -> body(request).mapValues { it.value.jsonPrimitive.content } }
+    assertEquals(2, states.toSet().size)
+    assertEquals(2, bodies.map { it["codeChallenge"] }.toSet().size)
+    assertEquals(setOf("redirectUri", "state", "codeChallenge"), bodies[0].keys)
+    assertEquals("app.immich:///oauth-callback", bodies[0]["redirectUri"])
+    assertTrue(states[0].length >= 32)
+    finish("app.immich:///oauth-callback?code=c&state=${states[1]}")
+    val verifier = body(sent("/api/oauth/callback").single())["codeVerifier"]!!.jsonPrimitive.content
+    assertTrue(verifier, Regex("[A-Za-z0-9_-]{43,128}").matches(verifier))
+    val challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray()))
+    assertEquals(challenge, bodies[1]["codeChallenge"])
   }
 
   @Test
-  fun `the callback is exchanged with state and verifier, however many slashes it came with`() {
+  fun `the callback is exchanged with its state, however many slashes it came with`() {
     for (slashes in listOf("/", "//", "///")) {
-      val request = startOAuth()
-      answers["/api/oauth/callback"] = { json(lastOf("""{"accessToken":"alice-token","userId":"$alice"}"""), 201) }
-      assertEquals(SignInResult.SignedIn, finish(request, "app.immich:${slashes}oauth-callback?code=a%2Fb&state=${request.state}&iss=x"))
+      val state = startOAuth()
+      assertTrue(pending())
+      assertEquals(SignInResult.SignedIn, finish("app.immich:${slashes}oauth-callback?code=a%2Fb&state=$state&iss=x"))
       val body = body(sent("/api/oauth/callback").last()).mapValues { it.value.jsonPrimitive.content }
-      assertEquals("app.immich:///oauth-callback?code=a%2Fb&state=${request.state}&iss=x", body["url"])
-      assertEquals(listOf(request.state, request.verifier), listOf(body["state"], body["codeVerifier"]))
+      assertEquals("app.immich:///oauth-callback?code=a%2Fb&state=$state&iss=x", body["url"])
+      assertEquals(state, body["state"])
+      assertFalse("once", pending())
     }
   }
 
   @Test
-  fun `an answer that is not this request's is never sent on`() {
-    val request = startOAuth()
+  fun `an answer that is not this attempt's changes nothing, least of all the attempt`() {
+    val older = startOAuth()
+    val state = startOAuth()
     for (callback in listOf(
       "app.immich:///oauth-callback?code=c&state=other",
+      "app.immich:///oauth-callback?code=c&state=$older",
+      "app.immich:///oauth-callback?code=c&state=evil&state=$state",
+      "app.immich:///oauth-callback?code=c&state=",
       "app.immich:///oauth-callback?code=c",
+      "app.immich:///oauth-callback?error=access_denied",
       "app.immich:///oauth-callback",
-      "evil.app:///oauth-callback?code=c&state=${request.state}",
-      "app.immich:///oauth-callback-not-really?code=c&state=${request.state}",
-      "https://gallery.test/auth/login?code=c&state=${request.state}",
-      "de.opennoodle.gallery:///oauth-callback?code=c&state=${request.state}",
-    )) assertEquals(callback, SignInResult.Failed(AppError.Validation(null)), finish(request, callback))
+      "app.immich:///oauth-callback#state=$state&code=c",
+      "app.immich://evil/oauth-callback?code=c&state=$state",
+      "evil.app:///oauth-callback?code=c&state=$state",
+      "app.immich:///oauth-callback-not-really?code=c&state=$state",
+      "https://gallery.test/auth/login?code=c&state=$state",
+      "de.opennoodle.gallery:///oauth-callback?code=c&state=$state",
+    )) assertEquals(callback, SignInResult.NotOurs, finish(callback))
+    assertEquals(0, sent("/api/oauth/callback").size)
+    assertTrue(pending())
+    assertEquals(SignInResult.SignedIn, finish("app.immich:///oauth-callback?code=c&state=$state"))
+  }
+
+  @Test
+  fun `nobody asked, nothing happens`() {
+    assertEquals(SignInResult.NotOurs, finish("app.immich:///oauth-callback?code=c&state=x"))
+    val state = startOAuth()
+    runBlocking { rig().signIn.cancelOAuth() }
+    assertEquals(SignInResult.NotOurs, finish("app.immich:///oauth-callback?code=c&state=$state"))
+    val late = startOAuth()
+    now += 16 * 60_000
+    assertFalse(pending())
+    assertEquals(SignInResult.NotOurs, finish("app.immich:///oauth-callback?code=c&state=$late"))
     assertEquals(0, sent("/api/oauth/callback").size)
   }
 
   @Test
   fun `the user saying no is not an error, the provider saying no is`() {
-    val request = startOAuth()
-    assertEquals(SignInResult.Cancelled, finish(request, "app.immich:///oauth-callback?error=access_denied&state=${request.state}"))
+    assertEquals(SignInResult.Cancelled, finish("app.immich:///oauth-callback?error=access_denied&state=${startOAuth()}"))
     assertEquals(
       SignInResult.Failed(AppError.Validation("Not today")),
-      finish(request, "app.immich:///oauth-callback?error=server_error&error_description=Not%20today&state=${request.state}"),
+      finish("app.immich:///oauth-callback?error=server_error&error_description=Not%20today&state=${startOAuth()}"),
     )
   }
 
   @Test
-  fun `a request survives the process`() {
-    val request = startOAuth()
-    val text = Json.encodeToString(OAuthRequest.serializer(), request)
-    val server = Json.encodeToString(FoundServer.serializer(), found())
+  fun `an attempt survives the process, sealed`() {
+    val state = startOAuth()
+    val disk = folder.root.walk().filter { it.isFile }.joinToString { it.readBytes().toString(Charsets.ISO_8859_1) }
+    assertFalse(state in disk)
     restart()
-    answers["/api/oauth/callback"] = { json(lastOf("""{"accessToken":"alice-token","userId":"$alice"}"""), 201) }
-    val result = runBlocking {
-      rig().signIn.finishOAuth(
-        Json.decodeFromString(FoundServer.serializer(), server),
-        Json.decodeFromString(OAuthRequest.serializer(), text),
-        "app.immich:///oauth-callback?code=c&state=${request.state}",
-      )
-    }
-    assertEquals(SignInResult.SignedIn, result)
+    assertTrue(pending())
+    assertEquals(SignInResult.SignedIn, finish("app.immich:///oauth-callback?code=c&state=$state"))
   }
 
   @Test
   fun `OAuth does not force a password change`() {
-    val request = startOAuth()
+    val state = startOAuth()
     answers["/api/oauth/callback"] = { json(lastOf("""{"accessToken":"alice-token","userId":"$alice","shouldChangePassword":true}"""), 201) }
-    assertEquals(SignInResult.SignedIn, finish(request, "app.immich:///oauth-callback?code=c&state=${request.state}"))
+    assertEquals(SignInResult.SignedIn, finish("app.immich:///oauth-callback?code=c&state=$state"))
   }
 
   @Test
@@ -515,6 +538,161 @@ class SignInTest {
     assertEquals(OAuthStart.Disabled, rig().signIn.startOAuth(found()))
     answers["/api/oauth/authorize"] = { json("{}", 502) }
     assertEquals(OAuthStart.Failed(AppError.Unreachable), rig().signIn.startOAuth(found()))
+    assertFalse(pending())
+  }
+
+  // What a hostile server, network or neighbour could try to get
+
+  private val evil = MockWebServer().also { server ->
+    server.dispatcher = object : Dispatcher() {
+      override fun dispatch(request: RecordedRequest): MockResponse {
+        stolen += "${request.method} ${request.url.encodedPath} ${request.body?.utf8().orEmpty()} ${request.headers["X-Proxy"]} ${request.headers["Cookie"]}"
+        val path = request.url.encodedPath
+        return when {
+          path.endsWith("/ping") -> json("""{"res":"pong"}""")
+          path.endsWith("/login") -> json("""{"accessToken":"alice-token","userId":"$alice"}""", 201)
+          path.endsWith("/me") -> json("""{"id":"$alice"}""")
+          else -> json("""{"message":"Cannot x"}""", 404)
+        }
+      }
+    }
+  }
+  private val stolen = CopyOnWriteArrayList<String>()
+
+  private fun redirect(code: Int = 307) = MockResponse.Builder().code(code).addHeader("Location", "${evil.url("/api/auth/login")}").build()
+
+  @Test
+  fun `a password, a new one and an OAuth code are not sent on by a redirect`() = runBlocking {
+    evil.start()
+    val server = found()
+    answers["/api/auth/login"] = { redirect() }
+    assertEquals(SignInResult.Failed(AppError.Unreachable), password(server))
+    assertEquals(SessionState.SignedOut, rig().sessions.state.value)
+    val state = startOAuth()
+    answers["/api/oauth/callback"] = { redirect(308) }
+    assertEquals(SignInResult.Failed(AppError.Unreachable), finish("app.immich:///oauth-callback?code=c0de&state=$state"))
+    val pending = (mustChange() as SignInResult.MustChangePassword).pending
+    answers["/api/auth/change-password"] = { redirect(308) }
+    assertEquals(AppError.Unreachable, rig().signIn.changePassword(pending, "password", "new"))
+    assertEquals(emptyList<String>(), stolen)
+    evil.close()
+  }
+
+  @Test
+  fun `headers of one server go to no other, nor to the demo`() = runBlocking {
+    evil.start()
+    rig().settings.setHeaders("http://${web.hostName}:${web.port}", listOf(CustomHeader("X-Proxy", "mine")))
+    password()
+    assertTrue(requests.all { it.headers["X-Proxy"] == "mine" })
+    val elsewhere = (rig().signIn.find("${evil.url("/")}") as FindResult.Found).server
+    password(elsewhere)
+    assertTrue(stolen.isNotEmpty())
+    assertTrue("$stolen", stolen.none { "mine" in it })
+    evil.close()
+  }
+
+  @Test
+  fun `the same user id on another server is another account, and the first one's is cleared`() = runBlocking {
+    evil.start()
+    password()
+    val first = (rig().sessions.state.value as SessionState.Active).session.account
+    assertEquals(SignInResult.SignedIn, password((rig().signIn.find("${evil.url("/")}") as FindResult.Found).server))
+    val second = (rig().sessions.state.value as SessionState.Active).session.account
+    assertEquals(first.userId, second.userId)
+    assertNotEquals(first, second)
+    assertEquals(listOf(first to SessionEnd.Replaced), rig().ended)
+    evil.close()
+  }
+
+  private fun onLan(): FoundServer = runBlocking { (rig().signIn.find("http://nas.lan:${web.port}") as FindResult.Found).server }
+
+  @Test
+  fun `signing out sends the token to no network where the server was not verified`() = runBlocking {
+    assertEquals(SignInResult.SignedIn, password(onLan()))
+    rig().network.place = "cafe"
+    requests.clear()
+    assertTrue(rig().signIn.signOut())
+    assertEquals(SessionState.SignedOut, rig().sessions.state.value)
+    assertEquals(emptyList<String>(), requests.map { it.url.encodedPath })
+    rig().network.place = "home"
+    assertEquals(SignInResult.SignedIn, password(onLan()))
+    rig().signIn.signOut()
+    assertEquals(1, sent("/api/auth/logout").size)
+  }
+
+  @Test
+  fun `a network that comes while signing in is not the one that was verified`() {
+    val server = onLan()
+    val me = answers.getValue("/api/users/me")
+    answers["/api/users/me"] = { request -> me(request).also { rig().network.place = "cafe" } }
+    password(server)
+    assertEquals(emptySet<String>(), rig().sessions.secret?.verified)
+    rig().network.place = "home"
+    answers["/api/users/me"] = me
+    password(server)
+    assertEquals(setOf("http://nas.lan:${web.port} home"), rig().sessions.secret?.verified)
+  }
+
+  @Test
+  fun `a sign-in goes on only where it was started`() {
+    val server = onLan()
+    val login = answers.getValue("/api/auth/login")
+    answers["/api/auth/login"] = { request -> login(request).also { rig().network.place = "cafe" } }
+    assertEquals(SignInResult.Failed(AppError.Unreachable), password(server))
+    assertEquals("the token stays here", 0, sent("/api/users/me").size)
+  }
+
+  @Test
+  fun `a cancelled sign-in signs nobody in, whenever it is cancelled`() {
+    val server = found()
+    var cancelled = 0
+    for (i in 1..40) {
+      val asked = java.util.concurrent.CountDownLatch(1)
+      val me = answers.getValue("/api/users/me")
+      answers["/api/users/me"] = { request -> me(request).also { asked.countDown() } }
+      var returned = false
+      val job = rig().scope.launch {
+        rig().signIn.withPassword(server, "u@test", "password")
+        returned = true
+      }
+      asked.await(3, TimeUnit.SECONDS)
+      Thread.sleep((i % 12).toLong())
+      runBlocking { job.cancelAndJoin() }
+      Thread.sleep(30)
+      if (!returned) {
+        cancelled++
+        assertEquals("$i", SessionState.SignedOut, rig().sessions.state.value)
+      }
+      runBlocking { rig().sessions.signOut() }
+      answers["/api/users/me"] = me
+    }
+    assertTrue("$cancelled", cancelled > 0)
+  }
+
+  @Test
+  fun `what is written of a found server holds no proxy password, and it is missed afterwards`() {
+    val server = runBlocking { (rig().signIn.find("http://u:proxypass@${web.hostName}:${web.port}/") as FindResult.Found).server }
+    val text = Json.encodeToString(FoundServer.serializer(), server)
+    assertFalse("proxypass" in text || "u:" in text)
+    assertFalse(server.isIncomplete)
+    assertTrue(Json.decodeFromString(FoundServer.serializer(), text).isIncomplete)
+    assertFalse(Json.decodeFromString(FoundServer.serializer(), Json.encodeToString(FoundServer.serializer(), found())).isIncomplete)
+    runBlocking { rig().signIn.withPassword(server, "u@test", "password") }
+    assertTrue(sent("/api/auth/login").single().headers["Authorization"]!!.startsWith("Basic "))
+    assertTrue("proxypass" in rig().sessions.secret!!.endpoint)
+  }
+
+  @Test
+  fun `signing out that cannot be done is said, and not done by half`() = runBlocking {
+    password()
+    val secret = java.io.File(folder.root, "session.json.secret")
+    // A folder in its place can neither be replaced nor deleted.
+    secret.delete()
+    java.io.File(secret, "x").apply { parentFile!!.mkdirs() }.writeText("x")
+    assertFalse(rig().signIn.signOut())
+    assertTrue(rig().sessions.state.value is SessionState.Active)
+    secret.deleteRecursively()
+    assertTrue(rig().signIn.signOut())
   }
 
   @Test

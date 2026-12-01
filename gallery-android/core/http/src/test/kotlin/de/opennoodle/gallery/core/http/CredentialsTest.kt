@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Request
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
@@ -41,8 +42,13 @@ class CredentialsTest {
 
   private fun sent(cookies: ProxyCookies): String? {
     server.requests.clear()
-    galleryHttpClient(ClientIdentity("1", "m"), log, cookies).newCall(Request.Builder().url(server.web.url("/x")).build()).execute().close()
+    send(RequestScope(server.web.url("/"), cookies = cookies.current()))
     return server.requests.single().headers["Cookie"]
+  }
+
+  private fun send(scope: RequestScope, path: String = "/x") {
+    val request = Request.Builder().url(server.web.url(path)).tag(RequestScope::class.java, scope).build()
+    galleryHttpClient(ClientIdentity("1", "m"), log).newCall(request).execute().close()
   }
 
   private fun set(vararg cookies: String) {
@@ -51,7 +57,7 @@ class CredentialsTest {
 
   @Test
   fun `a proxy's cookies are kept across restarts, the server's token is not among them, and sign-out clears them`() {
-    set("CF_Authorization=abc; Path=/; Max-Age=3600", "immich_access_token=t; Path=/; Max-Age=3600")
+    set("CF_Authorization=abc; Path=/; Max-Age=3600", "immich_access_token=t; Path=/; Max-Age=3600", "IMMICH_auth=t; Path=/; Max-Age=3600")
     now = System.currentTimeMillis()
     val first = cookies()
     sent(first)
@@ -79,18 +85,72 @@ class CredentialsTest {
   }
 
   @Test
-  fun `cookies go to their own host only`() {
+  fun `cookies go to the origin and path that set them, whatever domain they name`() {
     now = System.currentTimeMillis()
     val jar = cookies()
-    set("s=1; Path=/; Max-Age=60")
+    set("s=1; Path=/x; Max-Age=60; Domain=${server.web.hostName}")
     sent(jar)
-    val other = if (server.web.hostName == "localhost") "127.0.0.1" else "localhost"
-    assertEquals(0, jar.loadForRequest(server.web.url("/").newBuilder().host(other).build()).size)
+    val url = server.web.url("/x")
+    fun at(to: okhttp3.HttpUrl) = jar.current().load(to).map { it.name }
+    assertEquals(listOf("s"), at(url))
+    assertEquals(listOf("s"), at(server.web.url("/x/y")))
+    for (to in listOf(
+      url.newBuilder().port(url.port + 1).build(), url.newBuilder().scheme("https").build(),
+      url.newBuilder().host("a.${url.host}").build(), server.web.url("/xy"), server.web.url("/"),
+    )) assertEquals("$to", emptyList<String>(), at(to))
+  }
+
+  @Test
+  fun `a cookie that arrives after they were cleared is dropped`() {
+    now = System.currentTimeMillis()
+    val jar = cookies()
+    val before = RequestScope(server.web.url("/"), cookies = jar.current())
+    set("proxy=alice; Path=/; Max-Age=60")
+    jar.clear()
+    send(before)
+    set()
+    assertNull(sent(jar))
+    send(before)
+    assertNull("and an old request sends none", server.requests.last().headers["Cookie"])
+  }
+
+  @Test
+  fun `what a user set for one server is sent to no other origin`() {
+    val scope = RequestScope(server.web.url("/api").newBuilder().username("u").password("p").build(), listOf(CustomHeader("X-Proxy", "s")), "token")
+    send(scope)
+    assertEquals("s", server.requests.last().headers["X-Proxy"])
+    val other = FakeServer().start()
+    galleryHttpClient(ClientIdentity("1", "m"), log).newCall(
+      Request.Builder().url(other.web.url("/x")).tag(RequestScope::class.java, scope).build(),
+    ).execute().close()
+    assertEquals(listOf(null, null, null), listOf("X-Proxy", "Authorization", "Cookie").map { other.requests.single().headers[it] })
+    other.web.close()
+  }
+
+  @Test
+  fun `headers are found by origin, also after the server moved to https, and never by a lookalike`() {
+    val ours = listOf(CustomHeader("X-Proxy", "s"))
+    val stored = StoredNetwork(headersByOrigin = mapOf("http://nas.lan:80" to ours, "https://photos.test:8443" to ours))
+    for (url in listOf("http://nas.lan/api", "https://nas.lan/api", "https://photos.test:8443/api")) assertEquals(url, ours, stored.headersFor(url.toHttpUrl()))
+    for (url in listOf("http://nas.lan:81/", "https://nas.lan:8443/", "http://photos.test:8443/", "https://photos.test/", "https://demo.opennoodle.de/")) {
+      assertEquals(url, emptyList<CustomHeader>(), stored.headersFor(url.toHttpUrl()))
+    }
+  }
+
+  @Test
+  fun `a header that cannot be sent is left out, not shown in an error`() {
+    send(RequestScope(server.web.url("/"), listOf(CustomHeader("X-Bad", "s3crütvalue"), CustomHeader("X Bad", "v"), CustomHeader("X-Good", "v"))))
+    assertEquals(listOf(null, "v"), listOf("X-Bad", "X-Good").map { server.requests.single().headers[it] })
+    val settings = NetworkSettings(SealedFile(File(folder.root, "network"), cipher, StoredNetwork.serializer()) { })
+    runBlocking { settings.setHeaders("http://a:80", listOf(CustomHeader("X-Bad", "\n"), CustomHeader("X-Good", "v"))) }
+    assertEquals(listOf(CustomHeader("X-Good", "v")), settings.state.value.headersByOrigin["http://a:80"])
+    runBlocking { settings.setHeaders("http://a:80", emptyList()) }
+    assertEquals(emptyMap<String, Any>(), settings.state.value.headersByOrigin)
   }
 
   @Test
   fun `a failure or a redirect is never stored`() {
-    val client = galleryHttpClient(ClientIdentity("1", "m"), log).newBuilder().cache(okhttp3.Cache(folder.newFolder(), 1_000_000)).build()
+    val client = galleryHttpClient(ClientIdentity("1", "m"), log).newBuilder().cache(okhttp3.Cache(folder.newFolder(), 1_000_000)).followRedirects(true).build()
     fun get(path: String) = client.newCall(Request.Builder().url(server.web.url(path)).build()).execute().use { it.code }
     val stored = "public, max-age=3600"
     var code = 404
@@ -124,6 +184,7 @@ class CredentialsTest {
     val tls = ClientTls(
       object : ClientCertificateSource {
         override fun alias() = alias
+        override fun isFor(host: String, port: Int) = host == "localhost" && port == secure.web.port
         override fun chain(alias: String): Array<X509Certificate> = arrayOf(ofUser.certificate, root.certificate)
         override fun key(alias: String): PrivateKey = ofUser.keyPair.private
       },
@@ -140,6 +201,19 @@ class CredentialsTest {
     client.connectionPool.evictAll()
     assertEquals(Discovered.Found(secure.web.url("/api").newBuilder().host("localhost").build()), runBlocking { discovery.resolve(address) })
     assertEquals("CN=alice", (secure.requests.first().handshake!!.peerCertificates.first() as X509Certificate).subjectX500Principal.name)
+    val elsewhere = FakeServer()
+    elsewhere.web.useHttps(serverSide.sslSocketFactory())
+    elsewhere.web.requestClientAuth()
+    elsewhere.start()
+    runBlocking { discovery.resolve(ServerAddress.parse("https://localhost:${elsewhere.web.port}")!!) }
+    assertTrue("another server that asks is shown none", elsewhere.requests.isNotEmpty() && elsewhere.requests.all { it.handshake!!.peerCertificates.isEmpty() })
+    elsewhere.web.close()
+    val stored = StoredNetwork(certificate = ClientCertificate("mine", false, "https://nas.lan:443"))
+    assertEquals(
+      listOf(true, false, false, false),
+      listOf("nas.lan" to 443, "nas.lan" to 8443, "evil.test" to 443, "a.nas.lan" to 443).map { stored.certificateIsFor(it.first, it.second) },
+    )
+    assertFalse(StoredNetwork(certificate = ClientCertificate("mine", false)).certificateIsFor("nas.lan", 443))
     alias = null
     tls.reload()
     client.connectionPool.evictAll()
@@ -151,11 +225,11 @@ class CredentialsTest {
   fun `settings survive a restart sealed, and start empty when they cannot be read`() {
     val file = File(folder.root, "network")
     fun settings() = NetworkSettings(SealedFile(file, cipher, StoredNetwork.serializer()) { })
-    val stored = StoredNetwork("https://photos.test", listOf(CustomHeader("X-Key", "hush")), ClientCertificate("mine", true), LogLevel.Debug)
+    val stored = StoredNetwork("https://photos.test", mapOf("https://photos.test:443" to listOf(CustomHeader("X-Key", "hush"))), ClientCertificate("mine", true, "https://photos.test:443"), LogLevel.Debug)
     runBlocking { settings().update { stored } }
     assertEquals(stored, settings().state.value)
     assertFalse("hush" in file.readText())
-    assertFalse("hush" in "$stored${stored.headers}" || "photos.test" in "$stored")
+    assertFalse("hush" in "$stored${stored.headersByOrigin}" || "photos.test" in "$stored")
     cipher.lost = true
     assertEquals(StoredNetwork(), settings().state.value)
   }

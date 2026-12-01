@@ -1,13 +1,15 @@
 package de.opennoodle.gallery.core.http
 
-import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.CustomHeader
+import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.ServerState
+import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Session
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,76 +17,81 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import okhttp3.Call
+import okhttp3.ConnectionPool
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
 import java.io.IOException
 import java.time.Duration
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-
-/** What the device knows about its network. */
-interface NetworkState {
-  /** Emits when the network the app uses comes, goes or becomes another one. */
-  val changes: Flow<Unit>
-
-  fun isConnected(): Boolean
-
-  /** The same on every visit to the same network, as far as that can be told; null without one. */
-  fun fingerprint(): String?
-}
-
-/** The request was not sent, or its answer was not the server's. */
-class ServerUnavailable(val error: AppError, message: String, cause: Throwable? = null) : IOException(message, cause)
 
 /**
  * The session's server. [client] is for everything that talks to it: JSON calls through [transport], and images, video,
- * uploads, the sync stream and the socket with requests from [request]. Such a request names no host; here it gets the
+ * uploads and the sync stream with requests from [request] and [media]. Such a request names no host; here it gets the
  * current address, credentials and certificate, and
  *
- * - belongs to one session: a request of an older one is not sent;
- * - is not sent to an address that has not answered `GET /users/me` as this account. Over https that holds for good, over
- *   plain http only on the network it was seen on, where another machine may have the same address;
+ * - belongs to one session: without one, or with an older one, it is not sent, not even if the session ends while it waits;
+ * - is not sent to an address that has not answered `GET /users/me` as this account. Over https that holds for good; over
+ *   plain http only on the network it was seen on, and a private address on a new network is not even asked before the
+ *   user says yes ([approveNetwork]): another machine may have the same address there ([Places]);
  * - fails at once while the server is known not to answer ([Reachability]);
- * - never takes a web page, or an answer from another host, for the server's;
+ * - follows no redirect. The server's own move to https is noticed by the probe. Media may be fetched from another host,
+ *   which gets nothing of the session;
+ * - never takes a web page for the server's answer, and is never stored by an HTTP cache, which would not know whose it is;
  * - ends the session on a 401, once `GET /users/me` says the same and the address is this account's server.
  */
 class ServerConnection(
   private val scope: CoroutineScope,
   private val sessions: SessionManager,
   base: OkHttpClient,
-  private val headers: () -> List<CustomHeader>,
+  private val headers: (HttpUrl) -> List<CustomHeader>,
   private val network: NetworkState,
-  foreground: StateFlow<Boolean>,
+  private val foreground: StateFlow<Boolean>,
   private val log: FileLog,
+  private val cookies: ProxyCookies? = null,
+  /** Another address became one of the account's. */
+  private val onOrigin: suspend (AccountKey, String) -> Unit = { _, _ -> },
   now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
-  private val plain = base.newBuilder().followRedirects(false).callTimeout(Duration.ofMillis(Reachability.PROBE_TIMEOUT)).build()
+  private val places = Places(network, base.dns)
+  private val plain = base.newBuilder().socketFactory(places.sockets)
+    .callTimeout(Duration.ofMillis(Reachability.PROBE_TIMEOUT)).build()
   private val uploads = AtomicInteger()
   private val reachability = Reachability(scope, foreground, now, busy = { uploads.get() > 0 }) { probe() }
-  private val notThisServer = MutableStateFlow(false)
+  private val trouble = MutableStateFlow<Trouble?>(null)
   private val connected = MutableStateFlow(network.isConnected())
 
   /** What [reachability] is about. */
   @Volatile private var knownFor: String? = null
 
-  /** The address and network that were just found to be this account's, before the store has it. */
-  @Volatile private var seen: Pair<String, String>? = null
+  /** Verified, and not yet in the store. */
+  @Volatile private var seen: Set<String> = emptySet()
   private val identifying = Any()
   private val confirming = Any()
   private var confirmed: Session? = null
 
-  val client: OkHttpClient = base.newBuilder().addInterceptor(Gate()).build()
+  private enum class Kind { NotThisServer, UnverifiedNetwork }
 
-  val transport = HttpTransport(client, { PLACEHOLDER }) { !network.isConnected() }
+  private data class Trouble(val session: Session, val endpoint: String, val kind: Kind)
+
+  val client: OkHttpClient = base.newBuilder().socketFactory(places.sockets).addInterceptor(Gate()).build()
 
   /** Null while nobody is signed in. */
-  val link: StateFlow<ServerLink?> = combine(sessions.state, reachability.state, notThisServer, connected) { _, state, other, connected ->
-    sessions.active?.let {
-      ServerLink(it.secret.endpoint.toHttpUrl().forDisplay(), state, offline = !connected, notThisServer = other)
+  val link: StateFlow<ServerLink?> = combine(sessions.state, reachability.state, trouble, connected) { _, state, trouble, connected ->
+    sessions.active?.let { active ->
+      val kind = trouble?.takeIf { it.session == active.session && it.endpoint == active.secret.endpoint }?.kind
+      ServerLink(
+        active.secret.endpoint.toHttpUrl().forDisplay(), state, offline = !connected,
+        notThisServer = kind == Kind.NotThisServer, unverifiedNetwork = kind == Kind.UnverifiedNetwork,
+      )
     }
   }.stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -92,6 +99,9 @@ class ServerConnection(
     scope.launch {
       network.changes.collect {
         connected.value = network.isConnected()
+        // A connection of the old network is not used on the new one.
+        client.connectionPool.evictAll()
+        trouble.value = null
         reachability.networkChanged()
       }
     }
@@ -109,7 +119,7 @@ class ServerConnection(
     }
   }
 
-  /** JSON calls of [session] only. */
+  /** JSON calls of [session]. */
   fun transport(session: Session) = HttpTransport(client, { PLACEHOLDER }, { tag(Session::class.java, session) }) { !network.isConnected() }
 
   /** A request of [session] to [path] under `/api`, for [client]. */
@@ -120,18 +130,60 @@ class ServerConnection(
     return Request.Builder().url(url.build()).tag(Session::class.java, session)
   }
 
+  /** The same for an image or a video, which the server may keep elsewhere. */
+  fun media(session: Session, path: List<String>, query: List<Pair<String, String>> = emptyList()): Request.Builder =
+    request(session, path, query).tag(Media::class.java, Media)
+
+  /** The only way to open a socket: it needs the credentials on its handshake and has no network interceptors to guard them. */
+  fun openSocket(session: Session, path: List<String>, query: List<Pair<String, String>>, listener: WebSocketListener): WebSocket {
+    val active = sessions.active?.takeIf { it.session == session }
+    val endpoint = active?.secret?.endpoint?.toHttpUrl() ?: PLACEHOLDER
+    val place = places.place()
+    val pinned = client.newBuilder()
+      .socketFactory(places.pinned(endpoint, place, active != null && isVerified(active, place)))
+      .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
+      .build()
+    return pinned.newWebSocket(request(session, path, query).tag(Socket::class.java, Socket).build(), listener)
+  }
+
   /** Asks the server now, for work that runs without a screen. */
   suspend fun check(): Boolean = reachability.check()
 
+  /** The user made [endpoint] another address of this account's server. Only then [use] accepts it. */
+  suspend fun allow(session: Session, endpoint: HttpUrl) {
+    val active = sessions.active?.takeIf { it.session == session } ?: return
+    onOrigin(active.session.account, endpoint.origin)
+    sessions.update(session) { it.copy(origins = it.origins + endpoint.origin) }
+  }
+
   /**
-   * Moves [session] to [endpoint], the address up to and including `/api`, if this account's server answers there. Until
-   * then, and otherwise, everything keeps using the old address.
+   * Moves [session] to [endpoint], the address up to and including `/api`, if it is one of the account's and this account's
+   * server answers there. Until then, and otherwise, everything keeps using the old address. A private plain http address
+   * is not asked on a network where it was never verified.
    */
   suspend fun use(session: Session, endpoint: HttpUrl): Boolean {
     val active = sessions.active?.takeIf { it.session == session } ?: return false
-    val where = place()
-    if (identify(active, endpoint) != Identity.Same) return false
-    return sessions.update(session) { it.copy(endpoint = endpoint.toString(), verifiedOn = where) }
+    val place = places.place()
+    val secured = active.secret.endpoint.toHttpUrl().isSecuredBy(endpoint)
+    if (!secured && endpoint.origin !in active.secret.origins) return false
+    val verified = places.entry(endpoint, place).let { it != null && it in active.secret.verified }
+    if (!verified && runInterruptible(Dispatchers.IO) { isPrivate(endpoint) }) return false
+    if (identify(active, endpoint, place, verified) != Identity.Same) return false
+    val entry = places.entry(endpoint, place) ?: return false
+    if (secured) onOrigin(active.session.account, endpoint.origin)
+    return sessions.update(session) {
+      it.copy(endpoint = endpoint.toString(), origins = it.origins + endpoint.origin, verified = remembered(it.verified, entry))
+    }
+  }
+
+  /** The user says that the server is this account's on the present network. True when its answer agrees. */
+  suspend fun approveNetwork(session: Session): Boolean {
+    val active = sessions.active?.takeIf { it.session == session } ?: return false
+    val place = places.place() ?: return false
+    val answer = identify(active, active.secret.endpoint.toHttpUrl(), place, allowPrivate = true)
+    verified(active, answer, place)
+    reachability.check()
+    return answer == Identity.Same
   }
 
   private fun current(): SessionManager.Current? {
@@ -139,39 +191,46 @@ class ServerConnection(
     val key = active?.let { "${it.session.generation} ${it.secret.endpoint}" }
     if (key != knownFor) {
       knownFor = key
-      notThisServer.value = false
+      seen = emptySet()
       reachability.forget()
     }
     return active
   }
 
-  private fun unavailable(why: String, cause: Throwable? = null) =
-    ServerUnavailable(if (network.isConnected()) AppError.Unreachable else AppError.Offline, why, cause)
+  private object Media
+
+  private object Socket
 
   private inner class Gate : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
       val request = chain.request()
       if (request.url.host != PLACEHOLDER.host) return chain.proceed(request)
       val active = current() ?: throw ServerUnavailable(AppError.Unauthorized, "signed out")
-      val owner = request.tag(Session::class.java)
-      if (owner != null && owner != active.session) throw ServerUnavailable(AppError.Unauthorized, "the session is over")
-      if (!reachability.mayTry()) throw unavailable("the server did not answer a moment ago")
-      requireIdentity(active)
+      if (request.tag(Session::class.java) != active.session) throw ServerUnavailable(AppError.Unauthorized, "the session is over")
+      val isSocket = request.header("Upgrade") != null
+      if (isSocket && request.tag(Socket::class.java) == null) throw ServerUnavailable(AppError.Unauthorized, "not through openSocket")
+      if (!reachability.mayTry()) throw places.unavailable("the server did not answer a moment ago")
+      val place = places.place()
+      requireIdentity(active, place)
+      if (sessions.active?.session != active.session) throw ServerUnavailable(AppError.Unauthorized, "the session is over")
 
       val endpoint = active.secret.endpoint.toHttpUrl()
       val url = rebase(request.url, endpoint)
+      val scope = scopeOf(active, endpoint, place, isVerified(active, place))
       val scoped = request.newBuilder().url(url)
-        .tag(RequestScope::class.java, scopeOf(active, endpoint))
+        .tag(RequestScope::class.java, scope)
         .tag(HttpTransport.Asked::class.java, HttpTransport.Asked(url).takeIf { request.tag(HttpTransport.Asked::class.java) != null })
+        // A cache goes by the address alone and would hand one account's answer to another.
+        .header("Cache-Control", "no-store")
         .build()
-      // Sockets skip network interceptors.
-      val sent = if (request.header("Upgrade") == null) scoped else scoped.tag(RequestScope::class.java)!!.apply(scoped)
-      val response = proceed(chain, sent)
+      if (isSocket) scope.guard.objection(url, null)?.let { throw it }
+      var response = proceed(chain, if (isSocket) scope.apply(scoped) else scoped)
+      if (response.isRedirect && request.tag(Media::class.java) != null) response = follow(chain, request, response, endpoint)
       if (response.code in 502..504 || response.isPage()) {
         reachability.failed()
         if (response.isPage()) {
           response.close()
-          throw unavailable("a page where data belongs")
+          throw places.unavailable("a page where data belongs")
         }
         return response
       }
@@ -180,99 +239,127 @@ class ServerConnection(
       return response
     }
 
+    /** Fetches from where the server keeps it, without anything of the session, and never less protected than the server. */
+    private fun follow(chain: Interceptor.Chain, request: Request, first: Response, endpoint: HttpUrl): Response {
+      var response = first
+      var hops = 0
+      while (response.isRedirect && request.method == "GET") {
+        val to = response.header("Location")?.let(response.request.url::resolve)
+        if (to == null || (endpoint.isHttps && !to.isHttps) || ++hops > MAX_HOPS) return response
+        response.close()
+        val next = Request.Builder().url(to).header("Cache-Control", "no-store")
+        for (name in listOf("Accept", "Range", "If-Range")) request.header(name)?.let { next.header(name, it) }
+        response = chain.proceed(next.build())
+      }
+      return response
+    }
+
     private fun proceed(chain: Interceptor.Chain, request: Request): Response {
       val upload = (request.body?.contentLength() ?: 0L).let { it < 0 || it > SMALL_BODY }
-      if (upload) return upload(chain, request)
       var gaveUp = false
-      val watch = reachability.watch {
+      val watch = if (upload) null else reachability.watch {
         gaveUp = true
         chain.call().cancel()
       }
+      if (upload) uploads.incrementAndGet()
       return try {
         chain.proceed(request)
+      } catch (e: Refused) {
+        throw e.unavailable
       } catch (e: IOException) {
         if (chain.call().isCanceled() && !gaveUp) throw e
         reachability.failed()
-        throw unavailable("no answer", e)
+        throw places.unavailable("no answer", e)
       } finally {
-        watch.cancel()
+        watch?.cancel()
+        if (upload) uploads.decrementAndGet()
       }
     }
   }
 
-  private fun upload(chain: Interceptor.Chain, request: Request): Response {
-    uploads.incrementAndGet()
-    return try {
-      chain.proceed(request)
-    } catch (e: IOException) {
-      if (chain.call().isCanceled()) throw e
-      reachability.failed()
-      throw unavailable("no answer", e)
-    } finally {
-      uploads.decrementAndGet()
-    }
-  }
-
-  private fun scopeOf(active: SessionManager.Current, endpoint: HttpUrl) = RequestScope(endpoint, headers(), active.secret.token)
-
-  private fun place(): String = network.fingerprint().orEmpty()
+  private fun scopeOf(active: SessionManager.Current, endpoint: HttpUrl, place: String?, allowPrivate: Boolean) = RequestScope(
+    endpoint, headers(endpoint), active.secret.token, cookies?.current(),
+    places.guard(place, allowPrivate) { sessions.active?.session == active.session },
+  )
 
   /** This address is known to be this account's server, here and now. */
-  private fun isVerified(active: SessionManager.Current): Boolean {
-    val endpoint = active.secret.endpoint
-    val place = place()
-    if (seen == "${active.session.generation} $endpoint" to place) return true
-    val verifiedOn = active.secret.verifiedOn ?: return false
-    val url = endpoint.toHttpUrl()
-    return url.isHttps || url.isLoopback || verifiedOn == place
+  private fun isVerified(active: SessionManager.Current, place: String?): Boolean {
+    val entry = places.entry(active.secret.endpoint.toHttpUrl(), place) ?: return false
+    return entry in active.secret.verified || "${active.session.generation} $entry" in seen
   }
 
-  private fun requireIdentity(active: SessionManager.Current) {
-    if (isVerified(active)) return
+  @Throws(IOException::class)
+  private fun isPrivate(url: HttpUrl): Boolean = places.isPrivate(url)
+
+  private fun requireIdentity(active: SessionManager.Current, place: String?) {
+    if (isVerified(active, place)) return
+    val endpoint = active.secret.endpoint.toHttpUrl()
+    val isPrivate = try {
+      isPrivate(endpoint)
+    } catch (e: IOException) {
+      reachability.failed()
+      throw places.unavailable("no such host", e)
+    }
+    if (isPrivate) {
+      report(active, Kind.UnverifiedNetwork)
+      throw ServerUnavailable(AppError.UnverifiedNetwork, "a new network")
+    }
     synchronized(identifying) {
-      if (isVerified(active)) return
-      val place = place()
+      if (isVerified(active, place)) return
       val answer = try {
-        identity(active, whoAmI(active, active.secret.endpoint.toHttpUrl()).answerBlocking())
+        identity(active, whoAmI(active, endpoint, place, allowPrivate = false).answerBlocking())
       } catch (_: IOException) {
         Identity.Unknown
       }
       verified(active, answer, place)
-      when (answer) {
-        Identity.Same -> return
-        Identity.Unknown -> throw unavailable("no answer")
-        Identity.Other, Identity.Unauthorized -> {
-          reachability.failed()
-          throw unavailable("not this account's server")
-        }
-      }
+      if (answer == Identity.Same && isVerified(active, place)) return
+      reachability.failed()
+      throw places.unavailable(if (answer == Identity.Unknown) "no answer" else "not this account's server")
     }
   }
 
-  private suspend fun verify(active: SessionManager.Current): Identity {
-    val place = place()
-    return identify(active, active.secret.endpoint.toHttpUrl()).also { verified(active, it, place) }
+  private fun report(active: SessionManager.Current, kind: Kind?) {
+    // A late answer says nothing about the session, or the address, that came after.
+    if (sessions.active?.session != active.session) return
+    val next = kind?.let { Trouble(active.session, active.secret.endpoint, it) }
+    // What it was found to be is more than not knowing it.
+    if (next?.kind == Kind.UnverifiedNetwork && trouble.value == next.copy(kind = Kind.NotThisServer)) return
+    trouble.value = next
   }
 
-  private fun verified(active: SessionManager.Current, answer: Identity, place: String) {
+  private fun verified(active: SessionManager.Current, answer: Identity, place: String?) {
     val endpoint = active.secret.endpoint
-    notThisServer.value = answer == Identity.Other || answer == Identity.Unauthorized
-    if (answer == Identity.Same) {
-      seen = "${active.session.generation} $endpoint" to place
-      scope.launch {
-        sessions.update(active.session) { if (it.endpoint == endpoint) it.copy(verifiedOn = place) else it }
-      }
-    } else {
+    if (answer == Identity.Unknown) return
+    if (answer != Identity.Same) {
       log.write(LogLevel.Warning, "session", "the server's identity: $answer")
+      return report(active, Kind.NotThisServer)
+    }
+    val url = endpoint.toHttpUrl()
+    // Over plain http the answer proves something about the network it came from, if it came from one.
+    val entry = places.entry(url, place)?.takeIf { places.isSafe(url) || places.place() == place } ?: return
+    if (sessions.active?.session != active.session) return
+    seen = seen + "${active.session.generation} $entry"
+    report(active, null)
+    scope.launch {
+      try {
+        sessions.update(active.session) { if (it.endpoint == endpoint) it.copy(verified = remembered(it.verified, entry)) else it }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        log.write(LogLevel.Error, "session", "a verified address could not be kept", e)
+      }
     }
   }
+
+  private fun remembered(verified: Set<String>, entry: String): Set<String> = (verified - entry + entry).toList().takeLast(MAX_VERIFIED).toSet()
 
   private enum class Identity { Same, Other, Unauthorized, Unknown }
 
-  private fun whoAmI(active: SessionManager.Current, endpoint: HttpUrl) = ask(endpoint, scopeOf(active, endpoint), "users", "me")
+  private fun whoAmI(active: SessionManager.Current, endpoint: HttpUrl, place: String?, allowPrivate: Boolean) =
+    ask(endpoint, scopeOf(active, endpoint, place, allowPrivate), "users", "me")
 
-  private suspend fun identify(active: SessionManager.Current, endpoint: HttpUrl): Identity = try {
-    identity(active, whoAmI(active, endpoint).answer())
+  private suspend fun identify(active: SessionManager.Current, endpoint: HttpUrl, place: String?, allowPrivate: Boolean): Identity = try {
+    identity(active, whoAmI(active, endpoint, place, allowPrivate).answer())
   } catch (_: IOException) {
     Identity.Unknown
   }
@@ -294,11 +381,16 @@ class ServerConnection(
     }
     scope.launch {
       try {
-        val place = place()
-        if (isVerified(active) && identify(active, active.secret.endpoint.toHttpUrl()) == Identity.Unauthorized && place == place()) {
+        val place = places.place()
+        val endpoint = active.secret.endpoint.toHttpUrl()
+        if (isVerified(active, place) && identify(active, endpoint, place, allowPrivate = true) == Identity.Unauthorized && place == places.place()) {
           log.write(LogLevel.Warning, "session", "the server ended the session")
           sessions.onUnauthorized(active.session, fromVerifiedServer = true)
         }
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        log.write(LogLevel.Error, "session", "the session's end", e)
       } finally {
         synchronized(confirming) { if (confirmed == active.session) confirmed = null }
       }
@@ -308,24 +400,43 @@ class ServerConnection(
   private suspend fun probe(): Boolean? {
     val active = current() ?: return null
     val endpoint = active.secret.endpoint.toHttpUrl()
-    val call = ask(endpoint, RequestScope(endpoint, headers()), "server", "ping")
+    val place = places.place()
+    val verified = isVerified(active, place)
+    val isPrivate = !verified && runInterruptible(Dispatchers.IO) { isPrivate(endpoint) }
+    // Never the token. On an unverified private network nothing at all.
+    val scope = if (isPrivate) null else RequestScope(endpoint, headers(endpoint), null, cookies?.current(), places.guard(place, verified))
+    val call = ask(endpoint, scope, "server", "ping")
     val answer = call.answer()
-    if (answer.redirect?.let(call.request().url::isUpgradedBy) == true) return use(active.session, endpoint.upgraded())
-    return answer.code == 200 && answer.json?.text("res") == "pong" && (isVerified(active) || verify(active) == Identity.Same)
+    if (answer.redirect?.let(call.request().url::isUpgradedBy) == true) {
+      log.write(LogLevel.Info, "session", "the server moves to https")
+      return use(active.session, endpoint.upgraded())
+    }
+    if (answer.code != 200 || answer.json?.text("res") != "pong") return false
+    if (verified) return true
+    if (isPrivate) {
+      report(active, Kind.UnverifiedNetwork)
+      return true
+    }
+    val who = identify(active, endpoint, place, allowPrivate = false)
+    verified(active, who, place)
+    return who == Identity.Same
   }
 
-  private fun ask(endpoint: HttpUrl, scope: RequestScope, vararg path: String): Call {
-    val url = endpoint.newBuilder().apply { path.forEach { addPathSegment(it) } }.build()
+  private fun ask(endpoint: HttpUrl, scope: RequestScope?, vararg path: String): Call {
+    val url = endpoint.newBuilder().username("").password("").apply { path.forEach { addPathSegment(it) } }.build()
     return plain.newCall(Request.Builder().url(url).header("Accept", "application/json").tag(RequestScope::class.java, scope).build())
   }
 
   companion object {
     private const val SMALL_BODY = 64 * 1024L
+    private const val MAX_HOPS = 5
+    private const val MAX_VERIFIED = 50
     private val PLACEHOLDER = "http://server.invalid/api".toHttpUrl()
 
     internal fun rebase(url: HttpUrl, endpoint: HttpUrl): HttpUrl {
       val rest = url.encodedPath.removePrefix(PLACEHOLDER.encodedPath)
-      return endpoint.newBuilder().encodedPath(endpoint.encodedPath.trimEnd('/') + rest).encodedQuery(url.encodedQuery).build()
+      return endpoint.newBuilder().username("").password("")
+        .encodedPath(endpoint.encodedPath.trimEnd('/') + rest).encodedQuery(url.encodedQuery).build()
     }
 
     private fun Response.isPage() = with(HttpTransport) { isForeign() }

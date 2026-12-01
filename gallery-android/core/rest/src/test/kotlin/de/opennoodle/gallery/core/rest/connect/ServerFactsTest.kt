@@ -1,6 +1,5 @@
 package de.opennoodle.gallery.core.rest.connect
 
-import de.opennoodle.gallery.core.http.ApiRequest
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.Capability.DeclaredSyncTypes
 import de.opennoodle.gallery.core.model.Capability.Map
@@ -136,7 +135,7 @@ class ServerFactsTest {
       up = false
       rig.facts.refresh()
       assertTrue("kept", rig.facts.state.value.isComplete)
-      rig.connection.transport.execute(ApiRequest("GET", listOf("users", "me")))
+      rig.call(listOf("users", "me"))
       rig.signIn.signOut()
       withTimeout(5_000) { rig.facts.state.first { it == ServerFacts() } }
     }

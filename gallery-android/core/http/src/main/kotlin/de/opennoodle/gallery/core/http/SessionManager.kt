@@ -27,6 +27,8 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Signed out, active, expired. A session ends in a fixed order: the state changes, so no late result is committed; its
@@ -37,7 +39,7 @@ class SessionManager private constructor(
   parent: CoroutineScope,
   private val store: SessionStore,
   private val hooks: List<SessionEndHook>,
-  private val onHookFailure: (Throwable) -> Unit,
+  private val onFailure: (Throwable) -> Unit,
   private var stored: StoredSession,
 ) : SessionPort {
   private val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext.job))
@@ -60,8 +62,27 @@ class SessionManager private constructor(
 
   override val state: StateFlow<SessionState> = current.asStateFlow()
 
-  override suspend fun signIn(account: AccountKey, secret: SessionSecret): Session = transition {
-    if (!finishEnd()) throw IllegalStateException("the previous account is not cleared yet")
+  override suspend fun signIn(account: AccountKey, secret: SessionSecret): Session {
+    val step = AtomicReference(Step.Pending)
+    var signedIn: Session? = null
+    try {
+      return scope.async { transitions.withLock { activate(account, secret, step).also { signedIn = it } } }.await()
+    } catch (e: CancellationException) {
+      // A caller that was cancelled never learns of the session, so there is none.
+      if (!step.compareAndSet(Step.Pending, Step.Cancelled)) {
+        withContext(NonCancellable) {
+          transition { signedIn?.let { if (isCurrent(it)) end(it.account, SessionEnd.SignedOut, SessionState.SignedOut) } }
+        }
+      }
+      throw e
+    }
+  }
+
+  private enum class Step { Pending, Cancelled, Active }
+
+  private suspend fun activate(account: AccountKey, secret: SessionSecret, step: AtomicReference<Step>): Session {
+    if (step.get() == Step.Cancelled) throw CancellationException("cancelled")
+    check(finishEnd()) { "the previous account is not cleared yet" }
     when (val now = current.value) {
       is SessionState.Active ->
         if (now.session.account == account) stopWork() else end(now.session.account, SessionEnd.Replaced, SessionState.SignedOut)
@@ -69,32 +90,60 @@ class SessionManager private constructor(
         if (now.account != account) end(now.account, SessionEnd.Replaced, SessionState.SignedOut)
       SessionState.SignedOut -> Unit
     }
-    if (stored.unfinished != null) throw IllegalStateException("the previous account is not cleared yet")
+    check(stored.unfinished == null) { "the previous account is not cleared yet" }
     val session = Session(account, stored.lastGeneration + 1)
-    live = newLive(session)
+    val next = StoredSession(SessionState.Active(session), session.generation, secret = secret)
     try {
-      save(StoredSession(SessionState.Active(session), session.generation, secret = secret))
+      // On disk first: a session that is gone after the next start must not look like one now.
+      store.save(next)
+      if (!step.compareAndSet(Step.Pending, Step.Active)) throw CancellationException("cancelled")
     } catch (e: Throwable) {
-      // A session that is gone after the next start must not look like one now.
-      withContext(NonCancellable) {
-        try {
-          save(StoredSession(lastGeneration = session.generation))
-        } catch (undo: Exception) {
-          e.addSuppressed(undo)
-        }
-        stopWork()
-      }
+      withContext(NonCancellable) { forget(session, e) }
       throw e
     }
-    session
+    live = newLive(session)
+    set(next)
+    return session
   }
 
-  /** Does nothing, and is false, once [session] is not the current one. */
+  private suspend fun forget(session: Session, cause: Throwable) {
+    val none = StoredSession(lastGeneration = session.generation)
+    set(none)
+    stopWork()
+    try {
+      store.save(none)
+    } catch (e: Exception) {
+      cause.addSuppressed(e)
+      try {
+        store.destroySecret()
+      } catch (undone: Exception) {
+        cause.addSuppressed(undone)
+      }
+    }
+  }
+
+  /**
+   * Does nothing, and is false, once [session] is not the current one or when the disk is full. A key store that fails ends
+   * the session, as it would at the next start.
+   */
   suspend fun update(session: Session, change: (SessionSecret) -> SessionSecret): Boolean = transition {
     val secret = stored.secret
     if (!isCurrent(session) || secret == null) return@transition false
-    save(stored.copy(secret = change(secret)))
-    true
+    val next = stored.copy(secret = change(secret))
+    try {
+      store.save(next)
+      set(next)
+      true
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: IOException) {
+      onFailure(e)
+      false
+    } catch (e: Exception) {
+      onFailure(e)
+      end(session.account, SessionEnd.Expired, SessionState.Expired(session.account))
+      false
+    }
   }
 
   override suspend fun signOut(): Unit = transition {
@@ -145,13 +194,23 @@ class SessionManager private constructor(
   }
 
   private suspend fun end(account: AccountKey, reason: SessionEnd, next: SessionState) {
-    // Saved before anything is wiped: if the process dies now, the next start finishes it.
-    // If it cannot be saved the work still stops, and the next sign-in finishes the rest.
+    val before = stored
+    val ended = stored.copy(state = next, unfinished = UnfinishedEnd(account, reason), secret = null)
+    // From here on nothing is committed.
+    set(ended)
     try {
-      save(stored.copy(state = next, unfinished = UnfinishedEnd(account, reason), secret = null))
-    } finally {
-      stopWork()
+      // Saved before anything is wiped: if the process dies now, the next start finishes it.
+      store.save(ended)
+    } catch (e: Exception) {
+      onFailure(e)
+      try {
+        store.destroySecret()
+      } catch (undone: Exception) {
+        set(before)
+        throw IllegalStateException("the token can neither be removed nor destroyed", undone)
+      }
     }
+    stopWork()
     finishEnd()
   }
 
@@ -168,9 +227,19 @@ class SessionManager private constructor(
         e
       }
     }
-    failures.forEach(onHookFailure)
-    if (failures.isEmpty()) save(stored.copy(unfinished = null))
-    return failures.isEmpty()
+    failures.forEach(onFailure)
+    if (failures.isNotEmpty()) return false
+    val done = stored.copy(unfinished = null)
+    set(done)
+    try {
+      store.save(done)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      // The hooks run once more at the next start.
+      onFailure(e)
+    }
+    return true
   }
 
   private fun currentOf(stored: StoredSession): Current? {
@@ -179,11 +248,10 @@ class SessionManager private constructor(
     return if (session != null && secret != null) Current(session, secret) else null
   }
 
-  private suspend fun save(next: StoredSession) {
+  private fun set(next: StoredSession) {
     stored = next
     active = currentOf(next)
     current.value = next.state
-    store.save(next)
   }
 
   companion object {
@@ -192,8 +260,15 @@ class SessionManager private constructor(
       scope: CoroutineScope,
       store: SessionStore,
       hooks: List<SessionEndHook>,
-      onHookFailure: (Throwable) -> Unit,
+      onFailure: (Throwable) -> Unit,
     ): SessionManager =
-      SessionManager(scope, store, hooks, onHookFailure, store.load()).also { manager -> manager.transition { manager.finishEnd() } }
+      SessionManager(scope, store, hooks, onFailure, whole(store.load())).also { manager -> manager.transition { manager.finishEnd() } }
+
+    /** A session whose token is lost has ended, as after a 401: backup stays on and waits for the same account. */
+    private fun whole(stored: StoredSession): StoredSession {
+      val account = (stored.state as? SessionState.Active)?.session?.account
+      if (account == null || stored.secret != null) return stored
+      return stored.copy(state = SessionState.Expired(account), unfinished = UnfinishedEnd(account, SessionEnd.Expired))
+    }
   }
 }
