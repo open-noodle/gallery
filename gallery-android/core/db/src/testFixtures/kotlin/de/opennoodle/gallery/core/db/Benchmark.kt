@@ -52,10 +52,10 @@ class Benchmark(private val driver: SQLiteDriver, private val dir: File, private
 
   private suspend fun timelines(db: CoreDatabase) {
     for (view in LibraryView.entries) measure("snapshot $view", 10) { db.read { MainTimeline(seed.account, view).snapshot(this, 1) } }
-    // What SQLite alone takes: the rows are stepped over and three columns read.
-    for ((name, sql) in MainTimeline(seed.account).statements.mapIndexed { i, sql -> listOf("remote", "device")[i] to sql }) {
-      val args = arrayOf(seed.viewer, null, 1L).copyOf(if (name == "remote") 2 else 3)
-      measure("$name arm", 5) { db.read { query(sql, *args) { it.long(0) + it.long(1) + it.long(2) } } }
+    // What SQLite alone takes: the rows are stepped over and two columns read.
+    for (sql in MainTimeline(seed.account).statements) {
+      val args = if ("?2" in sql) arrayOf<Any?>(seed.viewer, 1L) else arrayOf<Any?>(seed.viewer)
+      measure("only ${sql.lineSequence().take(2).joinToString(" ").take(60)}", 5) { db.read { query(sql, *args) { it.long(0) + it.long(1) } } }
     }
     val snapshot = db.read { MainTimeline(seed.account).snapshot(this, 1) }
     for (count in listOf(1, 100, 500)) {

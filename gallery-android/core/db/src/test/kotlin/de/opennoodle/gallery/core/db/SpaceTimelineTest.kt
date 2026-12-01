@@ -77,16 +77,24 @@ class SpaceTimelineTest {
 
   @Test
   fun `the space predicates look assets up, they never scan a link table`() = world {
-    val plan = db.read { query("EXPLAIN QUERY PLAN ${MainTimeline.REMOTE}") { it.text(3) } }
-    for (index in listOf("shared_space_asset_asset (asset_id=?)", "shared_space_library_library (library_id=?)", "shared_space_album_asset_asset (asset_id=?)")) {
-      assertTrue("$index in $plan", plan.any { index in it })
+    suspend fun plan(sql: String) = db.read { query("EXPLAIN QUERY PLAN $sql") { it.text(3) } }
+    for ((sql, first) in mapOf(
+      MainTimeline.REMOTE to "SCAN r USING INDEX remote_asset_timeline",
+      MainTimeline.DIRECT_PATHS to "SCAN sa USING COVERING INDEX shared_space_asset_asset",
+      MainTimeline.ALBUM_PATHS to "SCAN aa USING COVERING INDEX shared_space_album_asset_asset",
+      MainTimeline.LIBRARY_PATHS to "SCAN sl USING COVERING INDEX shared_space_library_library",
+    )) {
+      val plan = plan(sql)
+      assertEquals(first, plan.first())
+      // Everything after the index the rows come from is a lookup, and nothing is sorted.
+      assertEquals(emptyList<String>(), plan.drop(1).filter { it.startsWith("SCAN") || "TEMP B-TREE" in it })
     }
-    // From the asset to its spaces, never from each of the viewer's spaces to the asset.
-    for (backwards in listOf("asset_id=? AND space_id=?", "asset_id=? AND album_id=?", "library_id=? AND space_id=?")) {
-      assertEquals(emptyList<String>(), plan.filter { backwards in it })
+    for (sql in listOf(MainTimeline.DIRECT_PATHS, MainTimeline.ALBUM_PATHS)) {
+      assertTrue(plan(sql).last { it.startsWith("SEARCH r") }.contains("COVERING INDEX sqlite_autoindex_remote_asset_1 (id=?)"))
     }
-    assertEquals(listOf("SCAN r USING INDEX remote_asset_timeline"), plan.filter { it.startsWith("SCAN") })
-    assertTrue("$plan", plan.none { "TEMP B-TREE" in it })
+    assertTrue(plan(MainTimeline.LIBRARY_PATHS).any { it == "SEARCH r USING COVERING INDEX remote_asset_library (library_id=?)" })
+    assertEquals("SCAN d USING INDEX device_asset_timeline", plan(MainTimeline.DEVICE).first())
+    assertTrue(plan(MainTimeline.COPIES).first().startsWith("SEARCH d USING COVERING INDEX device_asset_checksum"))
   }
 
   @Test

@@ -8,25 +8,38 @@ import de.opennoodle.gallery.core.model.RemoteId
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 
-/** Whose timeline: null before anyone signed in, when only the device shows. */
+/**
+ * The main timeline: `spaceMergedAsset` of mobile/lib/data/db/main/query/shared_space_timeline.drift, whose notes on the
+ * partner trap, the library view and the #1041 hide apply. [account] is null before anyone signed in, when only the device
+ * shows.
+ *
+ * The Drift query asks, per asset and in time order, which of its space paths show: several lookups per asset at random
+ * places of indexes on 16-byte ids. Here each leg is a query of its own in the order of those ids, which walks two indexes
+ * side by side, and leaves a set of row keys; then the assets are read once, in time order, from one index. The same legs, on
+ * 200,000 assets less than half the time. OracleTest holds the two to the same answer.
+ */
 class MainTimeline(private val account: AccountKey?, private val view: LibraryView = LibraryView.Both) {
   /** What the snapshot depends on, for [CoreDatabase.observe]. */
-  val statements: List<String> get() = listOf(REMOTE, DEVICE)
+  val statements: List<String> get() = listOf(REMOTE, DEVICE, COPIES, DIRECT_PATHS, ALBUM_PATHS, LIBRARY_PATHS)
 
-  /** Both arms come in order, so they are merged as the larger one is read: nothing is sorted, no object is made per row. */
+  /** Both halves come in order, so they are merged as the larger one is read: nothing is sorted, no object is made per row. */
   suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot {
-    val args = args(sql)
-    val device = DeviceArm(sql, args)
+    val viewer = (account?.userId ?: NOBODY).toBytes()
+    val paths = SpacePaths(sql, viewer, view)
+    coroutineContext.ensureActive()
+    val device = DeviceFiles(sql, viewer, account, view)
     val out = IndexBuilder(version, sql.long("SELECT count(*) FROM remote_asset").toInt() + device.size)
     var next = 0
-    sql.use(REMOTE, args.copyOf(2)) {
+    sql.use(REMOTE, arrayOf(viewer)) {
+      var row = 0
       while (step()) {
-        if (out.size and 0xfff == 0) coroutineContext.ensureActive()
+        if (row++ and 0xfff == 0) coroutineContext.ensureActive()
         val key = getLong(KEY)
+        if (!paths.shows(key, getLong(OWNER))) continue
         val tile = getLong(TILE)
         // The instant is only looked at where a device file could come in between.
         while (next < device.size && device.isBefore(next, key, tile) { getLong(CREATED) }) out.add(device.keys[next], device.tiles[next++])
-        out.add(key, if (key in device.matched) tile or TileFlags.ON_DEVICE.toLong() else tile)
+        out.add(key, if (key in device.copied) tile or TileFlags.ON_DEVICE.toLong() else tile)
       }
     }
     while (next < device.size) out.add(device.keys[next], device.tiles[next++])
@@ -54,22 +67,13 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     return snapshot.with(version, colors, flags)
   }
 
-  private fun args(sql: Sql): Array<Any?> = arrayOf(
-    (account?.userId ?: NOBODY).toBytes(),
-    when (view) {
-      LibraryView.Both -> null
-      LibraryView.Personal -> "personal"
-      LibraryView.Spaces -> "spaces"
-    },
-    account?.let { key ->
-      sql.single("SELECT id FROM account WHERE user_id = ?1 AND local = ?2", key.userId, key.local) { it.long(0) }
-    },
-  )
-
   internal companion object {
     private const val KEY = 0
     private const val TILE = 1
     private const val CREATED = 2
+    private const val OWNER = 3
+    internal const val MINE = 0L
+    internal const val PARTNERS = 1L
 
     /** No user has the zero id. */
     private val NOBODY = RemoteId(0, 0)
@@ -77,76 +81,12 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     /** Partners of the viewer (?1) who share into the timeline. */
     private const val OWNERS = "(SELECT shared_by_id FROM partner WHERE shared_with_id = ?1 AND in_timeline = 1)"
 
-    /**
-     * Assets with a path into a space of the viewer that the viewer hid: the space, or a linked album in it (#1041). Driven
-     * from the viewer's few memberships, because most people hide nothing and this is asked about every asset they own.
-     */
-    private const val HIDDEN_PATHS = """(
-            SELECT sa.asset_id FROM shared_space_member m CROSS JOIN shared_space_asset sa ON sa.space_id = m.space_id
-            WHERE m.user_id = ?1 AND m.show_in_timeline = 0
-            UNION ALL
-            SELECT aa.asset_id FROM shared_space_member m
-            CROSS JOIN shared_space_album_link l ON l.space_id = m.space_id
-            CROSS JOIN shared_space_album_asset aa ON aa.album_id = l.album_id
-            WHERE m.user_id = ?1 AND (
-              m.show_in_timeline = 0 OR EXISTS (
-                SELECT 1 FROM shared_space_album_hidden h
-                WHERE h.space_id = l.space_id AND h.album_id = l.album_id AND h.user_id = ?1
-              )
-            )
-          )"""
-
-    private const val HIDDEN_LIBRARIES = """(
-            SELECT sl.library_id FROM shared_space_member m CROSS JOIN shared_space_library sl ON sl.space_id = m.space_id
-            WHERE m.user_id = ?1 AND m.show_in_timeline = 0
-          )"""
-
-    /**
-     * `spaceMergedAsset` of mobile/lib/data/db/main/query/shared_space_timeline.drift, remote half: the notes there on the
-     * partner trap, the library view (?2) and the #1041 hide apply. Two things differ, for speed only. The hide is a set
-     * looked up per asset instead of three subqueries run per asset. CROSS JOIN fixes the order, asset first: without
-     * statistics the planner starts from the viewer's memberships, which is a lookup per space per asset.
-     */
+    /** Nothing but the timeline is displayed: not locked, archived, hidden or trashed assets, on whatever path. */
     internal val REMOTE = """
-      SELECT r.row_key, r.tile, r.created_at
+      SELECT r.row_key, r.tile, r.created_at, CASE WHEN r.owner_id = ?1 THEN 0 WHEN r.owner_id IN $OWNERS THEN 1 ELSE 2 END
       FROM remote_asset r
       LEFT JOIN stack s ON s.id = r.stack_id
       WHERE r.deleted_at IS NULL AND r.visibility = 'timeline'
-      AND (
-        (
-          r.owner_id = ?1
-          AND ?2 IS NOT 'spaces'
-          AND r.id NOT IN $HIDDEN_PATHS
-          AND (r.library_id IS NULL OR r.library_id NOT IN $HIDDEN_LIBRARIES)
-          AND (
-            ?2 IS NULL OR (
-              NOT EXISTS (SELECT 1 FROM shared_space_asset sa WHERE sa.asset_id = r.id)
-              AND NOT EXISTS (SELECT 1 FROM shared_space_library sl WHERE sl.library_id = r.library_id)
-              AND NOT EXISTS (SELECT 1 FROM shared_space_album_asset aa WHERE aa.asset_id = r.id)
-            )
-          )
-        )
-        OR (?2 IS NULL AND r.owner_id <> ?1 AND r.owner_id IN $OWNERS)
-        OR (?2 IS NOT 'personal' AND (
-          EXISTS (
-            SELECT 1 FROM shared_space_asset sa CROSS JOIN shared_space_member m ON m.space_id = sa.space_id
-            WHERE sa.asset_id = r.id AND m.user_id = ?1 AND m.show_in_timeline = 1
-          )
-          OR EXISTS (
-            SELECT 1 FROM shared_space_library sl CROSS JOIN shared_space_member m ON m.space_id = sl.space_id
-            WHERE sl.library_id = r.library_id AND m.user_id = ?1 AND m.show_in_timeline = 1
-          )
-          OR EXISTS (
-            SELECT 1 FROM shared_space_album_asset aa
-            CROSS JOIN shared_space_album_link l ON l.album_id = aa.album_id
-            CROSS JOIN shared_space_member m ON m.space_id = l.space_id
-            WHERE aa.asset_id = r.id AND m.user_id = ?1 AND m.show_in_timeline = 1 AND NOT EXISTS (
-              SELECT 1 FROM shared_space_album_hidden h
-              WHERE h.space_id = l.space_id AND h.album_id = l.album_id AND h.user_id = ?1
-            )
-          )
-        ))
-      )
       AND (
         r.stack_id IS NULL
         OR r.id = s.primary_asset_id
@@ -156,35 +96,101 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
       ORDER BY r.group_day DESC, r.created_at DESC, r.row_key DESC
     """.trimIndent()
 
-    /** Selected for backup by the account (?3), or the camera folder unless the account excluded it (D14). */
+    // The paths from an asset into the viewer's spaces, and whether the viewer lets each into the timeline. CROSS JOIN and
+    // INDEXED BY keep them in the order of the asset's id: without statistics the planner would start from the spaces.
+
+    internal val DIRECT_PATHS = """
+      SELECT r.row_key, m.show_in_timeline
+      FROM shared_space_asset sa INDEXED BY shared_space_asset_asset
+      CROSS JOIN shared_space_member m ON m.space_id = sa.space_id AND m.user_id = ?1
+      CROSS JOIN remote_asset r ON r.id = sa.asset_id
+    """.trimIndent()
+
+    /** Hidden with its space or, by this viewer, on its own. The link's own flag is only about the space's page. */
+    internal val ALBUM_PATHS = """
+      SELECT r.row_key, m.show_in_timeline = 1 AND NOT EXISTS (
+        SELECT 1 FROM shared_space_album_hidden h
+        WHERE h.space_id = l.space_id AND h.album_id = l.album_id AND h.user_id = ?1
+      )
+      FROM shared_space_album_asset aa INDEXED BY shared_space_album_asset_asset
+      CROSS JOIN shared_space_album_link l ON l.album_id = aa.album_id
+      CROSS JOIN shared_space_member m ON m.space_id = l.space_id AND m.user_id = ?1
+      CROSS JOIN remote_asset r ON r.id = aa.asset_id
+    """.trimIndent()
+
+    internal val LIBRARY_PATHS = """
+      SELECT r.row_key, m.show_in_timeline
+      FROM shared_space_library sl
+      CROSS JOIN shared_space_member m ON m.space_id = sl.space_id AND m.user_id = ?1
+      CROSS JOIN remote_asset r ON r.library_id = sl.library_id
+    """.trimIndent()
+
+    /** Any path at all, into anyone's space: what the personal view leaves out. */
+    internal val ANY_PATHS = """
+      SELECT r.row_key FROM shared_space_asset sa INDEXED BY shared_space_asset_asset CROSS JOIN remote_asset r ON r.id = sa.asset_id
+      UNION ALL
+      SELECT r.row_key FROM shared_space_album_asset aa INDEXED BY shared_space_album_asset_asset
+      CROSS JOIN remote_asset r ON r.id = aa.asset_id
+      UNION ALL
+      SELECT r.row_key FROM shared_space_library sl CROSS JOIN remote_asset r ON r.library_id = sl.library_id
+    """.trimIndent()
+
+    /** Selected for backup by the account (?2), or the camera folder unless the account excluded it (D14). */
     private const val SHOWN_ALBUMS = """(
         SELECT a.album_key FROM device_album a
-        LEFT JOIN device_album_choice c ON c.account = ?3 AND c.volume = a.volume AND c.bucket_id = a.bucket_id
+        LEFT JOIN device_album_choice c ON c.account = ?2 AND c.volume = a.volume AND c.bucket_id = a.bucket_id
         WHERE c.selection = 'selected' OR (a.is_camera = 1 AND c.selection IS NOT 'excluded')
       )"""
 
     /**
-     * The device half: every file, whether its album shows, and the server rows with its bytes. A file of which the viewer or
-     * a partner has a server row is that row, whatever its visibility: filtering here would show the device copy of a locked
-     * photo. Of two files with the same bytes the first stored one shows. One pass serves the files that show and the flag on
-     * the server rows that are on the device.
+     * Device files with the bytes of a server row, with that row, and the second of two files with the same bytes, in the
+     * order of the checksum. The last column: the file does not show. A server row of the viewer or a partner stands for it
+     * whatever its visibility, or the device copy of a locked photo would show; of two files the first stored one shows.
      */
+    internal val COPIES = """
+      SELECT d.row_key, r.row_key, r.owner_id = ?1 OR r.owner_id IN $OWNERS OR EXISTS (
+        SELECT 1 FROM device_asset e
+        WHERE e.checksum = d.checksum AND e.row_key < d.row_key AND e.album_key IN $SHOWN_ALBUMS
+      )
+      FROM device_asset d INDEXED BY device_asset_checksum
+      LEFT JOIN remote_asset r ON r.checksum = d.checksum
+      WHERE d.checksum IS NOT NULL
+    """.trimIndent()
+
     internal val DEVICE = """
-      SELECT d.row_key, d.tile, d.created_at, r.row_key,
-        (r.owner_id = ?1 OR r.owner_id IN $OWNERS) IS NOT TRUE
-        AND ?2 IS NOT 'spaces' AND d.album_key IN $SHOWN_ALBUMS
-        AND NOT EXISTS (
-          SELECT 1 FROM device_asset e
-          WHERE e.checksum = d.checksum AND e.row_key < d.row_key AND e.album_key IN $SHOWN_ALBUMS
-        )
-      FROM device_asset d LEFT JOIN remote_asset r ON r.checksum = d.checksum
+      SELECT d.row_key, d.tile, d.created_at FROM device_asset d
+      WHERE +d.album_key IN $SHOWN_ALBUMS
       ORDER BY d.group_day DESC, d.created_at DESC, d.row_key DESC
     """.trimIndent()
   }
 
+  /** Which server rows show, as sets of row keys. */
+  private class SpacePaths(sql: Sql, viewer: ByteArray, private val view: LibraryView) {
+    private val shown = LongSet(1024)
+    private val hidden = LongSet(1024)
+    private val any = LongSet(1024)
+
+    init {
+      for (paths in listOf(DIRECT_PATHS, ALBUM_PATHS, LIBRARY_PATHS)) {
+        sql.use(paths, arrayOf(viewer)) { while (step()) (if (getLong(1) != 0L) shown else hidden).add(getLong(0)) }
+      }
+      if (view == LibraryView.Personal) sql.use(ANY_PATHS, emptyArray()) { while (step()) any.add(getLong(0)) }
+    }
+
+    /**
+     * The viewer's own photo disappears only when every path it has is hidden. A partner's is never taken away by the
+     * viewer's hides. Anyone's shows through a path that shows.
+     */
+    fun shows(row: Long, owner: Long): Boolean = when (view) {
+      LibraryView.Both -> owner == PARTNERS || owner == MINE && row !in hidden || row in shown
+      LibraryView.Personal -> owner == MINE && row !in hidden && row !in any
+      LibraryView.Spaces -> row in shown
+    }
+  }
+
   /** The device files that show, in order, and the server rows that some file is a copy of. */
-  private class DeviceArm(sql: Sql, args: Array<Any?>) {
-    val matched = LongSet(1024)
+  private class DeviceFiles(sql: Sql, viewer: ByteArray, account: AccountKey?, view: LibraryView) {
+    val copied = LongSet(1024)
     var size = 0
       private set
     var keys = LongArray(1024)
@@ -194,20 +200,20 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     private var created = LongArray(1024)
 
     init {
-      sql.use(DEVICE, args) {
-        var more = step()
-        while (more) {
+      val id = account?.let { key ->
+        sql.single("SELECT id FROM account WHERE user_id = ?1 AND local = ?2", key.userId, key.local) { it.long(0) }
+      }
+      val covered = LongSet(1024)
+      sql.use(COPIES, arrayOf(viewer, id)) {
+        while (step()) {
+          if (!isNull(1)) copied.add(getLong(1))
+          if (getLong(2) != 0L) covered.add(getLong(0))
+        }
+      }
+      if (view != LibraryView.Spaces) sql.use(DEVICE, arrayOf(viewer, id)) {
+        while (step()) {
           val key = getLong(KEY)
-          val tile = getLong(TILE)
-          val created = getLong(CREATED)
-          var shown = true
-          // One row per server row with these bytes; mostly none or one.
-          do {
-            if (!isNull(MATCH)) matched.add(getLong(MATCH))
-            if (getLong(SHOWN) == 0L) shown = false
-            more = step()
-          } while (more && getLong(KEY) == key)
-          if (shown) add(key, tile, created)
+          if (key !in covered) add(key, getLong(TILE), getLong(CREATED))
         }
       }
     }
@@ -228,11 +234,6 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
       if (days != 0) return days > 0
       val instants = created[position].compareTo(createdAt())
       return if (instants != 0) instants > 0 else keys[position] > key
-    }
-
-    private companion object {
-      const val MATCH = 3
-      const val SHOWN = 4
     }
   }
 }
