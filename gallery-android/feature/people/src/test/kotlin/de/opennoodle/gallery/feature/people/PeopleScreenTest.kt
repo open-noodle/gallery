@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -19,6 +21,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
@@ -161,6 +164,12 @@ class PeopleScreenTest {
       assertEquals(emptyList<String>(), actionsOf(one))
     }
     for (one in listOf(ann, mine)) name(one).assertCountEquals(1)
+    for (one in listOf(ben, unnamed, ann)) {
+      // Where the name is, whether or not there is one.
+      face(one).performTouchInput { click(Offset(center.x, bottom + 20f)) }
+      compose.onAllNodesWithTag("person-name-field").assertCountEquals(if (one == ann) 1 else 0)
+    }
+    compose.onNodeWithTag("cancel").performClick()
     face(ben).performClick()
     assertEquals("and looks at them all the same", listOf(ben.ref), opened)
   }
@@ -233,7 +242,11 @@ class PeopleScreenTest {
     show()
     edit(ben)
     compose.onNodeWithTag("person-name-field").performTextReplacement("Benjamin")
-    repeat(2) { compose.onNodeWithTag("save").performClick() }
+    // Two touches before anything is drawn, and another after.
+    val save = compose.onNodeWithTag("save").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+    compose.runOnUiThread { repeat(2) { save() } }
+    compose.waitForIdle()
+    compose.onNodeWithTag("save").performClick()
     compose.waitForIdle()
     assertEquals(1, named.size)
     answer.complete(null)
