@@ -138,8 +138,6 @@ class ProxyCookies(
     val expiresAt: Long,
     val secure: Boolean,
   ) {
-    internal val isClean get() = CookieText.isName(name) && (value.isEmpty() || CookieText.isValue(value))
-
     override fun toString() = "StoredCookie($name)"
   }
 
@@ -160,7 +158,7 @@ class ProxyCookies(
 
   @Synchronized
   private fun load(epoch: Int, url: HttpUrl): List<StoredCookie> = if (epoch != number) emptyList() else cookies.filter {
-    it.isClean && it.origin == url.origin && it.expiresAt > now() && (url.isHttps || !it.secure) && matches(url.encodedPath, it.path)
+    it.origin == url.origin && it.expiresAt > now() && (url.isHttps || !it.secure) && matches(url.encodedPath, it.path)
   }
 
   private fun matches(path: String, of: String) = path == of || (path.startsWith(of) && (of.endsWith("/") || path[of.length] == '/'))
