@@ -210,11 +210,11 @@ class ServerConnection(
       val isSocket = request.header("Upgrade") != null
       if (isSocket && request.tag(Socket::class.java) == null) throw ServerUnavailable(AppError.Unauthorized, "not through openSocket")
       if (!reachability.mayTry()) throw places.unavailable("the server did not answer a moment ago")
-      val place = places.place()
+      val endpoint = active.secret.endpoint.toHttpUrl()
+      val place = if (places.isSafe(endpoint)) null else places.place()
       requireIdentity(active, place)
       if (sessions.active?.session != active.session) throw ServerUnavailable(AppError.Unauthorized, "the session is over")
 
-      val endpoint = active.secret.endpoint.toHttpUrl()
       val url = rebase(request.url, endpoint)
       val scope = scopeOf(active, endpoint, place, isVerified(active, place))
       val scoped = request.newBuilder().url(url)

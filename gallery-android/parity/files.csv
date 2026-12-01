@@ -299,7 +299,7 @@ mobile/test/providers/timeline/zoom_anchor_provider_test.dart,0e418833a565,pure,
 mobile/test/providers/view_intent/view_intent_handler_android_test.dart,95715aeb97d9,widget,31,todo,,
 mobile/test/providers/view_intent/view_intent_pending_provider_test.dart,9e4994326a32,pure,31,todo,,
 mobile/test/repositories/album_api_repository_test.dart,b2f6b2e5c2c6,service,17,todo,,
-mobile/test/repositories/api_repository_lazy_resolution_test.dart,5f76f9cd717e,service,5,ported,,"kotlin_test: SignInTest, ServerConnectionTest; one transport for all generated calls, so one test stands for the ten repositories"
+mobile/test/repositories/api_repository_lazy_resolution_test.dart,5f76f9cd717e,service,5,changed,A call is made for one session and finds its current address when it is sent; after another sign-in it is refused instead of going to the new server,"kotlin_test: SignInTest, ServerConnectionTest, SecretsStayTest; one transport for all generated calls, so one test stands for the ten repositories"
 mobile/test/repositories/asset_api_repository_test.dart,2eea785914dc,service,16,todo,,
 mobile/test/repositories/asset_media_repository_test.dart,cf50f3ca7c56,database,7,todo,,
 mobile/test/repositories/auth_api_repository_test.dart,3c7df9cae664,service,5,ported,,kotlin_test: SignInTest
