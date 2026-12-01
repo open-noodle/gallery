@@ -1,9 +1,9 @@
 # Native iOS app: design and slices
 
 **Date:** 2026-12-01
-**Status:** Draft for the owner. Decisions I1 to I6 are taken (section 12).
+**Status:** Decisions I1 to I6 taken by the owner (section 12). A builder read it cold and its questions are answered in place. Build starts when the owner says so.
 **Input:** [`research/2026-12-01-native-ios-prototype.md`](./research/2026-12-01-native-ios-prototype.md), prototype code in `prototypes/native-ios/`.
-**Sister spec:** `2026-12-01-native-android-app-design.md`, read at `5e74d451acc` (branch `worktree-native-android-prototype`). Called **Android** below, with its section number. Slice numbers are the same in both.
+**Sister spec:** `2026-12-01-native-android-app-design.md`, read at `5e74d451acc` plus one later line about search (branch `worktree-native-android-prototype`). Called **Android** below, with its section number. Slice numbers are the same in both.
 **Read against:** `main` at `e7b3b79b795`, `rebase/upstream-rolling-v4.0`, the iOS 27.2 SDK headers. Claims about today's app come from reading code, not running it. **[U]** marks what nobody has tried yet.
 
 ## 1. What we are building and why
@@ -36,25 +36,26 @@ Goals and anti-goals are Android section 1, with VoiceOver for TalkBack. Two are
 | Platform-independent rules: sync (4.4), "backed up" table (4.5), offline (4.12), motion principles, tokens and catalogue (6.1 to 6.3), action matrix (appendix B) | Android. One source, so the apps cannot drift. They bind this app unless a line here says otherwise |
 | Anything iOS decides: structure, photo library, background, system UI | Here |
 
-If both are silent, the Flutter app's behavior is the answer.
+If both are silent, the Flutter app's behavior is the answer. **Target:** Flutter and API as on `main` at `e7b3b79b795`, which is also where `feat/native-android` starts. When v4.0 lands, the branch takes it and the difference is closed as its own step; Milestone 3 re-diffs.
 
 ## 2. Constraints found while reading
 
 | # | Finding | Effect |
 | --- | --- | --- |
 | 1 | iOS 26.1 added an extension (`com.apple.photos.background-upload`) through which **the system** uploads photo library files for an app, fetching them from iCloud when needed. Needs full library access. Jobs are limited and must be acknowledged; only headers of the answer can be read, from 26.4; iOS 27 can forbid expensive networks (SDK headers) | Could remove the largest weakness of backup on iOS |
+| 1b | The form of the extension that iOS 27 replaces it with, the option against expensive networks and reading which file a job was for are **27.0 only** (SDK). One option covers photos and videos alike. The SDK shows no hook for certificate or password challenges. It says jobs are changed from the extension; whether the app may cancel one is unclear | The extension is used on 27 and later; 26.5 uses the other paths. More conditions in 4.5 |
 | 2 | A job sends one file to a `URLRequest` we give it. Nothing in the headers builds a form around it, and `POST /assets` only accepts a form | Using it needs a server endpoint. Slice 9c, allowed by the owner (I3) |
 | 3 | iOS 26 added `BGContinuedProcessingTask`: started by the user in front, keeps running after leaving, with progress the system shows and the user can cancel. It can be expired under load or if it seems stalled | "Back up now" and the first backup |
 | 4 | Otherwise: refresh tasks of seconds, processing tasks when the system likes, and transfers handed to a background `URLSession`, which needs each body as a file on disk | 4.5 promises only this |
 | 5 | Today's app hashes the current resource and uploads a file obtained another way | One reader for both here (4.5) |
-| 6 | Server rows carry the photo's iCloud id, so a new phone gets hashes without reading files (`reconcileHashesFromCloudId`) | Kept, but such a hash is **inherited**: never enough to free a device copy |
+| 6 | Server rows carry the photo's iCloud id, so a new phone gets hashes without reading files (`reconcileHashesFromCloudId`) | Kept, but such a hash is **inherited**. It shows as backed up, as today, because the match needs the same iCloud photo, edit time, creation date and place. It is re-hashed when the file is local and the phone charges, counted apart by Verify, and never enough to free a device copy |
 | 7 | With iCloud Photos on, deleting a photo on the device deletes it from iCloud and the person's other devices | Every device-delete text says so (16d, 33) |
 | 8 | Local identifiers do not survive a move to another phone | Databases and token never leave the device in backups |
 | 9 | The system ends a suspended app that holds a lock on a file in a shared container | No SQLite in the app group (4.1) |
 | 10 | `AVPlayer` does not do client certificates or basic auth. Today's app runs a local proxy for both | Same (4.6) |
 | 11 | The file name, adjustment time and "is current" of a resource are read through undocumented keys, in an app already in the store | Kept behind one type, with the public reading as fallback |
 | 12 | About 4,000 lines of Swift exist under the Flutter app (scan, hashing, HTTP with client certificates, images, widgets). No tests | Reuse, tests first |
-| 13 | Two apps claiming one URL scheme: iOS picks one | The preview has its own scheme; sign-in uses `ASWebAuthenticationSession`, which needs none registered |
+| 13 | Two apps claiming one URL scheme: iOS picks one | The preview answers only `noodle-gallery-preview://`, for widgets and tests; public schemes and web hosts stay with the Flutter app until replacement; sign-in uses `ASWebAuthenticationSession`, which needs none registered |
 | 14 | Rolling v4.0 handles display areas reserved by the system on new hardware (iOS 27.1, `reservedRegions`) | Layout follows the window and its reserved regions, never the device model |
 | 15 | Upstream's `native/` has thumbhash, codecs and the image pipeline; no sync, database or upload | Nothing to wait for |
 | 16 | Server findings in Android section 2, rows 2 to 7, 11 and 12 | Apply unchanged |
@@ -80,8 +81,8 @@ If we switch to Immich's app or core later, database and sync move together; the
 
 | Option | Trade-off |
 | --- | --- |
-| **A. iOS 26.5 (chosen by the owner, I2)** | One design language, the folding bar, continued tasks and every upload-job call exist. An update away for every device that runs 26; devices stuck on 18 or older keep the Flutter app. The oldest simulator installed here is 26.5, so it is testable |
-| B. iOS 18 | More devices; a second shell without the folding bar and glass, and no system uploads |
+| **A. iOS 26.5 (chosen by the owner, I2)** | One design language, the folding bar and continued tasks exist. Uploads by the system need 27 (finding 1b). An update away for every device that runs 26; devices stuck on 18 or older keep the Flutter app. The oldest simulator installed here is 26.5, so it is testable |
+| B. iOS 18 | More devices; a second shell without the folding bar and glass, and no continued tasks |
 | C. iOS 15, as today | Nobody left out; roughly a third design |
 
 ### 3.4 How it reaches testers
@@ -118,12 +119,12 @@ Criteria as Android 3.5: the space timeline as SQL close to the original, partia
 
 - One Swift package; `CoreModel`, `CoreAPI`, `CoreHTTP`, `CoreDB`, `CoreSync`, `CoreREST` import neither UIKit nor Photos and run under `swift test` on the Mac. A graph test fails on any other import.
 - Swift 6 language mode in the core, with strict concurrency; one actor owns writing to the database. The timeline's drawing code may stay in Swift 5 mode, as in the prototype, behind the main actor.
-- The **app group** holds no database. It holds the widget's credentials reference, staged share files, and for uploads a **plan file** the app writes whole and **outcome files** the extension adds, one per job. The app absorbs outcomes into its journal.
-- Files use "until first unlock" protection, so background runs work on a locked phone; the keychain items likewise, this device only. Databases, caches and journal are excluded from backups.
+- The **app group** holds no database. It holds the widget's credentials reference, staged share files, and for uploads a **rules file** the app writes whole and **outcome files** the extensions add, one per job. The app absorbs outcomes into its journal.
+- Files use "until first unlock" protection, so background runs work on a locked phone; the keychain items likewise, this device only. Databases, caches and journal are excluded from backups. Keychain items can outlive the app: an **install marker** beside the database is checked at start, and a token without it is wiped, because the server would send an empty database only changes.
 
 ### 4.2 Shared types
 
-Android 4.2 applies by name: `AccountKey`, `Session`, `AssetRef`, `TimelineSource`, `Selection`, `Action` eligibility, `Policy` and `Capabilities`, `Mutation`, `ServerList`, `AppError`, `ImageRequest`, `TaskProgress`, `Route`. A device key is the local identifier; its version is modification date, adjustment time and the current resource's name and size where known. State restoration stands in for process death.
+Android 4.2 applies by name: `AccountKey`, `Session`, `AssetRef`, `TimelineSource`, `Selection`, `Action` eligibility, `Policy` and `Capabilities`, `Mutation`, `ServerList`, `AppError`, `ImageRequest`, `TaskProgress`, `Route`. A device key is the local identifier; its version is adjustment time, creation date, dimensions and the current resource's name. The modification date also moves on favorites, so it only makes the photo worth a look; it never invalidates a hash (today's rule on iOS too). State restoration stands in for process death.
 
 ### 4.3 Timeline
 
@@ -146,13 +147,15 @@ Principle, journal, plan, reasons, the **"what backed up means" table** and **Ve
 - Membership is many-to-many: a photo can be in several albums, unlike on Android. Include and exclude resolve per photo as today.
 - An edit, or a revert, changes the current resource: new version, new hash, previous checksum kept for stacking.
 
+**What may be freed, on iOS.** Besides Android's table: every part must be on the server. A Live Photo needs its video there with the same checksum. A photo with parts that are never uploaded (the unedited original behind an edit, the RAW beside a JPEG) is not offered by Free up space, which says how many it skipped and why. Photos only in iCloud are never offered: they take almost no space, and deleting one removes it from iCloud. An explicit delete (16d) is allowed and its text names what goes.
+
 **Hash and upload**
 
 - SHA-1 of the current resource, read by the same reader for hashing and sending; hashed again while sending. A mismatch stops before the last boundary.
 - **iCloud-only photos.** Hashing never downloads unless the upload rules allow it, at a bounded rate and only with free space (2 GB kept). They wait as "in iCloud", with a count, and progress while fetching. Today hashing downloads them for selected albums with no network condition in the call, skips them in others, and the backup page gives them no count.
-- **Live Photos:** video first, hidden, then the photo with its id, as today, as one journal entry with two phases. An edited Live Photo sends the edited pair. If the photo exists on the server but the video does not, nothing is sent, as today.
+- **Live Photos:** video first, hidden, then the photo with its id, as today, as one journal entry with two phases. An edited Live Photo sends the edited pair. The video is hashed too. If the server has the photo without its video (today's app can leave it so), the photo **needs attention** and is repaired: the video is sent hidden and attached with `PUT /assets/{id}` (`livePhotoVideoId`, owner only). Today nothing is sent.
 - Fields: device favorite, original name with extension fallback, dates, duration, device id; cloud id, adjustment time and coordinates as metadata on the photo only.
-- A staged body on disk is written, sent, and deleted; staging is capped (1 GB to start) and swept at start.
+- A staged body on disk is written, sent, and deleted; staging is capped (1 GB to start) and swept at start. One file larger than the cap is staged alone if 2 GB stay free; otherwise it is sent in front or in a continued task, and waits as "open the app to upload". An iCloud file fetched for hashing is kept for sending.
 - Wi-Fi means not cellular, not expensive and not constrained. Photos and videos have their own cellular switches. iOS has no delay or charging option, as today.
 
 **When it runs, and what we can promise**
@@ -164,17 +167,24 @@ Principle, journal, plan, reasons, the **"what backed up means" table** and **Ve
 | "Back up now", first backup | `BGContinuedProcessingTask`, submitted in front | Continues after leaving until done, cancelled or expired [U] |
 | New photo, app closed | Refresh task (seconds): index, check, hand files to the session | When the system runs it: minutes to days |
 | Charging, idle | Processing task | Often nightly |
-| New photo, with the upload extension (9c) | The system uploads | Without the app running, if the spike agrees [U] |
+| New photo, with the upload extension (9c), iOS 27 | The system wakes the extension and uploads | Without the app running, if the spike agrees [U] |
 | Network or server back | The background session waits for connectivity | System decides |
 
 Swiping the app away ends background transfers and stops refresh until it is opened again; the status says when backup last ran, and a local notification, re-armed on every success, says when backup has been stale. It needs no running app.
 
-**Two uploaders, one photo.** The app and the extension never send the same version: the plan file names what the extension may send, the app skips those until their outcome or their expiry, and cancels jobs it overtakes. The server's check makes a double send harmless.
+**The upload extension (9c).** It must handle photos the app has never seen, so it gets rules, not a list:
+
+- The app writes a **rules file**: account, server address, album choices, cellular switches, change token, versions the server already has or the app is sending. The extension asks the photo library what changed since, applies the rules, and creates jobs up to the limit.
+- A local file is hashed first and sent with its checksum. A file that is only in iCloud is sent without one; the endpoint computes it, applies the same duplicate and trash rules, and answers id, checksum and status in headers. This is the one exception to "always send the checksum". Such a photo stays "uploaded, confirming" until the app has hashed it and it matches.
+- A Live Photo is two jobs, video first; the photo's job is made when the video's is acknowledged.
+- One network option covers everything, so the stricter switch wins: if only photos may use cellular, the extension waits for Wi-Fi and the other paths send photos.
+- Off, with the reason in backup status, for: iOS below 27, limited access, client certificates, basic auth, a server without the endpoint. Custom headers work. Signing out disables it and cancels jobs; the server has already ended the token.
+- **Two uploaders, one photo.** The app skips a version that has a job until its outcome, or a day. If the app may cancel jobs (9a), it does when it overtakes one. The server's check makes a double send harmless.
 
 ### 4.6 Network and secrets
 
 - `URLSession` from `URLSessionManager.swift`: cookies, headers, client certificate from a `.p12` in the keychain, basic auth, `/.well-known/immich`. Cleartext allowed, with a warning before credentials. Errors are not cached. Validating another server never repoints the live client.
-- Background sessions follow redirects by themselves, so credentials go as cookies and headers bound to the host, and a redirect to another host is cancelled.
+- Background sessions always follow redirects and do not ask. So the address is resolved in front first; the token goes as a cookie bound to the host, never as a header; and a server that redirects uploads gets no background uploads, with that reason shown.
 - Video goes through a resource loader or the local proxy so that certificates, basic auth and headers work.
 - `x-gallery-app` on every request and socket. Generated client; unknown fields and enum values decode.
 - Local network permission: its own reason in backup and sign-in, rechecked before background runs.
@@ -183,7 +193,7 @@ Swiping the app away ends background transfers and stops refresh until it is ope
 
 ### 4.7 Images and video
 
-- The prototype's tiles, `IOSurface` pages, thumbhash and small-square cache; plus an on-disk cache of small decoded thumbnails (13d).
+- The prototype's tiles, `IOSurface` pages, thumbhash and small-square cache; plus an on-disk cache of small decoded thumbnails (13.8).
 - Device copy preferred unless "Prefer remote images" is on; PhotoKit for device copies, never downloading from iCloud for the grid.
 - Formats with a fixture each: HEIC, JPEG XL, AVIF, WebP, GIF, RAW, panorama, Live Photo. What the system cannot decode falls back to the server's preview.
 - HDR photos and video in the viewer; the grid stays standard range. Audio session: playback when unmuted, silent switch respected otherwise; paused when hidden; screen on while playing.
@@ -213,14 +223,14 @@ Android 4.10. The **same conformance suite** (recorded streams in, canonical exp
 
 ### 4.12 Offline
 
-Android 4.12 in full, including the surface table, "nothing is queued" and the proof. The camera folder is the **Recents** library: every photo shows in the timeline unless its album is excluded (D14).
+Android 4.12 in full, including the surface table, "nothing is queued" and the proof. D14 on iOS: every photo of the library shows in the timeline, selected for backup or not, except one that is in an excluded album (as today's query). iCloud shared albums show only when selected.
 
 ## 5. User interface
 
 | Surface | Source |
 | --- | --- |
 | Timeline, zooming, dates, scrubber, title, Years, Months, viewer, memories, selection, Library, bar on iPhone and iPad | The prototype, approved by the owner on device |
-| Search | What search looks like is being worked out for Android now; this app takes that result (owner, 2026-12-01), with the system's search field and tab. Until then `2026-10-23-mobile-search-redesign-design.md` says what it does |
+| Search | What search looks like is being worked out for Android now; this app takes that result (owner, 2026-12-01), with the system's search field and tab. What search does, with every filter and count, is `2026-10-23-mobile-search-redesign-design.md`: parity required, its look is not (owner) |
 | Cleanup | `2026-10-29-mobile-library-cleanup-design.md` |
 | Motion | Android 6, with the prototype's numbers in `Motion.swift` where they differ. The pull-to-close, `flight` and memory motion are the owner's approved feel |
 | Dock settings | Spaces or Albums in the bar on iPhone; both on iPad |
@@ -245,13 +255,13 @@ Android 6.1 to 6.8 apply. iOS specifics: Core Animation and our stepped springs,
 | **iOS only** | iCloud ids: kept locally, sent with uploads, filled in for older uploads, run by hand from Sync status; iCloud download progress and errors; shared-album notice in Free up space; limited photo access; Live Photos as pairs; photos kept as Live Photos on download; home-screen widget options (album name, full color) |
 | Cast | The same protocol as today (local discovery, our own client) |
 
-**Deliberate changes:** Android's list in section 7, where it applies, plus: iCloud-only photos have their own state and count; one reader for hashing and sending; device deletes name iCloud; the share extension uploads without opening the app.
+**Deliberate changes:** Android's list in section 7, where it applies, plus: iCloud-only photos have their own state and count; one reader for hashing and sending; device deletes name iCloud; the share extension uploads without opening the app: it stages the files, starts its own background session for what it prepared and leaves a request file. The app's journal takes over outcomes, failures and retries, so there is still one plan.
 
 Privacy rule (locked photos are matched but never displayed before 30) and "trash before slice 11" (server only, the text says the device copy stays): Android section 7.
 
 ## 8. Tests
 
-- Routes and ledger as Android section 8. `gallery-ios/parity/` uses the same generator, with `ios` as its own status; the same JSON fixtures are replayed by Swift tests.
+- Routes and ledger as Android section 8. `gallery-ios/parity/` has its own copy of the ledger tool and its own CSVs (Swift test names instead of Kotlin); the same JSON fixtures are replayed by Swift tests.
 - Core: `swift test`. Screens: XCUITest on iPhone and iPad simulators, driven by the prototype's scripted driver, with screenshots for states. Photo library tests use a simulator library filled by script.
 - A real server: an isolated local stack with seeded users, spaces and albums; end-to-end tests sign in against it, and against an older Gallery and stock Immich.
 - Guards in backup and sync are mutation-checked once. Every upload phase has a kill test.
@@ -272,7 +282,7 @@ Privacy rule (locked photos are matched but never displayed before 30) and "tras
 | A new device photo visible | 2 s |
 | While syncing, hashing and uploading | Same as idle |
 
-Devices: iPad Air M4 (60 Hz), iPhone 17 Pro Max (120 Hz), and one old iPhone that runs iOS 26, to be borrowed. The prototype's benchmark becomes the harness: results committed per slice that touches drawing, images, database or background work; a deliberately slowed build must fail. The densest level is also measured on a real library in 13.
+Devices: iPad Air M4 (60 Hz), iPhone 17 Pro Max (120 Hz), and one old iPhone that runs iOS 26, to be borrowed. The prototype's benchmark becomes the harness: results committed per slice that touches drawing, images, database or background work; a deliberately slowed build must fail. On devices, hitches come from `xctrace` (it sees dropped frames the display link cannot) with real touches by hand; on simulators the display link is used and the result marked so. Code complete may rest on the simulator and the iPad; closed needs both iPhones. The densest level is also measured on a real library in 13.
 
 ## 10. Slices
 
@@ -358,9 +368,9 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 
 | # | Feature |
 | --- | --- |
-| 9a | Spike on the iPhone: leave mid-upload, continued task, refresh and processing timing, background session with client certificate, swipe away, low power, upload extension against a throwaway endpoint |
+| 9a | Spike on the iPhone: leave mid-upload, continued task, refresh and processing timing, background session with client certificate, swipe away, low power; upload extension against a throwaway receiver: what the body is, iCloud files, who may cancel, after swipe-away, how soon |
 | 9b | Refresh, processing, continued task and background session, wired to the journal; stop reasons stored |
-| 9c | Upload extension, **if 9a shows it works (I3)**: plan and outcome files, job limit, acknowledge, retry, cancel, expensive-network option, iCloud download jobs. Server: one additive Gallery endpoint taking a raw body, same guard and checksum rules, declared as a server feature; without it (older Gallery, stock Immich) the app uses 9b |
+| 9c | Upload extension as 4.5, **if 9a shows it works (I3)**: rules and outcome files, job limit, acknowledge, retry, cancel, expensive-network option, iCloud download jobs. Server: one additive Gallery endpoint taking a raw body, same guard and checksum rules, declared as a server feature; without it (older Gallery, stock Immich) the app uses 9b |
 | 9.1 | Cellular rules per photo and video, checked while running |
 | 9.2 | Reboot, update, permission change, signed out, server unreachable |
 
@@ -496,7 +506,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 25.3 | Save a memory, share, view in timeline (a space-only photo opens its space) (e) |
 | 25.4 | List with saved filter; generated memory types and their titles |
 
-**Milestone 1: the owner uses it every day.**
+**Milestone 1: the owner uses it every day**, after the offline day (Android 4.12) passes on both devices.
 
 ### Stage 3: find and share
 
@@ -561,7 +571,7 @@ The 628 recorded search and cleanup contracts run here and in 39.
 
 **30. Locked folder.** 30.1 PIN create and enter; 30.2 Face ID or Touch ID; re-lock in background and on leaving (e); 30.3 lock and unlock from viewer and selection (device half gated by 11); 30.4 hidden in the app switcher; never in caches, widgets, notifications.
 
-**31. Share to, open in, links.** 31.1 share extension for photos, videos, files and links as today: list, remove, upload without opening the app, progress, failure, signed out; 31.2 "Open in Gallery" for images, deferred until sign-in (e); 31.3 links: memory, asset, album, space, people, activity; both web hosts; locked assets never, trashed as trash (e).
+**31. Share to, open in, links.** 31.1 share extension for photos, videos, files and links as today: list, remove, upload without opening the app, progress, failure, signed out; 31.2 "Open in Gallery" for images, deferred until sign-in (e); 31.3 links: memory, asset, album, space, people, activity; the parser accepts both web hosts and both public schemes, the preview registers only its own; locked assets never, trashed as trash (e).
 
 **Milestone 2: TestFlight.**
 
@@ -569,7 +579,7 @@ The 628 recorded search and cleanup contracts run here and in 39.
 
 **32. Device albums to server albums.** 32.1 sync albums; 32.2 Organize now; 32.3 updates during background uploads, a deleted one unlinks (e).
 
-**33. Free up space.** 33.1 cutoff presets and custom; 33.2 keep favorites, type, albums (messaging albums kept on first use) (e); 33.3 preview, size, confirmation; iCloud shared albums excluded and said so; 33.4 live check and re-hash of every photo, inherited hashes never enough; system prompt in batches; 33.5 texts name iCloud and Recently Deleted. Gated by 11.
+**33. Free up space.** 33.1 cutoff presets and custom; 33.2 keep favorites, type, albums (messaging albums kept on first use) (e); 33.3 preview, size, confirmation; iCloud shared albums excluded and said so; 33.4 live check and re-hash of every photo, inherited hashes never enough; skips as in "What may be freed" (4.5); system prompt in batches; 33.5 texts name iCloud and Recently Deleted. Gated by 11.
 
 **34. Editor.** 34.1 crop with ratios, free, original; 34.2 rotate; 34.3 flip; 34.4 reset, discard prompt, wait for the server's edit; offline disabled.
 
@@ -624,7 +634,7 @@ Search (21) and widgets (35) have no routes of their own.
 6. A build goes to the owner's devices at each milestone and when a slice changes feel.
 7. Stop and ask only for: a server change other than 9c's, a loss-of-data risk not covered here, a feature that cannot be built as written.
 
-**Cannot finish inside one session:** the two weeks of 11 and everything it gates; background timing over days; approval of feel; TestFlight review.
+**Cannot finish inside one session:** the two weeks of 11 and everything it gates; the offline day; background timing over days; approval of feel; TestFlight review.
 
 **Needed from the owner before or during:** app ids, app group and the upload extension registered for team signing (automatic signing does it when the account allows); a test account on a server reachable from the phone; the iPhone for 9a; an old iPhone to borrow.
 
