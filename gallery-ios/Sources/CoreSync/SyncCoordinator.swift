@@ -458,7 +458,8 @@ public final class SyncCoordinator: SyncStatusPort {
     return nil
   }
 
-  private func store(_ session: Session, _ changes: [Change]) async -> Bool {
+  /// Nothing of a session that is over.
+  func store(_ session: Session, _ changes: [Change]) async -> Bool {
     if changes.isEmpty { return true }
     do {
       let viewer = engine.viewer(session)

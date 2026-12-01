@@ -1,7 +1,9 @@
 import CoreAPI
+import CoreDB
 import CoreHTTP
 import CoreModel
 import CoreREST
+import CoreSync
 import FeatureSettings
 import Foundation
 import UIKit
@@ -57,6 +59,8 @@ final class AppCore: Sendable {
   let sessions: SessionManager
   let connection: ServerConnection
   let facts: LiveServerFacts
+  let db: CoreDatabase
+  let sync: any SyncStatusPort
   let signIn: any SignIn
   let settings: SettingsTools
 
@@ -75,7 +79,13 @@ final class AppCore: Sendable {
     let certificates = ClientCertificates(vault, stored, onProblem: problem)
     let cookies = ProxyCookies(vault, onProblem: problem)
     let store = DeviceSessionStore(file: folder.appendingPathComponent("session.json"), vault: vault, log: log)
-    sessions = try await SessionManager.restore(store, hooks: [SessionEndHook { _, _ in try cookies.clear() }]) {
+    let database = AppBase.folder.appendingPathComponent("database")
+    try CoreDatabase.prepareFolder(database)
+    let db = try await CoreDatabase.open(path: database.appendingPathComponent("core.sqlite").path)
+    self.db = db
+    let cache = DatabaseServerCache(db)
+    let hooks = [clearSyncedData(db, cache), SessionEndHook { _, _ in try cookies.clear() }]
+    sessions = try await SessionManager.restore(store, hooks: hooks) {
       log.error("session", "end hook", $0)
     }
     if let secret = sessions.secret {
@@ -92,7 +102,12 @@ final class AppCore: Sendable {
       headers: { stored.headers(for: $0) }, onServer: { try? store.link($0, $1) }
     )
     self.connection = connection
-    facts = LiveServerFacts(sessions, link: connection.link) { connection.transport($0) }
+    let facts = LiveServerFacts(sessions, link: connection.link, cache: cache) { connection.transport($0) }
+    self.facts = facts
+    sync = SyncCoordinator(
+      sessions, connection, db, cache, foreground: base.foreground.isUp, zone: DeviceZone().zone, log: log,
+      onServerChanged: { await facts.refresh() }
+    )
     signIn = ServerSignIn(sessions, store, other, stored, base.network, redactor, cookies)
     settings = SettingsTools(
       connection: DeviceConnectionSettings(stored, certificates, redactor) {

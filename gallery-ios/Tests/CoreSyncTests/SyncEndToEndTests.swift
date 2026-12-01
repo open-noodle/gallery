@@ -203,7 +203,7 @@ struct SyncEndToEndTests {
     let server = user.server
     let query = "visibility=timeline&withPartners=true&withStacked=true" + (server.isGallery ? "&withSharedSpaces=true" : "")
     let (there, here) = (try await buckets(user, query), try await timeline(rig))
-    #expect(there == here, "\(server.name): the timeline", sourceLocation: sourceLocation)
+    #expect(there == here && !here.isEmpty, "\(server.name): the timeline", sourceLocation: sourceLocation)
     let exifs = Dictionary(try await rig.rows("remote_exif").map { ($0["asset_id"]?.string ?? "", $0) }) { $1 }
     let albums = try await user.call("GET", "/albums").items + user.call("GET", "/albums?shared=true").items
     #expect(

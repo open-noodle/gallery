@@ -230,6 +230,15 @@ struct SyncStreamTests {
     }
   }
 
+  /// Whatever its acknowledgement says it is.
+  @Test func aLineOfAHeldTypeAcknowledgesNothing() async throws {
+    let body = line("AssetV2", [:], "AssetV2|1") + line("AssetV2", asset("a"), "UserV1|9") + line("UserV1", ["id": id("u")], "UserV1|8")
+    try await reading(.lines(body)) { rig, _ in
+      let runs = try await Self.runs(rig)
+      #expect(runs.map(Self.text) == ["AssetV2 x1 ", "UserV1 x1 UserV1|8"])
+    }
+  }
+
   @Test func checkpointsOfSeveralTypesInARowAreAllKeptTheNewestOfEach() async throws {
     let acks = ["AlbumUserBackfillV1|1", "PartnerStackBackfillV1|5", "AlbumUserBackfillV1|2"]
     try await reading(.lines(acks.map { line("SyncAckV1", [:], $0) }.joined())) { rig, _ in

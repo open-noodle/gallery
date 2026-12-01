@@ -141,8 +141,7 @@ actor RunReader {
   private func read() async throws -> Run? {
     while let line = lines.next() {
       if line.isEmpty { continue }
-      // The parser's objects of many lines would wait for the end of the task.
-      if let run = try autoreleasepool(invoking: { try runs.add(line) }) { return run }
+      if let run = try runs.add(line) { return run }
     }
     if lines.rest > limits.longestLine { throw BrokenStream(why: "an endless line") }
     // A line that the end of the stream cut off is no line.

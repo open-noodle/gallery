@@ -87,6 +87,8 @@ final class SyncServerModel: Sendable {
     var ping: ModelAnswer = alive
     var beforeAck: @Sendable ([String]) async -> ModelAnswer? = { _ in nil }
     var handshake = #"{"sid":"1","upgrades":[],"pingInterval":25000,"pingTimeout":20000}"#
+    /// Nil: the user this server is made for.
+    var me: ModelAnswer?
     /// Instead of the socket.
     var refusal: ModelAnswer?
     /// Every other request.
@@ -264,7 +266,7 @@ final class SyncServerModel: Sendable {
     let settings = settings
     switch request.path {
     case "/api/server/ping": return settings.ping
-    case "/api/users/me": return .json(["id": J(userId)])
+    case "/api/users/me": return settings.me ?? .json(["id": J(userId)])
     case "/api/server/version":
       let (major, minor, patch) = settings.version
       var json: J = ["major": J(major), "minor": J(minor), "patch": J(patch)]

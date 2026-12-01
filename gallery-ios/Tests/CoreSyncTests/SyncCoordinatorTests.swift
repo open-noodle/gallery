@@ -216,6 +216,92 @@ struct SyncCoordinatorTests {
     }
   }
 
+  /// It ends late, when the next one already runs.
+  @Test func aSyncThatEndsLateSaysNothingAboutTheOneThatRuns() async throws {
+    try await scene { s in
+      s.mine("a")
+      try await s.signIn()
+      let hold = s.server.holdStreams()
+      let first = Task { await s.core.sync.sync() }
+      try await s.until("the stream is open") { s.server.held > 0 }
+      // The database is busy with something else, and what the first one read waits for it.
+      let busy = DispatchSemaphore(value: 0), isBusy = Shared(false)
+      let db = s.core.rig.db
+      let blocking = Task {
+        try await db.write { _ in
+          isBusy.value = true
+          busy.wait()
+        }
+      }
+      try await s.until("busy") { isBusy.value }
+      s.server.holdNoStreams()
+      let second = s.server.holdStreams()
+      hold.release()
+      try await Task.sleep(for: .milliseconds(300))
+      let again = Task { await s.core.sync.resync() }
+      try await Task.sleep(for: .milliseconds(300))
+      let next = Task { await s.core.sync.sync() }
+      try await s.until("the next one has begun") { s.server.asked("/api/server/features").count > 1 }
+      busy.signal()
+      _ = try await blocking.value
+      #expect(await !first.value)
+      try await s.until("the next one's stream is open") { s.server.held > 0 }
+      #expect(s.status.isRunning && s.status.error == nil)
+      second.release()
+      #expect(await next.value)
+      #expect(await again.value)
+    }
+  }
+
+  @Test func nothingOfASessionThatIsOverIsStored() async throws {
+    try await scene { s in
+      let session = try await s.signIn()
+      let changes = [try SyncEntity.AssetV2.read(Payload(try #require(JSONObject(parsing: s.asset("late").json))))]
+      #expect(await s.core.coordinator.store(session, changes))
+      #expect(try await s.names() == ["late"])
+      try await s.core.session.signOut()
+      #expect(await !s.core.coordinator.store(session, changes))
+      #expect(try await s.names() == [])
+      let next = try await s.signIn("other")
+      #expect(await !s.core.coordinator.store(session, changes))
+      #expect(try await s.names() == [])
+      #expect(next != session)
+    }
+  }
+
+  /// The server ended the session while the app was away: the sync's answer says so, and so does who it is asked to be.
+  @Test func aSyncThatIsToldTheSessionIsOverEndsIt() async throws {
+    try await scene { s in
+      s.mine("a")
+      try await s.signIn()
+      #expect(await s.core.sync.sync())
+      let over = ModelAnswer.json(["message": "Invalid user token"], 401)
+      s.server.script(over)
+      // Of a proxy, or of the locked folder: this alone ends nothing.
+      #expect(await !s.core.sync.sync())
+      try await Task.sleep(for: .milliseconds(500))
+      guard case .active = s.core.session.state.value else {
+        Issue.record("ended by one answer")
+        return
+      }
+      s.server.set { $0.me = over }
+      s.server.script(over)
+      _ = await s.core.sync.sync()
+      try await s.until("expired") { if case .expired = s.core.session.state.value { true } else { false } }
+      try await s.until("cleared") { try await s.names() == [] }
+      #expect(await !s.core.sync.sync())
+    }
+  }
+
+  @Test func theZoneIsTheDevicesAlsoAfterALanding() {
+    let center = NotificationCenter(), now = Shared(TimeZone.gmt)
+    let device = DeviceZone(center) { now.value }
+    #expect(device.zone.value == .gmt)
+    now.value = TimeZone(secondsFromGMT: 9 * 3600) ?? .gmt
+    center.post(name: .NSSystemTimeZoneDidChange, object: nil)
+    #expect(device.zone.value.secondsFromGMT() == 9 * 3600)
+  }
+
   /// Another session's upload must not show up here, and a read of it must not either.
   @Test func anEventOfAnEndedSessionIsNotStored() async throws {
     try await scene { s in
