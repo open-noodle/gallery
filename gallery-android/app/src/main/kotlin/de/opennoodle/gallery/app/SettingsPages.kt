@@ -125,7 +125,8 @@ private fun SyncStatusPage(graph: AppGraph, core: AppCore, activity: Activity, o
   var resetting by remember { mutableStateOf(false) }
   var resetFailed by remember { mutableStateOf(false) }
   var cleared by remember { mutableStateOf<Boolean?>(null) }
-  val state by produceState(SyncPageState(core.session != null, null, null, null, core.device.index.value, null, core.sync.status.value), core) {
+  val first = remember(core) { SyncPageState(core.session != null, null, null, null, core.device.index.value, null, core.sync.status.value) }
+  val state by produceState(first, core) {
     val account = core.session?.account
     var last = value
     combine(core.device.index, core.device.hashing, core.device.albums(account), core.sync.status, core.sync.counts) { index, hashing, albums, sync, counts ->
