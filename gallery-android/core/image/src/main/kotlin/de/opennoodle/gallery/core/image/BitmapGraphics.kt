@@ -1,0 +1,80 @@
+package de.opennoodle.gallery.core.image
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import kotlin.math.min
+
+/** Pages and tiles as Android's bitmaps. */
+object BitmapGraphics : PageGraphics<Bitmap> {
+  private class Tools {
+    val smooth = Paint(Paint.FILTER_BITMAP_FLAG)
+    val flat = Paint()
+    val from = Rect()
+    val to = RectF()
+  }
+
+  private val tools = object : ThreadLocal<Tools>() {
+    override fun initialValue() = Tools()
+  }
+
+  override fun canvas(width: Int, height: Int): PageCanvas<Bitmap> = BitmapCanvas(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888))
+
+  override fun tiny(colors: IntArray, cols: Int, rows: Int): Bitmap = Bitmap.createBitmap(colors, cols, rows, Bitmap.Config.ARGB_8888)
+
+  override fun square(picture: Bitmap, side: Int): Bitmap {
+    val size = min(side, min(picture.width, picture.height))
+    val out = Bitmap.createBitmap(size, size, Bitmap.Config.RGB_565)
+    draw(Canvas(out), picture, 0f, 0f, size.toFloat())
+    return out
+  }
+
+  override fun toScreen(picture: Bitmap): Bitmap {
+    val screen = picture.copy(Bitmap.Config.HARDWARE, false) ?: return picture
+    picture.recycle()
+    return screen
+  }
+
+  override fun shorterSide(picture: Bitmap) = min(picture.width, picture.height)
+
+  override fun bytes(picture: Bitmap): Long =
+    if (picture.config == Bitmap.Config.HARDWARE) picture.width * picture.height * 4L else picture.allocationByteCount.toLong()
+
+  override fun recycle(picture: Bitmap) = picture.recycle()
+
+  fun hash(pixels: HashPixels): Bitmap = Bitmap.createBitmap(pixels.argb, pixels.width, pixels.height, Bitmap.Config.ARGB_8888)
+
+  /** The middle of [picture], as large as the cell. */
+  private fun draw(canvas: Canvas, picture: Bitmap, left: Float, top: Float, side: Float) {
+    val tools = tools.get()!!
+    val shorter = min(picture.width, picture.height)
+    val x = (picture.width - shorter) / 2
+    val y = (picture.height - shorter) / 2
+    tools.from.set(x, y, x + shorter, y + shorter)
+    tools.to.set(left, top, left + side, top + side)
+    canvas.drawBitmap(picture, tools.from, tools.to, tools.smooth)
+  }
+
+  private class BitmapCanvas(private val bitmap: Bitmap) : PageCanvas<Bitmap> {
+    // A Canvas of its own per call: several threads draw different cells at once.
+    override fun photo(left: Float, top: Float, side: Float, picture: Bitmap) = draw(Canvas(bitmap), picture, left, top, side)
+
+    override fun fill(left: Float, top: Float, side: Float, argb: Int) {
+      val flat = tools.get()!!.flat
+      flat.color = argb
+      Canvas(bitmap).drawRect(left, top, left + side, top + side, flat)
+    }
+
+    override fun hash(left: Float, top: Float, side: Float, pixels: HashPixels) {
+      val blur = BitmapGraphics.hash(pixels)
+      draw(Canvas(bitmap), blur, left, top, side)
+      blur.recycle()
+    }
+
+    override fun snapshot(): Bitmap? = bitmap.copy(Bitmap.Config.HARDWARE, false)
+
+    override fun recycle() = bitmap.recycle()
+  }
+}

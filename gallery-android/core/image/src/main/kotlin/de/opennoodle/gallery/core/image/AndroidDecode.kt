@@ -1,0 +1,93 @@
+package de.opennoodle.gallery.core.image
+
+import android.graphics.Bitmap
+import android.graphics.ImageDecoder
+import android.graphics.Matrix
+import android.graphics.Rect
+import androidx.exifinterface.media.ExifInterface
+import java.io.BufferedInputStream
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.nio.ByteBuffer
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.min
+
+/**
+ * What the system decodes: JPEG, PNG, GIF and WebP everywhere, HEIC where the phone has the codec, AVIF from Android 12 on, and
+ * of raw files those with a preview inside that it knows. Not JPEG XL on any version.
+ */
+internal object AndroidDecode : ImageDecode<Bitmap> {
+  /** A texture is never larger on either side; a picture that is, is scaled instead of failing to draw. */
+  private const val LONGEST = 8_192
+
+  /** Where the first directory of a raw file is. */
+  private const val HEAD = 64 * 1024
+
+  override fun decode(bytes: ByteArray, side: Int, isSquare: Boolean): Bitmap = try {
+    val bitmap = decode(ImageDecoder.createSource(ByteBuffer.wrap(bytes)), side, isSquare)
+    // The decoder reports the preview it found inside, which is a JPEG.
+    if (isRaw(bytes)) upright(bitmap) { ByteArrayInputStream(bytes) } else bitmap
+  } catch (e: ImageDecoder.DecodeException) {
+    throw ImageError.Undecodable(formatOf(bytes), e)
+  } catch (e: IOException) {
+    throw ImageError.Undecodable(formatOf(bytes), e)
+  }
+
+  /** Software, so that it can be drawn into a page. At least [side] pixels on the shorter side, if it has them. */
+  fun decode(source: ImageDecoder.Source, side: Int, isSquare: Boolean): Bitmap =
+    ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+      decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+      val (width, height) = info.size.width to info.size.height
+      val shorter = min(width, height)
+      var scale = min(1.0, side / shorter.toDouble())
+      if (!isSquare) scale = min(scale, LONGEST / max(width, height).toDouble())
+      val w = max(1, ceil(width * scale).toInt())
+      val h = max(1, ceil(height * scale).toInt())
+      if (scale < 1) decoder.setTargetSize(w, h)
+      if (isSquare && w != h) {
+        val s = min(w, h)
+        decoder.crop = Rect((w - s) / 2, (h - s) / 2, (w - s) / 2 + s, (h - s) / 2 + s)
+      }
+    }
+
+  /** The preview inside a raw file lies as the sensor had it, and its orientation is the raw file's. */
+  fun upright(bitmap: Bitmap, open: () -> InputStream?): Bitmap {
+    val orientation = try {
+      open()?.use { orientation(it) } ?: 1
+    } catch (_: IOException) {
+      1
+    }
+    val matrix = matrixOf(orientation) ?: return bitmap
+    val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+    if (turned !== bitmap) bitmap.recycle()
+    return turned
+  }
+
+  private fun orientation(input: InputStream): Int {
+    val stream = BufferedInputStream(input, HEAD)
+    stream.mark(HEAD)
+    val head = ByteArray(HEAD)
+    var read = 0
+    while (read < HEAD) {
+      val more = stream.read(head, read, HEAD - read)
+      if (more < 0) break
+      read += more
+    }
+    tiffOrientation(head.copyOf(read))?.let { return it }
+    stream.reset()
+    return ExifInterface(stream).getAttributeInt(ExifInterface.TAG_ORIENTATION, 1)
+  }
+
+  private fun matrixOf(orientation: Int): Matrix? = when (orientation) {
+    ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> Matrix().apply { setScale(-1f, 1f) }
+    ExifInterface.ORIENTATION_ROTATE_180 -> Matrix().apply { setRotate(180f) }
+    ExifInterface.ORIENTATION_FLIP_VERTICAL -> Matrix().apply { setScale(1f, -1f) }
+    ExifInterface.ORIENTATION_TRANSPOSE -> Matrix().apply { setRotate(90f); postScale(-1f, 1f) }
+    ExifInterface.ORIENTATION_ROTATE_90 -> Matrix().apply { setRotate(90f) }
+    ExifInterface.ORIENTATION_TRANSVERSE -> Matrix().apply { setRotate(-90f); postScale(-1f, 1f) }
+    ExifInterface.ORIENTATION_ROTATE_270 -> Matrix().apply { setRotate(270f) }
+    else -> null
+  }
+}

@@ -4,7 +4,12 @@ import androidx.sqlite.SQLiteDriver
 import de.opennoodle.gallery.core.api.BackupCursor
 import de.opennoodle.gallery.core.api.BackupWork
 import de.opennoodle.gallery.core.api.LibraryView
+import de.opennoodle.gallery.core.api.SnapshotDiff
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.anchorAt
+import de.opennoodle.gallery.core.api.positionOf
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.RowKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -24,6 +29,8 @@ class Benchmark(private val driver: SQLiteDriver, private val dir: File, private
     coldStart()
     val db = open()
     timelines(db)
+    scopes(db)
+    following(db)
     backup(db)
     changes(db)
     writes(db)
@@ -62,6 +69,36 @@ class Benchmark(private val driver: SQLiteDriver, private val dir: File, private
       val rows = List(count) { snapshot.keyLow(it * (snapshot.size / count)) }.toSet()
       measure("patch $count tiles", 20) { db.read { MainTimeline(seed.account).retiled(this, snapshot, rows, 2) } }
     }
+  }
+
+  private suspend fun scopes(db: CoreDatabase) {
+    val (album, space, spaceAlbum) = db.read {
+      fun largest(table: String, column: String) = single("SELECT $column FROM $table GROUP BY $column ORDER BY count(*) DESC LIMIT 1") { it.id(0) }!!
+      Triple(largest("remote_album_asset", "album_id"), largest("shared_space_asset", "space_id"), largest("shared_space_album_asset", "album_id"))
+    }
+    val named = db.read { query("SELECT id FROM remote_asset LIMIT 500") { it.id(0) } }
+    for (scope in listOf(
+      TimelineScope.Favorites, TimelineScope.Archive, TimelineScope.Trash, TimelineScope.Videos, TimelineScope.RecentlyAdded,
+      TimelineScope.RecentlyTaken, TimelineScope.Partner(seed.partner), TimelineScope.Album(album), TimelineScope.Space(space),
+      TimelineScope.SpaceAlbum(space, spaceAlbum), TimelineScope.Place("Berlin"), TimelineScope.RemoteAssets(named),
+      TimelineScope.DeviceAlbum("external_primary", "bucket-0"),
+    )) {
+      val query = indexQuery(scope, seed.account, seed.zone)!!
+      val size = db.read { query.snapshot(this, 1) }.size
+      measure("${scope::class.simpleName} of $size", 5) { db.read { query.snapshot(this, 1) } }
+    }
+  }
+
+  /** What a screen does with a new snapshot, beside drawing it. */
+  private suspend fun following(db: CoreDatabase) {
+    val snapshot = db.read { MainTimeline(seed.account).snapshot(this, 1) }
+    val later = db.read { MainTimeline(seed.account, LibraryView.Personal).snapshot(this, 2) }
+    val keys = { count: Int -> List(count) { snapshot.key(it * (snapshot.size / count)) } }
+    for (count in listOf(100, 1_000, 3_000)) measure("details of $count", 10) { db.read { assetDetails(keys(count), seed.account) } }
+    val anchor = snapshot.anchorAt(snapshot.size / 2, 0)
+    measure("anchor kept", 20) { later.positionOf(anchor, snapshot) }
+    measure("anchor gone, unknown", 20) { later.positionOf(anchor.copy(row = RowKey(0, Long.MAX_VALUE)), snapshot) }
+    measure("diff of ${snapshot.size} and ${later.size}", 10) { SnapshotDiff.between(snapshot, later) }
   }
 
   private suspend fun backup(db: CoreDatabase) {
