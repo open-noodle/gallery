@@ -14,7 +14,9 @@ const actions = {
   favorite: {
     run: (app) => app.viewer.favoriteButton.click(),
     applied: (app) => expect(app.viewer.unfavoriteButton).toBeVisible(),
-    sent: (api, { id }) => expect(api.updateAsset).toHaveBeenCalledWith({ params: { id }, body: { isFavorite: true } }),
+    // Gallery: favorites are per user, through their own endpoint.
+    sent: (api, { id }) =>
+      expect(api.updateAssetFavorites).toHaveBeenCalledWith({ body: { ids: [id], isFavorite: true } }),
   },
   archive: {
     run: (app) => app.viewer.archive(),
@@ -36,7 +38,8 @@ const actions = {
 } satisfies Record<string, Action>;
 
 const rows: Array<{ page: FilteredPage; action: keyof typeof actions; expected: Expected }> = [
-  { page: 'favorites', action: 'archive', expected: 'advances' },
+  // Gallery: favorites and tags list the timeline only, with the spaces' photos.
+  { page: 'favorites', action: 'archive', expected: 'leaves' },
   { page: 'favorites', action: 'trash', expected: 'leaves' },
   { page: 'favorites', action: 'lock', expected: 'leaves' },
   { page: 'archive', action: 'favorite', expected: 'stays' },
@@ -49,7 +52,7 @@ const rows: Array<{ page: FilteredPage; action: keyof typeof actions; expected: 
   { page: 'person', action: 'trash', expected: 'leaves' },
   { page: 'person', action: 'lock', expected: 'leaves' },
   { page: 'tag', action: 'favorite', expected: 'stays' },
-  { page: 'tag', action: 'archive', expected: 'advances' },
+  { page: 'tag', action: 'archive', expected: 'leaves' },
   { page: 'tag', action: 'trash', expected: 'leaves' },
   { page: 'tag', action: 'lock', expected: 'leaves' },
   { page: 'folder', action: 'favorite', expected: 'stays' },

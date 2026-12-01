@@ -99,7 +99,7 @@ describe('DetailPanel file path display', () => {
   it('hides the file path when the persisted toggle is off (the rc4 default state)', async () => {
     assetViewerManagerMock.isShowAssetPath = false;
 
-    await renderWithTooltips(DetailPanel, { asset: buildAsset(), currentAlbum: null });
+    await renderWithTooltips(DetailPanel, { assetFaces: [], asset: buildAsset(), currentAlbum: null });
 
     // Filename is always shown; the path is not, until the user toggles it on.
     await expect.element(page.getByText('20260416_173726.jpg')).toBeInTheDocument();
@@ -109,7 +109,7 @@ describe('DetailPanel file path display', () => {
   it('shows the file path below the filename when the persisted toggle is on', async () => {
     assetViewerManagerMock.isShowAssetPath = true;
 
-    await renderWithTooltips(DetailPanel, { asset: buildAsset(), currentAlbum: null });
+    await renderWithTooltips(DetailPanel, { assetFaces: [], asset: buildAsset(), currentAlbum: null });
 
     await expect.element(page.getByText(ORIGINAL_PATH)).toBeInTheDocument();
   });
@@ -118,6 +118,7 @@ describe('DetailPanel file path display', () => {
   // ownership — so a non-owner who can see an external-library asset can still reveal its path.
   it('shows the file-location toggle to a non-owner when originalPath is present', async () => {
     await renderWithTooltips(DetailPanel, {
+      assetFaces: [],
       asset: buildAsset({ ownerId: 'owner-2' }),
       currentAlbum: null,
     });
@@ -127,6 +128,7 @@ describe('DetailPanel file path display', () => {
 
   it('shows the file-location toggle to the owner', async () => {
     await renderWithTooltips(DetailPanel, {
+      assetFaces: [],
       asset: buildAsset({ ownerId: 'owner-1' }),
       currentAlbum: null,
     });
@@ -136,6 +138,7 @@ describe('DetailPanel file path display', () => {
 
   it('hides the file-location toggle when there is no path (e.g. sanitized shared-link view)', async () => {
     await renderWithTooltips(DetailPanel, {
+      assetFaces: [],
       asset: buildAsset({ ownerId: 'owner-2', originalPath: '' }),
       currentAlbum: null,
     });

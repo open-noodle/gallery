@@ -123,8 +123,10 @@
         variant="outline"
         leadingIcon={mdiRestore}
         onclick={() => void handleClear()}
-        disabled={clearing || !choices}>{$t('admin.spatial_scene_choices_clear')}</Button
+        disabled={clearing || !choices}
       >
+        {$t('admin.spatial_scene_choices_clear')}
+      </Button>
     </div>
   </div>
 </SettingAccordion>

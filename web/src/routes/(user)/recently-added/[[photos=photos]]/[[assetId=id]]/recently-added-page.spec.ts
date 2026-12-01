@@ -101,7 +101,7 @@ vi.mock('#lib/components/timeline/actions/DownloadAction.svelte', async () => {
   return { default: MockComponent };
 });
 
-vi.mock('#lib/components/timeline/actions/FavoriteAction.svelte', async () => {
+vi.mock('#lib/gallery/actions/FavoriteAction.svelte', async () => {
   const { default: MockComponent } = await import('#lib/gallery/__mocks__/noop-component.svelte');
   return { default: MockComponent };
 });

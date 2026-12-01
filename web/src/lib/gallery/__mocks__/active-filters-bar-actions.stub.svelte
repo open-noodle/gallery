@@ -47,8 +47,9 @@
   data-owner-label={ownerLabel}
   data-has-add-all={String(!!onAddAllToCollection)}
 >
-  <button type="button" data-testid="active-filters-clear-search" onclick={() => onClearSearch?.()}>Clear search</button
-  >
+  <button type="button" data-testid="active-filters-clear-search" onclick={() => onClearSearch?.()}>
+    Clear search
+  </button>
   <button
     type="button"
     data-testid="active-filters-clear-all"

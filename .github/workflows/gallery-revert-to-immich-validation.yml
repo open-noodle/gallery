@@ -178,25 +178,14 @@ jobs:
 
           exit "$missing"
 
-      - name: Setup Mise
-        if: github.event_name == 'pull_request'
-        uses: immich-app/devtools/actions/use-mise@caac7f7e4298458a14238959504f411fc6cc7f06 # use-mise-action-v3.2.3
-        with:
-          github_token: ${{ github.token }}
-
-      # The seed phase checks the PR's own sync gating, so a PR must not be tested against :main.
-      # The PR's gallery-core plugin goes in too, because the stock phase loads it from the database.
-      # shortcut: overlays the PR's server dist on :main, so a PR that changes server dependencies
-      # or plugin-core is not covered; build the full server/Dockerfile here if that starts to matter.
+      # The seed phase checks the PR's own sync gating, so a PR must not be tested against :main. The server image
+      # is built whole: the server links a native addon against the base image's libvips, so it can be neither built
+      # on the runner nor overlaid on another image.
       - name: Build the PR's server
         if: github.event_name == 'pull_request'
-        run: |
-          pnpm install --frozen-lockfile
-          mise //:plugins
-          mise //server:build
-          mkdir -p server/gallery-core && cp -r packages/plugin-gallery/dist packages/plugin-gallery/manifest.json server/gallery-core/
-          printf 'FROM ghcr.io/open-noodle/immich-server:main\nRUN rm -rf /usr/src/app/server/dist\nCOPY dist /usr/src/app/server/dist\nCOPY gallery-core /build/plugins/gallery-core\n' |
-            docker build -t "$GALLERY_IMAGE" -f - server
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: docker build --secret id=github_token,env=GITHUB_TOKEN -t "$GALLERY_IMAGE" -f server/Dockerfile .
 
       - name: Log in to GitHub Container Registry
         # Cheap belt-and-braces in case open-noodle/* packages ever go

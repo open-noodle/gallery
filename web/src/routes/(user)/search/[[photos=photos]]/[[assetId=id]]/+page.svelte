@@ -5,13 +5,13 @@
   import ButtonContextMenu from '#lib/components/shared-components/context-menu/ButtonContextMenu.svelte';
   import GalleryViewer from '#lib/components/shared-components/gallery-viewer/GalleryViewer.svelte';
   import AssetSelectControlBar from '#lib/components/timeline/AssetSelectControlBar.svelte';
-  import DeleteAssets from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
+  import DeleteAssetsAction from '#lib/components/timeline/actions/DeleteAssetsAction.svelte';
   import DownloadAction from '#lib/components/timeline/actions/DownloadAction.svelte';
-  import FavoriteAction from '#lib/components/timeline/actions/FavoriteAction.svelte';
   import RotateAction from '#lib/components/timeline/actions/RotateAction.svelte';
   import SetVisibilityAction from '#lib/components/timeline/actions/SetVisibilityAction.svelte';
   import { QueryParameter } from '#lib/constants.ts';
   import ArchiveAction from '#lib/gallery/actions/ArchiveAction.svelte';
+  import FavoriteAction from '#lib/gallery/actions/FavoriteAction.svelte';
   import SearchLegacyNotice from '#lib/gallery/search/SearchLegacyNotice.svelte';
   import { parseSearchTerms } from '#lib/gallery/search/parse-search-terms.ts';
   import {
@@ -22,7 +22,7 @@
   } from '#lib/gallery/search/search-page.ts';
   import { assetMultiSelectManager } from '#lib/managers/asset-multi-select-manager.svelte.ts';
   import type { TimelineAsset, Viewport } from '#lib/managers/timeline-manager/types.ts';
-  import { createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
+  import { createInfiniteQuery, createPreloadedQuery, queryClient } from '#lib/queries/client.ts';
   import { getUserConfigQuery } from '#lib/queries/config-user.query.ts';
   import { getPersonQuery } from '#lib/queries/person.query.ts';
   import { searchAssetsQuery, searchSmartQuery, updateSearchResults } from '#lib/queries/search.query.ts';
@@ -33,10 +33,15 @@
   import { parseUtcDate } from '#lib/utils/date-time.ts';
   import { isAlbumsRoute, isPeopleRoute } from '#lib/utils/navigation.ts';
   import { toTimelineAsset } from '#lib/utils/timeline-util.ts';
-  import { AssetVisibility, type AssetResponseDto, type MetadataSearchDto, type SmartSearchDto } from '@immich/sdk';
+  import {
+    AssetVisibility,
+    type AssetBulkUpdateDto,
+    type AssetResponseDto,
+    type MetadataSearchDto,
+    type SmartSearchDto,
+  } from '@immich/sdk';
   import { ActionButton, CommandPaletteDefaultProvider, Icon, IconButton, LoadingSpinner } from '@immich/ui';
   import { mdiArrowLeft, mdiClose, mdiDotsVertical, mdiImageOffOutline, mdiSelectAll } from '@mdi/js';
-  import { createInfiniteQuery } from '@tanstack/svelte-query';
   import { tick } from 'svelte';
   import { t } from 'svelte-i18n';
   import { afterNavigate, goto } from '$app/navigation';
@@ -87,6 +92,17 @@
       assets.map((asset) => (asset.id === updated.id ? updated : asset)),
     );
 
+  const onAssetsUpdate = ({ ids, isFavorite }: AssetBulkUpdateDto) => {
+    if (isFavorite === undefined) {
+      return;
+    }
+
+    const updatedIds = new Set(ids);
+    updateSearchResults(searchOptions.queryKey, (assets) =>
+      assets.map((asset) => (updatedIds.has(asset.id) ? { ...asset, isFavorite } : asset)),
+    );
+  };
+
   const removeResults = (assetIds: string[]) => {
     const ids = new Set(assetIds);
     updateSearchResults(searchOptions.queryKey, (assets) => assets.filter(({ id }) => !ids.has(id)));
@@ -131,7 +147,7 @@
 
   const { onFavorite, onArchive } = registerSearchSelection({
     updateAssets: (update) => updateSearchResults(searchOptions.queryKey, update),
-    getVisibility: () => terms.visibility,
+    getVisibility: () => searchDto.visibility,
     onDelete: removeResults,
     reload: reloadResults,
   });
@@ -248,7 +264,7 @@
 </script>
 
 <svelte:window bind:scrollY />
-<OnEvents {onAlbumAddAssets} {onAssetsArchive} {onAssetsUnarchive} />
+<OnEvents {onAlbumAddAssets} {onAssetsArchive} {onAssetsUnarchive} {onAssetsUpdate} />
 
 {#if searchTermKeys.length > 0}
   <section id="search-chips" class="mx-auto mt-24 w-full max-w-7xl px-4 sm:px-8 lg:px-12">
@@ -369,7 +385,7 @@
               <SetVisibilityAction menuItem onVisibilitySet={handleSetVisibility} />
               <ActionMenuItem action={Actions.Tag} />
 
-              <DeleteAssets menuItem onAssetDelete={removeResults} onUndoDelete={reloadResults} />
+              <DeleteAssetsAction menuItem onAssetDelete={removeResults} onUndoDelete={reloadResults} />
 
               <hr />
               <ActionMenuItem action={Actions.RegenerateThumbnailJob} />

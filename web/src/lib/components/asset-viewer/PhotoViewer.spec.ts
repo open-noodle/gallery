@@ -33,10 +33,6 @@ vi.mock('#lib/managers/cast-manager.svelte.js', () => ({
   castManager: { isCasting: false, loadMedia: vi.fn() },
 }));
 
-vi.mock('#lib/stores/face.svelte.js', () => ({
-  faceManager: { data: [] as unknown[], facesByPersonId: new Map(), people: [] as unknown[] },
-}));
-
 vi.mock('#lib/stores/ocr.svelte.js', () => ({
   ocrManager: { showOverlay: false, data: [] as unknown[] },
 }));

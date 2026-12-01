@@ -1,3 +1,4 @@
+import { assetFacesOf } from '#lib/gallery/__mocks__/asset-faces.ts';
 import { videoPersonSightings } from '#lib/gallery/asset-viewer/video-person-sightings.svelte.ts';
 import { factory } from '#test/unit/factories.ts';
 import { renderWithTooltips } from '#test/unit/helpers.ts';
@@ -26,22 +27,21 @@ const {
   createPerson,
   reassignFacesById,
   mergeVideoFaces,
+  getFaces,
 } = vi.hoisted(() => ({
   faceManagerMock: {
     data: [] as unknown[],
     facesByPersonId: new Map<string, unknown[]>(),
     people: [] as PersonResponseDto[],
-    clear: vi.fn(),
-    getAssetFaces: vi.fn(),
   },
   getAssetFaceSightings: vi.fn(),
   splitAssetFaceSighting: vi.fn(),
   createPerson: vi.fn(),
   reassignFacesById: vi.fn(),
   mergeVideoFaces: vi.fn(),
+  getFaces: vi.fn(),
 }));
 
-vi.mock('#lib/stores/face.svelte.ts', () => ({ faceManager: faceManagerMock }));
 vi.mock('#lib/utils/people-utils.ts', () => ({ zoomImageToBase64: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('#lib/managers/auth-manager.svelte.ts', () => ({
   authManager: {
@@ -71,6 +71,7 @@ vi.mock('@immich/sdk', async (importOriginal) => ({
   createPerson,
   reassignFacesById,
   mergeVideoFaces,
+  getFaces,
 }));
 
 const box = { x1: 0.1, y1: 0.2, x2: 0.3, y2: 0.5 };
@@ -86,6 +87,10 @@ const person = (name: string): PersonResponseDto =>
     updatedAt: '2026-01-01T00:00:00.000Z',
   }) as unknown as PersonResponseDto;
 
+beforeEach(() => {
+  getFaces.mockResolvedValue([]);
+});
+
 const renderPanel = async (type: AssetTypeEnum, faces: Record<string, string[]>, isOwner = true) => {
   faceManagerMock.people = Object.keys(faces).map((name) => person(name));
   faceManagerMock.facesByPersonId = new Map(
@@ -95,6 +100,7 @@ const renderPanel = async (type: AssetTypeEnum, faces: Record<string, string[]>,
     .flat()
     .map((id) => ({ id }));
   return await renderWithTooltips(DetailPanelPeople, {
+    assetFaces: assetFacesOf(faceManagerMock),
     asset: factory.asset({ id: 'asset-1', ownerId: 'owner-1', type }),
     isOwner,
     previousRoute: '/photos',
@@ -213,19 +219,14 @@ describe('DetailPanelPeople, a person’s moments in a video', () => {
       page.elementLocator(menu).getByRole('menuitem', { name: 'video_face_sighting_move_unassigned' }),
     );
 
-    await vi.waitFor(() => expect(faceManagerMock.getAssetFaces).toHaveBeenCalledWith('asset-1'));
-    expect(faceManagerMock.clear).toHaveBeenCalled();
+    await vi.waitFor(() => expect(getFaces).toHaveBeenCalledWith({ id: 'asset-1' }, expect.anything()));
   });
 
   it("closes a person's moments once their only face in the video has gone to someone else", async () => {
     getAssetFaceSightings.mockResolvedValue({ sightings: [{ time: 4, score: 0.9, isBest: true, box }] });
     createPerson.mockResolvedValue({ id: 'person-new' });
     reassignFacesById.mockResolvedValue([]);
-    faceManagerMock.getAssetFaces.mockImplementation(() => {
-      faceManagerMock.people = [];
-      faceManagerMock.facesByPersonId = new Map();
-      return Promise.resolve();
-    });
+    getFaces.mockResolvedValue([]);
     await renderPanel(AssetTypeEnum.Video, { Alice: ['face-1'] });
     await userEvent.click(momentsButton('Alice'));
 
@@ -248,10 +249,7 @@ describe('DetailPanelPeople, a person’s moments in a video', () => {
 
     it('offers the owner to combine several faces of the person into one, and follows the faces left', async () => {
       mergeVideoFaces.mockResolvedValue({ faceId: 'face-1', sightings: [] });
-      faceManagerMock.getAssetFaces.mockImplementation(() => {
-        faceManagerMock.facesByPersonId = new Map([['person-Alice', [{ id: 'face-1' }]]]);
-        return Promise.resolve();
-      });
+      getFaces.mockResolvedValue([{ id: 'face-1', person: person('Alice') }]);
       await renderPanel(AssetTypeEnum.Video, { Alice: ['face-1', 'face-2', 'face-3'] });
       await userEvent.click(momentsButton('Alice'));
 

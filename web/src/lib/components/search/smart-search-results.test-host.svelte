@@ -24,7 +24,7 @@
 <button type="button" data-testid="host-rename-album" onclick={() => (album = { ...album, name: `${album.name}!` })}>
   rename
 </button>
-<button type="button" data-testid="host-switch-album" onclick={() => (album = { id: 'album-2', name: 'other' })}
-  >switch</button
->
+<button type="button" data-testid="host-switch-album" onclick={() => (album = { id: 'album-2', name: 'other' })}>
+  switch
+</button>
 <SmartSearchResults searchQuery="beach" {filters} albumIds={searchAlbumIds} isShared={false} language="en" />
