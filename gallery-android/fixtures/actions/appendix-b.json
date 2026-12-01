@@ -1,0 +1,10048 @@
+{
+  "format": 1,
+  "suite": "actions",
+  "source": "mobile/lib/presentation/widgets/bottom_sheet/*.dart",
+  "notes": "Exported from the real bottom sheets. `selection` lists archetypes from `archetypes`; `offers` are the action names that render, in sheet order.",
+  "surfaces": {
+    "photos": "Photos, person, place, map",
+    "favorites": "Favorites",
+    "archive": "Archive",
+    "album_owner": "Album, owner",
+    "album_not_owner": "Album, not owner",
+    "space_owner": "Space",
+    "space_editor": "Space",
+    "space_viewer": "Space",
+    "space_album_editor": "Space album",
+    "space_album_viewer": "Space album",
+    "partner": "Partner",
+    "device_album": "Device album",
+    "trash": "Trash",
+    "locked": "Locked"
+  },
+  "archetypes": {
+    "own": {
+      "storage": "remote",
+      "owner": "me",
+      "visibility": "timeline",
+      "trashed": false,
+      "favorite": false,
+      "stacked": false
+    },
+    "own_merged": {
+      "storage": "merged",
+      "owner": "me",
+      "visibility": "timeline",
+      "trashed": false,
+      "favorite": false,
+      "stacked": false
+    },
+    "own_archived": {
+      "storage": "remote",
+      "owner": "me",
+      "visibility": "archive",
+      "trashed": false,
+      "favorite": false,
+      "stacked": false
+    },
+    "own_locked": {
+      "storage": "remote",
+      "owner": "me",
+      "visibility": "locked",
+      "trashed": false,
+      "favorite": false,
+      "stacked": false
+    },
+    "own_trashed": {
+      "storage": "remote",
+      "owner": "me",
+      "visibility": "timeline",
+      "trashed": true,
+      "favorite": false,
+      "stacked": false
+    },
+    "own_favorite": {
+      "storage": "remote",
+      "owner": "me",
+      "visibility": "timeline",
+      "trashed": false,
+      "favorite": true,
+      "stacked": false
+    },
+    "own_stacked": {
+      "storage": "remote",
+      "owner": "me",
+      "visibility": "timeline",
+      "trashed": false,
+      "favorite": false,
+      "stacked": true
+    },
+    "other": {
+      "storage": "remote",
+      "owner": "other",
+      "visibility": "timeline",
+      "trashed": false,
+      "favorite": false,
+      "stacked": false
+    },
+    "local": {
+      "storage": "local",
+      "owner": null,
+      "visibility": null,
+      "trashed": false,
+      "favorite": false,
+      "stacked": false
+    }
+  },
+  "rows": [
+    {
+      "surface": "photos",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "DEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "upload"
+      ],
+      "letters": "SUX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "upload"
+      ],
+      "letters": "ADEFKLSTUX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy",
+        "upload"
+      ],
+      "letters": "ACDEFKLSTUX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "DEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "upload"
+      ],
+      "letters": "ADEFKLSTUX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "DEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "upload"
+      ],
+      "letters": "DEFKLSTUX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "upload"
+      ],
+      "letters": "ADEFKLSTUX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "upload"
+      ],
+      "letters": "ADEFKLSTUX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "upload"
+      ],
+      "letters": "ADEFGKLSTUX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "upload"
+      ],
+      "letters": "DFLSUX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "DEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": false
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "DEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "DEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "DEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete"
+      ],
+      "letters": "DFLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "DEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "DEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "DEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "DEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete"
+      ],
+      "letters": "DFLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ACDEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "DEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy",
+        "removeFromAlbum"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy",
+        "removeFromAlbum"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy",
+        "removeFromAlbum"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy",
+        "removeFromAlbum"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy",
+        "removeFromAlbum"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy",
+        "removeFromAlbum"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy",
+        "removeFromAlbum"
+      ],
+      "letters": "ACDEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ACDEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "DEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum"
+      ],
+      "letters": "DEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "DEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "DFLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "removeDeviceCopy"
+      ],
+      "letters": "CDLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "removeDeviceCopy"
+      ],
+      "letters": "CDLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "removeDeviceCopy"
+      ],
+      "letters": "CDLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "removeDeviceCopy"
+      ],
+      "letters": "CDLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "removeDeviceCopy"
+      ],
+      "letters": "CDLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "removeDeviceCopy"
+      ],
+      "letters": "CDLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "removeDeviceCopy"
+      ],
+      "letters": "CDLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "removeDeviceCopy"
+      ],
+      "letters": "CDLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "removeDeviceCopy"
+      ],
+      "letters": "CDLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share",
+        "removeFromAlbum"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share"
+      ],
+      "letters": "S",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "removeDeviceCopy"
+      ],
+      "letters": "CSX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "upload"
+      ],
+      "letters": "SUX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "removeDeviceCopy"
+      ],
+      "letters": "CSX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "upload"
+      ],
+      "letters": "SUX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "removeDeviceCopy"
+      ],
+      "letters": "CSX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "removeDeviceCopy"
+      ],
+      "letters": "CSX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "removeDeviceCopy"
+      ],
+      "letters": "CSX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "removeDeviceCopy"
+      ],
+      "letters": "CSX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "removeDeviceCopy"
+      ],
+      "letters": "CSX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "removeDeviceCopy"
+      ],
+      "letters": "CSX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "removeDeviceCopy",
+        "upload"
+      ],
+      "letters": "CSUX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "upload"
+      ],
+      "letters": "SUX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "upload"
+      ],
+      "letters": "SUX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "upload"
+      ],
+      "letters": "SUX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "upload"
+      ],
+      "letters": "SUX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "upload"
+      ],
+      "letters": "SUX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "upload"
+      ],
+      "letters": "SUX",
+      "picker": true
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "delete",
+        "restore"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "other"
+      ],
+      "offers": [],
+      "letters": "",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "delete",
+        "restore"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "delete",
+        "restore"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "delete",
+        "restore"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "delete",
+        "restore"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "delete",
+        "restore"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "delete",
+        "restore"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "delete",
+        "restore"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "delete",
+        "restore"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete"
+      ],
+      "letters": "DSX",
+      "picker": false
+    }
+  ]
+}
