@@ -547,7 +547,7 @@ class ServerConnectionTest {
     connect()
     val session = signIn()
     server.answers["/api/server/ping"] = { FakeServer.silent }
-    server.answers["/api/assets"] = { json("{}").newBuilder().headersDelay(4, TimeUnit.SECONDS).build() }
+    server.answers["/api/assets"] = { json("{}").newBuilder().headersDelay(6, TimeUnit.SECONDS).build() }
     val request = connection.request(session, listOf("assets")).post(ByteArray(200_000).toRequestBody()).build()
     connection.client.newCall(request).execute().use { assertEquals(200, it.code) }
   }

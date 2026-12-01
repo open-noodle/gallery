@@ -151,7 +151,7 @@ class CredentialsTest {
     runBlocking { settings().update { stored } }
     assertEquals(stored, settings().state.value)
     assertFalse("hush" in file.readText())
-    assertFalse("hush" in "$stored${stored.headers}")
+    assertFalse("hush" in "$stored${stored.headers}" || "photos.test" in "$stored")
     cipher.lost = true
     assertEquals(StoredNetwork(), settings().state.value)
   }

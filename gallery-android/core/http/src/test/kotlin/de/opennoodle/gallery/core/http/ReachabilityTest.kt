@@ -160,13 +160,13 @@ class ReachabilityTest {
   @Test
   fun `a probe outlives the screen that asked`() = runTest {
     foreground.value = false
-    answer = { delay(100); false }
+    answer = { delay(100); true }
     val server = reachability()
     val screen = async { server.check() }
     runCurrent()
     screen.cancel()
     advanceTimeBy(200)
-    assertEquals(ServerState.Unreachable, server.state.value)
+    assertEquals(ServerState.Reachable, server.state.value)
   }
 
   @Test

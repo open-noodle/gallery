@@ -119,7 +119,7 @@ class FileSessionStoreTest {
   @Test
   fun `a crash while writing leaves the old content`() = runTest {
     val stored = active()
-    File(file.parentFile, "session.json.new").writeText("half")
+    File(file.parentFile, "session.json.new").writeText("half of something longer than what comes next".repeat(50))
     assertEquals(stored, store().load())
     store().save(stored.copy(lastGeneration = 8))
     assertEquals(8, store().load().lastGeneration)

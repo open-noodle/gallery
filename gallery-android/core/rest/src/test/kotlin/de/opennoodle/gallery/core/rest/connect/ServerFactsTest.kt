@@ -77,6 +77,7 @@ class ServerFactsTest {
     fun warning(server: String, app: String) = VersionMismatch.of(ServerVersion.parse(server)!!, ServerVersion.parse(app)!!)
     assertEquals(VersionMismatch.AppTooOld, warning("2.0.0", "1.200.0"))
     assertNull(warning("2.0.0", "2.0.0"))
+    assertNull("only the major counts", warning("2.1.0", "2.0.0"))
     assertEquals(VersionMismatch.ServerTooOld, warning("1.200.0", "3.0.0"))
     assertNull(warning("1.200.0", "2.0.0"))
   }
