@@ -128,7 +128,7 @@ private fun SignedIn(
   val policy = Policy(readOnly = settings.readOnly)
   val capabilities = remember(facts) { facts.capabilities() }
   val notice = VersionNotice.of(facts, APP_VERSIONS, known.user?.isAdmin ?: user?.isAdmin ?: false)
-  val content = remember(page) { ShellContent(Registry.tabs(), Registry.search(), page) }
+  val content = remember(page) { ShellContent(Registry.tabs { core }, Registry.search(), page) }
   val toggleReadOnly = remember(core, model) { { setReadOnly(core, model, !core.appSettings.state.value.readOnly) } }
   val actions = remember(model) {
     object : ShellActions {
@@ -146,6 +146,7 @@ private fun SignedIn(
     ),
     content, actions, modifier,
   )
+  LaunchedEffect(core) { core.linkPhotos.keepOnly(navigation) }
   val sheet = remember(core, activity) { AccountSheetModel(graph, core, model, activity, toggleReadOnly) }
   if (account) {
     LaunchedEffect(core) { core.account.refresh() }
@@ -280,6 +281,7 @@ private fun Destination(
       }
       LicensesScreen(licenses, activity::view, leave)
     }
+    Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> SharingDestination(route, core, model, activity, leave)
     Route.People, is Route.SpacePeople -> {
       val open = { person: PersonRef -> model.navigate { it.push(Route.Person(person.id, person.space)) } }
       val people = rememberPeople(core, (route as? Route.SpacePeople)?.space)
@@ -292,7 +294,7 @@ private fun Destination(
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave)
     }
     // Destinations arrive with their slices.
-    Route.Connect, is Route.Asset, is Route.Album, is Route.AlbumActivity, is Route.Space, is Route.Memory ->
+    Route.Connect, is Route.Asset, is Route.Album, is Route.Space, is Route.Memory ->
       LaunchedEffect(id) { leave() }
   }
 }

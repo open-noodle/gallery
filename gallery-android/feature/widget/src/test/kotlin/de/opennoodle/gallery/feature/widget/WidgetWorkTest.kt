@@ -299,7 +299,7 @@ class WidgetWorkTest {
     // A timeline that says otherwise is not believed.
     timelines.put(named, listOf(photo(1, visibility = AssetVisibility.Locked)))
     eventually("gone") { store[widget].shown == null }
-    assertEquals(listOf("widgets.json"), folder.list()!!.filter { it != "widgets.json.new" })
+    eventually("its file, too") { folder.list()!!.filter { it != "widgets.json.new" } == listOf("widgets.json") }
     eventually("another") { work(WidgetWork.once(widget)).isNotEmpty() }
     eventually("not watched any more") { named in timelines.closed }
   }

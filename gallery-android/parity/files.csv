@@ -9,7 +9,7 @@ mobile/packages/ui/test/smart_punctuation_test.dart,b3eb1609f599,widget,2,na,Flu
 mobile/packages/ui/test/snackbar_test.dart,735b110c53a3,widget,2,na,Flutter widget package; the native app has its own ui modules,
 mobile/test/constants/app_store_links_test.dart,c163aa945eaf,pure,12,changed,"Previews are not in a store: an update of the app leads to the releases, like the server's",kotlin_test: LinksTest
 mobile/test/data/server/passkey_test.dart,cb1d4a81f48a,pure,5,na,Not carried: passkeys,
-mobile/test/data/store/activity_store_test.dart,ce3914016c3d,service,28,todo,,
+mobile/test/data/store/activity_store_test.dart,ce3914016c3d,service,28,changed,A failed fetch says so and keeps what was known instead of showing nothing,kotlin_test: ActivitiesTest
 mobile/test/data/store/passkey_store_test.dart,dffbf6523fc6,service,5,na,Not carried: passkeys,
 mobile/test/data/store/person_store_test.dart,08b8dbd7bc63,database,22,ported,,"kotlin_test: DatabasePeopleTest, PeopleTest. The strip itself is 23"
 mobile/test/data/store/util/cache_test.dart,7ebc23611444,pure,6,na,Dart cache of server lists over Riverpod scopes; ServerList (spec 4.2) comes with its first list,
@@ -18,10 +18,10 @@ mobile/test/domain/models/config/app_config_test.dart,9e1a88d1154f,pure,29,todo,
 mobile/test/domain/models/feature_message_gallery_test.dart,3e83c98c209d,pure,29,todo,,
 mobile/test/domain/models/memory_model_test.dart,83ea5fc2f969,pure,25,todo,,
 mobile/test/domain/models/people_sort_test.dart,80b152315ee2,pure,22,ported,,kotlin_test: PeopleModelTest. Kept in AppSettings
-mobile/test/domain/models/timeline_grouping_model_test.dart,b5ad8fb2dd60,pure,14,todo,,
-mobile/test/domain/models/timeline_grouping_test.dart,519d1282e0a8,pure,14,todo,,
+mobile/test/domain/models/timeline_grouping_model_test.dart,b5ad8fb2dd60,pure,14,na,No Group by setting: day headings are a choice of the display options and tiles per row seeds the density (5.1),
+mobile/test/domain/models/timeline_grouping_test.dart,519d1282e0a8,pure,14,na,Persisted indexes of a Dart enum,
 mobile/test/domain/models/timeline_temporal_scope_test.dart,ed5456d20f31,pure,13,na,"No timeline is narrowed to a year or month here: Years and Months are densities of the one index (4.3), and a card scrolls",
-mobile/test/domain/models/timeline_zoom_anchor_test.dart,9dbf9037118d,pure,14,todo,,
+mobile/test/domain/models/timeline_zoom_anchor_test.dart,9dbf9037118d,pure,14,changed,The place is a photo and not a date (4.3),"kotlin_test: TimelineLayersTest, TimelinePositionTest"
 mobile/test/domain/models/value_codec_test.dart,6ad7fac5127c,pure,6,na,Dart EnumCodec persistence: Flutter store internals,
 mobile/test/domain/repositories/sync_stream_repository_test.dart,5e1dffb66715,database,6,ported,,see cases
 mobile/test/domain/services/background_worker_service_test.dart,49105b849593,database,9,todo,,
@@ -34,7 +34,7 @@ mobile/test/domain/services/space_sync_remote_album_service_test.dart,26c9e2eda9
 mobile/test/domain/services/store_service_test.dart,a593f4292454,service,6,na,Dart key-value store: Flutter preference store internals,
 mobile/test/domain/services/sync_linked_album_service_test.dart,a3761bb70f95,database,32,todo,,
 mobile/test/domain/services/sync_stream_service_test.dart,fca8ff1bf8b2,database,6,ported,,see cases
-mobile/test/domain/services/timeline_factory_grouping_test.dart,28140cd3e467,service,14,todo,,
+mobile/test/domain/services/timeline_factory_grouping_test.dart,28140cd3e467,service,14,na,No Group by setting (5.1),
 mobile/test/domain/services/timeline_factory_temporal_scope_test.dart,24a6e11dff67,service,13,na,"No timeline is narrowed to a year or month here: Years and Months are densities of the one index (4.3), and a card scrolls",
 mobile/test/domain/services/user_service_test.dart,381ca4aae251,service,12,ported,,kotlin_test: LiveAccountTest
 mobile/test/domain/utils/background_sync_test.dart,bcc02db70f84,pure,6,changed,The device scan does not follow the server sync: it starts by itself (spec 4.12),
@@ -139,14 +139,14 @@ mobile/test/infrastructure/repositories/store_repository_test.dart,a5c734405e3f,
 mobile/test/infrastructure/repositories/sync_api_repository_test.dart,07a18aa4552f,database,6,ported,,see cases
 mobile/test/infrastructure/repositories/timeline_repository_test.dart,b6a0ae5fefe6,database,13,todo,,"see cases: one of 13c, search in 21, map in 24"
 mobile/test/infrastructure/repositories/timeline_temporal_scope_repository_test.dart,ff19a50c9f5b,database,13,changed,"No timeline is narrowed to a year or month here: Years and Months are densities of the one index (4.3), and a card scrolls",see cases
-mobile/test/infrastructure/repositories/timeline_year_grouping_test.dart,bf49063c0f66,database,14,todo,,
+mobile/test/infrastructure/repositories/timeline_year_grouping_test.dart,bf49063c0f66,database,14,ported,,"kotlin_test: OverviewIndexTest over the days of SpaceTimelineTest, ScopeTimelineTest"
 mobile/test/infrastructure/repositories/viewer_visibility_test.dart,a5e68f3841e2,database,15,todo,,
 mobile/test/medium/providers/view_in_timeline_destination_test.dart,71cbf96b8ed2,database,15,todo,,
 mobile/test/medium/repositories/backup_repository_test.dart,cfa3aec55a00,database,8,ported,,see cases
 mobile/test/medium/repositories/local_album_repository_test.dart,1f0657f922cb,database,7,ported,,kotlin_test: DeviceRowsTest
 mobile/test/medium/repositories/local_asset_repository_test.dart,91a0f3246a10,database,7,ported,,"kotlin_test: IdentityTest, BackupTest, MainTimelineTest; getPreviousRemoteId is slice 8, getRemovalCandidates slice 33"
 mobile/test/medium/repositories/memory_repository_test.dart,f673c33da74f,database,25,todo,,
-mobile/test/medium/repositories/partner_repository_test.dart,3a37681516db,database,27,todo,,
+mobile/test/medium/repositories/partner_repository_test.dart,3a37681516db,database,27,ported,,"kotlin_test: DatabaseCollectionsTest, CollectionPatchTest"
 mobile/test/medium/repositories/people_repository_test.dart,33950ecc402c,database,22,ported,,kotlin_test: DatabasePeopleTest
 mobile/test/medium/repositories/remote_album_repository_test.dart,b49855f83879,database,17,changed,dates are those of photos the album shows; albums without photos are last in both directions,"kotlin_test: DatabaseCollectionsTest, AlbumListsTest, CollectionPatchTest"
 mobile/test/medium/repositories/remote_asset_repository_test.dart,f3723dcf16bf,database,16,changed,See the cases,"kotlin_test: PatchTest; stack children 15, opened files 31, search 21"
@@ -156,7 +156,7 @@ mobile/test/medium/repositories/space_album_repository_test.dart,8da09d3aa202,da
 mobile/test/medium/repositories/sync_stream_folder_test.dart,39015ca2e9ff,database,6,ported,,see cases
 mobile/test/medium/repositories/timeline_repository_test.dart,e7a443508a5b,database,13,ported,,see cases
 mobile/test/medium/repositories/trashed_local_asset_repository_test.dart,e0aa52a8a780,database,33,todo,,
-mobile/test/medium/services/partner_service_test.dart,2b3748f36c24,database,27,todo,,
+mobile/test/medium/services/partner_service_test.dart,2b3748f36c24,database,27,ported,,"kotlin_test: PartnerContractTest, SharingPolicyTest"
 mobile/test/medium/utils/datetime_clamp_type_test.dart,d1ff75cb2723,database,6,ported,,"kotlin_test: ValuesTest, SyncEntityTest"
 mobile/test/medium/utils/migrate_cloud_ids_test.dart,7f2fe3d0794f,database,7,na,iCloud ids: iOS only,
 mobile/test/models/photos_filter/filter_person_model_test.dart,995309bb956e,pure,22,ported,,kotlin_test: PeopleTest. PersonRef and its filterId; the picker is 21
@@ -179,7 +179,7 @@ mobile/test/modules/utils/version_compatibility_test.dart,48f3d7ea685f,pure,5,po
 mobile/test/openapi/person_update_dto_test.dart,9a163bc5a257,pure,2,na,Generated Dart OpenAPI client patches,
 mobile/test/pages/common/download_panel_test.dart,1fbb67339f11,widget,16,todo,,
 mobile/test/pages/library/spaces/collection_sort_test.dart,d41fd55390ba,pure,19,fixture,,Dart exporter in native_fixtures; kotlin_test: CollectionSortFixtureTest; rules in core:model collections
-mobile/test/pages/shared_link_edit_consent_test.dart,b83d88fc8196,database,26,todo,,
+mobile/test/pages/shared_link_edit_consent_test.dart,b83d88fc8196,database,26,ported,,"kotlin_test: LinksTest, TimesTest"
 mobile/test/pages/spaces/space_album_folder_errors_test.dart,3e9f52536a62,pure,19,ported,,"kotlin_test: AlbumListsTest, CollectionContractTest"
 mobile/test/pages/spaces/spaces_i18n_keys_test.dart,7a4c31475ab4,pure,18,todo,,
 mobile/test/platform/background_worker_native_files_test.dart,7d7b63b21b1b,pure,2,na,Flutter platform channel and Pigeon files,
@@ -194,8 +194,8 @@ mobile/test/presentation/pages/dev/main_timeline_infinite_scroll_test.dart,0f8a1
 mobile/test/presentation/pages/dev/main_timeline_memory_lane_test.dart,a0d6986b2083,widget,25,todo,,
 mobile/test/presentation/pages/dev/main_timeline_orientation_test.dart,39ec0c867cfe,database,13,todo,,
 mobile/test/presentation/pages/dev/main_timeline_page_test.dart,0f186746e351,database,13,todo,,
-mobile/test/presentation/pages/dev/main_timeline_zoom_test.dart,a43146d67c9d,database,14,todo,,
-mobile/test/presentation/pages/dev/timeline_filter_grouping_integration_test.dart,4be7225e3335,widget,14,todo,,
+mobile/test/presentation/pages/dev/main_timeline_zoom_test.dart,a43146d67c9d,database,14,ported,,kotlin_test: TimelineLayersTest
+mobile/test/presentation/pages/dev/timeline_filter_grouping_integration_test.dart,4be7225e3335,widget,14,changed,"No Group by setting (5.1). Years and Months derive from any snapshot, a search among them","kotlin_test: OverviewIndexTest, TimelineLayersTest"
 mobile/test/presentation/pages/drift_album_options_page_test.dart,015ccc4312c1,database,17,todo,,
 mobile/test/presentation/pages/drift_asset_selection_timeline_page_test.dart,6a578ed85e13,database,13,todo,,
 mobile/test/presentation/pages/drift_favorite_page_test.dart,05c1e3d10a60,database,20,todo,,
@@ -248,25 +248,25 @@ mobile/test/presentation/widgets/spaces/space_edit_sheet_test.dart,5310fa6bf306,
 mobile/test/presentation/widgets/timeline/asset_scan_test.dart,3d5cede5881c,pure,13,changed,"A photo is found through its row, not by reading the timeline in chunks",DatabaseTimelinesTest: a photo named by its id is found; TimelinePositionTest
 mobile/test/presentation/widgets/timeline/fixed_segment_builder_test.dart,9d96219739b7,pure,13,todo,,
 mobile/test/presentation/widgets/timeline/fixed_segment_row_test.dart,35532b5bf635,widget,13,todo,,
-mobile/test/presentation/widgets/timeline/overview/overview_segment_builder_test.dart,8273a026fbb5,database,14,todo,,
-mobile/test/presentation/widgets/timeline/overview/timeline_overview_card_test.dart,77b4f6baf472,database,14,todo,,
+mobile/test/presentation/widgets/timeline/overview/overview_segment_builder_test.dart,8273a026fbb5,database,14,ported,,"kotlin_test: CardPlacesTest, OverviewIndexTest, CardsViewTest. A period without photos has no card"
+mobile/test/presentation/widgets/timeline/overview/timeline_overview_card_test.dart,77b4f6baf472,database,14,changed,The cards are the prototype's; what they say and do is Flutter's,"kotlin_test: CardsViewTest, WordsTest, overview PicturesTest"
 mobile/test/presentation/widgets/timeline/scroll_drain_test.dart,bbec0ecd17e0,pure,13,fixture,,Dart exporter in native_fixtures; kotlin_test: ScrollDrainFixtureTest; rules in core:model timeline
-mobile/test/presentation/widgets/timeline/scrubber_segments_test.dart,07df5f1d6b72,pure,14,todo,,
+mobile/test/presentation/widgets/timeline/scrubber_segments_test.dart,07df5f1d6b72,pure,14,changed,One scrubber whose track is the list's own height; labels by month and by year,"kotlin_test: ScrubberTest, CardsViewTest"
 mobile/test/presentation/widgets/timeline/timeline_args_test.dart,e2868b85740b,widget,13,todo,,
 mobile/test/presentation/widgets/timeline/timeline_empty_state_integration_test.dart,70c4c941d4dd,database,13,todo,,"13b draws it; which state it is: emptyTimeline, TimelinePositionTest"
 mobile/test/presentation/widgets/timeline/timeline_empty_state_test.dart,27bc4ab1fdee,widget,13,todo,,"13b draws it; which state it is: emptyTimeline, TimelinePositionTest"
-mobile/test/presentation/widgets/timeline/timeline_grouping_anchor_test.dart,c58b81d149b5,pure,14,todo,,
-mobile/test/presentation/widgets/timeline/timeline_grouping_bottom_pill_test.dart,9552144cc133,database,14,todo,,
-mobile/test/presentation/widgets/timeline/timeline_grouping_selector_test.dart,387031739269,database,14,todo,,
+mobile/test/presentation/widgets/timeline/timeline_grouping_anchor_test.dart,c58b81d149b5,pure,14,ported,,"kotlin_test: TimelineLayersTest (looking moves nothing, a finer place is kept)"
+mobile/test/presentation/widgets/timeline/timeline_grouping_bottom_pill_test.dart,9552144cc133,database,14,ported,,"kotlin_test: GroupingRowTest, ShellTest (slice 12)"
+mobile/test/presentation/widgets/timeline/timeline_grouping_selector_test.dart,387031739269,database,14,ported,,"kotlin_test: GroupingRowTest, ShellTest, TimelineLayersTest (begins in All)"
 mobile/test/presentation/widgets/timeline/timeline_header_test.dart,98b81b2aa3ba,widget,13,todo,,
 mobile/test/presentation/widgets/timeline/timeline_route_scope_test.dart,a50816d8ef53,database,13,todo,,
 mobile/test/presentation/widgets/timeline/timeline_scroll_drain_scope_test.dart,6e8de9174171,widget,13,todo,,
 mobile/test/presentation/widgets/timeline/timeline_scroll_target_test.dart,082ecccb81b6,pure,13,todo,,
 mobile/test/presentation/widgets/timeline/timeline_scroll_to_top_test.dart,8afbcc6a707e,widget,13,todo,,
-mobile/test/presentation/widgets/timeline/timeline_scrubber_offset_test.dart,eea47b4e55f8,pure,14,todo,,
+mobile/test/presentation/widgets/timeline/timeline_scrubber_offset_test.dart,eea47b4e55f8,pure,14,changed,The track lies between the header and the dock and moves with nothing,kotlin_test: ScrubberTest
 mobile/test/presentation/widgets/timeline/timeline_segment_provider_test.dart,b0cb025462e1,database,13,todo,,
-mobile/test/presentation/widgets/timeline/timeline_with_grouping_pill_test.dart,fb31341999a5,database,14,todo,,
-mobile/test/presentation/widgets/timeline/timeline_zoom_anchor_resolution_test.dart,5b6f72bc385b,database,14,todo,,
+mobile/test/presentation/widgets/timeline/timeline_with_grouping_pill_test.dart,fb31341999a5,database,14,ported,,"kotlin_test: ShellTest, TimelineLayersTest (each page its own). Room for the pill: TabHost.room"
+mobile/test/presentation/widgets/timeline/timeline_zoom_anchor_resolution_test.dart,5b6f72bc385b,database,14,ported,,"kotlin_test: TimelineLayersTest, CardScrollTest"
 mobile/test/providers/app_life_cycle_provider_test.dart,1b523459dabb,service,12,changed,"Resuming is no sequence of calls that can be caught half-way: foreground, reachable and session are one state, which SyncCoordinator follows. The memory lane is asked again with slice 25",kotlin_test: SyncCoordinatorTest
 mobile/test/providers/asset_viewer/asset_viewer_provider_test.dart,3ff407a9f954,service,15,todo,,
 mobile/test/providers/asset_viewer/download_provider_test.dart,5cf664ed6643,service,15,todo,,
@@ -291,12 +291,12 @@ mobile/test/providers/infrastructure/space_people_provider_test.dart,d8625928f4d
 mobile/test/providers/shared_space_provider_test.dart,26c6a093d19d,service,18,ported,,kotlin_test: ServerListTest
 mobile/test/providers/sync_status_provider_test.dart,b026d08dd621,pure,6,changed,No content counter: the database says what changed (CoreDatabase.observe),kotlin_test: ChangesTest
 mobile/test/providers/timeline/highlighted_asset_test.dart,79cc78a59601,pure,13,todo,,
-mobile/test/providers/timeline/overview_drilldown_provider_test.dart,a0bef803bba6,database,14,todo,,
-mobile/test/providers/timeline/overview_representative_cache_provider_test.dart,e29f0a692de7,pure,14,todo,,
-mobile/test/providers/timeline/photos_overview_zoom_provider_test.dart,f18513b7b1a0,database,14,todo,,
+mobile/test/providers/timeline/overview_drilldown_provider_test.dart,a0bef803bba6,database,14,ported,,kotlin_test: TimelineLayersTest
+mobile/test/providers/timeline/overview_representative_cache_provider_test.dart,e29f0a692de7,pure,14,changed,Covers are chosen once per snapshot off the main thread,"kotlin_test: OverviewIndexTest, CardsViewTest"
+mobile/test/providers/timeline/photos_overview_zoom_provider_test.dart,f18513b7b1a0,database,14,ported,,kotlin_test: TimelineLayersTest
 mobile/test/providers/timeline/temporal_scope_provider_test.dart,aeac0b748e85,pure,13,na,"No timeline is narrowed to a year or month here: Years and Months are densities of the one index (4.3), and a card scrolls",
-mobile/test/providers/timeline/timeline_grouping_spec_test.dart,92f961b703bb,database,14,todo,,
-mobile/test/providers/timeline/zoom_anchor_provider_test.dart,0e418833a565,pure,14,todo,,
+mobile/test/providers/timeline/timeline_grouping_spec_test.dart,92f961b703bb,database,14,changed,No Group by setting (5.1),kotlin_test: TimelineLayersTest (begins in All)
+mobile/test/providers/timeline/zoom_anchor_provider_test.dart,0e418833a565,pure,14,changed,The place is a photo and not a date (4.3),kotlin_test: TimelineLayersTest
 mobile/test/providers/view_intent/view_intent_handler_android_test.dart,95715aeb97d9,widget,31,todo,,
 mobile/test/providers/view_intent/view_intent_pending_provider_test.dart,9e4994326a32,pure,31,todo,,
 mobile/test/repositories/album_api_repository_test.dart,b2f6b2e5c2c6,service,17,changed,an empty description is sent as one: older servers refuse a null (measured on 5.2.0),"kotlin_test: CollectionContractTest, CollectionsTest, LiveCollectionListsTest"
@@ -317,7 +317,7 @@ mobile/test/services/foreground_upload.service_test.dart,a0209bc36368,database,8
 mobile/test/services/immich_logger.service_test.dart,25ce67f18001,widget,6,changed,"The startup failure and the log of an earlier process are shared as in Flutter, but server addresses are redacted in this log too",kotlin_test: StartupTest
 mobile/test/services/local_files_manager.service_test.dart,62fd608b12dc,pure,33,na,Not carried: the unused LocalFilesManagerPlugin,
 mobile/test/services/oauth_service_test.dart,46d1ff9ac671,pure,5,ported,,kotlin_test: SignInTest
-mobile/test/services/shared_link.service_test.dart,e08d0b06695d,service,26,todo,,
+mobile/test/services/shared_link.service_test.dart,e08d0b06695d,service,26,ported,,kotlin_test: SharedLinksTest
 mobile/test/services/view_intent_asset_resolver_test.dart,fb1e1aa20287,database,31,todo,,
 mobile/test/services/view_intent_service_test.dart,d1b7e135b514,service,31,todo,,
 mobile/test/unit/presentation/actions/album_action_test.dart,890e542d9539,widget,17,ported,,see cases
@@ -330,7 +330,7 @@ mobile/test/unit/presentation/actions/edit_action_test.dart,150055a598b2,widget,
 mobile/test/unit/presentation/actions/favorite_action_test.dart,d2c2c9824825,widget,16,todo,,
 mobile/test/unit/presentation/actions/lock_action_test.dart,2c4e9a508571,widget,30,todo,,
 mobile/test/unit/presentation/actions/open_in_browser_action_test.dart,c546b59638ae,widget,16,ported,,kotlin_test: EligibilityTest
-mobile/test/unit/presentation/actions/partner_action_test.dart,666ed713a497,widget,27,todo,,
+mobile/test/unit/presentation/actions/partner_action_test.dart,666ed713a497,widget,27,ported,,see cases
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart,7f77abe4a895,widget,18,todo,,
 mobile/test/unit/presentation/actions/restore_action_test.dart,d87dc48749b2,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/share_action_test.dart,a4879f8c04fe,widget,16,todo,,
@@ -342,7 +342,7 @@ mobile/test/unit/presentation/asset_owner_details_test.dart,e796c67bf8d8,widget,
 mobile/test/unit/presentation/memory_bottom_info_test.dart,8136ee9cd1b8,widget,25,todo,,
 mobile/test/unit/presentation/memory_list_page_test.dart,fcc1fd41af00,widget,25,todo,,
 mobile/test/unit/presentation/memory_title_test.dart,1d5cf2059b10,widget,25,todo,,
-mobile/test/unit/presentation/partner_page_test.dart,8949ee78b193,widget,27,todo,,
+mobile/test/unit/presentation/partner_page_test.dart,8949ee78b193,widget,27,ported,,kotlin_test: PartnersTest
 mobile/test/unit/repositories/settings_repository_test.dart,7edb0bb5d435,pure,29,todo,,
 mobile/test/unit/services/asset_service_test.dart,16f137e00320,database,16,todo,,"date and time are 23, stacking an edited upload is 8"
 mobile/test/unit/services/gallery_permission_service_test.dart,3074e906ae5c,service,18,todo,,
