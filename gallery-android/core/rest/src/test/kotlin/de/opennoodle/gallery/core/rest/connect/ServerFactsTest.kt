@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.rest.connect
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.Capability.AlbumEditors
 import de.opennoodle.gallery.core.model.Capability.DeclaredSyncTypes
+import de.opennoodle.gallery.core.model.Capability.LockedFolder
 import de.opennoodle.gallery.core.model.Capability.Map
 import de.opennoodle.gallery.core.model.Capability.Memories
 import de.opennoodle.gallery.core.model.Capability.SharedSpaces
@@ -44,10 +45,10 @@ class ServerFactsTest {
   @Test
   fun `each server offers what it has`() {
     assertEquals(
-      setOf(Memories, Trash, Map, DeclaredSyncTypes, ViewerFavorites, SharedSpaces, SpaceAlbums, AlbumEditors, SpaceAlbumFolders, SpaceAlbumHiding, Capability.SpaceLinks), can("gallery-5.11.1"),
+      setOf(Memories, Trash, Map, DeclaredSyncTypes, ViewerFavorites, SharedSpaces, SpaceAlbums, AlbumEditors, SpaceAlbumFolders, SpaceAlbumHiding, Capability.SpaceLinks, LockedFolder), can("gallery-5.11.1"),
     )
-    assertEquals("by version where nothing is declared", setOf(Memories, Trash, Map, SharedSpaces, SpaceAlbums, AlbumEditors), can("gallery-5.2.0"))
-    assertEquals("no fork feature on stock Immich", setOf(Memories, Trash, Map, AlbumEditors), can("immich-3.4.2"))
+    assertEquals("by version where nothing is declared", setOf(Memories, Trash, Map, SharedSpaces, SpaceAlbums, AlbumEditors, LockedFolder), can("gallery-5.2.0"))
+    assertEquals("no fork feature on stock Immich", setOf(Memories, Trash, Map, AlbumEditors, LockedFolder), can("immich-3.4.2"))
     for (server in listOf("gallery-5.11.1", "gallery-5.2.0", "immich-3.4.2")) {
       assertTrue(server, facts(server).isComplete && facts(server).capabilities().loaded)
       assertEquals(server, "Sign in with Test IdP", facts(server).config?.oauthButtonText)
@@ -78,6 +79,8 @@ class ServerFactsTest {
     for (capability in listOf(SpaceAlbums, SpaceAlbumHiding, SpaceAlbumFolders)) assertFalse("$capability", has(capability, 9, 0, 0, emptySet()))
     assertFalse(has(AlbumEditors, 2, 6, 1))
     assertTrue(has(AlbumEditors, 2, 6, 2))
+    assertFalse(has(LockedFolder, 1, 132, 3))
+    assertTrue(has(LockedFolder, 1, 133, 0))
   }
 
   @Test

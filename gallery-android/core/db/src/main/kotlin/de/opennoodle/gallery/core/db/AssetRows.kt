@@ -29,6 +29,14 @@ fun Sql.assetDetails(rows: Collection<RowKey>, account: AccountKey?, deviceFirst
   return rows.mapNotNull { if (it.high == 0L) found[it.low] else null }
 }
 
+/** The same of the locked folder: the viewer's own locked photos among [rows], and no others. */
+fun Sql.lockedDetails(rows: Collection<RowKey>, account: AccountKey): List<AssetDetails> {
+  val keys = rows.filter { it.high == 0L }.joinToString(",", "[", "]") { it.low.toString() }
+  val found = query(SERVER_ROWS, keys) { it.serverDetails() }
+    .filter { it.visibility == AssetVisibility.Locked && it.owner == account.userId && it.deletedAt == null }.associateBy { it.ref.row }
+  return rows.mapNotNull(found::get)
+}
+
 private const val KEY = 0
 private const val VISIBILITY = 15
 

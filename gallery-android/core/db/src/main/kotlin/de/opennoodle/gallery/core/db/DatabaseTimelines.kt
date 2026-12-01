@@ -20,6 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -36,7 +37,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Every timeline of the database, and through [providers], by the kind of a [TimelineScope.Other], what is elsewhere. Two screens
- * of one scope share what is read. After a 401 the account's choices still say which photos of the phone show.
+ * of one scope share what is read. Locked photos are there while [lockedFolder] is true, and gone at once when it is not: no screen
+ * has to see to that. After a 401 the account's choices still say which photos of the phone show.
  */
 class DatabaseTimelines internal constructor(
   private val scope: CoroutineScope,
@@ -46,6 +48,7 @@ class DatabaseTimelines internal constructor(
   private val providers: Map<String, TimelineProvider>,
   private val onFailure: (Throwable) -> Unit,
   private val pace: Pace,
+  private val lockedFolder: StateFlow<Boolean> = CLOSED,
 ) : TimelinePort {
   constructor(
     scope: CoroutineScope,
@@ -54,7 +57,8 @@ class DatabaseTimelines internal constructor(
     zone: StateFlow<ZoneId>,
     providers: Map<String, TimelineProvider> = emptyMap(),
     onFailure: (Throwable) -> Unit = {},
-  ) : this(scope, db, session, zone, providers, onFailure, Pace())
+    lockedFolder: StateFlow<Boolean> = CLOSED,
+  ) : this(scope, db, session, zone, providers, onFailure, Pace(), lockedFolder)
 
   private val account: Flow<AccountKey?> = session.map { it.account }.distinctUntilChanged()
   private val opened = HashMap<TimelineScope, Source>()
@@ -93,7 +97,11 @@ class DatabaseTimelines internal constructor(
     /** Whose rows the snapshots hold. */
     @Volatile private var shownTo: AccountKey? = null
 
-    private val bases = if (scope == TimelineScope.RecentlyAdded) combine(account, zone, ::Basis) else account.map { Basis(it, null) }
+    private val bases = when (scope) {
+      TimelineScope.RecentlyAdded -> combine(account, zone, ::Basis)
+      TimelineScope.Locked -> combine(account, lockedFolder) { account, isOpen -> Basis(account.takeIf { isOpen }, null) }
+      else -> account.map { Basis(it, null) }
+    }
 
     override val capabilities = buildSet {
       add(TimelineCapability.Days)
@@ -109,7 +117,12 @@ class DatabaseTimelines internal constructor(
       shownTo = now.account
       feed = current
       if (current != null) emitAll(read(current))
-    }.stateIn(this@DatabaseTimelines.scope + job, SharingStarted.WhileSubscribed(KEPT_OPEN.inWholeMilliseconds), TimelineState.Loading)
+    }.stateIn(
+      this@DatabaseTimelines.scope + job,
+      // What was shown is kept for a screen that comes back, and nothing of the locked folder is.
+      if (scope == TimelineScope.Locked) SharingStarted.Eagerly else SharingStarted.WhileSubscribed(KEPT_OPEN.inWholeMilliseconds),
+      TimelineState.Loading,
+    )
 
     override fun close() = job.cancel()
 
@@ -143,8 +156,13 @@ class DatabaseTimelines internal constructor(
       }
     }
 
-    override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> =
-      db.read { assetDetails(rows, shownTo, deviceFirst = scope is TimelineScope.DeviceAlbum) }
+    override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> {
+      if (scope == TimelineScope.Locked) {
+        val found = db.read { shownTo?.let { lockedDetails(rows, it) } }.orEmpty()
+        return if (lockedFolder.value) found else emptyList()
+      }
+      return db.read { assetDetails(rows, shownTo, deviceFirst = scope is TimelineScope.DeviceAlbum) }
+    }
 
     override fun refresh() {
       feed?.refresh()
@@ -158,6 +176,7 @@ class DatabaseTimelines internal constructor(
     val KEPT_OPEN = 5.seconds
     val RETRY = 5.seconds
     const val BATCH = 500
+    val CLOSED = MutableStateFlow(false)
 
     val SessionState.account: AccountKey?
       get() = when (this) {

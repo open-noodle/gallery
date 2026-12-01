@@ -62,6 +62,10 @@ sealed interface TimelineScope {
   @Serializable
   data class RemoteAssets(val assets: List<RemoteId>) : TimelineScope
 
+  /** The viewer's locked photos, while the locked folder is open ([de.opennoodle.gallery.core.model.Capability.LockedFolder]). */
+  @Serializable
+  data object Locked : TimelineScope
+
   /** What a [TimelineProvider] shows: a search, a memory, a folder. */
   @Serializable
   data class Other(val kind: String, val argument: String) : TimelineScope
@@ -153,7 +157,7 @@ interface TimelineSource : AutoCloseable {
   /** What became of rows between the snapshots this collector saw. Follow it, or ask [IndexSnapshot.successors]. */
   val changes: Flow<RowChange>
 
-  /** Of those of [rows] that are still here, in their order. Never a locked photo. */
+  /** Of those of [rows] that are still here, in their order. Never a locked photo, but in [TimelineScope.Locked], which has no others. */
   suspend fun details(rows: Collection<RowKey>): List<AssetDetails>
 
   /** The user asks: what changed is read at once. */

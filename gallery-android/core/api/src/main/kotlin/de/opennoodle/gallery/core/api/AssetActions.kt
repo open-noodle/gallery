@@ -31,6 +31,7 @@ sealed interface Surface {
       TimelineScope.Favorites -> Favorites
       TimelineScope.Archive -> Archive
       TimelineScope.Trash -> Trash
+      TimelineScope.Locked -> Locked
       is TimelineScope.Album -> Album(isAlbumOwner)
       is TimelineScope.Space -> Space(role)
       is TimelineScope.SpaceAlbum -> SpaceAlbum(role)

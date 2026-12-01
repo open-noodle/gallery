@@ -13,7 +13,8 @@ import kotlin.coroutines.coroutineContext
 /**
  * The timelines that are one query, with the rules of mobile/lib/infrastructure/repositories/shared_space_timeline.repository.dart.
  *
- * Nothing here shows a locked photo (spec 7). Where the Flutter query asks for no visibility, which are the trash and albums,
+ * Nothing here shows a locked photo (spec 7) but [TimelineScope.Locked], which [DatabaseTimelines] opens only with the locked folder, and
+ * nothing else shows there. Where the Flutter query asks for no visibility, which are the trash and albums,
  * this one takes what its server shows there: the timeline and the archive. The order is day, instant, row key, as everywhere;
  * Flutter orders some of these by the instant alone and then counts them into days.
  */
@@ -25,6 +26,7 @@ internal fun indexQuery(scope: TimelineScope, account: AccountKey?, zone: ZoneId
     TimelineScope.Favorites -> Listed(FAVORITES, account, isPatchable = false)
     TimelineScope.Archive -> Listed(ARCHIVE, account)
     TimelineScope.Trash -> Listed(TRASH, account)
+    TimelineScope.Locked -> Listed(LOCKED, account)
     // A row that changes its kind is only retiled.
     TimelineScope.Videos -> Listed(VIDEOS, account, isPatchable = false, showsTimelineOnly = true)
     TimelineScope.RecentlyTaken -> Listed(OWNED, account, account.userId, showsTimelineOnly = true)
@@ -195,6 +197,11 @@ $ORDER"""
 private const val TRASH = """
 SELECT $COLUMNS FROM remote_asset r
 WHERE r.deleted_at IS NOT NULL AND r.visibility IN ('timeline', 'archive') AND r.owner_id = ?1
+$ORDER"""
+
+private const val LOCKED = """
+SELECT $COLUMNS FROM remote_asset r
+WHERE r.deleted_at IS NULL AND r.visibility = 'locked' AND r.owner_id = ?1
 $ORDER"""
 
 private const val VIDEOS = """

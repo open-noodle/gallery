@@ -1,0 +1,88 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/search/metadata",
+    "body": {
+      "size": 10
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "albums": {
+        "total": 0,
+        "count": 0,
+        "items": [],
+        "facets": []
+      },
+      "assets": {
+        "total": 2,
+        "count": 2,
+        "items": [
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "createdAt": "2026-12-01T21:42:23.423Z",
+            "ownerId": "00000000-0000-4000-8000-000000000001",
+            "libraryId": null,
+            "type": "IMAGE",
+            "originalPath": "/data/upload/00000000-0000-4000-8000-000000000001/c9/4f/00000000-0000-4000-8000-000000000006.png",
+            "originalFileName": "p52.png",
+            "originalMimeType": "image/png",
+            "thumbhash": "XQgGJwiCZZSAd6dxiBhxCXmCon96CnYG",
+            "fileCreatedAt": "2024-03-01T10:00:00.000Z",
+            "fileModifiedAt": "2024-03-01T10:00:00.000Z",
+            "localDateTime": "2024-03-01T10:00:00.000Z",
+            "updatedAt": "2026-12-01T21:42:31.623Z",
+            "isFavorite": false,
+            "isArchived": false,
+            "isTrashed": false,
+            "visibility": "locked",
+            "duration": null,
+            "livePhotoVideoId": null,
+            "people": [],
+            "checksum": "Oc+KU9bJF9WuQ78yb3Mf6ZPPc6E=",
+            "isOffline": false,
+            "hasMetadata": true,
+            "duplicateId": null,
+            "resized": true,
+            "width": 8,
+            "height": 8,
+            "isEdited": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "createdAt": "2026-12-01T21:42:23.394Z",
+            "ownerId": "00000000-0000-4000-8000-000000000001",
+            "libraryId": null,
+            "type": "IMAGE",
+            "originalPath": "/data/upload/00000000-0000-4000-8000-000000000001/bc/e8/00000000-0000-4000-8000-000000000005.png",
+            "originalFileName": "p51.png",
+            "originalMimeType": "image/png",
+            "thumbhash": "p+cNFwyJmLeKh3d6ePiIh3d5bNCDCHgG",
+            "fileCreatedAt": "2024-03-01T10:00:00.000Z",
+            "fileModifiedAt": "2024-03-01T10:00:00.000Z",
+            "localDateTime": "2024-03-01T10:00:00.000Z",
+            "updatedAt": "2026-12-01T21:42:31.630Z",
+            "isFavorite": false,
+            "isArchived": false,
+            "isTrashed": false,
+            "visibility": "locked",
+            "duration": null,
+            "livePhotoVideoId": null,
+            "people": [],
+            "checksum": "xF2Nu8yvIzDme+k07nB+sRg6LRs=",
+            "isOffline": false,
+            "hasMetadata": true,
+            "duplicateId": null,
+            "resized": true,
+            "width": 8,
+            "height": 8,
+            "isEdited": false
+          }
+        ],
+        "facets": [],
+        "nextPage": null
+      }
+    }
+  }
+}
