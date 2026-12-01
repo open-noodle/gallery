@@ -51,6 +51,7 @@ internal class Rig(
   var stored: StoredSession = StoredSession(),
   val faults: Faults = Faults { },
   limits: SyncServer.Limits = SyncServer.Limits(),
+  steps: Int = 3,
 ) : AutoCloseable {
   private val network = object : NetworkState {
     override val changes = MutableSharedFlow<Unit>()
@@ -81,7 +82,7 @@ internal class Rig(
     network, foreground, FileLog({ File(folder, "log") }, Redactor()),
   )
   var now = 1_767_225_600_000L
-  val engine = SyncEngine(db, { now }, { ZoneId.of("UTC") }, { level, text -> logged += "$level $text" }, faults, steps = 3)
+  val engine = SyncEngine(db, { now }, { ZoneId.of("UTC") }, { level, text -> logged += "$level $text" }, faults, steps = steps)
 
   val session: Session by lazy { (sessions.state.value as? SessionState.Active)?.session ?: runBlocking { signIn(user!!, address) } }
 
