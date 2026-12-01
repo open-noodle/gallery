@@ -5,10 +5,10 @@ import de.opennoodle.gallery.core.model.AppException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.yield
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,6 +26,7 @@ class HttpTransportTest {
 
   private val server = MockWebServer()
   private lateinit var log: FileLog
+  private lateinit var client: OkHttpClient
   private lateinit var transport: HttpTransport
   private var endpoint: HttpUrl? = null
 
@@ -34,7 +35,8 @@ class HttpTransportTest {
     server.start()
     endpoint = server.url("/api")
     log = FileLog({ folder.root }, Redactor())
-    transport = HttpTransport(galleryHttpClient(ClientIdentity("0.1.0", "SM-A525F"), log), { endpoint })
+    client = galleryHttpClient(ClientIdentity("0.1.0", "SM-A525F"), log)
+    transport = HttpTransport(client, { endpoint })
   }
 
   @After
@@ -128,10 +130,11 @@ class HttpTransportTest {
     server.enqueue(MockResponse.Builder().headersDelay(30, TimeUnit.SECONDS).build())
     val request = async(kotlinx.coroutines.Dispatchers.IO) { transport.execute(ApiRequest("GET", listOf("slow"))) }
     server.takeRequest()
-    val start = System.nanoTime()
+    assertEquals(1, client.dispatcher.runningCallsCount())
     request.cancelAndJoin()
-    yield()
-    assertTrue(System.nanoTime() - start < 5_000_000_000)
+    val deadline = System.nanoTime() + 5_000_000_000
+    while (client.dispatcher.runningCallsCount() > 0 && System.nanoTime() < deadline) Thread.sleep(10)
+    assertEquals("the call itself has ended", 0, client.dispatcher.runningCallsCount())
   }
 
   @Test

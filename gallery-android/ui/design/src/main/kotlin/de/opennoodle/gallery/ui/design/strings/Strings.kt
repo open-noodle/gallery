@@ -91,9 +91,9 @@ class Strings(
   private fun unmark(text: String) = if (text.none { it in OPEN..END }) text else text.filterNot { it in OPEN..END }
 
   private companion object {
-    const val OPEN = ''
-    const val CLOSE = ''
-    const val END = ''
+    const val OPEN = '\uE100'
+    const val CLOSE = '\uE200'
+    const val END = '\uE2FF'
     val tag = Regex("<(/?)([A-Za-z][A-Za-z0-9_-]*)>")
   }
 }

@@ -119,7 +119,7 @@ class GeneratedClientTest {
 
   @Test
   fun `an answer that cannot be decoded is our bug, and its text goes nowhere`() = withServer { server, caller ->
-    server.enqueue(MockResponse.Builder().body("""{"password":"hunter2"}""").build())
+    server.enqueue(MockResponse.Builder().body("""{"res":{"password":"hunter2"}}""").build())
     try {
       ServerApi(caller).pingServer()
       fail("decoded")

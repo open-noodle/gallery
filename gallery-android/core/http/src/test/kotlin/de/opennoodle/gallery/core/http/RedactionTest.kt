@@ -30,6 +30,7 @@ class RedactionTest {
       """{"email":"a","password":"hunter2 with spaces"}""",
       "pinCode=123456",
       "GET /api/assets?key=abcDEF123&size=preview",
+      "retrying with Bearer hunter2",
       "somebody logged $token here",
     )) {
       val out = redactor.redact(text)

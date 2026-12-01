@@ -117,8 +117,8 @@ class StringsTest {
 
   @Test
   fun `text in an argument is never read as a tag`() {
-    val rich = made("Delete <b>{name}</b>?").rich(only, "name" to "<b>x</b>")
-    assertEquals(listOf("Delete " to emptyList(), "<b>x</b>" to listOf("b"), "?" to emptyList()), rich.parts.map { it.text to it.tags })
+    val rich = made("Delete <b>{name}</b>?").rich(only, "name" to "<b>x</b>\uE200y")
+    assertEquals(listOf("Delete " to emptyList(), "<b>x</b>y" to listOf("b"), "?" to emptyList()), rich.parts.map { it.text to it.tags })
   }
 
   @Test
