@@ -5,12 +5,10 @@ import de.opennoodle.gallery.core.model.AppError
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 
-/** A server that answered. Its endpoint may hold a proxy's password, so it never shows in text. */
+/** A server that answered. Not a data class: its endpoint may hold a proxy's password, which no log may show. */
 @Serializable
 class FoundServer(internal val endpoint: String, val address: String, val isPlainHttp: Boolean, val facts: ServerFacts) {
   internal fun with(facts: ServerFacts) = FoundServer(endpoint, address, isPlainHttp, facts)
-
-  override fun toString() = "FoundServer($facts)"
 }
 
 sealed interface FindResult {

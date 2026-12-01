@@ -518,6 +518,22 @@ class ServerConnectionTest {
   }
 
   @Test
+  fun `a screen that is up notices that the network took the server away, and gave it back`() {
+    foreground.value = true
+    connect()
+    signIn()
+    eventually("there") { connection.link.value?.state == ServerState.Reachable }
+    server.answers["/api/server/ping"] = { page() }
+    network.moveTo("café")
+    eventually("away") { connection.link.value?.state == ServerState.Unreachable }
+    server.answers["/api/server/ping"] = { json("""{"res":"pong"}""") }
+    val pings = server.paths.count { it == "/api/server/ping" }
+    network.moveTo("home")
+    eventually("back") { connection.link.value?.state == ServerState.Reachable }
+    assertTrue(server.paths.count { it == "/api/server/ping" } > pings)
+  }
+
+  @Test
   fun `what is known about one server is not held against the next account's`() {
     connect()
     signIn()

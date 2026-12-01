@@ -240,7 +240,7 @@ class SignInTest {
     assertEquals(before, rig().sessions.secret)
     requests.clear()
     runBlocking { rig().connection.transport.execute(de.opennoodle.gallery.core.http.ApiRequest("GET", listOf("users", "me"))) }
-    assertEquals(1, requests.size)
+    assertEquals("alice-token" in sent("/api/users/me").single().headers["Cookie"].orEmpty(), true)
     other.close()
   }
 
@@ -315,6 +315,22 @@ class SignInTest {
     assertTrue("alice-token" in request.headers["Cookie"].orEmpty())
     assertEquals(1, sent("/api/auth/logout").size)
     assertEquals(SessionState.SignedOut, rig().sessions.state.value)
+    assertEquals("a server that is content is asked no more", listOf("GET"), sent("/api/users/me").map { it.method })
+  }
+
+  @Test
+  fun `an older server that still demands a change is told the way its web app does`() = runBlocking {
+    val pending = (mustChange() as SignInResult.MustChangePassword).pending
+    answers["/api/auth/change-password"] = { json("{}") }
+    var demanded = true
+    answers["/api/users/me"] = { request ->
+      if (request.method == "PUT") demanded = body(request)["password"]?.jsonPrimitive?.content != "new"
+      json("""{"id":"$alice","shouldChangePassword":$demanded}""")
+    }
+    assertNull(rig().signIn.changePassword(pending, "password", "new"))
+    assertFalse(demanded)
+    answers["/api/users/me"] = { json("{}", 500) }
+    assertNull("the change itself worked", rig().signIn.changePassword(pending, "password", "new"))
   }
 
   // Demo

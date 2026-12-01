@@ -121,7 +121,7 @@ private fun ColumnScope.Login(frame: ConnectFrame, state: ConnectState, step: St
     VersionMismatch.ServerTooOld -> Notice(tr(S.connect_server_too_old))
     null -> Unit
   }
-  if (state.passwordChanged) Notice(tr(S.login_password_changed_success))
+  if (state.passwordChanged) Notice(tr(S.login_password_changed_success), warning = false)
   step.message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
   if (step.unknown) {
     Notice(tr(S.connect_sign_in_options_unknown))
@@ -172,12 +172,11 @@ private fun ColumnScope.ChangePassword(state: ConnectState, step: Step.ChangePas
   Text(tr(S.change_password_form_description, "name" to step.name), style = MaterialTheme.typography.bodyLarge)
   Password(current, { current = it }, tr(S.password), "current", ContentType.Password)
   Password(new, { new = it }, tr(S.change_password_form_new_password), "new", ContentType.NewPassword)
-  Password(again, { again = it }, tr(S.change_password_form_confirm_password), "again", ContentType.NewPassword, problem = mismatch)
+  val ready = state.busy == null && new.isNotEmpty() && again == new
+  val submit = { if (ready) actions.changePassword(current, new) }
+  Password(again, { again = it }, tr(S.change_password_form_confirm_password), "again", ContentType.NewPassword, ImeAction.Go, submit, mismatch)
   Problem(state.problem)
-  MainButton(
-    tr(S.change_password), { actions.changePassword(current, new) }, Modifier.testTag("change"),
-    enabled = state.busy == null && new.isNotEmpty() && again == new, busy = state.busy == Busy.ChangePassword,
-  )
+  MainButton(tr(S.change_password), submit, Modifier.testTag("change"), ready, state.busy == Busy.ChangePassword)
 }
 
 @Composable

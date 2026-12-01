@@ -80,7 +80,7 @@ fun Problem(text: String, modifier: Modifier = Modifier) {
 
 /** Something to know before going on. */
 @Composable
-fun Notice(text: String, modifier: Modifier = Modifier) {
+fun Notice(text: String, modifier: Modifier = Modifier, warning: Boolean = true) {
   Surface(
     modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
     color = MaterialTheme.colorScheme.tertiaryContainer,
@@ -88,7 +88,7 @@ fun Notice(text: String, modifier: Modifier = Modifier) {
     shape = MaterialTheme.shapes.medium,
   ) {
     Row(Modifier.padding(16.dp), Arrangement.spacedBy(12.dp)) {
-      Icon(Icons.Warning, null)
+      if (warning) Icon(Icons.Warning, null)
       Text(text, style = MaterialTheme.typography.bodyMedium)
     }
   }

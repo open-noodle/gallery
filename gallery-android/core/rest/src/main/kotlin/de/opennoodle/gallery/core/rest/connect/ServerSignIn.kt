@@ -129,12 +129,25 @@ class ServerSignIn(
   }
 
   override suspend fun changePassword(pending: PendingPassword, current: String, new: String): AppError? = try {
+    val transport = transport(pending.server, pending.token)
     val body = ApiCaller.json.encodeToString(NewPassword(current, new))
-    transport(pending.server, pending.token).execute(ApiRequest("POST", listOf("auth", "change-password"), body = body))
+    transport.execute(ApiRequest("POST", listOf("auth", "change-password"), body = body))
+    clearDemand(transport, new)
     forget(pending)
     null
   } catch (e: AppException) {
     e.error
+  }
+
+  /** Servers before immich-31276 keep demanding a change after it was made, except by the call their web app uses. */
+  private suspend fun clearDemand(transport: HttpTransport, password: String) {
+    try {
+      val me: Me = decode(transport.execute(ApiRequest("GET", listOf("users", "me"))))
+      if (!me.shouldChangePassword) return
+      transport.execute(ApiRequest("PUT", listOf("users", "me"), body = ApiCaller.json.encodeToString(OwnPassword(password))))
+    } catch (_: AppException) {
+      // The password is changed; at worst it is asked for once more.
+    }
   }
 
   override suspend fun forget(pending: PendingPassword) = logOut(pending.server.endpoint, pending.token)
@@ -226,7 +239,7 @@ class ServerSignIn(
   )
 
   @Serializable
-  private class Me(val id: String, val email: String = "", val name: String = "", val isAdmin: Boolean = false)
+  private class Me(val id: String, val email: String = "", val name: String = "", val isAdmin: Boolean = false, val shouldChangePassword: Boolean = false)
 
   @Serializable
   private class AuthorizeRequest(val redirectUri: String, val state: String, val codeChallenge: String)
@@ -236,6 +249,9 @@ class ServerSignIn(
 
   @Serializable
   private class Callback(val url: String, val state: String, val codeVerifier: String)
+
+  @Serializable
+  private class OwnPassword(val password: String)
 
   @Serializable
   private class NewPassword(val password: String, val newPassword: String)

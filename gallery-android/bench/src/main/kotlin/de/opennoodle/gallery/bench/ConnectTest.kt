@@ -46,7 +46,6 @@ class ConnectTest(private val variant: String, private val version: String, priv
 
   @After
   fun stop() {
-    shell("uiautomator dump /sdcard/last.xml")
     shell("screencap -p /sdcard/last.png")
     forwarder.close()
     shell("am force-stop $APP")
@@ -102,7 +101,8 @@ class ConnectTest(private val variant: String, private val version: String, priv
   private fun password(email: String, password: String, warned: Boolean = true) {
     type("email", email)
     type("password", password)
-    tap("login")
+    // The keyboard may cover the button.
+    device.pressEnter()
     if (!warned) tap("confirm")
   }
 
@@ -226,10 +226,10 @@ class ConnectTest(private val variant: String, private val version: String, priv
     type("current", "password")
     type("new", "changed-password")
     type("again", "changed-passwor")
-    assertFalse("they differ", tag("change").isEnabled)
+    find(By.textContains("do not match"))
     type("again", "changed-password")
-    tap("change")
-    tag("login")
+    device.pressEnter()
+    tag("email")
     find(By.textContains("updated"))
     password("carol@test.local", "changed-password")
     assertSignedIn("Carol")

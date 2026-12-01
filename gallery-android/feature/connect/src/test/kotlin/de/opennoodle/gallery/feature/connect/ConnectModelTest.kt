@@ -248,7 +248,8 @@ class ConnectModelTest {
   @Test
   fun `one thing at a time, and back ends it`() = runTest {
     val model = atLogin()
-    fake.onCall = { awaitCancellation() }
+    var ended = false
+    fake.onCall = { try { awaitCancellation() } finally { ended = true } }
     model.password("pw")
     assertEquals(Busy.Password, model.now.busy)
     model.password("pw")
@@ -256,6 +257,7 @@ class ConnectModelTest {
     assertEquals(1, fake.calls.size)
     assertTrue(model.back())
     assertEquals(listOf(Step.Address, null), listOf(model.now.step, model.now.busy))
+    assertTrue("the request too", ended)
     assertFalse("the first step leaves", model.back())
   }
 

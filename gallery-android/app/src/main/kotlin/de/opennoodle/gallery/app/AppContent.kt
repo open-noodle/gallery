@@ -52,7 +52,7 @@ import java.io.IOException
 /** The first screen, which the session decides, and the pages above it. The shell of slice 12 takes over from here. */
 @Composable
 fun AppContent(graph: AppGraph, model: MainViewModel, connect: ConnectModel, main: MainState, activity: Activity, modifier: Modifier = Modifier) {
-  val core by produceState<AppGraph.Core?>(null) { value = graph.core.await() }
+  val core by produceState<AppCore?>(null) { value = graph.core.await() }
   val ready = core ?: return
   val states = rememberSaveableStateHolder()
   Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -93,7 +93,7 @@ private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel
 }
 
 @Composable
-private fun Connected(graph: AppGraph, core: AppGraph.Core, model: MainViewModel) {
+private fun Connected(graph: AppGraph, core: AppCore, model: MainViewModel) {
   val link by core.connection.link.collectAsStateWithLifecycle()
   val facts by core.facts.state.collectAsStateWithLifecycle()
   val name = androidx.compose.ui.res.stringResource(R.string.app_name)
@@ -105,7 +105,7 @@ private fun Connected(graph: AppGraph, core: AppGraph.Core, model: MainViewModel
 }
 
 @Composable
-private fun Page(page: Route, graph: AppGraph, core: AppGraph.Core, model: MainViewModel, activity: Activity) {
+private fun Page(page: Route, graph: AppGraph, core: AppCore, model: MainViewModel, activity: Activity) {
   val scope = rememberCoroutineScope()
   val back = model::pop
   when (page) {
@@ -137,7 +137,7 @@ private fun Page(page: Route, graph: AppGraph, core: AppGraph.Core, model: MainV
 }
 
 @Composable
-private fun Advanced(graph: AppGraph, core: AppGraph.Core, model: MainViewModel, activity: Activity) {
+private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, activity: Activity) {
   val level by core.appLog.level.collectAsStateWithLifecycle()
   val headers by core.settings.headers.collectAsStateWithLifecycle()
   val certificate by core.settings.certificate.collectAsStateWithLifecycle()
@@ -179,7 +179,7 @@ private fun Advanced(graph: AppGraph, core: AppGraph.Core, model: MainViewModel,
   AdvancedScreen(AdvancedState(level, headers, certificate, message), actions, { model.pop() })
 }
 
-private suspend fun share(core: AppGraph.Core, activity: Activity) {
+private suspend fun share(core: AppCore, activity: Activity) {
   val file = activity.cacheDir.resolve("shared/gallery-log.txt")
   withContext(Dispatchers.IO) {
     file.parentFile?.mkdirs()
