@@ -41,6 +41,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
+import java.time.Instant
 import java.time.OffsetDateTime
 import java.util.concurrent.TimeUnit
 import javax.imageio.ImageIO
@@ -291,8 +292,8 @@ class MutationEndToEndTest(private val variant: String, port: Int) {
       for (at in listOf("2020-05-06T07:08:09.010+02:00", "2021-01-01T00:30:00.000-03:30", "2022-02-02T12:00:00.000Z")) {
         well(Mutation.SetDateTime(some(a), OffsetDateTime.parse(at)))
         val here = asset(a)!!
-        // The server reads it back from the file it writes.
-        withTimeout(60_000) { while (me.asset(a).text("localDateTime") != here.text("local_date_time").toLong().let { java.time.Instant.ofEpochMilli(it / 1000 * 1000 + it % 1000) }.let(::iso) && !sameSecond(me, a, here)) delay(500) }
+        // The server reads it back from the file it writes it to.
+        withTimeout(60_000) { while (Instant.parse(me.asset(a).text("localDateTime")).epochSecond != here.text("local_date_time").toLong() / 1000) delay(500) }
         syncs()
         syncs()
         val after = asset(a)!!
@@ -303,10 +304,6 @@ class MutationEndToEndTest(private val variant: String, port: Int) {
       }
     }
   }
-
-  private fun iso(at: java.time.Instant) = java.time.format.DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(java.time.ZoneOffset.UTC).format(at)
-  private fun sameSecond(me: Api, id: String, here: JsonObject) =
-    java.time.Instant.parse(me.asset(id).text("localDateTime")).epochSecond == here.text("local_date_time").toLong() / 1000
 
   @Test
   fun `description, rating, place and tags`() {
@@ -334,8 +331,10 @@ class MutationEndToEndTest(private val variant: String, port: Int) {
       val tag = me.call("GET", "/tags")!!.jsonArray.map { it.jsonObject }.single { it.text("value") == "trip/summer" }.text("id")
       assertEquals(listOf(tag), me.asset(a).getValue("tags").jsonArray.map { it.jsonObject.text("id") })
       assertEquals(emptyList<String>(), peer.asset(theirs)["tags"]?.jsonArray.orEmpty().map { it.jsonObject.text("id") })
+      // The server reads the tag back from the file it writes it to, and would not know that it is gone.
+      delay(5_000)
       well(Mutation.RemoveTag(some(a), id(tag)))
-      assertEquals(0, me.asset(a).getValue("tags").jsonArray.size)
+      withTimeout(20_000) { while (me.asset(a).getValue("tags").jsonArray.isNotEmpty()) delay(500) }
       syncs()
       syncs()
       assertEquals(0L, patches())

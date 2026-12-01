@@ -3,17 +3,6 @@ package de.opennoodle.gallery.core.rest.transfer
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.AssetVisibility
-import de.opennoodle.gallery.core.api.DeviceAccess
-import de.opennoodle.gallery.core.api.DeviceAlbum
-import de.opennoodle.gallery.core.api.DeviceAlbumId
-import de.opennoodle.gallery.core.api.AlbumSelection
-import de.opennoodle.gallery.core.api.DeviceCatalogPort
-import de.opennoodle.gallery.core.api.DeviceLibrary
-import de.opennoodle.gallery.core.api.FileVersion
-import de.opennoodle.gallery.core.api.HashStatus
-import de.opennoodle.gallery.core.api.IndexPhase
-import de.opennoodle.gallery.core.api.IndexStatus
-import de.opennoodle.gallery.core.api.NewDeviceFile
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SessionStore
@@ -47,10 +36,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -62,16 +49,11 @@ import mockwebserver3.SocketEffect
 import okio.Buffer
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.IOException
-import java.io.OutputStream
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.UUID
@@ -150,7 +132,7 @@ class TransferTest {
     null, 0,
   )
 
-  private fun device(name: String) = DeviceKey("external_primary", "1", name.hashCode().toLong())
+  private fun device(name: String) = Phone.device(name)
 
   private fun original(name: String, bytes: ByteArray = name.toByteArray(), type: String = "image/jpeg") {
     kept["/api/assets/${id(name)}/original"] = type to bytes
@@ -161,56 +143,6 @@ class TransferTest {
   }
 
   // Downloads
-
-  /** The phone's media store, and the index over it. */
-  private inner class Phone : DeviceLibrary, DeviceCatalogPort {
-    val files = LinkedHashMap<DeviceKey, Pair<String, ByteArray>>()
-    val pending = CopyOnWriteArrayList<String>()
-    val checksums = HashMap<DeviceKey, ByteArray>()
-    val indexed = HashSet<DeviceKey>()
-    var full = false
-    var edited = false
-
-    override suspend fun create(name: String, type: String?, isVideo: Boolean) = object : NewDeviceFile {
-      private val bytes = ByteArrayOutputStream()
-
-      init {
-        pending += name
-      }
-
-      override fun open(): OutputStream = if (!full) bytes else object : OutputStream() {
-        override fun write(b: Int) = throw IOException("write failed: ENOSPC (No space left on device)")
-      }
-
-      override suspend fun publish(): DeviceKey {
-        pending -= name
-        return device(name).also { files[it] = name + (if (isVideo) " video" else "") to bytes.toByteArray() }
-      }
-
-      override suspend fun discard() {
-        pending -= name
-      }
-    }
-
-    override val access = MutableStateFlow(DeviceAccess.None)
-    override val index = MutableStateFlow(IndexStatus(DeviceAccess.None, IndexPhase.Unknown, null, 0, emptySet()))
-    override val hashing: Flow<HashStatus> = emptyFlow()
-    override fun albums(account: AccountKey?): Flow<List<DeviceAlbum>> = emptyFlow()
-    override suspend fun choose(account: AccountKey, choices: Map<DeviceAlbumId, AlbumSelection>) = Unit
-    override suspend fun refresh() {
-      indexed += files.keys
-    }
-
-    override suspend fun retryFailed() = Unit
-    override suspend fun currentVersion(key: DeviceKey) = files[key]?.let { FileVersion(it.second.size.toLong() + if (edited) 1 else 0, 1, 1) }
-    override suspend fun storeChecksum(key: DeviceKey, version: FileVersion, sha1: ByteArray): Boolean {
-      check(key in indexed) { "there is no row to store it with" }
-      checksums[key] = sha1
-      return true
-    }
-
-    override suspend fun rememberUploaded(key: DeviceKey, sha1: ByteArray) = Unit
-  }
 
   private val phone = Phone()
   private val downloads by lazy { session.let { Downloads(scope, sessions, connection, phone, phone, tasks) } }
