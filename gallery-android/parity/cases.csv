@@ -704,10 +704,10 @@ mobile/test/unit/utils/semver_test.dart > SemVer > Compares minor version correc
 mobile/test/unit/utils/semver_test.dart > SemVer > Compares patch version correctly,780c3b6779ec,1,5,ported,,kotlin_test: ServerFactsTest
 mobile/test/unit/utils/semver_test.dart > SemVer > Equal prerelease versions compare as equal,b79625672326,1,5,ported,,kotlin_test: ServerFactsTest
 mobile/test/unit/utils/semver_test.dart > SemVer > Final release outranks its prerelease of the same version,146d4394c08b,1,5,ported,,kotlin_test: ServerFactsTest
-mobile/test/unit/utils/semver_test.dart > SemVer > Gives correct major difference type,913528d819fe,1,12,todo,,"Update notice, the only user of difference types"
-mobile/test/unit/utils/semver_test.dart > SemVer > Gives correct minor difference type,8245c7b42448,1,12,todo,,"Update notice, the only user of difference types"
-mobile/test/unit/utils/semver_test.dart > SemVer > Gives correct patch difference type,e1b0977b6eea,1,12,todo,,"Update notice, the only user of difference types"
-mobile/test/unit/utils/semver_test.dart > SemVer > Gives null difference type for equal versions,8e6878cb681c,1,12,todo,,"Update notice, the only user of difference types"
+mobile/test/unit/utils/semver_test.dart > SemVer > Gives correct major difference type,913528d819fe,1,12,ported,,kotlin_test: VersionNoticeTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Gives correct minor difference type,8245c7b42448,1,12,ported,,kotlin_test: VersionNoticeTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Gives correct patch difference type,e1b0977b6eea,1,12,ported,,kotlin_test: VersionNoticeTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Gives null difference type for equal versions,8e6878cb681c,1,12,ported,,kotlin_test: VersionNoticeTest
 mobile/test/unit/utils/semver_test.dart > SemVer > Higher major outranks a prerelease regardless of ordinal,7416f38c6ca0,1,5,ported,,kotlin_test: ServerFactsTest
 mobile/test/unit/utils/semver_test.dart > SemVer > Invalid rc suffixes parse without error and have null prerelease,d846db3f598d,1,5,ported,,kotlin_test: ServerFactsTest
 mobile/test/unit/utils/semver_test.dart > SemVer > Orders later prerelease above earlier prerelease,e9675bd362aa,1,5,ported,,kotlin_test: ServerFactsTest
@@ -715,7 +715,7 @@ mobile/test/unit/utils/semver_test.dart > SemVer > Parses prerelease ordinal fro
 mobile/test/unit/utils/semver_test.dart > SemVer > Parses valid semantic version strings correctly,24f0737adcfe,1,5,ported,,kotlin_test: ServerFactsTest
 mobile/test/unit/utils/semver_test.dart > SemVer > Parses versions with leading v correctly,ccbdcb540081,1,5,ported,,kotlin_test: ServerFactsTest
 mobile/test/unit/utils/semver_test.dart > SemVer > Plain version string has null prerelease,991e8e2a3f16,1,5,ported,,kotlin_test: ServerFactsTest
-mobile/test/unit/utils/semver_test.dart > SemVer > Reports prerelease difference type,f66387455c04,1,12,todo,,"Update notice, the only user of difference types"
+mobile/test/unit/utils/semver_test.dart > SemVer > Reports prerelease difference type,f66387455c04,1,12,ported,,kotlin_test: VersionNoticeTest
 mobile/test/unit/utils/semver_test.dart > SemVer > Throws FormatException for invalid version strings,c9797d44ab33,1,5,changed,Null instead of an exception,kotlin_test: ServerFactsTest
 mobile/test/unit/utils/semver_test.dart > SemVer > toString includes prerelease suffix when present,ecb64e27dee7,1,5,ported,,kotlin_test: ServerFactsTest
 mobile/test/unit/utils/semver_test.dart > SemVer > toString returns correct format,32476aaf2f1f,1,5,ported,,kotlin_test: ServerFactsTest

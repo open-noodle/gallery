@@ -24,7 +24,8 @@ object ModuleGraph {
     ":ui:timeline" to setOf(":core:api", ":core:image", ":ui:design", ":ui:motion"),
     ":bench" to setOf(":app"),
     ":bench:probe" to emptySet(),
-    ":bench:host" to setOf(":bench:probe") + ui,
+    // The harness's sample contains the screens it measures.
+    ":bench:host" to setOf(":bench:probe", ":feature:shell") + ui,
     ":bench:pure" to emptySet(),
     // Test support. It runs the pilot fixtures against core:model; a later slice adds the module it runs.
     ":testing:fixtures" to emptySet(),

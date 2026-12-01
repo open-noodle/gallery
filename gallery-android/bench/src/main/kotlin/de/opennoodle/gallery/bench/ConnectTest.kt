@@ -29,7 +29,7 @@ import java.net.Socket
 @RunWith(Parameterized::class)
 class ConnectTest(private val variant: String, private val version: String, private val server: Int) {
   private val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
-  private val forwarder = Forwarder(FRONT, server)
+  private val forwarder = Forwarder(FRONT, server + offset)
   private val address = "http://127.0.0.1:$FRONT"
 
   private fun shell(command: String) = device.executeShellCommand(command).trim()
@@ -117,15 +117,37 @@ class ConnectTest(private val variant: String, private val version: String, priv
     tag("signed-in")
   }
 
+  /** Who is signed in and how the server is, is in the account sheet. */
+  private fun account() {
+    if (!device.hasObject(By.res("account-sheet"))) {
+      tap("account")
+      tag("account-sheet")
+    }
+  }
+
+  private fun closeAccount() {
+    if (device.hasObject(By.res("account-sheet"))) {
+      device.pressBack()
+      device.wait(Until.gone(By.res("account-sheet")), TIMEOUT)
+    }
+  }
+
+  private fun link(state: String, timeout: Long = TIMEOUT) {
+    account()
+    tag("link:$state", timeout)
+  }
+
   private fun signOut() {
+    account()
     tap("sign-out")
     tap("confirm")
     tag("address")
   }
 
   private fun assertSignedIn(name: String) {
+    closeAccount()
     tag("signed-in")
-    text(name)
+    find(By.res("account").descContains(name))
     assertFalse("no sign-in screen", device.hasObject(By.res("address")))
   }
 
@@ -136,7 +158,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
 
   /** By hand: the benchmark library's network rules forbid plain http to the platform's client. */
   private fun http(method: String, path: String, token: String? = null, body: String = ""): String =
-    Socket(InetAddress.getByName("127.0.0.1"), server).use { socket ->
+    Socket(InetAddress.getByName("127.0.0.1"), server + offset).use { socket ->
       val authorization = token?.let { "Authorization: Bearer $it\r\n" }.orEmpty()
       socket.getOutputStream().write(
         ("$method /api$path HTTP/1.0\r\nHost: 127.0.0.1\r\nAccept: application/json\r\n$authorization" +
@@ -159,32 +181,33 @@ class ConnectTest(private val variant: String, private val version: String, priv
     tag("problem")
     password("alice@test.local", "password")
     assertSignedIn("Alice")
+    account()
     text(version)
-    tag("link:Reachable")
+    link("Reachable")
 
     kill()
     launch()
     assertSignedIn("Alice")
-    tag("link:Reachable")
+    link("Reachable")
 
     for (mode in listOf(Forwarder.Mode.Refuse, Forwarder.Mode.Silent, Forwarder.Mode.Portal)) {
       forwarder.mode = Forwarder.Mode.Forward
-      tag("link:Reachable", 20_000)
+      link("Reachable", 20_000)
       // While the app is open: noticed when a screen comes up again.
       forwarder.mode = mode
       leave()
       launch()
-      tag("link:Unreachable", 8_000)
+      link("Unreachable", 8_000)
       assertSignedIn("Alice")
       // From a cold start.
       shell("am force-stop $APP")
       launch()
       assertSignedIn("Alice")
-      tag("link:Unreachable", 8_000)
+      link("Unreachable", 8_000)
       assertSignedIn("Alice")
     }
     forwarder.mode = Forwarder.Mode.Forward
-    tag("link:Reachable", 70_000)
+    link("Reachable", 70_000)
 
     signOut()
     shell("am force-stop $APP")
@@ -259,7 +282,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     tap("oauth")
     find(By.text("Allow oliver"), 60_000).click()
     tag("signed-in", 30_000)
-    text("OAuth oliver")
+    find(By.res("account").descContains("OAuth oliver"))
     assertFalse("the scheme is given back", claims())
   }
 
@@ -277,7 +300,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     }
     find(By.text("Allow oliver")).click()
     tag("signed-in", 30_000)
-    text("OAuth oliver")
+    find(By.res("account").descContains("OAuth oliver"))
   }
 
   @Test
@@ -320,7 +343,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     tag("signed-in")
     assertTrue("the token is a cookie", "immich_access_token=" in forwarder.sent.joinToString("\n"))
     val token = Regex("immich_access_token=([^;]+)").find(forwarder.sent.joinToString("\n"))!!.groupValues[1]
-    tap("settings")
+    account()
     tap("logs")
     find(By.textContains("/api/"))
     val shown = device.findObjects(By.pkg(APP)).mapNotNull { it.text }.joinToString("\n")
@@ -352,37 +375,42 @@ class ConnectTest(private val variant: String, private val version: String, priv
   @Test
   fun aNewNetworkIsSentNothingBeforeTheUserSaysYes() {
     // The emulator's name for this machine: a private address that is not the device itself.
-    val lan = "http://10.0.2.2:$server"
+    val lan = "http://10.0.2.2:${server + offset}"
     launch()
     type("address", lan)
     tap("next")
     tag("password")
     password("alice@test.local", "password", warned = false)
-    tag("link:Reachable")
-    assertFalse("home is known", device.hasObject(By.res("approve")))
+    link("Reachable")
+    closeAccount()
+    assertFalse("home is known", device.hasObject(By.res("attention")))
     try {
       shell("svc wifi disable")
-      tag("approve", 30_000)
+      tag("attention", 30_000)
+      account()
       assertFalse("and it does not count as online", device.hasObject(By.res("link:Reachable")))
       shell("am force-stop $APP")
       launch()
-      tag("approve", 30_000)
+      tag("attention", 30_000)
       assertSignedIn("Alice")
+      account()
       tap("approve")
-      tag("link:Reachable", 20_000)
+      link("Reachable", 20_000)
       assertFalse(device.hasObject(By.res("approve")))
       shell("am force-stop $APP")
       launch()
-      tag("link:Reachable", 20_000)
+      link("Reachable", 20_000)
     } finally {
       shell("svc wifi enable")
     }
-    device.wait(Until.gone(By.res("link:Unreachable")), 30_000)
-    tag("link:Reachable", 30_000)
-    assertFalse("home is still known", device.hasObject(By.res("approve")))
+    link("Reachable", 30_000)
+    closeAccount()
+    assertFalse("home is still known", device.hasObject(By.res("attention")))
   }
 
   companion object {
+    /** `GNA_PORT_OFFSET` of the servers, as the argument `offset`. */
+    private val offset = InstrumentationRegistry.getArguments().getString("offset")?.toInt() ?: 0
     private const val APP = "de.opennoodle.gallery.preview"
     private const val ACTIVITY = "$APP/de.opennoodle.gallery.app.MainActivity"
     private const val TIMEOUT = 15_000L
