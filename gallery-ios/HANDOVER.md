@@ -28,7 +28,8 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | 6b to 6d sync | Code complete, merged 2026-12-01: 21 of 21 shared scenarios, 29 of 29 conformance cases, 20 cases against three real servers, 108 simulated deaths. Not on a device or simulator |
 | 7 device index, hashing | Code complete, merged 2026-12-01 (90 + 28 tests on the Mac and simulators). **Not wired into the app:** `DeviceIndex(SystemPhotoLibrary(), SystemPhotoReader(), DeviceStore(db), session:, foreground:, conditions: HashRules().conditions, freeSpace:)`, then `start()`; 9 drives `HashRules` |
 | 3 benchmark, 13 grid | Merged 2026-12-01. The grid on moving snapshots equals the prototype at rest (0.1 to 0.4% of pixels; images in `/Users/pierre/dev/native-ios-side-by-side`, kept outside the repo). **Open:** `testScrubberHeld` fails (a fling counts as stopped when the scrubber is taken while the list changes; cause unknown), ten noise runs and the slowed build never run, two-finger guard only checkable on a device, Months needs more memory than the prototype (296 against 233 MB) |
-| 8, 12 to 14, 15 | With agents, on `feat/native-ios-s8`, `-s12`, `-s15` |
+| 15 viewer | Code complete, merged 2026-12-01, opening and closing compared with the prototype curve by curve (`/Users/pierre/s15-viewer`). **Not wired into `App/`:** `ViewerServices` (`DatabaseViewerLibrary`, `PictureLoader` over `PicturePlaces` and `ServerPictures` with slice 12's `PictureStore`, `VideoLoader` with `ServerVideos`, `ViewerMedia`), `GridView.onRest` to `ViewerReadiness.prepare(view.onScreen)`. Open: tiled decoding, a video that dies in the background, settings rows (29), edge swipe undriven |
+| 8, 12 to 14 | With agents, on `feat/native-ios-s8`, `-s12` |
 
 ## Working in parallel
 
@@ -43,6 +44,9 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 | 40.4 text search on the device | Not decided |
 | Aspect-ratio search filter | Not decided |
 | Approval of feel, device checks, TestFlight | Collected for the milestones |
+| Viewer: sound | Automatic (follows the silent switch) until turned on, with a sound button Flutter lacks |
+| Viewer: locked photos | Bar with share and the menu only (spec); the prototype shows more |
+| Viewer: offline videos | Nothing is kept on the device yet |
 | OAuth sheet | It shares Safari's cookies, as Flutter's does, so the next user may be signed in as the last one. Kept as Flutter; a private sheet would ask for the password each time |
 | Device checks of 5 | Local network prompt and denial, fingerprint on Wi-Fi, VPN and cellular, a start before first unlock, certificate import, VoiceOver |
 | Wording of the local network and photo permissions | English only so far |

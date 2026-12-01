@@ -22,3 +22,6 @@ What only a real device can show (spec 8). A row nobody ran says so. Simulator a
 | 7 | First index of a large library; hashing speed and energy; iCloud download, progress, free space; shared albums; bursts; RAW; edited Live Photo | | Not run | |
 | 7 | Limited access and its picker; VoiceOver | | Not run | |
 | 7 | Comparison with the Flutter app's hashes and choices | | Not run, needs one small Flutter change | |
+| 15 | Feel of opening, closing, catching, zoom | | Not run | |
+| 15 | HDR, Live Photos from the library and the server, haptics, audio session and silent switch, 120 Hz | | Not run | |
+| 15 | VoiceOver, Voice Control, hardware keyboard, pointer, Stage Manager; `ViewerMedia` (never run) and the video loader on a device | | Not run | |
