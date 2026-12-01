@@ -1,0 +1,200 @@
+{"type":"device","v":1,"model":"25099RP13G","soc":"SM7635","sdk":"36","fingerprint":"Redmi/flute_eea/flute:16/BP2A.250605.031.A3/OS3.0.304.0.WPWEUXM:user/release-keys","compile":"speed","class":"tablet","commit":"4de1daae41ab552ce2ea8218ed38f26f255712ed","sources":"83460d690708987d","dirty":false,"built":false,"apk":"ba4156b19be3d45a7e6ebf5ae2fab3ddabf5a0ab08582e19d7f56d5d78b1f8bc","battery":80,"at":"2026-12-01T19:02:35Z","extras":{},"only":""}
+{"type":"start","run":"99c30e1a8a6a","seq":0,"passes":2,"counting":true,"only":"","scenes":["fling days","scrub days","open and back","drag select","pinch out","fling dense","dwell dense","scrub sweep","scrub shake","scrub steps","dense drag","pinch in"],"facts":{"class":"tablet","window":"1600x2560","density":"320","hz":"120","debuggable":"false","cells":"200000","variant":"none"}}
+{"type":"scene","run":"99c30e1a8a6a","seq":1,"name":"fling days","kind":"grid","pass":1,"counted":false,"state":"z2","ms":4929,"ticks":584,"fps":118.482,"gap":33.337,"frames":1185,"dropped":1,"over33":4,"over100":0,"total":[9.905,13.55,41.404],"wait":[1.016,2.06,30.09],"ui":[1.008,1.785,3.478],"sync":[0.039,0.107,0.331],"issue":[1.944,4.305,35.254],"swap":[0.59,1.509,10.937],"gpu":[4.846,7.884,17.642],"stalls":[],"gc":2,"cpu":1.414}
+{"type":"memory","run":"99c30e1a8a6a","seq":2,"after":"1 fling days","pssMb":353,"nativeMb":24,"javaMb":9}
+{"type":"scene","run":"99c30e1a8a6a","seq":3,"name":"scrub days","kind":"grid","pass":1,"counted":false,"state":"z2","ms":4528,"ticks":544,"fps":120.141,"gap":8.334,"frames":1116,"dropped":0,"over33":0,"over100":0,"total":[10.238,11.246,15.329],"wait":[0.967,1.569,4.114],"ui":[1.161,1.856,2.51],"sync":[0.103,0.244,0.545],"issue":[1.365,2.474,8.431],"swap":[1.045,1.556,2.848],"gpu":[6.356,7.601,8.568],"stalls":[],"gc":0,"cpu":0.647}
+{"type":"memory","run":"99c30e1a8a6a","seq":4,"after":"1 scrub days","pssMb":374,"nativeMb":25,"javaMb":10}
+{"type":"scene","run":"99c30e1a8a6a","seq":5,"name":"open and back","kind":"transition","pass":1,"counted":false,"state":"z2","ms":6507,"ticks":775,"fps":119.103,"gap":16.668,"frames":884,"dropped":0,"over33":0,"over100":0,"total":[13.322,19.617,28.147],"wait":[1.465,5.662,11.908],"ui":[1.321,2.468,3.607],"sync":[0.067,0.143,0.429],"issue":[2.812,5.688,7.764],"swap":[1.077,2.315,8.051],"gpu":[6.416,9.723,16.619],"stalls":[],"gc":0,"cpu":0.546}
+{"type":"memory","run":"99c30e1a8a6a","seq":6,"after":"1 open and back","pssMb":386,"nativeMb":25,"javaMb":10}
+{"type":"scene","run":"99c30e1a8a6a","seq":7,"name":"drag select","kind":"grid","pass":1,"counted":false,"state":"z2","ms":3129,"ticks":366,"fps":116.97,"gap":34.502,"frames":426,"dropped":0,"over33":0,"over100":0,"total":[17.884,21.864,30.48],"wait":[4.207,6.834,15.165],"ui":[1.195,1.992,2.591],"sync":[0.058,0.136,0.885],"issue":[3.012,6.566,8.487],"swap":[1.293,4.664,7.695],"gpu":[6.865,13.303,17.639],"stalls":[],"gc":0,"cpu":0.587}
+{"type":"memory","run":"99c30e1a8a6a","seq":8,"after":"1 drag select","pssMb":387,"nativeMb":25,"javaMb":11}
+{"type":"scene","run":"99c30e1a8a6a","seq":9,"name":"pinch out","kind":"grid","pass":1,"counted":false,"state":"z5","ms":4078,"ticks":484,"fps":118.686,"gap":33.337,"frames":854,"dropped":0,"over33":10,"over100":0,"total":[11.611,21.545,51.094],"wait":[0.868,2.07,30.914],"ui":[0.975,1.877,3.76],"sync":[0.112,0.275,0.589],"issue":[1.436,7.694,44.58],"swap":[1.329,4.933,11.427],"gpu":[7.388,13.096,20.232],"stalls":[],"gc":1,"cpu":1.505}
+{"type":"memory","run":"99c30e1a8a6a","seq":10,"after":"1 pinch out","pssMb":431,"nativeMb":68,"javaMb":11}
+{"type":"scene","run":"99c30e1a8a6a","seq":11,"name":"fling dense","kind":"grid","pass":1,"counted":false,"state":"z5","ms":5714,"ticks":686,"fps":120.056,"gap":8.334,"frames":388,"dropped":0,"over33":0,"over100":0,"total":[11.874,18.017,24.022],"wait":[0.957,2.012,3.799],"ui":[0.996,1.758,7.467],"sync":[0.106,0.263,0.917],"issue":[1.071,2.576,3.679],"swap":[1.39,5.449,13.32],"gpu":[8.162,14.036,19.473],"stalls":[],"gc":0,"cpu":0.648}
+{"type":"memory","run":"99c30e1a8a6a","seq":12,"after":"1 fling dense","pssMb":470,"nativeMb":62,"javaMb":11}
+{"type":"scene","run":"99c30e1a8a6a","seq":13,"name":"dwell dense","kind":"grid","pass":1,"counted":false,"state":"z5","ms":2500,"ticks":300,"fps":120.0,"gap":8.334,"frames":321,"dropped":1,"over33":0,"over100":0,"total":[11.213,12.303,13.032],"wait":[1.43,2.248,2.676],"ui":[1.525,2.068,2.911],"sync":[0.119,0.224,1.542],"issue":[1.182,1.874,2.855],"swap":[1.152,1.424,3.465],"gpu":[6.648,8.334,9.193],"stalls":[],"gc":0,"cpu":0.532}
+{"type":"memory","run":"99c30e1a8a6a","seq":14,"after":"1 dwell dense","pssMb":467,"nativeMb":69,"javaMb":12}
+{"type":"scene","run":"99c30e1a8a6a","seq":15,"name":"scrub sweep","kind":"grid","pass":1,"counted":false,"state":"z5","ms":5513,"ticks":661,"fps":119.898,"gap":8.39,"frames":1322,"dropped":0,"over33":0,"over100":0,"total":[10.432,11.359,23.441],"wait":[0.999,1.606,2.73],"ui":[1.418,2.027,3.496],"sync":[0.124,0.246,0.446],"issue":[1.35,2.392,4.822],"swap":[1.203,1.604,9.097],"gpu":[6.292,8.053,18.442],"stalls":[],"gc":0,"cpu":0.814}
+{"type":"memory","run":"99c30e1a8a6a","seq":16,"after":"1 scrub sweep","pssMb":483,"nativeMb":71,"javaMb":14}
+{"type":"scene","run":"99c30e1a8a6a","seq":17,"name":"scrub shake","kind":"grid","pass":1,"counted":false,"state":"z5","ms":5514,"ticks":662,"fps":120.058,"gap":8.394,"frames":1263,"dropped":1,"over33":0,"over100":0,"total":[6.751,10.467,22.717],"wait":[0.931,1.519,3.1],"ui":[1.233,1.776,3.365],"sync":[0.12,0.218,0.645],"issue":[1.103,1.69,5.253],"swap":[1.193,1.753,10.317],"gpu":[3.058,6.444,18.167],"stalls":[],"gc":1,"cpu":0.772}
+{"type":"memory","run":"99c30e1a8a6a","seq":18,"after":"1 scrub shake","pssMb":509,"nativeMb":130,"javaMb":10}
+{"type":"scene","run":"99c30e1a8a6a","seq":19,"name":"scrub steps","kind":"grid","pass":1,"counted":false,"state":"z5","ms":6518,"ticks":782,"fps":119.975,"gap":8.335,"frames":1594,"dropped":0,"over33":0,"over100":0,"total":[6.687,9.772,15.468],"wait":[0.552,1.203,6.188],"ui":[0.483,1.318,2.954],"sync":[0.064,0.178,2.533],"issue":[0.573,1.774,7.079],"swap":[0.631,1.706,6.364],"gpu":[4.69,6.383,9.175],"stalls":[],"gc":4,"cpu":3.061}
+{"type":"memory","run":"99c30e1a8a6a","seq":20,"after":"1 scrub steps","pssMb":589,"nativeMb":139,"javaMb":15}
+{"type":"wait","run":"99c30e1a8a6a","seq":21,"name":"screen full","pass":1,"ms":496,"timedOut":false}
+{"type":"scene","run":"99c30e1a8a6a","seq":22,"name":"dense drag","kind":"grid","pass":1,"counted":false,"state":"z5","ms":5441,"ticks":653,"fps":120.015,"gap":8.334,"frames":1328,"dropped":0,"over33":0,"over100":0,"total":[7.089,11.685,13.195],"wait":[0.824,1.755,2.973],"ui":[0.97,1.78,2.861],"sync":[0.109,0.228,0.561],"issue":[1.022,1.417,2.366],"swap":[1.351,2.072,4.207],"gpu":[3.858,7.077,8.556],"stalls":[],"gc":0,"cpu":0.804}
+{"type":"memory","run":"99c30e1a8a6a","seq":23,"after":"1 dense drag","pssMb":559,"nativeMb":97,"javaMb":14}
+{"type":"scene","run":"99c30e1a8a6a","seq":24,"name":"pinch in","kind":"grid","pass":1,"counted":false,"state":"z0","ms":4079,"ticks":480,"fps":117.676,"gap":58.339,"frames":708,"dropped":0,"over33":4,"over100":0,"total":[10.903,23.877,68.319],"wait":[0.876,2.102,56.108],"ui":[0.86,1.664,4.338],"sync":[0.066,0.187,0.408],"issue":[2.314,7.197,60.189],"swap":[1.534,6.221,10.53],"gpu":[5.843,14.412,18.211],"stalls":[],"gc":2,"cpu":1.216}
+{"type":"memory","run":"99c30e1a8a6a","seq":25,"after":"1 pinch in","pssMb":406,"nativeMb":59,"javaMb":10}
+{"type":"scene","run":"99c30e1a8a6a","seq":26,"name":"fling days","kind":"grid","pass":2,"counted":false,"state":"z2","ms":4923,"ticks":572,"fps":116.189,"gap":100.01,"frames":1156,"dropped":0,"over33":6,"over100":4,"total":[11.067,13.594,131.091],"wait":[1.076,2.822,93.333],"ui":[1.037,2.066,3.181],"sync":[0.044,0.095,0.325],"issue":[2.056,4.788,96.2],"swap":[0.642,1.779,28.425],"gpu":[5.193,8.152,32.679],"stalls":[],"gc":1,"cpu":1.46}
+{"type":"memory","run":"99c30e1a8a6a","seq":27,"after":"2 fling days","pssMb":546,"nativeMb":63,"javaMb":10}
+{"type":"scene","run":"99c30e1a8a6a","seq":28,"name":"scrub days","kind":"grid","pass":2,"counted":false,"state":"z2","ms":4521,"ticks":543,"fps":120.106,"gap":8.334,"frames":1116,"dropped":0,"over33":0,"over100":0,"total":[10.352,12.41,19.055],"wait":[1.021,1.656,6.738],"ui":[1.261,1.981,3.054],"sync":[0.114,0.229,0.456],"issue":[1.525,2.825,10.04],"swap":[1.12,1.582,2.097],"gpu":[6.277,7.653,9.142],"stalls":[],"gc":0,"cpu":0.695}
+{"type":"memory","run":"99c30e1a8a6a","seq":29,"after":"2 scrub days","pssMb":554,"nativeMb":62,"javaMb":9}
+{"type":"scene","run":"99c30e1a8a6a","seq":30,"name":"open and back","kind":"transition","pass":2,"counted":false,"state":"z2","ms":6497,"ticks":775,"fps":119.286,"gap":16.675,"frames":882,"dropped":0,"over33":0,"over100":0,"total":[13.092,19.134,26.12],"wait":[1.269,5.234,11.02],"ui":[1.214,2.289,3.255],"sync":[0.06,0.135,0.404],"issue":[2.561,5.392,9.075],"swap":[1.143,2.363,9.64],"gpu":[6.271,9.875,17.555],"stalls":[],"gc":0,"cpu":0.522}
+{"type":"memory","run":"99c30e1a8a6a","seq":31,"after":"2 open and back","pssMb":470,"nativeMb":58,"javaMb":10}
+{"type":"scene","run":"99c30e1a8a6a","seq":32,"name":"drag select","kind":"grid","pass":2,"counted":false,"state":"z2","ms":3130,"ticks":364,"fps":116.294,"gap":34.459,"frames":422,"dropped":0,"over33":0,"over100":0,"total":[12.054,18.781,32.99],"wait":[2.066,6.438,16.532],"ui":[1.311,2.18,2.695],"sync":[0.07,0.154,0.295],"issue":[2.904,6.227,8.65],"swap":[1.129,2.183,9.223],"gpu":[4.413,8.599,19.514],"stalls":[],"gc":0,"cpu":0.579}
+{"type":"memory","run":"99c30e1a8a6a","seq":33,"after":"2 drag select","pssMb":471,"nativeMb":58,"javaMb":10}
+{"type":"scene","run":"99c30e1a8a6a","seq":34,"name":"pinch out","kind":"grid","pass":2,"counted":false,"state":"z5","ms":4072,"ticks":486,"fps":119.352,"gap":16.668,"frames":700,"dropped":0,"over33":0,"over100":0,"total":[11.478,14.658,29.172],"wait":[0.927,2.333,9.318],"ui":[1.087,2.177,4.682],"sync":[0.118,0.237,0.44],"issue":[1.105,3.071,9.322],"swap":[1.251,2.338,10.453],"gpu":[6.916,10.294,16.772],"stalls":[],"gc":0,"cpu":1.209}
+{"type":"memory","run":"99c30e1a8a6a","seq":35,"after":"2 pinch out","pssMb":562,"nativeMb":126,"javaMb":13}
+{"type":"scene","run":"99c30e1a8a6a","seq":36,"name":"fling dense","kind":"grid","pass":2,"counted":false,"state":"z5","ms":5734,"ticks":686,"fps":119.637,"gap":25.002,"frames":390,"dropped":0,"over33":2,"over100":0,"total":[11.602,20.821,34.706],"wait":[1.386,2.394,23.022],"ui":[1.357,2.117,2.532],"sync":[0.122,0.402,0.961],"issue":[1.104,2.229,4.014],"swap":[1.098,4.461,12.773],"gpu":[7.265,14.81,19.972],"stalls":[],"gc":1,"cpu":0.468}
+{"type":"memory","run":"99c30e1a8a6a","seq":37,"after":"2 fling dense","pssMb":501,"nativeMb":87,"javaMb":12}
+{"type":"scene","run":"99c30e1a8a6a","seq":38,"name":"dwell dense","kind":"grid","pass":2,"counted":false,"state":"z5","ms":2501,"ticks":300,"fps":119.952,"gap":8.334,"frames":178,"dropped":0,"over33":0,"over100":0,"total":[11.348,12.056,13.238],"wait":[1.717,2.439,2.678],"ui":[1.567,2.086,2.938],"sync":[0.118,0.395,0.578],"issue":[1.03,1.317,1.787],"swap":[1.152,1.628,2.46],"gpu":[6.749,7.534,8.314],"stalls":[],"gc":0,"cpu":0.271}
+{"type":"memory","run":"99c30e1a8a6a","seq":39,"after":"2 dwell dense","pssMb":502,"nativeMb":87,"javaMb":12}
+{"type":"scene","run":"99c30e1a8a6a","seq":40,"name":"scrub sweep","kind":"grid","pass":2,"counted":false,"state":"z5","ms":5517,"ticks":662,"fps":119.993,"gap":8.399,"frames":1326,"dropped":0,"over33":0,"over100":0,"total":[10.472,11.472,23.897],"wait":[1.011,1.726,2.852],"ui":[1.362,1.94,3.05],"sync":[0.119,0.234,0.544],"issue":[1.279,2.165,3.068],"swap":[1.17,1.674,10.452],"gpu":[6.465,7.977,19.07],"stalls":[],"gc":0,"cpu":0.793}
+{"type":"memory","run":"99c30e1a8a6a","seq":41,"after":"2 scrub sweep","pssMb":512,"nativeMb":89,"javaMb":14}
+{"type":"scene","run":"99c30e1a8a6a","seq":42,"name":"scrub shake","kind":"grid","pass":2,"counted":false,"state":"z5","ms":5518,"ticks":662,"fps":119.971,"gap":8.378,"frames":1261,"dropped":1,"over33":0,"over100":0,"total":[6.784,10.984,23.535],"wait":[0.985,1.62,3.102],"ui":[1.232,1.883,8.293],"sync":[0.122,0.25,0.601],"issue":[1.139,1.734,5.632],"swap":[1.25,1.862,10.412],"gpu":[3.049,6.364,18.358],"stalls":[],"gc":1,"cpu":0.813}
+{"type":"memory","run":"99c30e1a8a6a","seq":43,"after":"2 scrub shake","pssMb":520,"nativeMb":135,"javaMb":11}
+{"type":"scene","run":"99c30e1a8a6a","seq":44,"name":"scrub steps","kind":"grid","pass":2,"counted":false,"state":"z5","ms":6512,"ticks":782,"fps":120.086,"gap":8.334,"frames":1590,"dropped":2,"over33":0,"over100":0,"total":[10.553,13.626,18.35],"wait":[0.641,1.457,4.183],"ui":[0.645,1.437,6.688],"sync":[0.079,0.192,0.413],"issue":[0.844,2.475,6.789],"swap":[1.131,3.159,8.416],"gpu":[8.194,11.069,15.946],"stalls":[],"gc":5,"cpu":3.145}
+{"type":"memory","run":"99c30e1a8a6a","seq":45,"after":"2 scrub steps","pssMb":571,"nativeMb":118,"javaMb":14}
+{"type":"wait","run":"99c30e1a8a6a","seq":46,"name":"screen full","pass":2,"ms":557,"timedOut":false}
+{"type":"scene","run":"99c30e1a8a6a","seq":47,"name":"dense drag","kind":"grid","pass":2,"counted":false,"state":"z5","ms":5443,"ticks":653,"fps":119.971,"gap":8.334,"frames":1326,"dropped":0,"over33":0,"over100":0,"total":[6.953,8.494,18.488],"wait":[0.764,1.412,2.608],"ui":[0.892,1.441,2.309],"sync":[0.107,0.218,0.565],"issue":[1.012,1.506,2.26],"swap":[1.431,2.177,5.654],"gpu":[3.81,4.638,8.901],"stalls":[],"gc":0,"cpu":0.786}
+{"type":"memory","run":"99c30e1a8a6a","seq":48,"after":"2 dense drag","pssMb":539,"nativeMb":72,"javaMb":13}
+{"type":"scene","run":"99c30e1a8a6a","seq":49,"name":"pinch in","kind":"grid","pass":2,"counted":false,"state":"z0","ms":4084,"ticks":487,"fps":119.246,"gap":25.002,"frames":722,"dropped":0,"over33":0,"over100":0,"total":[12.173,23.342,32.758],"wait":[0.923,1.908,20.289],"ui":[0.861,1.711,4.178],"sync":[0.065,0.202,0.822],"issue":[2.187,7.304,24.358],"swap":[1.568,6.103,11.302],"gpu":[8.054,14.322,18.486],"stalls":[],"gc":1,"cpu":1.231}
+{"type":"memory","run":"99c30e1a8a6a","seq":50,"after":"2 pinch in","pssMb":501,"nativeMb":71,"javaMb":11}
+{"type":"scene","run":"99c30e1a8a6a","seq":51,"name":"fling days","kind":"grid","pass":3,"counted":true,"state":"z2","ms":4921,"ticks":569,"fps":115.627,"gap":158.349,"frames":1153,"dropped":1,"over33":4,"over100":4,"total":[10.992,14.913,177.218],"wait":[1.023,2.899,154.966],"ui":[1.094,1.947,3.919],"sync":[0.056,0.1,0.299],"issue":[2.093,4.838,158.281],"swap":[0.647,1.775,8.788],"gpu":[5.354,8.042,17.246],"stalls":[{"ms":180,"stack":"HardwareRenderer.nSyncAndDrawFrame:-2 < HardwareRenderer.syncAndDrawFrame:583 < ThreadedRenderer.draw:898 < ViewRootImpl.draw:7242 < ViewRootImpl.performDraw:6856 < ViewRootImpl.performTraversals:5742 < ViewRootImpl.doTraversal:4177 < ViewRootImpl$TraversalRunnable.run:12647 < Choreographer$CallbackRecord.run:2088"}],"gc":1,"cpu":1.508,"drawing":{"frames":562,"objects":0,"bytes":0,"worst":0}}
+{"type":"memory","run":"99c30e1a8a6a","seq":52,"after":"3 fling days","pssMb":542,"nativeMb":55,"javaMb":10}
+{"type":"scene","run":"99c30e1a8a6a","seq":53,"name":"scrub days","kind":"grid","pass":3,"counted":true,"state":"z2","ms":4520,"ticks":536,"fps":118.584,"gap":58.345,"frames":1102,"dropped":0,"over33":6,"over100":0,"total":[18.416,19.258,73.704],"wait":[0.952,1.67,55.825],"ui":[1.074,1.635,2.777],"sync":[0.115,0.286,0.536],"issue":[6.471,8.289,69.553],"swap":[1.146,1.802,4.219],"gpu":[7.978,9.77,12.46],"stalls":[],"gc":2,"cpu":0.677,"drawing":{"frames":534,"objects":0,"bytes":0,"worst":0}}
+{"type":"memory","run":"99c30e1a8a6a","seq":54,"after":"3 scrub days","pssMb":458,"nativeMb":53,"javaMb":9}
+{"type":"scene","run":"99c30e1a8a6a","seq":55,"name":"open and back","kind":"transition","pass":3,"counted":true,"state":"z2","ms":6497,"ticks":773,"fps":118.978,"gap":33.344,"frames":880,"dropped":0,"over33":4,"over100":0,"total":[13.312,18.676,48.108],"wait":[1.363,5.074,25.576],"ui":[1.232,2.087,2.744],"sync":[0.059,0.132,1.068],"issue":[2.586,5.466,7.204],"swap":[1.153,2.597,10.775],"gpu":[6.379,10.429,15.797],"stalls":[],"gc":3,"cpu":0.542,"drawing":{"frames":440,"objects":0,"bytes":0,"worst":0}}
+{"type":"memory","run":"99c30e1a8a6a","seq":56,"after":"3 open and back","pssMb":447,"nativeMb":52,"javaMb":8}
+{"type":"scene","run":"99c30e1a8a6a","seq":57,"name":"drag select","kind":"grid","pass":3,"counted":true,"state":"z2","ms":3132,"ticks":361,"fps":115.262,"gap":29.212,"frames":416,"dropped":0,"over33":0,"over100":0,"total":[11.716,19.967,32.697],"wait":[1.819,5.833,19.701],"ui":[1.169,2.016,2.453],"sync":[0.061,0.126,0.227],"issue":[2.841,5.696,9.271],"swap":[1.185,2.533,7.243],"gpu":[4.404,8.377,20.94],"stalls":[],"gc":1,"cpu":0.607,"drawing":{"frames":207,"objects":0,"bytes":0,"worst":0}}
+{"type":"memory","run":"99c30e1a8a6a","seq":58,"after":"3 drag select","pssMb":447,"nativeMb":52,"javaMb":9}
+{"type":"scene","run":"99c30e1a8a6a","seq":59,"name":"pinch out","kind":"grid","pass":3,"counted":true,"state":"z5","ms":4072,"ticks":486,"fps":119.352,"gap":16.668,"frames":700,"dropped":0,"over33":0,"over100":0,"total":[11.323,14.834,30.2],"wait":[0.956,2.198,10.574],"ui":[1.049,2.053,3.187],"sync":[0.112,0.257,0.512],"issue":[1.068,3.466,11.785],"swap":[1.172,2.48,9.201],"gpu":[6.985,10.568,17.287],"stalls":[],"gc":2,"cpu":1.224,"drawing":{"frames":350,"objects":0,"bytes":0,"worst":0}}
+{"type":"memory","run":"99c30e1a8a6a","seq":60,"after":"3 pinch out","pssMb":466,"nativeMb":53,"javaMb":10}
+{"type":"scene","run":"99c30e1a8a6a","seq":61,"name":"fling dense","kind":"grid","pass":3,"counted":true,"state":"z5","ms":5718,"ticks":684,"fps":119.622,"gap":16.668,"frames":389,"dropped":1,"over33":0,"over100":0,"total":[10.871,20.04,24.489],"wait":[0.992,2.181,9.985],"ui":[1.027,1.916,3.857],"sync":[0.104,0.265,1.123],"issue":[1.034,2.765,3.255],"swap":[1.071,3.918,12.508],"gpu":[6.479,14.542,19.882],"stalls":[],"gc":3,"cpu":0.654,"drawing":{"frames":179,"objects":0,"bytes":0,"worst":0}}
+{"type":"memory","run":"99c30e1a8a6a","seq":62,"after":"3 fling dense","pssMb":517,"nativeMb":89,"javaMb":11}
+{"type":"scene","run":"99c30e1a8a6a","seq":63,"name":"dwell dense","kind":"grid","pass":3,"counted":true,"state":"z5","ms":2501,"ticks":299,"fps":119.552,"gap":16.668,"frames":314,"dropped":0,"over33":0,"over100":0,"total":[7.053,8.841,12.441],"wait":[0.822,1.315,2.751],"ui":[0.992,1.505,2.153],"sync":[0.107,0.193,0.369],"issue":[1.108,1.711,3.087],"swap":[1.36,2.06,2.851],"gpu":[3.631,4.73,7.588],"stalls":[],"gc":1,"cpu":0.38,"drawing":{"frames":155,"objects":0,"bytes":0,"worst":0}}
+{"type":"memory","run":"99c30e1a8a6a","seq":64,"after":"3 dwell dense","pssMb":464,"nativeMb":43,"javaMb":10}
+{"type":"scene","run":"99c30e1a8a6a","seq":65,"name":"scrub sweep","kind":"grid","pass":3,"counted":true,"state":"z5","ms":5521,"ticks":661,"fps":119.725,"gap":8.334,"frames":1322,"dropped":0,"over33":0,"over100":0,"total":[26.96,27.654,30.594],"wait":[3.337,4.335,20.901],"ui":[1.12,1.674,5.197],"sync":[0.144,0.271,0.759],"issue":[1.547,2.676,18.032],"swap":[6.239,7.738,9.919],"gpu":[14.202,15.902,18.124],"stalls":[],"gc":2,"cpu":0.762,"drawing":{"frames":658,"objects":0,"bytes":0,"worst":0}}
+{"type":"memory","run":"99c30e1a8a6a","seq":66,"after":"3 scrub sweep","pssMb":469,"nativeMb":45,"javaMb":9}
+{"type":"scene","run":"99c30e1a8a6a","seq":67,"name":"scrub shake","kind":"grid","pass":3,"counted":true,"state":"z5","ms":5512,"ticks":660,"fps":119.739,"gap":16.668,"frames":1260,"dropped":0,"over33":0,"over100":0,"total":[10.36,11.056,24.426],"wait":[0.975,1.614,8.511],"ui":[1.214,1.81,3.704],"sync":[0.121,0.253,0.589],"issue":[1.15,1.675,9.199],"swap":[1.202,1.689,12.651],"gpu":[6.478,8.12,19.624],"stalls":[],"gc":2,"cpu":0.796,"drawing":{"frames":622,"objects":0,"bytes":0,"worst":0}}
+{"type":"memory","run":"99c30e1a8a6a","seq":68,"after":"3 scrub shake","pssMb":517,"nativeMb":131,"javaMb":10}
+{"type":"scene","run":"99c30e1a8a6a","seq":69,"name":"scrub steps","kind":"grid","pass":3,"counted":true,"state":"z5","ms":6506,"ticks":780,"fps":119.889,"gap":16.668,"frames":1587,"dropped":1,"over33":0,"over100":0,"total":[10.577,14.017,21.101],"wait":[0.647,1.394,11.151],"ui":[0.63,1.461,9.601],"sync":[0.079,0.189,1.195],"issue":[0.835,2.56,5.823],"swap":[1.048,3.175,9.205],"gpu":[8.146,10.926,15.206],"stalls":[],"gc":6,"cpu":3.127,"drawing":{"frames":780,"objects":0,"bytes":0,"worst":0}}
+{"type":"memory","run":"99c30e1a8a6a","seq":70,"after":"3 scrub steps","pssMb":559,"nativeMb":98,"javaMb":12}
+{"type":"scene","run":"99c30e1a8a6a","seq":71,"name":"dense drag","kind":"grid","pass":3,"counted":true,"state":"z5","ms":5437,"ticks":650,"fps":119.551,"gap":16.668,"frames":1319,"dropped":1,"over33":0,"over100":0,"total":[6.974,12.853,17.75],"wait":[0.778,1.555,9.09],"ui":[0.914,1.542,5.082],"sync":[0.108,0.222,0.559],"issue":[1.008,1.627,3.403],"swap":[1.427,2.313,7.322],"gpu":[3.814,8.613,14.205],"stalls":[],"gc":3,"cpu":0.922,"drawing":{"frames":642,"objects":0,"bytes":0,"worst":0}}
+{"type":"memory","run":"99c30e1a8a6a","seq":72,"after":"3 dense drag","pssMb":501,"nativeMb":55,"javaMb":9}
+{"type":"scene","run":"99c30e1a8a6a","seq":73,"name":"pinch in","kind":"grid","pass":3,"counted":true,"state":"z0","ms":4082,"ticks":483,"fps":118.324,"gap":33.337,"frames":716,"dropped":0,"over33":4,"over100":0,"total":[11.938,23.16,40.033],"wait":[0.926,2.116,28.724],"ui":[0.887,1.71,5.165],"sync":[0.065,0.195,0.621],"issue":[2.261,7.397,28.524],"swap":[1.47,5.637,10.584],"gpu":[7.009,14.117,19.067],"stalls":[],"gc":3,"cpu":1.219,"drawing":{"frames":356,"objects":0,"bytes":0,"worst":0}}
+{"type":"memory","run":"99c30e1a8a6a","seq":74,"after":"3 pinch in","pssMb":443,"nativeMb":44,"javaMb":9}
+{"type":"end","run":"99c30e1a8a6a","seq":75,"scenes":36}
+{"type":"thermal","status":0,"skin":31.461,"at":"start"}
+{"type":"conditions","at":"start","battery":80,"batteryC":26.0,"status":0,"skinC":31.45,"cpuC":44.4,"hz":120.0,"brightness":9,"brightnessAuto":true,"load":7.94,"memAvailableMb":1838}
+{"type":"thermal","status":0,"skin":31.422,"at":"2s"}
+{"type":"thermal","status":0,"skin":31.339,"at":"4s"}
+{"type":"thermal","status":0,"skin":31.234,"at":"6s"}
+{"type":"thermal","status":0,"skin":31.24,"at":"9s"}
+{"type":"thermal","status":0,"skin":31.273,"at":"11s"}
+{"type":"thermal","status":0,"skin":31.279,"at":"13s"}
+{"type":"thermal","status":0,"skin":31.245,"at":"15s"}
+{"type":"thermal","status":0,"skin":31.195,"at":"17s"}
+{"type":"thermal","status":0,"skin":31.106,"at":"19s"}
+{"type":"thermal","status":0,"skin":31.033,"at":"21s"}
+{"type":"thermal","status":0,"skin":30.983,"at":"24s"}
+{"type":"thermal","status":0,"skin":30.916,"at":"26s"}
+{"type":"thermal","status":0,"skin":30.865,"at":"28s"}
+{"type":"thermal","status":0,"skin":30.893,"at":"30s"}
+{"type":"thermal","status":0,"skin":30.921,"at":"32s"}
+{"type":"thermal","status":0,"skin":30.888,"at":"35s"}
+{"type":"thermal","status":0,"skin":30.82,"at":"37s"}
+{"type":"thermal","status":0,"skin":30.797,"at":"39s"}
+{"type":"thermal","status":0,"skin":30.843,"at":"41s"}
+{"type":"thermal","status":0,"skin":30.809,"at":"43s"}
+{"type":"thermal","status":0,"skin":30.775,"at":"46s"}
+{"type":"thermal","status":0,"skin":30.73,"at":"48s"}
+{"type":"thermal","status":0,"skin":30.692,"at":"50s"}
+{"type":"thermal","status":0,"skin":30.659,"at":"52s"}
+{"type":"thermal","status":0,"skin":30.654,"at":"54s"}
+{"type":"thermal","status":0,"skin":30.781,"at":"56s"}
+{"type":"thermal","status":0,"skin":31.056,"at":"59s"}
+{"type":"thermal","status":0,"skin":31.361,"at":"61s"}
+{"type":"thermal","status":0,"skin":31.576,"at":"63s"}
+{"type":"thermal","status":0,"skin":31.653,"at":"65s"}
+{"type":"thermal","status":0,"skin":31.658,"at":"67s"}
+{"type":"thermal","status":0,"skin":31.696,"at":"70s"}
+{"type":"thermal","status":0,"skin":31.68,"at":"72s"}
+{"type":"thermal","status":0,"skin":31.614,"at":"74s"}
+{"type":"thermal","status":0,"skin":31.587,"at":"76s"}
+{"type":"thermal","status":0,"skin":31.625,"at":"78s"}
+{"type":"thermal","status":0,"skin":31.625,"at":"80s"}
+{"type":"thermal","status":0,"skin":31.571,"at":"82s"}
+{"type":"thermal","status":0,"skin":31.505,"at":"85s"}
+{"type":"thermal","status":0,"skin":31.4,"at":"87s"}
+{"type":"thermal","status":0,"skin":31.312,"at":"89s"}
+{"type":"thermal","status":0,"skin":31.24,"at":"91s"}
+{"type":"thermal","status":0,"skin":31.167,"at":"93s"}
+{"type":"thermal","status":0,"skin":31.101,"at":"96s"}
+{"type":"thermal","status":0,"skin":31.073,"at":"98s"}
+{"type":"thermal","status":0,"skin":31.089,"at":"100s"}
+{"type":"thermal","status":0,"skin":31.039,"at":"102s"}
+{"type":"thermal","status":0,"skin":30.955,"at":"104s"}
+{"type":"thermal","status":0,"skin":30.865,"at":"106s"}
+{"type":"thermal","status":0,"skin":30.865,"at":"109s"}
+{"type":"thermal","status":0,"skin":30.809,"at":"111s"}
+{"type":"thermal","status":0,"skin":30.769,"at":"113s"}
+{"type":"thermal","status":0,"skin":30.724,"at":"115s"}
+{"type":"thermal","status":0,"skin":30.692,"at":"117s"}
+{"type":"thermal","status":0,"skin":30.659,"at":"120s"}
+{"type":"thermal","status":0,"skin":30.643,"at":"122s"}
+{"type":"thermal","status":0,"skin":30.718,"at":"124s"}
+{"type":"thermal","status":0,"skin":30.961,"at":"126s"}
+{"type":"thermal","status":0,"skin":31.262,"at":"128s"}
+{"type":"thermal","status":0,"skin":31.549,"at":"131s"}
+{"type":"thermal","status":0,"skin":31.68,"at":"133s"}
+{"type":"thermal","status":0,"skin":31.696,"at":"135s"}
+{"type":"thermal","status":0,"skin":31.723,"at":"137s"}
+{"type":"thermal","status":0,"skin":31.751,"at":"139s"}
+{"type":"thermal","status":0,"skin":31.696,"at":"142s"}
+{"type":"thermal","status":0,"skin":31.653,"at":"144s"}
+{"type":"thermal","status":0,"skin":31.669,"at":"146s"}
+{"type":"thermal","status":0,"skin":31.674,"at":"148s"}
+{"type":"meminfo","pssMb":548,"bitmapsMb":471}
+{"type":"thermal","status":0,"skin":31.653,"at":"150s"}
+{"type":"meminfo","pssMb":444,"bitmapsMb":339}
+{"type":"thermal","status":0,"skin":31.587,"at":"153s"}
+{"type":"meminfo","pssMb":466,"bitmapsMb":353}
+{"type":"thermal","status":0,"skin":31.477,"at":"155s"}
+{"type":"meminfo","pssMb":447,"bitmapsMb":339}
+{"type":"thermal","status":0,"skin":31.4,"at":"158s"}
+{"type":"meminfo","pssMb":447,"bitmapsMb":339}
+{"type":"thermal","status":0,"skin":31.328,"at":"160s"}
+{"type":"meminfo","pssMb":447,"bitmapsMb":339}
+{"type":"thermal","status":0,"skin":31.262,"at":"162s"}
+{"type":"meminfo","pssMb":447,"bitmapsMb":339}
+{"type":"thermal","status":0,"skin":31.179,"at":"165s"}
+{"type":"meminfo","pssMb":487,"bitmapsMb":349}
+{"type":"thermal","status":0,"skin":31.201,"at":"167s"}
+{"type":"meminfo","pssMb":513,"bitmapsMb":374}
+{"type":"thermal","status":0,"skin":31.184,"at":"169s"}
+{"type":"meminfo","pssMb":466,"bitmapsMb":359}
+{"type":"thermal","status":0,"skin":31.117,"at":"172s"}
+{"type":"meminfo","pssMb":465,"bitmapsMb":359}
+{"type":"thermal","status":0,"skin":31.022,"at":"174s"}
+{"type":"meminfo","pssMb":488,"bitmapsMb":375}
+{"type":"thermal","status":0,"skin":31.056,"at":"176s"}
+{"type":"meminfo","pssMb":513,"bitmapsMb":397}
+{"type":"thermal","status":0,"skin":31.05,"at":"179s"}
+{"type":"meminfo","pssMb":463,"bitmapsMb":344}
+{"type":"thermal","status":0,"skin":31.017,"at":"181s"}
+{"type":"meminfo","pssMb":463,"bitmapsMb":344}
+{"type":"thermal","status":0,"skin":30.972,"at":"184s"}
+{"type":"meminfo","pssMb":470,"bitmapsMb":338}
+{"type":"thermal","status":0,"skin":30.927,"at":"186s"}
+{"type":"meminfo","pssMb":479,"bitmapsMb":331}
+{"type":"thermal","status":0,"skin":30.899,"at":"188s"}
+{"type":"meminfo","pssMb":472,"bitmapsMb":315}
+{"type":"thermal","status":0,"skin":30.865,"at":"191s"}
+{"type":"meminfo","pssMb":542,"bitmapsMb":349}
+{"type":"thermal","status":0,"skin":30.994,"at":"193s"}
+{"type":"meminfo","pssMb":554,"bitmapsMb":403}
+{"type":"thermal","status":0,"skin":31.262,"at":"195s"}
+{"type":"meminfo","pssMb":586,"bitmapsMb":443}
+{"type":"thermal","status":0,"skin":31.581,"at":"198s"}
+{"type":"meminfo","pssMb":567,"bitmapsMb":436}
+{"type":"thermal","status":0,"skin":31.808,"at":"200s"}
+{"type":"meminfo","pssMb":519,"bitmapsMb":391}
+{"type":"thermal","status":0,"skin":31.877,"at":"202s"}
+{"type":"meminfo","pssMb":502,"bitmapsMb":379}
+{"type":"thermal","status":0,"skin":31.911,"at":"205s"}
+{"type":"meminfo","pssMb":446,"bitmapsMb":387}
+{"type":"thermal","status":0,"skin":31.945,"at":"207s"}
+{"type":"meminfo","pssMb":443,"bitmapsMb":383}
+{"type":"conditions","at":"end","battery":80,"batteryC":26.0,"status":0,"skinC":31.836,"cpuC":40.0,"hz":120.0,"brightness":9,"brightnessAuto":true,"load":6.24,"memAvailableMb":1525}
+{"type":"result","ok":true}

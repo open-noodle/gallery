@@ -63,3 +63,7 @@ from 25 to 34 °C, skin from 28 to 40 °C, brightness from 9 to 227. Pinch in ju
 frames of one texture upload, whatever the temperature (rank correlation 0.0). Warmer sessions had a few more slow frames in
 pinch out (0.6) and fewer in fling days (-0.4); the fastest and the slowest pinch out came from the same conditions. So no
 precondition was added to `bench.py`: waiting for a cooler tablet would not have changed the result.
+
+`slice-3-control-3`, the control of this noise, failed by the rule above: one of 62 metrics, drag select's issue, at 6.50 ms
+against 5.83 ± 0.58. Nothing was adjusted and the tablet stays preliminary. With 62 metrics each held to its 99th percentile,
+one such miss is what chance alone would often give, so the rule needs a limit for all metrics together before it can pass.
