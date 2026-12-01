@@ -2,8 +2,11 @@ package de.opennoodle.gallery.core.backup
 
 import androidx.sqlite.SQLiteDriver
 import androidx.sqlite.SQLiteStatement
+import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.api.FileVersion
+import de.opennoodle.gallery.core.api.SessionEndHook
+import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
@@ -70,6 +73,9 @@ data class ManualFile(
  * backup. Every call that writes is one transaction, on disk when it returns. Everything belongs to an account.
  */
 class Journal private constructor(private val db: JournalDatabase, private val steps: Steps) {
+  /** Moves with every change. */
+  val version: Long get() = db.version.value
+
   /** Emits at once and after every change. */
   val changes: Flow<Unit> = db.version.map { }.conflate()
 
@@ -151,7 +157,7 @@ class Journal private constructor(private val db: JournalDatabase, private val s
 
   /** It did not work. [phase] says whether the server may have it all the same; [wait] gets the number of tries and of changes. */
   suspend fun failed(
-    account: AccountKey, source: Source, version: FileVersion, sha1: Sha1, phase: AttemptPhase, error: AttemptError, detail: String?, now: Long,
+    account: AccountKey, source: Source, version: FileVersion, sha1: Sha1?, phase: AttemptPhase, error: AttemptError, detail: String?, now: Long,
     wait: (tries: Int, changes: Int) -> Long,
   ): Attempt = write("failed") {
     val (volume, store, media) = source.columns()
@@ -334,7 +340,7 @@ class Journal private constructor(private val db: JournalDatabase, private val s
   // Rows
 
   private fun attempt(row: SQLiteStatement) = Attempt(
-    source(row, 0), FileVersion(row.getLong(3), row.getLong(4), 0), row.sha1(5), row.getText(6), enumNamed(row.getText(7)), row.int(8), row.int(9),
+    source(row, 0), FileVersion(row.getLong(3), row.getLong(4), 0), if (row.isNull(5)) null else row.sha1(5), row.getText(6), enumNamed(row.getText(7)), row.int(8), row.int(9),
     row.getLong(10), row.getLong(11), row.textOrNull(12)?.let { enumNamed<AttemptError>(it) }, row.textOrNull(13),
   )
 
@@ -378,4 +384,9 @@ class Journal private constructor(private val db: JournalDatabase, private val s
       return if (text.startsWith("album ")) Destination.Album(id) else Destination.Space(id)
     }
   }
+}
+
+/** What the end of a session clears of the journal (4.4, rule 9): that backup is on. The rest belongs to the account and waits for it. */
+fun endBackup(journal: Journal) = SessionEndHook { account, reason ->
+  if (AccountData.BackupSwitch in reason.clears) journal.choose(account, journal.settingsNow(account).copy(enabled = false))
 }

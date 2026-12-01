@@ -122,6 +122,8 @@ class DatabaseBackupFacts(private val db: CoreDatabase) : BackupFacts {
     }
   }
 
+  override suspend fun isWork(session: Session, key: DeviceKey) = db.read { isWaiting(session, key) }
+
   override suspend fun find(key: DeviceKey) = db.read { backupItem(key) }
 
   override suspend fun copies(session: Session, sha1s: List<ByteArray>) = db.read { sha1s.map { syncedCopy(session, it) } }

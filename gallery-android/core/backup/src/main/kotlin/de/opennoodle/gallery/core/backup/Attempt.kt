@@ -29,7 +29,8 @@ enum class AttemptError { Changed, Gone, Unreadable, TooLarge, Rejected, Failed 
 data class Attempt(
   val source: Source,
   val version: FileVersion,
-  val sha1: Sha1,
+  /** Null when the file could not even be read. */
+  val sha1: Sha1?,
   val requestId: String,
   val phase: AttemptPhase,
   val tries: Int,

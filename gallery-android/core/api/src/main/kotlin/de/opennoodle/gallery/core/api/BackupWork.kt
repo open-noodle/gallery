@@ -105,6 +105,9 @@ interface BackupFacts {
   /** [summary] together with how many of those waiting the journal knows more about, as of one moment. Null while checking. */
   suspend fun marked(session: Session, marks: JournalMarks): Pair<BackupCounts, MarkedCounts>?
 
+  /** A file of [work], as of now. */
+  suspend fun isWork(session: Session, key: DeviceKey): Boolean
+
   /** Any file that can be read, in whatever album. */
   suspend fun find(key: DeviceKey): BackupItem?
 

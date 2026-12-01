@@ -49,8 +49,8 @@ enum class GlobalReason {
   BatteryLow,
 }
 
-/** Who wants the upload. What the user asked for goes through where automatic backup waits. */
-enum class UploadKind { Automatic, Manual }
+/** Who wants the upload. What the user asked for goes through where automatic backup waits; a [Shared] file is a copy of our own. */
+enum class UploadKind { Automatic, Manual, Shared }
 
 data class NetworkRules(val photosOnMobileData: Boolean = false, val videosOnMobileData: Boolean = false) {
   fun allow(type: DeviceFileType, network: NetworkKind): Boolean =
@@ -80,13 +80,14 @@ data class GateFacts(
 /** Null: nothing is in the way of a [kind] upload of [type]. */
 fun globalReason(facts: GateFacts, kind: UploadKind, type: DeviceFileType): GlobalReason? {
   val automatic = kind == UploadKind.Automatic
+  val fromLibrary = kind != UploadKind.Shared
   val link = facts.link
   return when {
     facts.signedIn == SignedIn.EndedByServer -> GlobalReason.SignedOutByServer
     facts.signedIn == SignedIn.No -> GlobalReason.SignedOut
     automatic && !facts.enabled -> GlobalReason.Off
-    facts.access.media == MediaAccess.None -> GlobalReason.NoPhotoAccess
-    !facts.access.originals -> GlobalReason.NeedsLocation
+    fromLibrary && facts.access.media == MediaAccess.None -> GlobalReason.NoPhotoAccess
+    fromLibrary && !facts.access.originals -> GlobalReason.NeedsLocation
     !facts.journalWritable -> GlobalReason.DeviceFull
     !facts.localNetworkAllowed -> GlobalReason.LocalNetworkNotAllowed
     link?.unverifiedNetwork != null -> GlobalReason.NetworkNotApproved

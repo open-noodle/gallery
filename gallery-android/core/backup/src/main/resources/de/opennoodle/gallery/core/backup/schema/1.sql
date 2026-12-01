@@ -26,7 +26,8 @@ CREATE TABLE attempt (
   media_id INTEGER NOT NULL,
   size INTEGER NOT NULL,
   modified_at INTEGER NOT NULL,
-  sha1 BLOB NOT NULL CHECK (length(sha1) = 20),
+  -- NULL: it could not even be read.
+  sha1 BLOB CHECK (length(sha1) = 20),
   request_id TEXT NOT NULL,
   -- sending: on its way. checking: nobody knows. failed: the server does not have it.
   phase TEXT NOT NULL CHECK (phase IN ('sending', 'checking', 'failed')),
