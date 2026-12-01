@@ -107,6 +107,12 @@ class DatabaseCollectionsTest {
     assertEquals(1, albums().size)
     albumUser("album", viewer, "owner")
     user(viewer)
+    // Whatever their ids.
+    for (i in 0 until 8) {
+      user("owner $i")
+      albumUser("album", "owner $i", "owner")
+    }
+    assertTrue((0 until 8).any { "${id("owner $it")}" < "${id(viewer)}" } && (0 until 8).any { "${id("owner $it")}" > "${id(viewer)}" })
     assertEquals(viewer, albums().single().owner?.name)
   }
 
