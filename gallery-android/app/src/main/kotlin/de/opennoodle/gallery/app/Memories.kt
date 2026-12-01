@@ -11,6 +11,7 @@ import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.DataSource
@@ -89,7 +90,7 @@ class MemoryClips(private val context: Context, private val core: AppCore) {
     if (session == null || core.connection.link.value?.isAvailable != true) return null
     val path = listOf("assets", "$id", "video", "playback")
     val address = core.connection.media(session, path).build().url
-    return source(OkHttpDataSource.Factory(callsTo(core.connection, session, path)), Uri.parse("$address"))
+    return source(OkHttpDataSource.Factory(callsTo(core.connection, session, path)), "$address".toUri())
   }
 
   /** Not where the server's version is an edited one, which this is not. */

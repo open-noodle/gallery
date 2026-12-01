@@ -19,6 +19,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.graphics.withTranslation
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.MotionPolicy
@@ -145,32 +146,29 @@ class MemoryArt(val cover: AssetDetails, val text: CardText, private val scale: 
     c.drawRoundRect(0f, 0f, w, h, r, r, veil)
     val t = title ?: return
     val s = sub
-    c.save()
-    c.translate(pad, h - bottom())
     mark.alpha = (255 * alpha).toInt()
-    if (text.birthday) {
-      c.save()
-      if (scale.rtl) c.translate(w - 2 * pad - CAKE * dp, 0f)
-      c.scale(CAKE * dp / 24, CAKE * dp / 24)
-      c.drawPath(MemoryPaths.cake, mark)
-      c.restore()
-      c.translate(0f, (CAKE + 4) * dp)
-    }
     titlePaint.alpha = (255 * alpha).toInt()
-    t.draw(c)
-    if (s != null) {
-      c.translate(0f, t.height + 2 * dp)
-      subPaint.alpha = (215 * alpha).toInt()
-      s.draw(c)
+    c.withTranslation(pad, h - bottom()) {
+      if (text.birthday) {
+        withTranslation(if (scale.rtl) w - 2 * pad - CAKE * dp else 0f) {
+          scale(CAKE * dp / 24, CAKE * dp / 24)
+          drawPath(MemoryPaths.cake, mark)
+        }
+        translate(0f, (CAKE + 4) * dp)
+      }
+      t.draw(this)
+      if (s != null) {
+        translate(0f, t.height + 2 * dp)
+        subPaint.alpha = (215 * alpha).toInt()
+        s.draw(this)
+      }
     }
-    c.restore()
     if (text.saved) {
       val side = 22 * dp
-      c.save()
-      c.translate(if (scale.rtl) pad else w - pad - side, pad)
-      c.scale(side / 24, side / 24)
-      c.drawPath(MemoryPaths.heart, mark)
-      c.restore()
+      c.withTranslation(if (scale.rtl) pad else w - pad - side, pad) {
+        scale(side / 24, side / 24)
+        drawPath(MemoryPaths.heart, mark)
+      }
     }
   }
 

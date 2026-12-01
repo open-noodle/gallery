@@ -1,7 +1,7 @@
 package de.opennoodle.gallery.feature.memories
 
 import android.graphics.RectF
-import android.view.HapticFeedbackConstants
+import de.opennoodle.gallery.ui.motion.Haptic
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
@@ -250,7 +250,7 @@ class MemoryPlayerTest {
     show()
     tap()
     assertEquals(0 to 1, place)
-    assertEquals(HapticFeedbackConstants.SEGMENT_TICK, shadowOf(view).lastHapticFeedbackPerformed())
+    assertEquals(Haptic.Tick.constant(), shadowOf(view).lastHapticFeedbackPerformed())
     tap(.5f)
     assertEquals("the middle goes on too", 0 to 2, place)
     tap(.1f)
@@ -579,7 +579,7 @@ class MemoryPlayerTest {
     pass(300)
     compose.onNodeWithTag("memory-favorite").assertContentDescriptionEquals("Unfavorite")
     assertEquals("asked once", listOf("favorite a.jpg true"), world.actions.done.toList())
-    assertEquals(HapticFeedbackConstants.TOGGLE_ON, shadowOf(view).lastHapticFeedbackPerformed())
+    assertEquals(Haptic.ToggleOn.constant(), shadowOf(view).lastHapticFeedbackPerformed())
     compose.onNodeWithTag("memory-favorite").performClick()
     pass(300)
     compose.onNodeWithTag("memory-favorite").assertContentDescriptionEquals("Favorite")
@@ -594,7 +594,7 @@ class MemoryPlayerTest {
     pass(300)
     compose.onNodeWithTag("memory-favorite").assertContentDescriptionEquals("Favorite")
     compose.onNodeWithTag("memory-message").assertIsDisplayed()
-    assertEquals(HapticFeedbackConstants.REJECT, shadowOf(view).lastHapticFeedbackPerformed())
+    assertEquals(Haptic.Reject.constant(), shadowOf(view).lastHapticFeedbackPerformed())
     pass(5_000)
     compose.onAllNodesWithTag("memory-message").assertCountIs(0)
   }

@@ -252,12 +252,12 @@ private fun Action(icon: ImageVector, label: String, tag: String, offer: Offer, 
   Box(modifier.padding(start = 6.dp)) {
     val isOff = offer == Offer.Offline
     Box(Modifier.matchParentSize().graphicsLayer { alpha = if (isOff) .4f else 1f }.background(Color.White.copy(.16f), CircleShape))
-    RoundButton(icon, label, tag, tint, isOff = isOff, onClick = onClick)
+    RoundButton(icon, label, tag, tint = tint, isOff = isOff, onClick = onClick)
   }
 }
 
 @Composable
-internal fun RoundButton(icon: ImageVector, label: String, tag: String, tint: Color = Color.White, modifier: Modifier = Modifier, isOff: Boolean = false, onClick: () -> Unit) {
+internal fun RoundButton(icon: ImageVector, label: String, tag: String, modifier: Modifier = Modifier, tint: Color = Color.White, isOff: Boolean = false, onClick: () -> Unit) {
   val source = remember { MutableInteractionSource() }
   val offline = tr(S.offline)
   Box(

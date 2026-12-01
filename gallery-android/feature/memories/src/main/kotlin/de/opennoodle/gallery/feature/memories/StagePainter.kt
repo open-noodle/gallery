@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withSave
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -176,21 +178,21 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
 
   /** To its tile: the page goes, the photo itself flies. */
   private fun toTile(c: NativeCanvas, s: Shot, cell: RectF, w: Float, h: Float, p: Float, q: Float) {
-    c.save()
-    flat.color = night(s)
-    flat.alpha = (255 * q * q).toInt()
-    c.drawRect(0f, 0f, w, h, flat)
-    rest(s, full, dst)
-    val rad = m.tile?.corner ?: 0f
-    if (p >= 0f) dst.set(mix(cell.left, dst.left, p), mix(cell.top, dst.top, p), mix(cell.right, dst.right, p), mix(cell.bottom, dst.bottom, p)) else {
-      val k = (1f + p * 2.4f).coerceIn(.72f, 1f) / 2
-      dst.set(cell.centerX() - cell.width() * k, cell.centerY() - cell.height() * k, cell.centerX() + cell.width() * k, cell.centerY() + cell.height() * k)
+    c.withSave {
+      flat.color = night(s)
+      flat.alpha = (255 * q * q).toInt()
+      c.drawRect(0f, 0f, w, h, flat)
+      rest(s, full, dst)
+      val rad = m.tile?.corner ?: 0f
+      if (p >= 0f) dst.set(mix(cell.left, dst.left, p), mix(cell.top, dst.top, p), mix(cell.right, dst.right, p), mix(cell.bottom, dst.bottom, p)) else {
+        val k = (1f + p * 2.4f).coerceIn(.72f, 1f) / 2
+        dst.set(cell.centerX() - cell.width() * k, cell.centerY() - cell.height() * k, cell.centerX() + cell.width() * k, cell.centerY() + cell.height() * k)
+      }
+      clip.rewind()
+      clip.addRoundRect(dst, rad * (1 - q), rad * (1 - q), Path.Direction.CW)
+      c.clipPath(clip)
+      photo(c, s, dst, 1f)
     }
-    clip.rewind()
-    clip.addRoundRect(dst, rad * (1 - q), rad * (1 - q), Path.Direction.CW)
-    c.clipPath(clip)
-    photo(c, s, dst, 1f)
-    c.restore()
   }
 
   private fun pages(c: NativeCanvas, reel: Reel?, w: Float, h: Float) {
@@ -220,10 +222,7 @@ private class StagePainter(private val m: PlayerState, private val density: Floa
   private fun lay(c: NativeCanvas, r: Reel?, at: Float, inner: Float, current: Boolean, span: Float, sign: Float, side: Boolean) {
     page.set(full)
     page.offset(if (side) at * span * sign else 0f, if (side) 0f else at * span * sign)
-    val n = c.save()
-    c.clipRect(page)
-    page(c, r, page, if (side) inner * span * sign else 0f, if (side) 0f else inner * span * sign, current)
-    c.restoreToCount(n)
+    c.withClip(page) { page(c, r, page, if (side) inner * span * sign else 0f, if (side) 0f else inner * span * sign, current) }
   }
 
   /** In flight the photo opens from the card's crop to its own shape. */
