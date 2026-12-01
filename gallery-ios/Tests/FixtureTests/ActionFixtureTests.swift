@@ -16,13 +16,17 @@ struct SelectionActionFixtureTests {
     "space_viewer": (.space, .viewer), "space_album_editor": (.spaceAlbum, .editor), "space_album_viewer": (.spaceAlbum, .viewer),
     "partner": (.partner, nil), "device_album": (.deviceAlbum, nil), "trash": (.trash, nil), "locked": (.locked, nil),
   ]
-  static let origins: [String: ActionSurface] = ["main": .photos, "person": .person, "place": .place, "map": .map, "search": .search]
+  static let origins: [String: ActionSurface] = [
+    "main": .photos, "person": .person, "place": .place, "map": .map, "search": .search,
+  ]
 
   static let archetypes: [String: ActionPhoto] = {
     let all = file["archetypes"] as! [String: [String: Any]]
     return Dictionary(uniqueKeysWithValues: all.keys.sorted().enumerated().map { at, name in
       let a = all[name]!
-      #expect(Set(a.keys) == ["storage", "owner", "visibility", "trashed", "favorite", "stacked"], "a field this runner does not read")
+        #expect(
+          Set(a.keys) == ["storage", "owner", "visibility", "trashed", "favorite", "stacked"], "a field this runner does not read"
+        )
       let storage = a["storage"] as! String
       let remote = storage == "local" ? nil : RemoteId(high: 7, low: UInt64(at + 1))
       let device = storage == "remote" ? nil : DeviceKey("device-\(name)")
@@ -71,8 +75,10 @@ struct SelectionActionFixtureTests {
       #expect(got.actions.map(\.rawValue) == row["offers"] as! [String], "\(name) \(names) \(env)")
       #expect(Set(got.actions.compactMap { Self.letters[$0] }).sorted().joined() == row["letters"] as! String)
       // The recording's picker is the one with spaces; a partner's sheet has one for albums only.
-      #expect((got.picker == .albumsAndSpaces || got.picker == .albumsAndOtherSpaces) == row["picker"] as! Bool, "\(name) \(names)")
-      #expect((got.picker == .albumsAndOtherSpaces) == (surface == .space) && (got.picker == .albumsOnly) == (surface == .partner))
+      #expect(
+        (got.picker == .albumsAndSpaces || got.picker == .albumsAndOtherSpaces) == row["picker"] as! Bool, "\(name) \(names)")
+      #expect(
+        (got.picker == .albumsAndOtherSpaces) == (surface == .space) && (got.picker == .albumsOnly) == (surface == .partner))
     }
   }
 }

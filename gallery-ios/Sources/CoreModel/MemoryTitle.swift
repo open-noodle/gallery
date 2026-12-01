@@ -89,7 +89,9 @@ public struct MemoryFacts: @unchecked Sendable {
 
   private static func number(_ value: Any?) -> Int? {
     // A flag is a number to Foundation, not to a server.
-    guard let value = value as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(), abs(value.doubleValue) < 1e9 else { return nil }
+    guard let value = value as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID(), abs(value.doubleValue) < 1e9 else {
+      return nil
+    }
     return value.intValue
   }
 
@@ -115,7 +117,9 @@ public struct MemoryFacts: @unchecked Sendable {
     guard let rule = json["ruleId"] as? String, let facts = json["context"] as? [String: Any] else { return .memory }
     func text(_ key: String) -> String? { facts[key] as? String }
     func month(_ make: (Int, Int) -> MemoryTitle) -> MemoryTitle? {
-      guard let year = Self.number(facts["year"]), let month = Self.number(facts["month"]), (1...12).contains(month) else { return nil }
+      guard let year = Self.number(facts["year"]), let month = Self.number(facts["month"]), (1...12).contains(month) else {
+        return nil
+      }
       return make(year, month)
     }
     let title: MemoryTitle? = switch rule {
@@ -126,8 +130,11 @@ public struct MemoryFacts: @unchecked Sendable {
     case "favorites_throwback": month { .favorites(year: $0, month: $1) }
     case "video_moments": month { .videoMoments(year: $0, month: $1) }
     case "season_recap":
-      text("season").flatMap(MemoryTitle.Season.init).flatMap { s in Self.number(facts["seasonYear"]).map { .season(s, year: $0) } }
-    case "themed": text("theme").flatMap(MemoryTitle.Theme.init).flatMap { t in Self.number(facts["year"]).map { .theme(t, year: $0) } }
+        text("season").flatMap(MemoryTitle.Season.init).flatMap { s in
+          Self.number(facts["seasonYear"]).map { .season(s, year: $0) }
+        }
+      case "themed":
+        text("theme").flatMap(MemoryTitle.Theme.init).flatMap { t in Self.number(facts["year"]).map { .theme(t, year: $0) } }
     case "on_this_day_place": text("city").map { .onThisDay(place: $0) }
     case "people_together": text("personAName").flatMap { a in text("personBName").map { .together(a, $0) } }
     case "person_throwback": text("personName").map { .person($0) }

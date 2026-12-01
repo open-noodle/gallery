@@ -79,7 +79,9 @@ import Testing
     #expect(calendar.streak == 1 && calendar.daysReviewed == 1 && calendar.nextUnreviewed(after: 701) == 815)
     var cards: [CleanupCardState] = []
     for queue in CleanupQueue.quickWins { cards.append(.loaded(try await walk.calls.count(queue))) }
-    let bytes = Self.set.all.filter { $0.name.contains("overview-count") }.map { (($0.answer as! [String: Any])["bytes"] as! NSNumber).int64Value }
+    let bytes = Self.set.all.filter { $0.name.contains("overview-count") }.map {
+      (($0.answer as! [String: Any])["bytes"] as! NSNumber).int64Value
+    }
     #expect(CleanupCardState.couldFree(cards) == bytes.reduce(0, +))
     #expect(try await walk.calls.cover(.blurry)?.id == Self.id("blurry-01"))
     let trash = try await walk.calls.trash()
@@ -114,7 +116,9 @@ import Testing
 
     let again = walk.session(.rewind(monthDay: 815))
     await again.load()
-    #expect(again.state.alreadyDone == 2 && again.state.assets.map(\.id) == Self.ids("q1", "q2", "q3") && again.state.decided == 2 && again.state.total == 5)
+    #expect(
+      again.state.alreadyDone == 2 && again.state.assets.map(\.id) == Self.ids("q1", "q2", "q3") && again.state.decided == 2
+        && again.state.total == 5)
     again.mark(Self.id("q1"), .trash)
     let declined = await again.finishDay(keepTheRest: true) { _ in false }
     #expect(declined.status == .cancelled && again.state.marks.ids(.trash) == [Self.id("q1")])
@@ -134,7 +138,9 @@ import Testing
     let walk = Walk(110...115)
     let session = walk.session(.rewind(monthDay: 621))
     await session.load()
-    #expect(session.state.assets.map(\.id) == Self.ids("r1", "r2", "s1", "s2") && session.state.assets.map(\.city) == ["Faro", "Faro", "Braga", nil])
+    #expect(
+      session.state.assets.map(\.id) == Self.ids("r1", "r2", "s1", "s2")
+        && session.state.assets.map(\.city) == ["Faro", "Faro", "Braga", nil])
     session.cycle(Self.id("s1"))
     session.cycle(Self.id("s1"))
     session.mark(Self.id("r1"), .trash)
@@ -180,7 +186,9 @@ import Testing
   func details() async -> [String] {
     let walk = Walk(100...101)
     let (asset, albums) = await walk.calls.details(Self.id("q2"))
-    #expect(asset?.id == Self.id("q2") && asset?.exifInfo?.make.valueOrNil == (Self.set["100-details-asset-q2"].answer as! [String: Any]).exif("make"))
+    #expect(
+      asset?.id == Self.id("q2")
+        && asset?.exifInfo?.make.valueOrNil == (Self.set["100-details-asset-q2"].answer as! [String: Any]).exif("make"))
     #expect(albums?.map(\.albumName) == ["Summer"])
     return walk.done()
   }
@@ -235,7 +243,8 @@ import Testing
     await session.load()
     await session.settled()
     let all = session.state.series
-    let a = try #require(all.first { $0.assets.contains { $0.id == Self.id("burst-a1") } }), b = try #require(all.first { $0.assets.contains { $0.id == Self.id("burst-b1") } })
+    let a = try #require(all.first { $0.assets.contains { $0.id == Self.id("burst-a1") } }),
+      b = try #require(all.first { $0.assets.contains { $0.id == Self.id("burst-b1") } })
     let c = try #require(all.first { $0.assets.contains { $0.id == Self.id("burst-c1") } })
     #expect(a.source == .burstId && b.source == .timeWindow && a.suggested == [Self.id("burst-a2")])
     session.decide(a.id)
@@ -244,10 +253,13 @@ import Testing
     session.decide(b.id)
     session.stack(c.id)
     let applied = await session.apply()
-    #expect(applied.status == .applied && session.state.series.isEmpty && applied.trashed == Self.ids("burst-a1", "burst-a3", "burst-b2"))
+    #expect(
+      applied.status == .applied && session.state.series.isEmpty
+        && applied.trashed == Self.ids("burst-a1", "burst-a3", "burst-b2"))
     try await session.restore(applied)
     // Only a still has two photos.
-    #expect(session.state.series.map(\.id) == [a.id] && session.state.series[0].assets.map(\.id) == Self.ids("burst-a1", "burst-a3"))
+    #expect(
+      session.state.series.map(\.id) == [a.id] && session.state.series[0].assets.map(\.id) == Self.ids("burst-a1", "burst-a3"))
     return walk.done()
   }
 
@@ -256,7 +268,9 @@ import Testing
     let session = walk.series(.duplicates)
     await session.load()
     let series = session.state.series
-    #expect(series.map(\.id) == ["a", "b", "c"].map { Self.set.ids["duplicate:\($0)"]! } && series.allSatisfy { $0.source == .duplicates })
+    #expect(
+      series.map(\.id) == ["a", "b", "c"].map { Self.set.ids["duplicate:\($0)"]! }
+        && series.allSatisfy { $0.source == .duplicates })
     session.decide(series[0].id)
     session.flip(series[1].id, Self.id("dup-b2"))
     #expect(!session.decide(series[1].id))
@@ -265,7 +279,8 @@ import Testing
     session.pick(series[2].id, .instead)
     session.decide(series[2].id)
     let applied = await session.apply()
-    #expect(applied.status == .applied && applied.trashed == Self.ids("dup-a1", "dup-b1", "dup-b2") && session.state.series.isEmpty)
+    #expect(
+      applied.status == .applied && applied.trashed == Self.ids("dup-a1", "dup-b1", "dup-b2") && session.state.series.isEmpty)
     try await session.restore(applied)
     #expect(session.state.series.isEmpty)
     return walk.done()
@@ -291,9 +306,11 @@ import Testing
         let data = try JSONSerialization.data(withJSONObject: json)
         let photo = CleanupAsset(try JSONDecoder().decode(DTO.CleanupAssetDto.self, from: data))
         var back: [String: Any] = [
-          "id": photo.id, "type": photo.isVideo ? "VIDEO" : "IMAGE", "originalFileName": photo.fileName, "localDateTime": photo.localDateTime,
+          "id": photo.id, "type": photo.isVideo ? "VIDEO" : "IMAGE", "originalFileName": photo.fileName,
+          "localDateTime": photo.localDateTime,
           "thumbhash": photo.thumbhash ?? NSNull(), "width": photo.width ?? NSNull(), "height": photo.height ?? NSNull(),
-          "duration": photo.duration ?? NSNull(), "fileSize": photo.bytes, "isFavorite": photo.isFavorite, "inAlbum": photo.inAlbum,
+          "duration": photo.duration ?? NSNull(), "fileSize": photo.bytes, "isFavorite": photo.isFavorite,
+          "inAlbum": photo.inAlbum,
           "city": photo.city ?? NSNull(), "kept": photo.kept, "sharpness": photo.sharpness ?? NSNull(),
         ]
         back["reason"] = photo.reason?.rawValue
@@ -321,8 +338,12 @@ import Testing
       CleanupAsset(try JSONDecoder().decode(DTO.AssetResponseDto.self, from: JSONSerialization.data(withJSONObject: asset)))
     }
     let bare = try read()
-    #expect(bare.width == 41 && bare.height == 42 && bare.bytes == 43 && bare.city == "Porto" && bare.duration == 7000 && !bare.kept && !bare.inAlbum)
-    #expect(bare.thumbhash == "thumbhash" && bare.fileName == asset["originalFileName"] as? String && bare.localDateTime == asset["localDateTime"] as? String)
+    #expect(
+      bare.width == 41 && bare.height == 42 && bare.bytes == 43 && bare.city == "Porto" && bare.duration == 7000 && !bare.kept
+        && !bare.inAlbum)
+    #expect(
+      bare.thumbhash == "thumbhash" && bare.fileName == asset["originalFileName"] as? String
+        && bare.localDateTime == asset["localDateTime"] as? String)
     asset["width"] = 51
     asset["height"] = 52
     asset["isFavorite"] = true
@@ -337,7 +358,9 @@ import Testing
       func execute(_ request: ApiRequest) async throws -> Data {
         let ids = (try JSONSerialization.jsonObject(with: request.body!) as! [String: [String]])["assetIds"]!
         sizes.append(ids.count)
-        return try JSONSerialization.data(withJSONObject: ["assetIds": ids.filter { ["a3", "a1003"].contains($0) }, "externalAssetIds": ids.filter { $0 == "a1100" }])
+        return try JSONSerialization.data(withJSONObject: [
+          "assetIds": ids.filter { ["a3", "a1003"].contains($0) }, "externalAssetIds": ids.filter { $0 == "a1100" },
+        ])
       }
     }
     let answers = Answers()

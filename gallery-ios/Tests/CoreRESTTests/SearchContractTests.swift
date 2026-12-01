@@ -25,7 +25,10 @@ struct SearchContractTests {
     var server = newest
     let change: (inout SearchState) -> Void
 
-    init(_ prefix: String, _ scope: SearchScope, on server: SearchServer = newest, _ change: @escaping (inout SearchState) -> Void = { _ in }) {
+    init(
+      _ prefix: String, _ scope: SearchScope, on server: SearchServer = newest,
+      _ change: @escaping (inout SearchState) -> Void = { _ in }
+    ) {
       self.prefix = prefix
       self.scope = scope
       self.server = server
@@ -43,7 +46,8 @@ struct SearchContractTests {
   static let osaka = SearchPlace(country: "Japan", city: "Osaka"), madrid = SearchPlace(country: "Spain", city: "Madrid")
   static let family = id("space:family"), me = id("user:me")
   static let album = SearchScope.album(id("album:trip")), spaceAlbum = SearchScope.spaceAlbum(id("album:space-trip"))
-  static let annasPage = SearchScope.person(id("person:anna")), pia = SearchScope.spacePerson(space: family, person: id("space-person:pia"))
+  static let annasPage = SearchScope.person(id("person:anna")),
+    pia = SearchScope.spacePerson(space: family, person: id("space-person:pia"))
 
   static var flows: [Flow] {
     let anna = SearchSuggestion.person(SearchPersonOption(person("anna")))
@@ -58,21 +62,35 @@ struct SearchContractTests {
       Flow("scope-space", .space(family)),
       Flow("scope-space-filtered", .space(family)) { $0.filters.toggle(spacePerson("pia")); $0.filters.place = kyoto },
       Flow("scope-personal-person", annasPage),
-      Flow("scope-personal-person-filtered", annasPage) { $0.filters.toggle(person("ben", token: false)); $0.filters.place = japan },
+      Flow("scope-personal-person-filtered", annasPage) {
+        $0.filters.toggle(person("ben", token: false)); $0.filters.place = japan
+      },
       Flow("scope-space-person", pia),
-      Flow("scope-space-person-filtered", pia) { $0.filters.camera = SearchCamera(make: "Sony", model: "A7 IV"); $0.filters.mediaType = .image },
+      Flow("scope-space-person-filtered", pia) {
+        $0.filters.camera = SearchCamera(make: "Sony", model: "A7 IV"); $0.filters.mediaType = .image
+      },
       Flow("scope-place", .place("Lisbon")),
-      Flow("scope-place-filtered", .place("Lisbon")) { $0.filters.toggle(person("anna")); $0.filters.camera = SearchCamera(make: "Apple") },
+      Flow("scope-place-filtered", .place("Lisbon")) {
+        $0.filters.toggle(person("anna")); $0.filters.camera = SearchCamera(make: "Apple")
+      },
       Flow("scope-favorites", .favorites),
-      Flow("scope-favorites-filtered", .favorites) { $0.filters.toggle(person("anna")); $0.filters.place = SearchPlace(country: "Portugal") },
+      Flow("scope-favorites-filtered", .favorites) {
+        $0.filters.toggle(person("anna")); $0.filters.place = SearchPlace(country: "Portugal")
+      },
       Flow("scope-archive", .archive(owner: me)),
       Flow("scope-archive-filtered", .archive(owner: me)) { $0.filters.place = osaka; $0.filters.mediaType = .image },
       Flow("scope-videos", .videos),
-      Flow("scope-videos-filtered", .videos) { $0.filters.place = SearchPlace(country: "Germany"); $0.filters.date = .year(2024) },
+      Flow("scope-videos-filtered", .videos) {
+        $0.filters.place = SearchPlace(country: "Germany"); $0.filters.date = .year(2024)
+      },
       Flow("scope-recently-added", .recentlyAdded(owner: me)),
-      Flow("scope-recently-added-filtered", .recentlyAdded(owner: me)) { $0.filters.toggle(tag("beach")); $0.filters.minRating = 5 },
+      Flow("scope-recently-added-filtered", .recentlyAdded(owner: me)) {
+        $0.filters.toggle(tag("beach")); $0.filters.minRating = 5
+      },
       Flow("scope-recently-taken", .recentlyTaken(owner: me)),
-      Flow("scope-recently-taken-filtered", .recentlyTaken(owner: me)) { $0.filters.text = SearchText(ocr: "menu", fileName: "menu") },
+      Flow("scope-recently-taken-filtered", .recentlyTaken(owner: me)) {
+        $0.filters.text = SearchText(ocr: "menu", fileName: "menu")
+      },
       Flow("scope-similar", .photos()) { $0.setReference(id("asset:kyoto-1")) },
       Flow("scope-similar-filtered", .photos()) {
         $0.setReference(id("asset:kyoto-1"))
@@ -151,7 +169,8 @@ struct SearchContractTests {
       },
       Flow("options-album", album), Flow("options-space-album", spaceAlbum), Flow("options-space", .space(family)),
       Flow("options-space-person", pia), Flow("options-personal-person", annasPage), Flow("options-place", .place("Lisbon")),
-      Flow("options-videos", .videos), Flow("options-archive", .archive(owner: me)), Flow("options-recently-added", .recentlyAdded(owner: me)),
+      Flow("options-videos", .videos), Flow("options-archive", .archive(owner: me)),
+      Flow("options-recently-added", .recentlyAdded(owner: me)),
       Flow("options-owner-only", .recentlyTaken(owner: me)), Flow("options-favorites-screen", .favorites),
       Flow("options-favorites", .favorites, on: SearchServer(isGallery: true, hasOptions: true, localTakenRange: true)),
       Flow("options-favorites-with-spaces", photos) { $0.filters.favoritesOnly = true },
@@ -160,7 +179,8 @@ struct SearchContractTests {
 
   static var bucketsOnly: [Flow] {
     [
-      Flow("timeline-buckets-photos", .photos()), Flow("timeline-buckets-album", album), Flow("timeline-buckets-space", .space(family)),
+      Flow("timeline-buckets-photos", .photos()), Flow("timeline-buckets-album", album),
+      Flow("timeline-buckets-space", .space(family)),
       Flow("timeline-buckets-photos-kyoto", .photos()) { $0.filters.place = SearchPlace(city: "Kyoto") },
       Flow("timeline-buckets-photos-rating", .photos()) { $0.filters.minRating = 4 },
       Flow("timeline-buckets-photos-tags", .photos()) { $0.filters.toggle(tag("beach")); $0.filters.toggle(tag("food")) },
@@ -180,7 +200,8 @@ struct SearchContractTests {
       p.withPartners = true
       p.withSharedSpaces = true
     case "options-reject-space-with-shared": p.spaceId = "\(family)"; p.withSharedSpaces = true
-    case "options-partners-without-visibility", "timeline-buckets-partners-without-visibility": p.isFavorite = false; p.withPartners = true
+    case "options-partners-without-visibility", "timeline-buckets-partners-without-visibility":
+      p.isFavorite = false; p.withPartners = true
     default: break
     }
     return p
@@ -201,7 +222,8 @@ struct SearchContractTests {
       replayed.append(try await one(flow.prefix) { try await self.allOptions(flow.plan.params, $0, flow.prefix) })
     }
     for flow in Self.bucketsOnly { replayed.append(try await replay(flow.prefix, "timeline-buckets", flow.plan)) }
-    for contract in Self.set.all where contract.name.contains("-reject-") || contract.name.contains("partners-without-visibility") {
+    for contract in Self.set.all where contract.name.contains("-reject-") || contract.name.contains("partners-without-visibility")
+    {
       let p = Self.byHand(contract.name)
       replayed.append(try await one(contract.name) { server in
         if contract.name.hasPrefix("options") { return try await self.allOptions(p, server, contract.name) }
@@ -209,7 +231,9 @@ struct SearchContractTests {
       })
     }
     replayed += try await smart() + servers() + older() + stock()
-    #expect(Set(replayed).count == replayed.count, "replayed twice: \(Dictionary(grouping: replayed) { $0 }.filter { $1.count > 1 }.keys)")
+    #expect(
+      Set(replayed).count == replayed.count,
+      "replayed twice: \(Dictionary(grouping: replayed) { $0 }.filter { $1.count > 1 }.keys)")
     #expect(Set(Self.set.all.map(\.name)).subtracting(replayed).sorted() == [])
   }
 
@@ -219,7 +243,9 @@ struct SearchContractTests {
     return set.all.map(\.name).filter { name in
       guard name.hasPrefix(prefix + "-") else { return false }
       let rest = String(name.dropFirst(prefix.count + 1))
-      guard rest == "availability" || lists.contains(rest) || rest == "smart" || rest.hasPrefix("timeline-bucket") else { return false }
+      guard rest == "availability" || lists.contains(rest) || rest == "smart" || rest.hasPrefix("timeline-bucket") else {
+        return false
+      }
       return !prefixes.contains { $0.count > prefix.count && name.hasPrefix($0 + "-") }
     }
   }
@@ -264,7 +290,8 @@ struct SearchContractTests {
 
   func allOptions(_ p: SearchParams, _ server: ContractServer, _ name: String) async throws {
     let every: [DTO.SearchOptionsDimension] = [.availability] + SearchDimension.allCases.map { .init(rawValue: $0.rawValue) }
-    expectPart(SearchOptionsPart(try await SearchAPI(server.caller).getSearchOptions(body: SearchCalls.optionsBody(p, every))), name)
+    expectPart(
+      SearchOptionsPart(try await SearchAPI(server.caller).getSearchOptions(body: SearchCalls.optionsBody(p, every))), name)
   }
 
   func expectBuckets(_ calls: SearchCalls, _ p: SearchParams, _ sort: SearchSort, _ byUpload: Bool, _ name: String) async throws {
@@ -290,16 +317,21 @@ struct SearchContractTests {
     func counted(_ key: String, _ rows: [SearchNamedCount]) -> [[String: Any]] { rows.map { [key: $0.name, "count": $0.count!] } }
     if let a = part.availability {
       out["availability"] = [
-        "hasAssets": a.hasAssets, "hasPeople": a.hasPeople, "hasTags": a.hasTags, "hasPlaces": a.hasPlaces, "hasCameras": a.hasCameras,
+        "hasAssets": a.hasAssets, "hasPeople": a.hasPeople, "hasTags": a.hasTags, "hasPlaces": a.hasPlaces,
+        "hasCameras": a.hasCameras,
         "hasRatings": a.hasRatings, "hasImages": a.hasImages, "hasVideos": a.hasVideos, "hasFavorites": a.hasFavorites,
         "hasAssetsInAlbum": a.hasAssetsInAlbum, "hasAssetsNotInAlbum": a.hasAssetsNotInAlbum,
       ]
     }
     out["total"] = part.total
     out["hasUnnamedPeople"] = part.hasUnnamedPeople
-    out["timeBuckets"] = part.months.map { $0.map { ["timeBucket": CalendarDay(year: $0.year, month: $0.month, day: 1).iso, "count": $0.count] } }
+    out["timeBuckets"] = part.months.map {
+      $0.map { ["timeBucket": CalendarDay(year: $0.year, month: $0.month, day: 1).iso, "count": $0.count] }
+    }
     out["people"] = part.people.map { $0.map { p -> [String: Any] in
-      var row: [String: Any] = ["filterId": p.person.filterId, "name": p.person.name, "count": p.count!, "isSelected": p.isSelected]
+        var row: [String: Any] = [
+          "filterId": p.person.filterId, "name": p.person.name, "count": p.count!, "isSelected": p.isSelected,
+        ]
       row["isPet"] = p.isPet
       row["primaryProfile"] = p.person.profile.map { profile -> [String: Any] in
         var out: [String: Any] = ["id": profile.id, "type": profile.kind == .spacePerson ? "space-person" : "user-person"]
@@ -308,9 +340,15 @@ struct SearchContractTests {
       }
       return row
     } }
-    out["tags"] = part.tags.map { $0.map { ["id": $0.tag.id, "value": $0.tag.value, "count": $0.count!, "isSelected": $0.isSelected] } }
-    out["countries"] = part.countries.map { $0.map { ["country": $0.name, "count": $0.count!, "cities": counted("city", $0.cities!)] } }
-    out["cameraMakes"] = part.cameras.map { $0.map { ["make": $0.name, "count": $0.count!, "models": counted("model", $0.models!)] } }
+    out["tags"] = part.tags.map {
+      $0.map { ["id": $0.tag.id, "value": $0.tag.value, "count": $0.count!, "isSelected": $0.isSelected] }
+    }
+    out["countries"] = part.countries.map {
+      $0.map { ["country": $0.name, "count": $0.count!, "cities": counted("city", $0.cities!)] }
+    }
+    out["cameraMakes"] = part.cameras.map {
+      $0.map { ["make": $0.name, "count": $0.count!, "models": counted("model", $0.models!)] }
+    }
     out["ratings"] = part.ratings.map { $0.map { ["rating": $0.stars, "count": $0.count!] } }
     out["mediaTypes"] = part.mediaTypes.map { counted("type", $0) }
     return out
@@ -338,8 +376,14 @@ struct SearchContractTests {
   func servers() async throws -> [String] {
     let expected: [(version: String, features: String, SearchServer)] = [
       ("server-version", "server-features", Self.newest),
-      ("older-server-version", "older-server-features", SearchServer(isGallery: true, hasOptions: false, localTakenRange: true, favoritesAcrossSpaces: true)),
-      ("server-version", "older-favorites-server-features", SearchServer(isGallery: true, hasOptions: true, localTakenRange: true)),
+      (
+        "older-server-version", "older-server-features",
+        SearchServer(isGallery: true, hasOptions: false, localTakenRange: true, favoritesAcrossSpaces: true)
+      ),
+      (
+        "server-version", "older-favorites-server-features",
+        SearchServer(isGallery: true, hasOptions: true, localTakenRange: true)
+      ),
       ("stock-server-version", "stock-server-features", .stock),
     ]
     var names: Set<String> = []
@@ -348,7 +392,8 @@ struct SearchContractTests {
       let got = try await SearchCalls(server.caller).capabilities()
       let favorites = (Self.set[features].answer as! [String: Any])["searchFavoritesAcrossSpaces"] as? Bool == true
       #expect(got == SearchServer(
-        isGallery: want.isGallery, hasOptions: want.hasOptions, localTakenRange: want.localTakenRange, favoritesAcrossSpaces: favorites
+            isGallery: want.isGallery, hasOptions: want.hasOptions, localTakenRange: want.localTakenRange,
+            favoritesAcrossSpaces: favorites
       ), "\(features)")
       #expect(server.served == [version, features])
       names.formUnion(server.served)
@@ -367,16 +412,26 @@ struct SearchContractTests {
       let plan = SearchPlan(.photos(), state, on: abilities, clock: Self.clock)
       #expect(plan.options == .suggestions && plan.source == .timeline)
       let part = try await calls.suggestions(plan.params), body = Self.set[name].answer as! [String: Any]
-      #expect(part.countries?.map(\.name) == body["countries"] as? [String] && part.countries?.allSatisfy { $0.cities == nil && $0.count == nil } == true)
-      #expect(part.cameras?.map(\.name) == body["cameraMakes"] as? [String] && part.ratings?.map(\.stars) == body["ratings"] as? [Int])
-      #expect(part.mediaTypes?.map(\.name) == body["mediaTypes"] as? [String] && part.hasUnnamedPeople == body["hasUnnamedPeople"] as? Bool)
+      #expect(
+        part.countries?.map(\.name) == body["countries"] as? [String]
+          && part.countries?.allSatisfy { $0.cities == nil && $0.count == nil } == true)
+      #expect(
+        part.cameras?.map(\.name) == body["cameraMakes"] as? [String] && part.ratings?.map(\.stars) == body["ratings"] as? [Int])
+      #expect(
+        part.mediaTypes?.map(\.name) == body["mediaTypes"] as? [String]
+          && part.hasUnnamedPeople == body["hasUnnamedPeople"] as? Bool)
       #expect(part.tags?.map(\.tag.value) == (body["tags"] as! [[String: Any]]).map { $0["value"] as! String })
       #expect(part.tags?.map(\.tag.id) == (body["tags"] as! [[String: Any]]).map { $0["id"] as! String })
-      #expect(part.people?.map(\.person.filterId) == (body["people"] as! [[String: Any]]).map { "person:\(($0["primaryProfile"] as! [String: Any])["id"]!)" })
+      #expect(
+        part.people?.map(\.person.filterId)
+          == (body["people"] as! [[String: Any]]).map { "person:\(($0["primaryProfile"] as! [String: Any])["id"]!)" })
       #expect(part.people?.map(\.person.name) == (body["people"] as! [[String: Any]]).map { $0["name"] as! String })
       let a = try #require(part.availability), types = body["mediaTypes"] as! [String]
-      #expect(a.hasAssetsInAlbum == body["hasAssetsInAlbum"] as? Bool && a.hasAssetsNotInAlbum == body["hasAssetsNotInAlbum"] as? Bool)
-      #expect(a.hasFavorites == body["hasFavorites"] as? Bool && a.hasImages == types.contains("IMAGE") && a.hasVideos == types.contains("VIDEO"))
+      #expect(
+        a.hasAssetsInAlbum == body["hasAssetsInAlbum"] as? Bool && a.hasAssetsNotInAlbum == body["hasAssetsNotInAlbum"] as? Bool)
+      #expect(
+        a.hasFavorites == body["hasFavorites"] as? Bool && a.hasImages == types.contains("IMAGE")
+          && a.hasVideos == types.contains("VIDEO"))
       #expect(a.hasPeople == !(body["people"] as! [Any]).isEmpty && a.hasTags == !(body["tags"] as! [Any]).isEmpty)
       for country in part.countries ?? [] {
         let recorded = name.replacing("older-filters-", with: "older-cities-") + "-" + country.name.lowercased()
@@ -398,7 +453,9 @@ struct SearchContractTests {
       let plan = SearchPlan(.photos(), state, on: .stock, clock: Self.clock)
       #expect(plan.options == .none && plan.source == .metadata && plan.asksForTotal)
       names.append(try await one("stock-search-metadata-photos\(suffix)") { server in
-        self.expectPage(try await SearchCalls(server.caller).metadata(plan.params, page: 1, sort: plan.sort), "stock-search-metadata-photos\(suffix)")
+          self.expectPage(
+            try await SearchCalls(server.caller).metadata(plan.params, page: 1, sort: plan.sort),
+            "stock-search-metadata-photos\(suffix)")
       })
       names.append(try await one("stock-search-statistics-photos\(suffix)") { server in
         let total = try await SearchCalls(server.caller).total(plan.params)

@@ -50,7 +50,9 @@ final class FakeCleanup: CleanupServer {
     }
   }
 
-  func photos(_ monthDay: Int, year: Int) async throws -> [CleanupAsset] { try call("photos \(year)") { w, _ in w.years[year] ?? [] } }
+  func photos(_ monthDay: Int, year: Int) async throws -> [CleanupAsset] {
+    try call("photos \(year)") { w, _ in w.years[year] ?? [] }
+  }
 
   private let held = Mutex<CheckedContinuation<Void, Never>?>(nil)
   func release() { held.withLock { $0.take() }?.resume() }
@@ -72,7 +74,8 @@ final class FakeCleanup: CleanupServer {
       let start = cursor.flatMap { Int($0) } ?? 0, isSeries = !w.groups.isEmpty
       let end = min(start + limit, isSeries ? w.groups.count : w.queue.count), count = isSeries ? w.groups.count : w.queue.count
       return CleanupPage(
-        items: isSeries ? [] : Array(w.queue[min(start, end)..<end]), groups: isSeries ? Array(w.groups[min(start, end)..<end]) : [],
+        items: isSeries ? [] : Array(w.queue[min(start, end)..<end]),
+        groups: isSeries ? Array(w.groups[min(start, end)..<end]) : [],
         next: end < count ? "\(end)" : nil
       )
     }
@@ -83,7 +86,8 @@ final class FakeCleanup: CleanupServer {
       log.commits.append(commit)
       if log.commits.count - 1 == w.failCommit { throw AppError.unreachable }
       return CleanupCommitted(
-        trashed: commit.trash.filter { !w.skips.contains($0) }, favorited: commit.favorite.count, kept: commit.keep.count + commit.favorite.count,
+        trashed: commit.trash.filter { !w.skips.contains($0) }, favorited: commit.favorite.count,
+        kept: commit.keep.count + commit.favorite.count,
         skipped: commit.ids.filter(w.skips.contains).map { CleanupSkipped(id: $0, reason: "already_trashed") }
       )
     }
@@ -126,7 +130,9 @@ actor MemoryStore: CleanupStore {
   func save(_ key: String, _ data: Data?) { files[key] = data }
 }
 
-private func photos(_ ids: [String], kept: Set<String> = []) -> [CleanupAsset] { ids.map { CleanupAsset(id: $0, kept: kept.contains($0)) } }
+private func photos(_ ids: [String], kept: Set<String> = []) -> [CleanupAsset] {
+  ids.map { CleanupAsset(id: $0, kept: kept.contains($0)) }
+}
 
 private func until(_ done: @MainActor () -> Bool) async throws {
   for _ in 0..<2000 {
@@ -141,7 +147,10 @@ private func until(_ done: @MainActor () -> Bool) async throws {
   let server = FakeCleanup()
   let store = MemoryStore()
 
-  private func open(_ target: CleanupTarget = .rewind(monthDay: 815), user: String = "u1", trash: Bool = true, pageSize: Int = 20, _ filters: CleanupFilters? = nil) async -> CleanupSession {
+  private func open(
+    _ target: CleanupTarget = .rewind(monthDay: 815), user: String = "u1", trash: Bool = true, pageSize: Int = 20,
+    _ filters: CleanupFilters? = nil
+  ) async -> CleanupSession {
     let s = CleanupSession(target, user: user, server: server, store: store, filters: filters, pageSize: pageSize) { trash }
     await s.load()
     await s.settled()
@@ -164,8 +173,11 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     twoYears(kept: ["q2"])
     let s = await open()
     #expect(server.log.calls.first == "years 815" && Set(server.log.calls.dropFirst()) == ["photos 2022", "photos 2020"])
-    #expect(s.state.assets.map(\.id) == ["p1", "p2", "q1", "q3"] && s.state.alreadyDone == 1 && s.state.decided == 1 && s.state.total == 5)
-    #expect(s.state.years.map { "\($0.year) \($0.count) \($0.assets.map(\.id))" } == [#"2022 2 ["p1", "p2"]"#, #"2020 3 ["q1", "q3"]"#])
+    #expect(
+      s.state.assets.map(\.id) == ["p1", "p2", "q1", "q3"] && s.state.alreadyDone == 1 && s.state.decided == 1
+        && s.state.total == 5)
+    #expect(
+      s.state.years.map { "\($0.year) \($0.count) \($0.assets.map(\.id))" } == [#"2022 2 ["p1", "p2"]"#, #"2020 3 ["q1", "q3"]"#])
   }
 
   @Test func aFailedLoadCanBeTriedAgain() async {
@@ -200,7 +212,9 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     let s = await open()
     s.mark("q2", .trash)
     s.keepTheRest(year: 2020)
-    #expect(s.state.marks.ids(.keep) == ["q1", "q3"] && s.state.marks["q2"] == .trash && s.untouched() == ["p1", "p2"] && s.untouched(year: 2020) == [])
+    #expect(
+      s.state.marks.ids(.keep) == ["q1", "q3"] && s.state.marks["q2"] == .trash && s.untouched() == ["p1", "p2"]
+        && s.untouched(year: 2020) == [])
     s.undo()
     #expect(s.state.marks.ids == ["q2"])
     s.keepTheRest()
@@ -228,10 +242,14 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     s.onDayCompleted = { completed += 1 }
     s.mark(Array(ids.prefix(2050)), .keep)
     let stopped = await s.applyAndStop()
-    #expect(server.log.commits.map(\.completeMonthDay) == [nil, nil, nil] && stopped.progress == CleanupProgress(done: 3, total: 3) && completed == 0)
+    #expect(
+      server.log.commits.map(\.completeMonthDay) == [nil, nil, nil] && stopped.progress == CleanupProgress(done: 3, total: 3)
+        && completed == 0)
     #expect(s.state.assets.map(\.id) == Array(ids.suffix(50)) && s.state.alreadyDone == 2050)
     let done = await s.finishDay(keepTheRest: true)
-    #expect(server.log.commits.last?.completeMonthDay == 815 && server.log.commits.last?.keep == Array(ids.suffix(50)) && done.dayCompleted && completed == 1)
+    #expect(
+      server.log.commits.last?.completeMonthDay == 815 && server.log.commits.last?.keep == Array(ids.suffix(50))
+        && done.dayCompleted && completed == 1)
   }
 
   @Test func finishingWithNothingMarkedStillFinishes() async {
@@ -260,9 +278,12 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     s.mark("p1", .keep)
     s.mark("p2", .keep)
     let r = await s.applyAndStop()
-    #expect(r.skipped.map(\.id) == ["q1", "p1"] && r.trashed == ["q2"] && s.state.assets.map(\.id) == ["q3"] && s.state.alreadyDone == 1)
+    #expect(
+      r.skipped.map(\.id) == ["q1", "p1"] && r.trashed == ["q2"] && s.state.assets.map(\.id) == ["q3"] && s.state.alreadyDone == 1
+    )
     try? await s.restore(r)
-    #expect(server.log.restored == [["q2"]] && s.state.assets.map(\.id) == ["q2", "q3"] && s.state.years.map(\.assets.count) == [0, 2])
+    #expect(
+      server.log.restored == [["q2"]] && s.state.assets.map(\.id) == ["q2", "q3"] && s.state.years.map(\.assets.count) == [0, 2])
   }
 
   @Test func aFailedRequestLeavesTheRestPending() async {
@@ -271,7 +292,9 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     let s = await open()
     s.mark(ids, .trash)
     let r = await s.finishDay()
-    #expect(r.status == .failed && r.progress == CleanupProgress(done: 1, total: 2) && !r.dayCompleted && r.trashed.count == 1000 && r.canUndoTrash)
+    #expect(
+      r.status == .failed && r.progress == CleanupProgress(done: 1, total: 2) && !r.dayCompleted && r.trashed.count == 1000
+        && r.canUndoTrash)
     if case .unreachable? = r.error {} else { #expect(Bool(false)) }
     #expect(s.state.marks.ids == Array(ids.suffix(500)) && s.state.assets.count == 500 && s.state.applying == nil)
     await s.settled()
@@ -362,7 +385,9 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     first.mark("q2", .favorite)
     await first.settled()
     let second = await open()
-    #expect(second.state.marks == first.state.marks && second.state.restoredMarks && second.state.decided == 3 && !first.state.restoredMarks)
+    #expect(
+      second.state.marks == first.state.marks && second.state.restoredMarks && second.state.decided == 3
+        && !first.state.restoredMarks)
     second.undo()
     #expect(second.state.marks.ids == ["p1", "q1"])
     let other = await open(user: "u2")
@@ -470,7 +495,9 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     strict.reason = .dark
     strict.hidesFaces = false
     await s.setFilters(strict)
-    #expect(server.log.pages.last == strict && server.log.calls.last == "page -" && s.state.marks.ids == ["b1"] && s.state.assets.count == 20)
+    #expect(
+      server.log.pages.last == strict && server.log.calls.last == "page -" && s.state.marks.ids == ["b1"]
+        && s.state.assets.count == 20)
     let remembered = await open(.queue(.blurry), user: "u2", strict)
     #expect(remembered.state.filters == strict && server.log.pages.last == strict)
     #expect(await open(.rewind(monthDay: 1)).state.filters == nil)
@@ -501,8 +528,12 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     s.mark("b3", .keep)
     let r = await s.applyAndStop()
     let commit = server.log.commits[0]
-    #expect(commit.queue == .blurry && commit.trash == ["b1"] && commit.favorite == ["b2"] && commit.keep == ["b3"] && commit.completeMonthDay == nil)
-    #expect(s.state.assets.map(\.id) == Array(ids.suffix(2)) && s.state.alreadyDone == 0 && s.state.years == [] && r.favorited == 1 && r.kept == 2)
+    #expect(
+      commit.queue == .blurry && commit.trash == ["b1"] && commit.favorite == ["b2"] && commit.keep == ["b3"]
+        && commit.completeMonthDay == nil)
+    #expect(
+      s.state.assets.map(\.id) == Array(ids.suffix(2)) && s.state.alreadyDone == 0 && s.state.years == [] && r.favorited == 1
+        && r.kept == 2)
     #expect(try await s.restore(r) == ["b1"])
     #expect(s.state.assets.map(\.id) == ["b1", "b4", "b5"])
   }
@@ -527,7 +558,9 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     #expect(!first.state.restoredMarks)
     let calls = server.log.calls.count
     let second = await open(.queue(.blurry))
-    #expect(second.state.marks.ids == ["b3", "b55"] && second.state.restoredMarks && second.state.assets.map(\.id) == Array(ids.prefix(60)))
+    #expect(
+      second.state.marks.ids == ["b3", "b55"] && second.state.restoredMarks
+        && second.state.assets.map(\.id) == Array(ids.prefix(60)))
     #expect(Array(server.log.calls.dropFirst(calls)) == ["page -", "page 20", "page 40"])
     server.change { $0.queue.removeAll { $0.id == "b55" } }
     #expect(await open(.queue(.blurry)).state.marks.ids == ["b3"])
@@ -539,13 +572,20 @@ private func until(_ done: @MainActor () -> Bool) async throws {
   let server = FakeCleanup()
   let store = MemoryStore()
 
-  private func series(_ id: String, _ n: Int = 3, suggested: [Int] = [2], source: CleanupSeries.Source = .burstId) -> CleanupSeries {
-    CleanupSeries(id: id, assets: photos((1...n).map { "\(id)\($0)" }), suggested: Set(suggested.map { "\(id)\($0)" }), source: source)
+  private func series(_ id: String, _ n: Int = 3, suggested: [Int] = [2], source: CleanupSeries.Source = .burstId)
+    -> CleanupSeries
+  {
+    CleanupSeries(
+      id: id, assets: photos((1...n).map { "\(id)\($0)" }), suggested: Set(suggested.map { "\(id)\($0)" }), source: source)
   }
 
-  private func open(_ all: [CleanupSeries], pageSize: Int = 20) async -> CleanupSeriesSession { await open(.bursts, all, pageSize: pageSize) }
+  private func open(_ all: [CleanupSeries], pageSize: Int = 20) async -> CleanupSeriesSession {
+    await open(.bursts, all, pageSize: pageSize)
+  }
 
-  private func open(_ queue: CleanupQueue, _ all: [CleanupSeries], trash: Bool = true, pageSize: Int = 20) async -> CleanupSeriesSession {
+  private func open(_ queue: CleanupQueue, _ all: [CleanupSeries], trash: Bool = true, pageSize: Int = 20) async
+    -> CleanupSeriesSession
+  {
     server.change { $0.groups = all }
     let s = CleanupSeriesSession(queue, user: "u1", server: server, store: store, pageSize: pageSize) { trash }
     await s.load()
@@ -556,7 +596,9 @@ private func until(_ done: @MainActor () -> Bool) async throws {
   @Test func aFrameFollowsTheSuggestionUntilFlipped() async {
     let a = series("a")
     let s = await open([a])
-    #expect(s.state.outcome(a) == CleanupOutcome(kind: .keepTrash, keep: 1, trash: 2) && s.state.isKept(a, "a2") && !s.state.isKept(a, "a1"))
+    #expect(
+      s.state.outcome(a) == CleanupOutcome(kind: .keepTrash, keep: 1, trash: 2) && s.state.isKept(a, "a2")
+        && !s.state.isKept(a, "a1"))
     s.flip("a", "a1")
     #expect(s.state.outcome(a).keep == 2)
     s.flip("a", "a1")
@@ -565,7 +607,9 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     s.pick("a", .all)
     #expect(s.state.outcome(a).kind == .keepAll)
     s.pick("a", .suggested)
-    #expect(s.state.outcome(a) == CleanupOutcome(kind: .keepTrash, keep: 1, trash: 2) && s.state.undecided == [a] && !s.state.marks.canUndo)
+    #expect(
+      s.state.outcome(a) == CleanupOutcome(kind: .keepTrash, keep: 1, trash: 2) && s.state.undecided == [a]
+        && !s.state.marks.canUndo)
     s.flip("gone", "x")
     s.set("gone", keep: true)
     #expect(s.state.pendingCount == 0)
@@ -657,9 +701,13 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     s.pick("c", .instead)
     s.skip("c")
     s.keepSuggestedForAll()
-    #expect(s.state.outcome(all[0]).kind == .keepAll && !s.state.isKept(all[1], "b1") && !s.state.isInstead(all[2]) && s.state.pendingCount == 3)
+    #expect(
+      s.state.outcome(all[0]).kind == .keepAll && !s.state.isKept(all[1], "b1") && !s.state.isInstead(all[2])
+        && s.state.pendingCount == 3)
     s.undo()
-    #expect(s.state.isKept(all[1], "b1") && s.state.isInstead(all[2]) && s.state.marks.decision("c") == .skip && s.state.marks.decision("b") == nil)
+    #expect(
+      s.state.isKept(all[1], "b1") && s.state.isInstead(all[2]) && s.state.marks.decision("c") == .skip
+        && s.state.marks.decision("b") == nil)
     s.keepSuggestedForAll()
     s.keepSuggestedForAll()
     let steps = s.state.marks.history.count
@@ -679,12 +727,19 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     s.skip("d")
     let r = await s.apply()
     let commit = server.log.commits
-    #expect(commit.count == 1 && commit[0].queue == .bursts && commit[0].keep == ["a2", "c1", "c2"] && commit[0].trash == ["a1", "a3", "c3"] && commit[0].favorite == [])
-    #expect(server.log.stacks == [["b2", "b1"]] && r.status == .applied && r.progress == CleanupProgress(done: 2, total: 2) && r.kept == 5)
-    #expect(s.state.series.map(\.id) == ["d"] && s.state.marks.decision("d") == .skip && !s.state.marks.canUndo && r.ids.count == 8)
+    #expect(
+      commit.count == 1 && commit[0].queue == .bursts && commit[0].keep == ["a2", "c1", "c2"]
+        && commit[0].trash == ["a1", "a3", "c3"] && commit[0].favorite == [])
+    #expect(
+      server.log.stacks == [["b2", "b1"]] && r.status == .applied && r.progress == CleanupProgress(done: 2, total: 2)
+        && r.kept == 5)
+    #expect(
+      s.state.series.map(\.id) == ["d"] && s.state.marks.decision("d") == .skip && !s.state.marks.canUndo && r.ids.count == 8)
     #expect(try await s.restore(r) == ["a1", "a3", "c3"])
     // a has two again, with its first in the suggestion's place; c has one, which is no series.
-    #expect(s.state.series.map(\.id) == ["a", "d"] && s.state.series[0].assets.map(\.id) == ["a1", "a3"] && s.state.series[0].suggested == ["a1"])
+    #expect(
+      s.state.series.map(\.id) == ["a", "d"] && s.state.series[0].assets.map(\.id) == ["a1", "a3"]
+        && s.state.series[0].suggested == ["a1"])
   }
 
   @Test func aSeriesThatComesBackWholeKeepsItsSuggestion() async throws {
@@ -719,8 +774,11 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     s.pick("g51-", .instead)
     s.decide("g51-")
     let r = await s.apply()
-    #expect(server.log.resolves.map(\.count) == [50, 1] && server.log.resolves[0][0] == CleanupResolve(group: "g0-", keep: ["g0-1"], trash: ["g0-2"]))
-    #expect(server.log.calls.contains("dismiss g51-") && server.log.commits.isEmpty && r.progress == CleanupProgress(done: 3, total: 3))
+    #expect(
+      server.log.resolves.map(\.count) == [50, 1]
+        && server.log.resolves[0][0] == CleanupResolve(group: "g0-", keep: ["g0-1"], trash: ["g0-2"]))
+    #expect(
+      server.log.calls.contains("dismiss g51-") && server.log.commits.isEmpty && r.progress == CleanupProgress(done: 3, total: 3))
     #expect(r.trashed.count == 51 && r.kept == 53 && s.state.series.isEmpty)
   }
 
@@ -733,7 +791,8 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     s.pick("c", .instead)
     s.decide("c")
     let r = await s.apply()
-    #expect(r.status == .failed && r.trashed == ["a1", "a3"] && s.state.series.map(\.id) == ["b", "c"] && s.state.pendingCount == 2)
+    #expect(
+      r.status == .failed && r.trashed == ["a1", "a3"] && s.state.series.map(\.id) == ["b", "c"] && s.state.pendingCount == 2)
     #expect(!server.log.calls.contains { $0.hasPrefix("dismiss") } && r.progress == CleanupProgress(done: 1, total: 2))
   }
 
@@ -782,7 +841,9 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     first.skip("c")
     await first.settled()
     let second = await open(all)
-    #expect(second.state.restoredMarks && second.state.pendingCount == 2 && second.state.undecided.map(\.id) == ["c"] && second.state.isKept(all[0], "a1"))
+    #expect(
+      second.state.restoredMarks && second.state.pendingCount == 2 && second.state.undecided.map(\.id) == ["c"]
+        && second.state.isKept(all[0], "a1"))
     #expect(!first.state.restoredMarks)
     // c's step is gone. b's two steps both lead back to undecided, as in the Flutter app.
     second.undo()

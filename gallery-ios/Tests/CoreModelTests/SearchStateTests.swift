@@ -123,9 +123,12 @@ struct SearchStateTests {
 
   @Test func eachFilterAloneMakesTheStateNotEmpty() {
     let changes: [(inout SearchFilters) -> Void] = [
-      { $0.toggle(SearchPerson(filterId: "p", name: "")) }, { $0.toggle(SearchTag(id: "t", value: "")) }, { $0.setUntagged(true) },
-      { $0.place = SearchPlace(city: "c") }, { $0.camera = SearchCamera(make: "m") }, { $0.minRating = 1 }, { $0.mediaType = .video },
-      { $0.favoritesOnly = true }, { $0.album = .inAlbum }, { $0.archivedOnly = true }, { $0.text.ocr = "o" }, { $0.date = .year(1) },
+      { $0.toggle(SearchPerson(filterId: "p", name: "")) }, { $0.toggle(SearchTag(id: "t", value: "")) },
+      { $0.setUntagged(true) },
+      { $0.place = SearchPlace(city: "c") }, { $0.camera = SearchCamera(make: "m") }, { $0.minRating = 1 },
+      { $0.mediaType = .video },
+      { $0.favoritesOnly = true }, { $0.album = .inAlbum }, { $0.archivedOnly = true }, { $0.text.ocr = "o" },
+      { $0.date = .year(1) },
     ]
     for change in changes {
       var s = SearchState()
@@ -173,7 +176,8 @@ struct SearchStateTests {
   }
 
   @Test func aRangeEndOnTheWrongSideMovesAlong() {
-    let a = CalendarDay(year: 2024, month: 2, day: 1), b = CalendarDay(year: 2024, month: 3, day: 1), c = CalendarDay(year: 2024, month: 4, day: 1)
+    let a = CalendarDay(year: 2024, month: 2, day: 1), b = CalendarDay(year: 2024, month: 3, day: 1),
+      c = CalendarDay(year: 2024, month: 4, day: 1)
     #expect(SearchDate.custom(nil, from: b) == .custom(from: b, to: nil))
     #expect(SearchDate.custom(.year(2020), to: b) == .custom(from: nil, to: b))
     #expect(SearchDate.custom(.custom(from: a, to: c), from: b) == .custom(from: b, to: c))
@@ -196,11 +200,14 @@ struct SearchStateTests {
   }
 
   @Test(arguments: [true, false]) func anOpenEndSendsNothing(localTakenRange: Bool) {
-    let server = SearchServer(isGallery: true, hasOptions: true, localTakenRange: localTakenRange), day = CalendarDay(year: 2024, month: 6, day: 5)
+    let server = SearchServer(isGallery: true, hasOptions: true, localTakenRange: localTakenRange),
+      day = CalendarDay(year: 2024, month: 6, day: 5)
     let since = Self.params(on: server) { $0.filters.date = .custom(from: day, to: nil) }
-    #expect(since.takenAfter == (localTakenRange ? "2024-06-05T00:00:00.000Z" : "2024-06-04T22:00:00.000Z") && since.takenBefore == nil)
+    #expect(
+      since.takenAfter == (localTakenRange ? "2024-06-05T00:00:00.000Z" : "2024-06-04T22:00:00.000Z") && since.takenBefore == nil)
     let until = Self.params(on: server) { $0.filters.date = .custom(from: nil, to: day) }
-    #expect(until.takenBefore == (localTakenRange ? "2024-06-06T00:00:00.000Z" : "2024-06-05T21:59:59.999Z") && until.takenAfter == nil)
+    #expect(
+      until.takenBefore == (localTakenRange ? "2024-06-06T00:00:00.000Z" : "2024-06-05T21:59:59.999Z") && until.takenAfter == nil)
   }
 
   // MARK: Scopes
@@ -225,7 +232,9 @@ struct SearchStateTests {
     let off = Self.params(.favorites) { $0.filters.mediaType = .video }
     #expect(off.isFavorite == true && off.type == .video)
     let photos = Self.params(.photos(), all)
-    #expect(photos.city == "Osaka" && photos.state == "Kansai" && photos.country == "Japan" && photos.isNotInAlbum == true && photos.type == .image)
+    #expect(
+      photos.city == "Osaka" && photos.state == "Kansai" && photos.country == "Japan" && photos.isNotInAlbum == true
+        && photos.type == .image)
   }
 
   @Test func archivedOnlyLeavesTheTimelineBehind() {
@@ -255,7 +264,9 @@ struct SearchStateTests {
   }
 
   @Test func aQueryDropsWhatSmartSearchCannotFilter() {
-    let text: (inout SearchState) -> Void = { $0.filters.text = SearchText(ocr: " menu ", fileName: " IMG", description: "dinner ") }
+    let text: (inout SearchState) -> Void = {
+      $0.filters.text = SearchText(ocr: " menu ", fileName: " IMG", description: "dinner ")
+    }
     let browse = Self.params(.photos(), text)
     #expect(browse.ocr == "menu" && browse.originalFileName == "IMG" && browse.description == "dinner")
     let query = Self.params { text(&$0); $0.submit("beach") }
@@ -266,13 +277,17 @@ struct SearchStateTests {
 
   @Test func theScopesPersonLeadsAndIsNamedOnce() {
     let pia = SearchPerson(filterId: "\(Self.id(5))", name: "Pia"), quinn = SearchPerson(filterId: "\(Self.id(6))", name: "Quinn")
-    let page = Self.params(.spacePerson(space: Self.id(7), person: Self.id(5))) { $0.filters.toggle(quinn); $0.filters.toggle(pia) }
+    let page = Self.params(.spacePerson(space: Self.id(7), person: Self.id(5))) {
+      $0.filters.toggle(quinn); $0.filters.toggle(pia)
+    }
     #expect(page.spacePersonIds == [pia.filterId, quinn.filterId] && page.personIds == nil && page.spaceId == "\(Self.id(7))")
     let person = Self.params(.person(Self.id(5))) { $0.filters.toggle(quinn) }
     #expect(person.personIds == [pia.filterId, quinn.filterId] && person.withSharedSpaces == nil)
     #expect(Self.params(.space(Self.id(7))) { $0.filters.toggle(pia) }.spacePersonIds == [pia.filterId])
     #expect(SearchScope.spacePerson(space: Self.id(7), person: Self.id(5)).fixedPerson(named: "Pia")
-      == SearchPerson(filterId: pia.filterId, name: "Pia", profile: PersonProfile(id: pia.filterId, kind: .spacePerson, space: "\(Self.id(7))")))
+        == SearchPerson(
+          filterId: pia.filterId, name: "Pia",
+          profile: PersonProfile(id: pia.filterId, kind: .spacePerson, space: "\(Self.id(7))")))
     #expect(SearchScope.person(Self.id(5)).fixedPerson(named: nil)?.profile == PersonProfile(id: pia.filterId, kind: .person))
     #expect(SearchScope.photos().fixedPerson(named: "x") == nil)
   }
@@ -286,7 +301,9 @@ struct SearchStateTests {
       return SearchPlan(.photos(), state, on: server, clock: Self.clock)
     }
     #expect(plan(Self.newest).source == .timeline && plan(Self.newest) { $0.submit("x") }.source == .smart)
-    #expect(plan(Self.newest) { $0.filters.setUntagged(true) }.source == .metadata && !plan(Self.newest) { $0.filters.setUntagged(true) }.asksForTotal)
+    #expect(
+      plan(Self.newest) { $0.filters.setUntagged(true) }.source == .metadata
+        && !plan(Self.newest) { $0.filters.setUntagged(true) }.asksForTotal)
     #expect(plan(Self.newest) { $0.filters.setUntagged(true); $0.submit("x") }.source == .smart)
     #expect(plan(Self.newest).options == .dimensions && plan(Self.older).options == .suggestions && plan(.stock).options == .none)
     #expect(plan(.stock).source == .metadata && plan(.stock).asksForTotal)
@@ -340,26 +357,33 @@ struct SearchStateTests {
     want.libraryView = nil
     #expect(p.upstreamOnly() == want)
     let state = SearchState()
-    #expect(SearchPlan(.photos(.spaces), state, on: .stock, clock: Self.clock).params == Self.params(.photos(.spaces), on: .stock).upstreamOnly())
+    #expect(
+      SearchPlan(.photos(.spaces), state, on: .stock, clock: Self.clock).params
+        == Self.params(.photos(.spaces), on: .stock).upstreamOnly())
   }
 
   /// The combinations recorded as rejected are ones no scope, filter or server of ours makes.
   @Test func noScopeSaysWhatServersReject() {
     let scopes: [SearchScope] = [
-      .photos(), .photos(.personal), .photos(.spaces), .album(Self.id(1)), .spaceAlbum(Self.id(2)), .space(Self.id(3)), .person(Self.id(4)),
+      .photos(), .photos(.personal), .photos(.spaces), .album(Self.id(1)), .spaceAlbum(Self.id(2)), .space(Self.id(3)),
+      .person(Self.id(4)),
       .spacePerson(space: Self.id(5), person: Self.id(6)), .place("Kyoto"), .favorites, .archive(owner: Self.id(7)), .videos,
       .recentlyAdded(owner: Self.id(8)), .recentlyTaken(owner: Self.id(9)),
     ]
     let changes: [(inout SearchState) -> Void] = [
-      { _ in }, { $0.submit("beach") }, { $0.setReference(Self.photo) }, { $0.filters.archivedOnly = true }, { $0.filters.favoritesOnly = true },
+      { _ in }, { $0.submit("beach") }, { $0.setReference(Self.photo) }, { $0.filters.archivedOnly = true },
+      { $0.filters.favoritesOnly = true },
       { $0.filters.archivedOnly = true; $0.submit("beach") }, { $0.filters.toggle(SearchPerson(filterId: "x", name: "X")) },
     ]
     for scope in scopes { for change in changes { for server in [Self.newest, Self.older, .stock] {
       var state = SearchState()
       change(&state)
-      let p = SearchPlan(scope, state, on: server, clock: Self.clock).params, shared = p.withSharedSpaces == true || p.withPartners == true
+          let p = SearchPlan(scope, state, on: server, clock: Self.clock).params,
+            shared = p.withSharedSpaces == true || p.withPartners == true
       #expect(!(shared && (p.spaceId != nil || p.albumId != nil)), "\(scope)")
-      #expect(!shared || p.visibility == .timeline || (p.visibility == nil && p.isFavorite == true && server.favoritesAcrossSpaces), "\(scope)")
+          #expect(
+            !shared || p.visibility == .timeline || (p.visibility == nil && p.isFavorite == true && server.favoritesAcrossSpaces),
+            "\(scope)")
       #expect(p.spacePersonIds == nil || p.spaceId != nil, "\(scope)")
     } } }
   }

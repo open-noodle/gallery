@@ -38,7 +38,9 @@ public struct CleanupPrefs: Hashable, Sendable {
       if let known = (stored["strictness"] as? String).flatMap(CleanupStrictness.init) { filters.strictness = known }
       if let known = (stored["reason"] as? String).flatMap(CleanupBlurReason.init) { filters.reason = known }
       if let known = (stored["type"] as? String).flatMap(CleanupAssetType.init) { filters.type = known }
-      if let flag = stored["hideFaces"] as? NSNumber, flag === kCFBooleanTrue || flag === kCFBooleanFalse { filters.hidesFaces = flag.boolValue }
+      if let flag = stored["hideFaces"] as? NSNumber, flag === kCFBooleanTrue || flag === kCFBooleanFalse {
+        filters.hidesFaces = flag.boolValue
+      }
       if let size = stored["minSize"] as? Int, size >= 0 { filters.minSize = size }
       changed[queue] = filters
     }
@@ -51,10 +53,12 @@ public struct CleanupPrefs: Hashable, Sendable {
         : ["type": f.type.rawValue, "minSize": f.minSize])
     }
     let json: [String: Any] = [
-      "deckMode": deckMode.rawValue, "views": Dictionary(uniqueKeysWithValues: views.map { ($0.key.rawValue, $0.value.rawValue) }),
+      "deckMode": deckMode.rawValue,
+      "views": Dictionary(uniqueKeysWithValues: views.map { ($0.key.rawValue, $0.value.rawValue) }),
       "filters": Dictionary(uniqueKeysWithValues: filters), "overlaySeen": overlaySeen, "seriesOverlaySeen": seriesOverlaySeen,
       "gridHintSeen": gridHintSeen,
     ]
-    return (try? JSONSerialization.data(withJSONObject: json, options: .sortedKeys)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+    return (try? JSONSerialization.data(withJSONObject: json, options: .sortedKeys)).map { String(decoding: $0, as: UTF8.self) }
+      ?? ""
   }
 }

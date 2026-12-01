@@ -6,7 +6,8 @@ import Testing
 struct ActionPlanTests {
   private func ref(_ n: Int, device: Bool = false, remote: Bool = true) -> AssetRef {
     AssetRef(
-      row: RowKey(low: Int64(n)), remote: remote ? RemoteId(high: 9, low: UInt64(n)) : nil, device: device ? DeviceKey("d\(n)") : nil
+      row: RowKey(low: Int64(n)), remote: remote ? RemoteId(high: 9, low: UInt64(n)) : nil,
+      device: device ? DeviceKey("d\(n)") : nil
     )!
   }
 
@@ -22,7 +23,8 @@ struct ActionPlanTests {
   private func merged(_ n: Int) -> ActionPhoto { ActionPhoto(ref(n, device: true), isOwned: true) }
 
   @Test func favoriteTakesEveryServerPhotoThatIsNotOneYet() throws {
-    let plan = try #require(FavoritePlan([mine(1) { $0.isFavorite = true }, others(2), others(3, favorite: true), local(4), mine(5)]))
+    let plan = try #require(
+      FavoritePlan([mine(1) { $0.isFavorite = true }, others(2), others(3, favorite: true), local(4), mine(5)]))
     #expect(plan.favorite && rows(plan.photos) == [2, 5])
     let undo = try #require(FavoritePlan([mine(1) { $0.isFavorite = true }, others(3, favorite: true), local(4)]))
     #expect(!undo.favorite && rows(undo.photos) == [1, 3])
@@ -31,7 +33,8 @@ struct ActionPlanTests {
 
   @Test func archiveTakesOnlyMineFromTheTimeline() throws {
     let mixed = [
-      mine(1), mine(2) { $0.visibility = .archive }, mine(3) { $0.visibility = .locked }, mine(4) { $0.visibility = .hidden }, others(5),
+      mine(1), mine(2) { $0.visibility = .archive }, mine(3) { $0.visibility = .locked }, mine(4) { $0.visibility = .hidden },
+      others(5),
       mine(6),
     ]
     let plan = try #require(ArchivePlan(mixed, on: .photos))
@@ -105,8 +108,12 @@ struct ActionPlanTests {
 
   /// selection_targets_test.dart
   @Test func aSpaceTakesOnlyWhatIsMine() {
-    #expect(SpaceTarget([mine(1), local(2)]) == .allowed && SpaceTarget([]) == .allowed && SpaceTarget([mine(1), others(2)]) == .notAllMine)
-    #expect(SpaceTarget([mine(1) { $0.visibility = .locked }, mine(2)]) == .hasLocked && SpaceTarget([mine(1) { $0.visibility = .archive }]) == .allowed)
+    #expect(
+      SpaceTarget([mine(1), local(2)]) == .allowed && SpaceTarget([]) == .allowed
+        && SpaceTarget([mine(1), others(2)]) == .notAllMine)
+    #expect(
+      SpaceTarget([mine(1) { $0.visibility = .locked }, mine(2)]) == .hasLocked
+        && SpaceTarget([mine(1) { $0.visibility = .archive }]) == .allowed)
     let many = Array(repeating: local(1), count: 50_000)
     #expect(SpaceTarget(many) == .allowed && SpaceTarget(many + [local(2)]) == .tooMany)
   }

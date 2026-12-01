@@ -35,7 +35,8 @@ public struct CleanupSeriesState: Sendable {
     if isInstead(s) { return CleanupOutcome(kind: isDuplicates ? .dismiss : .stack, keep: count, trash: 0) }
     let keep = s.assets.count { isKept(s, $0.id) }
     return CleanupOutcome(
-      kind: keep == count ? .keepAll : keep > 0 ? .keepTrash : isDuplicates ? .refused : .trashAll, keep: keep, trash: count - keep
+      kind: keep == count ? .keepAll : keep > 0 ? .keepTrash : isDuplicates ? .refused : .trashAll, keep: keep,
+      trash: count - keep
     )
   }
 
@@ -75,7 +76,8 @@ public final class CleanupSeriesSession {
   private var lastApplied: Set<String> = []
 
   public init(
-    _ queue: CleanupQueue, user: String, server: any CleanupServer, store: any CleanupStore, pageSize: Int = CleanupLimits.pageSize,
+    _ queue: CleanupQueue, user: String, server: any CleanupServer, store: any CleanupStore,
+    pageSize: Int = CleanupLimits.pageSize,
     trashEnabled: @escaping () -> Bool
   ) {
     self.server = server
@@ -243,8 +245,11 @@ public final class CleanupSeriesSession {
     func with(_ decision: CleanupDecision) -> [CleanupSeries] { decided.filter { state.marks.decision($0.id) == decision } }
     let asSet = with(.asSet), stacks = with(.stack), dismissed = with(.dismiss)
     let trash = asSet.flatMap { photos($0, kept: false) }, keep = asSet.flatMap { photos($0, kept: true) }
-    let resolves = asSet.map { (series: $0, request: CleanupResolve(group: $0.id, keep: photos($0, kept: true), trash: photos($0, kept: false))) }
-    let commits = state.isDuplicates ? [] : CleanupCommit.requests(.bursts, trash: trash, favorite: [], keep: keep, completeMonthDay: nil)
+    let resolves = asSet.map {
+      (series: $0, request: CleanupResolve(group: $0.id, keep: photos($0, kept: true), trash: photos($0, kept: false)))
+    }
+    let commits =
+      state.isDuplicates ? [] : CleanupCommit.requests(.bursts, trash: trash, favorite: [], keep: keep, completeMonthDay: nil)
     let batches = state.isDuplicates ? chunked(resolves, CleanupLimits.resolveBatch) : []
 
     state.applying = CleanupProgress(done: 0, total: 0)

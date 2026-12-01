@@ -115,7 +115,8 @@ public enum SearchDate: Hashable, Sendable {
     switch self {
     case let .year(y): SearchDays(first: CalendarDay(year: y, month: 1, day: 1), last: CalendarDay(year: y, month: 12, day: 31))
     case let .month(y, m): SearchDays(first: CalendarDay(year: y, month: m, day: 1), last: .lastDay(year: y, month: m))
-    case let .decade(y): SearchDays(first: CalendarDay(year: y, month: 1, day: 1), last: CalendarDay(year: y + 9, month: 12, day: 31))
+    case let .decade(y):
+      SearchDays(first: CalendarDay(year: y, month: 1, day: 1), last: CalendarDay(year: y + 9, month: 12, day: 31))
     case .quick(.today): SearchDays(first: today, last: today)
     case .quick(.thisWeek): SearchDays(first: today.adding(1 - today.weekday), last: today)
     case .quick(.thisMonth): SearchDays(first: CalendarDay(year: today.year, month: today.month, day: 1), last: today)

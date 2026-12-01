@@ -87,7 +87,8 @@ public struct CleanupSeriesMarks: Hashable, Sendable {
     var instead: [(String, Bool)] = []
 
     static func == (a: Step, b: Step) -> Bool {
-      a.decisions.elementsEqual(b.decisions, by: ==) && a.photos.elementsEqual(b.photos, by: ==) && a.instead.elementsEqual(b.instead, by: ==)
+      a.decisions.elementsEqual(b.decisions, by: ==) && a.photos.elementsEqual(b.photos, by: ==)
+        && a.instead.elementsEqual(b.instead, by: ==)
     }
     func hash(into hasher: inout Hasher) { hasher.combine(decisions.map(\.0)) }
   }
@@ -153,7 +154,8 @@ public struct CleanupSeriesMarks: Hashable, Sendable {
     guard !all.isEmpty else { return }
     let ids = all.flatMap(\.assets).map(\.id)
     history.append(Step(
-      decisions: all.map { ($0.id, decided[$0.id]) }, photos: ids.map { ($0, photos[$0]) }, instead: all.map { ($0.id, instead.contains($0.id)) }
+        decisions: all.map { ($0.id, decided[$0.id]) }, photos: ids.map { ($0, photos[$0]) },
+        instead: all.map { ($0.id, instead.contains($0.id)) }
     ))
     for id in ids { photos[id] = nil }
     for series in all {

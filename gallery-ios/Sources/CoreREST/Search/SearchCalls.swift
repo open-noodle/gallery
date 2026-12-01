@@ -88,8 +88,10 @@ public struct SearchCalls: Sendable {
   public func buckets(_ p: SearchParams, sort: SearchSort, byUploadDate: Bool) async throws -> [DTO.TimeBucketsResponseDto] {
     try await timeline.getTimeBuckets(
       albumId: p.albumId, city: p.city, country: p.country, description: p.description, isFavorite: p.isFavorite,
-      isInAlbum: p.isInAlbum, isNotInAlbum: p.isNotInAlbum, libraryView: DTO.LibraryView(p.libraryView), make: p.make, model: p.model,
-      ocr: p.ocr, order: sort == .oldest ? .asc : nil, orderBy: byUploadDate ? .createdAt : nil, originalFileName: p.originalFileName,
+      isInAlbum: p.isInAlbum, isNotInAlbum: p.isNotInAlbum, libraryView: DTO.LibraryView(p.libraryView), make: p.make,
+      model: p.model,
+      ocr: p.ocr, order: sort == .oldest ? .asc : nil, orderBy: byUploadDate ? .createdAt : nil,
+      originalFileName: p.originalFileName,
       ownerId: p.ownerId, personIds: p.personIds, rating: p.minRating, spaceId: p.spaceId, spacePersonIds: p.spacePersonIds,
       state: p.state, tagIds: p.tagIds, takenAfter: p.takenAfter, takenBefore: p.takenBefore, type: DTO.AssetTypeEnum(p.type),
       visibility: DTO.AssetVisibility(p.visibility), withPartners: p.withPartners, withSharedSpaces: p.withSharedSpaces

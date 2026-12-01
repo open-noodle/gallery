@@ -126,7 +126,8 @@ public func offeredActions(_ selection: [ActionPhoto], on surface: ActionSurface
   )
 }
 
-private func applies(_ action: PhotoAction, _ selection: [ActionPhoto], on surface: ActionSurface, _ policy: ActionPolicy) -> Bool {
+private func applies(_ action: PhotoAction, _ selection: [ActionPhoto], on surface: ActionSurface, _ policy: ActionPolicy) -> Bool
+{
   switch action {
   case .troubleshoot: selection.count == 1
   case .share: !selection.isEmpty

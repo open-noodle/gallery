@@ -17,7 +17,8 @@ struct Contract: @unchecked Sendable {
 
   /// The READMEs' matching rule: method, path, query as lists, body as JSON where absent and null differ.
   func matches(_ sent: ApiRequest) -> Bool {
-    guard request["method"] as? String == sent.method, request["path"] as? String == "/api/" + sent.path.joined(separator: "/") else { return false }
+    guard request["method"] as? String == sent.method, request["path"] as? String == "/api/" + sent.path.joined(separator: "/")
+    else { return false }
     let asked = Dictionary(uniqueKeysWithValues: sent.query.filter { !$0.1.isEmpty }.map { ($0.0, $0.1) })
     guard asked == query else { return false }
     guard let body = sent.body else { return request["body"] == nil }
@@ -41,7 +42,8 @@ struct ContractSet {
       let json = try! JSONSerialization.jsonObject(with: Data(contentsOf: dir.appendingPathComponent(file))) as! [String: Any]
       let response = json["response"] as! [String: Any]
       all.append(Contract(
-        name: String(file.dropLast(5)), request: json["request"] as! [String: Any], status: response["status"] as! Int, answer: response["body"]
+          name: String(file.dropLast(5)), request: json["request"] as! [String: Any], status: response["status"] as! Int,
+          answer: response["body"]
       ))
       for (id, label) in json["ids"] as? [String: String] ?? [:] { ids[label] = id }
     }
@@ -75,14 +77,16 @@ final class ContractServer: HTTPTransport, @unchecked Sendable {
       let found = contracts.first { $0.matches(request) && !(onceEach && names.contains($0.name)) }
       if let found { names.append(found.name) } else {
         let body = request.body.map { String(decoding: $0, as: UTF8.self) } ?? ""
-        strays.append("\(request.method) \(request.path.joined(separator: "/")) \(request.query.filter { !$0.1.isEmpty }) \(body)")
+        strays.append(
+          "\(request.method) \(request.path.joined(separator: "/")) \(request.query.filter { !$0.1.isEmpty }) \(body)")
       }
       return found
     }
     guard let found else { throw AppError.bug(CancellationError()) }
     let message = (found.answer as? [String: Any])?["message"] as? String
     switch found.status {
-    case 200..<300: return try found.answer.map { try JSONSerialization.data(withJSONObject: $0, options: .fragmentsAllowed) } ?? Data()
+    case 200..<300:
+      return try found.answer.map { try JSONSerialization.data(withJSONObject: $0, options: .fragmentsAllowed) } ?? Data()
     case 400: throw AppError.validation(message)
     case 401: throw AppError.unauthorized
     case 403: throw AppError.forbidden

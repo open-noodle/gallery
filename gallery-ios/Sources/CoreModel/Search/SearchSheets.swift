@@ -12,7 +12,8 @@ public struct PeopleSheet: Hashable, Sendable {
 
   /// `recentIds` are profile ids, newest first.
   public init(
-    _ people: [SearchPersonOption]?, filters: SearchFilters, fixed: SearchPerson?, recentIds: [String], prefs: SearchSheetPrefs, typed: String
+    _ people: [SearchPersonOption]?, filters: SearchFilters, fixed: SearchPerson?, recentIds: [String], prefs: SearchSheetPrefs,
+    typed: String
   ) {
     self.fixed = fixed
     selected = filters.people.filter { $0.filterId != fixed?.filterId }
@@ -69,7 +70,9 @@ public struct PlacesSheet: Hashable, Sendable {
 
   /// Countries are folded, so one large one does not push the others out of reach. `open` holds those opened by hand; what
   /// was typed opens a country at the cities it matches.
-  public init(_ countries: [SearchCountry]?, place: SearchPlace?, open: Set<String>, sort: SearchSheetPrefs.ListSort, typed: String) {
+  public init(
+    _ countries: [SearchCountry]?, place: SearchPlace?, open: Set<String>, sort: SearchSheetPrefs.ListSort, typed: String
+  ) {
     let query = foldedUnits(dartTrim(typed))
     func hit(_ name: String) -> Bool { foldedUnits(name).containsRun(query) }
     let ordered = sort == .name ? sortedByFoldedName(countries ?? []) { $0.name } : countries ?? []
@@ -143,10 +146,13 @@ public struct CameraSection: Hashable, Sendable {
       rows.append(SearchCameraMake(chosen.make, models: chosen.model.map { [SearchNamedCount($0)] } ?? []))
     }
     more = max(0, rows.count - Self.folded)
-    makes = showsAll ? rows : rows.enumerated().filter { $0.offset < Self.folded || $0.element.name == chosen?.make }.map(\.element)
+    makes =
+      showsAll ? rows : rows.enumerated().filter { $0.offset < Self.folded || $0.element.name == chosen?.make }.map(\.element)
   }
 
-  public static func toggled(_ tapped: SearchCamera, _ current: SearchCamera?) -> SearchCamera? { current == tapped ? nil : tapped }
+  public static func toggled(_ tapped: SearchCamera, _ current: SearchCamera?) -> SearchCamera? {
+    current == tapped ? nil : tapped
+  }
 }
 
 /// At least this many stars; tapping the minimum again clears it.

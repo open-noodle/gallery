@@ -86,7 +86,8 @@ public final class CleanupSession {
     self.store = store
     self.pageSize = pageSize
     self.trashEnabled = trashEnabled
-    key = target.monthDay.map { CleanupStoreKey.rewind(user: user, monthDay: $0) } ?? CleanupStoreKey.queue(user: user, target.queue)
+    key =
+      target.monthDay.map { CleanupStoreKey.rewind(user: user, monthDay: $0) } ?? CleanupStoreKey.queue(user: user, target.queue)
     state = CleanupState(target: target)
     state.filters = target.queue.isPaged ? filters ?? CleanupFilters(target.queue) : nil
   }
@@ -158,7 +159,9 @@ public final class CleanupSession {
 
   private func byYear(_ assets: [CleanupAsset]) -> [CleanupState.Year] {
     guard isRewind else { return [] }
-    return yearList.map { year in CleanupState.Year(year: year.year, count: year.count, assets: assets.filter { yearOf[$0.id] == year.year }) }
+    return yearList.map { year in
+      CleanupState.Year(year: year.year, count: year.count, assets: assets.filter { yearOf[$0.id] == year.year })
+    }
   }
 
   private func startOver() {
@@ -365,7 +368,8 @@ public final class CleanupSession {
     guard !back.isEmpty else { return [] }
     let present = Set(state.assets.map(\.id)), before = Set(beforeApply.map(\.id))
     // Pages that came since stay behind them.
-    state.assets = beforeApply.filter { present.contains($0.id) || back.contains($0.id) } + state.assets.filter { !before.contains($0.id) }
+    state.assets =
+      beforeApply.filter { present.contains($0.id) || back.contains($0.id) } + state.assets.filter { !before.contains($0.id) }
     state.years = byYear(state.assets)
     return back
   }

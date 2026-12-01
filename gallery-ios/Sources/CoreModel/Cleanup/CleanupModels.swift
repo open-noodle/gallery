@@ -63,8 +63,10 @@ public struct CleanupAsset: Hashable, Sendable {
   public let sharpness: Double?
 
   public init(
-    id: String, isVideo: Bool = false, fileName: String = "", localDateTime: String = "", thumbhash: String? = nil, width: Int? = nil,
-    height: Int? = nil, duration: Double? = nil, bytes: Int64 = 0, isFavorite: Bool = false, inAlbum: Bool = false, city: String? = nil,
+    id: String, isVideo: Bool = false, fileName: String = "", localDateTime: String = "", thumbhash: String? = nil,
+    width: Int? = nil,
+    height: Int? = nil, duration: Double? = nil, bytes: Int64 = 0, isFavorite: Bool = false, inAlbum: Bool = false,
+    city: String? = nil,
     kept: Bool = false, reason: CleanupBlurReason? = nil, sharpness: Double? = nil
   ) {
     self.id = id
@@ -139,7 +141,8 @@ public struct CleanupCalendar: Hashable, Sendable {
   public func progress(month: Int) -> CleanupMonth {
     let count = CalendarDay.lastDay(year: 2000, month: month).day
     let mine = days.filter { $0.monthDay / 100 == month && (1...count).contains($0.monthDay % 100) }
-    return CleanupMonth(reviewed: mine.count(where: \.isReviewed), days: count, toGo: mine.count { $0.assetCount > 0 && !$0.isReviewed })
+    return CleanupMonth(
+      reviewed: mine.count(where: \.isReviewed), days: count, toGo: mine.count { $0.assetCount > 0 && !$0.isReviewed })
   }
 
   public var completeMonths: Set<Int> { Set((1...12).filter { progress(month: $0).isComplete }) }

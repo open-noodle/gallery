@@ -2,7 +2,9 @@
 // `POST /search/options` with counts, or from an older Gallery server's suggestion lists, where every count is nil.
 
 /// The lists a server is asked for one by one, after availability.
-public enum SearchDimension: String, CaseIterable, Sendable { case total, time, people, tags, places, cameras, ratings, mediaTypes }
+public enum SearchDimension: String, CaseIterable, Sendable {
+  case total, time, people, tags, places, cameras, ratings, mediaTypes
+}
 
 /// Whether a list has anything at all for the scope, whatever its own filter says.
 public struct SearchAvailability: Hashable, Sendable {

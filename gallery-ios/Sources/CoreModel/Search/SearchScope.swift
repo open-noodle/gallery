@@ -60,7 +60,8 @@ public enum SearchScope: Hashable, Sendable {
     case let .person(id):
       SearchPerson(filterId: "\(id)", name: name ?? "", profile: PersonProfile(id: "\(id)", kind: .person))
     case let .spacePerson(space, id):
-      SearchPerson(filterId: "\(id)", name: name ?? "", profile: PersonProfile(id: "\(id)", kind: .spacePerson, space: "\(space)"))
+      SearchPerson(
+        filterId: "\(id)", name: name ?? "", profile: PersonProfile(id: "\(id)", kind: .spacePerson, space: "\(space)"))
     default: nil
     }
   }

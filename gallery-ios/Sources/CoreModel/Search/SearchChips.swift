@@ -197,7 +197,8 @@ public struct SearchSheetPrefs: Hashable, Sendable {
 
   /// From what was stored; anything unknown or missing is its default.
   public init(
-    collapsed: String? = nil, hidden: String? = nil, peopleSort: String? = nil, placesSort: String? = nil, peopleType: String? = nil
+    collapsed: String? = nil, hidden: String? = nil, peopleSort: String? = nil, placesSort: String? = nil,
+    peopleType: String? = nil
   ) {
     func names(_ text: String?) -> Set<String> { Set((text ?? "").split(separator: ",").map(String.init)) }
     self.collapsed = names(collapsed)
@@ -227,10 +228,12 @@ public struct SearchSheet: Hashable, Sendable {
   public let manageable: [SearchSheetSection]
 
   public init(
-    _ state: SearchState, in scope: SearchScope, wholeScope: SearchAvailability?, current: SearchAvailability?, prefs: SearchSheetPrefs
+    _ state: SearchState, in scope: SearchScope, wholeScope: SearchAvailability?, current: SearchAvailability?,
+    prefs: SearchSheetPrefs
   ) {
     let offered = SearchSheetSection.allCases.compactMap { row -> SearchSheetRow? in
-      let shown = row.section.map { state.filters.state(of: $0, in: scope, wholeScope: wholeScope, current: current) } ?? .available
+      let shown =
+        row.section.map { state.filters.state(of: $0, in: scope, wholeScope: wholeScope, current: current) } ?? .available
       guard shown != .hidden else { return nil }
       return SearchSheetRow(
         section: row, isActive: row.isActive(state.filters), isGreyed: shown == .greyed,

@@ -102,7 +102,8 @@ struct CleanupModelTests {
     defer { try? FileManager.default.removeItem(at: folder) }
     let store = CleanupFileStore(folder: folder)
     let keys = [
-      CleanupStoreKey.rewind(user: "u1", monthDay: 815), CleanupStoreKey.rewind(user: "u2", monthDay: 815), CleanupStoreKey.rewind(user: "u1", monthDay: 816),
+      CleanupStoreKey.rewind(user: "u1", monthDay: 815), CleanupStoreKey.rewind(user: "u2", monthDay: 815),
+      CleanupStoreKey.rewind(user: "u1", monthDay: 816),
       CleanupStoreKey.queue(user: "u1", .blurry), CleanupStoreKey.queue(user: "u1", .spaceHogs),
     ]
     #expect(Set(keys).count == 5 && keys[0] == "rewind-u1-815" && keys[4] == "space_hogs-u1")
@@ -122,7 +123,8 @@ struct CleanupModelTests {
 
   @Test func choicesAreRemembered() {
     var p = CleanupPrefs()
-    #expect(p.deckMode == .swipe && p.view(.blurry) == .swipe && p.filters(.spaceHogs) == CleanupFilters(.spaceHogs) && !p.overlaySeen)
+    #expect(
+      p.deckMode == .swipe && p.view(.blurry) == .swipe && p.filters(.spaceHogs) == CleanupFilters(.spaceHogs) && !p.overlaySeen)
     p.deckMode = .button
     p.set(.grid, .bursts)
     var blurry = CleanupFilters(.blurry), hogs = CleanupFilters(.spaceHogs)
@@ -144,7 +146,9 @@ struct CleanupModelTests {
     #expect(CleanupPrefs(saved: other.saved) == other)
   }
 
-  @Test(arguments: [nil, "", "nonsense", "[]", "7"]) func corruptIsDefault(saved: String?) { #expect(CleanupPrefs(saved: saved) == CleanupPrefs()) }
+  @Test(arguments: [nil, "", "nonsense", "[]", "7"]) func corruptIsDefault(saved: String?) {
+    #expect(CleanupPrefs(saved: saved) == CleanupPrefs())
+  }
 
   @Test func aDamagedChoiceIsItsDefaultAndTheRestStays() {
     let p = CleanupPrefs(saved: """
@@ -165,8 +169,12 @@ struct CleanupModelTests {
     func calendar() async throws -> CleanupCalendar { try answer.get() }
     func years(_: Int) async throws -> [CleanupYear] { [] }
     func photos(_: Int, year _: Int) async throws -> [CleanupAsset] { [] }
-    func page(_: CleanupQueue, after _: String?, limit _: Int, _: CleanupFilters) async throws -> CleanupPage { CleanupPage(items: [], groups: [], next: nil) }
-    func commit(_: CleanupCommit) async throws -> CleanupCommitted { CleanupCommitted(trashed: [], favorited: 0, kept: 0, skipped: []) }
+    func page(_: CleanupQueue, after _: String?, limit _: Int, _: CleanupFilters) async throws -> CleanupPage {
+      CleanupPage(items: [], groups: [], next: nil)
+    }
+    func commit(_: CleanupCommit) async throws -> CleanupCommitted {
+      CleanupCommitted(trashed: [], favorited: 0, kept: 0, skipped: [])
+    }
     func lookUp(_: [String]) async throws -> (inSpaces: Set<String>, external: Set<String>) { ([], []) }
     func duplicates() async throws -> [CleanupSeries] { [] }
     func resolve(_: [CleanupResolve]) async throws -> Set<String> { [] }
@@ -178,21 +186,29 @@ struct CleanupModelTests {
   @Test func theProbeDecides() async {
     let calendar = CleanupCalendar(days: [], daysReviewed: 3, streak: 2)
     #expect(await CleanupSupport.probe(.gallery, Probe(answer: .success(calendar))) == .supported(calendar))
-    for error in [AppError.gone, .forbidden, .unsupported] { #expect(await CleanupSupport.probe(.gallery, Probe(answer: .failure(error))) == .unsupported) }
-    for error in [AppError.offline, .unreachable, .unauthorized, .unverifiedNetwork, .validation("x"), .bug(CancellationError())] {
+    for error in [AppError.gone, .forbidden, .unsupported] {
+      #expect(await CleanupSupport.probe(.gallery, Probe(answer: .failure(error))) == .unsupported)
+    }
+    for error in [AppError.offline, .unreachable, .unauthorized, .unverifiedNetwork, .validation("x"), .bug(CancellationError())]
+    {
       let support = await CleanupSupport.probe(.gallery, Probe(answer: .failure(error)))
       #expect(support == .unavailable && support.asksAgain)
     }
     #expect(await CleanupSupport.probe(.stock, Probe(answer: .success(calendar))) == .unsupported)
     #expect(await CleanupSupport.probe(.unknown, Probe(answer: .success(calendar))) == .unknown)
-    #expect(!CleanupSupport.unsupported.asksAgain && !CleanupSupport.unknown.asksAgain && !CleanupSupport.supported(calendar).asksAgain)
+    #expect(
+      !CleanupSupport.unsupported.asksAgain && !CleanupSupport.unknown.asksAgain && !CleanupSupport.supported(calendar).asksAgain)
   }
 
   @Test func whatAServerIs() {
     #expect(CleanupServerKind(version: (3, 4, 2), declaredSyncTypes: ["SharedSpacesV1", "AssetsV1"]) == .gallery)
-    #expect(CleanupServerKind(version: (5, 11, 0), declaredSyncTypes: ["AssetsV1"]) == .stock && CleanupServerKind(version: (0, 0, 0), declaredSyncTypes: []) == .stock)
+    #expect(
+      CleanupServerKind(version: (5, 11, 0), declaredSyncTypes: ["AssetsV1"]) == .stock
+        && CleanupServerKind(version: (0, 0, 0), declaredSyncTypes: []) == .stock)
     #expect(CleanupServerKind(version: (0, 0, 0), declaredSyncTypes: nil) == .unknown)
-    #expect(CleanupServerKind(version: (5, 0, 0), declaredSyncTypes: nil) == .stock && CleanupServerKind(version: (5, 0, 1), declaredSyncTypes: nil) == .gallery)
+    #expect(
+      CleanupServerKind(version: (5, 0, 0), declaredSyncTypes: nil) == .stock
+        && CleanupServerKind(version: (5, 0, 1), declaredSyncTypes: nil) == .gallery)
     #expect(CleanupServerKind(version: (4, 9, 9), declaredSyncTypes: nil) == .stock)
   }
 
@@ -203,23 +219,31 @@ struct CleanupModelTests {
   }
 
   @Test func theNextDayIsTheNextWithPhotosToReview() {
-    let c = CleanupCalendar(days: [day(1224), day(101), day(816, 0), day(817, reviewed: true), day(818), day(815)], daysReviewed: 0, streak: 0)
+    let c = CleanupCalendar(
+      days: [day(1224), day(101), day(816, 0), day(817, reviewed: true), day(818), day(815)], daysReviewed: 0, streak: 0)
     #expect(c.nextUnreviewed(after: 815) == 818 && c.nextUnreviewed(after: 1224) == 101 && c.nextUnreviewed(after: 818) == 1224)
-    #expect(CleanupCalendar(days: [day(815), day(816, 0), day(817, reviewed: true)], daysReviewed: 0, streak: 0).nextUnreviewed(after: 815) == nil)
+    #expect(
+      CleanupCalendar(days: [day(815), day(816, 0), day(817, reviewed: true)], daysReviewed: 0, streak: 0).nextUnreviewed(
+        after: 815) == nil)
     #expect(monthDay(CalendarDay(year: 2024, month: 2, day: 29)) == 229)
   }
 
   @Test func aMonthIsCompleteWithEveryDayThatHasPhotosReviewed() {
     let days = [day(201, reviewed: true), day(202, 0, reviewed: true), day(229), day(301, reviewed: true), day(401, 0), day(231)]
     let c = CleanupCalendar(days: days, daysReviewed: 0, streak: 0)
-    #expect(c.progress(month: 2) == CleanupMonth(reviewed: 1, days: 29, toGo: 1) && c.progress(month: 4) == CleanupMonth(reviewed: 0, days: 30, toGo: 0))
-    #expect(c.completeMonths == [3] && !day(202, 0, reviewed: true).isReviewed && c.day(229)?.assetCount == 1 && c.day(230) == nil)
+    #expect(
+      c.progress(month: 2) == CleanupMonth(reviewed: 1, days: 29, toGo: 1)
+        && c.progress(month: 4) == CleanupMonth(reviewed: 0, days: 30, toGo: 0))
+    #expect(
+      c.completeMonths == [3] && !day(202, 0, reviewed: true).isReviewed && c.day(229)?.assetCount == 1 && c.day(230) == nil)
     #expect(CleanupMonth.shifted(12, by: 1) == 1 && CleanupMonth.shifted(1, by: -1) == 12 && CleanupMonth.shifted(6, by: 2) == 8)
   }
 
   @Test func aFinishedMonthGlowsOnce() {
     var glow = CleanupGlow()
-    #expect(glow.arrive([3]) == [] && glow.arrive([3, 4]) == [4] && glow.arrive([3, 4]) == [] && glow.arrive([4]) == [] && glow.arrive([3, 4]) == [3])
+    #expect(
+      glow.arrive([3]) == [] && glow.arrive([3, 4]) == [4] && glow.arrive([3, 4]) == [] && glow.arrive([4]) == []
+        && glow.arrive([3, 4]) == [3])
   }
 
   @Test func shadesAreByRank() {
@@ -241,7 +265,9 @@ struct CleanupModelTests {
     #expect(busiestYear(years)?.year == 2021 && busiestYear(years.reversed())?.year == 2021 && busiestYear([]) == nil)
   }
 
-  private func photo(_ id: String, _ city: String? = nil, kept: Bool = false) -> CleanupAsset { CleanupAsset(id: id, city: city, kept: kept) }
+  private func photo(_ id: String, _ city: String? = nil, kept: Bool = false) -> CleanupAsset {
+    CleanupAsset(id: id, city: city, kept: kept)
+  }
 
   @Test func theCityIsThatOfMostTheFirstToGetThere() {
     #expect(dominantCity(["A", "B", nil, "B", "A", "", "C"].map { photo("", $0) }) == "B")
@@ -249,11 +275,21 @@ struct CleanupModelTests {
   }
 
   @Test func couldFreeWaitsForEveryCard() {
-    let one = CleanupCardState.loaded(CleanupCount(count: 1, bytes: 10.6)), two = CleanupCardState.loaded(CleanupCount(count: 2, bytes: 5))
-    #expect(CleanupCardState.couldFree([one, .failed, two, .hidden]) == 16 && CleanupCardState.couldFree([one, .loading]) == nil && CleanupCardState.couldFree([]) == 0)
-    #expect(CleanupCardState(AppError.forbidden) == .hidden && CleanupCardState(AppError.offline) == .failed && CleanupCardState(CancellationError()) == .failed)
-    #expect(CleanupCount(count: 1, bytes: 1, analysedPercent: 99.9).isAnalysing && !CleanupCount(count: 1, bytes: 1, analysedPercent: 100).isAnalysing && !CleanupCount(count: 1, bytes: 1).isAnalysing)
-    #expect([wholeBytes(.nan), wholeBytes(.infinity), wholeBytes(1e300), wholeBytes(-5), wholeBytes(2.5)] == [0, 0, 1_000_000_000_000_000, 0, 3])
+    let one = CleanupCardState.loaded(CleanupCount(count: 1, bytes: 10.6)),
+      two = CleanupCardState.loaded(CleanupCount(count: 2, bytes: 5))
+    #expect(
+      CleanupCardState.couldFree([one, .failed, two, .hidden]) == 16 && CleanupCardState.couldFree([one, .loading]) == nil
+        && CleanupCardState.couldFree([]) == 0)
+    #expect(
+      CleanupCardState(AppError.forbidden) == .hidden && CleanupCardState(AppError.offline) == .failed
+        && CleanupCardState(CancellationError()) == .failed)
+    #expect(
+      CleanupCount(count: 1, bytes: 1, analysedPercent: 99.9).isAnalysing
+        && !CleanupCount(count: 1, bytes: 1, analysedPercent: 100).isAnalysing && !CleanupCount(count: 1, bytes: 1).isAnalysing)
+    #expect(
+      [wholeBytes(.nan), wholeBytes(.infinity), wholeBytes(1e300), wholeBytes(-5), wholeBytes(2.5)] == [
+        0, 0, 1_000_000_000_000_000, 0, 3,
+      ])
   }
 
   @Test func theTodayCardResumesWhereTheRewindWould() {
@@ -262,31 +298,47 @@ struct CleanupModelTests {
     var marks = CleanupMarks()
     for id in ["a", "q0", "q1", "gone"] { marks.mark(id, .trash) }
     let card = CleanupDayPhotos(years, photos: photos, marks: marks)
-    #expect(card.collage.map(\.id) == ["q0", "q1", "q2"] && card.preview.map(\.id) == ["q0", "q1", "q2", "q3"] && card.city == "Faro")
+    #expect(
+      card.collage.map(\.id) == ["q0", "q1", "q2"] && card.preview.map(\.id) == ["q0", "q1", "q2", "q3"] && card.city == "Faro")
     #expect(card.resume == .init(decided: 3, total: 7))
-    #expect(CleanupDayPhotos(years, photos: photos, marks: nil).resume == nil && CleanupDayPhotos([], photos: [:], marks: nil).collage == [])
+    #expect(
+      CleanupDayPhotos(years, photos: photos, marks: nil).resume == nil
+        && CleanupDayPhotos([], photos: [:], marks: nil).collage == [])
     var gone = CleanupMarks()
     gone.mark("gone", .keep)
     #expect(CleanupDayPhotos(years, photos: photos, marks: gone).resume == nil)
-    #expect(CleanupDayPhotos.yearsToLoad(years, hasMarks: true) == years && CleanupDayPhotos.yearsToLoad(years, hasMarks: false) == [years[1]] && CleanupDayPhotos.yearsToLoad([], hasMarks: false) == [])
+    #expect(
+      CleanupDayPhotos.yearsToLoad(years, hasMarks: true) == years
+        && CleanupDayPhotos.yearsToLoad(years, hasMarks: false) == [years[1]]
+        && CleanupDayPhotos.yearsToLoad([], hasMarks: false) == [])
   }
 
   @Test func queues() {
     #expect(CleanupQueue.allCases.filter(\.isPaged) == [.spaceHogs, .bursts, .screenshots, .blurry])
-    #expect(CleanupQueue.allCases.filter { !$0.commits } == [.duplicates] && CleanupQueue.allCases.filter { !$0.isCounted } == [.rewind])
+    #expect(
+      CleanupQueue.allCases.filter { !$0.commits } == [.duplicates] && CleanupQueue.allCases.filter { !$0.isCounted } == [.rewind]
+    )
     #expect(CleanupQueue.allCases.filter(\.hasFilters) == [.spaceHogs, .blurry])
-    #expect(CleanupQueue.quickWins == [.spaceHogs, .bursts, .screenshots, .duplicates, .blurry] && CleanupQueue.withCover == [.spaceHogs, .screenshots, .blurry])
+    #expect(
+      CleanupQueue.quickWins == [.spaceHogs, .bursts, .screenshots, .duplicates, .blurry]
+        && CleanupQueue.withCover == [.spaceHogs, .screenshots, .blurry])
     #expect(chunked(Array(1...5), 2) == [[1, 2], [3, 4], [5]] && chunked([Int]()) == [])
     let defaults = CleanupFilters(.blurry)
-    #expect(defaults.strictness == .balanced && defaults.reason == .all && defaults.hidesFaces && defaults.type == .video && defaults.minSize == 104_857_600 && defaults.isDefault)
+    #expect(
+      defaults.strictness == .balanced && defaults.reason == .all && defaults.hidesFaces && defaults.type == .video
+        && defaults.minSize == 104_857_600 && defaults.isDefault)
   }
 
   // MARK: Requests
 
   @Test func aCommitIsCutIntoThousands() {
     func ids(_ p: String, _ n: Int) -> [String] { (0..<n).map { "\(p)\($0)" } }
-    let requests = CleanupCommit.requests(.rewind, trash: ids("t", 1100), favorite: ids("f", 1050), keep: ids("k", 2150), completeMonthDay: 815)
-    #expect(requests.map { [$0.trash.count, $0.favorite.count, $0.keep.count] } == [[1000, 1000, 1000], [100, 50, 1000], [0, 0, 150]])
+    let requests = CleanupCommit.requests(
+      .rewind, trash: ids("t", 1100), favorite: ids("f", 1050), keep: ids("k", 2150), completeMonthDay: 815)
+    #expect(
+      requests.map { [$0.trash.count, $0.favorite.count, $0.keep.count] } == [
+        [1000, 1000, 1000], [100, 50, 1000], [0, 0, 150],
+      ])
     #expect(requests.map(\.completeMonthDay) == [nil, nil, 815] && requests.allSatisfy { $0.queue == .rewind })
     #expect(requests[1].trash.first == "t1000" && requests[2].keep.last == "k2149")
     #expect(CleanupCommit.requests(.blurry, trash: [], favorite: [], keep: [], completeMonthDay: nil) == [])
@@ -298,6 +350,7 @@ struct CleanupModelTests {
     func asks(_ count: Int, spaces: Int = 0, external: Int = 0, on: Bool = true) -> Bool {
       CleanupTrashCheck(trashCount: count, inSpaces: spaces, external: external, trashEnabled: on).needsConfirmation
     }
-    #expect(!asks(3) && asks(3, spaces: 1) && asks(3, external: 1) && asks(1, on: false) && !asks(0, spaces: 1, external: 1, on: false))
+    #expect(
+      !asks(3) && asks(3, spaces: 1) && asks(3, external: 1) && asks(1, on: false) && !asks(0, spaces: 1, external: 1, on: false))
   }
 }

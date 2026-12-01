@@ -25,7 +25,9 @@ public struct CleanupCalls: CleanupServer {
 
   public func calendar() async throws -> CleanupCalendar {
     let calendar = try await cleanup.getCleanupCalendar(tz: zone().identifier)
-    let days = calendar.days.map { CleanupDay(monthDay: $0.monthDay, assetCount: $0.assetCount, wasReviewed: $0.reviewedAt.valueOrNil != nil) }
+    let days = calendar.days.map {
+      CleanupDay(monthDay: $0.monthDay, assetCount: $0.assetCount, wasReviewed: $0.reviewedAt.valueOrNil != nil)
+    }
     return CleanupCalendar(days: days, daysReviewed: calendar.daysReviewed, streak: calendar.streak)
   }
 
@@ -39,13 +41,16 @@ public struct CleanupCalls: CleanupServer {
 
   // MARK: Queues
 
-  public func page(_ queue: CleanupQueue, after cursor: String?, limit: Int, _ filters: CleanupFilters) async throws -> CleanupPage {
+  public func page(_ queue: CleanupQueue, after cursor: String?, limit: Int, _ filters: CleanupFilters) async throws
+    -> CleanupPage
+  {
     let sent = Sent(filters)
     let page = try await cleanup.getCleanupQueue(
       queue: .init(rawValue: queue.rawValue), cursor: cursor, hideFaces: sent.hidesFaces, limit: limit, minSize: sent.minSize,
       reason: sent.reason, strictness: sent.strictness, type: sent.type
     )
-    return CleanupPage(items: page.items.map { CleanupAsset($0) }, groups: page.groups.map { CleanupSeries($0) }, next: page.nextCursor.valueOrNil)
+    return CleanupPage(
+      items: page.items.map { CleanupAsset($0) }, groups: page.groups.map { CleanupSeries($0) }, next: page.nextCursor.valueOrNil)
   }
 
   /// Without filters on the overview, with those of its pages on a queue's own screen.
@@ -150,8 +155,10 @@ extension CleanupAsset {
   init(_ dto: DTO.CleanupAssetDto) {
     self.init(
       id: dto.id, isVideo: dto.type == .video, fileName: dto.originalFileName, localDateTime: dto.localDateTime,
-      thumbhash: dto.thumbhash.valueOrNil, width: dto.width.valueOrNil, height: dto.height.valueOrNil, duration: dto.duration.valueOrNil,
-      bytes: wholeBytes(dto.fileSize), isFavorite: dto.isFavorite, inAlbum: dto.inAlbum, city: dto.city.valueOrNil, kept: dto.kept,
+      thumbhash: dto.thumbhash.valueOrNil, width: dto.width.valueOrNil, height: dto.height.valueOrNil,
+      duration: dto.duration.valueOrNil,
+      bytes: wholeBytes(dto.fileSize), isFavorite: dto.isFavorite, inAlbum: dto.inAlbum, city: dto.city.valueOrNil,
+      kept: dto.kept,
       reason: dto.reason.flatMap { CleanupBlurReason(rawValue: $0.rawValue) }, sharpness: dto.sharpness.valueOrNil
     )
   }
@@ -179,7 +186,8 @@ extension CleanupSeries {
 
   init(_ dto: DTO.DuplicateResponseDto) {
     self.init(
-      id: dto.duplicateId, assets: dto.assets.map { CleanupAsset($0) }, suggested: Set(dto.suggestedKeepAssetIds), source: .duplicates
+      id: dto.duplicateId, assets: dto.assets.map { CleanupAsset($0) }, suggested: Set(dto.suggestedKeepAssetIds),
+      source: .duplicates
     )
   }
 }

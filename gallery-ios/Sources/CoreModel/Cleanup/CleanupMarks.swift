@@ -140,7 +140,10 @@ public actor CleanupFileStore: CleanupStore {
   public init(folder: URL) { self.folder = folder }
 
   private func file(_ key: String) -> URL {
-    let safe = String(key.unicodeScalars.map { $0.isASCII && ($0.properties.isAlphabetic || "0123456789_.-".unicodeScalars.contains($0)) ? Character($0) : "_" })
+    let safe = String(
+      key.unicodeScalars.map {
+        $0.isASCII && ($0.properties.isAlphabetic || "0123456789_.-".unicodeScalars.contains($0)) ? Character($0) : "_"
+      })
     return folder.appendingPathComponent(safe + ".json")
   }
 

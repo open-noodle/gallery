@@ -15,11 +15,15 @@ struct FixtureCoverageTests {
   static let runners = [
     Runner(
       file: "scroll_drain/scroll_drain.json", test: "ScrollDrainFixtureTests",
-      functions: ["decideScrollDrain", "findMatchingSegmentIndex", "segmentsAreOverview", "drainableSegments", "decideScrollResolve"], tags: []
+      functions: [
+        "decideScrollDrain", "findMatchingSegmentIndex", "segmentsAreOverview", "drainableSegments", "decideScrollResolve",
+      ], tags: []
     ),
     Runner(
       file: "collection_sort/collection_sort.json", test: "CollectionSortFixtureTests",
-      functions: ["filterAndSortSpaceAlbums", "filterAndSortSpaces", "spaceAlbumSortMode", "spaceSortMode", "spaceAlbumSortModes"], tags: []
+      functions: [
+        "filterAndSortSpaceAlbums", "filterAndSortSpaces", "spaceAlbumSortMode", "spaceSortMode", "spaceAlbumSortModes",
+      ], tags: []
     ),
     Runner(file: "actions/appendix-b.json", test: "SelectionActionFixtureTests", functions: [], tags: []),
     Runner(file: "actions/viewer-eligibility.json", test: "ViewerActionFixtureTests", functions: [], tags: []),
@@ -78,14 +82,18 @@ struct FixtureCoverageTests {
   }
 
   static func functions(_ json: [String: Any]) -> Set<String> {
-    Set((json["cases"] as? [[String: Any]] ?? []).flatMap { ($0["steps"] as? [[String: Any]] ?? []).compactMap { $0["fn"] as? String } })
+    Set(
+      (json["cases"] as? [[String: Any]] ?? []).flatMap {
+        ($0["steps"] as? [[String: Any]] ?? []).compactMap { $0["fn"] as? String }
+      })
   }
 
   @Test func everyFileIsRunOrWaitsForASlice() {
     let found = Set(Fixtures.files().filter { !Self.prose.contains($0) }.map(Self.unit))
     let run = Set(Self.runners.map(\.file)), waiting = Set(Self.pending.keys), other = Set(Self.elsewhere.keys)
     #expect(found == run.union(waiting).union(other))
-    #expect(run.isDisjoint(with: waiting) && run.isDisjoint(with: other) && waiting.isDisjoint(with: other), "both run and pending")
+    #expect(
+      run.isDisjoint(with: waiting) && run.isDisjoint(with: other) && waiting.isDisjoint(with: other), "both run and pending")
   }
 
   @Test func everyFunctionIsOneTheRunnerHas() {
@@ -98,7 +106,8 @@ struct FixtureCoverageTests {
     // The runners take every case of their file, so a case counts unless it has no steps to run or shares its id.
     for runner in Self.runners where !runner.functions.isEmpty {
       let cases = Fixtures.suite(String(runner.file.split(separator: "/")[0])).cases
-      #expect(!cases.isEmpty && cases.allSatisfy { !$0.steps.isEmpty } && Set(cases.map(\.id)).count == cases.count, "\(runner.file)")
+      #expect(
+        !cases.isEmpty && cases.allSatisfy { !$0.steps.isEmpty } && Set(cases.map(\.id)).count == cases.count, "\(runner.file)")
     }
   }
 
@@ -120,7 +129,9 @@ struct FixtureCoverageTests {
     for file in Fixtures.files(in: tests) where file.hasSuffix(".swift") {
       sources += try String(contentsOf: tests.appendingPathComponent(file), encoding: .utf8)
     }
-    for name in Self.runners.map(\.test) + Self.elsewhere.values.map(\.test) { #expect(sources.contains("struct \(name)"), "\(name)") }
+    for name in Self.runners.map(\.test) + Self.elsewhere.values.map(\.test) {
+      #expect(sources.contains("struct \(name)"), "\(name)")
+    }
   }
 
   @Test func iOSFixturesAreRunToo() {
@@ -130,6 +141,8 @@ struct FixtureCoverageTests {
   @Test func tagsAreFoundWhereverTheyAre() {
     let file: [String: Any] = ["tags": ["a"], "cases": [["tags": ["b"]]], "syncs": [["expected": ["x": [["tags": ["c"]]]]]]]
     #expect(Self.tags(file) == ["a", "b", "c"])
-    #expect(Self.unit(of: "sync/deletes/sync-1-stream-1.ndjson") == "sync/deletes" && Self.unit(of: "sync/README.md") == "sync/README.md")
+    #expect(
+      Self.unit(of: "sync/deletes/sync-1-stream-1.ndjson") == "sync/deletes"
+        && Self.unit(of: "sync/README.md") == "sync/README.md")
   }
 }
