@@ -425,7 +425,7 @@ class DatabaseCollectionsTest {
   private suspend fun <T> World.following(flow: Flow<T>, block: suspend (next: suspend () -> T, isQuiet: suspend () -> Boolean) -> Unit) = coroutineScope {
     val seen = Channel<T>(Channel.UNLIMITED)
     val job = launch(Dispatchers.Default) { flow.collect { seen.send(it) } }
-    block({ withTimeout(5_000) { seen.receive() } }, { withTimeoutOrNull(300) { seen.receive() } == null })
+    block({ withTimeout(LONG) { seen.receive() } }, { withTimeoutOrNull(300) { seen.receive() } == null })
     job.cancel()
   }
 

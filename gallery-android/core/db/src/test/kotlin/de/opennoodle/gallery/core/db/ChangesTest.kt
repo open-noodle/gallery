@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.db
 import de.opennoodle.gallery.core.api.AlbumSelection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -31,7 +32,7 @@ class ChangesTest {
   }
 
   @Test
-  fun `a screen hears of every table the timeline reads, and of no other`() = world {
+  fun `a screen hears of every table the timeline reads, and of no other`() = listening { heard ->
     asset("theirs", owner = "peer", library = "library", stack = "stack")
     member("space")
     album("camera", camera = true)
@@ -50,16 +51,13 @@ class ChangesTest {
       "device_album_choice" to { album("camera", AlbumSelection.Selected, camera = true) },
     )
     assertEquals(timelineTables, writes.keys)
-    watching {
-      next()
-      for ((table, write) in writes) {
-        write()
-        runCatching { next() }.onFailure { throw AssertionError("no emission for $table") }
-      }
-      while (!isQuiet()) continue
-      db.write { upsert(RemoteTable.Person, id("p"), 0L, 0L, id(viewer), "P", null, false, false, null, null) }
-      assertTrue(isQuiet())
+    assertTrue("as it is", heard() > 0)
+    for ((table, write) in writes) {
+      write()
+      assertTrue("no emission for $table", heard() > 0)
     }
+    db.write { upsert(RemoteTable.Person, id("p"), 0L, 0L, id(viewer), "P", null, false, false, null, null) }
+    assertEquals(0, heard())
   }
 
   @Test
@@ -145,9 +143,9 @@ class ChangesTest {
   fun `a slow collector holds up no write`() = world {
     coroutineScope {
       val job = launch(Dispatchers.Default) {
-        db.observe("SELECT * FROM shared_space_asset") { }.collect { delay(60_000) }
+        db.observe("SELECT * FROM shared_space_asset") { }.collect { awaitCancellation() }
       }
-      withTimeout(10_000) { repeat(300) { i -> inSpace("space", "asset $i") } }
+      withTimeout(LONG) { repeat(300) { i -> inSpace("space", "asset $i") } }
       job.cancelAndJoin()
     }
   }
@@ -168,7 +166,7 @@ class ChangesTest {
         }
       }
       writing.receive()
-      assertEquals(1L, withTimeout(5_000) { db.read { long("SELECT count(*) FROM remote_asset") } })
+      assertEquals(1L, withTimeout(LONG) { db.read { long("SELECT count(*) FROM remote_asset") } })
       db.read {
         assertEquals(1L, long("SELECT count(*) FROM remote_asset"))
         finish.send(Unit)
@@ -190,7 +188,7 @@ class ChangesTest {
     asset("a")
     coroutineScope {
       val results = List(50) { async(Dispatchers.Default) { db.read { long("SELECT count(*) FROM remote_asset") } } }
-      assertEquals(50L, withTimeout(10_000) { results.sumOf { it.await() } })
+      assertEquals(50L, withTimeout(LONG) { results.sumOf { it.await() } })
     }
   }
 

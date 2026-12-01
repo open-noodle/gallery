@@ -18,6 +18,8 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.model.SpaceRole
+import de.opennoodle.gallery.core.rest.LONG
+import de.opennoodle.gallery.core.rest.patient
 import de.opennoodle.gallery.testing.ContractDispatcher
 import de.opennoodle.gallery.testing.ContractFixtures
 import kotlinx.coroutines.CoroutineScope
@@ -85,7 +87,7 @@ class LiveCollectionListsTest {
     web.start()
     val sessions = Sessions(Session(AccountKey(me, "here"), 1))
     val registry = ServerLists(scope, sessions, MutableStateFlow(ServerLink("x", ServerState.Reachable)), cache)
-    return LiveCollectionLists(registry, { everything }) { HttpTransport(OkHttpClient(), { web.url("/api") }) }
+    return LiveCollectionLists(registry, { everything }) { HttpTransport(OkHttpClient().patient(), { web.url("/api") }) }
   }
 
   private fun answering(answer: (String) -> Pair<Int, String>): LiveCollectionLists = lists(RemoteId(1, 1), object : Dispatcher() {
@@ -107,7 +109,7 @@ class LiveCollectionListsTest {
   private fun <T> recorded(server: String, block: suspend Recorded.(LiveCollectionLists) -> T): T = runBlocking {
     val recorded = Recorded(server)
     val lists = lists(recorded.id("me"), recorded.contract)
-    withTimeout(20_000) { recorded.block(lists) }.also { assertEquals(emptyList<String>(), recorded.contract.unmatched) }
+    withTimeout(LONG) { recorded.block(lists) }.also { assertEquals(emptyList<String>(), recorded.contract.unmatched) }
   }
 
   private suspend fun <T> ServerList<T>.read(): T {

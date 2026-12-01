@@ -26,6 +26,12 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
+/** Longer than anything takes, however busy the machine is: to be at its end is to have failed. In milliseconds. */
+const val LONG = 120_000L
+
+/** For a whole test. */
+const val LONGEST = 5 * LONG
+
 /** As much of the server as a sync talks to. What it streams is [Script]ed or comes from a [Model]. */
 class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoCloseable {
   val web = MockWebServer().also { it.dispatcher = this }
@@ -137,7 +143,7 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
         sink.flush()
         holding.incrementAndGet()
         try {
-          latch.await(30, TimeUnit.SECONDS)
+          latch.await(LONGEST, TimeUnit.MILLISECONDS)
         } finally {
           holding.decrementAndGet()
         }

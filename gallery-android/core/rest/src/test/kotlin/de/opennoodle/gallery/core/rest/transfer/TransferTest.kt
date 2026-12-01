@@ -31,6 +31,9 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.rest.LONG
+import de.opennoodle.gallery.core.rest.awaitLong
+import de.opennoodle.gallery.core.rest.patient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -59,7 +62,6 @@ import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /** Photos onto this phone, to another app, and as a link. */
 class TransferTest {
@@ -107,7 +109,7 @@ class TransferTest {
   private val sessions = runBlocking { SessionManager.restore(scope, store, emptyList()) { throw it } }
   private val log by lazy { FileLog({ folder.root.resolve("log") }, Redactor()) }
   private val connection = ServerConnection(
-    scope, sessions, galleryHttpClient(ClientIdentity("1", "m"), log), { emptyList() }, network, MutableStateFlow(false), log,
+    scope, sessions, galleryHttpClient(ClientIdentity("1", "m"), log).patient(), { emptyList() }, network, MutableStateFlow(false), log, waits = patient,
   )
   private val session: Session by lazy {
     runBlocking {
@@ -213,11 +215,11 @@ class TransferTest {
     val hold = CountDownLatch(1)
     original("a")
     original("b")
-    before = { if ("${id("a")}" in it.url.encodedPath) null.also { hold.await(10, TimeUnit.SECONDS) } else null }
+    before = { if ("${id("a")}" in it.url.encodedPath) null.also { hold.awaitLong() } else null }
     val running = downloads.start(listOf(photo("a"), photo("b")))
-    withTimeout(10_000) { tasks.tasks.first { all -> all.values.any { it.label == "b.jpg" && it.state == TaskState.Done() } } }
+    withTimeout(LONG) { tasks.tasks.first { all -> all.values.any { it.label == "b.jpg" && it.state == TaskState.Done() } } }
     tasks.cancel(shown().single { it.label == "a.jpg" }.id)
-    val result = withTimeout(5_000) { running.await() }
+    val result = withTimeout(LONG) { running.await() }
     hold.countDown()
     assertEquals(listOf(id("b")) to listOf(id("a")), result.done to result.cancelled)
     assertEquals(emptyMap<RemoteId, AppError>(), result.failed)
@@ -229,10 +231,14 @@ class TransferTest {
   fun `few at once, and all in the end`() = runBlocking {
     var most = 0
     var now = 0
+    val two = CountDownLatch(2)
     val names = List(12) { "p$it" }
     names.forEach { original(it) }
     before = {
       synchronized(this@TransferTest) { most = maxOf(most, ++now) }
+      // The first waits for a second beside it.
+      two.countDown()
+      two.awaitLong()
       Thread.sleep(20)
       synchronized(this@TransferTest) { now-- }
       null
@@ -253,12 +259,12 @@ class TransferTest {
   fun `the end of the session ends it`() = runBlocking {
     val hold = CountDownLatch(1)
     original("a")
-    before = { null.also { hold.await(10, TimeUnit.SECONDS) } }
+    before = { null.also { hold.awaitLong() } }
     val running = downloads.start(listOf(photo("a")))
     while (asked.isEmpty()) delay(5)
     sessions.signOut()
     hold.countDown()
-    val result = withTimeout(5_000) { running.await() }
+    val result = withTimeout(LONG) { running.await() }
     assertEquals(emptyList<RemoteId>(), result.done)
     assertEquals(0, phone.files.size)
     assertEquals(emptyList<String>(), phone.pending)
@@ -371,9 +377,9 @@ class TransferTest {
     val hold = CountDownLatch(1)
     original("a")
     original("b")
-    before = { if ("${id("b")}" in it.url.encodedPath) null.also { hold.await(10, TimeUnit.SECONDS) } else null }
+    before = { if ("${id("b")}" in it.url.encodedPath) null.also { hold.awaitLong() } else null }
     val running = shares.prepare(listOf(photo("a"), photo("b")), ShareQuality.Original)
-    withTimeout(10_000) { tasks.tasks.first { it.values.singleOrNull()?.state == TaskState.Running(1_000, 2_000) } }
+    withTimeout(LONG) { tasks.tasks.first { it.values.singleOrNull()?.state == TaskState.Running(1_000, 2_000) } }
     assertEquals(listOf("a.jpg"), left())
     tasks.cancel(shown().single().id)
     running.join()

@@ -88,6 +88,7 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
 
   fun user(name: String) = users.getOrPut(name) { User(name) }
 
+  @Synchronized
   fun of(user: User) = assets.values.filter { it.owner == user.id }
 
   fun used(user: User) = of(user).sumOf { it.bytes.size.toLong() }
