@@ -479,10 +479,11 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 13.5 | Badges: video and duration, Live Photo, GIF, favorite, storage state, stack, space badge (color only for exactly one space; can be hidden) (e), upload state |
 | 13.6 | Prefer remote images; storage indicator switch |
 | 13.7 | Empty states (no photos, no permission, all filtered), first-sync state, skeleton, wave |
-| 13.8 | Disk cache of small thumbnails; prefetch; memory pressure |
+| 13.8 | Disk cache of small thumbnails; memory pressure. In view first and in reading order, then the screens around it, then the rest of the library in the background, newest first, up to the limit (owner, 2026-12-01) |
 | 13.9 | VoiceOver for every density |
 | 13.10 | Photos taken offline appear, merge and keep their place |
 | 13.11 | Status-bar tap scrolls the top page's grid to the top, and only that one (e) |
+| 13.12 | Limits of the thumbnail and preview caches as settings, 1 GB each to start (Android 4.12); a smaller one holds at once. What each uses, how many thumbnails are on the device and why loading rests are visible in settings and as one row of the account sheet (owner, 2026-12-01) |
 
 **14. Years, Months, scrubber, library view**
 
