@@ -334,6 +334,37 @@ struct DeviceIndexTests {
     }
   }
 
+  // For downloads (16.6)
+
+  /// Hashed at once, although nobody is signed in and the hasher does not run, and then the server's: nothing is sent.
+  @Test func aPhotoTheAppSavedIsHashedAtOnceAndNotBackedUpAgain() async throws {
+    try await running(signedIn: false) { _ in } body: { w in
+      try await w.eventually { w.index.index.value.phase == .upToDate }
+      let account = w.rig.account, session = Session(account: account, generation: 1)
+      try await w.rig.db.write { tx in
+        try tx.startSession(session)
+        var row = RemoteAssetRow(
+          id: RemoteId(high: 5, low: 5), ownerId: account.userId, checksum: sha1("the download"), name: "1.jpg", type: "image",
+          visibility: "timeline", createdAt: 1, updatedAt: 1
+        )
+        row.uploadedAt = 1
+        try tx.upsertAssets([row], viewer: account.userId, now: 5, zone: .gmt)
+        try tx.completeSync(session, now: 5)
+      }
+      try await w.rig.choose(Phone.recents, .selected)
+      let id = w.rig.phone.add("1.jpg", content: "the download", video: "moving")
+      let saved = SavedPhotos(w.index, w.rig.phone, w.rig.phone)
+      #expect(await w.advancing { await saved.take([DeviceKey(id), DeviceKey("nowhere")]) } == 1)
+      let row = try #require(try await w.rig.row(id))
+      #expect(row.checksum == sha1("the download") && row.paired == sha1("moving") && !row.isInherited)
+      guard case let .page(items, _) = try await w.rig.db.read({ try $0.backupWork(session, limit: 10, hashedOnly: false) }) else {
+        Issue.record("no plan")
+        return
+      }
+      #expect(items.allSatisfy { $0.device != DeviceKey(id) || $0.task != .upload })
+    }
+  }
+
   // For the uploader
 
   @Test func theUploaderReadsTheVersionAgainAndStoresWhatItSent() async throws {

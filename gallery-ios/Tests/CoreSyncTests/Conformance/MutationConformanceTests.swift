@@ -31,7 +31,14 @@ struct MutationConformanceTests {
     }
 
     func deleteEverywhere(_ copies: [DeviceKey]) async -> CopyDeletion { ask("everywhere", copies) }
-    func removeCopies(_ copies: [DeviceKey]) async -> CopyDeletion { ask("copies", copies) }
+
+    func check(_ copies: [DeviceKey]) async -> CheckedCopies {
+      state.withLock { $0.asked.append(("check", copies)) }
+      let version = DeviceVersion(adjustedAt: nil, createdAt: 0, width: nil, height: nil, resourceName: "")
+      return CheckedCopies(sure: Dictionary(uniqueKeysWithValues: copies.map { ($0, version) }))
+    }
+
+    func remove(_ checked: CheckedCopies) async -> CopyDeletion { ask("remove", Array(checked.sure.keys)) }
   }
 
   final class Scene: Sendable {
@@ -440,12 +447,12 @@ struct MutationConformanceTests {
       s.assets.forgetCalls()
       let locked = await s.perform(.lock(ids("b"), copies: [copy]))
       #expect(locked.copiesDeleted == 1)
-      #expect(s.device.asked == ["everywhere", "copies"], "a locked photo's copy goes only where the server has its bytes")
+      #expect(s.device.asked == ["everywhere", "check", "remove"], "a locked photo's copy goes only where the server has its bytes")
       s.assets.forgetCalls()
       s.assets.instead { _ in .json(["message": "no"], 403) }
       let refused = await s.perform(.lock(ids("c"), copies: [copy]))
       #expect(refused.copiesDeleted == 0 && refused.copiesKept == 1)
-      #expect(s.device.asked.count == 2)
+      #expect(s.device.asked == ["everywhere", "check", "remove", "check"])
     }
   }
 }

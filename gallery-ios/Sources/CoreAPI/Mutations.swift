@@ -115,8 +115,22 @@ public protocol DeviceDeletion: Sendable {
   /// The user was told that they go everywhere, so no copy has to stay anywhere.
   func deleteEverywhere(_ copies: [DeviceKey]) async -> CopyDeletion
 
-  /// Only those that the server has byte for byte, as it says now and not as it was last synced (33.4).
-  func removeCopies(_ copies: [DeviceKey]) async -> CopyDeletion
+  /// Which of them the server has byte for byte, as their bytes are read and the server asked now (33.4).
+  func check(_ copies: [DeviceKey]) async -> CheckedCopies
+
+  /// Those that are still as they were checked.
+  func remove(_ checked: CheckedCopies) async -> CopyDeletion
+}
+
+/// `sure` are safe on the server as of these versions.
+public struct CheckedCopies: Sendable {
+  public var sure: [DeviceKey: DeviceVersion]
+  public var kept: [DeviceKey: CopyRefusal]
+
+  public init(sure: [DeviceKey: DeviceVersion] = [:], kept: [DeviceKey: CopyRefusal] = [:]) {
+    self.sure = sure
+    self.kept = kept
+  }
 }
 
 /// Between every plan that lists photos of this device and the photo library. Off in all builds; nothing in the app turns it on.
@@ -129,10 +143,11 @@ public struct NoDeviceDeletion: DeviceDeletion {
   public init() {}
   public var isAllowed: Bool { false }
   public func deleteEverywhere(_: [DeviceKey]) async -> CopyDeletion { CopyDeletion() }
-  public func removeCopies(_: [DeviceKey]) async -> CopyDeletion { CopyDeletion() }
+  public func check(_: [DeviceKey]) async -> CheckedCopies { CheckedCopies() }
+  public func remove(_: CheckedCopies) async -> CopyDeletion { CopyDeletion() }
 }
 
-/// Whether the server has these bytes now. `video` is of a Live Photo.
+/// Whether the server has these bytes now, in a photo that is not in its trash. `video` is of a Live Photo.
 public protocol CopyCheck: Sendable {
   func refusals(_ copies: [DeviceKey: CopyDigest]) async -> [DeviceKey: CopyRefusal]
 }

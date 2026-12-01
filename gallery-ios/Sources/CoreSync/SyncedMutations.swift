@@ -105,10 +105,10 @@ public final class SyncedMutations: AssetMutations {
       await visibility(ids, "timeline", run)
       return await run.result { .lock($0) }
     case let .lock(ids, copies):
+      // Its bytes are on the server alone then, so it has to have them; locked, it does not say so any more.
+      let checked = device.isAllowed && !copies.isEmpty ? await device.check(copies) : CheckedCopies()
       await visibility(ids, "locked", run)
-      let result = await run.result()
-      // Its bytes are on the server alone then, so it has to have them.
-      return await afterwards(result, copies) { await $0.removeCopies($1) }
+      return await afterwards(await run.result(), copies) { device, _ in await device.remove(checked) }
     case let .trash(ids, copies): return await trash(ids, copies, run)
     case let .restore(ids):
       await run.steps(ids) { try await $0.restore($1) } patch: { try $0.patchRestored($1, at: $2) }
@@ -122,7 +122,7 @@ public final class SyncedMutations: AssetMutations {
     case let .unstack(ids, stacks):
       await run.whole(ids) { try await $0.unstack(stacks) } patch: { try $0.patchUnstacked(stacks, at: $1) }
       return await run.result()
-    case let .removeCopies(copies): return await onDevice(copies) { await $0.removeCopies($1) }
+    case let .removeCopies(copies): return await onDevice(copies) { await $0.remove(await $0.check($1)) }
     case let .deleteDevicePhotos(copies): return await onDevice(copies) { await $0.deleteEverywhere($1) }
     }
   }

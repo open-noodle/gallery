@@ -28,6 +28,27 @@ struct ViewerLibraryTests {
     }
   }
 
+  /// Of a selection (16): all at once, each as the viewer has it, and nothing for what is not there.
+  @Test func theRowsOfASelectionAreTheViewersRows() async throws {
+    try await world { w in
+      try await w.asset("a", owner: "bob", visibility: "archive", deleted: true, stack: "s", favorite: true)
+      let merged = try await w.photo("p", checksum: "x", style: .livePhoto)
+      try await w.asset("b", checksum: "x")
+      let device = try await w.photo("q")
+      let library = library(w)
+      let keys = [try await key(w, "a"), RowKey(low: merged), RowKey(low: device), RowKey(low: 999), RowKey(high: 1, low: merged)]
+      let rows = try await library.rows(of: keys)
+      #expect(Set(rows.map(\.ref.row)) == Set(keys.prefix(3)) && rows.count == 3)
+      for row in rows { #expect(try await library.row(row.ref.row) == row) }
+      let mine = ActionPhoto(try #require(rows.first { $0.ref.remote == w.id("a") }), viewer: w.id("viewer"))
+      #expect(!mine.isOwned && mine.visibility == .archive && mine.isTrashed && mine.isFavorite && mine.stack == w.id("s").description)
+      let bobs = ActionPhoto(try #require(rows.first { $0.ref.remote == w.id("a") }), viewer: w.id("bob"))
+      #expect(bobs.isOwned)
+      let alone = ActionPhoto(try #require(rows.first { $0.ref.remote == nil }), viewer: nil)
+      #expect(!alone.isOwned && alone.stack == nil)
+    }
+  }
+
   @Test func whatMovesIsToldApart() async throws {
     try await world { w in
       try await w.asset("video", type: "video", duration: 9)

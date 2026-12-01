@@ -8,6 +8,8 @@ struct LintTests {
     let why: String
     /// Modules that may.
     let except: Set<String>
+    /// Or files, by their names.
+    var files: Set<String> = []
   }
 
   static let rules = [
@@ -18,18 +20,29 @@ struct LintTests {
     Rule(pattern: #"JSONSerialization\.jsonObject"#, why: "JSON whose depth nobody checked (parsedJSON)", except: []),
     Rule(pattern: #"HTTPCookieStorage"#, why: "a cookie store", except: []),
     Rule(pattern: #"\bprint\(|\bNSLog\("#, why: "a log that is not redacted", except: []),
-    // Nothing writes to the photo library before 16 and 31 say what may, and nothing deletes from it before 11.
+    // One file adds to the photo library and does nothing else (16.6), one deletes from it, behind a switch that is off (16d, 11).
+    Rule(pattern: #"performChanges"#, why: "a change to the photo library", except: [], files: ["PhotoAdder.swift", "PhotoDeleter.swift"]),
     Rule(
-      pattern: #"performChanges|PHAsset(Collection|Creation)?(Change|Creation)Request|PHContentEditingOutput"#,
-      why: "a change to the photo library", except: []
+      pattern: #"PHAssetCreationRequest|UIImageWriteToSavedPhotosAlbum|UISaveVideoAtPathToSavedPhotosAlbum"#,
+      why: "a photo added to the library", except: [], files: ["PhotoAdder.swift"]
     ),
+    Rule(
+      pattern: #"PHAssetChangeRequest"#, why: "a photo of the library changed or deleted", except: [],
+      files: ["PhotoDeleter.swift"]
+    ),
+    Rule(
+      pattern: #"PHAssetCollectionChangeRequest|PHCollectionListChangeRequest|PHContentEditingOutput|performSelector|NSClassFromString"#,
+      why: "another way to change the photo library", except: []
+    ),
+    Rule(pattern: #":\s*(any )?PhotoRemover\b.*\{|PhotoRemover\s*\{"#, why: "another deleter", except: [], files: ["PhotoDeleter.swift", "CheckedDeletion.swift"]),
+    Rule(pattern: #"PhotoDeleter\("#, why: "the deleter outside of what checks", except: [], files: ["PhotoDeleter.swift"]),
     Rule(pattern: #"try!|as!|fatalError\("#, why: "a crash", except: []),
   ]
 
-  static func violations(module: String, source: String) -> [String] {
+  static func violations(module: String, file: String = "", source: String) -> [String] {
     let code = source.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.drop { $0 == " " }.hasPrefix("//") }.joined(separator: "\n")
     return rules.filter { rule in
-      !rule.except.contains(module) && code.range(of: rule.pattern, options: .regularExpression) != nil
+      !rule.except.contains(module) && !rule.files.contains(file) && code.range(of: rule.pattern, options: .regularExpression) != nil
     }.map(\.why)
   }
 
@@ -40,11 +53,75 @@ struct LintTests {
       let walk = FileManager.default.enumerator(at: sources.appendingPathComponent(module), includingPropertiesForKeys: nil)
       for case let file as URL in try #require(walk) where file.pathExtension == "swift" && !file.path.contains("/Generated/") && file.lastPathComponent != "SafeJSON.swift" {
         files += 1
-        let found = Self.violations(module: module, source: try String(contentsOf: file, encoding: .utf8))
+        let found = Self.violations(module: module, file: file.lastPathComponent, source: try String(contentsOf: file, encoding: .utf8))
         #expect(found.isEmpty, "\(module)/\(file.lastPathComponent): \(found)")
       }
     }
     #expect(files > 10)
+  }
+
+  // MARK: The photo library (16.6, 16d)
+
+  private static func source(_ path: String) throws -> String {
+    try String(contentsOf: GraphTests.root.appendingPathComponent(path), encoding: .utf8)
+      .split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.drop { $0 == " " }.hasPrefix("//") }.joined(separator: "\n")
+  }
+
+  private static func count(_ what: String, in text: String) -> Int { text.components(separatedBy: what).count - 1 }
+
+  /// Everything that is built into the app, not only the package: what may touch the photo library is these two files.
+  @Test func nothingElseOfTheAppChangesThePhotoLibrary() throws {
+    let about = Self.rules.filter { $0.why.contains("library") || $0.why.contains("deleter") }
+    #expect(about.count == 6)
+    for folder in ["App", "Extensions", "Bench"] {
+      let walk = FileManager.default.enumerator(at: GraphTests.root.appendingPathComponent(folder), includingPropertiesForKeys: nil)
+      for case let file as URL in try #require(walk) where file.pathExtension == "swift" {
+        let text = try String(contentsOf: file, encoding: .utf8)
+        for rule in about {
+          #expect(text.range(of: rule.pattern, options: .regularExpression) == nil, "\(file.lastPathComponent): \(rule.why)")
+        }
+      }
+    }
+  }
+
+  @Test func whatAddsToThePhotoLibraryCanDoNothingElse() throws {
+    let adder = try Self.source("Sources/GalleryPhotos/PhotoAdder.swift")
+    #expect(Self.count("performChanges", in: adder) == 1 && Self.count("PHAssetCreationRequest.forAsset()", in: adder) == 1)
+    // No asset is looked up, so there is none that could be changed.
+    for word in ["fetchAssets", "PHAssetChangeRequest", "deleteAssets", "PHAsset.", "PHFetch", "import CoreDevice"] {
+      #expect(Self.count(word, in: adder) == 0, "\(word)")
+    }
+  }
+
+  /// The switch is one constant, off, and the first thing the only deleter asks.
+  @Test func nothingReachesTheDeletionOfDevicePhotosAroundTheSwitch() throws {
+    let deleter = try Self.source("Sources/GalleryPhotos/PhotoDeleter.swift")
+    #expect(Self.count("func ", in: deleter) == 1 && Self.count("performChanges", in: deleter) == 1)
+    #expect(deleter.contains("""
+        public func remove(_ photos: [DeviceKey]) async throws -> Set<DeviceKey> {
+          guard DeviceDeletionSwitch.isOn else { return [] }
+      """))
+    let mutations = try Self.source("Sources/CoreAPI/Mutations.swift")
+    #expect(mutations.contains("public enum DeviceDeletionSwitch {\n  public static let isOn = false\n}"))
+    var named: [String: Int] = [:], deletions: Set<String> = []
+    for module in GraphTests.graph.modules.keys {
+      let walk = FileManager.default.enumerator(
+        at: GraphTests.root.appendingPathComponent("Sources").appendingPathComponent(module), includingPropertiesForKeys: nil)
+      for case let file as URL in try #require(walk) where file.pathExtension == "swift" {
+        let text = try Self.source("Sources/\(module)/" + String(file.path.components(separatedBy: "/Sources/\(module)/").last ?? ""))
+        let uses = Self.count("DeviceDeletionSwitch", in: text)
+        if uses > 0 { named[file.lastPathComponent] = uses }
+        if text.range(of: #"(class|struct|actor|enum|extension) [^{]*:[^{]*\bDeviceDeletion\b"#, options: .regularExpression) != nil {
+          deletions.insert(file.lastPathComponent)
+        }
+      }
+    }
+    #expect(named == ["Mutations.swift": 1, "PhotoDeleter.swift": 1, "CheckedDeletion.swift": 1])
+    #expect(deletions == ["Mutations.swift", "CheckedDeletion.swift"])
+    // Of those that are public, none is allowed by anything but the switch.
+    let checked = try Self.source("Sources/CoreDevice/CheckedDeletion.swift")
+    #expect(Self.count("public convenience init", in: checked) == 1 && Self.count("public init", in: checked) == 0)
+    #expect(checked.contains("allowed: DeviceDeletionSwitch.isOn)"))
   }
 
   @Test(arguments: [
@@ -52,7 +129,8 @@ struct LintTests {
     "UIImpactFeedbackGenerator()", ".sensoryFeedback(.success, trigger: x)", "URLSession.shared", "HTTPCookieStorage.shared",
     "JSONSerialization.jsonObject(with: x)", "print(token)", "PHPhotoLibrary.shared().performChanges {}",
     "PHAssetChangeRequest.deleteAssets(x)", "PHAssetCollectionChangeRequest(for: x)", "PHAssetCreationRequest.forAsset()",
-    "PHContentEditingOutput(contentEditingInput: x)", "try! x()", "y as! Z", "fatalError()",
+    "PHContentEditingOutput(contentEditingInput: x)", "try! x()", "y as! Z", "fatalError()", "UIImageWriteToSavedPhotosAlbum(x, nil, nil, nil)",
+    "struct Mine: PhotoRemover {", "PhotoDeleter().remove(x)", "NSClassFromString(name)",
   ])
   func eachRuleCanFail(_ code: String) { #expect(!Self.violations(module: "FeatureConnect", source: code).isEmpty) }
 

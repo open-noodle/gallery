@@ -50,6 +50,23 @@ struct MediaStreamTests {
     #expect(rig.server.sent("/api/v").last?["Range"] == "bytes=4990-")
   }
 
+  @Test func aFileIsFetchedByTheSameRules() async throws {
+    let rig = try await rig()
+    let session = try await rig.signIn()
+    rig.server["/api/f"] = { Self.ranged($0) }
+    let part = try await rig.connection.file(session, ["f"], query: [("edited", ["true"])], from: 4000)
+    #expect(part.start == 4000 && part.total == 5000)
+    #expect(try await read(part) == Self.file[4000...])
+    let asked = try #require(rig.server.sent("/api/f").last)
+    #expect(asked.query == "edited=true" && asked["Accept"] == "*/*" && asked.cookie.contains("a-token"))
+    let elsewhere = rig.other.url("/v/f")
+    rig.other["/v/f"] = { Self.ranged($0) }
+    rig.server.set("/api/f", .redirect(elsewhere))
+    let there = try await rig.connection.file(session, ["f"], query: [("edited", ["true"])], from: 4990)
+    #expect(try await read(there) == Self.file[4990...])
+    #expect(rig.other.sent("/v/f").allSatisfy { $0.cookie.isEmpty && $0["X-Proxy"] == nil })
+  }
+
   @Test func aServerWithoutPartsGivesTheWholeVideo() async throws {
     let rig = try await rig()
     let session = try await rig.signIn()

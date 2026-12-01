@@ -20,11 +20,24 @@ extension ServerConnection {
   /// A video from byte `start` on, at most `count` of it. The server may keep it elsewhere: then it is fetched there without
   /// anything of the session, by the rules of every image (`media`). Throws `AppError`. The body must be read or cancelled.
   public func video(_ session: Session, _ path: [String], from start: Int64 = 0, count: Int64? = nil) async throws -> MediaPart {
+    try await media(session, path, query: [], accept: "video/*,*/*", from: start, count: count)
+  }
+
+  /// A file of a photo, of any size, from byte `start` on. By the rules of `video`.
+  public func file(
+    _ session: Session, _ path: [String], query: [(String, [String])] = [], from start: Int64 = 0
+  ) async throws -> MediaPart {
+    try await media(session, path, query: query, accept: "*/*", from: start, count: nil)
+  }
+
+  private func media(
+    _ session: Session, _ path: [String], query: [(String, [String])], accept: String, from start: Int64, count: Int64?
+  ) async throws -> MediaPart {
     do {
       let ready = try await prepare(session)
-      var asked = Outgoing(url: ready.endpoint.appending(path).clean, scope: ready.scope)
+      var asked = Outgoing(url: ready.endpoint.appending(path, query: query).clean, scope: ready.scope)
       let last = count.map { String(start + max($0, 1) - 1) } ?? ""
-      asked.headers = [("Accept", "video/*,*/*"), ("Range", "bytes=\(start)-\(last)"), ("Accept-Encoding", "identity")]
+      asked.headers = [("Accept", accept), ("Range", "bytes=\(start)-\(last)"), ("Accept-Encoding", "identity")]
       let first = try await proceeding(asked.url, ready.active) { try await wire.stream(asked, watch: reach?.watch) }
       do {
         if first.0.isRedirect {
