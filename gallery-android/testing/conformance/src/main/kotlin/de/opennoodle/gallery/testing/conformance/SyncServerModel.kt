@@ -195,6 +195,9 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
     private var next = 1
     val checkpoints = LinkedHashMap<String, Int>()
     var pendingReset = false
+
+    /** As if the last acknowledged end of a sync were always more than 30 days ago. */
+    var endsAreTooOld = false
     val streamed = CopyOnWriteArrayList<List<String>>()
 
     /** Given a body, what is really sent. */
@@ -226,7 +229,7 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
         checkpoints.clear()
         pendingReset = false
       }
-      val body = if (pendingReset) listOf(line("SyncResetV1", JsonObject(emptyMap()), "SyncResetV1|0")) else {
+      val body = if (pendingReset || (endsAreTooOld && "SyncCompleteV1" in checkpoints)) listOf(line("SyncResetV1", JsonObject(emptyMap()), "SyncResetV1|0")) else {
         rows.filter { it.number > (checkpoints[it.type] ?: 0) }.map { line(it.type, it.data, "${it.type}|${it.number}") } +
           line("SyncCompleteV1", JsonObject(emptyMap()), "SyncCompleteV1|$next")
       }

@@ -29,6 +29,10 @@ sealed interface Route {
   @Serializable
   data object Licenses : Route
 
+  /** What the app knows of this phone's photos, as it is, until slice 10 says it in words. */
+  @Serializable
+  data object DeviceIndex : Route
+
   /** [album] carries the likes and comments of an album link. */
   @Serializable
   data class Asset(val id: RemoteId, val album: RemoteId? = null) : Route
@@ -51,6 +55,6 @@ sealed interface Route {
 
   companion object {
     /** Pages of the settings, which a wide window shows beside their list. */
-    val sections: Set<Route> = setOf(PreferenceSettings, LanguageSettings, AdvancedSettings, Logs)
+    val sections: Set<Route> = setOf(PreferenceSettings, LanguageSettings, AdvancedSettings, DeviceIndex, Logs)
   }
 }

@@ -7,23 +7,27 @@ import de.opennoodle.gallery.app.platform.AndroidNetworkState
 import de.opennoodle.gallery.app.platform.AppForeground
 import de.opennoodle.gallery.app.platform.ClientCertificates
 import de.opennoodle.gallery.app.platform.DeviceZone
-import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.app.platform.KeystoreCipher
 import de.opennoodle.gallery.app.platform.LanguageSetting
 import de.opennoodle.gallery.app.platform.PictureFile
 import de.opennoodle.gallery.app.platform.SettingsFile
 import de.opennoodle.gallery.core.api.AccountData
+import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AppLog
 import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.api.ClientCertificate
 import de.opennoodle.gallery.core.api.ConnectionSettings
 import de.opennoodle.gallery.core.api.CustomHeader
+import de.opennoodle.gallery.core.api.DeviceCatalogPort
+import de.opennoodle.gallery.core.api.DeviceSignals
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.DatabaseServerCache
+import de.opennoodle.gallery.core.db.DeviceStore
+import de.opennoodle.gallery.core.device.DeviceIndex
 import de.opennoodle.gallery.core.http.ClientIdentity
 import de.opennoodle.gallery.core.http.ClientTls
 import de.opennoodle.gallery.core.http.FileLog
@@ -43,6 +47,9 @@ import de.opennoodle.gallery.core.http.origin
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.rest.account.Account
 import de.opennoodle.gallery.core.rest.account.LiveAccount
+import de.opennoodle.gallery.core.media.AndroidMediaEvents
+import de.opennoodle.gallery.core.media.AndroidMediaSource
+import de.opennoodle.gallery.core.media.AndroidOriginals
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
@@ -75,7 +82,7 @@ class AppGraph(val app: Application) {
 
   val startup = Startup(CoroutineScope(scope.coroutineContext + Dispatchers.IO)) {
     try {
-      AppCore(app, scope, log, logDisk, redactor, AndroidNetworkState(app), foreground.state)
+      AppCore(app, scope, log, logDisk, redactor, AndroidNetworkState(app), foreground)
     } catch (e: Exception) {
       log.write(LogLevel.Error, "start", "failed", e)
       throw e
@@ -98,7 +105,7 @@ class AppCore(
   logDisk: CoroutineDispatcher,
   private val redactor: Redactor,
   private val network: NetworkState,
-  foreground: StateFlow<Boolean>,
+  foreground: AppForeground,
 ) {
   private val cipher = KeystoreCipher("gallery.secrets")
   private val folder = app.noBackupFilesDir.resolve("connection")
@@ -115,7 +122,10 @@ class AppCore(
   private val tls = ClientTls(certificates.source)
   private val base = galleryHttpClient(ClientIdentity(BuildConfig.VERSION_NAME, Build.MODEL), log, tls)
   private val store = FileSessionStore(folder.resolve("session"), cipher, log)
-  private val database = runBlocking {
+  private val zone = DeviceZone(app)
+
+  /** The one connection that writes: what the server sent and what is on this phone are one database. */
+  val database = runBlocking {
     val file = app.noBackupFilesDir.resolve("core/core.sqlite").apply { parentFile?.mkdirs() }
     CoreDatabase.open(BundledSQLiteDriver(), file.path)
   }
@@ -145,10 +155,10 @@ class AppCore(
   }
 
   val connection =
-    ServerConnection(scope, sessions, base, { stored.state.value.headersFor(it) }, network, foreground, log, cookies, store::link)
+    ServerConnection(scope, sessions, base, { stored.state.value.headersFor(it) }, network, foreground.state, log, cookies, store::link)
   val facts = LiveServerFacts(scope, sessions, connection.link, connection::transport, serverCache)
   val sync: SyncStatusPort = SyncCoordinator(
-    scope, sessions, connection, database, serverCache, foreground, DeviceZone(app).state,
+    scope, sessions, connection, database, serverCache, foreground.state, zone.state,
     { level, text, error -> log.write(level, "sync", text, error) },
     onRelease = facts::released,
   ) { facts.refresh() }
@@ -160,6 +170,19 @@ class AppCore(
     SealedFile(folder.resolve("oauth"), cipher, ServerSignIn.PendingOAuth.serializer(), problem("oauth")),
   )
   val appLog: AppLog = LogBook(log, stored, scope, logDisk) { aboutDevice(app) }
+
+  /** Photos of this phone, with or without a server. */
+  val device: DeviceCatalogPort = AndroidMediaEvents(app).let { events ->
+    val signals = object : DeviceSignals {
+      override val foreground = foreground.state
+      override val resumes = foreground.resumes
+      override val changes = events.changes
+      override val screenOn = events.screenOn
+    }
+    DeviceIndex(scope, AndroidMediaSource(app), DeviceStore(database) { zone.state.value }, AndroidOriginals(app), sessions.state, signals) { what, e ->
+      log.write(LogLevel.Warning, "device", what, e)
+    }.also { it.start() }
+  }
 
   val settings = object : ConnectionSettings {
     override fun originOf(address: String) = ServerAddress.parse(address)?.url?.origin

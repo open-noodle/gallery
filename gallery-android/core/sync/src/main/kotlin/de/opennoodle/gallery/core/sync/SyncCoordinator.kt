@@ -13,8 +13,10 @@ import de.opennoodle.gallery.core.api.UserPreferences
 import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.db.COMPLETED_AT
 import de.opennoodle.gallery.core.db.CoreDatabase
+import de.opennoodle.gallery.core.db.HELD
 import de.opennoodle.gallery.core.db.PREFERENCES
 import de.opennoodle.gallery.core.db.completedAt
+import de.opennoodle.gallery.core.db.heldTypes
 import de.opennoodle.gallery.core.db.preferences
 import de.opennoodle.gallery.core.db.refreshDays
 import de.opennoodle.gallery.core.db.startSession
@@ -132,7 +134,11 @@ class SyncCoordinator(
     scope.launch {
       session.collectLatest { session ->
         statusBelongsTo(active)
-        if (session != null) db.observe(COMPLETED_AT) { completedAt(session) }.collect { at -> current.update { it.copy(completedAt = at) } }
+        if (session != null) {
+          db.observe(listOf(COMPLETED_AT, HELD)) { completedAt(session) to heldTypes() }.collect { (at, held) ->
+            current.update { it.copy(completedAt = at, held = held.keys, holdsBackup = held.values.any { decides -> decides }) }
+          }
+        }
       }
     }
     val reachable = connection.link.map { it != null && it.state == ServerState.Reachable && it.isAvailable }.distinctUntilChanged()

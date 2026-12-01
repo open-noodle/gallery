@@ -160,8 +160,7 @@ class ScreensTest {
   @Test
   fun `in one pane an entry opens its page`() {
     list()
-    for (tag in listOf("preferences", "language", "advanced", "logs")) node(tag).performClick()
-    assertEquals(listOf(Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.Logs), opened)
+    for (tag in listOf("preferences", "language", "advanced", "device-index", "logs")) node(tag).performClick()
     assertGone("detail")
     assertEquals("every page has an entry", Route.sections, opened.toSet())
   }

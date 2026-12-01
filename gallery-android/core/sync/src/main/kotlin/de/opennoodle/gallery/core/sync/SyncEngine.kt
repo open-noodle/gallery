@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.db.ackSent
 import de.opennoodle.gallery.core.db.beginReset
 import de.opennoodle.gallery.core.db.completeSync
 import de.opennoodle.gallery.core.db.hasReceived
+import de.opennoodle.gallery.core.db.mayHaveMissedDeletions
 import de.opennoodle.gallery.core.db.noteAck
 import de.opennoodle.gallery.core.db.prune
 import de.opennoodle.gallery.core.db.startSession
@@ -19,7 +20,7 @@ import kotlinx.coroutines.sync.withLock
 import java.time.ZoneId
 
 internal sealed interface SyncResult {
-  /** [held] are types whose lines could not be read; the server keeps them for a version that can. */
+  /** A whole stream. [held] are types whose lines could not be read; the server keeps them for a version that can. */
   data class Complete(val held: Set<String>) : SyncResult
 
   /** The server ended the stream without `SyncCompleteV1`: nothing is known to be missing, so nothing was removed. */
@@ -64,6 +65,7 @@ internal class SyncEngine(
   suspend fun sync(session: Session, server: SyncServer, facts: SyncServerFacts): SyncResult = running.withLock {
     val types = requestTypes(facts)
     db.write { startSession(session) }
+    if (db.read { mayHaveMissedDeletions(now()) }) db.write { beginReset() }
     faults.at("started")
     // A reset ends the stream that asks for it; the next one starts over.
     repeat(2) {
@@ -117,7 +119,8 @@ internal class SyncEngine(
   }
 
   private suspend fun complete(session: Session, run: Run, write: suspend (Transaction.() -> Unit) -> Unit) {
-    while (db.write { sweep(steps) } > 0) faults.at("swept")
+    val held = heldBack(run.held)
+    while (db.write { sweep(steps, held.keep) } > 0) faults.at("swept")
     // A type that could not be read may be a path to what would now be removed.
     if (pruneDue && run.held.isEmpty()) {
       pruneDue = false
@@ -129,7 +132,7 @@ internal class SyncEngine(
       }
     }
     write {
-      completeSync(session, now())
+      completeSync(session, now(), held)
       for ((type, ack) in run.acks) noteAck(type, ack)
     }
   }

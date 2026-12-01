@@ -126,14 +126,14 @@ A new database on a **bundled** SQLite. It keeps Flutter's entity vocabulary (th
   │
  core:backup  core:media  core:image      above core:api; media implements its ports
   │
- core:api     ports and value types ◄── core:db, core:sync (implementations)
+ core:api     ports and value types ◄── core:db, core:sync, core:device (implementations)
  core:model
  core:http    session, transport, endpoints (Android key store and network state injected);
               seen by rest, sync, image, backup, feature:viewer's video player
  core:rest    plain server features (shared links, activity, cleanup, search options, …)
 ```
 
-`core:model`, `core:api`, `core:http`, `core:db` and `core:sync` hold no Android code. A module-graph test fails the build on any other edge.
+`core:model`, `core:api`, `core:http`, `core:db`, `core:device` and `core:sync` hold no Android code. `core:device` is the device index and the hasher: what to scan, what may go, what to hash; reading the phone is `core:media`'s and storing `core:db`'s, both behind ports. A module-graph test fails the build on any other edge.
 
 `core:api` is six ports, not one large interface: **Session, Timeline, AssetMutations, Collections** (albums, spaces, people), **DeviceCatalog, SyncStatus**. Features that only call the server use `core:rest` directly; a core swap would not touch them.
 
@@ -170,10 +170,10 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 
 1. Write, then ack, in order, one run per type. Handlers are idempotent; deletes tolerate missing rows.
 2. No foreign keys where streams can arrive out of order. Memory links are therefore stored as they arrive instead of parked.
-3. Every type the app requests, and every entity type those can return, has a decoder and handler, enforced by an enum test.
-4. Declared `features.syncRequestTypes` beat version checks; absent is not empty; where nothing is declared, today's version rules apply.
+3. Every type the app requests, and every entity type those can return, has a decoder and handler, enforced by an enum test. A type of a later server, or a line without its id, is held back: that type is not acknowledged from there on, so the server sends it again; everything else goes on, nothing is pruned in that stream, and `SyncCompleteV1` is not acknowledged. In a resync, tables it can bring rows to, and what is said about those rows, are not swept (an unknown type: none is); their stale rows stay visible, never count as backed up, and the reset goes on until a stream settles them. After the server's one reset nothing acknowledged is left for it to count 30 days from, so the app starts over itself after 30 days without a whole stream, once. Backup waits only while what is held decides which of the user's own photos the server has: assets, asset deletes, single-type resets, and later forms of those. The status says what is held.
+4. Declared `features.syncRequestTypes` beat version checks; absent is not empty; where nothing is declared, today's version rules apply, with one correction: space albums only from 5.2.0 and hidden ones from 5.6.0. The Flutter app asks for both from 5.0.1 on, which 5.1.0 to 5.2.2 answer with 400 for the whole stream (measured on 5.2.0).
 5. Pruning runs only after `SyncCompleteV1` with a known user, over six paths: owner, partner, album, space, space album, space library. Types are never pruned on an incomplete stream, and a stream without `SyncCompleteV1` is incomplete (today it counts as success).
-6. `SyncResetV1` replaces remote and fork data and no device table. Existing rows are marked stale and **stay visible** until the resync's `SyncCompleteV1`, then whatever was not seen again is removed. Today the tables are emptied first, so after a month offline the timeline would go blank while it reloads. Rows marked stale never count as backed up. Links from device albums to server albums are stored per `AccountKey`, survive, are unusable until a complete sync, and are dropped only when a complete sync proves the album gone (today a reset loses them).
+6. `SyncResetV1` replaces remote and fork data and no device table. Existing rows are marked stale and **stay visible** until the resync's `SyncCompleteV1`, then whatever was not seen again is removed. Today the tables are emptied first, so after a month offline the timeline would go blank while it reloads. Rows marked stale never count as backed up. Links from device albums to server albums are stored per `AccountKey`, survive, are unusable until a complete sync, and are dropped only when a complete sync proves the album gone (today a reset loses them). What was not seen again goes in steps, so that other writes get in between. A stream asks the server to start over (`reset`) while nothing of this session has been stored: its checkpoints would be of rows that are not here.
 7. One writer at a time, one process. A new session for another account clears remote tables before its first stream.
 8. Websocket, foreground only: upload-ready batched (5 s, at most 10 s), edit-ready awaited by the editor, config updates refresh capabilities.
 9. **Sign-out** turns backup off and clears token, PIN, widget credentials, endpoint switching and its consent; it keeps hashes, server address, headers, certificate. Album choices are offered again only to the same `AccountKey`. **A 401** counts only from a host already verified as this account's server; another machine at the local address proves nothing. It ends the session and clears account data, PIN and widget token, but keeps backup on for the same account to resume. A late 401 for an old token changes nothing.
@@ -186,7 +186,7 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 - The core owns device rows, hashes, scope, and one set-based query `backupWork(after, limit)` plus its counts.
 - `backup.sqlite` is a journal of what cannot be derived: attempts (`AccountKey`, device key, version, request id, phase, next attempt, error), accepted ids, manual requests. It lives outside the core, so a core switch leaves it alone.
 - Order: journal `sending` → send → journal `accepted(id)` → optional stacking as its own retried phase. After a kill, `sending` becomes `checking`, never straight to upload.
-- No automatic upload is planned before a complete sync in this session: after sign-in, a reset or a 401 the tables are empty and every photo would look missing. The status says "checking", not "waiting".
+- No automatic upload is planned before a complete sync in this session: after sign-in, a reset or a 401 the tables are empty and every photo would look missing. The status says "checking", not "waiting". The same while a part that decides about the user's own photos cannot be read (4.4, rule 3): "Gallery can't read part of your server's data; update the app".
 - Reasons are either global, computed once (checking, no unmetered network, server unreachable, local network not allowed, permission, quota, battery, signed out, off), or per photo (changed, unreadable, too large, rejected).
 
 **What "backed up" means**
@@ -210,6 +210,9 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 - A null cursor or failed query is an error, never "empty". Lost permission or a missing volume freezes rows; nothing is deleted or rehashed.
 - Under partial photo access, every resume and every picker result compares the full visible set, because newly allowed photos keep their old generation (measured). Partial access is its own status ("only the photos you selected"), never "all backed up".
 - Moving a photo between albums never deletes and re-adds it. Pending and trashed items are skipped.
+- A scan ends by comparing the ids of all there is with what is indexed: what is missing here is read whatever its generation, and what is missing there goes only under full access, after version, volume and access were read again and had not changed. Otherwise the row is **unavailable**: kept with its checksum, not planned, not hashed, not counted. So is a row whose file is not on the disk (kept in a cloud), and a file whose card is out. Under partial access no generation is stored.
+- The store keeps no path that survives a rebuild except folder and name, and a folder's bucket id is made from its path: that is the match. Another size or time at the same place is an edit, so the row and its previous checksum stay.
+- The **previous checksum** is the one the server may hold: an edit of an edit that was never uploaded does not replace it.
 
 **Hash and upload**
 
@@ -638,7 +641,7 @@ On `main`: 372 test files, about 3,170 cases (v4.0 has slightly more). Dart cann
 | Cold start to first photos | from a Flutter baseline measured in slice 13; offline the same within 10% |
 | A new device photo visible | 2 s |
 | Grid and transitions **while** syncing, hashing and uploading | same as idle |
-| Backup | time, battery and memory for 1,000 photos; scan of 50,000. Baselines in 7 to 9 |
+| Backup | time, battery and memory for 1,000 photos; scan of 50,000. Baselines in 7 to 9. Slice 7, device pending: emulator (API 36, 20,000 files) first scan 4.4 s, a new photo 90 ms, nothing changed 5 ms, 4 threads hash 480 files/s of 20 KB, Java heap 2 MB after it; JVM (50,000, without the media store) first scan 1.0 to 1.5 s, a rebuilt store 1.4 to 1.8 s, one new photo 30 to 50 ms |
 | App size | recorded from slice 2 |
 
 **The prototype today** (latest run `6-months-density`): phone peak memory 631 MB; tablet day fling gap 58 to 75 ms; tablet pinch out 1.0 to 1.5% over 33 ms; Months and Years 2 to 12% over 33 ms. These miss the budgets. The earlier `5-grid-final` run also had 2 tablet stalls and a 108 ms gap.
@@ -646,7 +649,7 @@ On `main`: 372 test files, about 3,170 cases (v4.0 has slightly more). Dart cann
 **New scenes:** viewer open, close, close after scrolling away; swipe; zoom; details drag; back preview and cancel; dock fold; tab cycle; drag select; remove 24 with reflow; search cycle; album open; sheet drag; deck throw; first wave; favorite burst; add-to flight; undo; upload ring and pop; shelves; memory open; widget open. Each idle and under load.
 
 1. Slice 3 ports the harness and measures noise (ten runs of one build) on the prototype's grid; it moves to the real grid in 13.
-2. Slices touching drawing, images, database, motion or background work commit before and after results from both devices. `bench/compare.py` takes the median of three and fails on a missed budget or a regression beyond the noise.
+2. Slices touching drawing, images, database, motion or background work commit before and after results from both devices. `tools/compare.py` takes the median of three and fails on a missed budget or a regression beyond the noise.
 3. CI cannot host real devices, and the emulator passed the design that hung them. CI checks the results exist and pass, and runs the device-independent part.
 4. Macrobenchmark and profiles for startup; JankStats local only. Injected touches skip the input pipeline, so touch latency is checked with a high-speed camera once per milestone.
 

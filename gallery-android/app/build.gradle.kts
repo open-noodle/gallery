@@ -144,6 +144,7 @@ dependencies {
   implementation(project(":core:api"))
   implementation(project(":core:backup"))
   implementation(project(":core:db"))
+  implementation(project(":core:device"))
   implementation(project(":core:http"))
   implementation(project(":core:image"))
   implementation(project(":core:media"))

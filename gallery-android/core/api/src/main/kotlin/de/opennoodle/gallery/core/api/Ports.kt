@@ -200,16 +200,17 @@ interface AssetMutationsPort
 /** Albums, spaces, people. Slice 17. */
 interface CollectionsPort
 
-/** Device albums, rows and hashes. Slice 7. */
-interface DeviceCatalogPort
-
 /** What is known to be here of what the server has. */
 data class SyncStatus(
   val isRunning: Boolean = false,
   /** Lines stored by the running sync. */
   val received: Int = 0,
-  /** When everything had last arrived, in this session (epoch milliseconds). Null: what is missing may only not be here yet. */
+  /** When a whole stream had last arrived, in this session (epoch milliseconds). Null: what is missing may only not be here yet. */
   val completedAt: Long? = null,
+  /** Parts of the server's data this version cannot read. They wait on the server for one that can: update the app. */
+  val held: Set<String> = emptySet(),
+  /** One of [held] decides which of the user's own photos the server has, so nothing is planned for backup. */
+  val holdsBackup: Boolean = false,
   /** Why the last sync did not finish. Null while one runs and after one that did. */
   val error: AppError? = null,
 )
@@ -223,7 +224,7 @@ interface SyncStatusPort {
   /** Assets whose edit the server has finished, once that is stored. For the editor that waits for it. */
   val edited: Flow<RemoteId>
 
-  /** Waits for the running sync, or for one it starts. False when that did not end with everything here. */
+  /** Waits for the running sync, or for one it starts. True when a whole stream arrived, see [SyncStatus.held]. */
   suspend fun sync(): Boolean
 
   /** Something changed on the server. Syncs soon, and once more when a sync is running. */

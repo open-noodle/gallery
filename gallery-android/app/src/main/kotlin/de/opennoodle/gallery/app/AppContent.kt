@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.app.platform.profilePhoto
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.LogLevel
+import de.opennoodle.gallery.core.media.mediaPermissions
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
@@ -37,6 +38,8 @@ import de.opennoodle.gallery.feature.settings.AdvancedActions
 import de.opennoodle.gallery.feature.settings.AdvancedScreen
 import de.opennoodle.gallery.feature.settings.AdvancedState
 import de.opennoodle.gallery.feature.settings.CertificateMessage
+import de.opennoodle.gallery.feature.settings.DeviceIndexScreen
+import de.opennoodle.gallery.feature.settings.DeviceIndexState
 import de.opennoodle.gallery.feature.settings.HeadersScreen
 import de.opennoodle.gallery.feature.settings.LanguageScreen
 import de.opennoodle.gallery.feature.settings.License
@@ -60,6 +63,7 @@ import de.opennoodle.gallery.ui.design.components.rememberAvatar
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -255,7 +259,7 @@ private fun Destination(
     Route.Settings -> SettingsScreen(
       leave, { to -> model.navigate { it.openSection(to, beside) } }, beside = beside, section = shown.section?.route,
     ) { Section(it, null, graph, core, model, connect, settings, activity) }
-    Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.Logs ->
+    Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs ->
       Section(route, leave, graph, core, model, connect, settings, activity)
     is Route.HeaderSettings -> {
       val headers by core.settings.headers.collectAsStateWithLifecycle()
@@ -310,6 +314,7 @@ private fun Section(
         onBack = onBack,
       )
     }
+    Route.DeviceIndex -> Device(graph, core, onBack)
     else -> Unit
   }
 }
@@ -362,6 +367,21 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
     }
   }
   AdvancedScreen(AdvancedState(level, server, headers, certificate, message, settings.readOnly), actions, onBack)
+}
+
+@Composable
+private fun Device(graph: AppGraph, core: AppCore, onBack: (() -> Unit)?) {
+  val state by produceState<DeviceIndexState?>(null, core) {
+    val port = core.device
+    val account = (core.sessions.state.value as? SessionState.Active)?.session?.account
+    combine(port.index, port.hashing, port.albums(account), ::DeviceIndexState).collect { value = it }
+  }
+  DeviceIndexScreen(
+    state, mediaPermissions(),
+    onRefresh = { graph.scope.launch { core.device.refresh() } },
+    onRetry = { graph.scope.launch { core.device.retryFailed() } },
+    onBack = onBack,
+  )
 }
 
 private fun InputStream.readAtMost(limit: Int): ByteArray {
