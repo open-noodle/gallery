@@ -95,6 +95,10 @@ import de.opennoodle.gallery.core.sync.Collections
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
 import de.opennoodle.gallery.feature.people.LoadedFaces
+import de.opennoodle.gallery.feature.places.AndroidWhereabouts
+import de.opennoodle.gallery.feature.places.MapKit
+import de.opennoodle.gallery.feature.places.MapServer
+import de.opennoodle.gallery.feature.places.PlacePictures
 import de.opennoodle.gallery.feature.settings.themeSettings
 import de.opennoodle.gallery.feature.sharing.SharingPictures
 import de.opennoodle.gallery.feature.widget.LiveWidgetServer
@@ -103,6 +107,8 @@ import de.opennoodle.gallery.feature.widget.Widgets
 import de.opennoodle.gallery.feature.widget.sessionEnd
 import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
+import de.opennoodle.gallery.ui.map.MapEngine
+import de.opennoodle.gallery.ui.map.MapLibreEngine
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -114,6 +120,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -209,6 +216,10 @@ class AppCore(
 
   private fun widgetProblem(e: Throwable) = log.write(LogLevel.Error, "widget", "failed", e)
 
+  /** Loads nothing before the first map. */
+  val mapEngine: MapEngine = MapLibreEngine(app, app.cacheDir.resolve("map"), "Gallery/${BuildConfig.VERSION_NAME}")
+  private val clearMap = SessionEndHook { _, reason -> if (AccountData.Caches in reason.clears) mapEngine.clear() }
+
   /** A session whose end was cut short ends before there are any. */
   @Volatile private var shownImages: Images? = null
   private val clearImages = SessionEndHook { account, reason ->
@@ -219,7 +230,7 @@ class AppCore(
   }
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearSyncedData(database, serverCache), clearPicture, clearImages, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearSyncedData(database, serverCache), clearPicture, clearImages, clearMap, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   init {
@@ -322,6 +333,11 @@ class AppCore(
     },
   )
   val sharingPictures: SharingPictures = AppSharingPictures(images.loader, userPictures)
+  val mapServer: Flow<MapServer> = combine(facts.state, connection.link, ::mapServer).distinctUntilChanged()
+  val placePictures = PlacePictures.of(images.loader)
+  val mapKit = MapKit(
+    mapEngine, AndroidWhereabouts(app), { appSettings.state.value.askedForLocation }, { appSettings.change { it.copy(askedForLocation = true) } },
+  )
   val libraryRows = Registry.library(this)
 
   /** What decides who may do what with albums, spaces and people, besides the role. */
