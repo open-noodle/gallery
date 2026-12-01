@@ -24,19 +24,29 @@ public struct Discovery: Sendable {
   private let cookies: ProxyCookies?
   private let headers: @Sendable (ServerURL) -> [CustomHeader]
   private let localNetworkDenied: LocalNetworkDenied
+  /// Made when a search begins: it is about one network.
+  private let makeGuardian: @Sendable () -> Guardian
+  private var guardian = Guardian.none
   private static let deadline = 5.0
 
-  public init(
+  package init(
     _ wire: Wire, cookies: ProxyCookies? = nil, localNetworkDenied: @escaping LocalNetworkDenied = systemLocalNetworkDenied,
-    headers: @escaping @Sendable (ServerURL) -> [CustomHeader]
+    guardian: @escaping @Sendable () -> Guardian = { .none }, headers: @escaping @Sendable (ServerURL) -> [CustomHeader]
   ) {
     self.wire = wire
+    makeGuardian = guardian
     self.cookies = cookies
     self.headers = headers
     self.localNetworkDenied = localNetworkDenied
   }
 
   public func resolve(_ address: ServerAddress) async throws -> Discovered {
+    var here = self
+    here.guardian = makeGuardian()
+    return try await here.search(address)
+  }
+
+  private func search(_ address: ServerAddress) async throws -> Discovered {
     do {
       if let found = try await find(address.url) { return found }
       return try await find(address.url.upgraded) ?? .notAServer
@@ -54,7 +64,8 @@ public struct Discovery: Sendable {
     let answer = try await get(known, base)
     if let to = answer.redirect { return known.isUpgraded(by: to) ? nil : elsewhere(base, to) }
     if answer.isRedirect { return .notAServer }
-    let endpoint = endpoint(in: answer, base) ?? Self.api(of: base)
+    let said = endpoint(in: answer, base).flatMap { $0.path.utf8.count <= ServerURL.longestPath ? $0 : nil }
+    let endpoint = said ?? Self.api(of: base)
     if endpoint.sameOrigin(base) { return try await ping(endpoint, base) }
     if base.isSecured(by: endpoint) { return try await ping(endpoint, endpoint) }
     return try await named(endpoint, base)
@@ -104,7 +115,7 @@ public struct Discovery: Sendable {
   /// The user's headers, user name and password go to `base`, the address they typed, and nowhere else.
   func get(_ url: ServerURL, _ base: ServerURL) async throws -> Answer {
     guard url.sameOrigin(base) else { return try await call(url, nil) }
-    return try await call(url, RequestScope(server: base, headers: headers(base), cookies: cookies?.epoch()))
+    return try await call(url, RequestScope(server: base, headers: headers(base), cookies: cookies?.epoch(), guardian: guardian))
   }
 
   private func call(_ url: ServerURL, _ scope: RequestScope?) async throws -> Answer {

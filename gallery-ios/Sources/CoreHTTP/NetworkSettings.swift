@@ -104,8 +104,9 @@ public final class ClientCertificates: ClientIdentities {
   }
 
   public func identity(_ host: String, _ port: Int) -> SecIdentity? {
-    guard settings.state.certificateIsFor(host, port) else { return nil }
-    return ready.withLock { ready in
+    ready.withLock { ready in
+      // In the lock: while somebody waits for it another server's may be imported.
+      guard settings.state.certificateIsFor(host, port) else { return nil }
       if ready == nil { ready = item.read().flatMap { Self.open($0.pkcs12, $0.password) } }
       return ready?.identity
     }

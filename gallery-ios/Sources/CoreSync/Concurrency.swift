@@ -80,6 +80,7 @@ extension Task where Failure == Never {
 }
 
 /// Collects until nothing has come for `quiet`, at most for `longest`, and hands over all of it, one batch after the other.
+/// Beyond `most` nothing is kept.
 final class Batcher<Item: Sendable>: Sendable {
   private struct State {
     var items: [Item] = []
@@ -91,23 +92,33 @@ final class Batcher<Item: Sendable>: Sendable {
 
   private let quiet: Duration
   private let longest: Duration
+  private let most: Int
+  private let onDropped: @Sendable () -> Void
   private let handle: @Sendable ([Item]) async -> Void
   private let state = Mutex(State())
 
-  init(quiet: Duration, longest: Duration, _ handle: @escaping @Sendable ([Item]) async -> Void) {
+  init(
+    quiet: Duration, longest: Duration, most: Int = 1_000, onDropped: @escaping @Sendable () -> Void = {},
+    _ handle: @escaping @Sendable ([Item]) async -> Void
+  ) {
     self.quiet = quiet
     self.longest = longest
+    self.most = most
+    self.onDropped = onDropped
     self.handle = handle
   }
 
   func add(_ item: Item) {
-    state.withLock { state in
-      guard !state.isStopped else { return }
+    let isDropped = state.withLock { state in
+      guard !state.isStopped else { return false }
       state.last = .now
+      if state.items.count >= most { return true }
       if state.items.isEmpty { state.first = state.last }
       state.items.append(item)
       if state.task == nil { state.task = Task { [self] in await run() } }
+      return false
     }
+    if isDropped { onDropped() }
   }
 
   /// What is still collected goes nowhere. Returns when the batch being handled is done.

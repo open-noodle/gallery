@@ -99,6 +99,8 @@ struct HasherTests {
         #expect(row.checksum == sha1("bytes of \(row.name)"))
       }
       #expect(try await h.rig.counts().waiting == 0)
+      #expect(try await h.rig.index().filter { $0.checksum == nil }.map(\.name).sorted() == ["out.jpg", "s.jpg"])
+      #expect(h.rig.phone.opened.count == 80)
       try await eventually { !h.hasher.progress.value.isRunning }
       h.rig.phone.add("new.jpg")
       try await h.rig.scanned()
@@ -728,6 +730,18 @@ struct HasherTests {
       let row = try await r.row(id)
       #expect(row?.checksum == nil && row?.state == "pending" && row?.isInCloud == false)
       #expect(try await r.failure(id) == nil)
+    }
+  }
+
+  @Test func givingUpOnAnInheritedChecksumKeepsIt() async throws {
+    try await rig { r in
+      try await inherited(r, "1.jpg")
+      let job = try await r.store.hashQueue(r.account, .inherited, now: 0, limit: 1, except: [])[0]
+      try await r.store.storeHashes([(job, .failed(.unreadable, retryAt: 5, giveUp: true))])
+      let row = try await r.index().first
+      #expect(row?.state == "hashed" && row?.checksum != nil && row?.isInherited == true)
+      #expect(try await r.store.hashQueue(r.account, .inherited, now: 4, limit: 1, except: []) == [])
+      #expect(try await r.store.hashQueue(r.account, .inherited, now: 5, limit: 1, except: []).first?.attempts == 1)
     }
   }
 

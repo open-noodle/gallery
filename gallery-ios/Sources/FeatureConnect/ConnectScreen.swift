@@ -88,7 +88,7 @@ private struct AddressPage: View {
           .submitLabel(.go)
           .onSubmit(model.find)
           .accessibilityIdentifier("address")
-        if let problem = model.problem { ProblemRow(problem) }
+        if let problem = model.problem { ProblemRow(problem, from: nil) }
       }
       Section {
         MainButton(tr(S.next), isBusy: model.busy == .find, action: model.find)
@@ -144,16 +144,16 @@ private struct LoginPage: View {
       case nil: EmptyView()
       }
       if model.passwordChanged { Notice(tr(S.login_password_changed_success), .note) }
-      if let message = login.message { Text(message) }
+      if let message = login.message { Text(message).accessibilityLabel(Said.by(login.address, message)) }
       if login.unknown {
         Notice(tr(S.connect_sign_in_options_unknown))
         Button(tr(S.retry), action: model.retryOptions).disabled(model.busy != nil)
       }
-      if !login.password, let problem = model.problem { ProblemRow(problem) }
+      if !login.password, let problem = model.problem { ProblemRow(problem, from: login.address) }
     }
   }
 
-  @ViewBuilder private func passwordFields(_: Step.Login) -> some View {
+  @ViewBuilder private func passwordFields(_ login: Step.Login) -> some View {
     Section(tr(S.email)) {
       PlainField(tr(S.email), text: $model.email, content: .email, prompt: tr(S.login_form_email_hint))
         .submitLabel(.next)
@@ -167,7 +167,7 @@ private struct LoginPage: View {
         .submitLabel(.go)
         .onSubmit(submit)
         .accessibilityIdentifier("password")
-      if let problem = model.problem { ProblemRow(problem) }
+      if let problem = model.problem { ProblemRow(problem, from: login.address) }
     }
     Section {
       MainButton(tr(S.login), isBusy: model.busy == .password, action: submit)
@@ -190,9 +190,9 @@ private struct LoginPage: View {
   @ViewBuilder private func oauthButton(_ text: String, _ login: Step.Login) -> some View {
     Section {
       if login.password {
-        Button(text, action: model.oauth).frame(maxWidth: .infinity)
+        Button(text, action: model.oauth).frame(maxWidth: .infinity).accessibilityLabel(Said.by(login.address, text))
       } else {
-        MainButton(text, isBusy: model.busy == .oauth, action: model.oauth)
+        MainButton(text, isBusy: model.busy == .oauth, action: model.oauth).accessibilityLabel(Said.by(login.address, text))
       }
     }
     .disabled(model.busy != nil)
@@ -222,7 +222,7 @@ private struct ChangePasswordPage: View {
           .submitLabel(.go)
           .onSubmit(submit)
         if !again.isEmpty, again != new { Notice(tr(S.change_password_form_password_mismatch), .problem) }
-        if let problem = model.problem { ProblemRow(problem) }
+        if let problem = model.problem { ProblemRow(problem, from: model.serverAddress) }
       }
       Section {
         MainButton(tr(S.change_password), isBusy: model.busy == .changePassword, action: submit).disabled(!isReady)
@@ -236,15 +236,24 @@ private struct ChangePasswordPage: View {
   private func submit() { if isReady { model.changePassword(current: current, new: new) } }
 }
 
+/// What a server says, aloud: after who says it, so that it passes for nothing of the app's or the system's.
+enum Said {
+  static func by(_ server: String?, _ text: String) -> String { server.map { "\($0): \(text)" } ?? text }
+}
+
 private struct ProblemRow: View {
   let problem: Problem
+  let server: String?
   @Environment(\.strings) private var tr
   @Environment(\.openURL) private var openURL
 
-  init(_ problem: Problem) { self.problem = problem }
+  init(_ problem: Problem, from server: String?) {
+    self.problem = problem
+    self.server = server
+  }
 
   var body: some View {
-    Notice(text, .problem).accessibilityIdentifier("problem")
+    Notice(text, .problem, aloud: problem.isServersWord ? Said.by(server, text) : nil).accessibilityIdentifier("problem")
     if problem == .localNetwork || problem == .find(.localNetwork) { OpenSettingsButton() }
   }
 

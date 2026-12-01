@@ -1,6 +1,7 @@
 import CoreAPI
 import CoreREST
 import GalleryStrings
+import Observation
 import SwiftUI
 import UIDesign
 
@@ -106,6 +107,74 @@ private struct Fact: View {
 
   var body: some View {
     LabeledContent(label) { Text(value).environment(\.layoutDirection, .leftToRight).textSelection(.enabled) }
+  }
+}
+
+/// Comes up in the end: a start that fails waits to be retried, and one before the first unlock tries again by itself.
+@MainActor @Observable
+public final class Startup<Core: Sendable> {
+  public enum State {
+    case starting
+    case failed(any Error)
+    case ready(Core)
+  }
+
+  public private(set) var state = State.starting
+  @ObservationIgnored private let make: @Sendable () async throws -> Core
+  @ObservationIgnored private let clearAll: @MainActor () throws -> Void
+  /// The error says only that the device was not unlocked yet.
+  @ObservationIgnored private let saysLocked: (any Error) -> Bool
+  @ObservationIgnored private let isUnlocked: @MainActor () -> Bool
+  @ObservationIgnored private let onFailure: @MainActor (any Error) -> Void
+  @ObservationIgnored private var isRunning = false
+  @ObservationIgnored private var isLocked = false
+
+  public init(
+    saysLocked: @escaping (any Error) -> Bool, isUnlocked: @escaping @MainActor () -> Bool, onFailure: @escaping @MainActor (any Error) -> Void,
+    clear: @escaping @MainActor () throws -> Void, make: @escaping @Sendable () async throws -> Core
+  ) {
+    self.saysLocked = saysLocked
+    self.isUnlocked = isUnlocked
+    self.onFailure = onFailure
+    clearAll = clear
+    self.make = make
+  }
+
+  public func start() {
+    if case .ready = state { return }
+    guard !isRunning else { return }
+    isRunning = true
+    isLocked = false
+    state = .starting
+    Task {
+      defer { isRunning = false }
+      for attempt in 1...2 {
+        do {
+          return state = .ready(try await make())
+        } catch {
+          guard saysLocked(error) else { return fail(error) }
+          if !isUnlocked() { return isLocked = true }
+          // Unlocked meanwhile, which nothing would tell of again. One that still says so is broken.
+          if attempt == 2 { fail(error) }
+        }
+      }
+    }
+  }
+
+  public func unlocked() { if isLocked { start() } }
+
+  public func clear() {
+    do {
+      try clearAll()
+      start()
+    } catch {
+      fail(error)
+    }
+  }
+
+  private func fail(_ error: any Error) {
+    onFailure(error)
+    state = .failed(error)
   }
 }
 

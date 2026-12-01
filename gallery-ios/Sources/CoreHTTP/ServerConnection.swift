@@ -142,30 +142,51 @@ public final class ServerConnection: ServerLinks, Sendable {
     if up, !was, let active = current() { confirm(active) }
   }
 
+  /// Whoever sets it last looks again: two at once may finish in another order than they looked.
   private func refreshLink() {
-    guard let active = sessions.active, let url = ServerURL(active.secret.endpoint) else { return link.set(nil) }
+    var now = currentLink
+    repeat {
+      link.set(now)
+      now = currentLink
+    } while now != link.value
+  }
+
+  private var currentLink: ServerLink? {
+    guard let active = sessions.active, let url = ServerURL(active.secret.endpoint) else { return nil }
     let trouble = known.withLock { $0.trouble }
     let found = trouble?.session == active.session && trouble?.endpoint == active.secret.endpoint ? trouble : nil
-    link.set(ServerLink(
+    return ServerLink(
       address: url.forDisplay, state: reach?.server ?? .unknown, offline: !network.isConnected,
       notThisServer: found?.kind == .notThisServer,
       unverifiedNetwork: found?.kind == .unverifiedNetwork ? UnverifiedNetwork(found?.place ?? "") : nil,
       localNetworkDenied: found?.kind == .localNetworkDenied
-    ))
+    )
   }
 
   // MARK: Requests
 
   /// JSON calls of `session`.
-  public func transport(_ session: Session) -> any HTTPTransport { SessionTransport(connection: self, session: session) }
+  public func transport(_ session: Session) -> any HTTPTransport { transport(session, at: nil) }
+
+  /// With an address, only as long as the session still has it.
+  public func transport(_ session: Session, at address: String?) -> any HTTPTransport {
+    SessionTransport(connection: self, session: session, address: address)
+  }
+
+  /// The address of `session`, for what must stay with it; nil once it is over.
+  public func address(of session: Session) -> String? {
+    guard let active = sessions.active, active.session == session else { return nil }
+    return ServerURL(active.secret.endpoint)?.clean.text
+  }
 
   private struct SessionTransport: HTTPTransport {
     let connection: ServerConnection
     let session: Session
+    let address: String?
 
     func execute(_ request: ApiRequest) async throws -> Data {
       try await answering(isOffline: { !connection.network.isConnected }) {
-        try await connection.send(session, request, isMedia: false)
+        try await connection.send(session, request, isMedia: false, at: address)
       }
     }
   }
@@ -208,10 +229,11 @@ public final class ServerConnection: ServerLinks, Sendable {
     let scope: RequestScope
   }
 
-  func prepare(_ session: Session) async throws -> Ready {
+  func prepare(_ session: Session, at address: String? = nil) async throws -> Ready {
     guard let active = current(), active.session == session, let endpoint = ServerURL(active.secret.endpoint) else {
       throw ServerUnavailable(error: .unauthorized, why: "the session is over")
     }
+    guard address == nil || address == endpoint.clean.text else { throw places.unavailable("another address") }
     guard reach?.mayTry() == true else { throw places.unavailable("the server did not answer a moment ago") }
     let place = places.isSafe(endpoint) ? nil : places.place()
     try await requireIdentity(active, endpoint, place)
@@ -219,8 +241,10 @@ public final class ServerConnection: ServerLinks, Sendable {
     return Ready(active: active, endpoint: endpoint, scope: scope(active, endpoint, place, allowPrivate: isVerified(active, endpoint, place)))
   }
 
-  private func send(_ session: Session, _ request: ApiRequest, headers: [(String, String)] = [], isMedia: Bool) async throws -> Answer {
-    let ready = try await prepare(session)
+  private func send(
+    _ session: Session, _ request: ApiRequest, headers: [(String, String)] = [], isMedia: Bool, at address: String? = nil
+  ) async throws -> Answer {
+    let ready = try await prepare(session, at: address)
     var outgoing = Outgoing(
       url: ready.endpoint.appending(request.path, query: request.query).clean, method: request.method, body: body(request), scope: ready.scope
     )
@@ -281,13 +305,22 @@ public final class ServerConnection: ServerLinks, Sendable {
     return await localNetworkDenied(url)
   }
 
-  /// Fetches from where the server keeps it, without anything of the session, and never less protected than the server.
+  /// This device, or a machine on its network.
+  private func isNear(_ url: ServerURL) async -> Bool {
+    if url.isLoopback { return true }
+    if url.isHTTPS { return isPrivateHost(url.host) }
+    return (try? await places.isPrivate(url)) ?? true
+  }
+
+  /// Fetches from where the server keeps it, without anything of the session, and never less protected than the server. A
+  /// server elsewhere names no machine beside this device.
   private func follow(_ first: Answer, _ asked: Outgoing, _ endpoint: ServerURL) async throws -> Answer {
     var answer = first
     var hops = 0, from = endpoint
     while answer.isRedirect {
       hops += 1
       guard let to = answer.redirect?.clean, to.isHTTPS || !from.isHTTPS, hops <= Self.maxHops else { return answer }
+      if !to.isHTTPS, await isNear(to), await !isNear(endpoint) { return answer }
       from = to
       let kept = asked.headers.filter { ["accept", "range", "if-range"].contains($0.0.lowercased()) }
       answer = try await wire.send(Outgoing(url: to, headers: kept, limit: Outgoing.media))
@@ -338,6 +371,8 @@ public final class ServerConnection: ServerLinks, Sendable {
     }
     try await identifying.withLock {
       if isVerified(active, endpoint, place) { return }
+      // Who waited does not ask again what was not answered to the one before.
+      guard reach?.mayTry() == true else { throw places.unavailable("the server did not answer a moment ago") }
       let answer = try await identify(active, endpoint, place, allowPrivate: false)
       verified(active, endpoint, answer, place)
       if answer == .same, isVerified(active, endpoint, place) { return }
@@ -418,11 +453,21 @@ public final class ServerConnection: ServerLinks, Sendable {
         if again, sessions.active?.session == active.session { confirm(active) }
       }
       let place = places.place()
+      // A gateway in front that refuses everything refuses a ping, which the server answers to anyone.
       guard isVerified(active, endpoint, place), (try? await identify(active, endpoint, place, allowPrivate: true)) == .unauthorized,
-            places.isSafe(endpoint) || place == places.place() else { return }
+            (try? await pings(endpoint, place)) == true, places.isSafe(endpoint) || place == places.place(),
+            sessions.active?.secret.endpoint == active.secret.endpoint else { return }
       log.warning("session", "the server ended the session")
       await sessions.onUnauthorized(active.session, fromVerifiedServer: true)
     }
+  }
+
+  private func pings(_ endpoint: ServerURL, _ place: String?) async throws -> Bool {
+    let scope = RequestScope(
+      server: endpoint, headers: headers(endpoint), cookies: cookies?.epoch(), guardian: places.guardian(place, allowPrivate: true)
+    )
+    let answer = try await ask(endpoint, scope, ["server", "ping"], pinned: nil)
+    return answer.code == 200 && answer.text("res") == "pong"
   }
 
   /// `GET /server/ping`'s answer, or nil when there is nobody to ask.

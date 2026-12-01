@@ -1,0 +1,24 @@
+#!/bin/sh
+# The grid's tests that need a screen: tools/grid-tests.sh SIM [BenchTests|BenchDrive[/Class[/test]] ...]
+# BenchTests look inside the app, BenchDrive touches it from outside. NOBUILD=1 reuses the last build.
+cd "$(dirname "$0")/.." || exit 1
+sim=$1
+shift
+id=$(xcrun simctl list devices | grep "    $sim (" | head -1 | sed -E "s/.*\(([0-9A-F-]{36})\).*/\1/")
+[ -n "$id" ] || { echo "no simulator $sim"; exit 1; }
+only=""
+for t in "${@:-BenchTests}"; do only="$only -only-testing:$t"; done
+run() {
+  xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Debug -destination "platform=iOS Simulator,id=$id" \
+    -derivedDataPath build/tests ARCHS=arm64 "$@"
+}
+mkdir -p build
+if [ -z "$NOBUILD" ]; then
+  xcodegen -q || exit 1
+  run build-for-testing >build/grid-tests-$sim.log 2>&1 || { grep -E "error:" build/grid-tests-$sim.log | sort -u | head -20; exit 1; }
+fi
+# shellcheck disable=SC2086
+run $only test-without-building >build/grid-tests-$sim.log 2>&1
+status=$?
+grep -E "MOVING|error: -\[|Test Case .*(failed|passed)|\*\* TEST|Crash|crashed" build/grid-tests-$sim.log | sed -E 's/^.*(GridTests|MovingListTests|Drive)\.swift/\1/' | head -${LINES_MAX:-120}
+exit $status

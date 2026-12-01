@@ -26,7 +26,8 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | 6a database | Code complete, merged 2026-12-01 (236 tests, numbers in `specs/research/2026-12-01-native-ios-database-spike.md`, none from a device) |
 | 5 sign-in | Built, merged 2026-12-01 (343 tests on its branch, 12 cases against real servers). **First attack round done and merged:** 23 kinds of attack worked, 22 fixed with tests, 72 attack tests stay. **Second round open.** Open: language picker, links waiting for a sign-in, translated Info.plist texts; never run: certificate import in its screen, share sheet, startup failure's clear and retry |
 | 6b to 6d sync | Code complete, merged 2026-12-01: 21 of 21 shared scenarios, 29 of 29 conformance cases, 20 cases against three real servers, 108 simulated deaths. Not on a device or simulator |
-| 3, 13 (grid), 7 | With agents, on `feat/native-ios-s13`, `-s7` |
+| 7 device index, hashing | Code complete, merged 2026-12-01 (90 + 28 tests on the Mac and simulators). **Not wired into the app:** `DeviceIndex(SystemPhotoLibrary(), SystemPhotoReader(), DeviceStore(db), session:, foreground:, conditions: HashRules().conditions, freeSpace:)`, then `start()`; 9 drives `HashRules` |
+| 3, 13 (grid), 8, attack 2 on 5 | With agents, on `feat/native-ios-s13`, `-s8`, `-s5-attack2` |
 
 ## Working in parallel
 
@@ -43,10 +44,17 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 | Approval of feel, device checks, TestFlight | Collected for the milestones |
 | OAuth sheet | It shares Safari's cookies, as Flutter's does, so the next user may be signed in as the last one. Kept as Flutter; a private sheet would ask for the password each time |
 | Device checks of 5 | Local network prompt and denial, fingerprint on Wi-Fi, VPN and cellular, a start before first unlock, certificate import, VoiceOver |
-| Wording of the local network permission | English only so far |
+| Wording of the local network and photo permissions | English only so far |
+| 7.8 | Needs the owner's device and one small Flutter change that shows its database export |
 | Pushing, merging | Never without asking |
 
 ## Surprises
+
+- `LiveValue`: cancelling a reader while the value changes could hang for ever (fixed, with a test). PhotoKit is not called inside a cancellation handler.
+- Xcode caches the package manifest too; `tools/build.sh` puts a hash of `modules.json` in the environment.
+- `simctl privacy grant photos` still prompts; `tools/photo-library.sh` sets it in the simulator's database.
+- A source rule forbids writing to the photo library anywhere; 16.6 (download) and 16d need a named exception each.
+- Merging branches that close ledger rows: merge row by row (`status` closed on either side wins), never one side.
 
 - **A hand-written continuation asks `Task.isCancelled` once.** Asked twice, it is resumed twice and the app ends; that happened in sign-out (`Later`, `LaterTests`) and explained a test run that vanished.
 - **Open: memory of a first sync.** 232 MB took 55 to 84 MB with a pool per line and 84 to 277 without (release, taken in turns); under heavy load up to 458 with it. Not explained: probably `URLSession` holds more than a suspended task should while the database writes. No test holds the pool in place. To be measured on a device before a sync runs in the background (9).

@@ -28,11 +28,20 @@ public final class FileLog: AppLog {
     guard lvl >= level.withLock({ $0 }) else { return }
     // The time is when it was logged, not when the disk got to it.
     let at = now()
-    let cause = error.map { "\n\(type(of: $0)): \($0)" } ?? ""
+    let text = Self.cut(message + (error.map { "\n\(type(of: $0)): \($0)" } ?? ""), Self.longest * 4)
     queue.async { [self] in
-      let line = "\(at.ISO8601Format()) \(lvl.letter) \(tag): \(Self.oneEntry(redactor.redact(message + cause)))\n"
+      let line = "\(at.ISO8601Format()) \(lvl.letter) \(tag): \(Self.oneEntry(Self.cut(redactor.redact(text), Self.longest)))\n"
       append(Data(line.utf8))
     }
+  }
+
+  private static let longest = 8_000
+
+  /// Between two words, so that half a secret is not left.
+  private static func cut(_ text: String, _ length: Int) -> String {
+    guard text.utf8.count > length else { return text }
+    let start = text.unicodeScalars.prefix(length)
+    return String(start[..<(start.lastIndex { $0.properties.isWhitespace } ?? start.startIndex)]) + " …"
   }
 
   /// Whatever its text is, it does not look like another entry.

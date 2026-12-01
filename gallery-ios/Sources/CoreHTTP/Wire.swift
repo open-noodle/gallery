@@ -94,10 +94,10 @@ public struct Answer: Sendable {
   func text(_ name: String) -> String? { json?[name] as? String }
 
   /// A 401 of the server itself, which numbers what it answers: in a header, before 5.0 in the body. A gateway's in front of it
-  /// may be JSON with a message, too.
+  /// may be JSON with a message, too, and one that takes the header away leaves the server's own words.
   var isServersRefusal: Bool {
-    guard code == 401, let json, json["message"] is String else { return false }
-    return response.value(forHTTPHeaderField: "X-Correlation-ID") != nil || json["correlationId"] is String
+    guard code == 401, let json, let message = json["message"] as? String else { return false }
+    return message == "Invalid user token" || response.value(forHTTPHeaderField: "X-Correlation-ID") != nil || json["correlationId"] is String
   }
 }
 
@@ -268,11 +268,23 @@ public final class Wire: Sendable {
   func launch(_ flight: Flight, _ outgoing: Outgoing, _ request: URLRequest, _ scope: RequestScope?) throws {
     // In the lock a change of the network waits until the request is with the old session, which it then ends.
     try open.withLock { open in
+      let before = network.use
       if let objection = scope?.guardian.objection(outgoing.url, outgoing.pinned) { throw objection }
-      let task = open.session.dataTask(with: request)
+      let task = open.session.dataTask(with: confined(request, outgoing, to: before.and(network.use)))
       open.flights.add(flight, task)
       task.resume()
     }
+  }
+
+  /// What is secret and goes over plain http may be repeated only over the kind of network it was sent on: that one was
+  /// verified. Wi-Fi gives way to the phone network within milliseconds, and the system does so by itself where Wi-Fi is weak.
+  func confined(_ request: URLRequest, _ outgoing: Outgoing, to use: NetworkUse) -> URLRequest {
+    if outgoing.scope == nil || outgoing.url.isHTTPS || outgoing.url.isLoopback { return request }
+    var request = request
+    request.allowsCellularAccess = use.isCellular
+    request.allowsExpensiveNetworkAccess = use.isExpensive
+    request.allowsConstrainedNetworkAccess = use.isConstrained
+    return request
   }
 
   func failure(_ error: URLError, _ flight: Flight) -> ServerUnavailable {
@@ -298,8 +310,9 @@ public final class Wire: Sendable {
   func socket(_ outgoing: Outgoing) throws -> EventSocket {
     let (request, scope) = try request(outgoing)
     return try open.withLock { open in
+      let before = network.use
       if let objection = scope?.guardian.objection(outgoing.url, outgoing.pinned) { throw objection }
-      let task = open.session.webSocketTask(with: request)
+      let task = open.session.webSocketTask(with: confined(request, outgoing, to: before.and(network.use)))
       let flight = Flight(outgoing)
       open.flights.add(flight, task)
       task.resume()

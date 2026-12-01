@@ -28,6 +28,16 @@ public enum Problem: Hashable, Sendable {
   case passwordNotChanged(String?)
 }
 
+extension Problem {
+  /// In the server's wording.
+  var isServersWord: Bool {
+    switch self {
+    case .refused(_?), .oauth(_?), .passwordNotChanged(_?): true
+    default: false
+    }
+  }
+}
+
 public enum Busy: Hashable, Sendable { case find, password, oauth, demo, changePassword }
 public enum InvalidEmail: Hashable, Sendable { case leadingSpace, trailingSpace, noEmail }
 
@@ -56,8 +66,6 @@ public final class ConnectModel {
     public var address: String?
     public var email: String?
     public var server: FoundServer?
-    /// The address whose warning was answered.
-    public var plain: String?
     public init() {}
   }
 
@@ -79,7 +87,8 @@ public final class ConnectModel {
   @ObservationIgnored private var pending: PendingPassword?
   @ObservationIgnored private var account: PendingAccount?
   @ObservationIgnored private var work: Task<Void, Never>?
-  @ObservationIgnored private var allowedPlain: String?
+  /// The address whose warning was answered, and the network it was answered on: on another one another machine may have it.
+  @ObservationIgnored private var allowedPlain: (address: String, place: String)?
   @ObservationIgnored private var whenAllowed: (() -> Void)?
 
   /// `speaks` is the Gallery version this app speaks, for the warning.
@@ -90,7 +99,6 @@ public final class ConnectModel {
     self.onSave = onSave
     address = saved.address ?? signIn.lastServer ?? ""
     email = saved.email ?? ""
-    allowedPlain = saved.plain
     server = saved.server.flatMap { $0.isIncomplete ? nil : $0 }
     if let server { step = .login(login(server)) }
   }
@@ -107,6 +115,9 @@ public final class ConnectModel {
 
   public var emailError: InvalidEmail? { Self.emailError(email) }
 
+  /// Of the server found.
+  public var serverAddress: String? { server?.address }
+
   nonisolated static func emailError(_ email: String) -> InvalidEmail? {
     if email.isEmpty { return nil }
     if email.hasSuffix(" ") { return .trailingSpace }
@@ -121,7 +132,7 @@ public final class ConnectModel {
     guard !text.trimmingCharacters(in: .whitespaces).isEmpty else { return problem = .emptyAddress }
     start(.find) { [self] in
       guard signIn.isAddress(text) else { return problem = .find(.invalidAddress) }
-      if signIn.exposesSecrets(text), allowedPlain != text {
+      if signIn.exposesSecrets(text), !isAllowed(text) {
         return ask(.plainHTTP(server: SignInAddress.withoutPassword(text))) { [self] in
           allow(text)
           find()
@@ -268,17 +279,16 @@ public final class ConnectModel {
   // MARK: What comes of it
 
   private func overHTTP(_ server: FoundServer, _ then: @escaping () -> Void) {
-    guard server.isPlainHTTP, allowedPlain != server.address else { return then() }
+    guard server.isPlainHTTP, !isAllowed(server.address) else { return then() }
     ask(.plainHTTP(server: server.address)) { [self] in
       allow(server.address)
       then()
     }
   }
 
-  private func allow(_ address: String) {
-    allowedPlain = address
-    save { $0.plain = SignInAddress.withoutPassword(address) }
-  }
+  private func allow(_ address: String) { allowedPlain = (address, signIn.place) }
+
+  private func isAllowed(_ address: String) -> Bool { allowedPlain.map { $0 == (address, signIn.place) } ?? false }
 
   private func ask(_ question: Question, _ then: (() -> Void)? = nil) {
     whenAllowed = then

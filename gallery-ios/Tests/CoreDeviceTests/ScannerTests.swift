@@ -447,6 +447,16 @@ struct ScannerTests {
     }
   }
 
+  @Test func whichAlbumsAPhotoIsInLeavesSharedAlbumsAlone() async throws {
+    try await rig { r in
+      let s = r.phone.add("s.jpg", shared: true)
+      _ = r.phone.album("family", [s], shared: true)
+      try await r.scanned()
+      try await r.store.setAlbums([DeviceKey(s): []])
+      #expect(try await r.albums()["family"] == ["s.jpg"])
+    }
+  }
+
   @Test func scansComeOneAfterTheOther() async throws {
     try await rig { r in
       for i in 1...20 { r.phone.add("\(i).jpg") }

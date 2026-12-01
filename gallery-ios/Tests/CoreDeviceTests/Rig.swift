@@ -245,6 +245,18 @@ final class Rig: @unchecked Sendable {
     throw Silence(description: "counts")
   }
 
+  func server(has checksum: Data, _ cloudId: String, _ createdAt: Int64) async throws {
+    try await db.write { transaction in
+      let user = RemoteId(high: 1, low: 1), asset = RemoteId(high: 5, low: 5)
+      try transaction.upsertAssets([
+        RemoteAssetRow(
+          id: asset, ownerId: user, checksum: checksum, name: "1.jpg", type: "image", visibility: "timeline", createdAt: 1, updatedAt: 1
+        ),
+      ], viewer: user, now: 5, zone: TimeZone(identifier: "UTC")!)
+      try transaction.upsert(.remoteAssetCloudId, asset, cloudId, createdAt, nil, nil, nil)
+    }
+  }
+
   func choose(_ album: String, _ selection: AlbumSelection) async throws { try await store.choose(account, [album: selection]) }
 
   /// As the hasher does, without its rules.

@@ -270,6 +270,6 @@ func epochDay(_ year: Int64, _ month: Int64, _ day: Int64) -> Int64 {
 func parseDuration(_ text: String) -> Int64? {
   let parts = text.split(separator: ":", omittingEmptySubsequences: false)
   guard parts.count == 3, let hours = Int64(parts[0]), let minutes = Int64(parts[1]), let seconds = Double(parts[2]),
-        [hours, minutes].allSatisfy({ abs($0) < 1 << 32 }), abs(seconds) < 1e12 else { return nil }
+        [hours, minutes].allSatisfy({ (-(1 << 32)...1 << 32).contains($0) }), abs(seconds) < 1e12 else { return nil }
   return (hours * 60 + minutes) * 60_000 + Int64((seconds * 1000).rounded())
 }

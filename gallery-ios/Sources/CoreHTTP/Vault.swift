@@ -82,6 +82,20 @@ public enum InstallMarker {
     try files.createDirectory(at: marker.deletingLastPathComponent(), withIntermediateDirectories: true)
     try Data().write(to: marker, options: storageOptions)
   }
+
+  /// Everything of the app, as after installing it. What cannot be removed stops nothing else; the first failure is thrown.
+  public static func clear(_ vault: any SecretVault, folders: [URL]) throws {
+    var failure: (any Error)?
+    func attempt(_ work: () throws -> Void) {
+      do { try work() } catch { failure = failure ?? error }
+    }
+    attempt { try vault.wipe() }
+    for folder in folders {
+      let inside = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+      for file in inside { attempt { try FileManager.default.removeItem(at: file) } }
+    }
+    if let failure { throw failure }
+  }
 }
 
 /// Readable by background runs on a locked device, and replaced as a whole.

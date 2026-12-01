@@ -73,7 +73,17 @@ final class MemoryVault: SecretVault {
 
 final class FakeNetwork: NetworkState {
   private let state: Mutex<(place: String?, observers: [@Sendable () -> Void])>
+  private let kind = Mutex(NetworkUse.unknown)
+  private let asked = Mutex<(@Sendable () -> Void)?>(nil)
   init(_ place: String? = "home") { state = Mutex((place, [])) }
+
+  var use: NetworkUse {
+    get { kind.withLock { $0 } }
+    set { kind.withLock { $0 = newValue } }
+  }
+
+  /// Runs whenever somebody asks which network this is.
+  func onAsked(_ action: (@Sendable () -> Void)?) { asked.withLock { $0 = action } }
 
   /// Set alone, nobody has told the app yet.
   var place: String? {
@@ -88,7 +98,11 @@ final class FakeNetwork: NetworkState {
 
   func onChange(_ observer: @escaping @Sendable () -> Void) { state.withLock { $0.observers.append(observer) } }
   var isConnected: Bool { place != nil }
-  func fingerprint() -> String? { place }
+
+  func fingerprint() -> String? {
+    asked.withLock { $0 }?()
+    return place
+  }
 }
 
 final class Folder: Sendable {
