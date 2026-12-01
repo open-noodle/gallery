@@ -112,7 +112,7 @@ internal fun Dock(
         if (state.hasSearch) Glass({ dock.search(fold.value, search.value) }, { if (fold.value > .02f) (1 - search.value).coerceIn(0f, 1f) else 0f }, "dock-search")
         Glass({ dock.tabs(fold.value) }, { 1f }, "dock-tabs")
         Box(
-          Modifier.place { dock.highlight(pick.value, fold.value) }.graphicsLayer {
+          Modifier.place { dock.highlight(pick.value, fold.value) }.testTag("dock-highlight").graphicsLayer {
             alpha = (1 - fold.value * 2.2f).coerceIn(0f, 1f)
             val scale = mix(1f, .6f, fold.value)
             scaleX = scale

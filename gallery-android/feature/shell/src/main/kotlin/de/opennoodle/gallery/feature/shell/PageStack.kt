@@ -64,7 +64,7 @@ internal class BackPull {
 }
 
 @Stable
-private class Entry(var shown: ShownPage, open: Float) {
+private class Entry(val shown: ShownPage, open: Float) {
   val open = Animatable(open)
 
   /** Only fades when motion is reduced. */
@@ -92,35 +92,29 @@ internal fun PageStack(
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val entries = remember { mutableStateListOf<Entry>().apply { addAll(pages.map { Entry(it, 1f) }) } }
   var width by remember { mutableFloatStateOf(0f) }
-  LaunchedEffect(pages) {
-    val wanted = pages.associateBy { it.page.id }
+  // Known in the same frame, so that a page starts to move at once.
+  remember(pages) {
+    val wanted = pages.mapTo(HashSet()) { it.page.id }
     val gone = entries.filter { it.shown.page.id !in wanted && !it.closing }
     // Of several that go at once only the one on top is seen.
     for (entry in gone.dropLast(1)) {
       entries -= entry
       states.removeState(entry.shown.page.id)
     }
-    gone.lastOrNull()?.let { entry ->
-      entry.closing = true
-      scope.launch {
+    gone.lastOrNull()?.closing = true
+    for (page in pages) if (entries.none { it.shown.page.id == page.page.id }) entries += Entry(page, 0f)
+  }
+  for (entry in entries) key(entry) {
+    LaunchedEffect(entry.closing) {
+      if (!entry.closing) {
+        launch { policy.fading { entry.soft.animateTo(1f, policy.fade()) } }
+        entry.open.animateTo(1f, policy.movement(Spring.ChromeOut))
+      } else {
         launch { entry.pull.amount.animateTo(0f, policy.movement(Spring.ChromeOut)) }
         if (policy.reduced) policy.fading { entry.soft.animateTo(0f, policy.fade()) }
         entry.open.animateTo(0f, policy.movement(Spring.ChromeOut))
         entries -= entry
         states.removeState(entry.shown.page.id)
-      }
-    }
-    for (page in pages) {
-      val known = entries.firstOrNull { it.shown.page.id == page.page.id }
-      if (known != null) {
-        known.shown = page
-      } else {
-        val entry = Entry(page, 0f)
-        entries += entry
-        scope.launch {
-          launch { policy.fading { entry.soft.animateTo(1f, policy.fade()) } }
-          entry.open.animateTo(1f, policy.movement(Spring.ChromeOut))
-        }
       }
     }
   }
@@ -150,7 +144,7 @@ internal fun PageStack(
               val open = entry.open.value
               scaleX = entry.pull.scale()
               scaleY = entry.pull.scale()
-              translationX = entry.pull.shift(density) + (if (rtl) -1 else 1) * (1 - open) * width * .12f
+              translationX = entry.pull.shift(density) + (if (policy.reduced) 0 else if (rtl) -1 else 1) * (1 - open) * width * .12f
               alpha = if (policy.reduced) entry.soft.value else (open * 1.4f).coerceIn(0f, 1f)
               if (pull > 0f) {
                 shape = RoundedCornerShape((30 * pull).dp)

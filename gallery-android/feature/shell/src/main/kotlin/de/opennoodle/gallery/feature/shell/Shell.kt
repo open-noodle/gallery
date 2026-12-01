@@ -244,6 +244,7 @@ private fun Tabs(tab: Tab, pull: BackPull, hosts: Map<Tab, TabHost>, pages: List
   val surface = MaterialTheme.colorScheme.surface
   val states = rememberSaveableStateHolder()
   val seen = remember { mutableStateMapOf<Tab, Boolean>() }
+  val first = remember { tab }
   seen[tab] = true
   // Back leads to Photos, which then has to be there under the finger.
   if (pull.amount.value > 0f) seen[Tab.Photos] = true
@@ -251,7 +252,7 @@ private fun Tabs(tab: Tab, pull: BackPull, hosts: Map<Tab, TabHost>, pages: List
     if (seen[page.tab] != true) continue
     key(page.tab) {
       val on = page.tab == tab
-      val shown = remember { Animatable(if (on) 1f else 0f) }
+      val shown = remember { Animatable(if (page.tab == first) 1f else 0f) }
       LaunchedEffect(on) {
         if (on) {
           policy.fading { shown.animateTo(1f, policy.fade(Duration.Base)) }
