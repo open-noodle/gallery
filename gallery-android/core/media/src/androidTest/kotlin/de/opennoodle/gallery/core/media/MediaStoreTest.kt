@@ -1,7 +1,9 @@
 package de.opennoodle.gallery.core.media
 
+import android.content.ContentValues
 import android.media.ExifInterface
 import android.os.Build
+import android.provider.MediaStore
 import android.provider.MediaStore.MediaColumns
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.DeviceFileType
@@ -52,7 +54,7 @@ class MediaStoreTest {
     val uris = names.associateWith { add(it, jpeg(it)) }
     val pending = add("pending.jpg", jpeg("pending"), pending = true)
     add("video.mp4", ByteArray(100), mime = "video/mp4")
-    script("mkdir -p /sdcard/Pictures/Other; echo text > /sdcard/Pictures/Other/note.txt")
+    note()
     assertTrue(scan().isComplete)
     assertEquals((names + "video.mp4").sorted(), names())
     hash()
@@ -247,6 +249,16 @@ class MediaStoreTest {
     until("it is back", 60_000) { index.index.value.let { it.missingVolumes.isEmpty() && it.phase == IndexPhase.UpToDate } }
     until("nothing has changed") { rows() == before }
   }
+
+  /** Neither a photo nor a video, and visible: it is this app's. */
+  private fun Device.note() = context.contentResolver.insert(
+    MediaStore.Files.getContentUri(PRIMARY),
+    ContentValues().apply {
+      put(MediaColumns.DISPLAY_NAME, "note ${System.nanoTime()}.txt")
+      put(MediaColumns.RELATIVE_PATH, "Documents/")
+      put(MediaColumns.MIME_TYPE, "text/plain")
+    },
+  )!!.let { uri -> context.contentResolver.openOutputStream(uri)!!.use { it.write(1) } }
 
   private suspend fun Device.key(name: String) = db.read {
     single("SELECT volume, store_version, media_id FROM device_asset WHERE name = ?1", name) { DeviceKey(it.text(0), it.text(1), it.long(2)) }!!
