@@ -18,12 +18,14 @@ class HostileAddressTest {
     "[::ffff:192.168.1.9]", "[::127.0.0.1]", "[::c0a8:101]", "[::]", "[fec0::1]", "[fe80::1]", "[fd00::1]",
     // Teredo: the server's address in front, the client's upside down at the end.
     "[2001:0:7f00:1::]", "[2001:0:808:808:0:0:3f57:fef6]", "0.1.2.3",
+    // SIIT and ISATAP.
+    "[::ffff:0:192.168.1.9]", "[2001:db8::5efe:192.168.1.9]", "[2001:db8::200:5efe:10.0.0.1]",
   )
 
   @Test
   fun `IPv4 in any form of IPv6 is what it stands for`() {
     for (host in private) assertTrue(host, places().isPrivate("http://$host/".toHttpUrl()) || "http://$host/".toHttpUrl().isLoopback)
-    for (host in listOf("[64:ff9b::808:808]", "[2002:808:808::1]", "[::ffff:8.8.8.8]", "[::8.8.8.8]", "[2001:4860:4860::8888]", "[2001:0:808:808:0:0:f7f7:f7f7]", "8.8.8.8")) {
+    for (host in listOf("[64:ff9b::808:808]", "[2002:808:808::1]", "[::ffff:8.8.8.8]", "[::8.8.8.8]", "[2001:4860:4860::8888]", "[::ffff:0:8.8.8.8]", "[2001:db8::5efe:8.8.8.8]", "[2001:0:808:808:0:0:f7f7:f7f7]", "8.8.8.8")) {
       assertFalse(host, places().isPrivate("http://$host/".toHttpUrl()))
     }
   }

@@ -29,6 +29,8 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
 import okio.Buffer
 import okio.BufferedSink
 import okio.GzipSink
@@ -332,19 +334,38 @@ class HostileServerTest {
     server.answers["/api/photo"] = { redirect("${other.web.url("/photo").newBuilder().host("bucket.test").build()}", 302) }
     val answers = mapOf(
       "busy" to json("{}", 503), "page" to page(), "401" to json("""{"message":"x"}""", 401).newBuilder().addHeader("X-Correlation-ID", "1").build(),
-      "gone" to MockResponse.Builder().onRequestStart(SocketEffect.CloseSocket()).build(), "wifi" to page(511),
+      "gone" to MockResponse.Builder().onResponseStart(SocketEffect.CloseSocket()).build(), "wifi" to page(511),
     )
     for ((name, answer) in answers) {
       call(session)
       server.requests.clear()
       other.answers["/photo"] = { answer }
-      runCatching { runBlocking { connection.fetchMedia(session, listOf("photo")) } }
+      val error = (runCatching { runBlocking { connection.fetchMedia(session, listOf("photo")) } }.exceptionOrNull() as? AppException)?.error
+      assertEquals("$name is worth another try", AppError.Unreachable, error)
       assertEquals(name, ServerState.Reachable, connection.link.value?.state)
       assertNull("$name: the server is there", call(session))
       Thread.sleep(150)
       assertEquals("$name: nor is the token doubted", emptyList<String>(), server.paths.filter { it == "/api/users/me" })
     }
     assertEquals(SessionState.Active(session), sessions.state.value)
+  }
+
+  @Test
+  fun `a chain of redirects does not leave https once it is there`() {
+    val held = HeldCertificate.Builder().addSubjectAlternativeName("bucket.test").build()
+    val tls = HandshakeCertificates.Builder().heldCertificate(held).addTrustedCertificate(held.certificate).build()
+    val bucket = FakeServer()
+    bucket.web.useHttps(tls.sslSocketFactory())
+    bucket.start()
+    val trusting = client.newBuilder().sslSocketFactory(tls.sslSocketFactory(), tls.trustManager).build()
+    val session = signIn()
+    val connection = ServerConnection(scope, sessions, trusting, { emptyList() }, FakeNetwork(), foreground, log)
+    server.answers["/api/photo"] = { redirect("${bucket.web.url("/a").newBuilder().host("bucket.test").build()}", 302) }
+    bucket.answers["/a"] = { redirect("${other.web.url("/b")}", 302) }
+    other.answers["/b"] = { json("photo") }
+    connection.client.newCall(connection.media(session, listOf("photo")).build()).execute().use { assertEquals(302, it.code) }
+    assertEquals(listOf(1, 0), listOf(bucket.requests.size, other.requests.size))
+    bucket.web.close()
   }
 
   // Headers made of what a server says
