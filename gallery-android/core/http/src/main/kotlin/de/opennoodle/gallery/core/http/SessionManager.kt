@@ -55,6 +55,9 @@ class SessionManager private constructor(
     private set
   private val current = MutableStateFlow(stored.state)
 
+  /** The current session's; null while nobody is signed in. Not in the port: no screen sees a token. */
+  val secret: SessionSecret? get() = active?.secret
+
   override val state: StateFlow<SessionState> = current.asStateFlow()
 
   override suspend fun signIn(account: AccountKey, secret: SessionSecret): Session = transition {
