@@ -2,6 +2,7 @@ package de.opennoodle.gallery.core.api
 
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,7 +15,7 @@ data class TaskId(val kind: TaskKind, val id: String)
 sealed interface TaskState {
   data object Waiting : TaskState
 
-  /** [total] is null when it is not known. */
+  /** [total] is null when it is not known. Both in a unit of the task's own: bytes, or photos. */
   data class Running(val done: Long, val total: Long?) : TaskState
 
   /** [result] is what it made, where that is one thing. */
@@ -26,7 +27,7 @@ sealed interface TaskState {
 }
 
 /** Something that takes a while and outlives the screen that asked for it. */
-data class TaskProgress(val id: TaskId, val label: String, val state: TaskState)
+data class TaskProgress(val id: TaskId, val label: String, val state: TaskState, val verb: ActionVerb? = null)
 
 /** All of them in one place: uploads somebody asked for, downloads, shares and bulk actions. In memory. */
 class TaskProgressStore {
@@ -39,4 +40,21 @@ class TaskProgressStore {
   fun move(id: TaskId, state: TaskState) = current.update { tasks -> tasks[id]?.let { tasks + (id to it.copy(state = state)) } ?: tasks }
 
   fun remove(id: TaskId) = current.update { it - id }
+
+  private val jobs = TaskJobs()
+
+  /** [job] is what [cancel] ends. */
+  internal fun cancels(id: TaskId, job: Job) = jobs.put(id, job)
+
+  fun canCancel(id: TaskId): Boolean = jobs[id] != null
+
+  fun cancel(id: TaskId) {
+    jobs[id]?.cancel()
+  }
+
+  /** Of what [TaskRun]s ended, all but the last [keep]. Uploads are removed by whoever put them. */
+  internal fun forget(keep: Int) = current.update { tasks ->
+    val ended = tasks.values.filter { it.id.kind != TaskKind.Upload && it.state.hasEnded }
+    tasks - ended.dropLast(keep).map { it.id }.toSet()
+  }
 }

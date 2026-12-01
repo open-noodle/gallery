@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.model.Capability.Memories
 import de.opennoodle.gallery.core.model.Capability.SharedSpaces
 import de.opennoodle.gallery.core.model.Capability.SpaceAlbums
 import de.opennoodle.gallery.core.model.Capability.Trash
+import de.opennoodle.gallery.core.model.Capability.ViewerFavorites
 import de.opennoodle.gallery.core.rest.ApiCaller
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -39,7 +40,7 @@ class ServerFactsTest {
 
   @Test
   fun `each server offers what it has`() {
-    assertEquals(setOf(Memories, Trash, Map, DeclaredSyncTypes, SharedSpaces, SpaceAlbums), can("gallery-5.11.1"))
+    assertEquals(setOf(Memories, Trash, Map, DeclaredSyncTypes, ViewerFavorites, SharedSpaces, SpaceAlbums), can("gallery-5.11.1"))
     assertEquals("by version where nothing is declared", setOf(Memories, Trash, Map, SharedSpaces, SpaceAlbums), can("gallery-5.2.0"))
     assertEquals("no fork feature on stock Immich", setOf(Memories, Trash, Map), can("immich-3.4.2"))
     for (server in listOf("gallery-5.11.1", "gallery-5.2.0", "immich-3.4.2")) {
