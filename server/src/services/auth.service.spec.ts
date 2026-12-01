@@ -1361,7 +1361,7 @@ describe(AuthService.name, () => {
         // before the S3 upload reads it back with createReadStream.
         expect(mocks.media.decodeImage).toHaveBeenCalledWith(
           expect.any(Buffer),
-          expect.objectContaining({ processInvalidImages: false }),
+          expect.objectContaining({ strict: true }),
         );
         expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
           expect.anything(),
@@ -2309,6 +2309,7 @@ describe(AuthService.name, () => {
         user: sessionWithToken.user,
         session: {
           id: session.id,
+          explicit: true,
           hasElevatedPermission: false,
         },
       });
@@ -2604,6 +2605,7 @@ describe(AuthService.name, () => {
         user: sessionWithToken.user,
         session: {
           id: session.id,
+          explicit: true,
           hasElevatedPermission: false,
         },
       });
