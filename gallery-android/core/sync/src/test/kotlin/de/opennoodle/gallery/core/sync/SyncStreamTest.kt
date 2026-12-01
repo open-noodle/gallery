@@ -3,6 +3,8 @@ package de.opennoodle.gallery.core.sync
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.testing.conformance.LONG
+import de.opennoodle.gallery.testing.conformance.LONGEST
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.line
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.lines
@@ -13,6 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
 import mockwebserver3.MockResponse
@@ -37,7 +40,7 @@ class SyncStreamTest {
   private fun reading(body: MockResponse, limits: SyncServer.Limits = SyncServer.Limits(), test: suspend (Rig) -> Unit) = runBlocking {
     SyncServerModel().start().use { server ->
       server.streams = SyncServerModel.Script(listOf(body))
-      Rig(folder.root, server.address, RemoteId.parse(server.userId)!!, limits = limits).use { rig -> withTimeout(30_000) { test(rig) } }
+      Rig(folder.root, server.address, RemoteId.parse(server.userId)!!, limits = limits).use { rig -> withTimeout(LONGEST) { test(rig) } }
     }
   }
 
@@ -214,17 +217,14 @@ class SyncStreamTest {
     val written = AtomicInteger()
     reading(endless(written, CountDownLatch(1)), SyncServer.Limits(lines = 100)) { rig ->
       val job = rig.scope.launch { rig.server.stream(listOf(SyncRequest.UsersV1), false).collect { delay(Long.MAX_VALUE) } }
-      // What fits in socket buffers, and then nothing more.
+      // What fits in socket buffers, and then nothing more. A pause of the machine's is no end: two seconds without a line are.
       var before = -1
-      withTimeout(20_000) {
-        while (before != written.get()) {
+      withTimeout(LONG) {
+        while (before != written.get() || before <= 100) {
           before = written.get()
-          delay(500)
+          delay(2_000)
         }
       }
-      assertTrue("$before lines", before > 100)
-      delay(1_000)
-      assertEquals(before, written.get())
       job.cancelAndJoin()
     }
   }
@@ -237,27 +237,30 @@ class SyncStreamTest {
       val job = rig.scope.launch { rig.server.stream(listOf(SyncRequest.UsersV1), false).collect { first.complete(Unit) } }
       first.await()
       job.cancelAndJoin()
-      assertTrue("the server noticed", stopped.await(5, TimeUnit.SECONDS))
+      assertTrue("the server noticed", stopped.await(LONG, TimeUnit.MILLISECONDS))
     }
     folder.delete()
     folder.create()
     // Headers and a line, then silence.
     val over = CountDownLatch(1)
-    reading(silentAfter(assetLine("a", 1), over)) { rig ->
+    val silent = CountDownLatch(1)
+    reading(silentAfter(assetLine("a", 1), over, silent = silent)) { rig ->
       val job = rig.scope.launch(Dispatchers.Default) { rig.server.stream(listOf(SyncRequest.UsersV1), false).collect { } }
+      assertTrue("it has said all it will", runInterruptible(Dispatchers.IO) { silent.await(LONG, TimeUnit.MILLISECONDS) })
       delay(500)
-      withTimeout(2_000) { job.cancelAndJoin() }
+      withTimeout(LONG) { job.cancelAndJoin() }
       over.countDown()
     }
   }
 
-  private fun silentAfter(body: String, until: CountDownLatch = CountDownLatch(1), then: String = "") =
+  private fun silentAfter(body: String, until: CountDownLatch = CountDownLatch(1), then: String = "", silent: CountDownLatch = CountDownLatch(1)) =
     MockResponse.Builder().addHeader("Content-Type", "application/jsonlines+json").body(object : MockResponseBody {
       override val contentLength = -1L
       override fun writeTo(sink: BufferedSink) {
         sink.writeUtf8(body)
         sink.flush()
-        until.await(20, TimeUnit.SECONDS)
+        silent.countDown()
+        until.await(LONGEST, TimeUnit.MILLISECONDS)
         sink.writeUtf8(then)
         sink.flush()
       }
@@ -284,7 +287,7 @@ class SyncStreamTest {
         rig.server.version()
         server.ping = { MockResponse.Builder().code(502).build() }
         val (runs, failure) = try {
-          withTimeout(10_000) { rig.collectUntilFailure() }
+          withTimeout(LONG) { rig.collectUntilFailure() }
         } finally {
           over.countDown()
         }

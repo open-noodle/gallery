@@ -4,8 +4,10 @@ import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.db.DatabaseTimelines
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.testing.conformance.LONG
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
@@ -64,8 +66,8 @@ class TimelineSyncScaleTest {
         val from = System.nanoTime()
         assertTrue(rig.sync() is SyncResult.Complete)
         val ms = (System.nanoTime() - from) / 1_000_000
-        withTimeout(10_000) { source.state.filterIsInstance<TimelineState.Ready>().first { it.snapshot.size == photos } }
-        screen.cancel()
+        withTimeout(LONG) { source.state.filterIsInstance<TimelineState.Ready>().first { it.snapshot.size == photos } }
+        screen.cancelAndJoin()
         println("[scale] $photos photos in $ms ms, ${rig.db.version.value - commits} commits, shown ${shown.size} times: ${shown.map { it.second }}")
         assertEquals("it only grows", shown.map { it.second }.sorted(), shown.map { it.second })
         assertTrue("it is shown while it comes", shown.size >= 4)

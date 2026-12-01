@@ -61,12 +61,13 @@ class ServerConnection(
   /** Another address became one of the account's server; by its key of [Places.accountKey]. */
   private val onServer: suspend (AccountKey, String) -> Unit = { _, _ -> },
   now: () -> Long = { System.nanoTime() / 1_000_000 },
+  waits: ServerWaits = ServerWaits(),
 ) {
   private val places = Places(network, base.dns)
   private val plain = base.newBuilder().socketFactory(places.sockets)
-    .callTimeout(Duration.ofMillis(Reachability.PROBE_TIMEOUT)).build()
+    .callTimeout(Duration.ofMillis(waits.probe)).build()
   private val uploads = AtomicInteger()
-  private val reachability = Reachability(scope, foreground, now, busy = { uploads.get() > 0 }) { probe() }
+  private val reachability = Reachability(scope, foreground, now, busy = { uploads.get() > 0 }, waits) { probe() }
   private val trouble = MutableStateFlow<Trouble?>(null)
   private val connected = MutableStateFlow(network.isConnected())
 
@@ -154,6 +155,9 @@ class ServerConnection(
     val pinned = client.newBuilder().socketFactory(places.pinned(pin)).connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS)).build()
     return pinned.newWebSocket(request(session, path, query).tag(Places.Pin::class.java, pin).build(), pin.unread.listener(listener))
   }
+
+  /** The server is on the local network, which Android asks permission for. False while nobody is signed in. */
+  suspend fun isLocal(): Boolean = sessions.active?.secret?.endpoint?.toHttpUrl()?.let { url -> runInterruptible(Dispatchers.IO) { places.isLocal(url) } } ?: false
 
   /** Asks the server now, for work that runs without a screen. */
   suspend fun check(): Boolean = reachability.check()

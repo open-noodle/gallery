@@ -425,7 +425,7 @@ class DatabaseCollectionsTest {
   private suspend fun <T> World.following(flow: Flow<T>, block: suspend (next: suspend () -> T, isQuiet: suspend () -> Boolean) -> Unit) = coroutineScope {
     val seen = Channel<T>(Channel.UNLIMITED)
     val job = launch(Dispatchers.Default) { flow.collect { seen.send(it) } }
-    block({ withTimeout(5_000) { seen.receive() } }, { withTimeoutOrNull(300) { seen.receive() } == null })
+    block({ withTimeout(LONG) { seen.receive() } }, { withTimeoutOrNull(300) { seen.receive() } == null })
     job.cancel()
   }
 
@@ -586,9 +586,9 @@ class DatabaseCollectionsTest {
     coroutineScope {
       val seen = Channel<List<Boolean>>(Channel.UNLIMITED)
       val job = launch(Dispatchers.Default) { read.partners(session.account).collect { partners -> seen.send(partners.sharedBy.map { it.inTimeline }) } }
-      assertEquals(listOf(false), withTimeout(5_000) { seen.receive() })
+      assertEquals(listOf(false), withTimeout(LONG) { seen.receive() })
       db.write(urgent = true) { patchPartnerShown(id("ben"), id(viewer), true, 1) }
-      assertEquals(listOf(true), withTimeout(5_000) { seen.receive() })
+      assertEquals(listOf(true), withTimeout(LONG) { seen.receive() })
       job.cancel()
     }
     assertEquals(listOf("theirs"), shows(TimelineScope.Main()))

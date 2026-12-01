@@ -18,7 +18,7 @@ services:
       database:
         condition: service_healthy
     ports:
-      - 127.0.0.1:${GNA_PORT:?}:2283
+      - ${GNA_BIND:-127.0.0.1}:${GNA_PORT:?}:2283
       # The identity provider shares this container's network, so its address is the same for the server and the phone.
       - 127.0.0.1:${GNA_IDP_PORT:?}:${GNA_IDP_PORT}
 

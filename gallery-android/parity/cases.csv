@@ -109,10 +109,10 @@ mobile/test/domain/repositories/sync_stream_repository_test.dart > SyncStreamRep
 mobile/test/domain/repositories/sync_stream_repository_test.dart > SyncStreamRepository - updateAssets upsert dedupe (#22522 #27186) > same-id update keeps the child row and updates fields,f398558a5e5a,1,6,ported,,kotlin_test: RemovalTest
 mobile/test/domain/repositories/sync_stream_repository_test.dart > stores a birthday memory from sync as MemoryTypeEnum.birthday,c7bd87fbb8f1,1,6,ported,,kotlin_test: SyncValuesTest
 mobile/test/domain/repositories/sync_stream_repository_test.dart > stores rule memories from sync without requiring year data,555f8bb4e236,1,6,ported,,kotlin_test: SyncValuesTest
-mobile/test/domain/services/background_worker_service_test.dart > onIosUpload > does not list a new batch when the remote sync fails,2355359923dc,1,9,todo,,
-mobile/test/domain/services/background_worker_service_test.dart > onIosUpload > does not list a new batch when the run times out before the remote sync finished,c913c596b97b,1,9,todo,,
-mobile/test/domain/services/background_worker_service_test.dart > onIosUpload > lists a new batch only after the remote sync finished,340e761541d4,1,9,todo,,
-mobile/test/domain/services/background_worker_service_test.dart > onIosUpload > resumes pending uploads without waiting for the remote sync,f1b757516f4b,1,9,todo,,
+mobile/test/domain/services/background_worker_service_test.dart > onIosUpload > does not list a new batch when the remote sync fails,2355359923dc,1,9,changed,Only before the first complete sync of a session; afterwards every upload is asked about first,BackgroundBackupTest
+mobile/test/domain/services/background_worker_service_test.dart > onIosUpload > does not list a new batch when the run times out before the remote sync finished,c913c596b97b,1,9,ported,,BackgroundBackupTest
+mobile/test/domain/services/background_worker_service_test.dart > onIosUpload > lists a new batch only after the remote sync finished,340e761541d4,1,9,ported,,BackgroundBackupTest
+mobile/test/domain/services/background_worker_service_test.dart > onIosUpload > resumes pending uploads without waiting for the remote sync,f1b757516f4b,1,9,na,iOS uploads outlive the app in a URLSession; here they end with the process and the journal asks first,
 mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - PlatformAsset conversion > toLocalAsset uses correct updatedAt timestamp,260b169eebec,1,7,ported,,kotlin_test: MediaRowsTest; a version is size and time
 mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets behavior > does not attempt restore when repository has no assets to restore,5ddf8ebdc419,1,33,todo,,
 mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets behavior > does not move local assets when repository finds nothing to trash,6417dfca3b6e,1,33,todo,,

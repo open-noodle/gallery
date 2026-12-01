@@ -24,6 +24,6 @@ class ReadersTest {
       }
     }
     // All of them at once, one inside the other.
-    withTimeout(5_000) { db.read { db.read { db.read { long("SELECT 1") } } } }
+    withTimeout(LONG) { db.read { db.read { db.read { long("SELECT 1") } } } }
   }
 }

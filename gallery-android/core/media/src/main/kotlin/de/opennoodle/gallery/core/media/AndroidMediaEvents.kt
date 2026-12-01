@@ -19,7 +19,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 
 class AndroidMediaEvents(private val context: Context) {
-  /** Something changed in the media store or about the volumes. Watches while it is collected. */
+  /** Something changed in the media store or about the volumes. Watches while it is collected, and says first that it does. */
   val changes: Flow<Unit> = callbackFlow {
     val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
       override fun onChange(selfChange: Boolean) {
@@ -34,6 +34,7 @@ class AndroidMediaEvents(private val context: Context) {
     val storage = context.getSystemService(StorageManager::class.java)
     context.contentResolver.registerContentObserver(MediaStore.AUTHORITY_URI, true, observer)
     storage.registerStorageVolumeCallback(context.mainExecutor, volumes)
+    trySend(Unit)
     awaitClose {
       context.contentResolver.unregisterContentObserver(observer)
       storage.unregisterStorageVolumeCallback(volumes)
