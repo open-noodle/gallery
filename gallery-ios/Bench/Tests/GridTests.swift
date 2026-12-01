@@ -123,6 +123,7 @@ final class MovingTests: GridCase {
         await settle(level)
         let next = after(c)
         let spots = grid.spots(), ids = grid.layerIds(), before = picture()
+        let tiles = Dictionary(grid.levels[level]!.tiles.values.map { ($0.key, ObjectIdentifier($0)) }) { a, _ in a }
         grid.adopt(next)
         let now = grid.spots(), shown = picture()
         XCTAssertEqual(spots.map(\.key), now.map(\.key), "\(c) \(level)")
@@ -131,6 +132,7 @@ final class MovingTests: GridCase {
           XCTAssertTrue(b.pictured || !a.pictured)
         }
         XCTAssertTrue(ids.isSubset(of: grid.layerIds()), "\(ids.subtracting(grid.layerIds()).count) of \(ids.count) layers were made again: \(c) \(level)")
+        for t in grid.levels[level]!.tiles.values where tiles[t.key] != nil { XCTAssertEqual(tiles[t.key], ObjectIdentifier(t), "a photo got another layer") }
         // A merge changes the marks of the large levels.
         XCTAssertLessThan(differ(before, shown), c == .merge && level < 3 ? 0.02 : 0.0005, "\(c) \(level)")
         await wait(0.3)
@@ -286,12 +288,14 @@ final class MovingTests: GridCase {
   func testTheScrubberStaysUnderTheFinger() async {
     await settle(2)
     grid.hold(scrubber: true, at: 0.4)
-    let at = grid.offset
+    let at = grid.offset, y = grid.scrubber.fingerY
     grid.adopt(after(.insertMany))
     XCTAssertGreaterThan(grid.offset, at)
     let held = grid.offset
-    grid.hold(scrubber: true, at: 0.4)
-    XCTAssertTrue(abs(grid.offset - held) < 60_000 && grid.scrubbing)
+    // The finger did not move, so neither does the place.
+    grid.scrubber.finger(.changed, y)
+    XCTAssertEqual(grid.offset, held, accuracy: 1)
+    XCTAssertTrue(grid.scrubbing)
     grid.hold(scrubber: false)
     XCTAssertFalse(grid.scrubbing)
   }

@@ -62,7 +62,7 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
   private var seen: ScrubMark?
   private var rolledAt = 0.0
   private var grabAt = 0.0
-  private var fingerY = 0.0
+  private(set) var fingerY = 0.0
   private var tinted = -1
   private(set) var active = false
   private let press = UILongPressGestureRecognizer()
@@ -128,7 +128,7 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
     if on { finger(.changed, top + (bottom - top) * f - grabAt) }
   }
 
-  private func finger(_ state: UIGestureRecognizer.State, _ y: Double) {
+  func finger(_ state: UIGestureRecognizer.State, _ y: Double) {
     guard let o = owner else { return }
     switch state {
     case .began:
