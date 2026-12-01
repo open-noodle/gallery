@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.core.api.LogLevel
 import android.content.Intent
 import android.os.Bundle
 import android.view.ViewTreeObserver
@@ -16,7 +17,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import de.opennoodle.gallery.core.http.LogLevel
 import de.opennoodle.gallery.feature.connect.ConnectScreen
 import de.opennoodle.gallery.feature.connect.ConnectState
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings

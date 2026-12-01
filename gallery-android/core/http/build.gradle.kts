@@ -9,4 +9,5 @@ dependencies {
   implementation(libs.serialization.json)
   testImplementation(libs.coroutines.test)
   testImplementation(libs.mockwebserver)
+  testImplementation(libs.okhttp.tls)
 }

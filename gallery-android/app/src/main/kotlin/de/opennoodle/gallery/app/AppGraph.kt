@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.core.api.LogLevel
 import android.content.Context
 import android.os.Build
 import de.opennoodle.gallery.core.api.SessionPort
@@ -8,7 +9,6 @@ import de.opennoodle.gallery.core.api.StoredSession
 import de.opennoodle.gallery.core.http.ClientIdentity
 import de.opennoodle.gallery.core.http.FileLog
 import de.opennoodle.gallery.core.http.HttpTransport
-import de.opennoodle.gallery.core.http.LogLevel
 import de.opennoodle.gallery.core.http.Redactor
 import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.galleryHttpClient

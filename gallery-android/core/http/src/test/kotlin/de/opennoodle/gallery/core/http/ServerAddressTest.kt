@@ -1,0 +1,77 @@
+package de.opennoodle.gallery.core.http
+
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The cases of `mobile/test/modules/utils/url_helper_test.dart`. */
+class ServerAddressTest {
+  private fun parsed(text: String) = ServerAddress.parse(text)?.url?.toString()
+
+  @Test
+  fun `an address without a scheme is https, and slashes at its end do not matter`() {
+    assertEquals("https://demo.immich.app/", parsed("demo.immich.app"))
+    assertEquals("https://192.168.1.1:2283/", parsed("192.168.1.1:2283"))
+    assertEquals("http://demo.immich.app/", parsed("  http://demo.immich.app//  "))
+    assertEquals("https://demo.immich.app:2283/api", parsed("https://demo.immich.app:2283/api/"))
+  }
+
+  @Test
+  fun `what cannot be a server is refused`() {
+    for (text in listOf("", "   ", "ftp://demo.immich.app", "https://", "not a url", "http://:80")) assertNull(text, parsed(text))
+  }
+
+  @Test
+  fun `international names become ASCII`() {
+    for ((typed, ascii) in listOf(
+      "https://bücher" to "https://xn--bcher-kva/",
+      "https://bücher.de" to "https://xn--bcher-kva.de/",
+      "https://bücher.münchen" to "https://xn--bcher-kva.xn--mnchen-3ya/",
+      "https://bücher.de:8080" to "https://xn--bcher-kva.de:8080/",
+      "https://bücher.de/path/to/resource" to "https://xn--bcher-kva.de/path/to/resource",
+      "https://bücher.de:3000/path" to "https://xn--bcher-kva.de:3000/path",
+      "https://shop.bücher.de" to "https://shop.xn--bcher-kva.de/",
+      "https://bü-cher.de" to "https://xn--b-cher-3ya.de/",
+      "https://bücher123.de" to "https://xn--bcher123-65a.de/",
+      "https://фото.большойчлен.рф/" to "https://xn--n1aalg.xn--90ailhbncb6fh7b.xn--p1ai/",
+    )) assertEquals(typed, ascii, parsed(typed))
+  }
+
+  @Test
+  fun `and are shown as they were typed, without credentials or api`() {
+    for ((ascii, shown) in listOf(
+      "https://example.com/api" to "https://example.com",
+      "https://xn--bcher-kva.de/" to "https://bücher.de",
+      "https://shop.xn--bcher-kva.de/" to "https://shop.bücher.de",
+      "https://xn--bcher-kva.de:8080/api" to "https://bücher.de:8080",
+      "https://XN--BCHER-KVA.de/" to "https://bücher.de",
+      "https://xn--n1aalg.xn--90ailhbncb6fh7b.xn--p1ai/" to "https://фото.большойчлен.рф",
+      "http://user:pass@nas.local:2283/photos/api" to "http://nas.local:2283/photos",
+      "http://[2001:db8::1]:2283/api" to "http://[2001:db8::1]:2283",
+    )) assertEquals(shown, ascii.toHttpUrl().forDisplay())
+  }
+
+  @Test
+  fun `user name and password stay, query and fragment go`() {
+    val url = ServerAddress.parse("https://me:p%40ss@host/x?y=1#z")!!.url
+    assertEquals(listOf("me", "p@ss", "/x", null, null), listOf(url.username, url.password, url.encodedPath, url.query, url.fragment))
+  }
+
+  @Test
+  fun `only the same address over https is an upgrade`() {
+    val from = "http://immich.test/photos/.well-known/immich".toHttpUrl()
+    assertTrue(from.isUpgradedBy("https://immich.test/photos/.well-known/immich".toHttpUrl()))
+    assertTrue("http://me:pw@immich.test/a".toHttpUrl().isUpgradedBy("https://immich.test/a".toHttpUrl()))
+    for (to in listOf(
+      "https://other.test/photos/.well-known/immich",
+      "https://immich.test/other",
+      "https://immich.test:8443/photos/.well-known/immich",
+      "http://immich.test/photos/.well-known/immich",
+      "https://immich.test/photos/.well-known/immich?x=1",
+    )) assertFalse(to, from.isUpgradedBy(to.toHttpUrl()))
+    assertFalse("never down", "https://a.test/".toHttpUrl().isUpgradedBy("http://a.test/".toHttpUrl()))
+  }
+}

@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.http
 
+import de.opennoodle.gallery.core.api.LogLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
