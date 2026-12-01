@@ -81,6 +81,19 @@ struct RulesTests {
     #expect(reason(.rejected) == .rejected(message: "said", retryAt: 9))
   }
 
+  @Test func whatAnIdHasToDoWithTheBytes() {
+    let session = Session(account: AccountKey(userId: .number(1), local: ""), generation: 1)
+    let bytes = Data([1]), others = Data([2])
+    func relation(_ owner: RemoteId?, _ has: Data?, trashed: Bool = false) -> (Relation, Bool) {
+      Settler.relation(session, bytes, owner, has, trashed)
+    }
+    #expect(relation(.number(1), bytes) == (.same, false) && relation(.number(1), bytes, trashed: true) == (.same, true))
+    #expect(relation(.number(1), others) == (.other, false) && relation(.number(1), others, trashed: true) == (.other, true))
+    // Somebody else's, whatever it has, and what nobody can look at, says nothing.
+    for (owner, has) in [(RemoteId.number(2), bytes), (.number(2), others)] { #expect(relation(owner, has) == (.unknown, false)) }
+    #expect(relation(nil, bytes) == (.unknown, false) && relation(.number(1), nil, trashed: true) == (.unknown, true))
+  }
+
   // Reasons
 
   private static let everything: [(BackupReason, @Sendable (inout GateFacts) -> Void)] = [

@@ -151,6 +151,10 @@ struct ManualTests {
     #expect(try await app.engine.manualUploads().map(\.state) == [.waiting])
     await app.close()
     app = try await App(install, cloud)
+    cloud.before.value = { $0.path == "/api/assets/bulk-upload-check" ? .json("{}", 500) : nil }
+    try await app.run()
+    let row = try await ref(app, "a.HEIC").row
+    #expect(app.engine.tiles.value[row] == .queued, "it shows again")
     cloud.before.value = { _ in nil }
     app.later(Backoff.longest)
     #expect(try await app.run().uploaded == 1)

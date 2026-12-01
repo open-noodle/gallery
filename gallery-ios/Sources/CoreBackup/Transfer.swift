@@ -223,6 +223,10 @@ struct Transfer: Sendable {
       case .forbidden, .gone, .unsupported:
         try await fail(.rejected, .failed, Backoff.rejected)
         return .failed
+      case .unreachable:
+        // The server failed, or the connection did.
+        try await fail(.failed, .checking)
+        return .trouble
       default: throw error
       }
     }

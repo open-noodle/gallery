@@ -121,6 +121,7 @@ actor UploadRun {
     for (key, task) in reading {
       // Fetched in the last moment: for the next run.
       if case let .staged(photo) = await task.value { context.kept.put(key, photo) }
+      try? await context.journal.withdrawn(account, key)
     }
     post.finish()
     context.board.clear()
@@ -170,10 +171,13 @@ actor UploadRun {
   /// done all the same.
   private func adopt() async throws {
     guard context.sync.status.value.completedAt != nil else { return }
-    let attempts = try await context.journal.attempts(account).filter { $0.sha1 != nil && $0.phase != .attached }
+    let attempts = try await context.journal.attempts(account).filter { $0.sha1 != nil }
     let copies = try await context.facts.copies(context.session, attempts.compactMap(\.sha1))
     for (attempt, copy) in zip(attempts, copies) {
-      guard let sha1 = attempt.sha1, let id = copy.id, let item = try await context.facts.find(attempt.device), item.sha1 == sha1 else { continue }
+      guard let sha1 = attempt.sha1, let id = copy.id, let item = try await context.facts.find(attempt.device), item.sha1 == sha1
+      else { continue }
+      // Its video is still missing.
+      if try await context.facts.isWork(context.session, attempt.device) { continue }
       let accepted = Accepted(
         sha1: sha1, id: id, relation: .same, isTrashed: copy.copy == .trashed, acceptedAt: context.now(),
         syncedAt: context.sync.status.value.completedAt, absentAt: nil

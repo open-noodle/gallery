@@ -239,6 +239,11 @@ public actor BackupEngine: Backup, RunOwner {
     }
     noRoom = [:]
     noSpace = []
+    // What was asked for before the app was started last.
+    for request in try await parts.journal.manual(account) {
+      guard let row = try await parts.facts.find(request.device)?.row, board.tiles.value[row] == nil else { continue }
+      board.tile(row, request.isFailed ? .failed : .queued)
+    }
     if left?.account != account {
       left = nil
       gates.isQuotaFull.set(false)

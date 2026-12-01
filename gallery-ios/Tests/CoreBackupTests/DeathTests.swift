@@ -191,6 +191,46 @@ struct DeathTests {
     }
   }
 
+  /// Every call to the server, and every look at the library, goes wrong once.
+  @Test(arguments: ["hangs up", "hangs up after", "500", "page", "library"])
+  func whateverCallFailsOnceItIsMadeUpFor(_ kind: String) async throws {
+    var at = 0
+    while true {
+      let all = try await Everything.make()
+      let app = try await App(all.install, all.cloud)
+      let count = Shared(0), hit = Shared(false), number = at
+      @Sendable func isIt(_ request: Received) -> Bool {
+        guard request.path != "/api/server/ping", request.path != "/api/users/me" else { return false }
+        count.change { $0 += 1 }
+        if count.value == number + 1 { hit.value = true }
+        return count.value == number + 1
+      }
+      switch kind {
+      case "hangs up": all.cloud.before.value = { isIt($0) ? Reply(hangsUp: true) : nil }
+      case "500": all.cloud.before.value = { isIt($0) ? .json(#"{"message":"x"}"#, 500) : nil }
+      case "page": all.cloud.before.value = { isIt($0) ? .page() : nil }
+      case "library":
+        let from = all.install.phone.reads
+        all.install.phone.onRead { read in
+          guard read == from + number else { return }
+          hit.value = true
+          throw LibraryUnavailable("once")
+        }
+      default: all.cloud.after.value = { isIt($0) ? Reply(hangsUp: true) : $1 }
+      }
+      _ = try await app.run()
+      all.cloud.before.value = { _ in nil }
+      all.cloud.after.value = { $1 }
+      all.install.phone.onRead(nil)
+      await app.close()
+      try await all.settles("\(kind) at call \(at)")
+      all.cloud.stop()
+      if !hit.value { break }
+      at += 1
+    }
+    #expect(at > 12, "\(at) calls")
+  }
+
   /// The same photo, and the process ends with it time and again.
   @Test func aPhotoWithWhichTheProcessEndsTimeAndAgainLetsOthersGo() async throws {
     let cloud = try await Cloud(), install = Install()

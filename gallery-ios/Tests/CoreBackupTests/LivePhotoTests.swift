@@ -158,16 +158,29 @@ struct LivePhotoTests {
       cloud.before.value = { $0.method == "PUT" ? .json(#"{"message":"x"}"#, 500) : nil }
       try await app.run()
       #expect(attached(cloud) == 0 && cloud.uploads == ["live.MOV"])
+      #expect(try await app.attempts().first?.error == .failed)
+      app.later(Backoff.longest)
       cloud.before.value = { $0.method == "PUT" ? .json(#"{"message":"no"}"#, 400) : nil }
       try await app.run()
       let attempt = try #require(try await app.attempts().first)
-      #expect(attempt.error == .rejected && attempt.nextAt - attempt.failedAt == Backoff.rejected)
+      #expect(attempt.error == .rejected && attempt.nextAt - attempt.failedAt >= Backoff.rejected)
+      for _ in 0..<3 { try await app.run() }
+      #expect(cloud.server.requests.filter { $0.method == "PUT" }.count == 2, "not before its time")
       #expect(try await app.reason("live.HEIC") == .rejected(message: "no", retryAt: attempt.nextAt))
       cloud.before.value = { _ in nil }
       app.later(Backoff.longest)
       try await app.run()
       #expect(cloud.named("x.jpg")?.video != nil && cloud.uploads == ["live.MOV"])
       _ = photo
+    }
+  }
+
+  @Test func aPartnersVideoIsNoVideoOfThisPhoto() async throws {
+    try await live { app, cloud async throws in
+      let theirs = cloud.store("ben", "moves", name: "v.MOV"), sha1 = app.sha1("moves")
+      cloud.change { $0.tombstones["anna" + sha1] = theirs.id }
+      try await app.run()
+      #expect(cloud.named("live.HEIC")?.video == nil && cloud.uploads == ["live.HEIC"])
     }
   }
 
