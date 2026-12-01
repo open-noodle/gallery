@@ -1,0 +1,58 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/people",
+    "query": {
+      "withSharedSpaces": true,
+      "withHidden": false,
+      "page": "1",
+      "size": "1000"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "people": [
+        {
+          "id": "00000000-0000-4000-8000-000000000008",
+          "name": "Fay",
+          "birthDate": null,
+          "thumbnailPath": "/data/thumbs/00000000-0000-4000-8000-000000000001/60/75/00000000-0000-4000-8000-000000000008.jpeg",
+          "isHidden": false,
+          "isFavorite": true,
+          "updatedAt": "2026-12-01T19:46:23.553995+00:00",
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        },
+        {
+          "id": "00000000-0000-4000-8000-00000000000c",
+          "name": "Rex",
+          "birthDate": null,
+          "thumbnailPath": "/data/thumbs/00000000-0000-4000-8000-000000000001/ae/c4/00000000-0000-4000-8000-00000000000c.jpeg",
+          "isHidden": false,
+          "isFavorite": false,
+          "updatedAt": "2026-12-01T19:46:23.651592+00:00",
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000009",
+          "name": "",
+          "birthDate": null,
+          "thumbnailPath": "/data/thumbs/00000000-0000-4000-8000-000000000001/f6/67/00000000-0000-4000-8000-000000000009.jpeg",
+          "isHidden": false,
+          "isFavorite": false,
+          "updatedAt": "2026-12-01T19:46:23.573935+00:00",
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        }
+      ],
+      "hasNextPage": false,
+      "total": 4,
+      "hidden": 1
+    }
+  }
+}

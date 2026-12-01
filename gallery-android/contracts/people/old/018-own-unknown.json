@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/people/00000000-0000-4000-8000-00000000001c",
+    "body": {
+      "name": "No"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Not found or no person.update access"
+    }
+  }
+}

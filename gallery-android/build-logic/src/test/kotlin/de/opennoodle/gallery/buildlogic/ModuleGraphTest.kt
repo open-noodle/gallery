@@ -109,7 +109,8 @@ class ModuleGraphTest {
   @Test
   fun `the device index and the uploader are tested against the real database, which nothing that ships sees`() {
     val edges = listOf(":core:device" to ":core:db", ":core:media" to ":core:db", ":core:media" to ":core:device") +
-      listOf(":core:db", ":core:device", ":core:sync").map { ":core:backup" to it }
+      listOf(":core:db", ":core:device", ":core:sync").map { ":core:backup" to it } +
+      listOf(":core:sync" to ":core:rest")
     for ((module, other) in edges) {
       for (configuration in listOf("testImplementation", "androidTestImplementation")) {
         assertEquals(emptyList<String>(), ModuleGraph.check(module, listOf(Edge(other, configuration))))

@@ -36,6 +36,7 @@ object ModuleGraph {
 
   /** Tests that run against the real thing on the other side of a port. Nothing that ships sees it. */
   private val testExtras = mapOf(
+    ":core:sync" to setOf(":core:rest"),
     ":core:device" to setOf(":core:db"),
     ":core:media" to setOf(":core:db", ":core:device"),
     ":core:backup" to setOf(":core:db", ":core:device", ":core:sync"),

@@ -490,7 +490,7 @@ mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeopl
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople mapping > carries a present birthDate through,e12117398047,1,18,ported,,kotlin_test: LiveCollectionListsTest
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople mapping > maps a space person onto Person with the space scope carried,7f92ecbdc5f0,1,18,ported,,kotlin_test: LiveCollectionListsTest
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople mapping > maps an absent birthDate to null without throwing,3fdd4a6001cc,1,18,ported,,kotlin_test: LiveCollectionListsTest
-mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople mapping > sorts client-side by the requested mode,b2884b9d79e5,1,22,todo,,
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople mapping > sorts client-side by the requested mode,b2884b9d79e5,1,22,changed,"A favorite the server tells of one of a space is first, as on the web; Flutter drops it","kotlin_test: PeopleTest, PeopleContractTest"
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople mapping > throws when the API returns null,943c4c190f96,1,18,ported,,kotlin_test: LiveCollectionListsTest
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > M14: never requests a page larger than the server limit cap for a filtered request,7385637e230d,1,18,ported,,kotlin_test: LiveCollectionListsTest
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > always requests withHidden: false,347bd7fd6fc1,1,18,ported,,kotlin_test: LiveCollectionListsTest
@@ -498,7 +498,7 @@ mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeopl
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > never requests a page larger than the server limit cap,67459fd3ae76,1,18,ported,,kotlin_test: LiveCollectionListsTest
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > routes through the current ApiService.sharedSpacesApi after an endpoint change,1dd38a953181,1,18,ported,,kotlin_test: ServerConnectionTest
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > stops after an empty page when the total is an exact multiple of the limit,7927cc04b29c,1,18,ported,,kotlin_test: LiveCollectionListsTest
-mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > stops at the max-page guard and returns what it gathered,d06b32f571ef,1,18,changed,"a page is read when it is wanted, so there is nothing to guard",kotlin_test: LiveCollectionListsTest
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > stops at the max-page guard and returns what it gathered,d06b32f571ef,1,18,ported,,kotlin_test: LiveCollectionListsTest
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > getSpacePeople paging > walks pages until a short page and concatenates them,0b3dc5ed2c2b,1,18,ported,,kotlin_test: LiveCollectionListsTest
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > lazy SharedSpacesApi resolution > routes calls to current ApiService.sharedSpacesApi after endpoint change,0eb3c707e3e3,1,18,ported,,kotlin_test: ServerConnectionTest
 "mobile/test/modules/spaces/shared_space_api_repository_test.dart > linkAlbum > calls SDK linkAlbum(albumId, spaceId) — note arg order",4e4a3aa27069,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
@@ -530,9 +530,9 @@ mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateAlbumLi
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateMember > updates member role,a64d3f17ee73,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateMemberTimeline > disables showInTimeline,8208fc7a6bf3,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
 mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateMemberTimeline > enables showInTimeline,a7ea5bdbba02,1,18,ported,,"kotlin_test: CollectionContractTest, CollectionEndToEndTest"
-mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateSpacePerson > routes name edits to the shared-space endpoint with the right ids,5046ef5b61b0,1,22,todo,,
-mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateSpacePerson > sends the birthday as a UTC date,3204bc200687,1,22,todo,,
-mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateSpacePerson > throws when the API returns null,d59300a34e54,1,22,todo,,
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateSpacePerson > routes name edits to the shared-space endpoint with the right ids,5046ef5b61b0,1,22,ported,,"kotlin_test: PeopleTest, PeopleContractTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateSpacePerson > sends the birthday as a UTC date,3204bc200687,1,22,ported,,"kotlin_test: PeopleTest, PeopleContractTest"
+mobile/test/modules/spaces/shared_space_api_repository_test.dart > updateSpacePerson > throws when the API returns null,d59300a34e54,1,22,na,No generated client: an answer is not read,
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S1: the space album sheet offers the collection picker,7b1cb351ceb3,1,16,fixture,,kotlin_test: ActionFixtureTest
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S2: the space album sheet does not exclude its own space,d63ba7e0012d,1,18,todo,,the picker itself
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart > S3: an album the user does not own still offers the picker,0736ba17f267,1,16,fixture,,kotlin_test: ActionFixtureTest
