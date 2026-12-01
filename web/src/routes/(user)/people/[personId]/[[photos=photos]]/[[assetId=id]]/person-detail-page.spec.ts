@@ -654,9 +654,12 @@ describe('Person detail page', () => {
     await userEvent.click(page.getByTitle('edit_name'));
     await userEvent.type(page.getByPlaceholder('name_or_nickname'), 'Norg');
 
-    expect(sdkMock.searchPerson).toHaveBeenCalledWith(
-      expect.objectContaining({ name: 'N', withSharedSpaces: true }),
-      expect.anything(),
+    // The search waits for the typing pause (#1366), so it sends the whole typed name once.
+    await vi.waitFor(() =>
+      expect(sdkMock.searchPerson).toHaveBeenCalledWith(
+        expect.objectContaining({ name: 'Norg', withSharedSpaces: true }),
+        expect.anything(),
+      ),
     );
     const suggestion = await page.getByRole('img', { name: 'Norgy' }).findElement();
     expect(suggestion.getAttribute('src')).toContain(
