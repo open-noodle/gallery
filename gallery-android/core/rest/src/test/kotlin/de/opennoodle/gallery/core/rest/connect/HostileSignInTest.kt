@@ -37,7 +37,7 @@ class HostileSignInTest {
   private val alice = "0a000000-0000-4000-8000-000000000001"
   private val bob = "0a000000-0000-4000-8000-000000000002"
   private val requests = CopyOnWriteArrayList<RecordedRequest>()
-  private val answers = mutableMapOf<String, (RecordedRequest) -> MockResponse>()
+  private val answers = java.util.concurrent.ConcurrentHashMap<String, (RecordedRequest) -> MockResponse>()
   private val web = MockWebServer().also { server ->
     server.dispatcher = object : Dispatcher() {
       override fun dispatch(request: RecordedRequest): MockResponse {
@@ -131,7 +131,11 @@ class HostileSignInTest {
       override val contentLength = -1L
       override fun writeTo(sink: BufferedSink) {
         sent.set(0)
-        while (sent.get() < 60_000_000) sink.write(ByteArray(64 * 1024) { 32 }).also { sent.addAndGet(64 * 1024) }
+        while (sent.get() < 60_000_000) {
+          sink.write(ByteArray(64 * 1024) { 32 })
+          // No faster, from there on, than a client that has decided not to read on can close the connection.
+          if (sent.addAndGet(64 * 1024) > 10_000_000) Thread.sleep(50)
+        }
       }
     }).build()
     val before = answers.toMap()

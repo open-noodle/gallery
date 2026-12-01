@@ -2,6 +2,7 @@ package de.opennoodle.gallery.core.backup
 
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.testing.conformance.LONGEST
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -86,7 +87,7 @@ class DeathTest {
           app.engine.request(listOf(app.key(phone.files.last())), listOf(Destination.Album(RemoteId.parse(album)!!)))
           val copy = File(install.root, "shared").apply { writeText("shared") }
           app.engine.requestShared(listOf(SharedFile(copy.path, "shared.jpg", DeviceFileType.Image, 0)))
-          withTimeout(30_000) { app.run() }
+          withTimeout(LONGEST) { app.run() }
         }
         if (death == null) ended.getOrThrow()
       }
@@ -97,6 +98,7 @@ class DeathTest {
       // What was asked for may not have been written down yet: the user asks again.
       var rounds = 0
       lateinit var left: List<Any>
+      lateinit var last: RunResult
       do {
         App(install, cloud.address).use { app ->
           app.index()
@@ -107,13 +109,15 @@ class DeathTest {
             val copy = File(install.root, "shared").apply { writeText("shared") }
             app.engine.requestShared(listOf(SharedFile(copy.path, "shared.jpg", DeviceFileType.Image, 0)))
           }
-          app.run()
+          last = app.run()
           left = app.journal.attempts(app.account) + app.journal.followups(app.account) + app.journal.manual(app.account) +
             app.journal.accepted(app.account).filter { it.relation != Relation.Other }
           install.clock += Backoff.LONGEST
           install.crash()
         }
-      } while (left.isNotEmpty() && ++rounds < 5)
+        // What nothing is left of and what was not even tried look alike.
+      } while ((left.isNotEmpty() || last.stop != Stop.Done) && ++rounds < 5)
+      assertEquals("the last run was to its end", Stop.Done, last.stop)
       checkUploads(cloud)
       val names = cloud.assets.mapValues { String(it.value.bytes) }
       val stacks = cloud.assets.values.filter { it.stack != null }.groupBy { it.stack }.values.map { group -> group.map { String(it.bytes) }.toSet() }.toSet()

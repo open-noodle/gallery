@@ -65,6 +65,9 @@ enum class DisabledReason {
 
   /** Nothing of the selection is on the server. */
   NothingOnServer,
+
+  /** Its owner does not want it. */
+  TurnedOff,
 }
 
 sealed interface Eligibility {

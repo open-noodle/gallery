@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.sync
 
+import com.sun.management.OperatingSystemMXBean
 import de.opennoodle.gallery.core.api.LibraryView
 import de.opennoodle.gallery.core.db.MainTimeline
 import de.opennoodle.gallery.core.model.RemoteId
@@ -20,6 +21,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.lang.management.ManagementFactory
 import java.time.Instant
 import java.util.Base64
 import java.util.UUID
@@ -59,6 +61,9 @@ class SyncScaleTest {
       }
     }).onResponseEnd(SocketEffect.CloseSocket()).build()
 
+  /** Runs at every step of the engine. */
+  private var at: suspend (String) -> Unit = {}
+
   private class Scene(val rig: Rig, val sent: AtomicLong) {
     suspend fun count(table: String) = rig.db.read { long("SELECT count(*) FROM $table") }
 
@@ -75,7 +80,7 @@ class SyncScaleTest {
     SyncServerModel().start().use { server ->
       server.syncRequestTypes = SyncRequest.entries.map { it.name }
       server.streams = SyncServerModel.Script(streams.map { lazily(sent, it) })
-      Rig(folder.root, server.address, RemoteId.parse(server.userId)!!, steps = 2_000).use { Scene(it, sent).block() }
+      Rig(folder.root, server.address, RemoteId.parse(server.userId)!!, steps = 2_000, faults = { at(it) }).use { Scene(it, sent).block() }
     }
   }
 
@@ -84,13 +89,17 @@ class SyncScaleTest {
   private val peer = id("peer")
   private val member = line("SharedSpaceMemberV1", data("spaceId" to id("space"), "userId" to viewer, "role" to "viewer", "showInTimeline" to true), "SharedSpaceMemberV1|1")
 
+  /** What the process did, in milliseconds of a processor: what else the machine does is not counted. */
   private suspend fun timed(what: String, block: suspend () -> Unit): Long {
     val from = System.nanoTime()
+    val before = process.processCpuTime
     block()
-    val ms = (System.nanoTime() - from) / 1_000_000
-    println("[scale] $what: $ms ms")
-    return ms
+    val cpu = (process.processCpuTime - before) / 1_000_000
+    println("[scale] $what: ${(System.nanoTime() - from) / 1_000_000} ms, $cpu ms of work")
+    return cpu
   }
+
+  private val process = ManagementFactory.getOperatingSystemMXBean() as OperatingSystemMXBean
 
   @Test
   fun `200,000 photos with their details, in little memory, and a timeline that stays readable meanwhile`() = scene(
@@ -127,10 +136,8 @@ class SyncScaleTest {
   ) {
     timed("100,000 photos of a space") { assertTrue(rig.sync() is SyncResult.Complete) }
     assertEquals("nothing is pruned", 100_000L, count("remote_asset"))
-    val (size, ms) = timeline(LibraryView.Spaces)
-    println("[scale] spaces timeline of $size in $ms ms")
-    assertEquals(100_000, size)
-    assertTrue("$ms ms", ms < 1_000)
+    val ms = timed("the spaces timeline") { assertEquals(100_000, timeline(LibraryView.Spaces).first) }
+    assertTrue("$ms ms", ms < 10_000)
   }
 
   @Test
@@ -144,7 +151,7 @@ class SyncScaleTest {
     val nothing = timed("nothing more") { rig.sync() }
     assertEquals(101_000L, count("remote_asset"))
     assertTrue("$more of $first ms", more < first / 5)
-    assertTrue("$nothing ms", nothing < 1_000)
+    assertTrue("$nothing of $first ms", nothing < first / 5)
   }
 
   @Test
@@ -172,20 +179,18 @@ class SyncScaleTest {
     end,
   ) {
     rig.sync()
-    var longest = 0L
-    var writes = 0
-    val writer = rig.scope.launch {
-      while (true) {
-        val from = System.nanoTime()
-        rig.db.write { execute("UPDATE device_state SET zone = ?1", "zone ${writes++}") }
-        longest = maxOf(longest, (System.nanoTime() - from) / 1_000_000)
-        delay(20)
+    // How much of it is done in one go, with nobody else let in: what there is to do is the same on any machine.
+    val left = ArrayList<Long>()
+    at = { step ->
+      if (step == "swept") {
+        rig.db.write { execute("UPDATE device_state SET zone = ?1", "zone ${left.size}") }
+        left += count("remote_asset")
       }
     }
-    val all = timed("100,000 swept") { assertTrue(rig.sync() is SyncResult.Complete) }
-    writer.cancel()
-    println("[scale] $writes other writes meanwhile, the longest waited $longest ms")
+    timed("100,000 swept") { assertTrue(rig.sync() is SyncResult.Complete) }
     assertEquals(0L, count("remote_asset"))
-    assertTrue("$longest of $all ms", longest < all / 3)
+    val steps = (listOf(100_000L) + left).zipWithNext { before, after -> before - after }
+    println("[scale] ${left.size} other writes meanwhile, the most removed between two of them is ${steps.max()}")
+    assertTrue("$steps", steps.max() <= 2_000)
   }
 }

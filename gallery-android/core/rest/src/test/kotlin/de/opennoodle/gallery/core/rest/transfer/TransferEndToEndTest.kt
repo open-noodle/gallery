@@ -1,5 +1,11 @@
 package de.opennoodle.gallery.core.rest.transfer
 
+import de.opennoodle.gallery.core.rest.links.LiveSharedLinks
+import de.opennoodle.gallery.core.rest.links.LinkOptions
+import de.opennoodle.gallery.core.rest.links.LinkDraft
+import de.opennoodle.gallery.core.model.Capabilities
+import de.opennoodle.gallery.core.api.ServerLists
+import de.opennoodle.gallery.core.api.ServerCache
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.AssetVisibility
@@ -22,7 +28,6 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
-import de.opennoodle.gallery.core.rest.ApiCaller
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -132,12 +137,20 @@ class TransferEndToEndTest(private val variant: String, port: Int) {
       val preview = shares.prepare(listOf(photo), ShareQuality.Preview).await().files.single() as SharedFile.Copy
       assertTrue("$variant ${preview.name} ${preview.type}", preview.name.startsWith("x-preview.") && preview.type!!.startsWith("image/") && preview.file.length() > 1_000)
 
-      val link = createLink(ApiCaller(connection.transport(session)), LinkDraft(listOf(RemoteId.parse(id)!!), description = "from a test"))
+      val lists = ServerLists(scope, sessions, connection.link, NoCache)
+      val links = LiveSharedLinks(scope, sessions, lists, { Capabilities.Unknown }, transport = connection::transport)
+      val link = links.create(LinkDraft(listOf(RemoteId.parse(id)!!), options = LinkOptions(description = "from a test"))).await().link!!
       val shown = answer("GET", "/shared-links/me?key=${link.key}")
       assertEquals(listOf(id), shown.getValue("assets").jsonArray.map { it.jsonObject.text("id") })
     } finally {
       scope.cancel()
     }
+  }
+
+  private object NoCache : ServerCache {
+    override suspend fun read(account: AccountKey, key: String): String? = null
+    override suspend fun write(account: AccountKey, key: String, value: String) = Unit
+    override suspend fun clear(account: AccountKey) = Unit
   }
 
   private companion object {

@@ -21,6 +21,7 @@ import de.opennoodle.gallery.app.platform.LanguageSetting
 import de.opennoodle.gallery.app.platform.PictureFile
 import de.opennoodle.gallery.app.platform.SettingsFile
 import de.opennoodle.gallery.app.platform.StoredImageSettings
+import de.opennoodle.gallery.app.platform.UserPictures
 import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.AppLog
@@ -40,7 +41,6 @@ import de.opennoodle.gallery.core.api.ServerLists
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.api.TaskProgressStore
-import de.opennoodle.gallery.core.backup.UploadsIntoCollections
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.backup.BackgroundBackup
@@ -50,6 +50,7 @@ import de.opennoodle.gallery.core.backup.ForegroundBackup
 import de.opennoodle.gallery.core.backup.GlobalReason
 import de.opennoodle.gallery.core.backup.Journal
 import de.opennoodle.gallery.core.backup.NetworkKind
+import de.opennoodle.gallery.core.backup.UploadsIntoCollections
 import de.opennoodle.gallery.core.backup.endBackup
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.DatabaseBackupFacts
@@ -79,15 +80,21 @@ import de.opennoodle.gallery.core.media.AndroidMediaEvents
 import de.opennoodle.gallery.core.media.AndroidMediaSource
 import de.opennoodle.gallery.core.media.AndroidOriginals
 import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.ApiCaller
 import de.opennoodle.gallery.core.rest.account.Account
 import de.opennoodle.gallery.core.rest.account.LiveAccount
+import de.opennoodle.gallery.core.rest.activity.Activities
+import de.opennoodle.gallery.core.rest.activity.LiveActivities
 import de.opennoodle.gallery.core.rest.collections.LiveCollectionLists
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
+import de.opennoodle.gallery.core.rest.links.LiveSharedLinks
+import de.opennoodle.gallery.core.rest.links.SharedLinks
 import de.opennoodle.gallery.core.rest.transfer.Downloads
 import de.opennoodle.gallery.core.rest.transfer.OutgoingShares
 import de.opennoodle.gallery.core.sync.AssetMutations
@@ -96,6 +103,7 @@ import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
 import de.opennoodle.gallery.feature.people.LoadedFaces
 import de.opennoodle.gallery.feature.settings.themeSettings
+import de.opennoodle.gallery.feature.sharing.SharingPictures
 import de.opennoodle.gallery.feature.widget.LiveWidgetServer
 import de.opennoodle.gallery.feature.widget.WidgetStore
 import de.opennoodle.gallery.feature.widget.Widgets
@@ -315,6 +323,23 @@ class AppCore(
     scope, sessions, connection, database, LiveCollectionLists(serverLists, { facts.state.value.capabilities() }, connection::transport), serverLists, sync,
     UploadsIntoCollections(backup, backupFacts, sessions), log = { level, text, error -> log.write(level, "collections", text, error) },
   )
+
+  val links: SharedLinks = LiveSharedLinks(
+    scope, sessions, serverLists, { facts.state.value.capabilities() }, { text, error -> log.write(LogLevel.Warning, "links", "$text: $error") }, connection::transport,
+  )
+  val activities: Activities =
+    LiveActivities(scope, sessions, serverLists, { text, error -> log.write(LogLevel.Warning, "activity", "$text: $error") }, connection::transport)
+  val linkPhotos = LinkPhotos(SelectionFiles(app.noBackupFilesDir.resolve("link-photos")))
+  private val userPictures = UserPictures(
+    { user -> (sessions.state.value as? SessionState.Active)?.let { PictureFile(pictures.resolve(it.session.account.local).resolve("users/$user")) } },
+    { user, version ->
+      val session = (sessions.state.value as? SessionState.Active)?.session ?: throw AppException(AppError.Unauthorized)
+      connection.picture(session, listOf("users", "$user", "profile-image"), listOf("d" to "$version"), MAX_PICTURE)
+    },
+  )
+  val sharingPictures: SharingPictures = AppSharingPictures(images.loader, userPictures)
+  val libraryRows = Registry.library(this)
+
   /** What decides who may do what with albums, spaces and people, besides the role. */
   val collectionContext: Flow<CollectionContext> = combine(sessions.state, facts.state, appSettings.state, connection.link) { session, facts, settings, link ->
     CollectionContext(

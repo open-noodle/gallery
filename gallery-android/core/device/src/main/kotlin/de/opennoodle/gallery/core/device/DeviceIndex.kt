@@ -81,9 +81,8 @@ class DeviceIndex(
     scope.launch { signals.resumes.collect { requests.trySend(Unit) } }
     scope.launch {
       signals.foreground.collectLatest { front ->
-        if (!front) return@collectLatest
-        requests.trySend(Unit)
-        signals.changes.collect { requests.trySend(Unit) }
+        // Looks once it watches: what came before that is seen then, and what comes after is heard of.
+        if (front) signals.changes.collect { requests.trySend(Unit) }
       }
     }
     scope.launch { scanOnRequest() }

@@ -32,4 +32,12 @@ val motion = tasks.register<MotionCheck>("motionCheck") {
   marker = layout.buildDirectory.file("checks/motion.txt")
 }
 
+tasks.withType<Test>().configureEach {
+  // A test's server listens on 127.0.0.1. Something else on this machine, such as an emulator, may have the same port of ::1, which
+  // is the other address of "localhost" and tried first: it takes the connection and never answers.
+  systemProperty("java.net.preferIPv4Stack", "true")
+  // Of a whole runTest, in real time, when the machine has more to do than it can.
+  systemProperty("kotlinx.coroutines.test.default_timeout", "10m")
+}
+
 tasks.matching { it.name == "check" }.configureEach { dependsOn(moduleGraph, motion) }

@@ -34,9 +34,10 @@ sealed interface Discovered {
 class Discovery(
   base: OkHttpClient,
   private val cookies: ProxyCookies? = null,
+  waits: ServerWaits = ServerWaits(),
   private val headers: (HttpUrl) -> List<CustomHeader>,
 ) {
-  private val client = base.newBuilder().callTimeout(Duration.ofSeconds(5)).build()
+  private val client = base.newBuilder().callTimeout(Duration.ofMillis(waits.discovery)).build()
 
   suspend fun resolve(address: ServerAddress): Discovered {
     val first = find(address.url)
@@ -132,7 +133,8 @@ class Discovery(
     return client.newCall(Request.Builder().url(clean).header("Accept", "application/json").tag(RequestScope::class.java, scope).build()).answer()
   }
 
-  private companion object {
-    const val LONGEST = 2_000
+  internal companion object {
+    const val LIMIT = 5_000L
+    private const val LONGEST = 2_000
   }
 }

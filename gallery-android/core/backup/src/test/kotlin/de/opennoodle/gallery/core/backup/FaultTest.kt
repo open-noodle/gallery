@@ -3,7 +3,11 @@ package de.opennoodle.gallery.core.backup
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.device.Phone
+import de.opennoodle.gallery.testing.conformance.LONG
+import de.opennoodle.gallery.testing.conformance.LONGEST
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
+import java.util.SplittableRandom
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -16,8 +20,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import java.util.SplittableRandom
-import java.util.concurrent.TimeUnit
 
 /**
  * Anything that can happen, in any order: the process ends, the server fails, answers get lost, files change, the clock jumps, the
@@ -263,7 +265,7 @@ class FaultTest {
         return@repeat
       }
       try {
-        withTimeout(60_000) {
+        withTimeout(LONGEST) {
           repeat(1 + random.nextInt(4)) {
             repeat(random.nextInt(4)) { happensToPhone() }
             repeat(random.nextInt(3)) { happensToServer() }
@@ -303,9 +305,9 @@ class FaultTest {
     // Time passes, and nothing is in the way any more.
     repeat(8) { round ->
       install.clock += Backoff.LONGEST
-      App(install, cloud.address, limits = UploadLimits(parallel = 3)).use { app ->
+      App(install, cloud.address, limits = UploadLimits(parallel = 3, settlesMillis = LONG)).use { app ->
         if (round == 0 || !app.signedIn()) app.setUp(me, camera, holiday)
-        withTimeout(60_000) {
+        withTimeout(LONGEST) {
           app.engine.pause(null)
           app.index()
           app.run()

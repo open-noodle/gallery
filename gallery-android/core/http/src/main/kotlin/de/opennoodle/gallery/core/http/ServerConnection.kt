@@ -61,12 +61,13 @@ class ServerConnection(
   /** Another address became one of the account's server; by its key of [Places.accountKey]. */
   private val onServer: suspend (AccountKey, String) -> Unit = { _, _ -> },
   now: () -> Long = { System.nanoTime() / 1_000_000 },
+  waits: ServerWaits = ServerWaits(),
 ) {
   private val places = Places(network, base.dns)
   private val plain = base.newBuilder().socketFactory(places.sockets)
-    .callTimeout(Duration.ofMillis(Reachability.PROBE_TIMEOUT)).build()
+    .callTimeout(Duration.ofMillis(waits.probe)).build()
   private val uploads = AtomicInteger()
-  private val reachability = Reachability(scope, foreground, now, busy = { uploads.get() > 0 }) { probe() }
+  private val reachability = Reachability(scope, foreground, now, busy = { uploads.get() > 0 }, waits) { probe() }
   private val trouble = MutableStateFlow<Trouble?>(null)
   private val connected = MutableStateFlow(network.isConnected())
 

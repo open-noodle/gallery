@@ -1,0 +1,31 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/shared-links",
+    "body": {
+      "type": "ALBUM",
+      "albumId": "00000000-0000-4000-8000-000000000009",
+      "allowUpload": true,
+      "allowDownload": true,
+      "showMetadata": true
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "00000000-0000-4000-8000-00000000000d",
+      "description": null,
+      "password": null,
+      "userId": "00000000-0000-4000-8000-000000000001",
+      "key": "DXDlMPsMh8XTVqEVoqTUiTTNLBkEVqEKi2vfX_O5o-aWuJWPfdmhth4YskZNfwYLHFo",
+      "type": "ALBUM",
+      "createdAt": "2026-12-01T19:28:55.794Z",
+      "expiresAt": null,
+      "assets": [],
+      "allowUpload": true,
+      "allowDownload": true,
+      "showMetadata": true,
+      "slug": null
+    }
+  }
+}

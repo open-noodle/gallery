@@ -37,6 +37,7 @@ import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.HidePreview
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.MutationResult
+import de.opennoodle.gallery.core.api.Partners
 import de.opennoodle.gallery.core.api.PendingUpload
 import de.opennoodle.gallery.core.api.PeopleCollection
 import de.opennoodle.gallery.core.api.PeopleList
@@ -181,6 +182,7 @@ class FakeCollections(override val people: FakePeople = FakePeople()) : Collecti
   }
 
   override val albums: Flow<List<Album>> = emptyFlow()
+  override val partners: Flow<Partners> = emptyFlow()
   override val lists: CollectionLists get() = error("")
   override fun album(id: RemoteId): Flow<AlbumDetails?> = emptyFlow()
   override suspend fun rowsOf(album: RemoteId): Set<RowKey> = error("")
