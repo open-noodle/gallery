@@ -45,15 +45,18 @@ class CoreDatabase private constructor(
     }
   }
 
-  /** All of [block] or nothing. [version] moves once, after the commit. */
-  suspend fun <T> write(block: suspend Transaction.() -> T): T = withContext(context) {
+  /** All of [block] or nothing. [version] moves once, after the commit. [urgent]: the user waits to see it. */
+  suspend fun <T> write(urgent: Boolean = false, block: suspend Transaction.() -> T): T = withContext(context) {
     writing.withLock {
       val transaction = Transaction(writer)
       val result = writer.transaction("BEGIN IMMEDIATE") { transaction.block() }
-      log.add(transaction.changes())
+      log.add(transaction.changes(urgent))
       result
     }
   }
+
+  /** The tables that [statements] read, however deep in them. */
+  suspend fun tablesOf(statements: List<String>): Set<String> = read { statements.flatMapTo(HashSet()) { tables(it).reads } }
 
   /**
    * [query] now, and again after every commit that touches a table [sql] reads, however deep in it. Commits that arrive while
@@ -62,7 +65,7 @@ class CoreDatabase private constructor(
   fun <T> observe(sql: String, query: suspend Sql.() -> T): Flow<T> = observe(listOf(sql), query)
 
   fun <T> observe(sql: List<String>, query: suspend Sql.() -> T): Flow<T> = flow {
-    val tables = read { sql.flatMapTo(HashSet()) { tables(it).reads } }
+    val tables = tablesOf(sql)
     var seen: Long? = null
     version.collect { now ->
       val before = seen
@@ -116,9 +119,10 @@ class CoreDatabase private constructor(
 
 /**
  * [tables] that changed; null when too much has for it to be known. [retiled] are row keys, when all that changed in the asset
- * tables is the flags or color of those few: a timeline then patches itself. Null means "read again".
+ * tables is the flags or color of those few: a timeline then patches itself. Null means "read again". [urgent]: the user caused
+ * some of it.
  */
-class Changes(val tables: Set<String>?, val retiled: Set<Long>? = null) {
+class Changes(val tables: Set<String>?, val retiled: Set<Long>? = null, val urgent: Boolean = false) {
   fun touch(others: Set<String>) = tables == null || tables.any { it in others }
 }
 
@@ -139,10 +143,10 @@ internal class CommitLog(private val limit: Int = 64) {
 
   fun since(version: Long): Changes = synchronized(recent) {
     val count = number.value - version
-    if (count > recent.size) return Changes(null)
+    if (count > recent.size) return Changes(null, urgent = recent.any { it.urgent })
     val missed = recent.takeLast(count.toInt())
     val rows = HashSet<Long>()
     val known = missed.filter { it.touch(ASSET_TABLES) }.all { change -> change.retiled?.let { rows.addAll(it) } != null }
-    Changes(missed.flatMapTo(HashSet()) { it.tables.orEmpty() }, rows.takeIf { known })
+    Changes(missed.flatMapTo(HashSet()) { it.tables.orEmpty() }, rows.takeIf { known }, missed.any { it.urgent })
   }
 }

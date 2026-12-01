@@ -1,0 +1,340 @@
+package de.opennoodle.gallery.core.db
+
+import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.RowChange
+import de.opennoodle.gallery.core.api.TimelineCapability
+import de.opennoodle.gallery.core.api.TimelineProvider
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.TimelineSource
+import de.opennoodle.gallery.core.api.TimelineState
+import de.opennoodle.gallery.core.api.anchorAt
+import de.opennoodle.gallery.core.api.positionOf
+import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.Session
+import de.opennoodle.gallery.core.model.SessionState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.time.Duration.Companion.milliseconds
+
+/** The port over a real database, in real time. How often it reads is IndexFeedTest's. */
+class DatabaseTimelinesTest {
+  private class Scene(val world: World) {
+    val app = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val session = MutableStateFlow<SessionState>(SessionState.Active(world.session))
+    val zone = MutableStateFlow(world.zone)
+    val failures = mutableListOf<Throwable>()
+    val searches = TimelineProvider { error("$it") }
+    val timelines = DatabaseTimelines(app, world.db, session, zone, mapOf("search" to searches), { failures += it }, Pace(rest = 0, least = 0.milliseconds))
+
+    fun open(scope: TimelineScope = TimelineScope.Main()): TimelineSource = timelines.open(scope)!!
+
+    /** The first snapshot that shows [names]. */
+    suspend fun TimelineSource.until(vararg names: String): IndexSnapshot = try {
+      withTimeout(10_000) {
+        state.filterIsInstance<TimelineState.Ready>().first { names.toList() == world.names(it.snapshot) }.snapshot
+      }
+    } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+      throw AssertionError("never ${names.toList()} but ${(state.value as? TimelineState.Ready)?.let { world.names(it.snapshot) }}", e)
+    }
+  }
+
+  private fun scene(block: suspend Scene.() -> Unit) = world {
+    val scene = Scene(this)
+    try {
+      scene.block()
+    } finally {
+      scene.app.cancel()
+    }
+  }
+
+  @Test
+  fun `a timeline follows the database`() = scene {
+    val source = open()
+    assertEquals(TimelineState.Loading, source.state.value)
+    source.until()
+    world.asset("a")
+    source.until("a")
+    world.asset("b", at = "2024-01-02T12:00:00Z")
+    source.until("b", "a")
+    world.deleteAsset("a")
+    source.until("b")
+  }
+
+  @Test
+  fun `every timeline hears of the tables its rules read`() = scene {
+    val space = setOf("shared_space_asset", "shared_space_library", "shared_space_album_asset", "shared_space_album_link")
+    val member = space + "shared_space_member"
+    val copies = setOf("remote_asset", "device_asset")
+    val expected = mapOf(
+      TimelineScope.Favorites to copies + member + "partner" + "shared_space_album_hidden",
+      TimelineScope.Archive to copies,
+      TimelineScope.Trash to copies,
+      TimelineScope.Videos to copies + member + "partner",
+      TimelineScope.RecentlyAdded to copies,
+      TimelineScope.RecentlyTaken to copies,
+      TimelineScope.Partner(world.id("p")) to copies,
+      TimelineScope.Album(world.id("a")) to copies + "remote_album" + "remote_album_asset" + "stack",
+      TimelineScope.SpaceAlbum(world.id("s"), world.id("a")) to copies + "shared_space_album_asset" + "stack",
+      TimelineScope.Space(world.id("s")) to copies + space + "stack",
+      TimelineScope.Person(world.id("p")) to copies + "asset_face" + "partner",
+      TimelineScope.Place("Berlin") to copies + member + "partner" + "remote_exif",
+      TimelineScope.RemoteAssets(emptyList()) to copies,
+      TimelineScope.DeviceAlbum("v", "b") to copies + "device_album",
+    )
+    for ((scope, tables) in expected) {
+      assertEquals("$scope", tables, world.db.tablesOf(indexQuery(scope, world.session.account, world.zone)!!.statements))
+    }
+  }
+
+  @Test
+  fun `a list that lost or gained a photo through a joined table shows it`() = scene {
+    world.asset("theirs", owner = "peer", favorite = true, type = "video", library = "library")
+    world.city("theirs", "Berlin")
+    world.member("space")
+    world.linkAlbum("space", "album")
+    world.inAlbum("album", "theirs")
+    val favorites = open(TimelineScope.Favorites)
+    val videos = open(TimelineScope.Videos)
+    val place = open(TimelineScope.Place("Berlin"))
+    val space = open(TimelineScope.Space(world.id("space")))
+    val album = open(TimelineScope.SpaceAlbum(world.id("space"), world.id("album")))
+    for (source in listOf(favorites, videos, place, space, album)) source.until("theirs")
+    world.linkAlbum("space", "album", shown = false)
+    for (source in listOf(videos, place, space)) source.until()
+    world.inSpace("space", "theirs")
+    for (source in listOf(videos, place, space)) source.until("theirs")
+    world.member("space", shown = false)
+    for (source in listOf(videos, place)) source.until()
+    world.db.write { delete(RemoteTable.SharedSpaceMember, world.id("space"), world.id(world.viewer)) }
+    favorites.until()
+    world.db.write { delete(RemoteTable.SharedSpaceAsset, world.id("space"), world.id("theirs")) }
+    space.until()
+    world.linkLibrary("space", "library")
+    space.until("theirs")
+    world.db.write { delete(RemoteTable.SharedSpaceLibrary, world.id("space"), world.id("library")) }
+    space.until()
+    world.db.write { delete(RemoteTable.SharedSpaceAlbumAsset, world.id("album"), world.id("theirs")) }
+    album.until()
+  }
+
+  @Test
+  fun `one account's photos are gone before another's are shown`() = scene {
+    world.asset("mine")
+    world.album("camera", camera = true)
+    world.file("file", "camera")
+    val source = open()
+    source.until("file", "mine")
+    val states = Channel<TimelineState>(Channel.UNLIMITED)
+    val job = app.launch(start = CoroutineStart.UNDISPATCHED) { source.state.collect { states.send(it) } }
+    assertTrue(states.receive() is TimelineState.Ready)
+    val other = AccountKey(world.id("somebody"), "here")
+    session.value = SessionState.Active(Session(other, 2))
+    assertEquals(TimelineState.Loading, withTimeout(5_000) { states.receive() })
+    source.until("file")
+    session.value = SessionState.SignedOut
+    assertEquals(TimelineState.Loading, withTimeout(5_000) { states.first { it == TimelineState.Loading } })
+    job.cancel()
+  }
+
+  private suspend fun Channel<TimelineState>.first(that: (TimelineState) -> Boolean): TimelineState {
+    while (true) receive().let { if (that(it)) return it }
+  }
+
+  @Test
+  fun `the phone's photos show with nobody signed in, and as the account chose after a 401`() = scene {
+    world.album("camera", camera = true)
+    world.album("downloads", AlbumSelection.Selected)
+    world.file("photo", "camera", at = "2024-01-02T12:00:00Z")
+    world.file("chosen", "downloads")
+    session.value = SessionState.SignedOut
+    val source = open()
+    source.until("photo")
+    session.value = SessionState.Expired(world.session.account)
+    source.until("photo", "chosen")
+    assertNotNull(open(TimelineScope.Favorites))
+  }
+
+  @Test
+  fun `a list of the server's is loading, not empty, while nobody is signed in`() = scene {
+    session.value = SessionState.SignedOut
+    val source = open(TimelineScope.Favorites)
+    val job = app.launch { source.state.collect {} }
+    kotlinx.coroutines.delay(200)
+    assertEquals(TimelineState.Loading, source.state.value)
+    job.cancel()
+  }
+
+  @Test
+  fun `an uploaded photo is the same row, and whoever holds it is told`() = scene {
+    world.album("camera", camera = true)
+    val file = world.file("photo", "camera")
+    val other = world.file("another", "camera", at = "2024-01-02T12:00:00Z")
+    val source = open()
+    val before = source.until("another", "photo")
+    val told = Channel<RowChange>(Channel.UNLIMITED)
+    // Undispatched: it has seen the snapshot of now when the next line runs.
+    val job = app.launch(start = CoroutineStart.UNDISPATCHED) { source.changes.collect { told.send(it) } }
+    world.asset("photo")
+    // The server row took the file's key, so a name lookup finds the server's name.
+    val after = source.until("another", "photo")
+    assertEquals(before.key(1), after.key(1))
+    val merged = withTimeout(5_000) { told.receive() } as RowChange.Merged
+    assertEquals(RowKey(0, file), merged.ref.row)
+    assertEquals(world.id("photo"), merged.ref.remote)
+    assertTrue(merged.ref.isMerged)
+    world.db.write { execute("DELETE FROM device_asset WHERE row_key = ?1", other) }
+    assertEquals(RowChange.Gone(RowKey(0, other)), withTimeout(5_000) { told.receive() })
+    job.cancel()
+  }
+
+  @Test
+  fun `a photo the server had all along takes over from its file`() = scene {
+    world.album("camera", camera = true)
+    world.asset("photo")
+    val file = world.file("file", "camera", checksum = null)
+    val source = open()
+    val before = source.until("file", "photo")
+    val told = Channel<RowChange>(Channel.UNLIMITED)
+    // Undispatched: it has seen the snapshot of now when the next line runs.
+    val job = app.launch(start = CoroutineStart.UNDISPATCHED) { source.changes.collect { told.send(it) } }
+    val anchor = before.anchorAt(0, -12)
+    world.db.write { setChecksum(file, 1_000, World.millis(World.NOON), World.sha1("bytes of photo")) }
+    val after = source.until("photo")
+    val change = withTimeout(5_000) { told.receive() } as RowChange.Continued
+    assertEquals(RowKey(0, file), change.from)
+    assertEquals(after.key(0), change.ref.row)
+    assertTrue(change.ref.isMerged)
+    assertEquals(0, after.positionOf(anchor, before))
+    job.cancel()
+  }
+
+  @Test
+  fun `a screen restored in a new process stands where it stood`() = scene {
+    repeat(30) { world.asset("asset $it", at = "2024-01-${10 + it / 3}T12:00:00Z") }
+    val first = open().state.filterIsInstance<TimelineState.Ready>().first().snapshot
+    val anchor = first.anchorAt(17, 5)
+    val name = world.names(first)[17]
+    repeat(5) { world.asset("new $it", at = "2024-02-01T12:00:00Z") }
+    // Another process: nothing in memory is left.
+    val again = DatabaseTimelines(app, world.db, session, zone).open(TimelineScope.Main())!!
+    val restored = again.state.filterIsInstance<TimelineState.Ready>().first().snapshot
+    assertEquals(22, restored.positionOf(anchor))
+    assertEquals(name, world.names(restored)[22])
+  }
+
+  @Test
+  fun `days move with the zone`() = scene {
+    world.album("camera", camera = true)
+    world.file("evening", "camera", at = "2024-05-01T21:30:00Z")
+    val source = open()
+    val day = { index: IndexSnapshot -> LocalDate.ofEpochDay(index.days.single().toLong()).toString() }
+    assertEquals("2024-05-01", day(source.until("evening")))
+    world.db.write { refreshDays(ZoneId.of("Asia/Tokyo")) }
+    withTimeout(5_000) { source.state.filterIsInstance<TimelineState.Ready>().first { day(it.snapshot) == "2024-05-02" } }
+  }
+
+  @Test
+  fun `days of uploads are the clock's here, and follow it without a blank`() = scene {
+    world.asset("a", at = "2024-05-01T21:30:00Z")
+    val source = open(TimelineScope.RecentlyAdded)
+    source.until("a")
+    val states = Channel<TimelineState>(Channel.UNLIMITED)
+    val job = app.launch(start = CoroutineStart.UNDISPATCHED) { source.state.collect { states.send(it) } }
+    states.receive()
+    zone.value = ZoneId.of("Asia/Tokyo")
+    val next = withTimeout(5_000) { states.receive() } as TimelineState.Ready
+    assertEquals("2024-05-02", LocalDate.ofEpochDay(next.snapshot.days.single().toLong()).toString())
+    job.cancel()
+  }
+
+  @Test
+  fun `two screens of one scope share what is read, and it ends with the last of them`() = scene {
+    world.asset("a")
+    val one = open(TimelineScope.Archive)
+    val two = open(TimelineScope.Archive)
+    one.until()
+    assertTrue("read for the other already", two.state.value is TimelineState.Ready)
+    one.close()
+    one.close()
+    world.asset("archived", visibility = "archive")
+    two.until("archived")
+    two.close()
+    assertEquals("a new one knows nothing", TimelineState.Loading, open(TimelineScope.Archive).state.value)
+  }
+
+  @Test
+  fun `a failed read says so and is tried again`() = scene {
+    world.asset("a")
+    world.db.write { execute("ALTER TABLE stack RENAME TO away") }
+    val source = open()
+    withTimeout(5_000) { source.state.first { it is TimelineState.Failed } }
+    assertEquals(1, failures.size)
+    world.db.write { execute("ALTER TABLE away RENAME TO stack") }
+    source.until("a")
+  }
+
+  @Test
+  fun `details come in the order asked for, without what is gone`() = scene {
+    val thumb = byteArrayOf(1, 2, 3, 4, 5, 6)
+    world.album("camera", camera = true)
+    world.asset("photo", thumbHash = thumb, favorite = true, stack = "stack", livePhoto = "motion")
+    world.asset("video", type = "video")
+    world.file("copy", "camera", checksum = "bytes of photo")
+    world.file("second copy", "camera", checksum = "bytes of photo")
+    val file = world.file("file", "camera", style = "imageAnimated")
+    val source = open()
+    val snapshot = source.state.filterIsInstance<TimelineState.Ready>().first().snapshot
+    val names = world.names(snapshot)
+    val keys = listOf("file", "photo", "video").map { snapshot.key(names.indexOf(it)) }
+    val (local, photo, video) = source.details(keys + RowKey(0, 9_999) + RowKey(7, keys[0].low))
+    assertEquals(keys, listOf(local, photo, video).map { it.ref.row })
+    assertEquals(listOf(null, world.id("photo"), world.id("video")), listOf(local, photo, video).map { it.ref.remote })
+    assertEquals(RowKey(0, file), local.ref.row)
+    assertTrue(local.isAnimated && !local.isMotion && photo.isMotion && photo.isFavorite)
+    assertEquals(world.id("motion"), photo.motionVideo)
+    assertEquals(world.id("stack"), photo.stack)
+    assertEquals(thumb.toList(), photo.thumbHash!!.toList())
+    assertTrue("with a copy on the phone", photo.ref.isMerged)
+    assertNull(video.ref.device)
+    assertEquals(de.opennoodle.gallery.core.api.AssetKind.Video, video.kind)
+    assertEquals(emptyList<Any>(), source.details(emptyList()))
+  }
+
+  @Test
+  fun `the content version changes with the picture and with nothing else`() = scene {
+    suspend fun version() = open().let { source ->
+      source.details(listOf(source.state.filterIsInstance<TimelineState.Ready>().first().snapshot.key(0))).single().contentVersion
+    }
+    world.asset("photo", thumbHash = byteArrayOf(1, 2, 3, 4, 5))
+    val first = version()
+    world.asset("photo", thumbHash = byteArrayOf(1, 2, 3, 4, 5), favorite = true, stack = "stack")
+    assertEquals(first, version())
+    world.asset("photo", thumbHash = byteArrayOf(1, 2, 3, 4, 6))
+    assertTrue(first != version())
+  }
+
+  @Test
+  fun `what only another slice can show is asked of its provider`() = scene {
+    assertNull(timelines.open(TimelineScope.Other("memory", "x")))
+    assertEquals("Other(kind=search, argument=x)", runCatching { timelines.open(TimelineScope.Other("search", "x")) }.exceptionOrNull()!!.message)
+    assertEquals(setOf(TimelineCapability.Days, TimelineCapability.DevicePhotos), open().capabilities)
+    assertEquals(setOf(TimelineCapability.Days), open(TimelineScope.Trash).capabilities)
+  }
+}
