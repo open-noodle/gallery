@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.api.CollectionUploads
 import de.opennoodle.gallery.core.api.ServerLists
 import de.opennoodle.gallery.core.api.SyncStatus
 import de.opennoodle.gallery.core.api.SyncStatusPort
+import de.opennoodle.gallery.core.api.UserPreferences
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.testing.conformance.SaidLists
 import kotlinx.coroutines.flow.Flow
@@ -15,7 +16,7 @@ import java.util.concurrent.atomic.AtomicInteger
 internal class AskedSync : SyncStatusPort {
   val asked = AtomicInteger()
   override val status = MutableStateFlow(SyncStatus())
-  override val preferences: Flow<Nothing?> = emptyFlow()
+  override val preferences = MutableStateFlow<UserPreferences?>(null)
   override val edited: Flow<RemoteId> = emptyFlow()
   override suspend fun sync() = true
   override suspend fun resync() = true

@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.api
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SpaceRole
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
 
 // What the server says of spaces beyond what it syncs, as [CollectionLists] keeps it. Times are epoch milliseconds; what an older
 // server does not say is null, and grants nothing.
@@ -71,20 +72,27 @@ data class SpaceActivity(
   val data: Map<String, String> = emptyMap(),
 )
 
-enum class PeopleFilter { All, People, Pets }
-
-/** [birthDate] is midnight UTC of the day. */
+/**
+ * Somebody as a list of people has them: the viewer's own, or with a [space] its profile. [birthDate] is midnight UTC of the day.
+ * [photos] is null where the server counts none.
+ */
 @Serializable
-data class SpacePerson(
+data class ServerPerson(
   val id: RemoteId,
-  val space: RemoteId,
+  val space: RemoteId? = null,
   val name: String,
-  val photos: Int = 0,
+  val photos: Int? = null,
   val birthDate: Long? = null,
   val updatedAt: Long? = null,
   val isPet: Boolean = false,
   val isFavorite: Boolean = false,
-)
+) {
+  fun toPerson() = Person(
+    PersonRef(id, space), name, birthDate?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY)) }, updatedAt, photos, isFavorite, isPet,
+  )
+}
+
+private const val DAY = 86_400_000L
 
 @Serializable
 data class AlbumLink(val space: RemoteId, val spaceName: String, val linkedBy: RemoteId? = null, val showsInSpace: Boolean = true)

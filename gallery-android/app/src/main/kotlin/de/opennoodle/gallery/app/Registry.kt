@@ -21,6 +21,7 @@ object Registry {
   fun canOpen(route: Route): Boolean = when (route) {
     Route.Settings, Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
     is Route.HeaderSettings -> true
-    Route.Connect, is Route.Asset, is Route.Album, is Route.AlbumActivity, is Route.Space, is Route.Person, is Route.Memory -> false
+    Route.People, is Route.SpacePeople, is Route.Person -> true
+    Route.Connect, is Route.Asset, is Route.Album, is Route.AlbumActivity, is Route.Space, is Route.Memory -> false
   }
 }
