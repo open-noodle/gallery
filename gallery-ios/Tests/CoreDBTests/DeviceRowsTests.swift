@@ -6,19 +6,19 @@ import Testing
 
 /// What a scan leaves behind (4.5, device index). Which photos it looks at is slice 7's.
 struct DeviceRowsTests {
-  private func scan(_ w: World, _ change: (inout DeviceAssetRow) -> Void = { _ in }) async throws -> Int64 {
+  private func scan(_ w: World, _ change: (inout DevicePhoto) -> Void = { _ in }) async throws -> Int64 {
     var asset = w.photoRow("photo")
     change(&asset)
     return try await w.db.write { [asset] in try $0.putDeviceAsset(asset, zone: w.zone) }
   }
 
-  private func edited(_ asset: inout DeviceAssetRow, at: Int64 = 1) {
+  private func edited(_ asset: inout DevicePhoto, at: Int64 = 1) {
     let v = asset.version
     asset.version = DeviceVersion(adjustedAt: at, createdAt: v.createdAt, width: v.width, height: v.height, resourceName: v.resourceName)
   }
 
   @discardableResult
-  private func hash(_ w: World, _ row: Int64, _ bytes: String, paired: String? = nil, _ change: (inout DeviceAssetRow) -> Void = { _ in }) async throws -> Bool {
+  private func hash(_ w: World, _ row: Int64, _ bytes: String, paired: String? = nil, _ change: (inout DevicePhoto) -> Void = { _ in }) async throws -> Bool {
     var asset = w.photoRow("photo")
     change(&asset)
     return try await w.db.write { [asset] in try $0.setChecksum(row, asset.version, sha1: sha1(bytes), paired: paired.map(sha1)) }
@@ -81,7 +81,7 @@ struct DeviceRowsTests {
 
   /// The modification date moves on favorites, so it only makes the photo worth a look.
   @Test func nothingElseInvalidatesTheHash() async throws {
-    let changes: [(inout DeviceAssetRow) -> Void] = [
+    let changes: [(inout DevicePhoto) -> Void] = [
       { $0.modifiedAt = 9 }, { $0.isFavorite = true }, { $0.latitude = 1 }, { $0.name = "x" }, { $0.durationMs = 4 }, { $0.otherParts = .raw },
     ]
     for change in changes {
@@ -96,7 +96,7 @@ struct DeviceRowsTests {
 
   @Test func everythingAScanSeesIsStored() async throws {
     try await world { w in
-      var asset = DeviceAssetRow(
+      var asset = DevicePhoto(
         key: DeviceKey("id"), name: "n", extension: ".mov", type: .video, playbackStyle: .videoLooping, isShared: true,
         version: DeviceVersion(adjustedAt: 1, createdAt: 2, width: 3, height: 4, resourceName: "r")
       )
@@ -108,7 +108,7 @@ struct DeviceRowsTests {
       asset.otherParts = [.original, .raw]
       let first = asset
       try await w.db.write { _ = try $0.putDeviceAsset(first, zone: w.zone) }
-      let changes: [(inout DeviceAssetRow) -> Void] = [
+      let changes: [(inout DevicePhoto) -> Void] = [
         { $0.name = "m" }, { $0.extension = ".mp4" }, { $0.type = .image }, { $0.playbackStyle = .image }, { $0.isShared = false },
         { $0.modifiedAt = nil }, { $0.durationMs = nil }, { $0.isFavorite = false }, { $0.latitude = nil }, { $0.longitude = 1 },
         { $0.otherParts = [] },

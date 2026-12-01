@@ -148,8 +148,8 @@ final class World: Sendable {
   func photoRow(
     _ name: String, at: String = noon, type: DeviceAssetType = .image, style: PlaybackStyle = .image, shared: Bool = false,
     extension: String = ".jpg", adjusted: String? = nil, favorite: Bool = false
-  ) -> DeviceAssetRow {
-    var row = DeviceAssetRow(
+  ) -> DevicePhoto {
+    var row = DevicePhoto(
       key: DeviceKey(name), name: "\(name).jpg", extension: `extension`, type: type, playbackStyle: style, isShared: shared,
       version: DeviceVersion(adjustedAt: adjusted.map(millis), createdAt: millis(at), width: 4000, height: 3000, resourceName: "\(name).heic")
     )
