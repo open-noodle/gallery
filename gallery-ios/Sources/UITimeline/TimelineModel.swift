@@ -79,10 +79,11 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     periods = new.size > 0 ? Periods(new, details) { [thumbs] in thumbs.source.hash($0) } : nil
     if first {
       topKey = nil
-      if let (place, level) = restored {
-        restored = nil
-        view?.show(new, thumbs, at: place, density: level)
-      } else { view?.show(new, thumbs) }
+      // What is restored waits for a view to restore it in.
+      if let view {
+        view.show(new, thumbs, at: restored?.0, density: restored?.1)
+        if new.size > 0 { restored = nil }
+      }
     } else { view?.adopt(new) }
     setTitle(force: true)
   }

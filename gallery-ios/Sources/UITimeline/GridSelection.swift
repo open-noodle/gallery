@@ -6,7 +6,7 @@ struct GridSelection {
   private(set) var chosen = Set<RowKey>()
 
   private struct Sweep {
-    let from: RowKey
+    var from: RowKey
     let on: Bool
     var range: Range<Int>
     var to: Int
@@ -63,6 +63,15 @@ struct GridSelection {
     return move(from, i, index)
   }
 
+  /// The finger is over this photo now because the list moved, and not the finger: the sweep goes on from here, and what it
+  /// had stays.
+  mutating func stand(at i: Int, _ index: TimelineIndex) -> [RowKey] {
+    guard var s = sweep, let from = index.find(s.from) else { return [] }
+    s.range = from..<from
+    sweep = s
+    return move(from, i, index)
+  }
+
   private mutating func move(_ from: Int, _ to: Int, _ index: TimelineIndex) -> [RowKey] {
     guard var s = sweep else { return [] }
     sweep = nil // so that the copy in hand is the only one
@@ -83,6 +92,8 @@ struct GridSelection {
     return out
   }
 
+  func about(_ index: TimelineIndex) -> String { sweep.map { "\(index.find($0.from) ?? -1) to \($0.to) over \($0.range)" } ?? "no sweep" }
+
   mutating func end() { sweep = nil }
 
   /// What the first finger started to select was not meant.
@@ -95,28 +106,31 @@ struct GridSelection {
   // MARK: a new snapshot
 
   /// Drops what is gone and returns it. A sweep goes on from the photo it started at, or ends when that went, or went far
-  /// from the others: it must never reach across a library. A photo that left its range because the list changed, and not
-  /// because the finger moved, stays as the sweep had it.
+  /// from the others: it must never reach across a library. An end that moved alone gives way to its neighbor. A photo that left the range because the list changed, and not because the finger moved, stays as it was.
   mutating func adopt(_ index: TimelineIndex, from old: TimelineIndex) -> (vanished: Set<RowKey>, flipped: [RowKey]) {
     let gone = chosen.filter { index.find($0) == nil }
     chosen.subtract(gone)
     guard var s = sweep else { return (gone, []) }
     sweep = nil
-    guard let from = index.find(s.from) else { return (gone, []) }
+    guard let own = index.find(s.from) else { return (gone, []) }
     let first = s.from == old.key(s.range.lowerBound) ? s.range.lowerBound : s.range.upperBound - 1
     let moved = stride(from: s.range.lowerBound, to: s.range.upperBound, by: max(1, s.range.count / 9)).compactMap { k in
       index.find(old.key(k)).map { $0 - k }
     }.sorted()
-    let shift = moved.isEmpty ? from - first : moved[moved.count / 2]
-    guard abs(from - first - shift) <= Place.reach else { return (gone, []) }
-    // The last photo it reached that stayed with the others.
-    var to = from
-    for k in stride(from: s.to, through: first, by: s.to > first ? -1 : 1) {
-      if let n = index.find(old.key(k)), abs(n - k - shift) <= Place.reach {
-        to = n
-        break
+    let shift = moved.isEmpty ? own - first : moved[moved.count / 2]
+    guard abs(own - first - shift) <= Place.reach else { return (gone, []) }
+    func went(_ k: Int) -> Int? { s.range.contains(k) ? index.find(old.key(k)).map { $0 - k } : nil }
+    /// Where the photo at an end went, or the next one inwards that went with the others or with its neighbor.
+    func now(_ end: Int, _ inwards: Int) -> Int {
+      for k in stride(from: end, to: inwards > 0 ? s.range.upperBound : s.range.lowerBound - 1, by: inwards) {
+        guard let d = went(k), abs(d - shift) <= Place.reach else { continue }
+        if d == shift || went(k + inwards) == d { return k + d }
       }
+      return own
     }
+    let down = s.to >= first
+    let from = now(first, down ? 1 : -1), to = now(s.to, down ? -1 : 1)
+    s.from = index.key(from)
     s.range = from..<from
     s.was = s.was.filter { index.find($0.key) != nil }
     sweep = s

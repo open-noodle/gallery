@@ -392,7 +392,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     if !MotionPolicy.grid.reduced { for (x, f) in flows { x.play(f, height: height) } }
     for l in levels.values { l.markAll() }
     CATransaction.commit()
-    if selection.sweeping, let p = sweepPoint { sweepTo(hit(p, exact: false)) }
+    if selection.sweeping, let p = sweepPoint { flip(selection.stand(at: max(0, hit(p, exact: false)), index)) }
     scrubber.rebase()
     restAt = -1
     topKey = nil

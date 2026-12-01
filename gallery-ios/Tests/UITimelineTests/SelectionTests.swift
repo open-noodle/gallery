@@ -114,6 +114,45 @@ struct SelectionTests {
       #expect(w.chosen == keys(300..<311) && w.sweeping == (far == 310))
     }
 
+    // The photo it started at changes places with one further on: nothing is taken out again.
+    var x = GridSelection()
+    _ = x.begin(300, on: true, index)
+    _ = x.sweep(to: 302, index)
+    k = index.snapshot.keysLow
+    d = index.snapshot.days
+    k.swapAt(300, 304)
+    let swapped = Make.index(k, d)
+    _ = x.adopt(swapped, from: index)
+    #expect(x.chosen.isSuperset(of: keys(300..<303)))
+    var y = GridSelection()
+    _ = y.begin(349, on: true, index)
+    _ = y.sweep(to: 348, index)
+    k = index.snapshot.keysLow
+    k.swapAt(344, 348)
+    let other2 = Make.index(k, d)
+    let was = y.chosen
+    _ = y.adopt(other2, from: index)
+    _ = y.sweep(to: 348, other2)
+    #expect(y.chosen.isSuperset(of: was), "upwards, two photos")
+    _ = x.sweep(to: 303, swapped)
+    #expect(x.chosen.isSuperset(of: keys(300..<303)))
+
+    // Upwards: a photo goes, the rest closes up, and another one is under the finger that did not move.
+    var z = GridSelection()
+    _ = z.begin(320, on: true, index)
+    _ = z.sweep(to: 310, index)
+    k = index.snapshot.keysLow
+    d = index.snapshot.days
+    k.remove(at: 305)
+    d.remove(at: 305)
+    let closed = Make.index(k, d)
+    _ = z.adopt(closed, from: index)
+    #expect(z.stand(at: 310, closed).isEmpty && z.chosen == keys(310..<321))
+    _ = z.sweep(to: 308, closed)
+    #expect(z.chosen == keys(309..<321))
+    _ = z.sweep(to: 315, closed)
+    #expect(z.chosen == keys(316..<321), "the finger came back over it")
+
     // Where it started goes: it ends, what it chose stays.
     var u = GridSelection()
     _ = u.begin(300, on: true, index)

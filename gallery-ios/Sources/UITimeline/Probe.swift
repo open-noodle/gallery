@@ -27,6 +27,7 @@ import UIMotion
 
   public var heldKey: RowKey? { zooming ? pinch?.anchor : lastHeld }
   public var sweeping: Bool { selection.sweeping }
+  public var sweepNow: String { selection.about(index) }
   public var pageCount: Int { levels[settled]?.pages.count ?? 0 }
   /// Everything on screen is drawn as sharp as it gets.
   public var finished: Bool { levels[settled]?.finished ?? false }

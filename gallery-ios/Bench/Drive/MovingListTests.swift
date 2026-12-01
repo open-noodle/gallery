@@ -6,7 +6,7 @@ final class MovingListTests: XCTestCase {
   private struct Report: Decodable {
     let moves: Int, jump: Double, blank: Int, stopped: Int, flingsWatched: Int
     let scrolling: Int, flinging: Int, pinching: Int, dragging: Int, selecting: Int, open: Int, scrubbing: Int
-    let vanished: Int, vanishedTrue: Int, lost: Int, longest: Double
+    let vanished: Int, vanishedTrue: Int, lost: Int, longest: Double, density: Int, why: [String]
   }
 
   private var app = XCUIApplication()
@@ -14,9 +14,9 @@ final class MovingListTests: XCTestCase {
 
   override func setUp() { continueAfterFailure = false }
 
-  private func launch(_ moves: String, _ more: [String] = [], every: String = "0.25") {
+  private func launch(_ moves: String, _ more: [String] = [], every: String = "0.25", big: Bool = true) {
     app = XCUIApplication()
-    app.launchArguments = ["-big", "1", "-moves", moves, "-every", every, "-jump", "90000"] + more
+    app.launchArguments = ["-big", big ? "1" : "0", "-moves", moves, "-every", every, "-jump", big ? "90000" : "2000"] + more
     app.launch()
     XCTAssertTrue(app.staticTexts["monitor"].waitForExistence(timeout: 60))
   }
@@ -26,14 +26,7 @@ final class MovingListTests: XCTestCase {
     return try JSONDecoder().decode(Report.self, from: Data(text.utf8))
   }
 
-  /// Fingers on one photo in the middle: across the whole screen one would land on the tab bar.
-  private func pinch(_ scale: Double, _ velocity: Double) {
-    let mid = app.frame.height * 0.45
-    let all = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Photo, ' OR label BEGINSWITH 'Video, ' OR label BEGINSWITH 'Live Photo, '"))
-    let list = all.allElementsBoundByIndex.prefix(60)
-    let e = list.min { abs($0.frame.midY - mid) + abs($0.frame.midX - app.frame.midX) < abs($1.frame.midY - mid) + abs($1.frame.midX - app.frame.midX) }
-    e?.pinch(withScale: scale, velocity: velocity)
-  }
+  private func pinch(_ scale: Double, _ velocity: Double) { app.otherElements["middle"].firstMatch.pinch(withScale: scale, velocity: velocity) }
 
   private func p(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
 
@@ -61,6 +54,7 @@ final class MovingListTests: XCTestCase {
     let r = try report()
     XCTAssertGreaterThan(r.scrolling, 0)
     XCTAssertGreaterThan(r.flingsWatched, 0)
+    XCTAssertEqual("\(r.density)", density)
     check(r, "scroll and fling at \(density)")
   }
 
@@ -144,8 +138,8 @@ final class MovingListTests: XCTestCase {
 
   /// A long press on a month chip selects the month.
   func testAChipSelectsItsMonth() throws {
-    launch("nothing", ["-density", "3"])
-    let chips = app.otherElements.matching(NSPredicate(format: "label MATCHES '[A-Z][a-z]+ 20[0-9]{2}'"))
+    launch("nothing", ["-density", "3"], big: false)
+    let chips = app.descendants(matching: .any).matching(NSPredicate(format: "label MATCHES '[A-Z][a-z]+ 20[0-9]{2}'"))
     var chip = chips.firstMatch
     for _ in 0..<6 where !chip.exists || chip.frame.minY < 160 || chip.frame.maxY > app.frame.height - 200 {
       p(0.5, 0.7).press(forDuration: 0.02, thenDragTo: p(0.5, 0.35), withVelocity: .slow, thenHoldForDuration: 0.3)
@@ -162,7 +156,7 @@ final class MovingListTests: XCTestCase {
   /// Two fingers rarely land together; neither may pass for a tap.
   func testTwoFingersOpenNothing() throws {
     launch("nothing")
-    for _ in 0..<3 { app.tap(withNumberOfTaps: 1, numberOfTouches: 2) }
+    for _ in 0..<3 { app.otherElements["middle"].firstMatch.tap(withNumberOfTaps: 1, numberOfTouches: 2) }
     XCTAssertFalse(app.staticTexts["viewer"].waitForExistence(timeout: 1.5))
     Thread.sleep(forTimeInterval: 0.5)
     p(0.4, 0.4).tap()

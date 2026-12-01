@@ -495,8 +495,16 @@ final class ModelTests: GridCase {
     m.update(GridCase.first)
     XCTAssertEqual(grid.settled, 4)
     XCTAssertEqual(try XCTUnwrap(grid.rect(place.key)).minY, 200, accuracy: 0.5)
+    // The list came before the screen.
+    let n = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)
+    n.restore(.init(place: place, density: 3, mode: .all))
+    n.update(GridCase.first)
+    n.attach(grid)
+    XCTAssertEqual(grid.settled, 3)
+    XCTAssertEqual(try XCTUnwrap(grid.rect(place.key)).minY, 200, accuracy: 0.5)
+    m.attach(grid)
     let data = try JSONEncoder().encode(m.saved)
-    XCTAssertEqual(try JSONDecoder().decode(TimelineModel.Saved.self, from: data).density, 4)
+    XCTAssertEqual(try JSONDecoder().decode(TimelineModel.Saved.self, from: data), m.saved)
   }
 }
 

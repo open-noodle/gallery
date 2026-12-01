@@ -22,6 +22,9 @@ import UIKit
     /// Selected photos that are still there and are not selected any more.
     var lost = 0
     var longest = 0.0
+    var density = -1
+    /// Which changes lost them, and how far they were from the photo the sweep had reached.
+    var why: [String] = []
     var done = false
   }
 
@@ -80,6 +83,7 @@ import UIKit
     if open != nil { report.open += 1 }
 
     // As they stand now, and in the very same turn after the change.
+    let sweep = v.sweepNow
     let before = v.spots(), chosen = v.chosen, flying = s.isDecelerating && abs(speed) > 400
     let previous = t.model.onVanished
     var said = Set<RowKey>()
@@ -93,6 +97,7 @@ import UIKit
     t.model.onVanished = previous
     let after = v.spots()
     report.moves += 1
+    report.density = v.settled
     if let held = v.heldKey ?? before.first?.key, let a = before.first(where: { $0.key == held }), let b = after.first(where: { $0.key == held }) {
       report.jump = max(report.jump, Double(hypot(a.center.x - b.center.x, a.center.y - b.center.y)))
     }
@@ -101,7 +106,9 @@ import UIKit
     let gone = chosen.filter { t.index.find($0) == nil }
     report.vanished += said.count
     report.vanishedTrue += gone.count
-    report.lost += chosen.subtracting(gone).subtracting(v.chosen).count
+    let lost = chosen.subtracting(gone).subtracting(v.chosen)
+    report.lost += lost.count
+    if !lost.isEmpty { report.why.append("\(move) \(lost.compactMap { t.index.find($0) }.sorted()) of \(chosen.count), \(sweep) then \(v.sweepNow)") }
     if flying {
       // A fling that was going must still be, unless it reached an end or a finger.
       report.flingsWatched += 1
@@ -116,6 +123,8 @@ import UIKit
 struct MonitorLabel: View {
   let m: Monitor
   var body: some View {
+    // Somewhere to put two fingers: across the whole screen one would land on the tab bar, and a small photo has no room.
+    Color.clear.frame(width: 300, height: 360).accessibilityElement().accessibilityIdentifier("middle").allowsHitTesting(false)
     VStack {
       Spacer()
       Text(json).font(.system(size: 4)).foregroundStyle(.clear).accessibilityIdentifier("monitor").allowsHitTesting(false)
