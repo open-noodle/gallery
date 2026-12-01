@@ -1,0 +1,107 @@
+package de.opennoodle.gallery.core.sync
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** 4.4, rule 4: a declaration beats the version, none is not an empty one, and without one the version rules of the app apply. */
+class SyncRequestsTest {
+  private fun types(version: String, declared: Set<String>? = null, featureLevel: Int = 0): Set<String> {
+    val (major, minor, patch) = version.split('.').map { it.toInt() }
+    val types = requestTypes(SyncServerFacts(major, minor, patch, featureLevel, declared))
+    assertEquals("no type twice", types.size, types.toSet().size)
+    return types.map { it.name }.toSet()
+  }
+
+  private val all = SyncRequest.entries.map { it.name }.toSet() - "PendingResetV1"
+  private val spaces = setOf(
+    "SharedSpacesV1", "SharedSpaceMembersV1", "SharedSpaceAssetsV1", "SharedSpaceAssetExifsV1", "SharedSpaceToAssetsV1",
+    "LibrariesV1", "LibraryAssetsV1", "LibraryAssetExifsV1", "SharedSpaceLibrariesV1",
+  )
+  private val spaceAlbums = setOf(
+    "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1", "SharedSpaceAlbumAssetsV1",
+    "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1",
+  )
+  private val younger = setOf("SharedSpaceAlbumFoldersV1", "AssetFavoritesV1", "SharedSpaceStacksV1")
+  private val fork = spaces + spaceAlbums + younger
+  private val versions = listOf("1.140.0", "2.5.0", "3.0.1", "3.4.2", "5.0.0", "5.0.1", "5.1.0", "5.2.0", "5.6.0", "5.7.1", "5.12.0", "6.0.0")
+
+  @Test
+  fun `stock Immich is asked for nothing of Gallery's`() {
+    for (version in listOf("2.5.0", "3.0.1", "3.4.2", "4.0.0", "5.0.0")) assertEquals(version, emptySet<String>(), types(version) intersect fork)
+  }
+
+  @Test
+  fun `a Gallery that declares nothing is asked for what it has had since 5 0 1, and for nothing younger`() {
+    for (version in listOf("5.0.1", "5.1.0", "5.2.0", "5.6.0", "5.12.0", "6.0.0")) {
+      assertEquals(version, spaces + spaceAlbums, types(version) intersect fork)
+    }
+  }
+
+  @Test
+  fun `a full declaration brings every type, whatever the version says`() {
+    for (version in versions) assertEquals(version, fork, types(version, all) intersect fork)
+  }
+
+  @Test
+  fun `an empty declaration brings none, however new the version`() {
+    for (version in versions) assertEquals(version, emptySet<String>(), types(version, emptySet()) intersect fork)
+  }
+
+  @Test
+  fun `each Gallery type alone follows its declaration`() {
+    for (version in versions) for (type in fork) {
+      assertEquals("$type declared at $version", setOf(type), types(version, setOf(type)) intersect fork)
+      assertEquals("$type missing at $version", fork - type, types(version, all - type) intersect fork)
+    }
+  }
+
+  /** The later versions that a 5.x number alone says nothing about. */
+  @Test
+  fun `the types of Immich 3 3 are asked for only where they are declared`() {
+    val newer = mapOf("AuthUsersV2" to "AuthUsersV1", "MemoriesV2" to "MemoriesV1", "MemoryToAssetsV2" to "MemoryToAssetsV1", "AssetFacesV3" to "AssetFacesV2")
+    for (version in versions) for ((new, old) in newer) {
+      val earlier = if (old == "AssetFacesV2" && version == "1.140.0" || old == "AssetFacesV2" && version == "2.5.0") "AssetFacesV1" else old
+      assertTrue("$new at $version", types(version, setOf(new)).let { new in it && earlier !in it })
+      for (declared in listOf(null, emptySet(), all - new)) {
+        assertTrue("$old at $version with $declared", types(version, declared).let { new !in it && earlier in it })
+      }
+    }
+  }
+
+  @Test
+  fun `the second asset payload from 3 0, edits and second faces from 2 6, read text from 3 0`() {
+    val second = setOf("AssetsV2", "PartnerAssetsV2", "AlbumsV2", "AlbumAssetsV2", "AssetOcrV1")
+    val first = setOf("AssetsV1", "PartnerAssetsV1", "AlbumsV1", "AlbumAssetsV1")
+    for (version in versions) {
+      val types = types(version)
+      val (major, minor) = version.split('.').map { it.toInt() }
+      assertEquals(version, if (major >= 3) second else emptySet(), types intersect second)
+      assertEquals(version, if (major >= 3) emptySet() else first, types intersect first)
+      val edits = major > 2 || minor >= 6 && major == 2
+      assertEquals(version, edits, "AssetEditsV1" in types)
+      assertEquals(version, if (edits) "AssetFacesV2" else "AssetFacesV1", types.single { it.startsWith("AssetFaces") })
+    }
+    assertTrue("AssetEditsV1" in types("2.6.0"))
+  }
+
+  @Test
+  fun `a single type reset is asked for from Immich 4 on`() {
+    assertFalse("PendingResetV1" in types("5.12.0", all))
+    assertTrue("PendingResetV1" in types("4.0.0", featureLevel = 3))
+    assertTrue("PendingResetV1" in types("6.0.0", all + "PendingResetV1"))
+    assertFalse("PendingResetV1" in types("4.0.0", featureLevel = 2))
+  }
+
+  @Test
+  fun `absent is not empty`() {
+    fun facts(features: String?) = SyncServer.facts(SyncServer.parse("""{"major":5,"minor":12,"patch":0}""")!!, features?.let { SyncServer.parse(it) })!!
+    assertEquals(null, facts(null).declared)
+    assertEquals(null, facts("{}").declared)
+    assertEquals(null, facts("""{"syncRequestTypes":null}""").declared)
+    assertEquals(emptySet<String>(), facts("""{"syncRequestTypes":[]}""").declared)
+    assertEquals(setOf("SharedSpacesV1"), facts("""{"syncRequestTypes":["SharedSpacesV1"]}""").declared)
+    assertEquals(null, SyncServer.facts(SyncServer.parse("{}")!!, null))
+  }
+}

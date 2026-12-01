@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -73,7 +74,10 @@ internal class SyncServer(
    * One stream. The next run is read while one is being written, and no further: the server waits with us. Ends when the
    * server ends it, and fails with an [IOException] or [AppException], after the runs that arrived whole.
    */
-  fun stream(types: List<SyncRequest>, reset: Boolean): Flow<Run> = channelFlow {
+  fun stream(types: List<SyncRequest>, reset: Boolean): Flow<Run> = results(types, reset).map { it.getOrThrow() }
+
+  /** A failure is a last element: a flow that throws cancels its collector, in the middle of the run it was writing. */
+  private fun results(types: List<SyncRequest>, reset: Boolean): Flow<Result<Run>> = channelFlow {
     val body = buildJsonObject {
       put("types", JsonArray(types.map { JsonPrimitive(it.name) }))
       if (reset) put("reset", JsonPrimitive(true))
@@ -90,7 +94,9 @@ internal class SyncServer(
       }
     } catch (e: IOException) {
       ensureActive()
-      throw if (e is ServerUnavailable) AppException(e.error, e) else e
+      send(Result.failure(if (e is ServerUnavailable) AppException(e.error, e) else e))
+    } catch (e: AppException) {
+      send(Result.failure(e))
     } finally {
       watch.cancel()
     }
@@ -125,12 +131,12 @@ internal class SyncServer(
     }
   }
 
-  private suspend fun ProducerScope<Run>.read(source: BufferedSource, next: (BufferedSource) -> String?) {
+  private suspend fun ProducerScope<Result<Run>>.read(source: BufferedSource, next: (BufferedSource) -> String?) {
     val runs = Runs()
     val failure = try {
       while (true) {
         val line = next(source) ?: break
-        if (line.isNotEmpty()) runs.add(line)?.let { send(it) }
+        if (line.isNotEmpty()) runs.add(line)?.let { send(Result.success(it)) }
       }
       null
     } catch (e: IOException) {
@@ -141,7 +147,7 @@ internal class SyncServer(
     }
     // What came whole is kept, or a connection that always breaks would never get anywhere.
     ensureActive()
-    runs.take()?.let { send(it) }
+    runs.take()?.let { send(Result.success(it)) }
     if (failure != null) throw failure
   }
 

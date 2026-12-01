@@ -28,6 +28,8 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
     json(syncRequestTypes?.let { JsonObject(mapOf("syncRequestTypes" to JsonArray(it.map(::JsonPrimitive)))) } ?: JsonObject(emptyMap()))
   }
 
+  var ping: () -> MockResponse = { json(JsonObject(mapOf("res" to JsonPrimitive("pong")))) }
+
   /** Every other request. */
   var other: (RecordedRequest) -> MockResponse = { json(JsonObject(mapOf("message" to JsonPrimitive("Cannot ${it.method} ${it.url.encodedPath}"))), 404) }
   var beforeAck: (List<String>) -> MockResponse? = { null }
@@ -46,7 +48,7 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
   override fun dispatch(request: RecordedRequest): MockResponse {
     requests += request
     return when (request.url.encodedPath) {
-      "/api/server/ping" -> json(JsonObject(mapOf("res" to JsonPrimitive("pong"))))
+      "/api/server/ping" -> ping()
       "/api/users/me" -> json(JsonObject(mapOf("id" to JsonPrimitive(userId))))
       "/api/server/version" -> json(
         JsonObject(mapOf("major" to JsonPrimitive(version.first), "minor" to JsonPrimitive(version.second), "patch" to JsonPrimitive(version.third))),
