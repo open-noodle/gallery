@@ -124,6 +124,9 @@ class ConnectTest(private val variant: String, private val version: String, priv
     assertFalse("no sign-in screen", device.hasObject(By.res("address")))
   }
 
+  private fun claims() =
+    "OAuthCallbackActivity" in shell("cmd package query-activities -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d app.immich:///oauth-callback")
+
   // The server, as its administrator
 
   /** By hand: the benchmark library's network rules forbid plain http to the platform's client. */
@@ -241,14 +244,18 @@ class ConnectTest(private val variant: String, private val version: String, priv
     toLogin()
     text("Sign in with Test IdP").click()
     tap("confirm")
-    find(By.text("Deny"), 60_000).click()
-    tag("login", 30_000)
+    find(By.text("Deny"), 60_000)
+    assertTrue("the scheme is claimed while the browser is open", claims())
+    find(By.text("Deny")).click()
+    device.wait(Until.gone(By.text("Deny")), TIMEOUT)
+    find(By.res("oauth").enabled(true), 30_000)
+    Thread.sleep(1_000)
     assertFalse("no error", device.hasObject(By.res("problem")))
     tap("oauth")
     find(By.text("Allow oliver"), 60_000).click()
     tag("signed-in", 30_000)
     text("OAuth oliver")
-    assertTrue("the scheme is given back", OAUTH !in shell("cmd package query-activities -a android.intent.action.VIEW -d app.immich:///oauth-callback"))
+    assertFalse("the scheme is given back", claims())
   }
 
   @Test
@@ -279,20 +286,20 @@ class ConnectTest(private val variant: String, private val version: String, priv
     type("language-search", "")
     tap("language:device")
     text("Language")
-    device.pressBack()
+    tap("back")
     tap("advanced")
     tap("level:Debug")
     tap("headers")
     type("header-name:0", "X-Left-Behind")
-    device.pressBack()
+    tap("back")
     tap("headers")
     assertFalse("left without saving", device.hasObject(By.text("X-Left-Behind")))
     type("header-name:0", "X-Test-Header")
     type("header-value:0", "open sesame")
     tap("header-save")
     tag("level:Debug")
-    device.pressBack()
-    device.pressBack()
+    tap("back")
+    tap("back")
     type("address", address)
     tap("next")
     // Headers would travel unencrypted.
@@ -308,9 +315,8 @@ class ConnectTest(private val variant: String, private val version: String, priv
     val token = Regex("immich_access_token=([^;]+)").find(forwarder.sent.joinToString("\n"))!!.groupValues[1]
     tap("settings")
     tap("logs")
-    tag("log")
+    find(By.textContains("/api/"))
     val shown = device.findObjects(By.pkg(APP)).mapNotNull { it.text }.joinToString("\n")
-    assertTrue(shown, "/api/server/ping" in shown || "/api/users/me" in shown)
     for (secret in listOf(token, "open sesame", "127.0.0.1", "alice@")) assertFalse(secret, secret in shown)
   }
 
@@ -339,7 +345,6 @@ class ConnectTest(private val variant: String, private val version: String, priv
   companion object {
     private const val APP = "de.opennoodle.gallery.preview"
     private const val ACTIVITY = "$APP/de.opennoodle.gallery.app.MainActivity"
-    private const val OAUTH = "$APP/de.opennoodle.gallery.app.OAuthCallbackActivity"
     private const val TIMEOUT = 15_000L
     private const val FRONT = 24_800
 

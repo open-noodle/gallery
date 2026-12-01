@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +21,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,6 +81,9 @@ fun LanguageScreen(shipped: List<AppLocale>, current: AppLocale?, onChoose: (App
   var query by rememberSaveable { mutableStateOf("") }
   val languages = remember(shipped) { shipped.map { it to nameOf(it) }.sortedBy { (_, name) -> name.lowercase() } }
   val found = remember(languages, query) { search(languages, query) }
+  val list = rememberLazyListState()
+  // The list would otherwise stay at the language it showed first.
+  LaunchedEffect(query) { list.scrollToItem(0) }
   Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
     Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
       PageBar(tr(S.language), onBack)
@@ -88,7 +93,7 @@ fun LanguageScreen(shipped: List<AppLocale>, current: AppLocale?, onChoose: (App
         placeholder = { Text(tr(S.language_search_hint)) },
         singleLine = true,
       )
-      LazyColumn(Modifier.widthIn(max = 528.dp).fillMaxWidth().selectableGroup().padding(horizontal = 24.dp)) {
+      LazyColumn(Modifier.widthIn(max = 528.dp).fillMaxWidth().selectableGroup().padding(horizontal = 24.dp), list) {
         if (query.isBlank()) item { Choice(tr(S.settings_device_language), current == null, "language:device") { onChoose(null) } }
         items(found, key = { it.first.tag }) { (locale, name) ->
           Choice(name, locale == current, "language:${locale.tag}") { onChoose(locale) }

@@ -10,7 +10,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
@@ -22,16 +21,18 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.opennoodle.gallery.app.platform.LanguageSetting
 import de.opennoodle.gallery.core.api.LogLevel
-import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.connect.ServerVersion
 import de.opennoodle.gallery.feature.connect.ConnectModel
 import de.opennoodle.gallery.feature.connect.OAuthBrowser
+import de.opennoodle.gallery.feature.connect.Step
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.ProvideMotionPolicy
 import de.opennoodle.gallery.ui.motion.rememberHaptics
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -65,6 +66,8 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     browser = OAuthBrowser(this, this, ComponentName(this, OAuthCallbackActivity::class.java), ::answered)
     lifecycleScope.launch { connect.pages.collect { if (!browser.open(it)) connect.noBrowser() } }
+    // No server is chosen, so no sign-in is under way.
+    lifecycleScope.launch { connect.state.map { it.step == Step.Address }.distinctUntilChanged().collect { if (it) browser.done() } }
     if (savedInstanceState == null) open(intent)
     keepSplashUntilReady()
     setContent {
@@ -74,7 +77,6 @@ class MainActivity : ComponentActivity() {
           CompositionLocalProvider(LocalHaptics provides rememberHaptics()) {
             GalleryTheme {
               state?.let { main ->
-                LaunchedEffect(main.session is SessionState.Active) { if (main.session is SessionState.Active) browser.done() }
                 AppContent(graph, model, connect, main, this, Modifier.semantics { testTagsAsResourceId = true })
               }
             }
