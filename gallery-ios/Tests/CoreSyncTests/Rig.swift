@@ -82,7 +82,7 @@ final class Rig: Sendable {
   let session: Session
   let server: SyncServer
   /// Told of every step of the engine, besides the faults.
-  let onStep = Shared<@Sendable (String) -> Void>({ _ in })
+  let onStep = Shared<@Sendable (String) async -> Void>({ _ in })
   let now = Shared<Int64>(1_767_225_600_000)
   let network = FakeNetwork()
   private let limits: SyncServer.Limits
@@ -110,7 +110,7 @@ final class Rig: Sendable {
       db, now: { [now] in now.value }, zone: { .gmt }, steps: steps,
       faults: Faults(
         at: { [onStep] in
-          onStep.value($0)
+          await onStep.value($0)
           try await faults.at($0)
         }, inside: faults.inside
       )

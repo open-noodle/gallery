@@ -29,7 +29,8 @@ protocol CorePlace: Sendable {
 
 /// What any core makes of a server, and what it says about it. Only ports in, requests and tables out. Which core is in
 /// `CoreHere`; this file knows only the ports.
-@Suite(.serialized) struct SyncConformanceTests {
+@Suite(.serialized)
+struct SyncConformanceTests {
   final class Scene<Place: CorePlace>: Sendable {
     let server: SyncServerModel
     let place: Place

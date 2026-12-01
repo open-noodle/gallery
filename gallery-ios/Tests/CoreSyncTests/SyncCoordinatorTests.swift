@@ -7,7 +7,8 @@ import Foundation
 import Testing
 
 /// What is only this core's, beyond the suite every core has to pass.
-@Suite(.serialized) struct SyncCoordinatorTests {
+@Suite(.serialized)
+struct SyncCoordinatorTests {
   typealias Scene = SyncConformanceTests.Scene<CoreHere>
 
   private func scene(_ timings: SyncTimings = SyncTimings(), _ body: @escaping @Sendable (Scene) async throws -> Void) async throws {

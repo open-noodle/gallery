@@ -7,7 +7,8 @@ import Synchronization
 import Testing
 
 /// Reading `/sync/stream`: lines to runs, whatever the network does to them.
-@Suite(.serialized) struct SyncStreamTests {
+@Suite(.serialized)
+struct SyncStreamTests {
   private func reading(
     _ body: ModelAnswer, _ limits: SyncServer.Limits = .init(), _ test: @escaping @Sendable (Rig, SyncServerModel) async throws -> Void
   ) async throws {

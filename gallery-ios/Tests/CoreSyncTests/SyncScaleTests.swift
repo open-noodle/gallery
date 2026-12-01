@@ -8,7 +8,8 @@ import Testing
 
 /// `mobile/test/infrastructure/repositories/shared_space_scale_test.dart`, through the whole engine. How long anything takes is
 /// not looked at: the Mac is too busy for that to mean something.
-@Suite(.serialized) struct SyncScaleTests {
+@Suite(.serialized)
+struct SyncScaleTests {
   private static let start: Int64 = 1_704_067_200_000
 
   private static func uuid(_ prefix: Int, _ i: Int) -> String { RemoteId(high: UInt64(prefix), low: UInt64(i)).description }
