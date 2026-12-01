@@ -8,5 +8,6 @@ dependencies {
   implementation(libs.kotlin.compose.gradle)
   implementation(libs.kotlin.serialization.gradle)
   implementation(libs.baselineprofile.gradle)
+  implementation(libs.animal.sniffer)
   testImplementation(libs.junit)
 }

@@ -24,6 +24,7 @@ and `GALLERY_PREVIEW_KEY_PASSWORD`, or with the debug key when the first is unse
 - **Modules** (`moduleGraphCheck`): the edges of spec 4.1, listed in `build-logic`'s `ModuleGraph`. `core:model`, `core:api`,
   `core:http`, `core:db` and `core:sync` hold no Android code.
 - **Motion** (`motionCheck`): springs, durations and haptics come from `ui:motion`.
+- **Android 11** (`androidApiCheck`): the plain modules compile against a JDK; nothing they call may be missing on API 30.
 - **16 KB pages** (`nativeAlignmentCheckRelease`), Android lint and compiler warnings as errors.
 - **Strings**: `tr(S.some_key)`. `S` is generated from the merged and branded `i18n/`, so a missing key does not compile.
   New strings go in `i18n/gallery/` (see `AGENTS.md`, i18n), never in `res/values`.

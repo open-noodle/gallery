@@ -1,5 +1,8 @@
 package de.opennoodle.gallery.buildlogic
 
+import org.codehaus.mojo.animal_sniffer.ClassListBuilder
+import org.codehaus.mojo.animal_sniffer.SignatureChecker
+import org.codehaus.mojo.animal_sniffer.logging.Logger
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
@@ -8,6 +11,7 @@ import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
+import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFiles
@@ -115,5 +119,37 @@ abstract class RecordApkSize : DefaultTask() {
     val file = history.get().asFile
     val lines = file.readLines().filterNot { it.startsWith("${label.get()}\t") }
     file.writeText((lines + "${label.get()}\t$bytes").joinToString("\n", postfix = "\n"))
+  }
+}
+
+@CacheableTask
+abstract class AndroidApiCheck : DefaultTask() {
+  @get:Classpath abstract val classes: ConfigurableFileCollection
+  @get:Classpath abstract val classpath: ConfigurableFileCollection
+  @get:InputFiles @get:PathSensitive(PathSensitivity.NONE) abstract val signatures: ConfigurableFileCollection
+  @get:OutputFile abstract val marker: RegularFileProperty
+
+  @TaskAction
+  fun check() {
+    val found = mutableListOf<String>()
+    val log = object : Logger {
+      override fun info(message: String) = Unit
+      override fun info(message: String, t: Throwable?) = Unit
+      override fun debug(message: String) = Unit
+      override fun debug(message: String, t: Throwable?) = Unit
+      override fun warn(message: String) = Unit
+      override fun warn(message: String, t: Throwable?) = Unit
+      override fun error(message: String) { found += message }
+      override fun error(message: String, t: Throwable?) { found += message }
+    }
+    // Our own classes and the libraries' are not the platform's.
+    val ours = ClassListBuilder(log)
+    (classes + classpath).filter { it.exists() }.forEach { ours.process(it) }
+    signatures.singleFile.inputStream().use { input ->
+      val checker = SignatureChecker(input, ours.packages, log).apply { setSourcePath(emptyList()) }
+      classes.filter { it.exists() }.forEach { checker.process(it) }
+    }
+    if (found.isNotEmpty()) fail("Not on Android 11 (minSdk 30):", found)
+    marker.get().asFile.writeText("ok\n")
   }
 }

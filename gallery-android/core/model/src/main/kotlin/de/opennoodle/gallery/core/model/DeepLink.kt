@@ -54,7 +54,7 @@ object DeepLinkParser {
 
   private fun decode(text: String): String =
     try {
-      URLDecoder.decode(text, Charsets.UTF_8)
+      URLDecoder.decode(text, "UTF-8")
     } catch (_: IllegalArgumentException) {
       text
     }
