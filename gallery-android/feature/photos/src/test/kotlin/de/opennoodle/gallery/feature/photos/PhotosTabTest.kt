@@ -1,5 +1,11 @@
 package de.opennoodle.gallery.feature.photos
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -21,8 +27,7 @@ import androidx.compose.ui.test.Locales
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -68,6 +73,7 @@ import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.motion.Haptics
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.timeline.GridPictures
+import de.opennoodle.gallery.ui.timeline.TimelineView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -83,13 +89,33 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 
 /** The Photos tab in the place the shell gives it. */
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w1300dp-h1300dp-mdpi")
 class PhotosTabTest {
-  @get:Rule val compose = createComposeRule()
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+  private val view: TimelineView get() {
+    fun find(view: View): TimelineView? = view as? TimelineView ?: (view as? ViewGroup)?.let { group -> (0 until group.childCount).firstNotNullOfOrNull { find(group.getChildAt(it)) } }
+    return find(compose.activity.window.decorView)!!
+  }
+
+  /** Nothing is drawn here by itself. */
+  private fun frames(count: Int = 60) {
+    val canvas = Canvas(Bitmap.createBitmap(500, 1000, Bitmap.Config.ARGB_8888))
+    repeat(count) {
+      compose.runOnUiThread {
+        view.computeScroll()
+        view.draw(canvas)
+      }
+      shadowOf(Looper.getMainLooper()).idleFor(16, TimeUnit.MILLISECONDS)
+    }
+    compose.waitForIdle()
+  }
 
   private val settings = object : AppSettingsPort {
     override val state = MutableStateFlow(AppSettings())
@@ -167,6 +193,7 @@ class PhotosTabTest {
     show(null)
     assertNull(host.title)
     put(3000)
+    frames(5)
     compose.waitUntil(5_000) { host.title != null }
     assertTrue(host.title!!.text, host.title!!.text.contains("Oct"))
     assertEquals("2024", host.title!!.line)
@@ -181,13 +208,16 @@ class PhotosTabTest {
     assertTrue(dock.folded)
     compose.runOnIdle { host.tap(TabTap(again = true)) }
     compose.waitForIdle()
+    frames()
     assertFalse(dock.folded)
   }
 
   // ---- selecting
 
   private fun hold() {
-    compose.onNodeWithTag("grid").performTouchInput { longClick(Offset(50f, 150f), 900) }
+    compose.onNodeWithTag("grid").performTouchInput { down(Offset(50f, 150f)) }
+    shadowOf(Looper.getMainLooper()).idleFor(700, TimeUnit.MILLISECONDS)
+    compose.onNodeWithTag("grid").performTouchInput { up() }
     compose.waitForIdle()
   }
 
@@ -243,10 +273,11 @@ class PhotosTabTest {
   @Test fun `zooming has a place without gestures, and what was chosen is remembered`() {
     show()
     options()
-    compose.onNodeWithTag("display:Smaller photos").performClick()
-    compose.waitForIdle()
-    compose.onNodeWithTag("display:Smaller photos").performClick()
-    compose.waitForIdle()
+    repeat(2) {
+      compose.onNodeWithTag("display:Smaller photos").performClick()
+      compose.waitForIdle()
+      frames()
+    }
     assertEquals(4, settings.state.value.photoGrid.density)
   }
 

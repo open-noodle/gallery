@@ -46,8 +46,8 @@ git add bench/results/slice-N               # CI checks them: tools/compare.py c
 - Results are tied to the content of the covered paths, so they survive a rebase and not a change to the code. Builds with
   uncommitted changes, `--only` and `--extra` are for looking and do not count in CI; `--apk` counts only beside runs of
   the same tag that built the same bytes.
-- `bench/probe` is the harness and knows no screen: a screen gives it a `SceneProvider`. `bench/host` is the sample it
-  measures until slice 13. `adb shell am start -n de.opennoodle.gallery.bench.host/.HostActivity` opens it to play with.
+- `bench/probe` is the harness and knows no screen: a screen gives it a `SceneProvider`. `bench/host` is the app it
+  measures: the real grid with a made-up index, and the shell. `adb shell am start -n de.opennoodle.gallery.bench.host/.HostActivity` opens it to play with.
 - `bench/pure`: `PureBenchmark` times pure code in JVM tests, in CI (example: `RedactionBenchmark`).
 - JankStats logs one line per visit to an activity under `gallery-jank`, in debug builds and in
   `:app:installBenchmarkRelease -Pgallery.probe`. Nothing is stored or sent, and no release contains it.
@@ -114,8 +114,15 @@ tiles changed, at once for a write marked `urgent`. A screen collects snapshots 
 into pages keyed by the photos on them, `Tiles` holds one picture per photo. All of it is JVM code over a bitmap type; only
 `BitmapGraphics`, `AndroidDecode` and `AndroidDeviceImages` know Android. The system decodes: no JPEG XL, and AVIF from Android 12.
 
+`ui:timeline` is the grid. `GridModel` knows where every photo is and how two fingers zoom, without Android and without a clock;
+`GridPainter` plans a frame and then draws it without making an object; `TimelineView` has fingers, keys and frames; `GridNodes` is
+what a screen reader finds; `Timeline` puts it on a page, with a lane pinned above the photos. A page gives it snapshots, a
+`GridSelection`, `TileUploads` and what it says on tiles (`FactsLoader`); a viewer asks it for places (`PhotoPlaces`).
+Small copies of pictures are on the disk as they are in memory (`SquareStore`), so a dense screen needs no decoding.
+
 | | |
 | --- | --- |
+| `./gradlew :ui:timeline:connectedDebugAndroidTest` | the grid with a GPU, a screen reader's tree, a sweep of every state |
 | `./gradlew :core:image:connectedDebugAndroidTest` | formats, pages and the media store on the connected emulator |
 | `./gradlew :core:sync:scaleTest` | includes an open timeline during a first sync of 100,000 |
 

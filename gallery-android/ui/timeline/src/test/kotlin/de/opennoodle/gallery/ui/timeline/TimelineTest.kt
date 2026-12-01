@@ -1,18 +1,17 @@
 package de.opennoodle.gallery.ui.timeline
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import de.opennoodle.gallery.ui.design.strings.AppLocale
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
@@ -36,7 +35,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 
 /** The grid on a page: its place, the list, and what is pinned above its first photo. */
 @RunWith(AndroidJUnit4::class)
@@ -48,17 +49,27 @@ class TimelineTest {
 
   private fun lane() {
     stage.lane = {
-      Row(Modifier.fillMaxWidth().height(120.dp).testTag("lane").horizontalScroll(scroll())) {
+      Row(Modifier.fillMaxWidth().height(120.dp).testTag("lane").horizontalScroll(sideways)) {
         repeat(10) { Box(Modifier.size(100.dp).testTag("card$it").clickable { tapped += it }) }
       }
     }
   }
 
-  private val tapped = ArrayList<Int>()
-  private var offset by mutableStateOf(0)
+  /** Nothing is drawn here by itself. */
+  private fun frames(count: Int = 60) {
+    val canvas = Canvas(Bitmap.createBitmap(500, 1000, Bitmap.Config.ARGB_8888))
+    repeat(count) {
+      compose.runOnUiThread {
+        view.computeScroll()
+        view.draw(canvas)
+      }
+      shadowOf(Looper.getMainLooper()).idleFor(16, TimeUnit.MILLISECONDS)
+    }
+    compose.waitForIdle()
+  }
 
-  @androidx.compose.runtime.Composable
-  private fun scroll(): androidx.compose.foundation.ScrollState = rememberScrollState().also { SideEffect { offset = it.value } }
+  private val tapped = ArrayList<Int>()
+  private val sideways = ScrollState(0)
 
   @Test fun `it starts at the density it is told, until somebody chose one`() {
     stage.snapshot = photos(2000)
@@ -154,11 +165,11 @@ class TimelineTest {
     lane()
     compose.setContent { stage.Show() }
     compose.waitForIdle()
-    compose.onNodeWithTag("lane").performTouchInput { swipe(center, center + Offset(-200f, 0f), 200) }
+    compose.onNodeWithTag("grid").performTouchInput { swipe(Offset(300f, 150f), Offset(100f, 150f), 200) }
     compose.waitForIdle()
     assertEquals(0.0, view.model.scroll, 0.0)
-    assertTrue("$offset", offset > 50)
-    compose.onNodeWithTag("lane").performTouchInput { swipe(center, center + Offset(0f, -300f), 300) }
+    assertTrue("${sideways.value}", sideways.value > 50)
+    compose.onNodeWithTag("grid").performTouchInput { swipe(Offset(200f, 190f), Offset(200f, 20f), 300) }
     compose.waitForIdle()
     assertTrue(view.model.scroll > 100)
     assertTrue("a drag is no tap", tapped.isEmpty())
@@ -169,18 +180,18 @@ class TimelineTest {
     lane()
     compose.setContent { stage.Show() }
     compose.waitForIdle()
-    compose.onNodeWithTag("lane").performTouchInput {
-      down(0, Offset(100f, 20f))
-      down(1, Offset(360f, 100f))
+    compose.onNodeWithTag("grid").performTouchInput {
+      down(0, Offset(100f, 110f))
+      down(1, Offset(360f, 190f))
       for (k in 1..12) {
-        updatePointerTo(0, Offset(100f + k * 8, 20f))
-        updatePointerTo(1, Offset(360f - k * 8, 100f))
+        updatePointerTo(0, Offset(100f + k * 4.5f, 110f))
+        updatePointerTo(1, Offset(360f - k * 4.5f, 190f))
         move(16)
       }
       up(1)
       up(0)
     }
-    compose.waitForIdle()
+    frames()
     assertEquals(3, view.model.settled)
     assertTrue(tapped.isEmpty())
   }
@@ -197,9 +208,11 @@ class TimelineTest {
     assertNull(told)
     stage.snapshot = photos(5000)
     compose.waitForIdle()
+    frames(3)
     val first = told
     assertNotNull(first)
     compose.runOnIdle { view.jumpTo(2500) }
+    frames(3)
     compose.waitUntil(5_000) { told != first }
     assertTrue(told!!.order < first!!.order)
     stage.snapshot = null

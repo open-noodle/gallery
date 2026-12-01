@@ -100,7 +100,7 @@ class TimelineState internal constructor(level: Int?, private var anchor: Timeli
 
   internal fun takeAnchor(): TimelineAnchor? = anchor.also { anchor = null }
 
-  private fun anchorNow(): TimelineAnchor? = view?.takeIf { it.model.hasPhotos }?.model?.anchor() ?: anchor
+  private fun anchorNow(): TimelineAnchor? = view?.anchor ?: anchor
 
   internal fun save(): LongArray {
     val at = anchorNow()
@@ -191,8 +191,7 @@ fun Timeline(
       },
       update = { made ->
         val grid = made.grid
-        // A layout direction of the page, not of the device's language alone.
-        made.layoutDirection = if (rtl) android.view.View.LAYOUT_DIRECTION_RTL else android.view.View.LAYOUT_DIRECTION_LTR
+        grid.isRtl = rtl
         made.onLaneHeight = { laneHeight = it }
         made.onEdge = { state.edge = it }
         grid.listener = Relay(listener, state, made)

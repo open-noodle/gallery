@@ -84,7 +84,12 @@ internal class TimelineHost(context: Context, fontScale: Float) : FrameLayout(co
         if (laneHeight > 0 && event.y < edge && event.y > edge - laneHeight) down = MotionEvent.obtain(event)
       }
       // Two fingers zoom the grid wherever they are.
-      MotionEvent.ACTION_POINTER_DOWN -> if (down != null) return takeOver()
+      MotionEvent.ACTION_POINTER_DOWN -> if (down != null) {
+        takeOver()
+        // What is intercepted is not handed on.
+        grid.onTouchEvent(event)
+        return true
+      }
       MotionEvent.ACTION_MOVE -> down?.let {
         val dy = abs(event.y - it.y)
         if (dy > slop && dy > abs(event.x - it.x)) return takeOver()

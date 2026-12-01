@@ -1,5 +1,8 @@
 package de.opennoodle.gallery.ui.timeline
 
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Looper
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,7 +28,9 @@ import kotlinx.coroutines.flow.flowOf
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import java.util.concurrent.TimeUnit
 
 /** The grid as it looks. */
 @RunWith(AndroidJUnit4::class)
@@ -43,12 +48,13 @@ class PicturesTest {
       stage.fake.now = { time }
     }
     // Everything has come and nothing fades any more.
-    repeat(60) {
-      time += 100
-      compose.runOnIdle { view.invalidate() }
-      compose.mainClock.advanceTimeByFrame()
-      compose.waitForIdle()
+    val canvas = Canvas(Bitmap.createBitmap(1300, 1300, Bitmap.Config.ARGB_8888))
+    repeat(40) {
+      time += 50
+      compose.runOnUiThread { view.draw(canvas) }
+      shadowOf(Looper.getMainLooper()).idleFor(50, TimeUnit.MILLISECONDS)
     }
+    compose.waitForIdle()
     val compare = RoborazziOptions.CompareOptions(changeThreshold = .003f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))
     compose.onNodeWithTag("window").captureRoboImage("src/test/pictures/$name.png", RoborazziOptions(compareOptions = compare))
   }

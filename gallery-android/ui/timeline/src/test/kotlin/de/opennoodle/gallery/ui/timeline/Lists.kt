@@ -9,7 +9,7 @@ import kotlin.random.Random
 fun snapshotOf(keys: LongArray, flags: IntArray? = null, version: Long = 1, successors: RowSuccessors = RowSuccessors.None, day: (Int) -> Int): IndexSnapshot {
   val days = IntArray(keys.size, day)
   val starts = days.indices.filter { it == 0 || days[it] != days[it - 1] }.toIntArray()
-  return IndexSnapshot(version, keys.size, null, keys, days, IntArray(keys.size) { 0xff000000.toInt() or it }, flags ?: IntArray(keys.size) { 32 }, starts, successors = successors)
+  return IndexSnapshot(version, keys.size, null, keys, days, IntArray(keys.size) { 0xff000000.toInt() or ((keys[it] * 2_654_435_761L).toInt() and 0xffffff or 0x303030) }, flags ?: IntArray(keys.size) { 32 }, starts, successors = successors)
 }
 
 /** [size] photos over years, a few to a few hundred a day. */

@@ -65,6 +65,9 @@ interface GridListener {
   /** Where what is above the photos ends, in pixels of the view. */
   fun onEdge(edge: Float) = Unit
 
+  /** The first screen of photos is there, as sharp as it gets. Once per list that is shown for the first time. */
+  fun onShown() = Unit
+
   /** Photos on screen changed: where they are, or which. */
   fun onMoved() = Unit
 }
@@ -227,7 +230,13 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     layoutChanged()
   }
 
-  private val isRtl get() = layoutDirection == LAYOUT_DIRECTION_RTL
+  /** Right to left. The page's direction, which need not be the device's. */
+  var isRtl: Boolean = resources.configuration.layoutDirection == LAYOUT_DIRECTION_RTL
+    set(value) {
+      if (field == value) return
+      field = value
+      remeasure()
+    }
 
   private fun remeasure() {
     model.resize(GridMetrics(width, height, dp, topInset, bottomInset, head, foot, isRtl, GridPainter.textScale(fontScale)))
@@ -248,17 +257,18 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
 
   override fun onSizeChanged(w: Int, h: Int, oldWidth: Int, oldHeight: Int) = remeasure()
 
-  override fun onRtlPropertiesChanged(layoutDirection: Int) {
-    super.onRtlPropertiesChanged(layoutDirection)
-    remeasure()
-  }
-
   /** Nothing is known yet: the skeleton. */
   val isEmpty: Boolean get() = model.size == 0
 
   var isLoading = true
     private set
   private var waiting: Pair<IndexSnapshot, TimelineAnchor?>? = null
+
+  /** Where it was when the list went, as when it is read anew. */
+  private var left: TimelineAnchor? = null
+
+  /** What to keep to come back here. */
+  val anchor: TimelineAnchor? get() = if (model.hasPhotos) model.anchor() else waiting?.second ?: left
 
   /**
    * The list as it is now; null while it is not known. The first one comes in with a wave, where [anchor] says it was before; a
@@ -268,13 +278,17 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     val before = model.snapshot
     if (snapshot === before && snapshot != null) return
     isLoading = snapshot == null
+    if (model.hasPhotos && (snapshot == null || snapshot.size == 0)) left = model.anchor()
+    if (afresh) left = null
     if (snapshot == null || before == null || afresh || before.size == 0) {
+      val at = anchor ?: left
       if (snapshot != null && !model.isLaidOut) {
-        waiting = snapshot to anchor
+        waiting = snapshot to at
         model.show(snapshot)
         return
       }
-      place(snapshot, anchor)
+      place(snapshot, at)
+      if (snapshot != null && snapshot.size > 0) left = null
       if (wave && snapshot != null && snapshot.size > 0) painter.wave(clock())
       return
     }
@@ -303,6 +317,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private fun place(snapshot: IndexSnapshot?, anchor: TimelineAnchor?) {
     waiting = null
     model.show(snapshot, anchor)
+    painter.jumped()
     layoutChanged()
   }
 
@@ -367,6 +382,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   }
 
   private fun scrolledBySelf() {
+    painter.jumped()
     scrubber.reset()
     reportEdge()
     listener.onScrolled(0f, model.scroll.toFloat(), false)
@@ -567,8 +583,14 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     listener.onEdge(edge)
   }
 
+  private var toldShown = false
+
   private fun afterFrame() {
     reportEdge()
+    if (!toldShown && painter.lastSeen >= 0 && painter.isComplete()) {
+      toldShown = true
+      listener.onShown()
+    }
     if (model.isZooming) return
     val first = model.topPosition()
     val last = model.bottomPosition()
@@ -810,6 +832,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     }
     lastX = e.x
     lastY = e.y
+    if (mode == Mode.Select) push()
     postInvalidateOnAnimation()
   }
 
@@ -868,7 +891,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
 
   // ---- selecting
 
-  internal fun isSelected(position: Int): Boolean = model.snapshot?.let { selection.contains(it.keyHigh(position), it.keyLow(position)) } == true
+  internal fun isSelected(position: Int): Boolean = model.snapshot?.let { selection.contains(it, position) } == true
 
   internal fun toggle(position: Int) {
     val snapshot = model.snapshot ?: return
@@ -933,7 +956,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
         play(Haptic.LongPress)
         selectTo(pressedAt)
         pressed(-1)
-        postOnAnimation(autoScroll)
+        push()
       }
       pressedHead >= 0 -> {
         play(Haptic.LongPress)
@@ -947,19 +970,31 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   /** A drag near the top or bottom scrolls on, faster towards the edge. */
   private val autoScroll: Runnable = object : Runnable {
     override fun run() {
-      if (mode != Mode.Select) return
-      val edge = 110 * dp
-      val push = when {
-        lastY < edge -> -(edge - lastY) / edge
-        lastY > height - edge -> (lastY - (height - edge)) / edge
-        else -> 0f
-      }
-      if (push != 0f && !model.isZooming) {
+      val push = if (mode == Mode.Select) pushAt(lastY) else 0f
+      isPushing = push != 0f
+      if (push == 0f) return
+      if (!model.isZooming) {
         moveTo(model.scroll + push * 26 * dp, byUser = false)
         selectTo(model.layout().at(lastX, model.scroll + lastY, false))
       }
       postOnAnimation(this)
     }
+  }
+  private var isPushing = false
+
+  private fun pushAt(y: Float): Float {
+    val edge = 110 * dp
+    return when {
+      y < edge -> -(edge - y) / edge
+      y > height - edge -> (y - (height - edge)) / edge
+      else -> 0f
+    }
+  }
+
+  private fun push() {
+    if (isPushing || pushAt(lastY) == 0f) return
+    isPushing = true
+    postOnAnimation(autoScroll)
   }
 
   /** The section whose heading is at [y] of the view, or -1. */

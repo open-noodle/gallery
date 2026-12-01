@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.photos
 
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -16,6 +17,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -130,6 +132,10 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: GridPictures, modifie
   // Chosen in the settings, it starts there again.
   LaunchedEffect(settings.density, settings.tilesPerRow) { if (settings.density == null) timeline.snapTo(Levels.of(settings.tilesPerRow)) }
 
+  // The time a start takes is until there are photos, or it is known that there are none.
+  var shown by remember { mutableStateOf(false) }
+  ReportDrawnWhen { shown || content is PhotosContent.Empty || content == PhotosContent.Failed }
+
   val room = gridRoom(host)
   val currentHooks by rememberUpdatedState(hooks)
   val currentSnapshot by rememberUpdatedState(snapshot)
@@ -142,6 +148,10 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: GridPictures, modifie
 
       override fun onPress(position: Int) {
         currentSnapshot?.takeIf { position < it.size }?.let { currentHooks.preload(it.key(position)) }
+      }
+
+      override fun onShown() {
+        shown = true
       }
 
       override fun onScrolled(by: Float, offset: Float, atEnd: Boolean) = host.dock.scrolled(by, offset, atEnd)

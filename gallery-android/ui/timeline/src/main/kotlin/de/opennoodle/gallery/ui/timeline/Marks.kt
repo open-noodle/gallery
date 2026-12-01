@@ -86,8 +86,8 @@ interface TileUploads {
 }
 
 /**
- * The selection as the grid needs it. Asked for every tile in every frame: no objects. The model behind it is slice 16a's, and says
- * so through [version]. Main thread.
+ * The selection as the grid needs it: what `core:api`'s Selection (slice 16a) has, asked for every tile in every frame, so it makes
+ * no objects. Main thread.
  */
 interface GridSelection {
   /** Differs after every change. */
@@ -96,7 +96,7 @@ interface GridSelection {
   /** How many, also of photos that are not in this list. */
   val size: Int
 
-  fun contains(high: Long, low: Long): Boolean
+  fun contains(list: IndexSnapshot, position: Int): Boolean
 
   /** Positions [first] until [until] of [list], all on or all off. */
   fun set(list: IndexSnapshot, first: Int, until: Int, selected: Boolean)
@@ -112,7 +112,7 @@ interface GridSelection {
   object None : GridSelection {
     override val version get() = 0L
     override val size get() = 0
-    override fun contains(high: Long, low: Long) = false
+    override fun contains(list: IndexSnapshot, position: Int) = false
     override fun set(list: IndexSnapshot, first: Int, until: Int, selected: Boolean) = Unit
     override fun dragStart() = Unit
     override fun dragTo(list: IndexSnapshot, anchor: Int, to: Int) = Unit
@@ -129,7 +129,7 @@ class RowSelection(var onChange: () -> Unit = {}) : GridSelection {
     private set
   override val size get() = rows.size
 
-  override fun contains(high: Long, low: Long) = rows.contains(high, low)
+  override fun contains(list: IndexSnapshot, position: Int) = rows.contains(list.keyHigh(position), list.keyLow(position))
 
   override fun set(list: IndexSnapshot, first: Int, until: Int, selected: Boolean) {
     for (i in first until until) if (selected) rows.add(list.keyHigh(i), list.keyLow(i)) else rows.remove(list.keyHigh(i), list.keyLow(i))

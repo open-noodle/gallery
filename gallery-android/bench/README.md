@@ -1,6 +1,7 @@
 # Benchmarks
 
-What is here: `probe` (the harness), `host` (the sample it measures until slice 13), `pure` (pure code in JVM tests),
+What is here: `probe` (the harness), `host` (the app it measures: the real grid over a made-up index of 200,000, its pictures through the app's own
+pipeline from generated files, and the shell), `pure` (pure code in JVM tests),
 `src` (Macrobenchmark, profiles, smoke tests), `results` (committed runs), `budgets.toml` (limits, and which code needs
 results), `noise.toml` (measured noise). How to run and judge: `../README.md`, "Performance gate".
 

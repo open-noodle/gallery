@@ -49,6 +49,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       dropGhosts()
       seeds.clear()
       field = value
+      value?.pages?.background = colors.surface
     }
   var facts: FactsLoader? = null
   var selection: GridSelection = GridSelection.None
@@ -62,6 +63,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       field = value
       dropGhosts()
       waveShader = null
+      pictures?.pages?.background = value.surface
     }
 
   /** While the page flies in, nothing is asked for or decoded. */
@@ -96,6 +98,12 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
 
   private val sp = dp * fontScale
   private val textScale = textScale(fontScale)
+
+  /** It is elsewhere without having gone there: that is no speed. */
+  fun jumped() {
+    drawnAt = model.scroll
+    pace = 0f
+  }
 
   // ---- the frame
 
@@ -531,11 +539,11 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       for (i in a..b) {
         val high = snapshot.keyHigh(i)
         val low = snapshot.keyLow(i)
-        val on = selection.contains(high, low)
+        val on = selection.contains(snapshot, i)
         if (on != wasSelected.contains(high, low) && !isFirst) selectedAt.put(high, low, now)
       }
       wasSelected.clear()
-      if (selection.size > 0) for (i in a..b) if (selection.contains(snapshot.keyHigh(i), snapshot.keyLow(i))) wasSelected.add(snapshot.keyHigh(i), snapshot.keyLow(i))
+      if (selection.size > 0) for (i in a..b) if (selection.contains(snapshot, i)) wasSelected.add(snapshot.keyHigh(i), snapshot.keyLow(i))
     }
     if (selectedAt.size > 0) {
       selectedAt.dropBefore(now - SELECT_MS)
@@ -544,9 +552,9 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   }
 
   /** 0 to 1 and, on the way in, a little more. */
-  private fun selected(high: Long, low: Long, now: Long): Float {
-    val on = selection.size > 0 && selection.contains(high, low)
-    val at = if (selectedAt.size == 0) -1L else selectedAt.get(high, low)
+  private fun selected(snapshot: IndexSnapshot, position: Int, now: Long): Float {
+    val on = selection.size > 0 && selection.contains(snapshot, position)
+    val at = if (selectedAt.size == 0) -1L else selectedAt.get(snapshot.keyHigh(position), snapshot.keyLow(position))
     if (at < 0 || policy.reduced) return if (on) 1f else 0f
     val p = Spring.Snappy.progress((now - at) / 1000f)
     return if (on) p else (1 - p).coerceIn(0f, 1f)
@@ -781,7 +789,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     var y = y0
     var size = size0
     var r = r0
-    val select = selected(high, low, now)
+    val select = selected(snapshot, position, now)
     val solid = select.coerceIn(0f, 1f)
     if (solid > 0f) {
       fill.color = colors.accent
@@ -1029,7 +1037,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     for (position in max(layout.starts[section], first) until min(first + geometry.slotsPerPage, layout.end(section))) {
       val high = snapshot.keyHigh(position)
       val low = snapshot.keyLow(position)
-      val select = selected(high, low, now)
+      val select = selected(snapshot, position, now)
       val isHidden = isHidden(high, low)
       if (select <= 0f && !isHidden) continue
       val slot = position - first
@@ -1233,7 +1241,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
 
   fun isAllSelected(snapshot: IndexSnapshot, first: Int, until: Int): Boolean {
     if (selection.size < until - first) return false
-    for (i in first until until) if (!selection.contains(snapshot.keyHigh(i), snapshot.keyLow(i))) return false
+    for (i in first until until) if (!selection.contains(snapshot, i)) return false
     return true
   }
 

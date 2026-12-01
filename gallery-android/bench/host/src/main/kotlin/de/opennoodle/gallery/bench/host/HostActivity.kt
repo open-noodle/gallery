@@ -122,9 +122,11 @@ class HostActivity : ComponentActivity() {
     }
   }
 
+  private var spins = 0L
+
   private fun busy() {
     val until = System.nanoTime() + 12_000_000
-    while (System.nanoTime() < until) Unit
+    while (System.nanoTime() < until) spins++
   }
 
   override fun onDestroy() {

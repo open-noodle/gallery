@@ -61,6 +61,14 @@ class Pages<B : Any>(
   private var aheadPhotos: List<ImageSubject.Photo>? = null
   private var aheadNext = 0
 
+  /** Opaque, between the photos. Another one starts everything anew. Main thread. */
+  var background = 0
+    set(value) {
+      if (field == value) return
+      field = value
+      clear()
+    }
+
   /** While a page flies in nothing is decoded. */
   var hold = false
     set(value) {
@@ -76,7 +84,7 @@ class Pages<B : Any>(
     val slot = first * 64L + geometry.id
     bySlot[slot]?.let { if (it.geometry === geometry && it.size == until - first) return it }
     val content = PageContent(geometry, snapshot, first, until)
-    val page = byContent[content] ?: Page(content, colors(geometry, snapshot, first, until), graphics).also {
+    val page = byContent[content] ?: Page(content, colors(geometry, snapshot, first, until), graphics, background).also {
       byContent[content] = it
       all += it
     }
@@ -373,7 +381,7 @@ class Pages<B : Any>(
       return synchronized(lock) { page.basing = false }
     }
     val list = Array(page.size) { slots.key(it)?.let(found::get) }
-    val made = if (page.canvas == null) graphics.canvas(page.width, page.height) else null
+    val made = if (page.canvas == null) graphics.canvas(page.width, page.height, page.background) else null
     val canvas = synchronized(lock) {
       if (!page.dead) {
         if (page.canvas == null) page.canvas = made

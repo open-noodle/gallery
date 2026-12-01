@@ -12,7 +12,6 @@ import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.PixelCopy
-import android.view.View
 import android.view.ViewGroup
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.FrameLayout
@@ -244,7 +243,7 @@ class GridOnDeviceTest {
   @Test fun a_sweep_of_everything() {
     for (size in listOf(0, 1, 5, 6_000, 200_000)) for (rtl in listOf(false, true)) for (headings in listOf(false, true)) {
       main {
-        view.layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        view.isRtl = rtl
         view.setStyle(GridStyle(dayHeadings = headings))
         view.submit(list(size), afresh = true, wave = true)
       }

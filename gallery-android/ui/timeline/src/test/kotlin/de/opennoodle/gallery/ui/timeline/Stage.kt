@@ -24,8 +24,9 @@ import kotlinx.coroutines.Job
 /** The pipeline without a GPU: bitmaps stay where the JVM can draw them. */
 internal object SoftwareGraphics : PageGraphics<Bitmap> by BitmapGraphics {
   override fun toScreen(picture: Bitmap) = picture
-  override fun canvas(width: Int, height: Int): PageCanvas<Bitmap> {
-    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+  override fun canvas(width: Int, height: Int) = canvas(width, height, 0)
+  override fun canvas(width: Int, height: Int, background: Int): PageCanvas<Bitmap> {
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(background) }
     val canvas = Canvas(bitmap)
     return object : PageCanvas<Bitmap> {
       override fun photo(left: Float, top: Float, side: Float, picture: Bitmap) =

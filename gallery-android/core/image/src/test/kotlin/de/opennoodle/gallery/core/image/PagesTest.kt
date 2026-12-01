@@ -73,6 +73,8 @@ internal class FakeGraphics : PageGraphics<FakePicture> {
   }
 
   override fun canvas(width: Int, height: Int) = FakeCanvas().also { canvases += it }
+  val backgrounds = ArrayList<Int>()
+  override fun canvas(width: Int, height: Int, background: Int) = canvas(width, height).also { backgrounds += background }
   override fun tiny(colors: IntArray, cols: Int, rows: Int) = picture(colors.joinToString(" "), 1)
   override fun square(picture: FakePicture, side: Int): FakePicture {
     check(!picture.isRecycled)
@@ -173,6 +175,26 @@ class PagesTest {
     assertEquals("the canvas is not kept", 0, graphics.canvases.size)
     assertEquals(3, loads.size)
     assertTrue(readies > 0)
+  }
+
+  @Test
+  fun `a page is filled with what is behind it, and another theme starts anew`() = scene {
+    pages.background = -1
+    val page = pages.get(two, rows(1, 2, 3), 0, 3)
+    want(page)
+    settle(page)
+    assertFalse("there is a picture, nothing is on the way", pages.isArriving(page))
+    assertTrue(pages.isThere(page))
+    assertEquals(listOf(-1), graphics.backgrounds)
+    pages.background = -1
+    assertSame(page, pages.get(two, rows(1, 2, 3), 0, 3))
+    pages.background = -2
+    val dark = pages.get(two, rows(1, 2, 3), 0, 3)
+    assertNotSame(page, dark)
+    assertFalse(pages.isThere(dark))
+    want(dark)
+    settle(dark)
+    assertEquals(listOf(-1, -2), graphics.backgrounds)
   }
 
   @Test

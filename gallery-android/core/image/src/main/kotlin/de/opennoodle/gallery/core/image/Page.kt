@@ -10,6 +10,9 @@ import kotlin.math.max
 interface PageGraphics<B : Any> {
   fun canvas(width: Int, height: Int): PageCanvas<B>
 
+  /** Filled with an opaque [background], or 0 for none: then nothing under it has to be drawn, or mixed in. */
+  fun canvas(width: Int, height: Int, background: Int): PageCanvas<B> = canvas(width, height)
+
   /** One pixel per color. Main thread. */
   fun tiny(colors: IntArray, cols: Int, rows: Int): B
 
@@ -77,7 +80,7 @@ internal class PageContent(val geometry: PageGeometry, snapshot: IndexSnapshot, 
 }
 
 /** A block of rows drawn into one picture. Dense levels show a handful of these instead of thousands of textures. */
-class Page<B : Any> internal constructor(internal val content: PageContent, colors: IntArray, graphics: PageGraphics<B>) {
+class Page<B : Any> internal constructor(internal val content: PageContent, colors: IntArray, graphics: PageGraphics<B>, internal val background: Int = 0) {
   val geometry get() = content.geometry
   internal val size = content.size
   val rows = (size + geometry.cols - 1) / geometry.cols

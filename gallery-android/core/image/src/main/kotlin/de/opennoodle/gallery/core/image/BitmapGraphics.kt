@@ -23,6 +23,15 @@ object BitmapGraphics : PageGraphics<Bitmap> {
 
   override fun canvas(width: Int, height: Int): PageCanvas<Bitmap> = BitmapCanvas(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888))
 
+  override fun canvas(width: Int, height: Int, background: Int): PageCanvas<Bitmap> {
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    if (background ushr 24 == 0xff) {
+      bitmap.eraseColor(background)
+      bitmap.setHasAlpha(false)
+    }
+    return BitmapCanvas(bitmap)
+  }
+
   override fun tiny(colors: IntArray, cols: Int, rows: Int): Bitmap = Bitmap.createBitmap(colors, cols, rows, Bitmap.Config.ARGB_8888)
 
   override fun square(picture: Bitmap, side: Int): Bitmap {

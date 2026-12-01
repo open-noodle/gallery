@@ -32,6 +32,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowChoreographer
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 
@@ -66,6 +67,10 @@ class TimelineViewTest {
     frame = FrameLayout(activity)
     view = make()
     activity.setContentView(frame)
+    shadowOf(Looper.getMainLooper()).idle()
+    // From here on frames are the test's: one that asks for the next would be drawn for ever.
+    ShadowChoreographer.setPaused(true)
+    ShadowChoreographer.setFrameDelay(java.time.Duration.ofMillis(16))
     canvas = Canvas(Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888))
     lay()
   }
@@ -93,10 +98,9 @@ class TimelineViewTest {
     time += 16
     view.computeScroll()
     view.draw(canvas)
-    shadowOf(Looper.getMainLooper()).runToEndOfTasksFor(0)
+    // Long enough for the window's own frame, which holds up what was posted.
+    shadowOf(Looper.getMainLooper()).idleFor(16, TimeUnit.MILLISECONDS)
   }
-
-  private fun org.robolectric.shadows.ShadowLooper.runToEndOfTasksFor(ms: Long) = idleFor(ms, TimeUnit.MILLISECONDS)
 
   private fun show(snapshot: IndexSnapshot = photos(20_000), level: Int = Levels.START) {
     view.snapTo(level)
@@ -246,6 +250,22 @@ class TimelineViewTest {
     assertEquals(0, selection.size)
   }
 
+  @Test fun `a drag at the edge scrolls on`() {
+    show()
+    val (x, y) = middle(9)
+    touch(MotionEvent.ACTION_DOWN, x, y)
+    hold()
+    touch(MotionEvent.ACTION_MOVE, x, HEIGHT - 20f)
+    val before = selection.size
+    frames(25)
+    assertTrue("${view.model.scroll}", view.model.scroll > 300)
+    assertTrue(selection.size > before)
+    touch(MotionEvent.ACTION_UP, x, HEIGHT - 20f)
+    val at = view.model.scroll
+    frames(25)
+    assertEquals(at, view.model.scroll, 0.0)
+  }
+
   // ---- two fingers
 
   @Test fun `two fingers zoom, and letting go settles at a level that is told once`() {
@@ -254,10 +274,11 @@ class TimelineViewTest {
     two(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 500f to 700f, 500f to 1700f)
     for (k in 1..30) {
       frames()
-      two(MotionEvent.ACTION_MOVE, 500f to 700f + k * 8, 500f to 1700f - k * 8)
+      two(MotionEvent.ACTION_MOVE, 500f to 700f + k * 7, 500f to 1700f - k * 7)
     }
     assertTrue(view.model.isZooming)
-    two(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 500f to 940f, 500f to 1460f)
+    frames(10)
+    two(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 500f to 910f, 500f to 1490f)
     touch(MotionEvent.ACTION_UP, 500f, 940f)
     frames(120)
     assertFalse(view.model.isZooming)
@@ -304,7 +325,7 @@ class TimelineViewTest {
     val after = view.rectOf(row)!!
     assertEquals(before.left, after.left, 1f)
     assertEquals(before.top, after.top, 1f)
-    assertTrue(selection.contains(row.high, row.low))
+    assertTrue(row in selection.keys)
   }
 
   @Test fun `an unchanged order is only drawn anew`() {
@@ -319,13 +340,14 @@ class TimelineViewTest {
     show()
     view.jumpTo(5000)
     val anchor = view.model.anchor()!!
+    val y = view.rectOf(5000)!!.top
     view.submit(photos(3000, seed = 9), afresh = true)
     assertEquals(0.0, view.model.scroll, 0.0)
     view = make()
     view.submit(photos(20_000), anchor)
     lay()
     frames()
-    assertEquals(5000, view.model.layout().at(0f, view.model.scroll + view.model.metrics.readFrom + 5, false))
+    assertEquals(y, view.rectOf(5000)!!.top, 1f)
   }
 
   @Test fun `it is a skeleton until it is known, then empty or not`() {
@@ -365,6 +387,15 @@ class TimelineViewTest {
     assertTrue(view.reveal(list.key(9000)))
     assertNotNull(view.rectOf(list.key(9000)))
     assertFalse(view.reveal(RowKey(0, -5)))
+  }
+
+  @Test fun `the top comes back in a short movement, from anywhere`() {
+    show()
+    view.jumpTo(15_000)
+    frames(2)
+    view.scrollToTop()
+    frames(60)
+    assertEquals(0.0, view.model.scroll, 0.0)
   }
 
   // ---- the scrubber
@@ -424,7 +455,7 @@ class TimelineViewTest {
   }
 
   @Test fun `right to left the scrubber is on the left`() {
-    view.layoutDirection = View.LAYOUT_DIRECTION_RTL
+    view.isRtl = true
     show()
     assertTrue(view.model.metrics.rtl)
     drag(1500f, 1300f)
@@ -708,7 +739,7 @@ class TimelineViewTest {
 
   @Test fun `every level, style, size and direction with every list`() {
     for (size in listOf(0, 1, 3, 400, 200_000)) for (rtl in listOf(false, true)) for (headings in listOf(false, true)) {
-      view.layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+      view.isRtl = rtl
       view.setStyle(GridStyle(dayHeadings = headings))
       view.submit(photos(size), afresh = true)
       for (level in 0..5) {

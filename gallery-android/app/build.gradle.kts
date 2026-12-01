@@ -174,6 +174,10 @@ dependencies {
   }
   testImplementation(libs.junit)
   testImplementation(libs.coroutines.test)
+  // The plain activity that device tests put a screen in.
+  debugImplementation(platform(libs.compose.bom))
+  debugImplementation(libs.compose.ui.test.manifest)
+  androidTestImplementation(testFixtures(project(":core:db")))
   androidTestImplementation(libs.androidx.junit)
   androidTestImplementation(libs.mockwebserver)
   androidTestImplementation(libs.okhttp.tls)

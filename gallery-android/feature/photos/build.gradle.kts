@@ -10,6 +10,7 @@ dependencies {
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
   implementation(project(":ui:timeline"))
+  implementation(libs.activity.compose)
   implementation(libs.androidx.core)
   implementation(libs.compose.material3)
   implementation(libs.coroutines.android)
