@@ -66,8 +66,9 @@ opening wave, video and motion photos, stack strip, pinching together, reduced m
 
 Panel, "Dates and zooming": headings as before, **labels when dense** (default), labels everywhere. In the two label modes:
 
-- The two middle dense levels are one unbroken flow without headings or half-empty rows. The first photo of each month carries a label; a
-  long press on it selects the month (not tested).
+- The two middle dense levels are one unbroken flow without headings or half-empty rows. Months are light chips in a
+  column down the leading edge, at the row where each starts (owner, after a screenshot of another app); a long press on one selects
+  the month (not tested).
 - The furthest level is a block per year with a gap and the year in it. The newest year has no heading, so nothing shifts on the way out.
 - Dates of either kind fade out when a pinch starts and return when it settles.
 - The two grids swap in a 150 ms dissolve past the middle, on its own clock, and only once the incoming one has pictures (at most 0.5 s).

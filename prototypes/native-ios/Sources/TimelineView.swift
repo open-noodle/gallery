@@ -227,6 +227,12 @@ final class LevelLayer: Still {
       var k = a, lastRow = -1, end = 0.0
       while k < g.marks.count && g.marks[k] <= z {
         let i = g.marks[k], row = i / g.cols
+        let column = g.group == .month
+        // Months that start in one row share its place on the edge; the rows below belong to the last of them.
+        if column && k + 1 < g.marks.count && g.marks[k + 1] / g.cols == row {
+          k += 1
+          continue
+        }
         let l = labels[k] ?? {
           let n = labelPool.popLast() ?? LabelLayer()
           n.set(g, k, view.look)
@@ -235,9 +241,9 @@ final class LevelLayer: Still {
         let w = Double(l.bounds.width), inset = g.cell > 50 ? 4.0 : 2.0
         var x = g.left(i) + inset
         if g.rtl { x = g.left(i) + g.cell - inset - w }
-        x = x.clamped(2, g.width - w - 2)
+        x = column ? (g.rtl ? g.width - w - 14 : 14) : x.clamped(2, g.width - w - 2)
         // Two that would touch: the newer one stays.
-        let hit = row == lastRow && (g.rtl ? x + w > end - 4 : x < end + 4)
+        let hit = !column && row == lastRow && (g.rtl ? x + w > end - 4 : x < end + 4)
         if hit {
           if labels[k] == nil { labelPool.append(l) }
         } else {
@@ -245,7 +251,7 @@ final class LevelLayer: Still {
           lastRow = row
           end = g.rtl ? x : x + w
           if labels[k] == nil {
-            l.position = CGPoint(x: x, y: g.top(i) + inset - base)
+            l.position = CGPoint(x: x, y: g.top(i) + (column ? (g.cell - Double(l.bounds.height)) / 2 : inset) - base)
             over.addSublayer(l)
             labels[k] = l
           }

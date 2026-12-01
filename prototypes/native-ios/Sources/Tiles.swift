@@ -406,12 +406,31 @@ final class LabelLayer: Still {
   func set(_ g: GridLayout, _ k: Int, _ look: Look) {
     mark = k
     let i = g.marks[k], lib = g.lib, c = Day.civil(Int(lib.day[i]))
+    anchorPoint = .zero
+    if g.group == .month {
+      // A light chip in a column down the edge: the month to read, the year to place it.
+      let font = UIFont.systemFont(ofSize: 17, weight: .semibold)
+      let t = NSMutableAttributedString(string: Day.shortMonths[c.m - 1], attributes: [.font: font, .foregroundColor: UIColor(white: 0.06, alpha: 1)])
+      t.append(NSAttributedString(string: " \(c.y)", attributes: [.font: UIFont.systemFont(ofSize: 17, weight: .regular), .foregroundColor: UIColor(white: 0.42, alpha: 1)]))
+      let ts = t.size()
+      let size = CGSize(width: ceil(ts.width) + 18, height: 29)
+      contents = Marks.image("month\(t.string)", size, look.scale) { _ in
+        UIColor(white: 1, alpha: 0.94).setFill()
+        UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 9).fill()
+        UIColor(white: 0, alpha: 0.16).setStroke()
+        let edge = UIBezierPath(roundedRect: CGRect(x: 0.25, y: 0.25, width: size.width - 0.5, height: size.height - 0.5), cornerRadius: 9)
+        edge.lineWidth = 0.5
+        edge.stroke()
+        t.draw(at: CGPoint(x: 9, y: (size.height - ts.height) / 2))
+      }
+      bounds = CGRect(origin: .zero, size: size)
+      return
+    }
     let text: String = switch g.group {
     case .day: "\(c.d) \(Day.shortMonths[c.m - 1])" + (c.y == Day.civil(Day.today).y ? "" : " \(c.y)")
-    case .month: "\(Day.shortMonths[c.m - 1])" + (c.m == 1 || k == 0 ? " \(c.y)" : "")
-    case .year: "\(c.y)"
+    case .month, .year: "\(c.y)"
     }
-    let pt: CGFloat = switch g.group { case .day: g.cell > 110 ? 14 : 12.5; case .month: 14; case .year: 15 }
+    let pt: CGFloat = switch g.group { case .day: g.cell > 110 ? 14 : 12.5; default: 15 }
     let t = NSAttributedString(string: text, attributes: [.font: UIFont.systemFont(ofSize: pt, weight: .bold), .foregroundColor: UIColor.white])
     let ts = t.size()
     let size = CGSize(width: ceil(ts.width) + 14, height: ceil(ts.height) + 6)
