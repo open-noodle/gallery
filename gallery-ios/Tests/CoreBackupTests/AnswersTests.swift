@@ -360,11 +360,12 @@ struct AnswersTests {
   @Test func oneAssetIsNeverBothHalvesOfAStack() async throws {
     try await app(["a.HEIC"]) { app, cloud async throws in
       try await app.run()
-      let asset = try id(cloud, app, bytes("a.HEIC")), before = CoreBackupTests.sha1(Data(bytes("a.HEIC").utf8))
-      let accepted = Accepted(
-        sha1: sha1("edited"), id: asset, relation: .same, isTrashed: false, acceptedAt: 0, syncedAt: nil, absentAt: nil
-      )
-      try await app.journal.accept(app.account, accepted, [], [.stack(previous: before)])
+      let asset = RemoteId.number(9)
+      func accepted(_ bytes: String) -> Accepted {
+        Accepted(sha1: sha1(bytes), id: asset, relation: .same, isTrashed: false, acceptedAt: 0, syncedAt: nil, absentAt: nil)
+      }
+      try await app.journal.accept(app.account, accepted("before"), [], [])
+      try await app.journal.accept(app.account, accepted("edited"), [], [.stack(previous: sha1("before"))])
       try await app.run()
       #expect(cloud.server.sent("/api/stacks").isEmpty)
       #expect(try await app.journal.followups(app.account).isEmpty)

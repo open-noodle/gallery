@@ -466,7 +466,7 @@ struct FailureTests {
       for name in ["a.HEIC", "b.HEIC", "c.HEIC"] { app.phone.add(name, content: "same") }
       try await app.scan()
       try await app.run()
-      #expect(cloud.uploads.count == 1)
+      #expect(cloud.uploads.count == 1 && cloud.server.sent("/api/assets").count == 1)
       #expect(try await app.totals().backedUp == 3)
     }
   }
