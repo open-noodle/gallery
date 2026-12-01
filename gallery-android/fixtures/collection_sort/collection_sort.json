@@ -1,0 +1,3896 @@
+{
+  "format": 1,
+  "suite": "collection_sort",
+  "source": "mobile/test/pages/library/spaces/collection_sort_test.dart",
+  "notes": "Strings sort case-insensitively with no diacritic folding. Dates are ISO-8601 UTC. In a space, an absent key is Optional.absent() and null is Optional.present(null). {\"dataset\": name} refers to datasets[name].",
+  "datasets": {
+    "sample": [
+      {
+        "id": "album-b-italy",
+        "name": "Italy 2022",
+        "description": null,
+        "assetCount": 10,
+        "linkedAt": "2026-01-05T00:00:00.000Z",
+        "updatedAt": "2026-01-20T00:00:00.000Z",
+        "createdAt": "2025-03-10T00:00:00.000Z",
+        "startDate": null,
+        "endDate": null
+      },
+      {
+        "id": "album-a-italy-summary",
+        "name": "Italy 2022 summary",
+        "description": null,
+        "assetCount": 10,
+        "linkedAt": "2026-01-05T00:00:00.000Z",
+        "updatedAt": "2026-01-25T00:00:00.000Z",
+        "createdAt": "2025-05-22T00:00:00.000Z",
+        "startDate": null,
+        "endDate": null
+      },
+      {
+        "id": "album-sachsen",
+        "name": "Sächsische Schweiz Wanderung",
+        "description": null,
+        "assetCount": 25,
+        "linkedAt": "2026-02-01T00:00:00.000Z",
+        "updatedAt": "2026-01-10T00:00:00.000Z",
+        "createdAt": "2024-11-03T00:00:00.000Z",
+        "startDate": null,
+        "endDate": null
+      },
+      {
+        "id": "album-alps",
+        "name": "Alps Weekend",
+        "description": null,
+        "assetCount": 1,
+        "linkedAt": "2026-01-15T00:00:00.000Z",
+        "updatedAt": "2026-02-10T00:00:00.000Z",
+        "createdAt": "2026-01-02T00:00:00.000Z",
+        "startDate": null,
+        "endDate": null
+      },
+      {
+        "id": "dup-2",
+        "name": "Documentary Duplicate",
+        "description": null,
+        "assetCount": 3,
+        "linkedAt": "2026-01-01T00:00:00.000Z",
+        "updatedAt": "2026-01-01T00:00:00.000Z",
+        "createdAt": "2025-08-15T00:00:00.000Z",
+        "startDate": null,
+        "endDate": null
+      },
+      {
+        "id": "dup-1",
+        "name": "Documentary Duplicate",
+        "description": null,
+        "assetCount": 3,
+        "linkedAt": "2026-01-01T00:00:00.000Z",
+        "updatedAt": "2026-01-01T00:00:00.000Z",
+        "createdAt": "2025-12-30T00:00:00.000Z",
+        "startDate": null,
+        "endDate": null
+      }
+    ],
+    "spacesSample": [
+      {
+        "id": "space-a",
+        "name": "Family Photos",
+        "createdAt": "2025-01-01T00:00:00Z",
+        "updatedAt": "2025-06-01T00:00:00Z",
+        "lastActivityAt": "2026-05-01T00:00:00Z",
+        "memberCount": 8,
+        "assetCount": 500
+      },
+      {
+        "id": "space-b",
+        "name": "Travel 2024",
+        "createdAt": "2025-03-01T00:00:00Z",
+        "updatedAt": "2025-04-01T00:00:00Z",
+        "lastActivityAt": "2026-06-01T00:00:00Z",
+        "memberCount": 2,
+        "assetCount": 42
+      },
+      {
+        "id": "space-c",
+        "name": "Team Project",
+        "createdAt": "2026-01-01T00:00:00Z",
+        "updatedAt": "2026-01-02T00:00:00Z",
+        "memberCount": 12,
+        "assetCount": 10
+      },
+      {
+        "id": "space-d",
+        "name": "Empty Space",
+        "createdAt": "2024-01-01T00:00:00Z",
+        "updatedAt": "2024-01-01T00:00:00Z"
+      },
+      {
+        "id": "space-e",
+        "name": "Family Photos Archive",
+        "createdAt": "2025-06-15T00:00:00Z",
+        "updatedAt": "2025-06-15T00:00:00Z",
+        "memberCount": 8,
+        "assetCount": 10
+      }
+    ]
+  },
+  "cases": [
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — filter > empty query returns all",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-alps",
+              "dup-1",
+              "dup-2",
+              "album-b-italy",
+              "album-a-italy-summary",
+              "album-sachsen"
+            ],
+            "names": [
+              "Alps Weekend",
+              "Documentary Duplicate",
+              "Documentary Duplicate",
+              "Italy 2022",
+              "Italy 2022 summary",
+              "Sächsische Schweiz Wanderung"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — filter > whitespace-only query returns all",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "   ",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-alps",
+              "dup-1",
+              "dup-2",
+              "album-b-italy",
+              "album-a-italy-summary",
+              "album-sachsen"
+            ],
+            "names": [
+              "Alps Weekend",
+              "Documentary Duplicate",
+              "Documentary Duplicate",
+              "Italy 2022",
+              "Italy 2022 summary",
+              "Sächsische Schweiz Wanderung"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — filter > case-insensitive substring",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "ITA",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-b-italy",
+              "album-a-italy-summary"
+            ],
+            "names": [
+              "Italy 2022",
+              "Italy 2022 summary"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "  2022  ",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-b-italy",
+              "album-a-italy-summary"
+            ],
+            "names": [
+              "Italy 2022",
+              "Italy 2022 summary"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — filter > diacritics are NOT folded",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "säch",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-sachsen"
+            ],
+            "names": [
+              "Sächsische Schweiz Wanderung"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "SÄCH",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-sachsen"
+            ],
+            "names": [
+              "Sächsische Schweiz Wanderung"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "sach",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — filter > no match on a non-empty list returns empty, source untouched",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "zzz-no-such-album",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — filter > query matching every item returns full list",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "a",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-alps",
+              "dup-1",
+              "dup-2",
+              "album-b-italy",
+              "album-a-italy-summary",
+              "album-sachsen"
+            ],
+            "names": [
+              "Alps Weekend",
+              "Documentary Duplicate",
+              "Documentary Duplicate",
+              "Italy 2022",
+              "Italy 2022 summary",
+              "Sächsische Schweiz Wanderung"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — filter > regex-meta characters are treated literally, never as a pattern",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": ".*",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "(",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "\\",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "*",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": ".",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "[a-z]",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — description search > matches a description when the name does not",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "d-alps",
+                "name": "Alps Weekend",
+                "description": "Hiking above Chamonix",
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "d-city",
+                "name": "City Break",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "d-market",
+                "name": "Chamonix Market",
+                "description": "Sunday stalls",
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "hiking",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "d-alps"
+            ],
+            "names": [
+              "Alps Weekend"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — description search > description matching is case-insensitive and trimmed, like the name",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "d-alps",
+                "name": "Alps Weekend",
+                "description": "Hiking above Chamonix",
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "d-city",
+                "name": "City Break",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "d-market",
+                "name": "Chamonix Market",
+                "description": "Sunday stalls",
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "  SUNDAY  ",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "d-market"
+            ],
+            "names": [
+              "Chamonix Market"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — description search > name and description hits union without duplicating a row",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "d-alps",
+                "name": "Alps Weekend",
+                "description": "Hiking above Chamonix",
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "d-city",
+                "name": "City Break",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "d-market",
+                "name": "Chamonix Market",
+                "description": "Sunday stalls",
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "chamonix",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "d-alps",
+              "d-market"
+            ],
+            "names": [
+              "Alps Weekend",
+              "Chamonix Market"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — description search > a null description is skipped, not matched or thrown on",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "d-alps",
+                "name": "Alps Weekend",
+                "description": "Hiking above Chamonix",
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "d-city",
+                "name": "City Break",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "d-market",
+                "name": "Chamonix Market",
+                "description": "Sunday stalls",
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "city",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "d-city"
+            ],
+            "names": [
+              "City Break"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "d-alps",
+                "name": "Alps Weekend",
+                "description": "Hiking above Chamonix",
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "d-city",
+                "name": "City Break",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "d-market",
+                "name": "Chamonix Market",
+                "description": "Sunday stalls",
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "zzz-no-such-text",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — description search > descriptions are not diacritic-folded either",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "d-a",
+                "name": "Trip",
+                "description": "Sächsische Schweiz",
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "sächsische",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "d-a"
+            ],
+            "names": [
+              "Trip"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "d-a",
+                "name": "Trip",
+                "description": "Sächsische Schweiz",
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "sachsische",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — sort > name: default asc, reversed desc",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-alps",
+              "dup-1",
+              "dup-2",
+              "album-b-italy",
+              "album-a-italy-summary",
+              "album-sachsen"
+            ],
+            "names": [
+              "Alps Weekend",
+              "Documentary Duplicate",
+              "Documentary Duplicate",
+              "Italy 2022",
+              "Italy 2022 summary",
+              "Sächsische Schweiz Wanderung"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "",
+            "mode": "name",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "album-sachsen",
+              "album-a-italy-summary",
+              "album-b-italy",
+              "dup-1",
+              "dup-2",
+              "album-alps"
+            ],
+            "names": [
+              "Sächsische Schweiz Wanderung",
+              "Italy 2022 summary",
+              "Italy 2022",
+              "Documentary Duplicate",
+              "Documentary Duplicate",
+              "Alps Weekend"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — sort > photoCount desc by default, reversed asc",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "",
+            "mode": "photoCount",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-sachsen",
+              "album-b-italy",
+              "album-a-italy-summary",
+              "dup-1",
+              "dup-2",
+              "album-alps"
+            ],
+            "names": [
+              "Sächsische Schweiz Wanderung",
+              "Italy 2022",
+              "Italy 2022 summary",
+              "Documentary Duplicate",
+              "Documentary Duplicate",
+              "Alps Weekend"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "",
+            "mode": "photoCount",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "album-alps",
+              "dup-1",
+              "dup-2",
+              "album-b-italy",
+              "album-a-italy-summary",
+              "album-sachsen"
+            ],
+            "names": [
+              "Alps Weekend",
+              "Documentary Duplicate",
+              "Documentary Duplicate",
+              "Italy 2022",
+              "Italy 2022 summary",
+              "Sächsische Schweiz Wanderung"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — sort > recentlyLinked uses linkedAt, recentlyUpdated uses updatedAt (not swapped)",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "",
+            "mode": "recentlyLinked",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-sachsen",
+              "album-alps",
+              "album-b-italy",
+              "album-a-italy-summary",
+              "dup-1",
+              "dup-2"
+            ],
+            "names": [
+              "Sächsische Schweiz Wanderung",
+              "Alps Weekend",
+              "Italy 2022",
+              "Italy 2022 summary",
+              "Documentary Duplicate",
+              "Documentary Duplicate"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "",
+            "mode": "recentlyUpdated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-alps",
+              "album-a-italy-summary",
+              "album-b-italy",
+              "album-sachsen",
+              "dup-1",
+              "dup-2"
+            ],
+            "names": [
+              "Alps Weekend",
+              "Italy 2022 summary",
+              "Italy 2022",
+              "Sächsische Schweiz Wanderung",
+              "Documentary Duplicate",
+              "Documentary Duplicate"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "",
+            "mode": "recentlyLinked",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "dup-1",
+              "dup-2",
+              "album-b-italy",
+              "album-a-italy-summary",
+              "album-alps",
+              "album-sachsen"
+            ],
+            "names": [
+              "Documentary Duplicate",
+              "Documentary Duplicate",
+              "Italy 2022",
+              "Italy 2022 summary",
+              "Alps Weekend",
+              "Sächsische Schweiz Wanderung"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "",
+            "mode": "recentlyUpdated",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "dup-1",
+              "dup-2",
+              "album-sachsen",
+              "album-b-italy",
+              "album-a-italy-summary",
+              "album-alps"
+            ],
+            "names": [
+              "Documentary Duplicate",
+              "Documentary Duplicate",
+              "Sächsische Schweiz Wanderung",
+              "Italy 2022",
+              "Italy 2022 summary",
+              "Alps Weekend"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — sort > ties break deterministically by name then id",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "italy",
+            "mode": "photoCount",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-b-italy",
+              "album-a-italy-summary"
+            ],
+            "names": [
+              "Italy 2022",
+              "Italy 2022 summary"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "duplicate",
+            "mode": "photoCount",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "dup-1",
+              "dup-2"
+            ],
+            "names": [
+              "Documentary Duplicate",
+              "Documentary Duplicate"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "duplicate",
+            "mode": "photoCount",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "dup-1",
+              "dup-2"
+            ],
+            "names": [
+              "Documentary Duplicate",
+              "Documentary Duplicate"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — sort > search + sort compose: sort applies within the filtered subset",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "italy",
+            "mode": "recentlyUpdated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-a-italy-summary",
+              "album-b-italy"
+            ],
+            "names": [
+              "Italy 2022 summary",
+              "Italy 2022"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": {
+              "dataset": "sample"
+            },
+            "query": "",
+            "mode": "recentlyUpdated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "album-alps",
+              "album-a-italy-summary",
+              "album-b-italy",
+              "album-sachsen",
+              "dup-1",
+              "dup-2"
+            ],
+            "names": [
+              "Alps Weekend",
+              "Italy 2022 summary",
+              "Italy 2022",
+              "Sächsische Schweiz Wanderung",
+              "Documentary Duplicate",
+              "Documentary Duplicate"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaceAlbums — sort > empty list and single-item list do not throw",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Solo",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "photoCount",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Solo"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaces — filter > empty query returns all",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "space-d",
+              "space-a",
+              "space-e",
+              "space-c",
+              "space-b"
+            ],
+            "names": [
+              "Empty Space",
+              "Family Photos",
+              "Family Photos Archive",
+              "Team Project",
+              "Travel 2024"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaces — filter > whitespace-only query returns all",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "   ",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "space-d",
+              "space-a",
+              "space-e",
+              "space-c",
+              "space-b"
+            ],
+            "names": [
+              "Empty Space",
+              "Family Photos",
+              "Family Photos Archive",
+              "Team Project",
+              "Travel 2024"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaces — filter > case-insensitive substring",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "family",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "space-a",
+              "space-e"
+            ],
+            "names": [
+              "Family Photos",
+              "Family Photos Archive"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaces — filter > no match on a non-empty list returns empty, source untouched",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "zzz-no-such-space",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaces — filter > regex-meta characters are treated literally, never as a pattern",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": ".*",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "(",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "\\",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "*",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaces — sort > name: default asc, reversed desc",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "space-d",
+              "space-a",
+              "space-e",
+              "space-c",
+              "space-b"
+            ],
+            "names": [
+              "Empty Space",
+              "Family Photos",
+              "Family Photos Archive",
+              "Team Project",
+              "Travel 2024"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "name",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "space-b",
+              "space-c",
+              "space-e",
+              "space-a",
+              "space-d"
+            ],
+            "names": [
+              "Travel 2024",
+              "Team Project",
+              "Family Photos Archive",
+              "Family Photos",
+              "Empty Space"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaces — sort > recentActivity: falls back updatedAt -> createdAt, reversed flips",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "recentActivity",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "space-b",
+              "space-a",
+              "space-c",
+              "space-e",
+              "space-d"
+            ],
+            "names": [
+              "Travel 2024",
+              "Family Photos",
+              "Team Project",
+              "Family Photos Archive",
+              "Empty Space"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "recentActivity",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "space-d",
+              "space-e",
+              "space-c",
+              "space-a",
+              "space-b"
+            ],
+            "names": [
+              "Empty Space",
+              "Family Photos Archive",
+              "Team Project",
+              "Family Photos",
+              "Travel 2024"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaces — sort > dateCreated desc by default, reversed asc",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "space-c",
+              "space-e",
+              "space-b",
+              "space-a",
+              "space-d"
+            ],
+            "names": [
+              "Team Project",
+              "Family Photos Archive",
+              "Travel 2024",
+              "Family Photos",
+              "Empty Space"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "space-d",
+              "space-a",
+              "space-b",
+              "space-e",
+              "space-c"
+            ],
+            "names": [
+              "Empty Space",
+              "Family Photos",
+              "Travel 2024",
+              "Family Photos Archive",
+              "Team Project"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaces — sort > members desc by default (absent treated as 0), ties break by name, reversed flips",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "members",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "space-c",
+              "space-a",
+              "space-e",
+              "space-b",
+              "space-d"
+            ],
+            "names": [
+              "Team Project",
+              "Family Photos",
+              "Family Photos Archive",
+              "Travel 2024",
+              "Empty Space"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "members",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "space-d",
+              "space-b",
+              "space-a",
+              "space-e",
+              "space-c"
+            ],
+            "names": [
+              "Empty Space",
+              "Travel 2024",
+              "Family Photos",
+              "Family Photos Archive",
+              "Team Project"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaces — sort > photos desc by default (absent treated as 0), ties break by name, reversed flips",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "photos",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "space-a",
+              "space-b",
+              "space-e",
+              "space-c",
+              "space-d"
+            ],
+            "names": [
+              "Family Photos",
+              "Travel 2024",
+              "Family Photos Archive",
+              "Team Project",
+              "Empty Space"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "photos",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "space-d",
+              "space-e",
+              "space-c",
+              "space-b",
+              "space-a"
+            ],
+            "names": [
+              "Empty Space",
+              "Family Photos Archive",
+              "Team Project",
+              "Travel 2024",
+              "Family Photos"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaces — sort > space with absent lastActivityAt/memberCount/assetCount does not throw and sorts stably",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "space-d",
+              "space-a",
+              "space-e",
+              "space-c",
+              "space-b"
+            ],
+            "names": [
+              "Empty Space",
+              "Family Photos",
+              "Family Photos Archive",
+              "Team Project",
+              "Travel 2024"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "name",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "space-b",
+              "space-c",
+              "space-e",
+              "space-a",
+              "space-d"
+            ],
+            "names": [
+              "Travel 2024",
+              "Team Project",
+              "Family Photos Archive",
+              "Family Photos",
+              "Empty Space"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "recentActivity",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "space-b",
+              "space-a",
+              "space-c",
+              "space-e",
+              "space-d"
+            ],
+            "names": [
+              "Travel 2024",
+              "Family Photos",
+              "Team Project",
+              "Family Photos Archive",
+              "Empty Space"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "recentActivity",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "space-d",
+              "space-e",
+              "space-c",
+              "space-a",
+              "space-b"
+            ],
+            "names": [
+              "Empty Space",
+              "Family Photos Archive",
+              "Team Project",
+              "Family Photos",
+              "Travel 2024"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "space-c",
+              "space-e",
+              "space-b",
+              "space-a",
+              "space-d"
+            ],
+            "names": [
+              "Team Project",
+              "Family Photos Archive",
+              "Travel 2024",
+              "Family Photos",
+              "Empty Space"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "space-d",
+              "space-a",
+              "space-b",
+              "space-e",
+              "space-c"
+            ],
+            "names": [
+              "Empty Space",
+              "Family Photos",
+              "Travel 2024",
+              "Family Photos Archive",
+              "Team Project"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "members",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "space-c",
+              "space-a",
+              "space-e",
+              "space-b",
+              "space-d"
+            ],
+            "names": [
+              "Team Project",
+              "Family Photos",
+              "Family Photos Archive",
+              "Travel 2024",
+              "Empty Space"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "members",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "space-d",
+              "space-b",
+              "space-a",
+              "space-e",
+              "space-c"
+            ],
+            "names": [
+              "Empty Space",
+              "Travel 2024",
+              "Family Photos",
+              "Family Photos Archive",
+              "Team Project"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "photos",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "space-a",
+              "space-b",
+              "space-e",
+              "space-c",
+              "space-d"
+            ],
+            "names": [
+              "Family Photos",
+              "Travel 2024",
+              "Family Photos Archive",
+              "Team Project",
+              "Empty Space"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": {
+              "dataset": "spacesSample"
+            },
+            "query": "",
+            "mode": "photos",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "space-d",
+              "space-e",
+              "space-c",
+              "space-b",
+              "space-a"
+            ],
+            "names": [
+              "Empty Space",
+              "Family Photos Archive",
+              "Team Project",
+              "Travel 2024",
+              "Family Photos"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaces — sort > empty list and single-item list do not throw",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "space-a",
+                "name": "Family Photos",
+                "createdAt": "2025-01-01T00:00:00Z",
+                "updatedAt": "2025-06-01T00:00:00Z",
+                "lastActivityAt": "2026-05-01T00:00:00Z",
+                "memberCount": 8,
+                "assetCount": 500
+              }
+            ],
+            "query": "",
+            "mode": "photos",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "space-a"
+            ],
+            "names": [
+              "Family Photos"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > filterAndSortSpaces — sort > memberCount/lastActivityAt Optional.present(null) (explicit null, not absent) sorts as 0 / falls back without throwing",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "present-null",
+                "name": "Present Null",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-01-05T00:00:00Z",
+                "lastActivityAt": null,
+                "memberCount": null
+              },
+              {
+                "id": "has-members",
+                "name": "Has Members",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-01-02T00:00:00Z",
+                "lastActivityAt": "2026-02-01T00:00:00Z",
+                "memberCount": 3
+              }
+            ],
+            "query": "",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "has-members",
+              "present-null"
+            ],
+            "names": [
+              "Has Members",
+              "Present Null"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "present-null",
+                "name": "Present Null",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-01-05T00:00:00Z",
+                "lastActivityAt": null,
+                "memberCount": null
+              },
+              {
+                "id": "has-members",
+                "name": "Has Members",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-01-02T00:00:00Z",
+                "lastActivityAt": "2026-02-01T00:00:00Z",
+                "memberCount": 3
+              }
+            ],
+            "query": "",
+            "mode": "recentActivity",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "has-members",
+              "present-null"
+            ],
+            "names": [
+              "Has Members",
+              "Present Null"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "present-null",
+                "name": "Present Null",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-01-05T00:00:00Z",
+                "lastActivityAt": null,
+                "memberCount": null
+              },
+              {
+                "id": "has-members",
+                "name": "Has Members",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-01-02T00:00:00Z",
+                "lastActivityAt": "2026-02-01T00:00:00Z",
+                "memberCount": 3
+              }
+            ],
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "has-members",
+              "present-null"
+            ],
+            "names": [
+              "Has Members",
+              "Present Null"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "present-null",
+                "name": "Present Null",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-01-05T00:00:00Z",
+                "lastActivityAt": null,
+                "memberCount": null
+              },
+              {
+                "id": "has-members",
+                "name": "Has Members",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-01-02T00:00:00Z",
+                "lastActivityAt": "2026-02-01T00:00:00Z",
+                "memberCount": 3
+              }
+            ],
+            "query": "",
+            "mode": "members",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "has-members",
+              "present-null"
+            ],
+            "names": [
+              "Has Members",
+              "Present Null"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "present-null",
+                "name": "Present Null",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-01-05T00:00:00Z",
+                "lastActivityAt": null,
+                "memberCount": null
+              },
+              {
+                "id": "has-members",
+                "name": "Has Members",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-01-02T00:00:00Z",
+                "lastActivityAt": "2026-02-01T00:00:00Z",
+                "memberCount": 3
+              }
+            ],
+            "query": "",
+            "mode": "photos",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "has-members",
+              "present-null"
+            ],
+            "names": [
+              "Has Members",
+              "Present Null"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > space-album sort parity (#966) > offers the seven contract options in order with the contract labels",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spaceAlbumSortModes",
+          "input": {},
+          "expected": {
+            "order": [
+              "name",
+              "photoCount",
+              "recentlyUpdated",
+              "dateCreated",
+              "mostRecentPhoto",
+              "oldestPhoto",
+              "recentlyLinked"
+            ],
+            "labels": [
+              "sort_title",
+              "sort_items",
+              "sort_modified",
+              "sort_created",
+              "sort_recent",
+              "sort_oldest",
+              "sort_recently_linked"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > space-album sort parity (#966) > defaults Title to ascending and every other option to descending",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 0,
+            "label": "sort_title",
+            "defaultOrder": "asc",
+            "effectiveOrder": "asc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "photoCount",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 1,
+            "label": "sort_items",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "recentlyUpdated",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 3,
+            "label": "sort_modified",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "dateCreated",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 4,
+            "label": "sort_created",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "mostRecentPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 5,
+            "label": "sort_recent",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "oldestPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 6,
+            "label": "sort_oldest",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "recentlyLinked",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 2,
+            "label": "sort_recently_linked",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > space-album sort parity (#966) > Date created and Recently linked read different fields",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "old",
+                "name": "Old",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-03-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "new",
+                "name": "New",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-02-02T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-02-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "new",
+              "old"
+            ],
+            "names": [
+              "New",
+              "Old"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "old",
+                "name": "Old",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-03-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "new",
+                "name": "New",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-02-02T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-02-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "recentlyLinked",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "old",
+              "new"
+            ],
+            "names": [
+              "Old",
+              "New"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > space-album sort parity (#966) > Most recent photo and Oldest photo read different fields",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "a",
+                "name": "A",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": "2026-01-05T00:00:00.000Z",
+                "endDate": "2026-01-10T00:00:00.000Z"
+              },
+              {
+                "id": "b",
+                "name": "B",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": "2026-01-01T00:00:00.000Z",
+                "endDate": "2026-01-20T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "mostRecentPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "b",
+              "a"
+            ],
+            "names": [
+              "B",
+              "A"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "a",
+                "name": "A",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": "2026-01-05T00:00:00.000Z",
+                "endDate": "2026-01-10T00:00:00.000Z"
+              },
+              {
+                "id": "b",
+                "name": "B",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": "2026-01-01T00:00:00.000Z",
+                "endDate": "2026-01-20T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "oldestPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "a",
+              "b"
+            ],
+            "names": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "a",
+                "name": "A",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": "2026-01-05T00:00:00.000Z",
+                "endDate": "2026-01-10T00:00:00.000Z"
+              },
+              {
+                "id": "b",
+                "name": "B",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": "2026-01-01T00:00:00.000Z",
+                "endDate": "2026-01-20T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "mostRecentPhoto",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "a",
+              "b"
+            ],
+            "names": [
+              "A",
+              "B"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "a",
+                "name": "A",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": "2026-01-05T00:00:00.000Z",
+                "endDate": "2026-01-10T00:00:00.000Z"
+              },
+              {
+                "id": "b",
+                "name": "B",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": "2026-01-01T00:00:00.000Z",
+                "endDate": "2026-01-20T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "oldestPhoto",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "b",
+              "a"
+            ],
+            "names": [
+              "B",
+              "A"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > space-album sort parity (#966) > albums with no photo dates sort last regardless of direction",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "empty",
+                "name": "Empty",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "full",
+                "name": "HasPhotos",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": "2026-01-01T00:00:00.000Z",
+                "endDate": "2026-01-10T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "mostRecentPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "full",
+              "empty"
+            ],
+            "names": [
+              "HasPhotos",
+              "Empty"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "empty",
+                "name": "Empty",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "full",
+                "name": "HasPhotos",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": "2026-01-01T00:00:00.000Z",
+                "endDate": "2026-01-10T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "mostRecentPhoto",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "full",
+              "empty"
+            ],
+            "names": [
+              "HasPhotos",
+              "Empty"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "empty",
+                "name": "Empty",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "full",
+                "name": "HasPhotos",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": "2026-01-01T00:00:00.000Z",
+                "endDate": "2026-01-10T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "oldestPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "full",
+              "empty"
+            ],
+            "names": [
+              "HasPhotos",
+              "Empty"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "empty",
+                "name": "Empty",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "full",
+                "name": "HasPhotos",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": "2026-01-01T00:00:00.000Z",
+                "endDate": "2026-01-10T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "oldestPhoto",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "full",
+              "empty"
+            ],
+            "names": [
+              "HasPhotos",
+              "Empty"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > space-album sort parity (#966) > keeps every album when none has photo dates",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "1",
+                "name": "One",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "2",
+                "name": "Two",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "3",
+                "name": "Three",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "mostRecentPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "1",
+              "3",
+              "2"
+            ],
+            "names": [
+              "One",
+              "Three",
+              "Two"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > space-album sort parity (#966) > same-day albums fall through to the tie-break",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "z",
+                "name": "Zebra",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": "2026-01-10T00:00:00.000Z"
+              },
+              {
+                "id": "a",
+                "name": "Antelope",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": "2026-01-10T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "mostRecentPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "a",
+              "z"
+            ],
+            "names": [
+              "Antelope",
+              "Zebra"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > space-album sort parity (#966) > bulk-linked albums sharing a linkedAt tie-break by name then id",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "c",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-04-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "a",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-04-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              },
+              {
+                "id": "b",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-04-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "recentlyLinked",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "a",
+              "b",
+              "c"
+            ],
+            "names": [
+              "Alpha",
+              "Bravo",
+              "Charlie"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > space-album sort parity (#966) > handles empty and single-item lists for every mode and direction",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "name",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "name",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "photoCount",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "photoCount",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "photoCount",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "photoCount",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "recentlyUpdated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "recentlyUpdated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "recentlyUpdated",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "recentlyUpdated",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "mostRecentPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "mostRecentPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "mostRecentPhoto",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "mostRecentPhoto",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "oldestPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "oldestPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "oldestPhoto",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "oldestPhoto",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "recentlyLinked",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "recentlyLinked",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [],
+            "query": "",
+            "mode": "recentlyLinked",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [],
+            "names": []
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "only",
+                "name": "Only",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": null
+              }
+            ],
+            "query": "",
+            "mode": "recentlyLinked",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "only"
+            ],
+            "names": [
+              "Only"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > space-album sort parity (#966) > filters by query before sorting",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "1",
+                "name": "Italy 2022",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": "2026-01-20T00:00:00.000Z"
+              },
+              {
+                "id": "2",
+                "name": "Alps Weekend",
+                "description": null,
+                "assetCount": 0,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-01-01T00:00:00.000Z",
+                "createdAt": "2026-01-01T00:00:00.000Z",
+                "startDate": null,
+                "endDate": "2026-01-10T00:00:00.000Z"
+              }
+            ],
+            "query": "alps",
+            "mode": "mostRecentPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "2"
+            ],
+            "names": [
+              "Alps Weekend"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > sort-mode enum shape > SpaceAlbumSortMode carries storeIndex/label/defaultOrder and effectiveOrder",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 0,
+            "label": "sort_title",
+            "defaultOrder": "asc",
+            "effectiveOrder": "asc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "name",
+            "reverse": true
+          },
+          "expected": {
+            "storeIndex": 0,
+            "label": "sort_title",
+            "defaultOrder": "asc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "photoCount",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 1,
+            "label": "sort_items",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "photoCount",
+            "reverse": true
+          },
+          "expected": {
+            "storeIndex": 1,
+            "label": "sort_items",
+            "defaultOrder": "desc",
+            "effectiveOrder": "asc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "recentlyUpdated",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 3,
+            "label": "sort_modified",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "recentlyUpdated",
+            "reverse": true
+          },
+          "expected": {
+            "storeIndex": 3,
+            "label": "sort_modified",
+            "defaultOrder": "desc",
+            "effectiveOrder": "asc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "dateCreated",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 4,
+            "label": "sort_created",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "dateCreated",
+            "reverse": true
+          },
+          "expected": {
+            "storeIndex": 4,
+            "label": "sort_created",
+            "defaultOrder": "desc",
+            "effectiveOrder": "asc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "mostRecentPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 5,
+            "label": "sort_recent",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "mostRecentPhoto",
+            "reverse": true
+          },
+          "expected": {
+            "storeIndex": 5,
+            "label": "sort_recent",
+            "defaultOrder": "desc",
+            "effectiveOrder": "asc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "oldestPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 6,
+            "label": "sort_oldest",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "oldestPhoto",
+            "reverse": true
+          },
+          "expected": {
+            "storeIndex": 6,
+            "label": "sort_oldest",
+            "defaultOrder": "desc",
+            "effectiveOrder": "asc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "recentlyLinked",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 2,
+            "label": "sort_recently_linked",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceAlbumSortMode",
+          "input": {
+            "mode": "recentlyLinked",
+            "reverse": true
+          },
+          "expected": {
+            "storeIndex": 2,
+            "label": "sort_recently_linked",
+            "defaultOrder": "desc",
+            "effectiveOrder": "asc"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mobile/test/pages/library/spaces/collection_sort_test.dart > sort-mode enum shape > SpaceSortMode carries storeIndex/label/defaultOrder and effectiveOrder",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "spaceSortMode",
+          "input": {
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 0,
+            "label": "name",
+            "defaultOrder": "asc",
+            "effectiveOrder": "asc"
+          }
+        },
+        {
+          "fn": "spaceSortMode",
+          "input": {
+            "mode": "name",
+            "reverse": true
+          },
+          "expected": {
+            "storeIndex": 0,
+            "label": "name",
+            "defaultOrder": "asc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceSortMode",
+          "input": {
+            "mode": "recentActivity",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 1,
+            "label": "sort_recent_activity",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceSortMode",
+          "input": {
+            "mode": "recentActivity",
+            "reverse": true
+          },
+          "expected": {
+            "storeIndex": 1,
+            "label": "sort_recent_activity",
+            "defaultOrder": "desc",
+            "effectiveOrder": "asc"
+          }
+        },
+        {
+          "fn": "spaceSortMode",
+          "input": {
+            "mode": "dateCreated",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 2,
+            "label": "sort_date_created",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceSortMode",
+          "input": {
+            "mode": "dateCreated",
+            "reverse": true
+          },
+          "expected": {
+            "storeIndex": 2,
+            "label": "sort_date_created",
+            "defaultOrder": "desc",
+            "effectiveOrder": "asc"
+          }
+        },
+        {
+          "fn": "spaceSortMode",
+          "input": {
+            "mode": "members",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 3,
+            "label": "sort_members",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceSortMode",
+          "input": {
+            "mode": "members",
+            "reverse": true
+          },
+          "expected": {
+            "storeIndex": 3,
+            "label": "sort_members",
+            "defaultOrder": "desc",
+            "effectiveOrder": "asc"
+          }
+        },
+        {
+          "fn": "spaceSortMode",
+          "input": {
+            "mode": "photos",
+            "reverse": false
+          },
+          "expected": {
+            "storeIndex": 4,
+            "label": "sort_photos",
+            "defaultOrder": "desc",
+            "effectiveOrder": "desc"
+          }
+        },
+        {
+          "fn": "spaceSortMode",
+          "input": {
+            "mode": "photos",
+            "reverse": true
+          },
+          "expected": {
+            "storeIndex": 4,
+            "label": "sort_photos",
+            "defaultOrder": "desc",
+            "effectiveOrder": "asc"
+          }
+        }
+      ]
+    }
+  ]
+}
