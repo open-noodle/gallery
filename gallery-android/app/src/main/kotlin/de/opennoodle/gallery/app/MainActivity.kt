@@ -21,6 +21,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.opennoodle.gallery.app.platform.LanguageSetting
+import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.rest.connect.ServerVersion
 import de.opennoodle.gallery.feature.connect.ConnectModel
@@ -87,7 +88,8 @@ class MainActivity : ComponentActivity() {
 
   @Composable
   private fun Failure(failure: Exception) = StartupFailureScreen(
-    failure, graph.startup::retry, { copyDetails(this, failure) }, { lifecycleScope.launch { shareLog(this@MainActivity) { graph.log.export(it) } } },
+    failure, graph.startup::retry, { copyDetails(this, failure) },
+    { lifecycleScope.launch { shareLog(this@MainActivity) { exportFailure(graph.log, failure, aboutDevice(this@MainActivity), it) } } },
     { clearAppData(this) }, Modifier.semantics { testTagsAsResourceId = true },
   )
 

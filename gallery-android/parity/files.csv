@@ -313,7 +313,7 @@ mobile/test/services/background_upload.service_test.dart,0a56154d5b5c,database,8
 mobile/test/services/cleanup.service_test.dart,15184fdebdf0,service,39,todo,,
 mobile/test/services/deep_link_service_test.dart,855c73c50472,service,31,todo,,
 mobile/test/services/foreground_upload.service_test.dart,a0209bc36368,database,8,todo,,
-mobile/test/services/immich_logger.service_test.dart,25ce67f18001,widget,6,todo,,Startup-failure screen (appendix A); the export of an earlier process is RedactionTest and CredentialsTest
+mobile/test/services/immich_logger.service_test.dart,25ce67f18001,widget,6,changed,"The startup failure and the log of an earlier process are shared as in Flutter, but server addresses are redacted in this log too",kotlin_test: StartupTest
 mobile/test/services/local_files_manager.service_test.dart,62fd608b12dc,pure,33,na,Not carried: the unused LocalFilesManagerPlugin,
 mobile/test/services/oauth_service_test.dart,46d1ff9ac671,pure,5,ported,,kotlin_test: SignInTest
 mobile/test/services/shared_link.service_test.dart,e08d0b06695d,service,26,todo,,

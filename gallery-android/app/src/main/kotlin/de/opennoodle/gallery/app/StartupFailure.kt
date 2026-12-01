@@ -26,6 +26,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.core.http.FileLog
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Problem
@@ -38,6 +39,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import java.io.OutputStream
 
 /** Comes up in the end: a start that fails waits to be [retry]ed, and what depends on it waits with it. */
 class Startup<T>(scope: CoroutineScope, private val start: () -> T) {
@@ -99,3 +101,6 @@ fun clearAppData(activity: Activity) {
 
 fun copyDetails(activity: Activity, failure: Exception) =
   activity.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, failure.stackTraceToString()))
+
+/** The log with what stopped the start on top, whichever process wrote the rest. */
+fun exportFailure(log: FileLog, failure: Exception, about: List<String>, to: OutputStream) = log.export(to, listOf("start failed: $failure") + about)
