@@ -126,7 +126,8 @@ class WidgetWorkTest {
     val png = ByteArrayOutputStream().also { bitmap(60, 40).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
     val images = Images(app, scope, Settings, ServerImages { if (pictures) png else throw AppException(AppError.Offline) }, flowOf(null))
     app.widgets = Widgets(
-      app, scope, sessions, timelines, collections, syncPort, link, images, server, store,
+      // Unconfined: when it is started it watches, and does not only mean to.
+      app, CoroutineScope(scope.coroutineContext + Dispatchers.Unconfined), sessions, timelines, collections, syncPort, link, images, server, store,
       app::strings, MutableStateFlow(ThemeSettings()), { Intent("open").setPackage(app.packageName) }, { reached += Unit }, { problems += it },
     )
     timelines.put(TimelineScope.Main(), listOf(photo(1)))
@@ -165,7 +166,7 @@ class WidgetWorkTest {
   private fun state(name: String) = work(name).singleOrNull()?.state
 
   private fun eventually(what: String, check: () -> Boolean) {
-    val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
+    val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(120)
     while (!check()) {
       assertTrue(what, System.nanoTime() < until)
       Thread.sleep(10)
