@@ -25,5 +25,6 @@ let package = Package(
     .testTarget(name: "CoreRESTTests", dependencies: ["CoreREST", "CoreHTTP", "CoreModel"]),
     .testTarget(name: "FixtureTests", dependencies: ["CoreModel"]),
     .testTarget(name: "GraphTests"),
+    .testTarget(name: "UIMotionTests", dependencies: ["UIMotion"]),
   ]
 )

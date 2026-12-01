@@ -1,0 +1,6 @@
+// Installs beside the Flutter app (spec 3.4). Signing.local.xcconfig, which is not in git, may override any of these.
+APP_ID = de.opennoodle.gallery.preview
+GROUP_ID = group.de.opennoodle.gallery.preview
+DEVELOPMENT_TEAM = 77MWNP37MV
+CODE_SIGN_STYLE = Automatic
+#include? "Signing.local.xcconfig"

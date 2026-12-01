@@ -4,3 +4,6 @@ build/
 DerivedData/
 .swiftpm/
 Generated/
+Info.plist
+*.entitlements
+Config/Signing.local.xcconfig

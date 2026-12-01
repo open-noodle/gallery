@@ -1,0 +1,98 @@
+# xcodegen. The package holds everything but the app's wiring and the extensions' entry points.
+name: GalleryPreview
+options:
+  deploymentTarget: { iOS: "26.5" }
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  GalleryKit: { path: . }
+targets:
+  GalleryPreview:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - { package: GalleryKit, product: CoreModel }
+      - { package: GalleryKit, product: UIDesign }
+      - { package: GalleryKit, product: UIMotion }
+      # The extensions are built by the Extensions scheme and embedded by the slice that gives them something to do
+      # (35 widgets, 31 share, 9c background upload): an empty widget or share entry would be visible to the user.
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Gallery Preview
+        UILaunchScreen: {}
+        CADisableMinimumFrameDurationOnPhone: true
+        UIApplicationSupportsIndirectInputEvents: true
+        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        # Self-hosted servers are often plain http at home (spec 2.6, 4.6). The app warns before credentials go over it.
+        NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
+        CFBundleURLTypes: [{ CFBundleURLName: Deep link, CFBundleURLSchemes: [noodle-gallery-preview] }]
+    entitlements:
+      path: App/GalleryPreview.entitlements
+      properties: &shared
+        com.apple.security.application-groups: [$(GROUP_ID)]
+        keychain-access-groups: [$(AppIdentifierPrefix)$(GROUP_ID)]
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID) } }
+  Widgets:
+    type: app-extension
+    platform: iOS
+    sources: [Extensions/Widgets]
+    dependencies: [{ package: GalleryKit, product: CoreModel }]
+    info:
+      path: Extensions/Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: Gallery Preview
+        NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
+    entitlements: { path: Extensions/Widgets/Widgets.entitlements, properties: *shared }
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).widgets } }
+  Share:
+    type: app-extension
+    platform: iOS
+    sources: [Extensions/Share]
+    dependencies: [{ package: GalleryKit, product: CoreModel }]
+    info:
+      path: Extensions/Share/Info.plist
+      properties:
+        CFBundleDisplayName: Gallery Preview
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController
+          NSExtensionAttributes:
+            NSExtensionActivationRule: { NSExtensionActivationSupportsImageWithMaxCount: 100, NSExtensionActivationSupportsMovieWithMaxCount: 100 }
+    entitlements: { path: Extensions/Share/Share.entitlements, properties: *shared }
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).share } }
+  BackgroundUpload:
+    type: extensionkit-extension
+    platform: iOS
+    # The form of the extension this uses exists from 27 (spec, finding 1b). On 26.5 it is never loaded.
+    deploymentTarget: "27.0"
+    sources: [Extensions/BackgroundUpload]
+    dependencies: [{ package: GalleryKit, product: CoreModel }]
+    info:
+      path: Extensions/BackgroundUpload/Info.plist
+      properties:
+        CFBundleDisplayName: Gallery Preview
+        # Required by the system and not enforced (research/2026-12-01-native-ios-background-spike.md). Every user has
+        # their own server.
+        BackgroundUploadURLBase: "https://opennoodle.de"
+        EXAppExtensionAttributes: { EXExtensionPointIdentifier: com.apple.photos.background-upload }
+    entitlements: { path: Extensions/BackgroundUpload/BackgroundUpload.entitlements, properties: *shared }
+    settings: { base: { PRODUCT_BUNDLE_IDENTIFIER: $(APP_ID).upload } }
+schemes:
+  GalleryPreview:
+    build: { targets: { GalleryPreview: all } }
+    run: { config: Debug }
+  Extensions:
+    build: { targets: { Widgets: all, Share: all, BackgroundUpload: all } }
