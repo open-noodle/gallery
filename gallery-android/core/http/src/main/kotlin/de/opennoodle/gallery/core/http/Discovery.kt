@@ -45,7 +45,13 @@ class Discovery(
 
   private object Moved
 
-  private fun Any.settled() = this as? Discovered ?: Discovered.NotAServer
+  private fun Any.settled(): Discovered = when (val found = this as? Discovered) {
+    null -> Discovered.NotAServer
+    // Longer than any address, and it is shown and kept.
+    is Discovered.Found -> found.takeIf { "${it.endpoint}".length <= LONGEST } ?: Discovered.NotAServer
+    is Discovered.Elsewhere -> found.takeIf { "${it.to}".length <= LONGEST } ?: Discovered.NotAServer
+    else -> found
+  }
 
   /** A [Discovered], or [Moved] to https. */
   private suspend fun find(base: HttpUrl): Any = try {
@@ -64,7 +70,7 @@ class Discovery(
       }
     }
   } catch (e: IOException) {
-    if (e.isTlsFailure()) Discovered.Handshake else Discovered.Unreachable
+    if (e is TooLarge) Discovered.NotAServer else if (e.isTlsFailure()) Discovered.Handshake else Discovered.Unreachable
   }
 
   private fun elsewhere(base: HttpUrl, to: HttpUrl): Discovered =
@@ -100,8 +106,8 @@ class Discovery(
     val endpoint = (answer.json?.get("api") as? JsonObject)?.text("endpoint")?.trim().orEmpty()
     if (endpoint.isEmpty()) return null
     if (endpoint.startsWith("/")) return apiOf(base.newBuilder().encodedPath(base.encodedPath.trimEnd('/') + endpoint).build())
-    val url = (if ("://" in endpoint) endpoint else "https://$endpoint").toHttpUrlOrNull()?.newBuilder()?.username("")?.password("")?.build()
-      ?: return null
+    val url = (if ("://" in endpoint) endpoint else "https://$endpoint").toHttpUrlOrNull()?.newBuilder()?.username("")?.password("")
+      ?.query(null)?.fragment(null)?.build() ?: return null
     // A proxy's password belongs to the server it was typed for.
     return apiOf(if (url.sameOrigin(base)) url.newBuilder().username(base.username).password(base.password).build() else url)
   }
@@ -124,5 +130,9 @@ class Discovery(
   private suspend fun call(url: HttpUrl, scope: RequestScope?): Answer {
     val clean = url.newBuilder().username("").password("").build()
     return client.newCall(Request.Builder().url(clean).header("Accept", "application/json").tag(RequestScope::class.java, scope).build()).answer()
+  }
+
+  private companion object {
+    const val LONGEST = 2_000
   }
 }

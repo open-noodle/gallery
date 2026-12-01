@@ -2,10 +2,14 @@ package de.opennoodle.gallery.core.sync
 
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.http.ApiRequest
+import de.opennoodle.gallery.core.http.Most
 import de.opennoodle.gallery.core.http.ServerConnection
+import de.opennoodle.gallery.core.http.ServerJson
 import de.opennoodle.gallery.core.http.ServerUnavailable
+import de.opennoodle.gallery.core.http.refusal
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.Session
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +24,6 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -63,7 +66,7 @@ internal class SyncServer(
   suspend fun features(): JsonObject = get("features")
 
   private suspend fun get(what: String): JsonObject =
-    parse(transport.execute(ApiRequest("GET", listOf("server", what)))) ?: throw AppException(AppError.Unreachable)
+    parse(transport.execute(ApiRequest("GET", listOf("server", what), most = Most.ONE))) ?: throw AppException(AppError.Unreachable)
 
   suspend fun ack(acks: Collection<String>) {
     val body = JsonObject(mapOf("acks" to JsonArray(acks.map(::JsonPrimitive))))
@@ -89,7 +92,7 @@ internal class SyncServer(
     val watch = launch(start = CoroutineStart.UNDISPATCHED) { silence.watch() }
     try {
       call.execute().use { response ->
-        if (!response.isSuccessful) throw AppException(errorFor(response.code, response.body.string()))
+        if (!response.isSuccessful) throw AppException(errorFor(response.code, response.refusal()))
         silence.watchReading { read(response.body.source(), it) }
       }
     } catch (e: IOException) {
@@ -160,16 +163,13 @@ internal class SyncServer(
 
     /** The run before, when [line] is not part of it. */
     fun add(line: String): Run? {
-      val json = Json.parseToJsonElement(line) as? JsonObject ?: throw SerializationException("not an object")
+      if (ServerJson.isTooDeep(line)) return hold(ServerJson.typeOf(line) ?: throw SerializationException("too deep"))
+      val json = ServerJson.parse(line) as? JsonObject ?: throw SerializationException("not an object")
       val type = (json["type"] as? JsonPrimitive)?.contentOrNull ?: throw SerializationException("no type")
       val ack = (json["ack"] as? JsonPrimitive)?.contentOrNull
       val entity = SyncEntity.of(type)
       val change = if (entity == null) null else read(entity, json["data"] as? JsonObject ?: JsonObject(emptyMap()))
-      if (change == null) {
-        // The server keeps it for a version that can read it: nothing of this type is acknowledged from here on.
-        if (held.add(type)) log(LogLevel.Error, "held back: $type")
-        return take()
-      }
+      if (change == null) return hold(type)
       val done = if (entity != this.entity || changes.size >= limits.lines || bytes >= limits.bytes) take() else null
       this.entity = entity
       changes += change
@@ -181,6 +181,13 @@ internal class SyncServer(
         acks[acked!!] = ack
       }
       return done
+    }
+
+    /** The server keeps it for a version that can read it: nothing of this type is acknowledged from here on. */
+    private fun hold(type: String): Run? {
+      if (type.length > LONGEST_TYPE || held.size > MOST_TYPES) throw SerializationException("no type of a server's")
+      if (held.add(type)) log(LogLevel.Error, "held back: $type")
+      return take()
     }
 
     private fun read(entity: SyncEntity, data: JsonObject): Change? = try {
@@ -203,6 +210,8 @@ internal class SyncServer(
   companion object {
     private val JSON = "application/json".toMediaType()
     private const val LONGEST_LINE = 16_000_000L
+    private const val LONGEST_TYPE = 100
+    private const val MOST_TYPES = 200
 
     /** A line that the end of the stream cut off is no line. */
     private fun BufferedSource.line(): String? {
@@ -214,16 +223,12 @@ internal class SyncServer(
       return readUtf8(end).removeSuffix("\r").also { skip(1) }
     }
 
-    fun parse(text: String): JsonObject? = try {
-      Json.parseToJsonElement(text) as? JsonObject
-    } catch (_: SerializationException) {
-      null
-    }
+    fun parse(text: String): JsonObject? = ServerJson.parseOrNull(text) as? JsonObject
 
     private fun errorFor(code: Int, body: String): AppError = when (code) {
       401 -> AppError.Unauthorized
       403 -> AppError.Forbidden
-      in 400..499 -> AppError.Validation((parse(body)?.get("message") as? JsonPrimitive)?.contentOrNull)
+      in 400..499 -> AppError.Validation(ServerText.lines((parse(body)?.get("message") as? JsonPrimitive)?.contentOrNull))
       else -> AppError.Unreachable
     }
 

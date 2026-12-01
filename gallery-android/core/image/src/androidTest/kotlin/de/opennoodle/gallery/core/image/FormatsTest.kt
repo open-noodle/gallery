@@ -11,6 +11,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
+import java.util.zip.CRC32
+import java.util.zip.Deflater
+import java.util.zip.DeflaterOutputStream
 
 internal val assets = InstrumentationRegistry.getInstrumentation().context.assets
 
@@ -66,6 +70,48 @@ class FormatsTest {
     assertNull(assertThrows(ImageError.Undecodable::class.java) { AndroidDecode.decode(ByteArray(100) { 3 }, 40, false) }.format)
     val half = fixture("quad.png").let { it.copyOf(it.size / 2) }
     assertThrows(ImageError.Undecodable::class.java) { AndroidDecode.decode(half, 40, false) }
+  }
+
+  /** A PNG of one color, small as a file whatever its size is. */
+  private fun bomb(width: Int, height: Int, interlaced: Boolean, depth: Int = 1): ByteArray {
+    fun chunk(type: String, data: ByteArray): ByteArray {
+      val body = type.toByteArray() + data
+      return ByteBuffer.allocate(8 + body.size).putInt(data.size).put(body).putInt(CRC32().apply { update(body) }.value.toInt()).array()
+    }
+    val header = ByteBuffer.allocate(13).putInt(width).putInt(height).put(depth.toByte()).put(0).put(0).put(0).put(if (interlaced) 1 else 0).array()
+    val packed = ByteArrayOutputStream()
+    DeflaterOutputStream(packed, Deflater(9)).use { out ->
+      val row = ByteArray(64 * 1024)
+      // The passes of an interlaced one have a little more than the rows of another.
+      var left = (width.toLong() * depth / 8 + 2) * height + if (interlaced) height * 8L + width else 0
+      while (left > 0) {
+        out.write(row, 0, minOf(left, row.size.toLong()).toInt())
+        left -= row.size
+      }
+    }
+    return byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 13, 10, 26, 10) + chunk("IHDR", header) + chunk("IDAT", packed.toByteArray()) + chunk("IEND", ByteArray(0))
+  }
+
+  @Test
+  fun aSmallFileOfAnImmensePictureEndsNothing() {
+    for ((width, height) in listOf(60_000 to 60_000, 1_000_000 to 1_000, 100 to 1_000_000)) for (interlaced in listOf(false, true)) {
+      val file = bomb(width, height, interlaced)
+      for (square in listOf(true, false)) {
+        val started = System.nanoTime()
+        val error = runCatching { AndroidDecode.decode(file, 300, square) }.exceptionOrNull()
+        val took = (System.nanoTime() - started) / 1_000_000
+        android.util.Log.i("GalleryBomb", "$width x $height $interlaced $square, ${file.size} bytes: $error after $took ms")
+        // It fits, sampled, but 3.6 billion pixels of an interlaced one kept a thread busy for 21 s.
+        assertEquals("$width x $height $interlaced $square: $error", width == 60_000 || width == 1_000_000, error is ImageError.Undecodable)
+      }
+    }
+  }
+
+  @Test
+  fun aLargePhotoIsOne() {
+    // 200 megapixels, as a phone of today takes them.
+    val whole = AndroidDecode.decode(bomb(16_320, 12_240, interlaced = false), 300, isSquare = true)
+    assertEquals(300 to 300, whole.width to whole.height)
   }
 
   @Test

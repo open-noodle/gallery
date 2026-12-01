@@ -27,7 +27,9 @@ import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.model.ShownPage
+import de.opennoodle.gallery.core.rest.connect.AppVersions
 import de.opennoodle.gallery.core.rest.connect.ServerVersion
+import de.opennoodle.gallery.core.rest.connect.SignIn
 import de.opennoodle.gallery.core.rest.connect.VersionNotice
 import de.opennoodle.gallery.feature.connect.ConnectActions
 import de.opennoodle.gallery.feature.connect.ConnectFrame
@@ -118,7 +120,7 @@ private fun SignedIn(
   val color = known.user?.avatarColor ?: "primary"
   val policy = Policy(readOnly = settings.readOnly)
   val capabilities = remember(facts) { facts.capabilities() }
-  val notice = VersionNotice.of(facts, APP_VERSION, known.user?.isAdmin ?: user?.isAdmin ?: false)
+  val notice = VersionNotice.of(facts, APP_VERSIONS, known.user?.isAdmin ?: user?.isAdmin ?: false)
   val content = remember(page) { ShellContent(Registry.tabs { core }, Registry.search(), page) }
   val toggleReadOnly = remember(core, model) { { setReadOnly(core, model, !core.appSettings.state.value.readOnly) } }
   val actions = remember(model) {
@@ -212,7 +214,8 @@ private class AccountSheetModel(
   }
 }
 
-private val APP_VERSION = checkNotNull(ServerVersion.parse(BuildConfig.GALLERY_VERSION))
+internal val APP_VERSIONS =
+  AppVersions(checkNotNull(ServerVersion.parse(BuildConfig.GALLERY_VERSION)), checkNotNull(ServerVersion.parse(BuildConfig.IMMICH_VERSION)))
 
 @Composable
 private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel) {
@@ -332,7 +335,7 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
   var message by remember { mutableStateOf<CertificateMessage?>(null) }
   val link by core.connection.link.collectAsStateWithLifecycle()
   // What headers and certificate are for: the server in use, or the one about to be.
-  val server = link?.address ?: connect.state.collectAsStateWithLifecycle().value.address
+  val server = link?.address ?: SignIn.withoutPassword(connect.state.collectAsStateWithLifecycle().value.address)
   val actions = remember(core) {
     object : AdvancedActions {
       override fun setLevel(level: LogLevel) {
@@ -340,6 +343,8 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
       }
 
       override fun originOf(address: String) = core.settings.originOf(address)
+
+      override fun saved(address: String) = SignIn.withoutPassword(address)
 
       override fun openHeaders(origin: String) = model.navigate { it.push(Route.HeaderSettings(origin)) }
 

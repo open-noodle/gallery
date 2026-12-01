@@ -8,9 +8,11 @@ import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.http.ApiFile
 import de.opennoodle.gallery.core.http.ApiRequest
 import de.opennoodle.gallery.core.http.HttpTransport
+import de.opennoodle.gallery.core.http.Most
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.ApiCaller
@@ -86,7 +88,7 @@ class LiveAccount(
       coroutineScope {
         val user = async { transport(session).read(listOf("users", "me"), AccountUser.serializer()) }
         val storage = async { transport(session).read(listOf("server", "storage"), ServerStorage.serializer()) }
-        AccountFacts(user.await(), storage.await())
+        AccountFacts(user.await()?.plain(), storage.await()?.plain())
       }
     }) { read ->
       current.value = AccountFacts(read.user ?: current.value.user, read.storage ?: current.value.storage)
@@ -106,6 +108,10 @@ class LiveAccount(
     }
   }
 
+  private fun AccountUser.plain() = copy(name = ServerText.line(name), email = ServerText.line(email))
+
+  private fun ServerStorage.plain() = copy(diskUse = ServerText.line(diskUse), diskSize = ServerText.line(diskSize))
+
   /** A picture that cannot be read now leaves the one there is. */
   private suspend fun fetched(session: Session, user: AccountUser): ByteArray? = try {
     download(session, listOf("users", "${session.account.userId}", "profile-image"), listOf("d" to user.profileChangedAt))
@@ -114,7 +120,7 @@ class LiveAccount(
   }
 
   private suspend fun <T> HttpTransport.read(path: List<String>, form: DeserializationStrategy<T>): T? = try {
-    ApiCaller.json.decodeFromString(form, execute(ApiRequest("GET", path)))
+    ApiCaller.json.decodeFromString(form, execute(ApiRequest("GET", path, most = Most.ONE)))
   } catch (_: AppException) {
     null
   } catch (_: SerializationException) {
