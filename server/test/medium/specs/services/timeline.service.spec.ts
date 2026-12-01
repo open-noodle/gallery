@@ -1066,7 +1066,7 @@ describe(TimelineService.name, () => {
     }
     const { id: sharedLinkId } = await sharedLinkRepo.create({
       allowUpload: false,
-      key: Buffer.from('456'),
+      key: Buffer.from('without-exif'),
       type: SharedLinkType.Album,
       userId: user.id,
       albumId: album.id,
