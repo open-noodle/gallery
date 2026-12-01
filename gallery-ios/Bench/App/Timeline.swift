@@ -1,0 +1,133 @@
+import CoreAPI
+import CoreModel
+import Foundation
+import GalleryImages
+import GalleryStrings
+import Observation
+import QuartzCore
+import UITimeline
+
+/// What can happen to the list while it is on screen.
+enum Move: String, CaseIterable {
+  /// `nothing` is the control: the same list again.
+  case insertOne, insertMany, merge, deleteAbove, deleteOnScreen, reset, reorder, redate, nothing
+}
+
+/// The benchmark's library: an account, the snapshot shown of it, and everything that can be done to that.
+@MainActor @Observable final class Timeline {
+  let account: Account
+  let model: TimelineModel
+  @ObservationIgnored let details: FixtureDetails
+  @ObservationIgnored let source: FixtureSource
+  @ObservationIgnored private(set) var version: Int64 = 1
+  @ObservationIgnored private var made = 0
+
+  init(_ options: Options) {
+    account = options.big ? .big(200_000) : .normal(6_000)
+    details = FixtureDetails(account)
+    source = FixtureSource(account)
+    let strings = StringCatalog.shared.strings(AppLocale.choose(Locale.preferredLanguages, from: StringCatalog.shared.locales))
+    model = TimelineModel(Thumbs(source), details: details, strings: strings)
+    model.headings = options.headings
+    if let d = options.density { model.restore(.init(place: nil, density: d, mode: .all)) }
+    model.update(TimelineIndex(options.empty ? .empty : account.snapshot(personal: options.personal)))
+  }
+
+  var index: TimelineIndex { model.index }
+
+  /// What `move` makes of the list. Positions on screen decide where.
+  func after(_ move: Move) -> TimelineIndex {
+    let s = index.snapshot, at = model.view?.topPosition ?? 0
+    version += 1
+    var keys = s.keysLow, high = s.keysHigh ?? [Int64](repeating: 0, count: s.size)
+    var days = s.days, colors = s.colors, flags = s.flags
+    func remove(_ r: Range<Int>) {
+      keys.removeSubrange(r)
+      high.removeSubrange(r)
+      days.removeSubrange(r)
+      colors.removeSubrange(r)
+      flags.removeSubrange(r)
+    }
+    func insert(_ k: RowKey, _ day: Int32, at i: Int) {
+      keys.insert(k.low, at: i)
+      high.insert(k.high, at: i)
+      days.insert(day, at: i)
+      colors.insert(0xFF00_0000 | Fixtures.colors[account.source(k)], at: i)
+      flags.insert(TileFlags.onDevice.rawValue, at: i)
+    }
+    switch move {
+    case .nothing: return index
+    case .insertOne, .insertMany:
+      for _ in 0..<(move == .insertOne ? 1 : 137) {
+        made += 1
+        insert(Account.fresh(made), max(days.first ?? 0, Int32(Account.today)), at: 0)
+      }
+    case .merge:
+      // Uploaded: the server knows them, the key and the place stay.
+      for i in 0..<min(s.size, 60) { flags[i] |= TileFlags.onServer.rawValue }
+      for i in at..<min(s.size, at + 60) { flags[i] = flags[i] ^ TileFlags.onServer.rawValue | TileFlags.onDevice.rawValue }
+      return TimelineIndex(s.with(version: version, colors: colors, flags: flags), after: index)
+    case .deleteAbove:
+      let n = min(23, max(0, at - 200))
+      remove(0..<n)
+    case .deleteOnScreen:
+      if s.size > 1 {
+        let i = min(s.size - 1, at + 11)
+        remove(i..<i + 1)
+      }
+    case .reset:
+      // Every row is made again, so no key is left.
+      high = high.map { $0 + 1 }
+    case .reorder:
+      if at + 13 < s.size {
+        for (a, b) in [(at + 5, at + 9), (at + 12, at + 13)] where days[a] == days[b] {
+          keys.swapAt(a, b)
+          high.swapAt(a, b)
+          colors.swapAt(a, b)
+          flags.swapAt(a, b)
+        }
+      }
+    case .redate:
+      // A photo on screen gets another date.
+      let i = min(s.size - 1, at + 7), k = s.key(i), f = s.flags[i]
+      remove(i..<i + 1)
+      insert(k, days.last ?? 0, at: keys.count)
+      flags[keys.count - 1] = f
+    }
+    return TimelineIndex(IndexSnapshot(version: version, keysHigh: high, keysLow: keys, days: days, colors: colors, flags: flags), after: index)
+  }
+
+  /// As the app will: built off the main thread, adopted on it.
+  func apply(_ move: Move) { model.update(after(move)) }
+
+  /// Marks photos on screen as uploading, then as uploaded.
+  func upload() {
+    guard let v = model.view else { return }
+    let keys = (0..<8).map { index.key(min(index.size - 1, v.topPosition + $0)) }
+    for k in keys { details.uploads[k] = .running(since: CACurrentMediaTime(), seconds: 1.6) }
+    v.refreshTiles()
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [self] in
+      for k in keys { details.uploads[k] = .finished(at: CACurrentMediaTime()) }
+      v.refreshTiles()
+    }
+  }
+}
+
+/// Launch arguments: -big 1 -personal 1 -headings 1 -density 3 -rtl 1 -theme 2 -reduced 1 -bench label -moves insertOne,merge.
+struct Options {
+  private static let d = UserDefaults.standard
+  var big = d.bool(forKey: "big")
+  var personal = d.bool(forKey: "personal")
+  var headings = d.bool(forKey: "headings")
+  var rtl = d.bool(forKey: "rtl")
+  var empty = d.bool(forKey: "empty")
+  var theme = d.integer(forKey: "theme")
+  var reduced = d.bool(forKey: "reduced")
+  var lane = d.bool(forKey: "lane")
+  var density: Int? = d.object(forKey: "density") == nil ? nil : d.integer(forKey: "density")
+  var bench: String? = d.string(forKey: "bench")
+  var scenes: String? = d.string(forKey: "scenes")
+  var moves: [Move] = (d.string(forKey: "moves") ?? "").split(separator: ",").compactMap { Move(rawValue: String($0)) }
+  var every = d.object(forKey: "every") == nil ? 0.45 : d.double(forKey: "every")
+  var jump: Int? = d.object(forKey: "jump") == nil ? nil : d.integer(forKey: "jump")
+}
