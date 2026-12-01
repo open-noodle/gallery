@@ -1,8 +1,8 @@
 # Native iOS app: design and slices
 
 **Date:** 2026-12-01
-**Status:** Decisions I1 to I6 taken by the owner (section 12). A builder read it cold and its questions are answered in place. Build starts when the owner says so.
-**Input:** [`research/2026-12-01-native-ios-prototype.md`](./research/2026-12-01-native-ios-prototype.md), prototype code in `prototypes/native-ios/`.
+**Status:** Decisions I1 to I6 taken by the owner (section 12). A builder read it cold and its questions are answered in place; the feature list was audited against the Flutter code by someone else. Build starts when the owner says so.
+**Input:** [`research/2026-12-01-native-ios-prototype.md`](./research/2026-12-01-native-ios-prototype.md), prototype code in `prototypes/native-ios/`, `research/2026-12-01-native-apps-shared-findings.md` (branch `worktree-native-android-prototype`, the Android session's findings for both apps).
 **Sister spec:** `2026-12-01-native-android-app-design.md`, read at `5e74d451acc` plus one later line about search (branch `worktree-native-android-prototype`). Called **Android** below, with its section number. Slice numbers are the same in both.
 **Read against:** `main` at `e7b3b79b795`, `rebase/upstream-rolling-v4.0`, the iOS 27.2 SDK headers. Claims about today's app come from reading code, not running it. **[U]** marks what nobody has tried yet.
 
@@ -58,6 +58,7 @@ If both are silent, the Flutter app's behavior is the answer. **Target:** Flutte
 | 13 | Two apps claiming one URL scheme: iOS picks one | The preview answers only `noodle-gallery-preview://`, for widgets and tests; public schemes and web hosts stay with the Flutter app until replacement; sign-in uses `ASWebAuthenticationSession`, which needs none registered |
 | 14 | Rolling v4.0 handles display areas reserved by the system on new hardware (iOS 27.1, `reservedRegions`) | Layout follows the window and its reserved regions, never the device model |
 | 15 | Upstream's `native/` has thumbhash, codecs and the image pipeline; no sync, database or upload | Nothing to wait for |
+| 15b | Two likely Flutter bugs: an owner with one checksum as upload and as library asset counts twice; two device files with equal bytes show twice | Not copied (Android 4.2: one row) |
 | 16 | Server findings in Android section 2, rows 2 to 7, 11 and 12 | Apply unchanged |
 
 ## 3. Approaches
@@ -120,7 +121,7 @@ Criteria as Android 3.5: the space timeline as SQL close to the original, partia
 - One Swift package; `CoreModel`, `CoreAPI`, `CoreHTTP`, `CoreDB`, `CoreSync`, `CoreREST` import neither UIKit nor Photos and run under `swift test` on the Mac. A graph test fails on any other import.
 - Swift 6 language mode in the core, with strict concurrency; one actor owns writing to the database. The timeline's drawing code may stay in Swift 5 mode, as in the prototype, behind the main actor.
 - The **app group** holds no database. It holds the widget's credentials reference, staged share files, and for uploads a **rules file** the app writes whole and **outcome files** the extensions add, one per job. The app absorbs outcomes into its journal.
-- Files use "until first unlock" protection, so background runs work on a locked phone; the keychain items likewise, this device only. Databases, caches and journal are excluded from backups. Keychain items can outlive the app: an **install marker** beside the database is checked at start, and a token without it is wiped, because the server would send an empty database only changes.
+- Files use "until first unlock" protection, so background runs work on a locked phone; the keychain items likewise, this device only. Databases, caches and journal are excluded from backups. Keychain items can outlive the app: an **install marker** beside the database is checked at start, and a token without it is wiped, because the server would send an empty database only changes. One database connection writes; the SQLite version is asserted, because 3.50.1 can corrupt its log with two writers.
 
 ### 4.2 Shared types
 
@@ -186,7 +187,8 @@ Swiping the app away ends background transfers and stops refresh until it is ope
 - `URLSession` from `URLSessionManager.swift`: cookies, headers, client certificate from a `.p12` in the keychain, basic auth, `/.well-known/immich`. Cleartext allowed, with a warning before credentials. Errors are not cached. Validating another server never repoints the live client.
 - Background sessions always follow redirects and do not ask. So the address is resolved in front first; the token goes as a cookie bound to the host, never as a header; and a server that redirects uploads gets no background uploads, with that reason shown.
 - Video goes through a resource loader or the local proxy so that certificates, basic auth and headers work.
-- `x-gallery-app` on every request and socket. Generated client; unknown fields and enum values decode.
+- `x-gallery-app` on every request and socket. Generated client; unknown fields and enum values decode. What older servers answer (login, user, config, features) uses tolerant models by hand, because generated ones fail on a missing required field.
+- **Sign-in rules, each a test** (the first Android version failed 18 of about 25 attacks): no redirect is followed with a body; origins (scheme, host, port) are compared, not hosts; custom headers and the certificate belong to an origin, and a server only typed in gets none; a 401 ends the session only if `GET /users/me` on this account's verified server also says 401 (the locked folder answers 401 too); plain `http` to a private address only on a network verified for this account, a new network asks once; a late `Set-Cookie` or a pending OAuth attempt never reaches the next user; sign-out survives a kill at every step; a known user at a new address is asked "Is this the same server?". Servers before immich-31276 need their web client's extra call after a password change.
 - Local network permission: its own reason in backup and sign-in, rechecked before background runs.
 - Token in the keychain, not per biometry. Widgets and extensions read it through a shared access group.
 - Locked screens hide themselves in the app switcher and while inactive. iOS cannot block screenshots, so none is promised.
@@ -263,8 +265,8 @@ Privacy rule (locked photos are matched but never displayed before 30) and "tras
 
 - Routes and ledger as Android section 8. `gallery-ios/parity/` has its own copy of the ledger tool and its own CSVs (Swift test names instead of Kotlin); the same JSON fixtures are replayed by Swift tests.
 - Core: `swift test`. Screens: XCUITest on iPhone and iPad simulators, driven by the prototype's scripted driver, with screenshots for states. Photo library tests use a simulator library filled by script.
-- A real server: an isolated local stack with seeded users, spaces and albums; end-to-end tests sign in against it, and against an older Gallery and stock Immich.
-- Guards in backup and sync are mutation-checked once. Every upload phase has a kill test.
+- A real server: `gallery-android/tools/testserver.sh` (current Gallery, old Gallery, stock Immich, mock OAuth) with seeded users, spaces and albums; end-to-end tests sign in against it, and against an older Gallery and stock Immich.
+- iOS-only behavior gets its own fixture tag. Every screen is swept in every state at 6,000 and 200,000 photos and with empty libraries, because taking the first of an empty collection was Android's known crash. An attacker reviews slice 5, a reviewer who has not seen the code reviews 7 to 9. Guards in backup and sync are mutation-checked once. Every upload phase has a kill test.
 - **On a device only:** background runs, the upload extension, iCloud, cellular, Face ID, haptics, 120 Hz, thermal, VoiceOver by hand. Each has a row in `gallery-ios/device-checks.md` with who ran it, when and the result. A row nobody ran says so.
 
 ## 9. Performance gate
@@ -317,11 +319,11 @@ Every feature has a number; the ledger, commits and tests cite it. **e** marks a
 | # | Feature |
 | --- | --- |
 | 5.1 | Server address entry, discovery, validation without repointing the live client (e), version warning, older servers and stock Immich |
-| 5.2 | Password sign-in; server's login message; password login off; login disabled; demo button |
-| 5.3 | OAuth with the server's button text, auto-launch as today |
+| 5.2 | Password sign-in; password login off; login disabled; demo button |
+| 5.3 | OAuth from its button, with the server's text |
 | 5.4 | Custom headers (before sign-in too), client certificate import and removal, basic auth in the address |
 | 5.5 | Forced password change: non-admins, password login, ends at login (e) |
-| 5.6 | Settings and logs reachable before sign-in (e); log list, detail, level, share |
+| 5.6 | Settings and logs reachable before sign-in (e); log list, detail (copy message, copy stack), level, share, clear all |
 | 5.7 | Cleartext warning; local network permission explained and recoverable |
 | 5.8 | Sign-out and 401 rules (Android 4.4 rule 9); a late 401 for an old token does nothing (e) |
 | 5.9 | Splash: start from stored session without the network; startup failure offers copy, share logs, clear data (e) |
@@ -335,7 +337,7 @@ Every feature has a number; the ledger, commits and tests cite it. **e** marks a
 | 6.2 | Fork streams: spaces, members, space assets, libraries, space albums and folders, per-viewer favorites (e), everything in the enum test |
 | 6.3 | People, faces, memories, OCR, iCloud-id metadata |
 | 6.4 | Ack order, reset keeps the timeline visible, prune after complete, incomplete is not success |
-| 6.5 | Websocket: upload-ready batches, edit-ready, config, new-release; resume cancels stale syncs then syncs (e) |
+| 6.5 | Websocket: upload-ready batches, edit-ready, config, new-release; album update, stack, asset delete, trash, restore, hidden and update each start a sync; resume cancels stale syncs then syncs (e) |
 | 6.6 | Server features, config and synced preferences drive screens (e) |
 | 6.7 | Reachability: fail fast, probe with backoff, captive portal, slow trickle |
 
@@ -349,7 +351,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 7.2 | Index from change history, full pass, albums (user, smart, shared), several albums per photo, library observer; new photo within 2 s |
 | 7.3 | Hashing with cancel and bounded parallelism (batches of 32 as today, fewer in background); runs with backup off (e) |
 | 7.4 | iCloud ids resolved, missing ones retried, hashes inherited and marked inherited |
-| 7.5 | Album choice: include, exclude, search, select all; kept by account |
+| 7.5 | Album choice: include, exclude, search, select all, deselect all, chips that remove, view an album's photos, "(iCloud Shared Album)"; kept by account. Recents cannot be excluded, and a message says so (e). Changing albums restarts hashing and a running backup; changing cellular rules restarts the backup (e) |
 | 7.6 | Device playback style, Live Photo, favorite, location, duration, dimensions recorded |
 
 **8. Upload engine**
@@ -378,15 +380,17 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 
 | # | Feature |
 | --- | --- |
-| 10.1 | One true sentence, counts (total, backed up, remainder, in iCloud, failed), last contact, on/off, Back up now |
+| 10.1 | One true sentence, counts (total, backed up, remainder, preparing while hashing, ready for upload, in iCloud, failed), last contact, on/off, Back up now |
 | 10.2 | Albums summary and selection; excluded |
-| 10.3 | Upload detail: running with progress, iCloud progress, errors with reason and file facts; retry |
-| 10.4 | Remainder list |
+| 10.3 | Upload detail: running with progress, iCloud progress, speed, errors with reason and file facts; retry |
+| 10.4 | Remainder list: source album, date, checksum; tap opens the photo in the timeline |
 | 10.5 | Options: cellular for photos, for videos; album sync entry (32) |
 | 10.6 | Verify; needs attention; kept as duplicate; unsupported |
 | 10.7 | Notices: permission limited or lost, Background App Refresh off, Low Power Mode, local network off, notification permission, stale backup |
 | 10.8 | First run: choose albums, what iCloud means, start |
 | 10.9 | Badge in the header and per tile, never a check mark while items are pending |
+| 10.10 | The screen stays on here and in Free up space while they work |
+| 10.11 | System notifications: grouped progress for manual uploads and backup, per file for downloads (16.6), as today; a running continued task shows the system's own |
 
 **11. Proof.** Seeded kills at every phase with injected faults in CI, random runs nightly, then two weeks on the owner's iPhone with Flutter's backup off and Verify clean, on a pinned build. **No build deletes a device photo before it passes:** 16d, the device half of 30.3 and 33 are built behind a switch that is off and cannot be turned on in the app.
 
@@ -399,11 +403,12 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 12.1 | Tabs: Photos, Spaces or Albums, Library, Search; five on iPad; folding on iPhone, steady on iPad; hides in selection and with the keyboard; swapping Spaces and Albums keeps the slot (e) |
 | 12.2 | Grouping row and its iPad pill; display menu (what is shown, day headings) |
 | 12.3 | Re-tap scrolls to top; tapping a server-backed tab refreshes it (e) |
-| 12.4 | Account sheet: avatar and change, storage quota, server info and update notice, settings, Free up space, logs, documentation, GitHub, licenses, sign-out confirmation |
-| 12.5 | Read-only mode: long-press avatar toggles, tap changes it while on; disables tabs, search, actions, selection (e) |
+| 12.4 | Account sheet: avatar and change, storage quota, server info and update notice ("server out of date" for admins only, "app out of date" for everyone) (e), settings, Free up space, logs, documentation, GitHub, licenses, sign-out confirmation |
+| 12.5 | Read-only mode: long-press on the header or account-sheet avatar toggles (tapping the one in the sheet always changes the picture); disables tabs, search, actions, selection (e) |
 | 12.6 | Theme (system, light, dark), accent colors (10), colorful interface, haptics, Spaces in the bar |
 | 12.7 | Landscape phone keeps grouping and display options |
 | 12.8 | Offline mark, sync line after 400 ms, backup badge |
+| 12.9 | Features a server lacks are hidden and never requested: without Spaces no Spaces switch, Library row, link to space, or people and pets filter; cleanup is probed, hidden when unsupported and retried after a network error (e) |
 
 **13. Timeline: All**
 
@@ -419,6 +424,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 13.8 | Disk cache of small thumbnails; prefetch; memory pressure |
 | 13.9 | VoiceOver for every density |
 | 13.10 | Photos taken offline appear, merge and keep their place |
+| 13.11 | Status-bar tap scrolls the top page's grid to the top, and only that one (e) |
 
 **14. Years, Months, scrubber, library view**
 
@@ -435,8 +441,8 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | --- | --- |
 | 15.1 | Open, close, catch, pull; current cell; off-screen reveal; no source |
 | 15.2 | Photo zoom and pan; load original; HDR; tap to navigate |
-| 15.3 | Video: controls, scrub, mute, loop, autoplay, original video, Data Saver video on mobile data, opens with controls hidden (e), plays on while dragging to the next (e) |
-| 15.4 | Live Photo and Android motion photos on hold; GIF |
+| 15.3 | Video: play, pause, replay, time, scrub, loop, autoplay, original video, Data Saver video on mobile data, opens with controls hidden (e), plays on while dragging to the next (e) |
+| 15.4 | Live Photo and Android motion photos: on hold, and a play and pause button in the top bar; GIF |
 | 15.5 | Stack strip; filmstrip; preload |
 | 15.6 | Details by dragging up: date, place, camera, file, description (read here, edited in 23) |
 | 15.7 | Follows its photo when the list changes, closes when empty (e); zoom hides and restores controls (e) |
@@ -452,20 +458,22 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 16.3 | Favorite through `PUT /assets/favorites` (e); archive; trash; restore; delete for good; stack; unstack; mixed selections act only on what is not yet so (e) |
 | 16.4 | Undo for archive, trash, restore, unlock; not favorite or delete (e) |
 | 16.5 | Share: quality on long-press, cancellable, leftovers removed at start (e) |
-| 16.6 | Download to the photo library, Live Photos as pairs, progress page, not backed up again (e) |
+| 16.6 | Download to the photo library, only photos with no device copy (e); Live Photos as pairs, a pair the library refuses is saved as a plain image, pairs left from an earlier run are saved at start (e); progress page and notifications; not backed up again (e) |
 | 16.7 | Profile picture with crop; open in browser mapped to the right web page (e) |
 | 16.8 | Add to album or space (17, 18), remove from spaces on Photos |
+| 16.9 | Videos, recently added and recently taken offer the Photos set without remove from spaces (no row in appendix B) |
+| 16.10 | Trash off on the server: the action is Delete and the Trash entry is hidden (e) |
 | 16d | Delete on device and everywhere: three ways; declining the system prompt cancels the server half (e); names iCloud. **Gated by 11** |
 
 **17. Albums**
 
 | # | Feature |
 | --- | --- |
-| 17.1 | List: search, filter (all, mine, shared), six sorts and direction, grid or list, swipe delete |
+| 17.1 | List: search, filter (all, mine, shared), six sorts and direction, grid or list, swipe delete, pull to refresh |
 | 17.2 | Create with photos; edit name, description, date; delete; leave |
 | 17.3 | Page: header, description, people, count, date range; order; cover; own grouping |
-| 17.4 | Add photos picker (existing ones locked) (e); uploads device photos first; pending uploads |
-| 17.5 | Users: invite, roles, remove; options: comments and likes, linked spaces |
+| 17.4 | Add photos picker (existing ones locked) (e); uploads device photos first; pending-uploads sheet in the album: progress, cancel, clear failed |
+| 17.5 | Users: invite, remove (no role choice on mobile); options: comments and likes, linked spaces |
 | 17.6 | Create shared link (26), link to a space (19), activity (28), slideshow (37) |
 | 17.7 | Pickers hide albums the user cannot add to (e); removing triggers a sync (e) |
 
@@ -473,8 +481,8 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 
 | # | Feature |
 | --- | --- |
-| 18a | List: five sorts, search, cards with viewers' limits (no menu for viewers) (e); page with header, first-load banner (e), works offline |
-| 18b | Create with name and description; edit name, description, color; members: add, remove, roles, leave (closes the page without refetching) (e); editors managing members only if the owner allowed it, unknown means off (e); delete |
+| 18a | List: five sorts, search, pull to refresh, new-photos dot and "Anna added 12 new", member avatars, albums shelf on the space page with See all and the editors' Link tile; cards with viewers' limits (no menu for viewers) (e); page with header, first-load banner (e), works offline |
+| 18b | Create with name and description; edit name, description, color; members: add, remove, roles, leave (closes the page without refetching) (e); only owners remove members; editors adding members and editors changing roles are two owner settings, each server default, on or off, unknown means off (e); a space's creator counts as owner even when missing from the list (e); delete |
 | 18c | Add photos (uploads device photos first; partial success keeps the rest selected) (e); remove, with "still here through an album or library" (e); show or hide on the timeline; view in timeline (e: order of pop, leave search, target) |
 | 18.1 | Picker disabled for non-owned or locked photos and above the request limit; hides its own space (e) |
 
@@ -484,7 +492,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | --- | --- |
 | 19.1 | List with folders, search, seven sorts, counts, hidden state, empty texts by role |
 | 19.2 | New album, link an album (from space and from album), unlink (from both sides), show or hide in the space's photos |
-| 19.3 | Folders: create, rename, move, delete, depth and count limits, name taken; nested pages (e) |
+| 19.3 | Folders: create, rename, move, delete, depth and count limits, name taken; nested pages (e); a folder that disappears closes its page, also under others (e); search ignores folders and shows each album's path (e); a failed link after create says the album exists (e) |
 | 19.4 | Space album page: add, remove, timeline switch, unlink |
 
 **20. Library**
@@ -492,8 +500,8 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | # | Feature |
 | --- | --- |
 | 20.1 | Shelves with a pinned row (decided): favorites, videos, recently added, recently taken, people, places and map, memories, albums or spaces |
-| 20.2 | Quiet group: archive, locked, trash, shared links, partners, folders, on this device, cleanup, Free up space |
-| 20.3 | Pages: favorites, archive, trash (retention, empty, restore all), videos, recently added, recently taken |
+| 20.2 | Quiet group: each partner's photos, cleanup with its live line (today's photos and years), archive, locked, trash, shared links, partners, folders, on this device, cleanup, Free up space |
+| 20.3 | Pages: favorites, archive, trash (retention, empty, restore all); **new entries**, finished screens nothing opens today: videos, recently added, recently taken |
 | 20.4 | On this device: device albums and their pages |
 | 20.5 | Pin and unpin; sections for later slices and empty ones hidden |
 
@@ -502,8 +510,8 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | # | Feature |
 | --- | --- |
 | 25.1 | Lane at the top of Photos, from the server with local fallback; date sent as a plain date (e); no gap when empty (e) |
-| 25.2 | Player: auto-advance, tap forward and back, hold, swipe between memories, drag down, progress, epilogue; video ignores the autoplay setting (e) |
-| 25.3 | Save a memory, share, view in timeline (a space-only photo opens its space) (e) |
+| 25.2 | Player: auto-advance (owner; not in today's app) with hold to pause, tap forward and back, hold, swipe between memories, drag down, progress, epilogue; video ignores the autoplay setting (e) |
+| 25.3 | View in timeline (a space-only photo opens its space) (e) |
 | 25.4 | List with saved filter; generated memory types and their titles |
 
 **Milestone 1: the owner uses it every day**, after the offline day (Android 4.12) passes on both devices.
@@ -514,11 +522,11 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 
 | # | Feature |
 | --- | --- |
-| 21.1 | Search tab and mode: field with scope hint, smart search, suggestions, recent, sort (newest, oldest, relevance), total |
+| 21.1 | Search tab and mode: field with scope hint, smart search, suggestions, `@` for people only and `#` for tags only (neither runs smart search), backspace removes the query token (e), sort (newest, oldest, relevance), total |
 | 21.2 | Chips and sheets: people, places (countries, cities), tags (any, all), when (quick ranges, months, from and to) |
-| 21.3 | More filters: media type, favorites, rating, camera, album (any, in, not in, named), file name, description, OCR text, archived, untagged |
+| 21.3 | More filters: media type, favorites, rating, camera, album (any, in, not in), file name and description (disabled during a text search) (e), OCR text, archived, untagged |
 | 21.4 | Manage sections: hide, collapse, sort by count or name; persists (e); sections that cannot filter are greyed or hidden |
-| 21.5 | People sheet: people and pets, space people with token ids (e), selected, most photographed |
+| 21.5 | People sheet: people and pets, space people with token ids (e), selected, most photographed, up to seven recently updated, A to Z with unnamed last |
 | 21.6 | Scopes: photos, space, album, person, favorites, archive, videos, recently added and taken; a scope's own filter is not a removable chip (e) |
 | 21.7 | Similar photos and tag chips open Photos search from anywhere (e) |
 | 21.8 | Results: infinite scroll, rows incomplete so the viewer fetches (e), selection, scrubber |
@@ -529,18 +537,18 @@ The 628 recorded search and cleanup contracts run here and in 39.
 
 | # | Feature |
 | --- | --- |
-| 22.1 | Page from the server with fallback: search, sort (name, most photos, favorites first), filter (all, people, pets), refresh |
+| 22.1 | Page from the server with fallback: search, sort (most photos, name; favorites first is a tier, not a choice) (e), filter (all, people, pets) |
 | 22.2 | Person page: name, birthday and age, count, photos, search inside, options |
 | 22.3 | Add a name; edit name; edit birthday; space people through their own endpoints and thumbnails, read-only for viewers (e) |
-| 22.4 | Space people page; people shelf with space people |
+| 22.4 | Space people page (hidden only when face recognition is explicitly off) (e); people shelf with space people |
 
 **23. Details and edits**
 
 | # | Feature |
 | --- | --- |
 | 23.1 | Description, date and time with zone, rating with clear |
-| 23.2 | Tags: add, remove, view all; only if enabled; others' are read-only (e); from a selection |
-| 23.3 | Owner, appears in, people strip (server-resolved for others' photos, read-only), file facts, long-press copies (e) |
+| 23.2 | Tags: add, create in the picker, remove, view all; only if enabled; others' are read-only (e); from a selection |
+| 23.3 | Owner, appears in, people strip (server-resolved for others' photos, read-only; age when taken; tapping the person you came from goes back) (e), file facts, long-press copies (e) |
 | 23.4 | OCR overlay and its switch, text selection |
 | 23.5 | Date edit from a selection; troubleshoot page with cloud id and adjustment time |
 
@@ -557,21 +565,22 @@ The 628 recorded search and cleanup contracts run here and in 39.
 
 **27. Partners.** 27.1 add, remove; 27.2 in timeline switch; 27.3 partner page with its actions (share, download, albums).
 
-**28. Activity.** 28.1 album comments and likes, 28.2 per photo, 28.3 like from the viewer, 28.4 delete own, 28.5 counts; disabled albums.
+**28. Activity.** 28.1 album comments and likes, 28.2 per photo, 28.3 like from the viewer, 28.4 delete own, and the album owner anyone's, 28.5 counts; disabled albums.
 
 **29. Settings**
 
 | # | Feature |
 | --- | --- |
 | 29.1 | All sections of Android appendix C that apply, with today's defaults; searchable language picker |
-| 29.2 | Sync status: counts, sync device, sync server, hash, iCloud ids, export database, clear file cache, reset database (signs out first) |
+| 29.2 | Sync status: counts, sync device, sync server, hash, iCloud ids, export database (debug builds only, as today), clear file cache, reset database (signs out first) |
 | 29.3 | What's new page and one-time dialog, not after a fresh sign-in (e) |
 | 29.4 | Endpoint switching: Wi-Fi name, local address, ordered external addresses, disclosure first (e), location permission, also in background (e) |
 | 29.5 | Notifications permission; clear image cache; troubleshooting switch |
+| 29.6 | Two panes on iPad |
 
 **30. Locked folder.** 30.1 PIN create and enter; 30.2 Face ID or Touch ID; re-lock in background and on leaving (e); 30.3 lock and unlock from viewer and selection (device half gated by 11); 30.4 hidden in the app switcher; never in caches, widgets, notifications.
 
-**31. Share to, open in, links.** 31.1 share extension for photos, videos, files and links as today: list, remove, upload without opening the app, progress, failure, signed out; 31.2 "Open in Gallery" for images, deferred until sign-in (e); 31.3 links: memory, asset, album, space, people, activity; the parser accepts both web hosts and both public schemes, the preview registers only its own; locked assets never, trashed as trash (e).
+**31. Share to, open in, links.** 31.1 share extension for photos and videos (links and text are accepted today but upload nothing, so they are not offered): list, remove, upload without opening the app, progress, failure, signed out; 31.2 "Open in Gallery" for images and videos goes to the same upload page, kept until sign-in; 31.3 links: memory, asset, album, space, people, activity; the parser accepts both web hosts and both public schemes, the preview registers only its own; locked assets never, trashed as trash (e); `/albums/<id>/photos/<id>` opens the photo with its album, so comments and likes work; activity links do nothing when activity is off (e).
 
 **Milestone 2: TestFlight.**
 
@@ -581,13 +590,13 @@ The 628 recorded search and cleanup contracts run here and in 39.
 
 **33. Free up space.** 33.1 cutoff presets and custom; 33.2 keep favorites, type, albums (messaging albums kept on first use) (e); 33.3 preview, size, confirmation; iCloud shared albums excluded and said so; 33.4 live check and re-hash of every photo, inherited hashes never enough; skips as in "What may be freed" (4.5); system prompt in batches; 33.5 texts name iCloud and Recently Deleted. Gated by 11.
 
-**34. Editor.** 34.1 crop with ratios, free, original; 34.2 rotate; 34.3 flip; 34.4 reset, discard prompt, wait for the server's edit; offline disabled.
+**34. Editor.** 34.0 offered for still images only, not Live Photos or GIFs, not on servers before asset edits; existing edits are preloaded (e); 34.1 crop with ratios, free, original; 34.2 rotate; 34.3 flip; 34.4 reset, discard prompt, wait for the server's edit; offline disabled.
 
-**35. Widgets.** 35.1 random: album, favorites or all; album name; full color; empty falls back; 35.2 memories; 35.3 refresh and byte budget as today; 35.4 custom headers; 35.5 opens the photo; signed-out and error states; locked photos never.
+**35. Widgets.** 35.1 random: album, favorites or all; album name; full color; an empty album says so; 35.2 memories, falling back to random; 35.3 refresh as today, decode capped at twice the widget's long side; 35.4 custom headers; 35.5 opens the photo; signed-out and error states; locked photos never.
 
 **36. Folders view.** 36.1 tree, breadcrumbs, photos, sort, empty and error; no selection (e).
 
-**37. Slideshow and cast.** 37.1 slideshow: repeat, seconds, contain, cover, blurred, direction, from album and viewer; 37.2 cast: discovery, connect, photo, video with controls, while browsing, icon on main bars (e), a device-only photo stops it with a message (e).
+**37. Slideshow and cast.** 37.1 slideshow: repeat, seconds, contain, cover, blurred, direction, slow zoom (off with reduced motion), tap for controls, pause, jump to its settings, from album and viewer; 37.2 cast: discovery, connect, photo, video with controls, while browsing, icon on main bars (e), a device-only photo stops it with a message (e).
 
 **38. Spatial Scene and video moments.** 38.1 depth overlay with tilt, switch, unavailable state; a depth map made again on the web is picked up (no refresh button on mobile); 38.2 moments a person appears in a video, seek, none.
 
@@ -595,7 +604,7 @@ The 628 recorded search and cleanup contracts run here and in 39.
 
 | # | Feature |
 | --- | --- |
-| 39.1 | Overview: today's rewind, streak, quick wins, queues with counts, year; analysis progress |
+| 39.1 | Overview with pull to refresh: today's rewind, streak, quick wins, queues with counts, year; analysis progress |
 | 39.2 | Rewind deck: swipe and button modes, grid mode, keep, trash, favorite, undo, details, open in library, resume |
 | 39.3 | Finish: summary, review first, keep the rest, keep going; back asks apply, discard, keep going (e); apply partly failed |
 | 39.4 | Queues: screenshots, blurry (strictness, hide faces, reasons), space hogs (min size, type), duplicates, bursts |
