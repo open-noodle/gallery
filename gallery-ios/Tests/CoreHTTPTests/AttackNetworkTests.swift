@@ -74,7 +74,7 @@ struct AttackNetworkTests {
     #expect(rig.other.requests.isEmpty && rig.server.sent("/api/x").count == 2)
   }
 
-  /// What is repeated, on how many connections: nothing that changes something.
+  /// Nothing that changes something.
   @Test(arguments: ["GET", "POST", "PATCH", "PUT", "DELETE"])
   func whatIsRepeatedAndWhatIsNot(_ method: String) async throws {
     let port = Shared<UInt16>(0)
@@ -89,24 +89,6 @@ struct AttackNetworkTests {
     #expect(routed.relay.connections <= 3)
   }
 
-  /// The body that keeps these from being repeated arrives as any other.
-  @Test(arguments: ["PUT", "DELETE"])
-  func whatIsNotRepeatedIsSentAsGiven(_ method: String) async throws {
-    let rig = try await ConnectionRig()
-    let session = try await rig.signIn(nil, rig.server.at("nas.lan"))
-    for body in [nil, #"{"ids":["\u{E4}"]}"#] {
-      rig.server.forget()
-      #expect(await rig.call(method, "x", body, of: session) == nil)
-      let sent = try #require(rig.server.sent("/api/x").first)
-      #expect(sent.method == method && sent.text == body ?? "" && sent["Content-Length"] == "\(Data((body ?? "").utf8).count)" && sent["Transfer-Encoding"] == nil)
-    }
-    rig.server.set("/api/x", .json(#"{"message":"x"}"#, 401).with("WWW-Authenticate", "Basic realm=x"))
-    #expect(await rig.call(method, "x", "{}", of: session) == "unauthorized")
-    rig.server.set("/api/x", .json("{}", 403))
-    #expect(await rig.call(method, "x", "{}", of: session) == "forbidden")
-    #expect(rig.server.sent("/api/x").count == 3)
-  }
-
   /// A machine that asks for other credentials than the app has gets none.
   @Test(arguments: ["Basic realm=x", "Digest realm=x, nonce=y, qop=auth", "NTLM", "Negotiate", "Bearer"])
   func aChallengeIsNotAnswered(_ challenge: String) async throws {
@@ -118,6 +100,8 @@ struct AttackNetworkTests {
     _ = await rig.get("y", of: session)
     #expect(rig.server.requests.allSatisfy { $0["Authorization"] == nil && $0["Proxy-Authorization"] == nil })
     #expect(rig.server.sent("/api/x").count == 1)
+    #expect(await rig.call("PUT", "x", "{}", of: session) == "unauthorized")
+    #expect(rig.server.sent("/api/x").count == 2)
     _ = await rig.connection.check()
     rig.server.set("/api/socket.io", .json("{}", 401).with("WWW-Authenticate", challenge))
     #expect(await kind { try await rig.connection.openSocket(session, ["socket.io"]) } == "unreachable")

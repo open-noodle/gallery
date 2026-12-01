@@ -15,20 +15,24 @@ struct AttackServerTests {
   // MARK: Size
 
   @Test func anAnswerThatNeverEndsIsCutOff() async throws {
-    let server = try await RawServer(RawServer.endless)
+    let sent = Shared(0)
+    let server = try await RawServer(RawServer.endless(sent))
     let wire = wire(), url = server.endpoint
     await #expect(throws: ServerUnavailable.self) { try await wire.send(Outgoing(url: url, limit: 4_000_000)) }
     await eventually("the connection ended") { !server.ended.all.isEmpty }
+    #expect(sent.value < 60_000_000)
   }
 
   @Test func aSmallQuestionTakesNoLargeAnswer() async throws {
-    let server = try await RawServer(RawServer.endless)
+    let sent = Shared(0)
+    let server = try await RawServer(RawServer.endless(sent))
     let typed = try #require(ServerAddress.parse(server.endpoint.text))
     let found = try await Discovery(wire(), localNetworkDenied: { _ in false }, headers: { _ in [] }).resolve(typed)
-    #expect("\(found)" == "unreachable")
+    #expect("\(found)" == "unreachable" && sent.value < 60_000_000)
+    sent.value = 0
     let sign = SignInTransport(wire(), FakeNetwork(), server.endpoint, headers: [], token: nil, cookies: nil, guardian: .none)
     #expect(await kind { try await sign.execute(ApiRequest(method: "GET", path: ["server", "config"])) } == "unreachable")
-    #expect(Outgoing.small <= 4_000_000)
+    #expect(sent.value < 60_000_000)
   }
 
   @Test func aDecompressionBombIsCutOff() async throws {

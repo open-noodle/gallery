@@ -79,7 +79,7 @@ struct AttackAddressTests {
   /// What somebody else names is shown as the machine reads it: many scripts have letters that look alike.
   @Test(arguments: [
     "g\u{430}llery.example", "\u{430}\u{440}\u{440}\u{4CF}\u{435}.example", "galler\u{443}.example", "gallery.ex\u{430}mple", "\u{261}allery.example",
-    "xn--gllery-3ve.example", "\u{641}\u{648}\u{62A}\u{648}.example",
+    "xn--gllery-3nf.example", "\u{641}\u{648}\u{62A}\u{648}.example",
   ])
   func aHostThatLooksLikeAnotherIsShownAsWhatItIs(_ host: String) throws {
     guard let url = ServerURL("https://u:p@\(host):8443/api") else { return }

@@ -111,6 +111,15 @@ struct AttackDeviceTests {
     for word in ["hunter2", "127.0.0.1", "hidden-place", "s3cr3t", "oddvalue", "tok3n"] { #expect(!text.contains(word), "\(word): \(text)") }
   }
 
+  /// Each is tried where words begin, not from every letter.
+  @Test(.timeLimit(.minutes(1)), arguments: ["a.", "a-", "0:", "::", "a=", "key=", "\"", "://", "a://", "host ", "aA0", "1.", "cookie", " "])
+  func aLongLineOfAnyKindIsRedactedInTheEnd(_ piece: String) {
+    let redactor = Redactor()
+    redactor.rememberHeader("X-Odd", "value")
+    redactor.remember("a.a.a.a.a")
+    #expect(!redactor.redact(String(repeating: piece, count: 20_000)).contains("key=key"))
+  }
+
   /// One line is one entry: what came from outside makes no second one that looks like ours.
   @Test func aLineBreakInAMessageMakesNoEntryOfItsOwn() async throws {
     let folder = Folder()

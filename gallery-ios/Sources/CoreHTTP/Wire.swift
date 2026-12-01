@@ -73,9 +73,6 @@ struct Outgoing: Sendable, CustomReflectable {
   /// An answer of one thing, of many, and of one picture. Larger ones are nobody's.
   static let small = 1_000_000, data = 128_000_000, media = 256_000_000
 
-  /// Over plain http to another machine.
-  var isExposed: Bool { !url.isHTTPS && !url.isLoopback }
-
   var customMirror: Mirror { Mirror(self, children: ["method": method, "url": url]) }
 }
 
@@ -253,12 +250,6 @@ public final class Wire: Sendable {
     for (name, value) in outgoing.headers + identity.headers { request.setValue(value, forHTTPHeaderField: name) }
     let scope = outgoing.scope.flatMap { $0.server.sameOrigin(outgoing.url) ? $0 : nil }
     scope?.apply(&request, outgoing.url)
-    if outgoing.isExposed, ["PUT", "DELETE"].contains(outgoing.method) {
-      // `URLSession` does not send a body of this kind again by itself.
-      let body = outgoing.body ?? Data()
-      request.httpBodyStream = InputStream(data: body)
-      request.setValue("\(body.count)", forHTTPHeaderField: "Content-Length")
-    }
     if outgoing.pinned != nil {
       let standard = outgoing.url.port == (outgoing.url.isHTTPS ? 443 : 80)
       request.setValue(outgoing.url.host + (standard ? "" : ":\(outgoing.url.port)"), forHTTPHeaderField: "Host")
@@ -366,16 +357,17 @@ final class Flight: Sendable {
   }
 
   let later = Later<(Data, HTTPURLResponse)>()
+  /// Over plain http to another machine.
   let isExposed: Bool
-  /// `URLSession` sends these again by itself when their connection breaks, twice, on new connections within milliseconds
-  /// (measured, macOS 26).
+  /// `URLSession` sends a GET again by itself when its connection breaks, twice, on new connections within milliseconds
+  /// (measured, macOS 26), and may do so with what can be repeated.
   let isSentAgain: Bool
   private let limit: Int
   private let state = Mutex(State())
 
   init(_ outgoing: Outgoing) {
-    isExposed = outgoing.isExposed
-    isSentAgain = outgoing.method == "GET"
+    isExposed = !outgoing.url.isHTTPS && !outgoing.url.isLoopback
+    isSentAgain = outgoing.method != "POST" && outgoing.method != "PATCH"
     limit = outgoing.limit
   }
 

@@ -50,11 +50,14 @@ final class RawServer: Sendable {
 
   var endpoint: ServerURL { ServerURL("http://127.0.0.1:\(port)/api")! }
 
-  /// Spaces, until the other side hangs up.
-  static let endless: Talk = { connection, _ in
-    guard await connection.write(Data("HTTP/1.1 200 X\r\nContent-Type: application/json\r\n\r\n".utf8)) else { return }
-    let piece = Data(repeating: 0x20, count: 256 * 1024)
-    while await connection.write(piece) {}
+  /// Spaces, until the other side hangs up. `sent` is how many it took, with what is on the way.
+  static func endless(_ sent: Shared<Int> = Shared(0)) -> Talk {
+    { connection, _ in
+      guard await connection.write(Data("HTTP/1.1 200 X\r\nContent-Type: application/json\r\n\r\n".utf8)) else { return }
+      let piece = Data(repeating: 0x20, count: 256 * 1024)
+      // A client without a limit must not fill the machine.
+      while sent.value < 400_000_000, await connection.write(piece) { sent.change { $0 += piece.count } }
+    }
   }
 }
 

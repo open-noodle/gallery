@@ -191,6 +191,18 @@ struct AttackSignInTests {
     #expect(try await SignInRig(device).sessions.state.value == .signedOut)
   }
 
+  @Test func aSignInOnAFullDiskLeavesNobodySignedInAfterARestart() async throws {
+    let server = try await server(), rig = try await SignInRig(device)
+    let found = try await found(rig, server.url("/"))
+    let files = FileManager.default, folder = device.folder.url.path
+    try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder)
+    let result = name(try await rig.signIn.withPassword(found, "u@test", "password"))
+    try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder)
+    #expect(result.hasPrefix("failed") && rig.sessions.state.value == .signedOut)
+    #expect(try await SignInRig(device).sessions.state.value == .signedOut && tokens(on: device).isEmpty)
+    await eventually("the token is given back") { !server.sent("/api/auth/logout").isEmpty }
+  }
+
   // MARK: At once
 
   @Test func signingInAndOutAtOnceLeavesOneStateThatTheDeviceAgreesWith() async throws {
@@ -323,9 +335,9 @@ struct AttackSignInTests {
   /// A redirect names the host as the machine reads it, not as it looks.
   @Test func aRedirectToALookalikeIsAskedAboutByItsRealName() async throws {
     let server = try await server(), rig = try await SignInRig(device)
-    server.set("/.well-known/immich", .redirect("https://xn--gllery-3ve.example/", 302))
+    server.set("/.well-known/immich", .redirect("https://xn--gllery-3nf.example/", 302))
     let result = name(try await rig.signIn.find(server.url("/")))
-    #expect(result.hasSuffix(" https://xn--gllery-3ve.example"), "\(result)")
+    #expect(result.hasSuffix(" https://xn--gllery-3nf.example"), "\(result)")
   }
 
   /// Wherever it stands it cannot pass for the app's own words: no line breaks, nothing that turns the direction of text.
