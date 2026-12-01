@@ -10,7 +10,7 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -74,8 +74,7 @@ class DeviceIndexTest {
     tap("device-index")
   }
 
-  private fun assertFact(fact: String, within: Long = TIMEOUT) =
-    assertNotNull("$fact; ${device.findObjects(By.textContains(": ")).map { it.text }}", device.wait(Until.findObject(By.text(fact)), within))
+  private fun assertFact(fact: String, within: Long = TIMEOUT) = assertTrue("$fact is not shown", device.wait(Until.hasObject(By.text(fact)), within))
 
   private fun allow(vararg buttons: String) {
     tap("grant")
