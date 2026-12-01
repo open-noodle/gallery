@@ -18,6 +18,8 @@ final class FakeCleanup: CleanupServer {
     var failLoad: AppError?
     var refusesGroups: Set<String> = []
     var failStack = false
+    /// This page is answered only when released.
+    var holdPage = -1
   }
 
   struct Log: Sendable {
@@ -50,9 +52,20 @@ final class FakeCleanup: CleanupServer {
 
   func photos(_ monthDay: Int, year: Int) async throws -> [CleanupAsset] { try call("photos \(year)") { w, _ in w.years[year] ?? [] } }
 
+  private let held = Mutex<CheckedContinuation<Void, Never>?>(nil)
+  func release() { held.withLock { $0.take() }?.resume() }
+
   func page(_ queue: CleanupQueue, after cursor: String?, limit: Int, _ filters: CleanupFilters) async throws -> CleanupPage {
     await Task.yield()
-    return try call("page \(cursor ?? "-")") { w, log in
+    let answer = Result { try page(cursor, limit, filters) }
+    if state.withLock({ $0.0.holdPage == $0.1.pages.count }) {
+      await withCheckedContinuation { waiting in held.withLock { $0 = waiting } }
+    }
+    return try answer.get()
+  }
+
+  private func page(_ cursor: String?, _ limit: Int, _ filters: CleanupFilters) throws -> CleanupPage {
+    try call("page \(cursor ?? "-")") { w, log in
       log.pages.append(filters)
       if let error = w.failLoad { throw error }
       if w.failPages.contains(log.pages.count) { throw AppError.unreachable }
@@ -463,16 +476,21 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     #expect(await open(.rewind(monthDay: 1)).state.filters == nil)
   }
 
-  @Test func aPageOfAnOlderRoundIsDropped() async {
+  @Test func aPageOfAnOlderRoundIsDropped() async throws {
     let ids = queue(40)
+    server.change { $0.holdPage = 2 }
     let s = await open(.queue(.blurry))
     s.mark(Array(ids.prefix(15)), .keep)
+    try await until { server.log.pages.count == 2 }
     // The second page is on its way when the filters change.
+    server.change { $0.queue = photos(["n1", "n2"]); $0.holdPage = -1 }
     var strict = CleanupFilters(.blurry)
     strict.strictness = .strict
     await s.setFilters(strict)
-    await s.settled()
-    #expect(s.state.assets.map(\.id) == Array(ids.prefix(s.state.assets.count)) && s.state.load.isReady)
+    #expect(s.state.assets.map(\.id) == ["n1", "n2"])
+    server.release()
+    try await Task.sleep(for: .milliseconds(20))
+    #expect(s.state.assets.map(\.id) == ["n1", "n2"] && !s.state.hasMore && !s.state.loadingMore && s.state.load.isReady)
   }
 
   @Test func appliedPhotosLeaveTheQueue() async throws {
@@ -506,6 +524,7 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     first.mark("b3", .trash)
     first.mark("b55", .keep)
     await first.settled()
+    #expect(!first.state.restoredMarks)
     let calls = server.log.calls.count
     let second = await open(.queue(.blurry))
     #expect(second.state.marks.ids == ["b3", "b55"] && second.state.restoredMarks && second.state.assets.map(\.id) == Array(ids.prefix(60)))
