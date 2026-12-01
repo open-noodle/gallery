@@ -90,7 +90,7 @@ class MemoryArt(val cover: AssetDetails, val text: CardText, private val scale: 
   }
 
   private fun lay(text: String, paint: TextPaint, lines: Int, room: Int) = StaticLayout.Builder.obtain(text, 0, text.length, paint, room).setMaxLines(lines)
-    .setEllipsize(TextUtils.TruncateAt.END).setEllipsizedWidth(room).setIncludePad(false).setAlignment(Layout.Alignment.ALIGN_NORMAL)
+    .setEllipsize(TextUtils.TruncateAt.END).setEllipsizedWidth(room).setIncludePad(false).setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NORMAL).setAlignment(Layout.Alignment.ALIGN_NORMAL)
     .setTextDirection(if (scale.rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR).build()
 
   private fun bottom() = pad + (title?.height ?: 0) + (sub?.let { it.height + 2 * dp } ?: 0f) + if (text.birthday) CAKE * dp + 4 * dp else 0f

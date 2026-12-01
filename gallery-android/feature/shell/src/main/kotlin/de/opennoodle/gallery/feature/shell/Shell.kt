@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -59,6 +60,7 @@ import de.opennoodle.gallery.ui.design.shell.BackGesture
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.BackOrder
 import de.opennoodle.gallery.ui.design.shell.DockFold
+import de.opennoodle.gallery.ui.design.shell.LocalBackDepth
 import de.opennoodle.gallery.ui.design.shell.LocalBackOrder
 import de.opennoodle.gallery.ui.design.shell.LocalPolicy
 import de.opennoodle.gallery.ui.design.shell.OnBack
@@ -99,14 +101,20 @@ class SearchPage(val content: @Composable (ShellRoom) -> Unit)
 /** Draws a page of the stack. The second argument: settings show a section beside their list. */
 typealias DrawPage = @Composable (ShownPage, Boolean) -> Unit
 
-/** What the slices have registered. */
-class ShellContent(val tabs: List<TabPage>, val search: SearchPage?, val page: DrawPage)
+/** What lies over the bar and all pages, such as a memory that is played. While it [covers], nothing beneath it is drawn. */
+@Stable
+class OverHost {
+  var covers by mutableStateOf(false)
+}
+
+/** What the slices have registered. Back reaches [over] first. */
+class ShellContent(val tabs: List<TabPage>, val search: SearchPage?, val page: DrawPage, val over: (@Composable (OverHost) -> Unit)? = null)
 
 /** Everything of a session: tabs, bar, header, and the pages above them. Keyed by the session, so nothing of one outlives it. */
 @Composable
 fun Shell(state: ShellState, content: ShellContent, actions: ShellActions, modifier: Modifier = Modifier) {
   CompositionLocalProvider(LocalPolicy provides state.policy) {
-    Pages(state.navigation, actions::navigate, content.page, modifier.testTag("signed-in")) {
+    Pages(state.navigation, actions::navigate, content.page, modifier.testTag("signed-in"), content.over) {
       BoxWithConstraints(Modifier.fillMaxSize()) { Home(state, content, actions, ShellWindow.of(maxWidth, maxHeight), state.navigation.pages.isNotEmpty()) }
     }
   }
@@ -119,9 +127,11 @@ fun Pages(
   navigate: ((Navigation) -> Navigation) -> Unit,
   page: DrawPage,
   modifier: Modifier = Modifier,
+  over: (@Composable (OverHost) -> Unit)? = null,
   beneath: @Composable () -> Unit,
 ) {
   val order = remember { BackOrder() }
+  val host = remember { OverHost() }
   CompositionLocalProvider(LocalBackOrder provides order, LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
     PredictiveBackHandler(order.isWaited) { events ->
       order.go(flow { events.collect { emit(BackGesture(it.progress, it.swipeEdge == BackEventCompat.EDGE_RIGHT)) } })
@@ -130,7 +140,7 @@ fun Pages(
       val beside = maxWidth >= TWO_PANES
       val shown = remember(navigation, beside) { navigation.shown(beside) }
       PageStack(
-        shown, onLeave = { id -> navigate { it.leave(id) } },
+        shown, onLeave = { id -> navigate { it.leave(id) } }, isCovered = { host.covers },
         beneath = { covered ->
           Box(
             Modifier.fillMaxSize().layout { measurable, constraints ->
@@ -140,9 +150,13 @@ fun Pages(
           ) { beneath() }
         },
       ) { page(it, beside) }
+      if (over != null) CompositionLocalProvider(LocalBackDepth provides OVER) { over(host) }
     }
   }
 }
+
+/** Deeper than any page. */
+private const val OVER = 1_000
 
 /** From here on the settings show a section beside their list. */
 private val TWO_PANES = 600.dp

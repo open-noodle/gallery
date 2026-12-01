@@ -173,7 +173,7 @@ private fun cardWidth() = 160.dp
 private fun Skeleton() {
   val label = tr(S.loading)
   LazyVerticalGrid(
-    GridCells.Adaptive(cardWidth()), Modifier.fillMaxSize().clearAndSetSemantics { contentDescription = label }.testTag("memories-loading"),
+    GridCells.Adaptive(cardWidth()), Modifier.fillMaxSize().testTag("memories-loading").clearAndSetSemantics { contentDescription = label },
     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp), userScrollEnabled = false,
     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
