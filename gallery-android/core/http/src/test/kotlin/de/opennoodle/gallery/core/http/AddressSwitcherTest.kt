@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.http
 import de.opennoodle.gallery.core.api.AddressCheck
 import de.opennoodle.gallery.core.api.AddressSettings
 import de.opennoodle.gallery.core.api.CustomHeader
+import de.opennoodle.gallery.core.api.KnownAddress
 import de.opennoodle.gallery.core.api.ServerState
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionSecret
@@ -33,14 +34,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.net.InetAddress
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -84,7 +83,7 @@ class AddressSwitcherTest {
   private val tls = HeldCertificate.Builder().addSubjectAlternativeName("photos.test").build()
   private val trusts = HandshakeCertificates.Builder().addTrustedCertificate(tls.certificate).build()
   private val base by lazy {
-    galleryHttpClient(ClientIdentity("1", "m"), log).newBuilder().dns { listOf(InetAddress.getByName("127.0.0.1")) }
+    patientClient(log).newBuilder().dns { listOf(InetAddress.getByName("127.0.0.1")) }
       .sslSocketFactory(trusts.sslSocketFactory(), trusts.trustManager).build()
   }
   private lateinit var connection: ServerConnection
@@ -121,11 +120,13 @@ class AddressSwitcherTest {
   }
 
   private fun open() {
-    connection = ServerConnection(scope, sessions, base, { settings.state.value.headersFor(it) }, network, foreground, log)
+    val before = network.listeners
+    connection = ServerConnection(scope, sessions, base, { settings.state.value.headersFor(it) }, network, foreground, log, waits = patient)
     switcher = AddressSwitcher(
       scope, sessions, connection, settings, network, foreground,
       { asked.incrementAndGet(); wifi }, redactor, log,
     )
+    eventually("both listen to the network") { network.listeners == before + 2 }
   }
 
   private fun on() = runBlocking {
@@ -146,7 +147,9 @@ class AddressSwitcherTest {
   /** Once the screen has it. */
   private fun shown(): AddressSettings {
     val stored = settings.state.value.addresses
-    eventually("shown") { switcher.settings.value.let { s -> s.external.map { it.id } == stored.external.map { it.id } && s.wifi == stored.wifi && s.local?.id == stored.local?.id && s.disclosed == stored.disclosed && s.enabled == stored.enabled } }
+    fun shown(of: StoredAddress) = KnownAddress(of.id, AddressSwitcher.parse(of.address)!!.forDisplay())
+    val wanted = AddressSettings(stored.enabled, stored.disclosed, stored.wifi, stored.local?.let(::shown), stored.external.map(::shown))
+    eventually("shown") { switcher.settings.value == wanted }
     return switcher.settings.value
   }
 
@@ -155,14 +158,6 @@ class AddressSwitcherTest {
   private val endpoint get() = sessions.secret?.endpoint
 
   private fun choose() = runBlocking { switcher.choose() }
-
-  private fun eventually(what: String, condition: () -> Boolean) {
-    val deadline = System.nanoTime() + 8_000_000_000
-    while (!condition()) {
-      if (System.nanoTime() > deadline) fail(what)
-      Thread.sleep(10)
-    }
-  }
 
   // What Flutter's tests say
 
@@ -313,7 +308,7 @@ class AddressSwitcherTest {
   fun `it is kept before its check ends`() = runBlocking {
     start()
     val answer = CountDownLatch(1)
-    first.answers["/api/server/ping"] = { answer.await(5, TimeUnit.SECONDS); json("""{"res":"pong"}""") }
+    first.answers["/api/server/ping"] = { answer.awaitLong(); json("""{"res":"pong"}""") }
     val id = switcher.addExternal("${first.url}")!!
     val checking = launch(Dispatchers.Default) { switcher.check(id) }
     eventually("asked") { check(id) == AddressCheck.Checking && first.requests.isNotEmpty() }
@@ -327,7 +322,7 @@ class AddressSwitcherTest {
   fun `a late answer says nothing about another address, nor about one that is gone`() = runBlocking {
     start()
     val answer = CountDownLatch(1)
-    first.answers["/api/server/ping"] = { answer.await(5, TimeUnit.SECONDS); json("{}", 500) }
+    first.answers["/api/server/ping"] = { answer.awaitLong(); json("{}", 500) }
     val id = switcher.addExternal("${first.url}")!!
     val removed = switcher.addExternal("http://127.0.0.1:${first.web.port}")!!
     val checking = listOf(id, removed).map { launch(Dispatchers.Default) { switcher.check(it) } }
@@ -351,7 +346,7 @@ class AddressSwitcherTest {
     val asked = AtomicInteger()
     first.answers["/api/server/ping"] = {
       if (asked.incrementAndGet() == 1) {
-        answer.await(5, TimeUnit.SECONDS)
+        answer.awaitLong()
         json("{}", 500)
       } else {
         json("""{"res":"pong"}""")
@@ -655,7 +650,7 @@ class AddressSwitcherTest {
     val answer = CountDownLatch(1)
     first.answers["/api/users/me"] = {
       reached.complete(Unit)
-      answer.await(2, TimeUnit.SECONDS)
+      answer.awaitLong()
       json("""{"id":"${alice.userId}"}""")
     }
     on()

@@ -18,7 +18,6 @@ androidComponents.onVariants { variant -> variant.sources.assets?.addGeneratedSo
 dependencies {
   implementation(project(":core:api"))
   implementation(project(":core:backup"))
-  implementation(project(":core:backup"))
   implementation(project(":core:model"))
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
