@@ -36,33 +36,33 @@ struct FixtureCoverageTests {
     let tags: Set<String>
   }
 
-  static let pending: [String: Pending] = [
-    "sync/canonical-schema.json": Pending(slice: "6b", tags: []),
-    "sync/backfill_and_sync_ack": Pending(slice: "6b", tags: []),
-    "sync/deletes": Pending(slice: "6b", tags: []),
-    "sync/every_entity_type": Pending(slice: "6c", tags: ["fork"]),
-    "sync/favorites_viewer_a": Pending(slice: "6c", tags: ["fork"]),
-    "sync/favorites_viewer_b": Pending(slice: "6c", tags: ["fork"]),
-    "sync/fresh_sync_basics": Pending(slice: "6b", tags: []),
-    "sync/incomplete_stream": Pending(slice: "6b", tags: ["native-differs"]),
-    "sync/memory_links_before_memories": Pending(slice: "6d", tags: ["native-differs"]),
-    "sync/prune_reachability": Pending(slice: "6c", tags: ["fork"]),
-    "sync/request_types_gallery_declared": Pending(slice: "6b", tags: ["request-types"]),
-    "sync/request_types_gallery_rc_lying_version": Pending(slice: "6b", tags: ["request-types"]),
-    "sync/request_types_gallery_undeclared": Pending(slice: "6b", tags: ["request-types"]),
-    "sync/request_types_stock_3_4_2": Pending(slice: "6b", tags: ["request-types"]),
-    "sync/request_types_stock_declared_empty": Pending(slice: "6b", tags: ["request-types"]),
-    "sync/reset_stream_incomplete": Pending(slice: "6b", tags: ["flutter-only", "native-differs"]),
-    "sync/reset_then_resync": Pending(slice: "6b", tags: []),
-    "sync/resume_replay_idempotent": Pending(slice: "6b", tags: []),
-    "sync/stacks": Pending(slice: "6b", tags: []),
-    "sync/stock_server_subset": Pending(slice: "6b", tags: []),
-    "sync/unknown_entity_type": Pending(slice: "6b", tags: ["native-undefined"]),
-    "sync/updates_change_every_field": Pending(slice: "6c", tags: ["fork"]),
-  ]
+  static let pending: [String: Pending] = [:]
 
   /// Run by a test of another module: its file or folder, the test, and the tags that test handles.
-  static let elsewhere: [String: (test: String, tags: Set<String>)] = [:]
+  static let elsewhere: [String: (test: String, tags: Set<String>)] = [
+    "sync/canonical-schema.json": ("CanonicalExportTests", []),
+    "sync/backfill_and_sync_ack": ("SyncFixtureTests", []),
+    "sync/deletes": ("SyncFixtureTests", []),
+    "sync/every_entity_type": ("SyncFixtureTests", ["fork"]),
+    "sync/favorites_viewer_a": ("SyncFixtureTests", ["fork"]),
+    "sync/favorites_viewer_b": ("SyncFixtureTests", ["fork"]),
+    "sync/fresh_sync_basics": ("SyncFixtureTests", []),
+    "sync/incomplete_stream": ("SyncFixtureTests", ["native-differs"]),
+    "sync/memory_links_before_memories": ("SyncFixtureTests", ["native-differs"]),
+    "sync/prune_reachability": ("SyncFixtureTests", ["fork"]),
+    "sync/request_types_gallery_declared": ("SyncFixtureTests", ["request-types"]),
+    "sync/request_types_gallery_rc_lying_version": ("SyncFixtureTests", ["request-types"]),
+    "sync/request_types_gallery_undeclared": ("SyncFixtureTests", ["request-types"]),
+    "sync/request_types_stock_3_4_2": ("SyncFixtureTests", ["request-types"]),
+    "sync/request_types_stock_declared_empty": ("SyncFixtureTests", ["request-types"]),
+    "sync/reset_stream_incomplete": ("SyncFixtureTests", ["flutter-only", "native-differs"]),
+    "sync/reset_then_resync": ("SyncFixtureTests", []),
+    "sync/resume_replay_idempotent": ("SyncFixtureTests", []),
+    "sync/stacks": ("SyncFixtureTests", []),
+    "sync/stock_server_subset": ("SyncFixtureTests", []),
+    "sync/unknown_entity_type": ("SyncFixtureTests", ["native-undefined"]),
+    "sync/updates_change_every_field": ("SyncFixtureTests", ["fork"]),
+  ]
 
   /// Prose, not cases.
   static let prose: Set<String> = ["README.md", "sync/README.md"]
