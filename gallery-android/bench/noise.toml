@@ -1,0 +1,183 @@
+# Written by `tools/compare.py noise slice-3`. How far two medians of 3 of one build are apart, 99th percentile.
+tag = "slice-3"
+runs = 10
+
+[phone."fling days"]
+gap = 0.4
+over33 = 0
+total = 0.15
+ui = 0.02
+issue = 0.13
+
+[phone."(whole run)"]
+pss = 17
+
+[phone."scrub days"]
+gap = 8.27
+over33 = 0
+total = 0.1
+ui = 0.02
+issue = 0.03
+
+[phone."open and back"]
+gap = 0.33
+over33 = 0
+total = 0.09
+ui = 0.02
+issue = 0.02
+
+[phone."drag select"]
+gap = 0.05
+over33 = 0
+total = 0.09
+ui = 0.03
+issue = 0.02
+
+[phone."pinch out"]
+gap = 0.08
+over33 = 0
+total = 3.5
+ui = 0.05
+issue = 0.37
+
+[phone."fling dense"]
+gap = 0.07
+over33 = 0
+total = 0.29
+ui = 0.05
+issue = 0.09
+
+[phone."dwell dense"]
+gap = 0.06
+over33 = 0
+total = 0.1
+ui = 0.04
+issue = 0.04
+
+[phone."scrub sweep"]
+gap = 0.15
+over33 = 0
+total = 0.18
+ui = 0.03
+issue = 0.18
+
+[phone."scrub shake"]
+gap = 0.06
+over33 = 0
+total = 0.19
+ui = 0.03
+issue = 0.03
+
+[phone."scrub steps"]
+gap = 0.12
+over33 = 0
+total = 3.93
+ui = 0.08
+issue = 0.78
+
+[phone."wait: screen full"]
+wait = 14
+
+[phone."dense drag"]
+gap = 0.19
+over33 = 0
+total = 0.34
+ui = 0.02
+issue = 0.02
+
+[phone."pinch in"]
+gap = 8.35
+over33 = 0.01
+total = 2.7
+ui = 0.06
+issue = 2.09
+
+[tablet."fling days"]
+gap = 58.34
+over33 = 0.36
+total = 1.21
+ui = 0.29
+issue = 0.48
+
+[tablet."(whole run)"]
+pss = 29
+
+[tablet."scrub days"]
+gap = 8.28
+over33 = 0
+total = 1.06
+ui = 0.09
+issue = 0.33
+
+[tablet."open and back"]
+gap = 8.34
+over33 = 0.46
+total = 1.06
+ui = 0.12
+issue = 0.26
+
+[tablet."drag select"]
+gap = 0.11
+over33 = 0.48
+total = 1.82
+ui = 0.09
+issue = 0.45
+
+[tablet."pinch out"]
+gap = 16.67
+over33 = 0.24
+total = 6.93
+ui = 0.51
+issue = 4.77
+
+[tablet."fling dense"]
+gap = 0.01
+over33 = 0
+total = 1.24
+ui = 0.3
+issue = 0.77
+
+[tablet."dwell dense"]
+gap = 0.08
+over33 = 0
+total = 0.86
+ui = 0.21
+issue = 0.56
+
+[tablet."scrub sweep"]
+gap = 0.12
+over33 = 0
+total = 0.13
+ui = 0.08
+issue = 0.37
+
+[tablet."scrub shake"]
+gap = 0.12
+over33 = 0
+total = 1.28
+ui = 0.08
+issue = 0.18
+
+[tablet."scrub steps"]
+gap = 0.1
+over33 = 0
+total = 1.25
+ui = 0.25
+issue = 0.32
+
+[tablet."wait: screen full"]
+wait = 47
+
+[tablet."dense drag"]
+gap = 0.07
+over33 = 0
+total = 2.82
+ui = 0.38
+issue = 0.05
+
+[tablet."pinch in"]
+gap = 33.34
+over33 = 0.57
+total = 7.27
+ui = 0.18
+issue = 4.12

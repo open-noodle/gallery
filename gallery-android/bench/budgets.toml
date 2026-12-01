@@ -87,6 +87,16 @@ over33 = 7.0
 gap = 50
 over33 = 4.6
 
+# Misses of the sample, which has the prototype's one texture per photo on the large levels: their first upload holds up the
+# RenderThread. Shown on every run, and no worse than this. Slice 13 removes them with the sample.
+[tablet.known."fling days"]
+until = "slice 13"
+gap = 180
+stalls = 2
+[tablet.known."pinch out"]
+until = "slice 13"
+gap = 100
+
 # The least a difference has to be before it can be a regression, whatever the ten runs of one build say. One frame at 120 Hz
 # for gaps, which only come in whole frames.
 [floors]
