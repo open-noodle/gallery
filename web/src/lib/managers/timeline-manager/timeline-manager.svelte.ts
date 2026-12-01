@@ -19,7 +19,6 @@ import { WebsocketSupport } from '#lib/managers/timeline-manager/internal/websoc
 import { userPreferencesManager } from '#lib/managers/user-preferences-manager.svelte.ts';
 import { getAssetInfoQuery } from '#lib/queries/asset.query.ts';
 import { queryClient } from '#lib/queries/client.ts';
-import { getTimeBucketsQuery } from '#lib/queries/timeline.query.ts';
 import { updateStackedAssetInTimeline } from '#lib/utils/actions.ts';
 import { CancellableTask } from '#lib/utils/cancellable-task.ts';
 import {
