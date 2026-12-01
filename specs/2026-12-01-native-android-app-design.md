@@ -109,7 +109,7 @@ This repository, top-level `gallery-android/`, listed in `docs/fork/ownership.ym
 
 A new database on a **bundled** SQLite. It keeps Flutter's entity vocabulary (the same entities and relations, fork tables separate) and chooses its own storage: integers for time, compact ids and checksums, text for enums. Flutter's text dates and ordinal enums would cost speed and buy nothing, because remote data always comes from the server. The cross-app check compares a canonical export from each app.
 
-Room 3 or SQLDelight is settled by a spike (slice 6a). The winner must express the Space timeline queries as SQL close to the original, support partial unique indexes, notify on every table a query reads including subqueries, build a 200,000-row index within budget, and let `core:db` compile without Android. If the last fails, `core:db` becomes an Android module with an import check.
+**Settled by the spike** (`specs/research/2026-12-01-native-android-database-spike.md`): a thin layer of our own over `androidx.sqlite` and its bundled SQLite. Room cannot hold the schema (partial indexes, `WITHOUT ROWID`), SQLDelight runs the same SQLite on both sides only through a third-party alpha driver. The criteria were the Space timeline queries as SQL close to the original, partial unique indexes, notification on every table a query reads including subqueries, a 200,000-row index within budget, and `core:db` without Android. The timeline keeps the original's legs as separate queries whose results are combined in Kotlin; the original runs in a test as the oracle.
 
 ## 4. Architecture
 
@@ -157,7 +157,7 @@ Room 3 or SQLDelight is settled by a spike (slice 6a). The winner must express t
 
 The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of parallel arrays in order: row key (two longs), day, color, flags, section starts.
 
-- Database timelines: one query ordered `group_date DESC, created_at DESC, id` (or the scope's order) feeds headers and cells, so they cannot disagree.
+- Database timelines: one read ordered `group_date DESC, created_at DESC, row key DESC` (or the scope's order) feeds headers and cells, so they cannot disagree. The row key, not the id, breaks ties: it survives an upload, so a photo keeps its place.
 - The dominant color is computed from the thumbhash when a row is written. `localDateTime` is wall-clock time, never converted. Device-only photos keep their instant; their day is recomputed when the zone changes.
 - Changes are conflated: one build at a time, the next no sooner than five times the last build's duration unless the user caused it. Flag-only changes patch a copy. Pages and thumbnails key on (`AssetRef`, content version), never on position. First sync and hashing must not rebuild continuously.
 - Scroll position is an anchor `AssetRef` plus offset. Process death restores scope, density and anchor; the index is rebuilt.
@@ -617,7 +617,7 @@ On `main`: 372 test files, about 3,170 cases (v4.0 has slightly more). Dart cann
 | Allocations in our drawing code | 0 per frame |
 | Peak memory in front | 600 MB phone, 800 MB tablet |
 | Memory while uploading in the background | 200 MB, revised after measuring; also under the Android 17 memory limiter |
-| Index: full build at 200,000, incremental patch | 400 ms off the main thread, 16 ms. To be confirmed in slice 6a |
+| Index: full build at 200,000, incremental patch | 400 ms off the main thread, 16 ms. Confirmed on the A52 in slice 6a (380 and 5 ms) |
 | Years and Months | no worse than `6-months-density`, then improve |
 | Cold start to first photos | from a Flutter baseline measured in slice 13; offline the same within 10% |
 | A new device photo visible | 2 s |
