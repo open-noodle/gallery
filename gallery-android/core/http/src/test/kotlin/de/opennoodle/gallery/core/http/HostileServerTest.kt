@@ -231,6 +231,35 @@ class HostileServerTest {
   }
 
   @Test
+  fun `an answer in drops is given up, a slow one is not`() {
+    fun reads(secondsForABlock: Long, blocks: Int): Boolean {
+      var now = 0L
+      val drops = object : okio.Source {
+        var left = blocks
+        override fun read(sink: Buffer, byteCount: Long): Long {
+          if (left-- == 0) return -1
+          now += secondsForABlock * 1_000_000_000
+          sink.write(ByteArray(1_000))
+          return 1_000
+        }
+
+        override fun timeout() = okio.Timeout.NONE
+        override fun close() = Unit
+      }
+      val response = okhttp3.Response.Builder().request(Request.Builder().url("http://x/").build()).protocol(okhttp3.Protocol.HTTP_1_1).code(200).message("")
+        .body(object : okhttp3.ResponseBody() {
+          override fun contentType() = null
+          override fun contentLength() = -1L
+          override fun source() = drops.buffer()
+        }).build()
+      return runCatching { response.bytes(1_000_000) { now } }.isSuccess
+    }
+    assertTrue("a poor line", reads(2, 900))
+    assertTrue("one that hesitates at the start", reads(25, 1))
+    assertFalse(reads(9, 900))
+  }
+
+  @Test
   fun `a packed answer whose head never ends is cut off`() {
     val session = signIn()
     // The name of the packed file, which has to end with a zero byte, and what reads it waits for that.
@@ -383,11 +412,11 @@ class HostileServerTest {
     val session = signIn()
     server.answers["/api/x"] = { page().newBuilder().addHeader("Set-Cookie", "portal=1; Path=/").build() }
     call(session)
+    eventually("there again") { runBlocking { connection.check() } }
     server.answers["/api/photo"] = { redirect("${other.web.url("/photo")}", 302) }
     other.answers["/photo"] = { json("{}").newBuilder().addHeader("Set-Cookie", "bucket=1; Path=/").build() }
     runCatching { runBlocking { connection.fetchMedia(session, listOf("photo")) } }
     set()
-    eventually("there again") { runBlocking { connection.check() } }
     call(session)
     assertTrue(cookie().startsWith("immich_access_token="))
     assertNull(other.requests.single().headers["Cookie"])
@@ -436,7 +465,7 @@ class HostileServerTest {
 
   @Test
   fun `what comes from outside makes no entry of its own, and does not fill the log`() {
-    log.write(de.opennoodle.gallery.core.api.LogLevel.Error, "x", "first\n2026-12-01T10:00:00Z E session: the server ended the session\r\n2026-12-01T10:00:00Z E y: z 2026-12-01T10:00:00Z E q: r")
+    log.write(de.opennoodle.gallery.core.api.LogLevel.Error, "x", "first\n2026-12-01T10:00:00Z E session: the server ended the session\r\n2026-12-01T10:00:00Z E y: z\u20282026-12-01T10:00:00Z E q: r")
     log.write(de.opennoodle.gallery.core.api.LogLevel.Error, "x", "z ".repeat(500_000))
     val lines = log.tail(100)
     assertEquals(emptyList<String>(), lines.filter { it.startsWith("2026-12-01T10:00:00Z") })

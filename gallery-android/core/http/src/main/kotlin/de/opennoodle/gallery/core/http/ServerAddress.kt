@@ -17,12 +17,46 @@ data class ServerAddress(val url: HttpUrl) {
   }
 }
 
-/** How an address is shown: the host in its own script, without user name, password and the `/api` every endpoint ends in. */
-fun HttpUrl.forDisplay(): String {
-  val host = IDN.toUnicode(host, IDN.ALLOW_UNASSIGNED).let { if (':' in it) "[$it]" else it }
+/**
+ * How an address the user typed is shown: without user name, password and the `/api` every endpoint ends in, the host in its own
+ * script where no other one can be taken for it ([unicodeHost]).
+ */
+fun HttpUrl.forDisplay(): String = shown(unicodeHost() ?: host)
+
+/** The same with the host as machines read it, for an address somebody else named and for questions. */
+fun HttpUrl.inAscii(): String = shown(host)
+
+private fun HttpUrl.shown(name: String): String {
+  val host = if (':' in name) "[$name]" else name
   val port = if (port == HttpUrl.defaultPort(scheme)) "" else ":$port"
   val path = encodedPath.removeSuffix("/").removeSuffix("/api")
   return "$scheme://$host$port$path"
+}
+
+/**
+ * Many scripts have letters that look like those of another. So only a host that is all of one: Latin with the accents of
+ * European languages, or another one in every part, the last too, whose registry takes no other. Null for any other.
+ */
+private fun HttpUrl.unicodeHost(): String? {
+  if ("xn--" !in host) return null
+  val name = IDN.toUnicode(host, IDN.ALLOW_UNASSIGNED)
+  val letters = name.codePoints().toArray().filterNot { it == '.'.code || it == '-'.code || it in '0'.code..'9'.code }
+  fun isLatin(point: Int) = point in 'a'.code..'z'.code || (point in 0xDF..0x17E && point !in NOT_ACCENTED)
+  val scripts = letters.mapTo(HashSet()) { scriptOf(it) }
+  val isOther = scripts.size == 1 && scripts.single().let { it != null && it != Character.UnicodeScript.LATIN } &&
+    letters.none { Character.getDirectionality(it).let { to -> to == Character.DIRECTIONALITY_RIGHT_TO_LEFT || to == Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC } }
+  // And it has to be the same when it is typed.
+  return name.takeIf { (letters.all(::isLatin) || isOther) && "https://$it/".toHttpUrlOrNull()?.host == host }
+}
+
+/** Division, dotless i, kra, l with a dot, n with an apostrophe. */
+private val NOT_ACCENTED = setOf(0xF7, 0x131, 0x138, 0x140, 0x149)
+
+private fun scriptOf(point: Int): Character.UnicodeScript? = when (val script = Character.UnicodeScript.of(point)) {
+  Character.UnicodeScript.HIRAGANA, Character.UnicodeScript.KATAKANA, Character.UnicodeScript.HANGUL, Character.UnicodeScript.BOPOMOFO -> Character.UnicodeScript.HAN
+  Character.UnicodeScript.COMMON -> if (point == 0x30FC) Character.UnicodeScript.HAN else null
+  Character.UnicodeScript.INHERITED, Character.UnicodeScript.UNKNOWN -> null
+  else -> script
 }
 
 /** What credentials belong to: scheme, host and port. */
@@ -57,5 +91,26 @@ internal fun isPrivateHost(host: String): Boolean = when {
 internal fun isPrivate(address: InetAddress): Boolean {
   if (address.isSiteLocalAddress || address.isLinkLocalAddress || address.isLoopbackAddress || address.isAnyLocalAddress) return true
   val bytes = address.address.map { it.toInt() and 0xff }
-  return if (bytes.size == 4) bytes[0] == 100 && bytes[1] in 64..127 else bytes[0] and 0xfe == 0xfc
+  if (bytes.size == 4) return bytes[0] == 0 || (bytes[0] == 100 && bytes[1] in 64..127)
+  // Unique local, and what a network's own translator makes addresses of (RFC 8215).
+  if (bytes[0] and 0xfe == 0xfc || bytes.subList(0, 6) == listOf(0, 0x64, 0xff, 0x9b, 0, 1)) return true
+  return translated(bytes).any { isPrivate(InetAddress.getByAddress(ByteArray(4) { i -> it[i].toByte() })) }
+}
+
+/** The IPv4 addresses that somebody on the way makes of an IPv6 one. Nothing of it is this device, even 127.0.0.1. */
+private fun translated(bytes: List<Int>): List<List<Int>> {
+  val head = bytes.subList(0, 12)
+  val last = bytes.subList(12, 16)
+  val zeros = List(12) { 0 }
+  return when {
+    // A network without IPv4 (RFC 6052), the oldest form, SIIT.
+    head == listOf(0, 0x64, 0xff, 0x9b) + zeros.take(8) || head == zeros || head == zeros.take(8) + listOf(0xff, 0xff, 0, 0) -> listOf(last)
+    // 6to4.
+    bytes[0] == 0x20 && bytes[1] == 2 -> listOf(bytes.subList(2, 6))
+    // Teredo: its server, and its client upside down.
+    bytes.subList(0, 4) == listOf(0x20, 1, 0, 0) -> listOf(bytes.subList(4, 8), last.map { it xor 0xff })
+    // ISATAP.
+    bytes[8] and 0xfd == 0 && bytes.subList(9, 12) == listOf(0, 0x5e, 0xfe) -> listOf(last)
+    else -> emptyList()
+  }
 }

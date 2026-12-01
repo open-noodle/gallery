@@ -10,6 +10,7 @@ import de.opennoodle.gallery.core.api.UnverifiedNetwork
 import de.opennoodle.gallery.core.http.FakeServer.Companion.json
 import de.opennoodle.gallery.core.http.FakeServer.Companion.page
 import de.opennoodle.gallery.core.http.FakeServer.Companion.redirect
+import de.opennoodle.gallery.core.http.FakeServer.Companion.refusal
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
@@ -90,14 +91,14 @@ class ServerConnectionTest {
       if ("immich_access_token=$token" in request.headers["Cookie"].orEmpty()) {
         json("""{"id":"${account.userId}","email":"x","name":"x"}""")
       } else {
-        json("""{"message":"Invalid user token"}""", 401)
+        refusal()
       }
     }
   }
 
   private fun FakeServer.endNow() {
-    answers["/api/users/me"] = { json("""{"message":"Invalid user token"}""", 401) }
-    answers["/api/x"] = { json("""{"message":"Invalid user token"}""", 401) }
+    answers["/api/users/me"] = { refusal() }
+    answers["/api/x"] = { refusal() }
   }
 
   /** Every host is this machine, as a home network's DNS would have it. */
@@ -261,7 +262,7 @@ class ServerConnectionTest {
   fun `another user's server, another machine and a portal get nothing and end nothing`() {
     for (answer in listOf(
       { json("""{"id":"${bob.userId}"}""") },
-      { json("""{"message":"Invalid user token"}""", 401) },
+      { refusal() },
       { page() },
       { json("""{"hello":1}""") },
       { json("{}", 500) },
@@ -412,7 +413,7 @@ class ServerConnectionTest {
   fun `a 401 of one request alone ends nothing`() {
     connect()
     val session = signIn()
-    server.answers["/api/x"] = { json("""{"message":"Elevated permission is required"}""", 401) }
+    server.answers["/api/x"] = { refusal("Elevated permission is required") }
     assertEquals(AppError.Unauthorized, get())
     eventually("asked") { "/api/users/me" in server.paths }
     assertStaysSignedIn(session)
@@ -428,7 +429,7 @@ class ServerConnectionTest {
     server.answers["/api/x"] = { page(401) }
     server.answers["/api/users/me"] = { page(401) }
     assertEquals(AppError.Unreachable, get())
-    server.answers["/api/x"] = { json("""{"message":"x"}""", 401) }
+    server.answers["/api/x"] = { refusal("x") }
     server.answers["/api/users/me"] = { json("", 401) }
     runBlocking { connection.check() }
     get()
@@ -442,7 +443,7 @@ class ServerConnectionTest {
     val hold = CountDownLatch(1)
     server.answers["/api/slow"] = {
       hold.await(5, TimeUnit.SECONDS)
-      json("""{"message":"Invalid user token"}""", 401)
+      refusal()
     }
     val late = Thread { get("slow") }.apply { start() }
     eventually("sent") { "/api/slow" in server.paths }
@@ -460,9 +461,9 @@ class ServerConnectionTest {
     val hold = CountDownLatch(1)
     server.answers["/api/x"] = {
       hold.await(5, TimeUnit.SECONDS)
-      json("""{"message":"Invalid user token"}""", 401)
+      refusal()
     }
-    server.answers["/api/users/me"] = { json("""{"message":"Invalid user token"}""", 401) }
+    server.answers["/api/users/me"] = { refusal() }
     val inFlight = Thread { get() }.apply { start() }
     eventually("sent") { "/api/x" in server.paths }
     network.moveTo("friend")

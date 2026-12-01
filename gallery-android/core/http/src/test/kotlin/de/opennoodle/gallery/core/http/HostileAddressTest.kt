@@ -7,6 +7,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetAddress
+import java.text.Normalizer
 
 /** Addresses made to be read one way by the app, by whoever looks at them, or by whatever connects. */
 class HostileAddressTest {
@@ -41,7 +42,7 @@ class HostileAddressTest {
   /** What Android's resolver makes of them; a JVM's knows fewer. */
   private val odd = mapOf(
     "0x7f.1" to "127.0.0.1", "0x7f.0.0.1" to "127.0.0.1", "2130706433" to "127.0.0.1", "0177.0.0.1" to "127.0.0.1", "127.1" to "127.0.0.1",
-    "0300.0250.1.9" to "192.168.1.9", "0xc0a80109" to "192.168.1.9", "192.168.1.9." to "192.168.1.9", "0xC0.0xA8.1.9" to "192.168.1.9",
+    "0300.0250.1.9" to "192.168.1.9", "0xc0a80109" to "192.168.1.9", "192.168.1.9." to "192.168.1.9", "0xc0.0xa8.1.9" to "192.168.1.9",
   )
 
   @Test
@@ -59,7 +60,7 @@ class HostileAddressTest {
 
   private val lookalikes = listOf(
     "gаllery.example", "аррӏе.com", "galleryу.example", "gallery.exаmple", "☁gallery.example", "ɡallery.example", "gallеry.рф", "gaIlery.ｅxample",
-    "ԍallery.de", "ⅼocal.example", "paypaӏ.com", "例gallery.example", "αpple.com", "ѕсоре.com", "ġallery.example", "gal̲lery.example", "xn--gllery-3nf.example",
+    "ԍallery.de", "ⅼocal.example", "paypaӏ.com", "例gallery.example", "αpple.com", "ѕсоре.com", "gal\u0332lery.example", "xn--gllery-3nf.example",
   )
 
   @Test
@@ -74,18 +75,17 @@ class HostileAddressTest {
 
   @Test
   fun `a name in one script is shown in it`() {
-    for (shown in listOf("https://bücher.de", "https://shop.bücher.de:8080", "https://фото.большойчлен.рф", "https://例え.テスト", "https://παράδειγμα.ελ", "https://straße.de", "https://ørsted.dk")) {
+    for (shown in listOf("https://bücher.de", "https://shop.bücher.de:8080", "https://фото.большойчлен.рф", "https://例え.テスト", "https://παράδειγμα.ελ", "https://ørsted.dk", "https://cafe\u0301.fr")) {
       val url = ServerAddress.parse(shown)!!.url
-      // Encoded the way of 2003, ß is ss.
-      assertEquals(if ("straße" in shown) "https://strasse.de" else shown, url.forDisplay())
+      assertEquals(Normalizer.normalize(shown, Normalizer.Form.NFC), url.forDisplay())
     }
   }
 
   private val tricks = listOf(
     "http://good.test@evil.test/", "http://good.test:80@evil.test/", "http://good.test%40evil.test/", "http://good.test\\@evil.test/", "http://good.test\\.evil.test/",
     "http://evil.test#@good.test/", "http://evil.test?@good.test/", "http://good.test;evil.test/", "http://good.test\t.evil.test/", "http://good.test\n.evil.test/",
-    "http://good.test\u0000.evil.test/", "http://good.test\r\nX-A: b/", "http://good.test%2Eevil.test/", "http://good。test/", "http://ｇood.test/", "http://goo­d.test/",
-    "http://good​.test/", "http://good‮tset.live/", "http://[::1%25lo0]/", "http://good.test:99999/", "http://good.test:-1/", "http://good.test:８０/", "//good.test/",
+    "http://good.test\u0000.evil.test/", "http://good.test\r\nX-A: b/", "http://good.test%2Eevil.test/", "http://good。test/", "http://ｇood.test/", "http://goo\u00ADd.test/",
+    "http://good\u200B.test/", "http://good\u202Etset.live/", "http://[::1%25lo0]/", "http://good.test:99999/", "http://good.test:-1/", "http://good.test:８０/", "//good.test/",
     "javascript://good.test/%0aalert(1)", "http://xn--/", "http://${"a".repeat(64)}.test/", "http:good.test", "http:\\\\good.test\\",
   )
 

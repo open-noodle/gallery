@@ -39,11 +39,21 @@ class RequestScope(
     val all = listOfNotNull(
       cookies?.load(request.url)?.ifEmpty { null }?.joinToString("; ") { "${it.name}=${it.value}" },
       headers.firstOrNull { it.name.equals("Cookie", ignoreCase = true) && it.canBeSent }?.value,
-      token?.let { "immich_access_token=$it; immich_auth_type=password; immich_is_authenticated=true" },
+      token?.takeIf(CookieText::isValue)?.let { "immich_access_token=$it; immich_auth_type=password; immich_is_authenticated=true" },
     )
     if (all.isNotEmpty()) builder.header("Cookie", all.joinToString("; "))
     return builder.build()
   }
+}
+
+/** A cookie's value (RFC 6265): nothing that ends it, begins another or reaches over the next. */
+object CookieText {
+  private val value = Regex("[!#-+\\--:<-\\[\\]-~]{1,4096}")
+  private val name = Regex("[!#$%&'*+.^_`|~0-9A-Za-z-]{1,256}")
+
+  fun isValue(text: String) = value.matches(text)
+
+  internal fun isName(text: String) = name.matches(text)
 }
 
 internal val CustomHeader.canBeSent: Boolean
@@ -74,7 +84,8 @@ internal object CredentialsInterceptor : Interceptor {
     if (scope == null || !scope.server.sameOrigin(request.url)) return chain.proceed(request)
     scope.guard.objection(request.url, chain.connection())?.let { throw it }
     val response = chain.proceed(scope.apply(request))
-    scope.cookies?.save(request.url, Cookie.parseAll(request.url, response.headers))
+    // Not from a page where data belongs: nobody signs in to a portal here.
+    if (!with(HttpTransport) { response.isForeign() }) scope.cookies?.save(request.url, Cookie.parseAll(request.url, response.headers))
     return response
   }
 }
@@ -127,6 +138,8 @@ class ProxyCookies(
     val expiresAt: Long,
     val secure: Boolean,
   ) {
+    internal val isClean get() = CookieText.isName(name) && (value.isEmpty() || CookieText.isValue(value))
+
     override fun toString() = "StoredCookie($name)"
   }
 
@@ -147,18 +160,21 @@ class ProxyCookies(
 
   @Synchronized
   private fun load(epoch: Int, url: HttpUrl): List<StoredCookie> = if (epoch != number) emptyList() else cookies.filter {
-    it.origin == url.origin && it.expiresAt > now() && (url.isHttps || !it.secure) && matches(url.encodedPath, it.path)
+    it.isClean && it.origin == url.origin && it.expiresAt > now() && (url.isHttps || !it.secure) && matches(url.encodedPath, it.path)
   }
 
   private fun matches(path: String, of: String) = path == of || (path.startsWith(of) && (of.endsWith("/") || path[of.length] == '/'))
 
   @Synchronized
   private fun save(epoch: Int, url: HttpUrl, received: List<Cookie>) {
-    val foreign = received.filterNot { it.name.startsWith("immich_", ignoreCase = true) }
+    val foreign = received.filter { !it.name.startsWith("immich_", ignoreCase = true) && CookieText.isName(it.name) && (it.value.isEmpty() || CookieText.isValue(it.value)) }
     if (epoch != number || foreign.isEmpty()) return
     cookies.removeAll { old -> foreign.any { old.origin == url.origin && it.name == old.name && it.path == old.path } }
     cookies += foreign.filter { it.expiresAt > now() }.map { StoredCookie(url.origin, it.name, it.value, it.path, it.expiresAt, it.secure) }
     while (cookies.size > MAX) cookies.removeAt(0)
+    // All of them go along with every request, and a server refuses headers that are too large.
+    val here = cookies.filter { it.origin == url.origin }.toMutableList()
+    while (here.size > MOST_OF_ONE || here.sumOf { it.name.length + it.value.length + 3 } > LARGEST_OF_ONE) cookies.remove(here.removeAt(0))
     write()
   }
 
@@ -182,6 +198,8 @@ class ProxyCookies(
 
   companion object {
     private const val MAX = 100
+    private const val MOST_OF_ONE = 20
+    private const val LARGEST_OF_ONE = 8_000
     val serializer = ListSerializer(StoredCookie.serializer())
   }
 }
