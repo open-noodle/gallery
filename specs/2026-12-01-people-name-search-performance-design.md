@@ -1,8 +1,10 @@
 # People name search, name first
 
-Fixes #1234: on a large library with shared spaces, every keystroke in a people name search (`GET /search/person`
-with `withSharedSpaces=true`, used by the people picker, the face name field and the global search) takes seconds,
-while the same search without spaces answers in milliseconds.
+Part of #1234 (the name search; the People page is separate): on a large library, every keystroke in a people name
+field takes seconds. The web app asks for people including shared spaces (`GET /search/person?withSharedSpaces=true`)
+in the people picker, the face name field and the global search, so the library owner and space members alike go
+through the identity search, while the owner-only search (`withSharedSpaces=false`) answers the same full name in
+milliseconds.
 
 ## Problem
 
@@ -30,9 +32,7 @@ same time for a one-letter term, a full name and a term without any match (proto
 the time in `accessible_faces` and the aggregate over all its identities; the name filter then keeps a few hundred
 profiles.
 
-Face recognition in videos (#1261, #1283, #1310, #1315, #1325, off by default) makes this weigh more: one run on a
-library of about 95k assets with 779 videos left about 7,200 video faces, 87 % of them unassigned, and about 120 new
-persons (#1306), and naming, checking, merging and assigning each of them goes through this search.
+Face recognition in videos (5.11) adds many new unnamed faces, so these fields are used even more.
 
 This is the case `specs/2026-05-01-global-face-identities-design.md` warns about ("avoid `COUNT(DISTINCT ...)` across an
 unbounded identity set in hot paths").
@@ -149,6 +149,13 @@ for the member (43 and 35); for a term that matches no name only the empty new r
 query reads its rows from name-matching profiles only). On the production database the oracle ran eight terms per
 viewer (four letters, four two-letter terms): 0 differences. Two-letter terms beyond those, and profile names, were not run on the copy.
 
+Why v5.9.0 and not main: the production system has not been updated to the current release yet, and the slowness only
+shows at this size. The part this change removes is the same on main: in
+`server/src/queries/face.identity.repository.sql`, the `searchAccessiblePeople` query on main still builds
+`timeline_spaces` and `accessible_faces` before the name filter, unchanged from v5.9.0; main only adds per-profile checks
+after that (pet rule, embedded faces, favourites). The new query is this branch's query, run against the v5.9.0 schema
+with the one substitution above.
+
 ## Testing
 
 - `server/src/repositories/face-identity.repository.spec.ts`: `isNameFirstSearchTerm`, and which query each term
@@ -166,5 +173,5 @@ viewer (four letters, four two-letter terms): 0 differences. Two-letter terms be
 ## Open question for the maintainer
 
 The owner-only search (`PersonRepository.getByName`) matches with `f_unaccent` and word similarity, the identity search
-with plain `ILIKE`, so "Jose" finds "José" only without spaces. Should the identity search follow `f_unaccent`? Out of
-scope here, because it changes results.
+with plain `ILIKE`, so "Jose" finds "José" only in the owner-only search (`withSharedSpaces=false`). Should the identity
+search follow `f_unaccent`? Out of scope here, because it changes results.
