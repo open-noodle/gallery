@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import android.os.SystemClock
 import java.nio.ByteBuffer
 import kotlin.math.min
 
@@ -43,6 +44,10 @@ object BitmapGraphics : PageGraphics<Bitmap> {
 
   // One at a time: the driver makes the screen's own thread wait behind all who give it pictures.
   private val uploading = Any()
+
+  // Pages are large, and where everything is at hand a screen of them is ready at once: a frame or two lies between them.
+  private val between = Any()
+  private const val BETWEEN_MS = 12L
 
   override fun toScreen(picture: Bitmap): Bitmap {
     val screen = synchronized(uploading) { picture.copy(Bitmap.Config.HARDWARE, false) } ?: return picture
@@ -94,7 +99,9 @@ object BitmapGraphics : PageGraphics<Bitmap> {
       blur.recycle()
     }
 
-    override fun snapshot(): Bitmap? = synchronized(uploading) { bitmap.copy(Bitmap.Config.HARDWARE, false) }
+    override fun snapshot(): Bitmap? = synchronized(between) {
+      synchronized(uploading) { bitmap.copy(Bitmap.Config.HARDWARE, false) }.also { SystemClock.sleep(BETWEEN_MS) }
+    }
 
     override fun recycle() = bitmap.recycle()
   }

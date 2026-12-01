@@ -3,6 +3,7 @@ package de.opennoodle.gallery.ui.timeline
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RenderNode
+import androidx.core.graphics.withTranslation
 import kotlin.math.ceil
 
 /**
@@ -54,10 +55,7 @@ internal class TextLayer(private val paint: Paint, text: String = "") {
     val layer = layer ?: return
     if (c.isHardwareAccelerated) {
       layer.alpha = alpha
-      val save = c.save()
-      c.translate(x - around, baseline - ascent - around)
-      c.drawRenderNode(layer)
-      c.restoreToCount(save)
+      c.withTranslation(x - around, baseline - ascent - around) { drawRenderNode(layer) }
     } else {
       paint.color = color
       paint.alpha = (255 * alpha).toInt()

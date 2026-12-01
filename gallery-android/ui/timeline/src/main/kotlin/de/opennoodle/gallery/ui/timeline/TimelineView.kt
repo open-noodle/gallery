@@ -17,7 +17,10 @@ import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.EdgeEffect
 import android.widget.OverScroller
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withRotation
 import androidx.core.view.ViewCompat
+import androidx.core.widget.EdgeEffectCompat
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.TimelineAnchor
 import de.opennoodle.gallery.core.api.anchorAt
@@ -565,11 +568,8 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
       more = glowTop.draw(canvas)
     }
     if (!glowBottom.isFinished) {
-      val save = canvas.save()
-      canvas.rotate(180f, width / 2f, height / 2f)
       glowBottom.setSize(width, height)
-      more = glowBottom.draw(canvas) || more
-      canvas.restoreToCount(save)
+      canvas.withRotation(180f, width / 2f, height / 2f) { more = glowBottom.draw(this) || more }
     }
     if (more) postInvalidateOnAnimation()
   }
@@ -583,9 +583,11 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
 
   override fun onDraw(canvas: Canvas) {
     val now = clock()
-    val save = canvas.save()
     // Nothing of the grid leaves its own area, whatever is beside it.
-    canvas.clipRect(0, 0, width, height)
+    canvas.withClip(0, 0, width, height) { frame(this, now) }
+  }
+
+  private fun frame(canvas: Canvas, now: Long) {
     if (model.hasPhotos && pictures != null) {
       painter.isPreparing = isPrepared
       painter.isScrubbing = mode == Mode.Scrub
@@ -605,7 +607,6 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     } else if (isLoading) {
       painter.paintSkeleton(canvas)
     }
-    canvas.restoreToCount(save)
   }
 
   private fun paint() {
@@ -913,13 +914,13 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
   private fun drag(dy: Float, x: Float) {
     var d = -dy.toDouble()
     val place = x / width
-    if (d > 0 && glowTop.distance > 0f) d += glowTop.onPullDistance((-d / height).toFloat(), place) * height
-    if (d < 0 && glowBottom.distance > 0f) d -= glowBottom.onPullDistance((d / height).toFloat(), 1 - place) * height
+    if (d > 0 && EdgeEffectCompat.getDistance(glowTop) > 0f) d += EdgeEffectCompat.onPullDistance(glowTop, (-d / height).toFloat(), place) * height
+    if (d < 0 && EdgeEffectCompat.getDistance(glowBottom) > 0f) d -= EdgeEffectCompat.onPullDistance(glowBottom, (d / height).toFloat(), 1 - place) * height
     val before = model.scroll
     moveTo(before + d, byUser = true)
     val over = d - (model.scroll - before)
-    if (over < -.5) glowTop.onPullDistance((-over / height).toFloat(), place)
-    if (over > .5) glowBottom.onPullDistance((over / height).toFloat(), 1 - place)
+    if (over < -.5) EdgeEffectCompat.onPullDistance(glowTop, (-over / height).toFloat(), place)
+    if (over > .5) EdgeEffectCompat.onPullDistance(glowBottom, (over / height).toFloat(), 1 - place)
   }
 
   internal fun tapped(position: Int) {

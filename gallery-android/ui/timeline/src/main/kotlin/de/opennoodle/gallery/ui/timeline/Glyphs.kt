@@ -7,6 +7,7 @@ import android.graphics.DashPathEffect
 import android.graphics.Paint
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.core.graphics.createBitmap
 
 /** The marks of tiles as small bitmaps with their own soft shadow: one draw each, and no blur while drawing. */
 internal class Glyphs private constructor(val size: Float, dp: Float) {
@@ -14,7 +15,7 @@ internal class Glyphs private constructor(val size: Float, dp: Float) {
 
   private fun make(body: (Canvas, Paint) -> Unit): Bitmap {
     val side = (size + inset * 2).toInt()
-    val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(side, side)
     val canvas = Canvas(bitmap)
     canvas.translate(inset, inset)
     canvas.scale(size / 24f, size / 24f)

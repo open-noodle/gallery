@@ -13,6 +13,9 @@ import android.graphics.RenderNode
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.SparseArray
+import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withSave
+import androidx.core.graphics.withTranslation
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.image.Page
 import de.opennoodle.gallery.core.image.PageGeometry
@@ -690,12 +693,11 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val py = geometry.top(slot)
     // Half a pixel inside, so a neighbor never shows at the edge.
     val z = size / (layout.cell - 1)
-    val save = c.save()
-    c.translate(x, y)
-    c.scale(z, z)
-    c.translate(-px - .5f, -py - .5f)
-    c.drawRoundRect(px + .5f, py + .5f, px + layout.cell - .5f, py + layout.cell - .5f, r / z, r / z, paint)
-    c.restoreToCount(save)
+    c.withTranslation(x, y) {
+      scale(z, z)
+      translate(-px - .5f, -py - .5f)
+      drawRoundRect(px + .5f, py + .5f, px + layout.cell - .5f, py + layout.cell - .5f, r / z, r / z, paint)
+    }
     return true
   }
 
@@ -736,11 +738,11 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     for (k in 0 until model.drawnCount) {
       drawing = k
       val grid = model.drawn[k]
-      val clip = c.save()
-      // Nothing of the photos reaches under what is above them.
-      if ((model.isZooming || !grid.isMain) && model.edge > 0f) c.clipRect(0f, model.edge, model.metrics.width.toFloat(), model.metrics.height.toFloat())
-      drawGrid(c, pictures, snapshot, grid, now)
-      c.restoreToCount(clip)
+      c.withSave {
+        // Nothing of the photos reaches under what is above them.
+        if ((model.isZooming || !grid.isMain) && model.edge > 0f) clipRect(0f, model.edge, model.metrics.width.toFloat(), model.metrics.height.toFloat())
+        drawGrid(this, pictures, snapshot, grid, now)
+      }
       if (k == 0 && !model.isZooming) drawGhosts(c, now)
     }
     if (!model.isZooming) drawCursor(c)
@@ -907,11 +909,10 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   private fun drawTile(c: Canvas, tile: TilePaint, x: Float, y: Float, size: Float, r: Float, alpha: Float) {
     val k = size / tile.side
     tile.paint.alpha = (255 * alpha).toInt()
-    val save = c.save()
-    c.translate(x, y)
-    c.scale(k, k)
-    if (r > .5f) c.drawRoundRect(0f, 0f, tile.side, tile.side, r / k, r / k, tile.paint) else c.drawRect(0f, 0f, tile.side, tile.side, tile.paint)
-    c.restoreToCount(save)
+    c.withTranslation(x, y) {
+      scale(k, k)
+      if (r > .5f) drawRoundRect(0f, 0f, tile.side, tile.side, r / k, r / k, tile.paint) else drawRect(0f, 0f, tile.side, tile.side, tile.paint)
+    }
   }
 
   private fun drawCheck(c: Canvas, cx: Float, cy: Float, r: Float, alpha: Float) {
@@ -930,7 +931,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   /** A picture like every other: a path takes the GPU a program of its own, in the frame that selects. */
   private fun checkMark(): Bitmap {
     val side = (22 * dp).toInt()
-    val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+    val bitmap = createBitmap(side, side)
     val mid = side / 2f
     Canvas(bitmap).drawPath(
       Path().apply {
@@ -1247,10 +1248,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val dy = -band + (height + width * .5f + band) * 1.05f * e - width * .1f * (1 - e)
     if (wavePaint.shader !== shader) wavePaint.shader = shader
     // The canvas moves and not the shader, which would be made anew for every frame.
-    val save = c.save()
-    c.translate(dx, dy)
-    c.drawRect(-dx, top - dy, width - dx, height - dy, wavePaint)
-    c.restoreToCount(save)
+    c.withTranslation(dx, dy) { drawRect(-dx, top - dy, width - dx, height - dy, wavePaint) }
     val layout = model.layout()
     // The gaps stay where they are, so what was the skeleton becomes the photos.
     if (model.settled < Levels.PAGED && layout.arrangement != Arrangement.Headings) {
