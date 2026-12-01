@@ -18,6 +18,8 @@ data class AppSettings(
   val staleNotice: Boolean = true,
   /** The first run has asked for what it needs. */
   val introduced: Boolean = false,
+  val peopleSort: PeopleSort = PeopleSort.PhotoCount,
+  val peopleFilter: PeopleFilter = PeopleFilter.All,
 )
 
 @Serializable

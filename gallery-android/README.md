@@ -32,6 +32,7 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 | `tools/overnight.sh prepare\|status\|collect\|clean` | a night on battery on a real phone (`docs/overnight.md`) |
 | `tools/soak-report take\|show` | the two weeks of slice 11 (`docs/soak.md`) |
 | `GNA_PORT_OFFSET=… tools/record_collections.py` | what the three test servers answer about albums and spaces: `contracts/collections`, for the contract tests |
+| `GNA_SET=… GNA_PORT_OFFSET=… tools/record_people.py` | the same of people, whom it makes itself: `contracts/people` |
 | `./gradlew :core:device:test -Psequences=3000` | more random sequences of what can happen to a phone |
 | `./gradlew :core:device:test --tests '*BenchmarkTest*' -Pbenchmark` | a scan of 50,000 |
 | `tools/compare-flutter.sh export.sqlite` | checksums and album choices of the debug app on the connected phone against an exported Flutter database |
@@ -71,6 +72,17 @@ git add bench/results/slice-N               # CI checks them: tools/compare.py c
 - **16 KB pages** (`nativeAlignmentCheckRelease`), Android lint and compiler warnings as errors.
 - **Strings**: `tr(S.some_key)`. `S` is generated from the merged and branded `i18n/`, so a missing key does not compile.
   New strings go in `i18n/gallery/` (see `AGENTS.md`, i18n), never in `res/values`.
+
+## People
+
+`CollectionsPort.people`. A person is a `PersonRef`: the viewer's own (synced, with faces of their own photos only) or, with a space,
+the profile of it, which only the server knows. The two have ids, pictures and edits of their own; `personAccess` says who may edit.
+`peopleList` decides what a page shows of the server's last list, the viewer's own people and the filter. Every list of people has
+the topic `CollectionTopics.PEOPLE`: a new one joins it, and `people.again()` reads those that somebody looks at.
+
+`feature:people` has the pages. `PeopleShelf` is for the Library: the app passes it in as a slot, with `rememberPeopleShelf`, and
+calls `again()` when the tab is tapped. `PersonGrid` is where a person's photos are drawn: `PlainGrid` until the timeline's grid is there.
+The space page opens `Route.SpacePeople` where `SpaceOperation.ViewPeople` allows it.
 
 ## What a server sends
 
@@ -179,6 +191,13 @@ tiles changed, at once for a write marked `urgent`. A screen collects snapshots 
 `core:image` gets pictures: `locations` decides from where, `ImageLoader` fetches, keeps and decodes, `Pages` draws dense levels
 into pages keyed by the photos on them, `Tiles` holds one picture per photo. All of it is JVM code over a bitmap type; only
 `BitmapGraphics`, `AndroidDecode` and `AndroidDeviceImages` know Android. The system decodes: no JPEG XL, and AVIF from Android 12.
+
+`ui:timeline`'s `overview` shows Years and Months of any snapshot, and any page with photos by day can have them:
+`TimelineLayers` lays them over the grid, which it finds again through `AllPhotos`; `OverviewState` is the page's
+`GroupingControl` and keeps the photo the three share, which only the user moves; `rememberOverviewIndex` derives months, years and
+covers off the main thread; `rememberOverviewTitle` is the header, `libraryViewGroup` and `stepColumns` are menu entries. Cards are
+layers (`RenderNode`) at places worked out beforehand: nothing is composed, measured or drawn anew while they move. What D6
+leaves open is `OverviewFlags`. `scrub.Scrubber` is the scrubber of all three: what scrolls is a `Scrubbed`.
 
 | | |
 | --- | --- |

@@ -15,7 +15,8 @@ import kotlin.concurrent.thread
 
 /**
  * `am start -n de.opennoodle.gallery.bench.host/.HostActivity --ez bench true --es run ID [--es only NAME] [--es slow busy]`.
- * Without `bench` it is a grid to play with.
+ * Without `bench` it is a grid to play with; `--ez overview true` is Years, Months and All in the shell, with what D6 leaves open as
+ * `--ez pinchApart|backSteps|noDays true --ei yearColumns 2`, and `--ez rtl true`.
  */
 class HostActivity : ComponentActivity() {
   private var grid: GridView? = null
@@ -39,7 +40,8 @@ class HostActivity : ComponentActivity() {
     val stage = FrameLayout(this)
     stage.addView(view)
     setContentView(stage)
-    if (intent.getBooleanExtra("bench", false)) Bench.start(this, stage, GridScenes(view, ShellStage(this, stage, view), slow), view.meter)
+    if (intent.getBooleanExtra("overview", false)) return OverviewStage(this, stage, view, photos, days, view.meter).show()
+    if (intent.getBooleanExtra("bench", false)) Bench.start(this, stage, GridScenes(view, ShellStage(this, stage, view), OverviewStage(this, stage, view, photos, days, view.meter), slow), view.meter)
   }
 
   override fun onDestroy() {
@@ -52,8 +54,8 @@ class HostActivity : ComponentActivity() {
   }
 }
 
-/** The prototype's grid scenes, plus selecting and opening. Years and Months come with slice 14. */
-private class GridScenes(private val view: GridView, private val shell: ShellStage, slow: Slow) : SceneProvider {
+/** The prototype's grid scenes, plus selecting and opening; then the shell's, then those of Years and Months. */
+private class GridScenes(private val view: GridView, private val shell: ShellStage, private val overview: OverviewStage, slow: Slow) : SceneProvider {
   override val facts = mapOf("cells" to "200000", "variant" to slow.name.lowercase())
   override val countsDrawing = true
 
@@ -119,5 +121,6 @@ private class GridScenes(private val view: GridView, private val shell: ShellSta
     scene("tab first", Kind.TRANSITION) { for (tab in 1 until shell.tabs) { tap(shell.tab(tab)); pause(700) } }
     scene("tab cycle", Kind.TRANSITION) { repeat(3) { for (tab in 0 until shell.tabs) { tap(shell.tab(tab)); pause(500) } } }
     step { shell.hide() }
+    overview.scenes(this)
   }
 }

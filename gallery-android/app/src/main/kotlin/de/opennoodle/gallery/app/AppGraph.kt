@@ -27,6 +27,7 @@ import de.opennoodle.gallery.core.api.AppLog
 import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.api.AssetMutationsPort
 import de.opennoodle.gallery.core.api.ClientCertificate
+import de.opennoodle.gallery.core.api.CollectionContext
 import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.ConnectionSettings
 import de.opennoodle.gallery.core.api.CustomHeader
@@ -78,6 +79,7 @@ import de.opennoodle.gallery.core.media.AndroidMediaEvents
 import de.opennoodle.gallery.core.media.AndroidMediaSource
 import de.opennoodle.gallery.core.media.AndroidOriginals
 import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.ApiCaller
 import de.opennoodle.gallery.core.rest.account.Account
@@ -92,6 +94,7 @@ import de.opennoodle.gallery.core.sync.AssetMutations
 import de.opennoodle.gallery.core.sync.Collections
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
+import de.opennoodle.gallery.feature.people.LoadedFaces
 import de.opennoodle.gallery.feature.settings.themeSettings
 import de.opennoodle.gallery.feature.widget.LiveWidgetServer
 import de.opennoodle.gallery.feature.widget.WidgetStore
@@ -106,8 +109,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -214,7 +219,12 @@ class AppCore(
 
   /** A session whose end was cut short ends before there are any. */
   @Volatile private var shownImages: Images? = null
-  private val clearImages = SessionEndHook { account, reason -> shownImages?.sessionEnd?.onEnd(account, reason) ?: Images.wipe(app, reason) }
+  private val clearImages = SessionEndHook { account, reason ->
+    shownImages?.let { images ->
+      images.sessionEnd.onEnd(account, reason)
+      if (AccountData.Caches in reason.clears) faces.clear()
+    } ?: Images.wipe(app, reason)
+  }
 
   val sessions: SessionManager = runBlocking {
     SessionManager.restore(scope, store, listOf(clearCookies, clearSyncedData(database, serverCache), clearPicture, clearImages, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
@@ -249,10 +259,16 @@ class AppCore(
     scope, database, sessions.state, zone.state, onFailure = { log.write(LogLevel.Error, "timeline", "cannot be read", it) },
   )
   val imageSettings: ImageSettings = StoredImageSettings(app)
-  val images = Images(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
+  /** Faces in memory; what is on the disk is [images]'. */
+  val faces: LoadedFaces by lazy { LoadedFaces(images.loader) }
+  val images: Images = Images(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
     shownImages = images
     app.registerComponentCallbacks(object : ComponentCallbacks2 {
-      override fun onTrimMemory(level: Int) = images.onTrimMemory(level)
+      override fun onTrimMemory(level: Int) {
+        images.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) faces.clear()
+      }
+
       override fun onConfigurationChanged(newConfig: Configuration) = Unit
       @Deprecated("What it stands for is part of onTrimMemory.")
       override fun onLowMemory() = Unit
@@ -299,6 +315,12 @@ class AppCore(
     scope, sessions, connection, database, LiveCollectionLists(serverLists, { facts.state.value.capabilities() }, connection::transport), serverLists, sync,
     UploadsIntoCollections(backup, backupFacts, sessions), log = { level, text, error -> log.write(level, "collections", text, error) },
   )
+  /** What decides who may do what with albums, spaces and people, besides the role. */
+  val collectionContext: Flow<CollectionContext> = combine(sessions.state, facts.state, appSettings.state, connection.link) { session, facts, settings, link ->
+    CollectionContext(
+      (session as? SessionState.Active)?.session?.account?.userId, facts.capabilities(), Policy(readOnly = settings.readOnly), link?.isAvailable == true,
+    )
+  }
   val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
   val selections = SelectionFiles(app.noBackupFilesDir.resolve("selections"))

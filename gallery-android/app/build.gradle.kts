@@ -163,6 +163,7 @@ dependencies {
   implementation(project(":core:sync"))
   implementation(project(":feature:backup"))
   implementation(project(":feature:connect"))
+  implementation(project(":feature:people"))
   implementation(project(":feature:settings"))
   implementation(project(":feature:shell"))
   implementation(project(":feature:widget"))

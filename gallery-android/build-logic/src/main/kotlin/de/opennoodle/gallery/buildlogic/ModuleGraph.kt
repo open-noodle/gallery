@@ -24,8 +24,8 @@ object ModuleGraph {
     ":ui:timeline" to setOf(":core:api", ":core:image", ":ui:design", ":ui:motion"),
     ":bench" to setOf(":app"),
     ":bench:probe" to emptySet(),
-    // The harness's sample contains the screens it measures.
-    ":bench:host" to setOf(":bench:probe", ":feature:shell") + ui,
+    // The harness's app contains the screens it measures, and the way to their pictures.
+    ":bench:host" to setOf(":bench:probe", ":core:api", ":core:image", ":feature:shell") + ui,
     ":bench:pure" to emptySet(),
     // Test support. It runs the pilot fixtures against core:model; a later slice adds the module it runs.
     ":testing:fixtures" to emptySet(),
@@ -36,6 +36,7 @@ object ModuleGraph {
 
   /** Tests that run against the real thing on the other side of a port. Nothing that ships sees it. */
   private val testExtras = mapOf(
+    ":core:sync" to setOf(":core:rest"),
     ":core:device" to setOf(":core:db"),
     ":core:media" to setOf(":core:db", ":core:device"),
     ":core:backup" to setOf(":core:db", ":core:device", ":core:sync"),
