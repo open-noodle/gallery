@@ -4,12 +4,16 @@ import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
+import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.DarkMode
 import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
@@ -17,12 +21,14 @@ import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.CustomHeader
@@ -179,13 +185,7 @@ class ScreensTest {
   @Test
   fun `read-only mode has a switch, for whoever cannot hold a picture`() {
     var locked by mutableStateOf(false)
-    val actions = object : AdvancedActions {
-      override fun setLevel(level: LogLevel) = Unit
-      override fun originOf(address: String): String? = null
-      override fun openHeaders(origin: String) = Unit
-      override fun importCertificate(origin: String, file: android.net.Uri, password: String) = Unit
-      override fun useInstalledCertificate(origin: String, alias: String) = Unit
-      override fun removeCertificate() = Unit
+    val actions = object : AdvancedActions by nothing {
       override fun setReadOnly(on: Boolean) {
         locked = on
       }
@@ -193,6 +193,55 @@ class ScreensTest {
     compose.setContent { Host { AdvancedScreen(AdvancedState(LogLevel.Info, "", emptyMap<String, List<CustomHeader>>(), null, readOnly = locked), actions, {}) } }
     node("read-only-switch").assertIsOff().performClick().assertIsOn()
     assertTrue(locked)
+  }
+
+  private val nothing = object : AdvancedActions {
+    override fun setLevel(level: LogLevel) = Unit
+    override fun originOf(address: String): String? = null
+    override fun saved(address: String) = address.substringAfter('@').substringBefore('?')
+    override fun openHeaders(origin: String) = Unit
+    override fun importCertificate(origin: String, file: android.net.Uri, password: String) = Unit
+    override fun useInstalledCertificate(origin: String, alias: String) = Unit
+    override fun removeCertificate() = Unit
+    override fun setReadOnly(on: Boolean) = Unit
+  }
+
+  // What the system keeps of a form
+
+  /** Shows [content], lets [edit] change it, and shows it again as after a process death. The values that were kept between. */
+  private fun restored(content: @Composable () -> Unit, edit: () -> Unit): String {
+    var registry by mutableStateOf(SaveableStateRegistry(null) { true })
+    var shown by mutableStateOf(true)
+    compose.setContent { Host { CompositionLocalProvider(LocalSaveableStateRegistry provides registry) { if (shown) content() } } }
+    edit()
+    val saved = compose.runOnIdle { registry.performSave() }
+    compose.runOnIdle { shown = false }
+    compose.runOnIdle {
+      registry = SaveableStateRegistry(saved) { true }
+      shown = true
+    }
+    compose.waitForIdle()
+    // A state is kept by its value.
+    return saved.values.flatten().joinToString { "${(it as? MutableState<*>)?.value ?: it}" }
+  }
+
+  @Test
+  fun `the value of a header is kept by the app and not by the system`() {
+    val headers = listOf(CustomHeader("CF-Access-Client-Secret", "hunter2"), CustomHeader("X-Other", "hunter2b"))
+    val saved = restored({ HeadersScreen("https://nas:443", headers, {}, {}) }) { node("header-value:1").performTextReplacement("hunter2c") }
+    assertFalse(saved, "hunter2" in saved)
+    node("header-name:0").assert(hasText("CF-Access-Client-Secret"))
+    node("header-value:0").assert(hasText("hunter2"))
+    node("header-value:1").assert(hasText("hunter2b"))
+  }
+
+  @Test
+  fun `nor is the password in an address`() {
+    val saved = restored({ AdvancedScreen(AdvancedState(LogLevel.Info, "", emptyMap<String, List<CustomHeader>>(), null), nothing, {}) }) {
+      node("for-server").performTextReplacement("https://me:hunter2@nas.lan?key=hunter2")
+    }
+    assertFalse(saved, "hunter2" in saved)
+    node("for-server").assert(hasText("nas.lan"))
   }
 
   // Licenses
