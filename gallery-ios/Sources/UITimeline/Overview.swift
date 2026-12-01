@@ -280,7 +280,7 @@ private struct CardScroll<V: View>: View {
       ZStack(alignment: .topLeading) {
         Color.clear.frame(height: height)
         ForEach(slots.filter { $0.rect.maxY > lo && $0.rect.minY < hi }) { c in
-          card(c).frame(width: c.rect.width, height: c.rect.height, alignment: .topLeading).offset(x: rtl ? -c.rect.minX : c.rect.minX, y: c.rect.minY)
+          card(c).frame(width: c.rect.width, height: c.rect.height, alignment: .topLeading).offset(x: c.rect.minX, y: c.rect.minY)
         }
       }
       .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -569,8 +569,8 @@ private struct MonthCard: View {
       }
       .frame(width: photosWide, height: h)
       if photosWide < width {
-        LinearGradient(colors: [dark.opacity(0), dark], startPoint: .leading, endPoint: .trailing).frame(width: 151, height: h).offset(x: (photosWide - 150) * (rtl ? -1 : 1))
-        Days(s: s, index: lib, m: m, rtl: rtl).frame(width: width - photosWide, height: h).offset(x: photosWide * (rtl ? -1 : 1))
+        LinearGradient(colors: [dark.opacity(0), dark], startPoint: .leading, endPoint: .trailing).frame(width: 151, height: h).offset(x: photosWide - 150)
+        Days(s: s, index: lib, m: m, rtl: rtl).frame(width: width - photosWide, height: h).offset(x: photosWide)
       }
       VStack(alignment: .leading, spacing: 0) {
         Text(s.words.months[m.month % 12]).font(.system(size: small ? 21 : 28, weight: .bold)).kerning(-0.5).lineLimit(1)

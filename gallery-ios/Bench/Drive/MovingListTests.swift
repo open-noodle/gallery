@@ -142,6 +142,49 @@ final class MovingListTests: XCTestCase {
     XCTAssertEqual(r.blank, 0)
   }
 
+  /// A long press on a month chip selects the month.
+  func testAChipSelectsItsMonth() throws {
+    launch("nothing", ["-density", "3"])
+    let chips = app.otherElements.matching(NSPredicate(format: "label MATCHES '[A-Z][a-z]+ 20[0-9]{2}'"))
+    var chip = chips.firstMatch
+    for _ in 0..<6 where !chip.exists || chip.frame.minY < 160 || chip.frame.maxY > app.frame.height - 200 {
+      p(0.5, 0.7).press(forDuration: 0.02, thenDragTo: p(0.5, 0.35), withVelocity: .slow, thenHoldForDuration: 0.3)
+      chip = chips.allElementsBoundByIndex.first { $0.frame.minY > 160 && $0.frame.maxY < app.frame.height - 200 } ?? chips.firstMatch
+    }
+    let f = chip.frame
+    app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 0.7)
+    let text = app.staticTexts["selected"]
+    XCTAssertTrue(text.waitForExistence(timeout: 5))
+    let n = Int(text.label.filter(\.isNumber)) ?? 0
+    XCTAssertGreaterThan(n, 20, text.label)
+  }
+
+  /// Two fingers rarely land together; neither may pass for a tap.
+  func testTwoFingersOpenNothing() throws {
+    launch("nothing")
+    for _ in 0..<3 { app.tap(withNumberOfTaps: 1, numberOfTouches: 2) }
+    XCTAssertFalse(app.staticTexts["viewer"].waitForExistence(timeout: 1.5))
+    Thread.sleep(forTimeInterval: 0.5)
+    p(0.4, 0.4).tap()
+    XCTAssertTrue(app.staticTexts["viewer"].waitForExistence(timeout: 3), "one finger still does")
+  }
+
+  /// What is measured behind something else, or on a screen that is off, costs nothing and says nothing.
+  func testTheBenchmarkRefusesACoveredScreen() throws {
+    app = XCUIApplication()
+    app.launchArguments = ["-big", "1", "-bench", "covered", "-scenes", "scroll z2"]
+    app.launch()
+    let state = app.staticTexts["bench"]
+    XCTAssertTrue(state.waitForExistence(timeout: 60))
+    expectation(for: NSPredicate(format: "label == 'measuring'"), evaluatedWith: state)
+    waitForExpectations(timeout: 30)
+    XCUIDevice.shared.press(.home)
+    Thread.sleep(forTimeInterval: 2)
+    app.activate()
+    expectation(for: NSPredicate(format: "label BEGINSWITH 'refused'"), evaluatedWith: state)
+    waitForExpectations(timeout: 30)
+  }
+
   func testScrubberHeld() throws {
     launch(gentle, [], every: "0.15")
     app.swipeUp()

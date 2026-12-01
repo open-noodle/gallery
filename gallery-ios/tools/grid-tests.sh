@@ -10,7 +10,7 @@ only=""
 for t in "${@:-BenchTests}"; do only="$only -only-testing:$t"; done
 run() {
   xcodebuild -project GalleryPreview.xcodeproj -scheme GalleryBench -configuration Debug -destination "platform=iOS Simulator,id=$id" \
-    -derivedDataPath build ARCHS=arm64 "$@"
+    -derivedDataPath build/tests ARCHS=arm64 "$@"
 }
 mkdir -p build
 if [ -z "$NOBUILD" ]; then

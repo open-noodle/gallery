@@ -463,6 +463,43 @@ final class MovingTests: GridCase {
   }
 }
 
+final class ModelTests: GridCase {
+  /// Years, Months and All share a place: a photo, which stays it when the list changes.
+  func testThePlaceIsAPhoto() async {
+    let m = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)
+    m.update(GridCase.first)
+    m.top = 70_000
+    let key = m.index.key(70_000)
+    m.update(Change.insertMany.apply(m.index, at: 0))
+    XCTAssertEqual(m.top, 70_137)
+    m.update(Change.deleteAbove.apply(m.index, at: 0))
+    XCTAssertEqual(m.index.key(m.top), key)
+    let day = m.index.day(m.top)
+    m.update(Change.reset.apply(m.index, at: 0))
+    XCTAssertEqual(m.index.day(m.top), day, "its photo went: the same day")
+    m.update(.empty)
+    XCTAssertEqual(m.top, 0)
+    XCTAssertNil(m.titleRange)
+    XCTAssertEqual(m.titleMonth, -1)
+    m.go(.months)
+    XCTAssertEqual(m.mode, .all, "there is nothing to group")
+    m.update(GridCase.first)
+    XCTAssertNotEqual(m.titleMonth, -1)
+  }
+
+  func testRestores() async throws {
+    let m = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)
+    let place = GridPlace(key: GridCase.first.key(5000), y: 200)
+    m.restore(.init(place: place, density: 4, mode: .all))
+    m.attach(grid)
+    m.update(GridCase.first)
+    XCTAssertEqual(grid.settled, 4)
+    XCTAssertEqual(try XCTUnwrap(grid.rect(place.key)).minY, 200, accuracy: 0.5)
+    let data = try JSONEncoder().encode(m.saved)
+    XCTAssertEqual(try JSONDecoder().decode(TimelineModel.Saved.self, from: data).density, 4)
+  }
+}
+
 final class AccessTests: GridCase {
   private func photos() -> [PhotoElement] { (grid.accessibilityElements ?? []).compactMap { $0 as? PhotoElement } }
   private func headings() -> [HeadingElement] { (grid.accessibilityElements ?? []).compactMap { $0 as? HeadingElement } }
@@ -565,7 +602,7 @@ final class AccessTests: GridCase {
     XCTAssertNotEqual(s.accessibilityValue, before)
     s.accessibilityDecrement()
     XCTAssertEqual(s.accessibilityValue, before)
-    XCTAssertTrue(UIScreen.main.bounds.intersects(s.accessibilityFrame))
+    XCTAssertTrue(window.bounds.intersects(s.accessibilityFrame))
   }
 
   func testRotorsGoByDayAndMonth() async throws {

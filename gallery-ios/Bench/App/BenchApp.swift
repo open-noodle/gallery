@@ -17,6 +17,7 @@ struct Root: View {
   @State private var viewer: Viewer?
   @State private var tab = 0
   @State private var monitor = Monitor()
+  @State private var bench: Bench?
   @Environment(\.horizontalSizeClass) private var width
 
   struct Viewer: Equatable { var key: RowKey, rect: CGRect }
@@ -39,6 +40,7 @@ struct Root: View {
       .environment(\.horizontalSizeClass, .compact)
       if let v = viewer { ViewerStandIn(t: t, open: $viewer, shown: v) }
       if !o.moves.isEmpty { MonitorLabel(m: monitor) }
+      if let bench { Text(bench.state).font(.system(size: 4)).foregroundStyle(.clear).allowsHitTesting(false).accessibilityIdentifier("bench") }
     }
     .environment(\.layoutDirection, o.rtl ? .rightToLeft : .leftToRight)
     .preferredColorScheme(o.theme == 0 ? nil : o.theme == 1 ? .light : .dark)
@@ -59,7 +61,11 @@ struct Root: View {
       monitor.t = t
       await monitor.run(o.moves, every: o.every) { viewer?.key }
     }
-    if let label = o.bench { await Bench(t, label: label, only: o.scenes).run() }
+    if let label = o.bench {
+      let b = Bench(t, label: label, only: o.scenes)
+      bench = b
+      await b.run()
+    }
   }
 }
 

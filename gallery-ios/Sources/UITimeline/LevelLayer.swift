@@ -532,7 +532,8 @@ final class LevelLayer: Still {
     }
   }
 
-  private func fade(_ l: CALayer, _ seconds: Double) {
+  private func fade(_ l: CALayer, _ long: Double) {
+    let seconds = MainActor.assumeIsolated { MotionPolicy.grid.reduced } ? min(long, Motion.quick) : long
     l.opacity = 0
     l.add(LayerMotion.fade(from: 1, seconds), forKey: "out")
     DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in

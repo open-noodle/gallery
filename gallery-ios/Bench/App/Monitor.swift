@@ -30,7 +30,7 @@ import UIKit
   private let pace = Pace()
 
   /// How fast the scroll view itself goes, in points per second over the last few frames: single ones are late on a busy Mac.
-  private final class Pace: NSObject {
+  @MainActor private final class Pace: NSObject {
     private var link: CADisplayLink?
     weak var scroll: UIScrollView?
     private var seen: [(t: Double, y: Double)] = []

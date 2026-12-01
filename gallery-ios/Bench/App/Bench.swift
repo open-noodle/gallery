@@ -5,7 +5,7 @@ import UIKit
 
 /// Scripted scenes over the library: -big 1 -bench LABEL. Moves the content itself, so it measures our work and the
 /// compositor's, not touch handling. Simulator numbers say nothing about a device, and say so in the file.
-@MainActor final class Bench {
+@MainActor @Observable final class Bench {
   struct Scene: Codable {
     let name: String
     let frames: Int
@@ -31,10 +31,13 @@ import UIKit
     var refused: String?
   }
 
-  private let t: Timeline, only: [String]
-  private var out = Result()
-  private let probe = Probe()
-  private let signposts = OSSignposter(subsystem: "de.opennoodle.gallery.bench", category: "scenes")
+  @ObservationIgnored private let t: Timeline
+  @ObservationIgnored private let only: [String]
+  /// What it does now, for whoever drives it.
+  private(set) var state = "starting"
+  @ObservationIgnored private var out = Result()
+  @ObservationIgnored private let probe = Probe()
+  @ObservationIgnored private let signposts = OSSignposter(subsystem: "de.opennoodle.gallery.bench", category: "scenes")
   private var view: GridView? { t.model.view }
 
   init(_ t: Timeline, label: String, only: String?) {
@@ -61,7 +64,7 @@ import UIKit
     // Something of the app's own over it would be measured too.
     let at = w.convert(CGPoint(x: v.bounds.midX, y: v.bounds.midY), from: v)
     if w.bounds.contains(at) == false { return "the grid is off the screen" }
-    if UIScreen.main.brightness == 0 && !out.simulator { return "the screen is dark" }
+    if w.screen.brightness == 0 && !out.simulator { return "the screen is dark" }
     return nil
   }
 
@@ -82,7 +85,7 @@ import UIKit
     let p = ProcessInfo.processInfo
     out.device = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] ?? Bench.model
     out.os = UIDevice.current.systemVersion
-    out.hz = UIScreen.main.maximumFramesPerSecond
+    out.hz = view?.window?.screen.maximumFramesPerSecond ?? 0
     out.photos = t.index.size
     out.lowPower = p.isLowPowerModeEnabled
     out.thermalStart = p.thermalState.rawValue
@@ -91,6 +94,11 @@ import UIKit
     out.started = ISO8601DateFormatter().string(from: Date())
     UIApplication.shared.isIdleTimerDisabled = true
     defer { UIApplication.shared.isIdleTimerDisabled = false }
+    // A call, a sheet of the system, another app: the display link may not tick again before it is all over.
+    let seen = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [probe] _ in
+      MainActor.assumeIsolated { probe.interrupted = "the app was covered" }
+    }
+    defer { NotificationCenter.default.removeObserver(seen) }
     let began = CACurrentMediaTime()
     save()
     try? await Task.sleep(for: .seconds(2.5))
@@ -111,12 +119,14 @@ import UIKit
     out.seconds = CACurrentMediaTime() - began
     out.done = true
     save()
+    state = "done"
   }
 
   private func refuse(_ why: String) {
     out.refused = why
     out.scenes = []
     save()
+    state = "refused: \(why)"
   }
 
   private func measure(_ name: String, _ seconds: Double, _ frame: @escaping (Double) -> Void) async -> Bool {
@@ -124,6 +134,7 @@ import UIKit
       refuse(why)
       return false
     }
+    state = "measuring"
     let id = signposts.beginInterval("scene", id: signposts.makeSignpostID(), "\(name)")
     await probe.run(seconds) { [weak self] time in
       frame(time)
@@ -246,7 +257,7 @@ import UIKit
 
   // MARK: numbers
 
-  private final class Probe: NSObject {
+  @MainActor private final class Probe: NSObject {
     var gaps: [Double] = []
     var interrupted: String?
     private var each: (Double) -> Void = { _ in }
@@ -255,7 +266,6 @@ import UIKit
     func run(_ s: Double, _ f: @escaping (Double) -> Void) async {
       gaps = []
       gaps.reserveCapacity(2000)
-      interrupted = nil
       each = f
       last = 0
       start = 0
