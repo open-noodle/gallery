@@ -74,8 +74,9 @@ def apk(rebuild=False):
     """The pinned build: a release as it ships, with the receiver these tools drive it by."""
     commit = subprocess.run(["git", "rev-parse", "--short=11", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
     pinned = HOME / f"gallery-{commit}.apk"
-    if pinned.exists() and not rebuild:
-        return pinned
+    there = sorted(HOME.glob("gallery-*.apk"), key=lambda p: p.stat().st_mtime)
+    if there and not rebuild:
+        return there[-1]
     if subprocess.run(["git", "status", "--porcelain", "--", "."], cwd=ROOT, capture_output=True, text=True).stdout.strip():
         raise Failure("uncommitted changes: a pinned build has a commit")
     print("building the pinned release, some minutes …", flush=True)
@@ -148,7 +149,7 @@ def prepare(options):
     state = load()
     phone = Device(options.serial, PACKAGE)
     stop_process(state.pop("watch", None))
-    pinned = apk()
+    pinned = apk(options.rebuild)
     print("the server …", flush=True)
     testserver("up", "gallery")
     server = server_user(state)
@@ -402,6 +403,7 @@ def main():
     parser.add_argument("--hours", type=float, default=8)
     parser.add_argument("--photos", type=int, default=300)
     parser.add_argument("--network", action="store_true", help="the server is away twice; nothing of the phone's is changed")
+    parser.add_argument("--rebuild", action="store_true", help="pin the current commit instead of the build there is")
     options = parser.parse_args()
     try:
         {"prepare": prepare, "status": status, "collect": collect, "clean": clean, "watch": watch}[options.what](options)
