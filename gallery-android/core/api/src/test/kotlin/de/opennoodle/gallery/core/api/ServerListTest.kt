@@ -399,7 +399,8 @@ class ServerListTest {
     val list = list()
     look(list)
     val before = CompletableDeferred<List<String>>()
-    answer = { if (reads == 2) before.await() else listOf("a", "mine") }
+    val after = CompletableDeferred<List<String>>()
+    answer = { if (reads == 2) before.await() else after.await() }
     lists.invalidate("spaces")
     scope.runCurrent()
     val shown = ArrayList<List<String>?>()
@@ -411,6 +412,9 @@ class ServerListTest {
     scope.runCurrent()
     assertEquals(3, reads)
     assertEquals(listOf(listOf("a"), listOf("a", "mine")), shown)
+    after.complete(listOf("a", "mine", "theirs"))
+    scope.runCurrent()
+    assertEquals(listOf("a", "mine", "theirs"), list.state.value.value)
   }
 
   @Test

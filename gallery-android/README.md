@@ -27,6 +27,7 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 | `tools/device-backup.sh` | backup on the emulator `ANDROID_SERIAL` names: the real media store, edits, a kill in the middle of an upload. `GNA_VARIANT` is the server |
 | `./gradlew :core:backup:test --tests '*FaultTest*' -Pruns=1000` | more random worlds of failures; `-Pseed=…` is one of them again |
 | `GNA_PORT_OFFSET=… tools/record_collections.py` | what the three test servers answer about albums and spaces: `contracts/collections`, for the contract tests |
+| `GNA_PORT_OFFSET=… tools/record_sharing.py` | the same about shared links, partners and activity: `contracts/sharing` |
 | `./gradlew :core:device:test -Psequences=3000` | more random sequences of what can happen to a phone |
 | `./gradlew :core:device:test --tests '*BenchmarkTest*' -Pbenchmark` | a scan of 50,000 |
 | `tools/compare-flutter.sh export.sqlite` | checksums and album choices of the debug app on the connected phone against an exported Flutter database |
@@ -161,6 +162,18 @@ fails `CollectionPolicyTest` until its row is there.
 What only the server knows is a `ServerList` from the one `ServerLists`: kept per account with its age, read when somebody looks and
 a change invalidated its topic (`CollectionTopics`), or with `eachVisit`. Later server lists are made the same way
 (`LiveCollectionLists`). The server's answers are read by hand: the generated models fail on what an older server leaves out.
+
+`ServerList.patch` shows what the server has confirmed before the list is read again.
+
+## Shared links, partners, activity
+
+`feature:sharing` has the pages; the app draws them in `SharingDestination`. Others lead there by `Route`:
+
+- **A link to make**: `core.linkPhotos.routeOf(LinkDraft.of(selection, viewer, space))`, or a `LinkDraft` with an `album`. A `space` is
+  named only where the viewer may (`spaceAccess(ShareLink)`); what is said about others' photos is the page's (`LinkWarning`).
+- **Activity**: `Route.AlbumActivity(album, asset)`, offered where `hasActivity(album)`.
+- **Partners** are in `CollectionsPort`. `TimelineHost` draws a partner's photos: `PlainTimeline` until the grid takes its place.
+- **Rows of Library** are `LibraryRows` in `Registry.library`; `LibraryTab.kt` draws them alone until slice 20.
 
 ## Generated, never committed
 

@@ -113,7 +113,7 @@ class ActivityTest {
     activities.photo.set(listOf(said("about", asset = "photo")))
     page(asset = "photo")
     compose.onNodeWithText("IMG_1.jpg").assertIsDisplayed()
-    gone("photo:${id("about")}")
+    compose.onAllNodesWithTag("photo:${id("about")}", useUnmergedTree = true).assertCountEquals(0)
     entry("about").assertIsDisplayed()
   }
 
