@@ -71,7 +71,7 @@ public final class Journal: Sendable {
   func recover(_ account: AccountKey, now: Int64) async throws {
     try await write("recover") { sql in
       let id = try sql.known(account)
-      let left = try sql.query("SELECT device, tries FROM attempt WHERE account = ?1 AND phase IN ('video', 'sending')", id) { ($0.text(0), $0.int(1) + 1) }
+      let left = try sql.query("SELECT device, tries FROM attempt WHERE account = ?1 AND phase IN ('reading', 'video', 'sending')", id) { ($0.text(0), $0.int(1) + 1) }
       for (device, tries) in left {
         try sql.execute(
           "UPDATE attempt SET phase = 'checking', tries = ?3, failed_at = ?4, next_at = ?5 WHERE account = ?1 AND device = ?2", id, device,
@@ -92,8 +92,8 @@ public final class Journal: Sendable {
     }
   }
 
-  /// Before the first byte goes out. The tries of another version count no more, its changes do.
-  func sending(_ account: AccountKey, _ key: DeviceKey, _ version: DeviceVersion, sha1: Data, _ phase: AttemptPhase, request: String) async throws {
+  /// Before it is read, and before the first byte of a file goes out. The tries of another version count no more, its changes do.
+  func sending(_ account: AccountKey, _ key: DeviceKey, _ version: DeviceVersion, sha1: Data?, _ phase: AttemptPhase, request: String) async throws {
     try await write(phase.rawValue) { sql in
       try sql.execute(
         """
@@ -143,8 +143,13 @@ public final class Journal: Sendable {
   /// Given up for a reason that is nobody's fault: not counted, and asked about before it is sent again.
   func withdrawn(_ account: AccountKey, _ key: DeviceKey) async throws {
     try await write("withdrawn") { sql in
+      let id = try sql.known(account)
+      // Nothing of it went out, and nothing is known of it.
       try sql.execute(
-        "UPDATE attempt SET phase = 'checking' WHERE account = ?1 AND device = ?2 AND phase IN ('video', 'sending')", sql.known(account),
+        "DELETE FROM attempt WHERE account = ?1 AND device = ?2 AND phase = 'reading' AND tries = 0 AND changes = 0", id, key.localIdentifier
+      )
+      try sql.execute(
+        "UPDATE attempt SET phase = 'checking' WHERE account = ?1 AND device = ?2 AND phase IN ('reading', 'video', 'sending')", id,
         key.localIdentifier
       )
     }
@@ -154,7 +159,7 @@ public final class Journal: Sendable {
   func prune(_ account: AccountKey, before: Int64) async throws {
     try await write("prune") { sql in
       try sql.execute(
-        "DELETE FROM attempt WHERE account = ?1 AND phase NOT IN ('video', 'sending') AND failed_at < ?2 AND next_at < ?2", sql.known(account), before
+        "DELETE FROM attempt WHERE account = ?1 AND phase NOT IN ('reading', 'video', 'sending') AND failed_at < ?2 AND next_at < ?2", sql.known(account), before
       )
     }
   }
@@ -165,7 +170,7 @@ public final class Journal: Sendable {
       let id = try sql.known(account)
       for key in keys {
         try sql.execute(
-          "DELETE FROM attempt WHERE account = ?1 AND device = ?2 AND phase NOT IN ('video', 'sending')", id, key.localIdentifier
+          "DELETE FROM attempt WHERE account = ?1 AND device = ?2 AND phase NOT IN ('reading', 'video', 'sending')", id, key.localIdentifier
         )
       }
     }

@@ -165,7 +165,9 @@ public struct BackupTotals: Hashable, Sendable {
 /// One photo on its way. `sent` and `total` are bytes; `total` is nil until it is known.
 public struct RunningUpload: Hashable, Sendable {
   public enum Step: Hashable, Sendable {
-    /// From 0 to 1.
+    /// Read from the library.
+    case preparing
+    /// From iCloud, from 0 to 1.
     case fetching(Double)
     /// The video of a Live Photo, which goes first.
     case sendingVideo

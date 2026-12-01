@@ -35,7 +35,7 @@ struct UploadJob: Sendable {
   var staged: StagedPhoto?
 
   var key: DeviceKey { item.device }
-  var pairedSha1: Data? { staged?.video?.sha1 ?? item.pairedSha1 }
+  var pairedSha1: Data? { staged?[.pairedVideo]?.sha1 ?? item.pairedSha1 }
   /// What its bytes are known by: one upload of them at a time. A repair sends other bytes than the photo's.
   var busyBytes: Data {
     if case .attachVideo = item.task { return pairedSha1 ?? Data("video of \(key.localIdentifier)".utf8) }
@@ -49,12 +49,7 @@ enum GaveUp: Hashable, Sendable {
   case changed
   case gone
   case unreadable
-  /// Its bytes are not on the device any more.
-  case inCloud
   case cloud
-  /// The library said another size.
-  case wrongSize
-  case noAccess
   /// Nobody wants it now.
   case withdrawn
 }
@@ -67,9 +62,8 @@ enum Sent: Hashable, Sendable {
   case networkCosts
   /// The connection or the server failed on the way. It may have it.
   case unknown
-  /// The body stopped itself: the last boundary was not sent, so the server does not have it. `actual` are the bytes of a photo
-  /// that did not change while it was read, and is not what it was hashed as.
-  case givenUp(GaveUp, actual: Data?)
+  /// The body stopped itself: the last boundary was not sent, so the server does not have it.
+  case givenUp(GaveUp)
   /// Stopped from outside, at whatever point. The server may have it.
   case aborted(GaveUp)
   case refused(Refusal, String?)
@@ -82,8 +76,9 @@ enum UploadEnd: Hashable, Sendable {
   case failed, outdated, trouble, withdrawn, quota, unauthorized, noServer, networkCosts, noAccess, journalBroken, sessionOver
   /// The account has no room for so many bytes.
   case noRoom(Int64)
-  /// It has to be read to the disk first: its size is not known, or its bytes are not on the device.
-  case needsStaging(isInCloud: Bool)
+  /// It has to be read alone, or fetched from iCloud, first.
+  case needsReading(isInCloud: Bool)
+  case noSpace
 }
 
 /// What one session's uploads need.

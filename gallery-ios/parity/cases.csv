@@ -353,31 +353,31 @@ mobile/test/infrastructure/repositories/timeline_year_grouping_test.dart > local
 mobile/test/infrastructure/repositories/timeline_year_grouping_test.dart > remote() groups generic remote buckets by year,f7e5d9752222,1,14,todo,,
 mobile/test/infrastructure/repositories/timeline_year_grouping_test.dart > remote() year buckets fall back to createdAt year when localDateTime is null,80dc44a30e38,1,14,todo,,
 mobile/test/infrastructure/repositories/timeline_year_grouping_test.dart > remoteAlbum() groups remote album buckets by year,d4cd88403085,1,14,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > asset in excluded album is not counted even if also in selected album,32b3a8060c5b,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > asset with null checksum is counted as processing,e6b1110772ee,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > backed up asset for different user is still counted as remainder,dd015e9001c8,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > backed up asset reduces remainder,48213013a7b0,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > counts asset in selected album as total and remainder,a0dd3c3dc4ac,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > counts assets across multiple selected albums without duplicates,08892deb64a9,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > mixed assets produce correct combined counts,754bb500e509,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > returns zeros when no albums exist,a456551b8edc,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > returns zeros when no selected albums exist,0d2b0cc16aac,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > does not return duplicate when asset is in multiple selected albums,9df5d993a184,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > excludes asset already backed up for the same user,1f77286e4c34,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > excludes asset in excluded album even if also in selected album,3ce257587ee8,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > excludes asset with null checksum when onlyHashed is true,fe147c30f3c4,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > includes asset backed up for a different user,0c9ecad5bbc4,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > includes asset with null checksum when onlyHashed is false,4b21e6eabb28,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > returns asset in selected album that is not backed up,5c43e5110f67,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > returns assets ordered by createdAt descending,1d77fde9fe22,1,8,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > returns empty list when no selected albums exist,550a02ff4973,1,8,todo,,
+mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > asset in excluded album is not counted even if also in selected album,32b3a8060c5b,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > asset with null checksum is counted as processing,e6b1110772ee,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > backed up asset for different user is still counted as remainder,dd015e9001c8,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > backed up asset reduces remainder,48213013a7b0,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > counts asset in selected album as total and remainder,a0dd3c3dc4ac,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > counts assets across multiple selected albums without duplicates,08892deb64a9,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > mixed assets produce correct combined counts,754bb500e509,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > returns zeros when no albums exist,a456551b8edc,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getAllCounts > returns zeros when no selected albums exist,0d2b0cc16aac,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > does not return duplicate when asset is in multiple selected albums,9df5d993a184,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > excludes asset already backed up for the same user,1f77286e4c34,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > excludes asset in excluded album even if also in selected album,3ce257587ee8,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > excludes asset with null checksum when onlyHashed is true,fe147c30f3c4,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > includes asset backed up for a different user,0c9ecad5bbc4,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > includes asset with null checksum when onlyHashed is false,4b21e6eabb28,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > returns asset in selected album that is not backed up,5c43e5110f67,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > returns assets ordered by createdAt descending,1d77fde9fe22,1,8,ported,,swift_test: BackupTests
+mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > returns empty list when no selected albums exist,550a02ff4973,1,8,ported,,swift_test: BackupTests
 mobile/test/medium/repositories/local_album_repository_test.dart > upsert > ${platform.name}: $scenario,5e92284a3923,1,7,changed,"Not the modification time but the adjustment time, date, size and file tell versions apart, and a hash survives a favorite (4.2)","swift_test: DeviceRowsTests, ScannerTests"
 mobile/test/medium/repositories/local_album_repository_test.dart > upsert > android: previous follows the uploads across two edits,3c1938bffc40,1,7,ported,,swift_test: DeviceRowsTests; thePreviousHashFollowsTheUploadsAcrossTwoEdits
 mobile/test/medium/repositories/local_asset_repository_test.dart > get > allows the current user to have access to multiple remote rows for one checksum (#29973),0063a30b240c,1,7,ported,,swift_test: IdentityTests; onlyOneOfTwoServerCopiesContinuesADevicePhoto
 mobile/test/medium/repositories/local_asset_repository_test.dart > get > allows the same checksum to exist for multiple owners (#29973),c5f11e26aa0e,1,7,ported,,swift_test: IdentityTests; aPartnersIdenticalPhotoIsAnotherPhoto
 mobile/test/medium/repositories/local_asset_repository_test.dart > get > attaches remoteId to local asset automatically in simple scenarios,4716571d1443,1,7,ported,,swift_test: IdentityTests; aPhotoThatTurnsOutToBeOneTheServerAlreadyShowsJoinsThatRow
 mobile/test/medium/repositories/local_asset_repository_test.dart > get > reports local-only when only a partner has a remote copy (#29973),ea7f08d47403,1,7,ported,,swift_test: BackupTests; anotherUsersCopyDoesNotBackAPhotoUp
-mobile/test/medium/repositories/local_asset_repository_test.dart > getPreviousRemoteId > finds the owned remote asset that has the previous checksum,1964ec7e35eb,1,8,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getPreviousRemoteId > finds the owned remote asset that has the previous checksum,1964ec7e35eb,1,8,ported,,swift_test: AnswersTests
 mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > combines excludedAlbumIds with keepMediaType correctly,83f0b43b7594,1,33,todo,,
 mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset not in any album when album is excluded,5f68a71f8b9f,1,33,todo,,
 mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset that is in both excluded and non-excluded album,dd216ab87db1,1,33,todo,,
@@ -485,12 +485,12 @@ mobile/test/providers/backup/backup_provider_test.dart > foreground backup count
 mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > successes move one asset from remainder to backup,2ec027356311,1,10,todo,,
 mobile/test/providers/sync_status_provider_test.dart > syncStatusProvider > completeRemoteSync also marks remote content as changed,9ec52911525e,1,6,changed,No content counter: the database says what changed (CoreDatabase.observe),"swift_test: ChangesTests, SyncCoordinatorTests"
 mobile/test/providers/sync_status_provider_test.dart > syncStatusProvider > markRemoteContentChanged increments content version without changing sync status,67f52d91487b,1,6,changed,No content counter: the database says what changed (CoreDatabase.observe),"swift_test: ChangesTests, SyncCoordinatorTests"
-mobile/test/repositories/upload_repository_test.dart > a cancel during the resend still counts as cancelled,2ee0e36a9a85,1,8,todo,,
-mobile/test/repositories/upload_repository_test.dart > a cancelled upload is not resent,ffc28d5c178b,1,8,todo,,
-"mobile/test/repositories/upload_repository_test.dart > a second transport failure is an error, no third send",aa5a297662ea,1,8,todo,,
-mobile/test/repositories/upload_repository_test.dart > a server error response is not resent,64697dcd8378,1,8,todo,,
-"mobile/test/repositories/upload_repository_test.dart > a transport failure is logged as the error, not in the message",57a0dd72e30a,1,8,todo,,
-mobile/test/repositories/upload_repository_test.dart > resends once when the first send dies before a response,db17a73b50ca,1,8,todo,,
+mobile/test/repositories/upload_repository_test.dart > a cancel during the resend still counts as cancelled,2ee0e36a9a85,1,8,changed,A body is never sent a second time by itself: the server is asked first (Android 4.5),"swift_test: WhenTests, UploadTests"
+mobile/test/repositories/upload_repository_test.dart > a cancelled upload is not resent,ffc28d5c178b,1,8,ported,,"swift_test: WhenTests, UploadTests"
+"mobile/test/repositories/upload_repository_test.dart > a second transport failure is an error, no third send",aa5a297662ea,1,8,changed,"A body is never sent a second time by itself: the server is asked first, and then it waits","swift_test: FailureTests, UploadTests"
+mobile/test/repositories/upload_repository_test.dart > a server error response is not resent,64697dcd8378,1,8,ported,,swift_test: FailureTests
+"mobile/test/repositories/upload_repository_test.dart > a transport failure is logged as the error, not in the message",57a0dd72e30a,1,8,ported,,swift_test: UploadTests
+mobile/test/repositories/upload_repository_test.dart > resends once when the first send dies before a response,db17a73b50ca,1,8,changed,"In the same run, after the server was asked whether it has it",swift_test: FailureTests
 mobile/test/services/action.service_test.dart > ActionService.updateRating > calls both repositories with null to clear rating,067df9fd3e0b,1,16,todo,,
 mobile/test/services/action.service_test.dart > ActionService.updateRating > calls both repositories with the given rating,b55143d8fdd4,1,16,todo,,
 mobile/test/services/auth.service_test.dart > demoLogin > Should delegate to auth API repository,01f964d42389,1,5,todo,,
@@ -508,30 +508,30 @@ mobile/test/services/auth.service_test.dart > validateServerUrl > Should resolve
 mobile/test/services/auth.service_test.dart > validateServerUrl > Should resolve HTTPS endpoint,007b0b69edd7,1,5,todo,,
 mobile/test/services/auth.service_test.dart > validateServerUrl > Should throw error on invalid URL,4b38aacaebcc,1,5,todo,,
 mobile/test/services/auth.service_test.dart > validateServerUrl > Should throw error on unreachable server,45724cee45c0,1,5,todo,,
-mobile/test/services/background_upload.service_test.dart > Server Info - cloudId and eTag metadata > should NOT include metadata on Android regardless of server version,b3455618608c,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > Server Info - cloudId and eTag metadata > should NOT include metadata when cloudId is null even on iOS with server 2.4+,c6b44cf93bc6,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > Server Info - cloudId and eTag metadata > should include cloudId and eTag metadata on iOS when server version is 2.4+,890327be8d8f,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > Server Info - cloudId and eTag metadata > should include metadata for live photos with cloudId on iOS 2.4+,9bac94b4b568,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > cancel > also cancels the live photo still group,8f75a0b8b8f8,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > getLivePhotoUploadTask > should call getOriginalFilename for live photo upload task,6b017eec7a50,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > getLivePhotoUploadTask > should call getOriginalFilename when original filename is null,8786e42bf988,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > getUploadTask > borrows the extension from the asset name for an extensionless name (DJI/Fusion),8e5bef22f8af,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > getUploadTask > corrects the extension when iOS returns a rendered file for a .dng asset,7fc8bdd13374,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > getUploadTask > keeps the .dng extension for a genuine RAW original,92318621b9eb,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > getUploadTask > should call getOriginalFilename for live photo,9277dcbad9f7,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > getUploadTask > should call getOriginalFilename from AssetMediaRepository for regular photo,7ef461a4f162,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > getUploadTask > should call getOriginalFilename when original filename is null,fe3bf34d36b6,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > getUploadTask > should not set visibility for a regular photo,e9339bf5d276,1,8,todo,,
-mobile/test/services/background_upload.service_test.dart > onUploadStatus > stacks a plain photo after its upload,d7468fdda1aa,1,8,todo,,
-"mobile/test/services/background_upload.service_test.dart > onUploadStatus > stacks the still of a live photo, not its video",d4f1dfc3c199,1,8,todo,,
-mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > borrows the extension from the asset name for an extensionless name (DJI/Fusion),26a78bb06b16,1,8,todo,,
-mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > corrects the extension when iOS returns a rendered file for a .dng asset,22beca83e2b9,1,8,todo,,
-mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > does not upload a photo the server already has,70ce94ee30f4,1,8,todo,,
-mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > keeps the .dng extension for a genuine RAW original,c331bf414f5e,1,8,todo,,
-mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > should not set visibility for a regular photo,bf5ffc6518bd,1,8,todo,,
-mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > should upload the motion part hidden and keep the still image visible,98a22ec0666b,1,8,todo,,
-mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > stacks a plain photo after its upload,1ae026689f8f,1,8,todo,,
-"mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > stacks the still of a live photo, not its video",ef4121a13a2f,1,8,todo,,
+mobile/test/services/background_upload.service_test.dart > Server Info - cloudId and eTag metadata > should NOT include metadata on Android regardless of server version,b3455618608c,1,8,na,Android only,
+mobile/test/services/background_upload.service_test.dart > Server Info - cloudId and eTag metadata > should NOT include metadata when cloudId is null even on iOS with server 2.4+,c6b44cf93bc6,1,8,ported,,swift_test: FormTests
+mobile/test/services/background_upload.service_test.dart > Server Info - cloudId and eTag metadata > should include cloudId and eTag metadata on iOS when server version is 2.4+,890327be8d8f,1,8,ported,,swift_test: FormTests
+mobile/test/services/background_upload.service_test.dart > Server Info - cloudId and eTag metadata > should include metadata for live photos with cloudId on iOS 2.4+,9bac94b4b568,1,8,ported,,swift_test: FormTests
+mobile/test/services/background_upload.service_test.dart > cancel > also cancels the live photo still group,8f75a0b8b8f8,1,8,changed,"A Live Photo is one entry, so there is no second group to cancel","swift_test: WhenTests, LivePhotoTests"
+mobile/test/services/background_upload.service_test.dart > getLivePhotoUploadTask > should call getOriginalFilename for live photo upload task,6b017eec7a50,1,8,ported,,"swift_test: ResourcesTests, FormTests"
+mobile/test/services/background_upload.service_test.dart > getLivePhotoUploadTask > should call getOriginalFilename when original filename is null,8786e42bf988,1,8,ported,,"swift_test: ResourcesTests, FormTests"
+mobile/test/services/background_upload.service_test.dart > getUploadTask > borrows the extension from the asset name for an extensionless name (DJI/Fusion),8e5bef22f8af,1,8,ported,,"swift_test: ResourcesTests, FormTests"
+mobile/test/services/background_upload.service_test.dart > getUploadTask > corrects the extension when iOS returns a rendered file for a .dng asset,7fc8bdd13374,1,8,ported,,"swift_test: ResourcesTests, FormTests"
+mobile/test/services/background_upload.service_test.dart > getUploadTask > keeps the .dng extension for a genuine RAW original,92318621b9eb,1,8,ported,,"swift_test: ResourcesTests, FormTests"
+mobile/test/services/background_upload.service_test.dart > getUploadTask > should call getOriginalFilename for live photo,9277dcbad9f7,1,8,ported,,"swift_test: ResourcesTests, FormTests"
+mobile/test/services/background_upload.service_test.dart > getUploadTask > should call getOriginalFilename from AssetMediaRepository for regular photo,7ef461a4f162,1,8,ported,,"swift_test: ResourcesTests, FormTests"
+mobile/test/services/background_upload.service_test.dart > getUploadTask > should call getOriginalFilename when original filename is null,fe3bf34d36b6,1,8,ported,,"swift_test: ResourcesTests, FormTests"
+mobile/test/services/background_upload.service_test.dart > getUploadTask > should not set visibility for a regular photo,e9339bf5d276,1,8,ported,,"swift_test: FormTests, LivePhotoTests"
+mobile/test/services/background_upload.service_test.dart > onUploadStatus > stacks a plain photo after its upload,d7468fdda1aa,1,8,ported,,swift_test: AnswersTests
+"mobile/test/services/background_upload.service_test.dart > onUploadStatus > stacks the still of a live photo, not its video",d4f1dfc3c199,1,8,ported,,swift_test: LivePhotoTests
+mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > borrows the extension from the asset name for an extensionless name (DJI/Fusion),26a78bb06b16,1,8,ported,,"swift_test: ResourcesTests, FormTests"
+mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > corrects the extension when iOS returns a rendered file for a .dng asset,22beca83e2b9,1,8,ported,,"swift_test: ResourcesTests, FormTests"
+mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > does not upload a photo the server already has,70ce94ee30f4,1,8,ported,,"swift_test: AnswersTests, FailureTests"
+mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > keeps the .dng extension for a genuine RAW original,c331bf414f5e,1,8,ported,,"swift_test: ResourcesTests, FormTests"
+mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > should not set visibility for a regular photo,bf5ffc6518bd,1,8,ported,,"swift_test: FormTests, LivePhotoTests"
+mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > should upload the motion part hidden and keep the still image visible,98a22ec0666b,1,8,ported,,swift_test: LivePhotoTests
+mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > stacks a plain photo after its upload,1ae026689f8f,1,8,ported,,swift_test: AnswersTests
+"mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > stacks the still of a live photo, not its video",ef4121a13a2f,1,8,ported,,swift_test: LivePhotoTests
 mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > is hidden for a local-only asset,4874707c4869,1,17,todo,,
 mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > removes every selected remote asset from the album,bd4ea0601a3f,1,17,todo,,
 mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > reports the count the server actually removed,b842a46ee719,1,17,todo,,

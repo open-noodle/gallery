@@ -32,10 +32,7 @@ actor UploadRun {
   private struct Wanted: Sendable {
     let item: BackupItem
     let kind: UploadKind
-    let mode: Preparing.Mode
     let network: Bool
-    /// The server was asked, and wants these bytes.
-    let isWanted: Bool
   }
 
   private enum Next {
@@ -59,9 +56,10 @@ actor UploadRun {
   private var reading: [DeviceKey: Task<Preparing.End, Never>] = [:]
   /// Too large beside others.
   private var needsAlone = Set<DeviceKey>()
-  private var distrusted = Set<DeviceKey>()
   private var noRoom: [DeviceKey: Int64] = [:]
   private var noSpace = Set<DeviceKey>()
+  /// How often nothing came of it in this run, which is nobody's failure. One that goes on so has to rest, or the run never ends.
+  private var fruitless: [DeviceKey: Int] = [:]
   private var cloudPausedUntil: Int64?
 
   private var cursors: [BackupPart: BackupCursor] = [:]
@@ -253,7 +251,7 @@ actor UploadRun {
 
   private func begin(_ job: UploadJob) async {
     busy[job.key] = job.busyBytes
-    context.board.tile(job.item.row, .sending(0))
+    context.board.show(job.item, job.kind, .preparing)
     let deviceId: String
     do {
       deviceId = try await owner.deviceId()
@@ -261,9 +259,7 @@ actor UploadRun {
       return post(job, .journalBroken)
     }
     let room = await owner.room(of: account)
-    let transfer = Transfer(
-      context: context, job: job, deviceId: deviceId, room: room, distrustsSizes: distrusted.contains(job.key)
-    )
+    let transfer = Transfer(context: context, job: job, deviceId: deviceId, room: room)
     sending[job.key] = Task { [post] in
       let end = await transfer.run()
       post.yield(.ended(job, end))
@@ -273,6 +269,10 @@ actor UploadRun {
   private func post(_ job: UploadJob, _ end: UploadEnd) { post.yield(.ended(job, end)) }
 
   private func over(_ job: UploadJob, _ end: UploadEnd) async throws {
+    switch end {
+    case .outdated, .withdrawn, .noServer, .needsReading: fruitless[job.key, default: 0] += 1
+    default: break
+    }
     busy[job.key] = nil
     sending[job.key] = nil
     context.board.over(job.key)
@@ -320,9 +320,10 @@ actor UploadRun {
       noRoom[job.key] = size
       context.board.tile(job.item.row, nil)
       await owner.setNoRoom(noRoom)
-    case let .needsStaging(isInCloud):
-      if !isInCloud { distrusted.insert(job.key) }
-      want(Wanted(item: job.item, kind: job.kind, mode: .stage, network: isInCloud, isWanted: true))
+    case let .needsReading(isInCloud):
+      if !isInCloud { needsAlone.insert(job.key) }
+      want(Wanted(item: job.item, kind: job.kind, network: isInCloud))
+    case .noSpace: try await hasNoSpace(job.key)
     case .noServer:
       if try await isStillThere() {
         inARow += 1
@@ -473,9 +474,9 @@ actor UploadRun {
         retry(at: attempt.nextAt)
         continue
       }
-      if facts.reason(.automatic, item.type) != nil || noRoom[item.device] != nil { continue }
+      if facts.reason(.automatic, item.type) != nil || isResting(item.device) { continue }
       guard let sha1 = item.sha1 else {
-        if mayFetch(item) { want(Wanted(item: item, kind: .automatic, mode: .stage, network: true, isWanted: false)) }
+        if mayFetch(item) { want(Wanted(item: item, kind: .automatic, network: true)) }
         continue
       }
       if !isRepair, busy.values.contains(sha1) || ready.contains(where: { $0.sha1 == sha1 }) || batch.contains(where: { $0.sha1 == sha1 }) {
@@ -493,8 +494,14 @@ actor UploadRun {
     return nil
   }
 
+  private func isResting(_ key: DeviceKey) -> Bool {
+    if noRoom[key] != nil { return true }
+    guard noSpace.contains(key) || fruitless[key, default: 0] >= 5 else { return false }
+    retry(at: context.now() + context.limits.cloudPause)
+    return true
+  }
+
   private func mayFetch(_ item: BackupItem) -> Bool {
-    if noSpace.contains(item.device) { return false }
     guard let until = cloudPausedUntil, context.now() < until else { return true }
     retry(at: until)
     return false
@@ -506,7 +513,10 @@ actor UploadRun {
   }
 
   private func job(_ item: BackupItem, _ kind: UploadKind) -> UploadJob {
-    UploadJob(item: item, kind: kind, sha1: item.sha1 ?? Data(), videoAnswer: nil, staged: context.kept.get(item.device, item.version))
+    var staged = context.kept.get(item.device, item.version)
+    // Kept for something else.
+    if staged?[item.task == .upload ? .photo : .pairedVideo] == nil { staged = nil }
+    return UploadJob(item: item, kind: kind, sha1: item.sha1 ?? Data(), videoAnswer: nil, staged: staged)
   }
 
   private func isStillWanted(_ job: UploadJob) async throws -> Bool {
@@ -563,7 +573,7 @@ actor UploadRun {
     var sendable: [UploadJob] = []
     for job in box.value {
       if job.staged == nil, job.item.inCloud, !isOnServer(job.videoAnswer, job.item) {
-        want(Wanted(item: job.item, kind: job.kind, mode: .stage, network: true, isWanted: true))
+        want(Wanted(item: job.item, kind: job.kind, network: true))
       } else {
         sendable.append(job)
       }
@@ -595,7 +605,7 @@ actor UploadRun {
       let key = request.device
       if isBusy(key, nil) || ready.contains(where: { $0.key == key && $0.kind == .manual })
         || wanted.contains(where: { $0.item.device == key && $0.kind == .manual }) { continue }
-      if facts.reason(.manual, request.type) != nil || noRoom[key] != nil { continue }
+      if facts.reason(.manual, request.type) != nil || isResting(key) { continue }
       if let attempt = try await context.journal.attempts(account, [key]).first ?? nil, !attempt.isDue(now) {
         retry(at: attempt.nextAt)
         continue
@@ -605,11 +615,7 @@ actor UploadRun {
         continue
       }
       guard let sha1 = item.sha1 else {
-        if !item.inCloud {
-          want(Wanted(item: item, kind: .manual, mode: .hash, network: false, isWanted: false))
-        } else if mayFetch(item) {
-          want(Wanted(item: item, kind: .manual, mode: .stage, network: true, isWanted: false))
-        }
+        if !item.inCloud || mayFetch(item) { want(Wanted(item: item, kind: .manual, network: item.inCloud)) }
         continue
       }
       if let known = try await known(sha1) {
@@ -650,8 +656,9 @@ actor UploadRun {
       let job = wanted.remove(at: i)
       if try await gates.now().reason(kind, job.item.type) != nil { continue }
       preparing[job.item.device] = kind
-      context.board.show(job.item, kind, .fetching(0))
-      let work = Preparing(context: context, item: job.item, kind: kind, mode: job.mode, network: job.network)
+      try await context.journal.sending(account, job.item.device, job.item.version, sha1: job.item.sha1, .reading, request: "")
+      context.board.show(job.item, kind, job.network ? .fetching(0) : .preparing)
+      let work = Preparing(context: context, item: job.item, kind: kind, parts: Preparing.parts(of: job.item), network: job.network)
       reading[job.item.device] = Task { [post] in
         let end = await work.run()
         post.yield(.prepared(job, end))
@@ -661,7 +668,6 @@ actor UploadRun {
   }
 
   private func mayPrepare(_ job: Wanted) -> Bool {
-    if job.mode == .hash { return true }
     if needsAlone.contains(job.item.device), !context.staging.isEmpty { return false }
     if job.kind == .automatic, ready.filter({ $0.staged != nil }).count + busy.keys.filter({ context.kept.keys.contains($0) }).count
       >= context.limits.fetchedAhead { return false }
@@ -673,12 +679,15 @@ actor UploadRun {
     preparing[key] = nil
     reading[key] = nil
     context.board.over(key)
+    // It is no failure, or one that is written down below.
+    try await context.journal.withdrawn(account, key)
     switch end {
     case let .staged(photo):
       context.kept.put(key, photo)
       noSpace.remove(key)
-      try await found(job, photo.photo.sha1, photo.video?.sha1)
-    case let .hashed(sha1, paired): try await found(job, sha1, paired)
+      try await found(job, photo)
+    // Offloaded since the index saw it.
+    case .inCloud: want(Wanted(item: job.item, kind: job.kind, network: true))
     // Alone it may be larger. What waits in front of it is sent first.
     case .full:
       needsAlone.insert(key)
@@ -690,6 +699,7 @@ actor UploadRun {
       context.board.tile(job.item.row, nil)
     case .noAccess: stopping(.blocked(.noPhotoAccess))
     case .withdrawn:
+      fruitless[key, default: 0] += 1
       context.board.tile(job.item.row, nil)
       again = true
     case let .failed(error): try await failed(job, error)
@@ -716,27 +726,30 @@ actor UploadRun {
   }
 
   /// Its bytes are known now, and here. The row must have them before a server photo can look for it.
-  private func found(_ job: Wanted, _ sha1: Data, _ paired: Data?) async throws {
+  private func found(_ job: Wanted, _ photo: StagedPhoto) async throws {
     let key = job.item.device
-    guard try await context.device.storeChecksum(key, job.item.version, sha1: sha1, paired: paired) else {
-      context.kept.drop(key)
-      return try await failed(job, .changed)
+    if let sha1 = photo[.photo]?.sha1 {
+      guard try await context.device.storeChecksum(key, job.item.version, sha1: sha1, paired: photo[.pairedVideo]?.sha1) else {
+        context.kept.drop(key)
+        return try await failed(job, .changed)
+      }
     }
-    guard let item = try await context.facts.find(key), item.version == job.item.version, item.sha1 == sha1 else {
+    guard let item = try await context.facts.find(key), item.version == job.item.version, let sha1 = item.sha1,
+          photo[.photo].map({ $0.sha1 == sha1 }) ?? true
+    else {
       context.kept.drop(key)
       again = true
       return
     }
     // What it is wanted for stays: a repair is one whatever `find` says.
-    let next = UploadJob(
-      item: item.with(job.item.task), kind: job.kind, sha1: sha1, videoAnswer: nil, staged: context.kept.get(key, item.version)
-    )
-    if try await context.journal.accepted(account, [sha1]).first ?? nil != nil, item.task == job.item.task {
+    let wanted = item.with(job.item.task)
+    if wanted.task == .upload, let known = try await context.journal.accepted(account, [sha1]).first ?? nil {
+      try await context.journal.accept(account, known, [key], followups(wanted, known))
       context.kept.drop(key)
       again = true
       return
     }
-    if try await ask([next]) != nil { stopping(.sessionOver) }
+    if try await ask([UploadJob(item: wanted, kind: job.kind, sha1: sha1, videoAnswer: nil, staged: photo)]) != nil { stopping(.sessionOver) }
   }
 }
 

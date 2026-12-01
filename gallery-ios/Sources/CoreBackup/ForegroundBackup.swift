@@ -69,9 +69,11 @@ public final class ForegroundBackup: Sendable {
   private func keepRunning(_ session: Session) async {
     // What is in the way goes, or the user asks for something: worth a try whatever went wrong before.
     let news = LiveValue<Int64>(0), wake = LiveValue<Int64>(0)
+    // As it is before the first run: what comes while that runs is news.
+    let view = try? await Self.view(engine, session), outlook = try? await engine.outlook(session)
     let watching = [
       Task { [engine] in
-        var before: View?
+        var before = view
         for await _ in engine.gates.moves.values() {
           guard let now = try? await Self.view(engine, session), now != before else { continue }
           if before != nil { (before?.chosen == now.chosen ? wake : news).update { $0 += 1 } }
@@ -79,7 +81,7 @@ public final class ForegroundBackup: Sendable {
         }
       },
       Task { [engine] in
-        var before: [String]?
+        var before = outlook
         for await _ in engine.gates.moves.values() {
           guard (try? await engine.parts.clock.sleep(for: Self.quiet)) != nil else { return }
           guard let now = try? await engine.outlook(session), now != before else { continue }

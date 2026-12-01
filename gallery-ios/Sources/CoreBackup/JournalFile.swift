@@ -249,9 +249,9 @@ private let journalSchema = """
     -- NULL: it could not even be read.
     sha1 BLOB CHECK (length(sha1) = 20),
     request_id TEXT NOT NULL,
-    -- video: the video of a Live Photo is on its way. sending: the photo is. checking: nobody knows. failed: the server does not
+    -- reading: from the library. video: the video of a Live Photo is on its way. sending: the photo is. checking: nobody knows. failed: the server does not
     -- have it. attached: its missing video was sent and attached.
-    phase TEXT NOT NULL CHECK (phase IN ('video', 'sending', 'checking', 'failed', 'attached')),
+    phase TEXT NOT NULL CHECK (phase IN ('reading', 'video', 'sending', 'checking', 'failed', 'attached')),
     tries INTEGER NOT NULL,
     changes INTEGER NOT NULL,
     failed_at INTEGER NOT NULL,

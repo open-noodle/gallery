@@ -169,6 +169,17 @@ struct OthersTests {
     }
   }
 
+  /// Before anything had settled: that must not become how it always was.
+  @Test func whatComesWhileTheFirstRunIsUnderWayIsNews() async throws {
+    try await front { app, cloud async throws in
+      await eventually("the first run", within: 20) { app.engine.lastRun.value == .done }
+      app.phone.add("a.HEIC")
+      try await app.scan()
+      // Only now does time go by.
+      try await passes(app, "it goes") { cloud.uploads == ["a.HEIC"] }
+    }
+  }
+
   @Test func whatWasInTheWayGoesAndItGoesOn() async throws {
     try await front { app, cloud async throws in
       app.install.network.set(NetworkCost(isCellular: true))
@@ -233,7 +244,7 @@ struct OthersTests {
       for n in 0..<40 { app.phone.add("\(n).HEIC") }
       try await app.scan()
       try await passes(app, "trouble", step: .milliseconds(10)) { app.engine.lastRun.value == .blocked(.serverTrouble) }
-      await eventually("it sleeps", within: 20) { app.clock.sleeping.contains { $0 <= ForegroundBackup.firstPause && $0 > .seconds(10) } }
+      await eventually("it sleeps", within: 20) { app.engine.running.value.isEmpty && app.clock.sleeping.contains { $0 > .seconds(10) } }
       let sent = cloud.server.sent("/api/assets").count
       app.clock.advance(.seconds(10))
       await aMoment()

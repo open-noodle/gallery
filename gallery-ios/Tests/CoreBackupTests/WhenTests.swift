@@ -27,6 +27,22 @@ struct WhenTests {
     }
   }
 
+  /// Uploads that have arrived and are not answered until the test says otherwise.
+  private final class Unanswered: Sendable {
+    let arrived = Events()
+    private let isOver = Shared(false)
+    func release() { isOver.value = true }
+
+    func hold(_ cloud: Cloud) {
+      cloud.before.value = { [self] request in
+        guard request.path == "/api/assets" else { return nil }
+        arrived.add("upload")
+        while !isOver.value { try? await Task.sleep(for: .milliseconds(5)) }
+        return nil
+      }
+    }
+  }
+
   private func running(_ app: App, _ held: Held, _ count: Int = 1) async -> Task<RunResult, any Error> {
     let task = Task { try await app.run() }
     await eventually("\(count) are on their way", within: 30) { held.reading.all.count >= count }
@@ -55,11 +71,41 @@ struct WhenTests {
       try await app.engine.choose(app.account, BackupSettings(isOn: false))
       #expect(try await task.value.stop == .blocked(.off))
       #expect(cloud.of("anna").isEmpty)
-      #expect(try await app.attempts().first?.phase == .checking)
-      #expect(try await app.attempts().first?.error == nil, "nobody's fault")
+      #expect(try await app.attempts().allSatisfy { $0.error == nil }, "nobody's fault")
       held.release()
       try await app.engine.choose(app.account, BackupSettings(isOn: true))
       #expect(try await app.run().uploaded == 1)
+    }
+  }
+
+  /// The server has all of it and has not said so.
+  @Test(arguments: ["off", "network", "cancelled", "deselected and off"])
+  func stoppedInTheLastMomentItIsAskedAboutAndNotSentAgain(_ how: String) async throws {
+    try await app(["a.HEIC"]) { app, cloud async throws in
+      let unanswered = Unanswered()
+      unanswered.hold(cloud)
+      let task = Task { try await app.run() }
+      await eventually("it arrived", within: 30) { unanswered.arrived.all.count == 1 }
+      #expect(try await app.attempts().first?.phase == .sending)
+      switch how {
+      case "network": app.install.network.set(NetworkCost(isExpensive: true))
+      case "cancelled": task.cancel()
+      case "deselected and off":
+        try await app.index.choose(app.account, [Phone.recents: .none])
+        try await app.engine.choose(app.account, BackupSettings(isOn: false))
+      default: try await app.engine.choose(app.account, BackupSettings(isOn: false))
+      }
+      _ = try? await task.value
+      #expect(try await app.attempts().first?.phase == .checking)
+      #expect(try await app.attempts().first?.error == nil)
+      unanswered.release()
+      cloud.before.value = { _ in nil }
+      await eventually("the server went on alone", within: 30) { cloud.of("anna").count == 1 }
+      app.install.network.set(NetworkCost())
+      try await app.choose()
+      for _ in 0..<2 { try await app.run() }
+      #expect(cloud.uploads == ["a.HEIC"])
+      #expect(try await app.totals().backedUp == 1)
     }
   }
 
@@ -335,7 +381,7 @@ struct WhenTests {
       two.cancel()
       _ = try? await two.value
       #expect(app.engine.running.value.isEmpty && cloud.of("anna").isEmpty)
-      #expect(try await app.attempts().first?.phase == .checking)
+      #expect(try await app.attempts().isEmpty, "nothing had gone out")
       held.release()
       cloud.forget()
       #expect(try await app.run().uploaded == 1)
@@ -367,18 +413,22 @@ struct WhenTests {
   // What shows
 
   @Test func whatShowsOfIt() async throws {
-    try await app(["a.HEIC"]) { app, _ async throws in
+    try await app(["a.HEIC"]) { app, cloud async throws in
       let row = try #require(try await app.engine.parts.facts.find(DeviceKey(app.phone.visible()[0].id))).row
-      let held = Held()
+      let held = Held(), unanswered = Unanswered()
       held.hold(app.phone)
-      app.sync.isBroken.value = false
+      unanswered.hold(cloud)
       let task = await running(app, held)
-      let shown = try #require(app.engine.running.value.first)
-      #expect(shown.name == "a.HEIC" && shown.kind == .automatic && shown.step == .sending && shown.row == row)
-      #expect(shown.total == Int64(bytes("a.HEIC").utf8.count))
+      var shown = try #require(app.engine.running.value.first)
+      #expect(shown.name == "a.HEIC" && shown.kind == .automatic && shown.step == .preparing && shown.row == row && shown.total == nil)
       #expect(app.engine.tiles.value[row] == .sending(0))
       #expect(try await app.status().sentence == .uploading(left: 1))
       held.release()
+      let size = Int64(bytes("a.HEIC").utf8.count)
+      await eventually("all of it is sent", within: 30) { app.engine.running.value.first?.sent == size }
+      shown = try #require(app.engine.running.value.first)
+      #expect(shown.step == .sending && shown.total == size && app.engine.tiles.value[row] == .sending(1))
+      unanswered.release()
       _ = try await task.value
       #expect(app.engine.running.value.isEmpty && app.engine.tiles.value[row] == nil, "sync says it now")
       #expect(app.engine.lastRun.value == .done)

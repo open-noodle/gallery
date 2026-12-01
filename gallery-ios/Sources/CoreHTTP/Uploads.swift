@@ -1,7 +1,6 @@
 import CoreAPI
 import CoreModel
 import Foundation
-import ObjectiveC
 import Synchronization
 
 /// The bytes of a request, as they are read. No more than about `most` wait for the connection: whoever writes waits for it.
@@ -20,10 +19,14 @@ public final class UploadBody: Sendable {
     var isOver = false
     var taken: Int64 = 0
     var output: Output?
+    var looksAgain = false
   }
 
-  /// Only used on the queue.
-  private struct Output: @unchecked Sendable { let stream: OutputStream }
+  /// Only used on the queue. The stream holds its delegate weakly.
+  private struct Output: @unchecked Sendable {
+    let stream: OutputStream
+    let mouth: Mouth
+  }
 
   private static let most = 1 << 20, piece = 64 * 1024
   private let state = Mutex(State())
@@ -82,9 +85,7 @@ public final class UploadBody: Sendable {
     let mouth = Mouth { [weak self] in self?.feed() } onEnd: { [weak self] in self?.end() }
     CFWriteStreamSetDispatchQueue(output as CFWriteStream, queue)
     output.delegate = mouth
-    // The stream holds its delegate weakly.
-    objc_setAssociatedObject(output, &Mouth.key, mouth, .OBJC_ASSOCIATION_RETAIN)
-    let box = Output(stream: output)
+    let box = Output(stream: output, mouth: mouth)
     state.withLock { $0.output = box }
     queue.async { box.stream.open() }
     return input
@@ -110,9 +111,10 @@ public final class UploadBody: Sendable {
     output.stream.close()
   }
 
-  /// On the queue.
+  /// On the queue. The stream says when it has room again; that it might not costs a look now and then.
   private func feed() {
-    while let output = state.withLock({ $0.output }), output.stream.hasSpaceAvailable {
+    while let output = state.withLock({ $0.output }) {
+      if !output.stream.hasSpaceAvailable { return lookAgain() }
       let (next, isLast) = state.withLock { ($0.kept.first, $0.kept.isEmpty && $0.isFinished) }
       if isLast {
         state.withLock { ($0.output, $0.isOver) = (nil, true) }
@@ -136,8 +138,20 @@ public final class UploadBody: Sendable {
     }
   }
 
+  private func lookAgain() {
+    let isNew = state.withLock { state in
+      defer { state.looksAgain = true }
+      return !state.looksAgain
+    }
+    guard isNew else { return }
+    queue.asyncAfter(deadline: .now() + .milliseconds(100)) { [weak self] in
+      guard let self else { return }
+      state.withLock { $0.looksAgain = false }
+      feed()
+    }
+  }
+
   private final class Mouth: NSObject, StreamDelegate {
-    nonisolated(unsafe) static var key = 0
     private let onSpace: @Sendable () -> Void
     private let onEnd: @Sendable () -> Void
 
@@ -173,16 +187,20 @@ extension Wire {
   /// How long nothing may move. The server reads and stores for long after the last byte.
   static let uploadSilence = 300.0
 
+  /// The system holds to it too, also while it runs and before the app hears of another network.
+  static func restrict(_ request: inout URLRequest, onAnyNetwork: Bool) {
+    request.allowsCellularAccess = onAnyNetwork
+    request.allowsExpensiveNetworkAccess = onAnyNetwork
+    request.allowsConstrainedNetworkAccess = onAnyNetwork
+  }
+
   func upload(_ outgoing: Outgoing, _ body: UploadBody, onAnyNetwork: Bool, onSent: @escaping @Sendable (Int64) -> Void) async throws -> Answer {
     var (request, scope) = try request(outgoing)
     request.timeoutInterval = Self.uploadSilence
     request.httpBodyStream = try body.open()
     defer { body.end() }
     request.setValue("\(body.length)", forHTTPHeaderField: "Content-Length")
-    // The system holds to it too, also while it runs and before the app hears of another network.
-    request.allowsCellularAccess = onAnyNetwork
-    request.allowsExpensiveNetworkAccess = onAnyNetwork
-    request.allowsConstrainedNetworkAccess = onAnyNetwork
+    Self.restrict(&request, onAnyNetwork: onAnyNetwork)
     let what = "\(outgoing.method) \(outgoing.url.path)"
     let flight = Flight(outgoing, upload: body, onSent: onSent)
     try launch(flight, outgoing, request, scope)

@@ -100,10 +100,13 @@ public actor BackupEngine: Backup, RunOwner {
     let parts = parts, gates = gates
     watching = [
       Task {
-        do {
-          for try await _ in parts.facts.changes() { gates.moves.update { $0 += 1 } }
-        } catch {
-          if !Task.isCancelled { parts.log("what the core knows", error) }
+        while !Task.isCancelled {
+          do {
+            for try await _ in parts.facts.changes() { gates.moves.update { $0 += 1 } }
+          } catch {
+            if !Task.isCancelled { parts.log("what the core knows", error) }
+          }
+          try? await parts.clock.sleep(for: .seconds(1))
         }
       },
       Task { [weak self] in

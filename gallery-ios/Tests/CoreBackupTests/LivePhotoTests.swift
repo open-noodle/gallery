@@ -227,18 +227,26 @@ struct LivePhotoTests {
   @Test func theVideosBytesAreCheckedToo() async throws {
     try await live { app, cloud async throws in
       let id = try #require(app.phone.visible().first).id
-      // The bytes are others than were hashed, and nothing says so.
+      // The bytes are others than were hashed, and nothing says so. They are asked about as what they are.
       app.phone.change { $0.photos[id]?.video = "MOVES" }
       try await app.run()
-      #expect(cloud.of("anna").isEmpty && cloud.events.allSatisfy { if case .uploaded = $0 { false } else { true } })
-      #expect(try await app.attempts().first?.error == .changed)
-      app.later(Backoff.longest)
-      try await app.run()
+      #expect(cloud.checks.contains(hex(sha1("MOVES"))))
       #expect(cloud.uploads == ["live.MOV", "live.HEIC"])
       #expect(cloud.named("live.MOV")?.sha1 == sha1("MOVES"))
       #expect(try await app.journal.accepted(app.account).isEmpty)
       let row = try #require(try await app.engine.parts.facts.find(DeviceKey(id)))
       #expect(row.sha1 == sha1("still") && row.pairedSha1 == sha1("MOVES"), "each under its own name")
+    }
+  }
+
+  @Test func anInheritedPairIsKnownOnceItWasSent() async throws {
+    try await live { app, cloud async throws in
+      let id = try #require(app.phone.visible().first).id
+      try await app.db.write { try $0.execute("UPDATE device_asset SET inherited = 1, paired_checksum = NULL WHERE id = ?1", id) }
+      try await app.run()
+      #expect(cloud.uploads == ["live.MOV", "live.HEIC"])
+      let item = try #require(try await app.engine.parts.facts.find(DeviceKey(id)))
+      #expect(!item.isInherited && item.pairedSha1 == sha1("moves"), "every byte of both was read")
     }
   }
 

@@ -132,13 +132,10 @@ public enum OriginalError: Error, Hashable, Sendable {
 public struct OriginalPhoto: Sendable {
   public let photo: DevicePhoto
   public let cloudId: String?
-  /// What the library says the part's file has; it may be wrong.
-  public let sizes: [OriginalPart: Int64]
 
-  public init(photo: DevicePhoto, cloudId: String? = nil, sizes: [OriginalPart: Int64] = [:]) {
+  public init(photo: DevicePhoto, cloudId: String? = nil) {
     self.photo = photo
     self.cloudId = cloudId
-    self.sizes = sizes
   }
 }
 
@@ -147,8 +144,9 @@ public protocol Originals: Sendable {
   /// Nil when it is gone or cannot be seen. Throws when the library cannot be read, which says nothing about the photo.
   func photo(_ key: DeviceKey) async throws -> OriginalPhoto?
 
-  /// Hands every byte to `take`, in order and from one thread at a time; `take` may wait. Throws `OriginalError`, or what `take`
-  /// threw. `progress` is from 0 to 1 and only comes while bytes are fetched from iCloud.
+  /// Hands every byte to `take`, in order and from one thread at a time. While `take` runs no other file of the library is read by
+  /// anybody in the app, so it must not wait. Throws `OriginalError`, or what `take` threw. `progress` is from 0 to 1 and only comes
+  /// while bytes are fetched from iCloud.
   func read(
     _ key: DeviceKey, _ part: OriginalPart, network: Bool, progress: @escaping @Sendable (Double) -> Void,
     take: @escaping @Sendable (Data) throws -> Void

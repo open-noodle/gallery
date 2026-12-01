@@ -1,6 +1,5 @@
 import CoreAPI
 import CoreModel
-import CryptoKit
 import Foundation
 import Synchronization
 
@@ -48,34 +47,32 @@ func readWatched(
   throw CancellationError()
 }
 
-func digest(_ context: UploadContext, _ key: DeviceKey, _ part: OriginalPart, network: Bool) async throws -> Data {
-  let sha1 = Mutex(Insecure.SHA1())
-  try await readWatched(context, key, part, network: network, progress: { _ in }) { data in sha1.withLock { $0.update(data: data) } }
-  return sha1.withLock { Data($0.finalize()) }
-}
-
-/// A photo that has to be read before it can be sent: fetched from iCloud, kept on the disk because nobody knows its size, or
-/// hashed because the user wants it now.
+/// A photo is read as a whole before it is sent, see `Staging`; from iCloud, if it may.
 struct Preparing: Sendable {
-  enum Mode: Sendable { case stage, hash }
-
   let context: UploadContext
   let item: BackupItem
   let kind: UploadKind
-  let mode: Mode
+  let parts: [OriginalPart]
   /// Its bytes may come from iCloud.
   let network: Bool
 
   enum End: Sendable {
     case staged(StagedPhoto)
-    case hashed(sha1: Data, paired: Data?)
     /// Others are in the way.
     case full
     case noSpace, noNetwork, noAccess, withdrawn
+    /// Only there, and it may not come from there now.
+    case inCloud
     case failed(UploadError)
     case broken(any Error)
 
     var isStaged: Bool { if case .staged = self { true } else { false } }
+  }
+
+  /// What has to be read of a photo for what it needs.
+  static func parts(of item: BackupItem) -> [OriginalPart] {
+    if item.task != .upload { return [.pairedVideo] }
+    return item.isLivePhoto ? [.photo, .pairedVideo] : [.photo]
   }
 
   func run() async -> End {
@@ -108,67 +105,57 @@ struct Preparing: Sendable {
   }
 
   private func prepare() async -> End {
-    let made = Mutex<[StagedWriter]>([])
-    let files = Mutex<[StagedFile]>([])
-    func discard() {
-      files.withLock { $0 }.forEach { $0.delete() }
-      made.withLock { $0 }.forEach { $0.cancel() }
-    }
+    var files: [OriginalPart: StagedFile] = [:]
+    func discard() { for file in files.values { file.delete() } }
     do {
       guard let before = try await context.originals.photo(item.device) else { return .failed(.gone) }
       if before.photo.version != item.version { return .failed(.changed) }
-      var digests: [Data?] = []
-      for part in OriginalPart.allCases where part == .photo || item.isLivePhoto {
+      for part in parts {
         do {
-          digests.append(try await read(part, made, files))
+          files[part] = try await read(part, mates: Array(files.values))
         } catch OriginalError.gone where part == .pairedVideo {
-          digests.append(nil)
+          // It calls itself a Live Photo and has no video.
         }
       }
       let after = try await context.originals.photo(item.device)
-      guard let after, after.photo.version == item.version, let sha1 = digests[0] else {
+      guard let after, after.photo.version == item.version else {
         discard()
         return .failed(after == nil ? .gone : .changed)
       }
       try Task.checkCancellation()
-      if mode == .hash { return .hashed(sha1: sha1, paired: digests.count > 1 ? digests[1] : nil) }
-      let staged = files.withLock { $0 }
-      return .staged(StagedPhoto(version: item.version, photo: staged[0], video: staged.count > 1 ? staged[1] : nil))
+      return .staged(StagedPhoto(version: item.version, files: files))
     } catch {
       discard()
-      return Self.end(error, isInCloud: network)
+      return end(error)
     }
   }
 
-  private static func end(_ error: any Error, isInCloud: Bool) -> End {
+  private func end(_ error: any Error) -> End {
     switch error {
     case is CancellationError: .withdrawn
-    case is Stalled: .failed(isInCloud ? .cloud : .unreadable)
+    case is Stalled, OriginalError.unreadable: .failed(network ? .cloud : .unreadable)
     case Staging.Refused.full: .full
     case Staging.Refused.noSpace, OriginalError.noSpace: .noSpace
     case OriginalError.noNetwork: .noNetwork
     case OriginalError.noAccess: .noAccess
     case OriginalError.gone: .failed(.gone)
-    case OriginalError.inCloud: .failed(.cloud)
-    case OriginalError.unreadable: .failed(isInCloud ? .cloud : .unreadable)
+    case OriginalError.inCloud: network ? .failed(.cloud) : .inCloud
     default: .broken(error)
     }
   }
 
-  private func read(
-    _ part: OriginalPart, _ made: borrowing Mutex<[StagedWriter]>, _ files: borrowing Mutex<[StagedFile]>
-  ) async throws -> Data {
-    if mode == .hash { return try await digest(context, item.device, part, network: false) }
-    let writer = try context.staging.create(mates: files.withLock { $0 })
-    made.withLock { $0.append(writer) }
-    // The photo is most of the waiting, the moving part most of the bytes.
-    let parts = item.isLivePhoto ? 2.0 : 1.0, done = part == .photo ? 0.0 : 1.0
-    try await readWatched(context, item.device, part, network: network) { [context, item, kind] fraction in
-      context.board.show(item, kind, .fetching((done + fraction) / parts))
-    } take: { try writer.write($0) }
-    let file = try writer.finish()
-    made.withLock { $0.removeAll { $0 === writer } }
-    files.withLock { $0.append(file) }
-    return file.sha1
+  private func read(_ part: OriginalPart, mates: [StagedFile]) async throws -> StagedFile {
+    let writer = try context.staging.create(fromCloud: network, mates: mates)
+    do {
+      let done = Double(mates.count), all = Double(parts.count)
+      try await readWatched(context, item.device, part, network: network) { [context, item, kind] fraction in
+        context.board.show(item, kind, .fetching((done + fraction) / all))
+      } take: { try writer.write($0) }
+      try Task.checkCancellation()
+      return try writer.finish()
+    } catch {
+      writer.cancel()
+      throw error
+    }
   }
 }

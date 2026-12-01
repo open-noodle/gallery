@@ -83,12 +83,7 @@ struct BackupEndToEndTests {
         sessions, connection, db, DatabaseServerCache(db), foreground: foreground, zone: LiveValue(TimeZone.gmt), log: log
       )
       let phone = phone
-      let originals = DeviceOriginals(phone, phone) { key in
-        guard let photo = phone.visible().first(where: { $0.id == key.localIdentifier }) else { return [:] }
-        var sizes: [PhotoPart: Int64] = [.current: Int64(photo.content.utf8.count)]
-        sizes[.pairedVideo] = photo.video.map { Int64($0.utf8.count) }
-        return sizes
-      }
+      let originals = DeviceOriginals(phone, phone)
       let staging = Staging(folder.url.appendingPathComponent("staging")) { .max }
       var parts = BackupParts(
         sessions: sessions, connection: connection, facts: DatabaseBackupFacts(db), device: index, originals: originals, sync: sync,

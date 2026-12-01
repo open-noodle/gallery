@@ -281,9 +281,10 @@ public final class Wire: Sendable {
   func confined(_ request: URLRequest, _ outgoing: Outgoing, to use: NetworkUse) -> URLRequest {
     if outgoing.scope == nil || outgoing.url.isHTTPS || outgoing.url.isLoopback { return request }
     var request = request
-    request.allowsCellularAccess = use.isCellular
-    request.allowsExpensiveNetworkAccess = use.isExpensive
-    request.allowsConstrainedNetworkAccess = use.isConstrained
+    // What the request itself must not use stays out, whatever is in use.
+    request.allowsCellularAccess = request.allowsCellularAccess && use.isCellular
+    request.allowsExpensiveNetworkAccess = request.allowsExpensiveNetworkAccess && use.isExpensive
+    request.allowsConstrainedNetworkAccess = request.allowsConstrainedNetworkAccess && use.isConstrained
     return request
   }
 

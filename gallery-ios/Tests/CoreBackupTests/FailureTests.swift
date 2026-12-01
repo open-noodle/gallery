@@ -340,6 +340,71 @@ struct FailureTests {
     }
   }
 
+  /// Photos of many megabytes, so that they do not fit into the buffers on the way.
+  private struct Large: Originals {
+    let inner: any Originals
+    static let blocks = 24, block = Data(count: 1 << 20)
+
+    func photo(_ key: DeviceKey) async throws -> OriginalPhoto? {
+      try await inner.photo(key).map { OriginalPhoto(photo: $0.photo, cloudId: $0.cloudId) }
+    }
+
+    func read(
+      _ key: DeviceKey, _ part: OriginalPart, network: Bool, progress: @escaping @Sendable (Double) -> Void,
+      take: @escaping @Sendable (Data) throws -> Void
+    ) async throws {
+      try await onThread { for _ in 0..<Self.blocks { try take(Self.block) } }
+    }
+  }
+
+  @Test func aServerThatTakesNothingIsGivenUpAndAskedAboutLater() async throws {
+    let cloud = try await Cloud(), taken = Events()
+    let deaf = try await RawServer { connection, request in
+      func answer(_ body: String) async {
+        _ = await connection.write(Data("HTTP/1.1 200 X\r\nContent-Type: application/json\r\nConnection: close\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)".utf8))
+      }
+      if request.hasPrefix("POST /api/assets/bulk") {
+        // The body may come apart from its head.
+        var text = request
+        while text.range(of: #"[0-9a-f]{40}"#, options: .regularExpression) == nil, let more = await connection.read() {
+          text += String(decoding: more, as: UTF8.self)
+        }
+        let id = text.range(of: #"[0-9a-f]{40}"#, options: .regularExpression).map { String(text[$0]) } ?? ""
+        await answer(#"{"results":[{"id":"\#(id)","action":"accept"}]}"#)
+      } else if request.hasPrefix("POST /api/assets") {
+        taken.add("upload")
+        // It listens no more, and does not hang up.
+        try? await Task.sleep(for: .seconds(20))
+      } else if request.contains("/users/me") {
+        await answer(#"{"id":"\#(Cloud.id("anna"))"}"#)
+      } else if request.contains("/ping") {
+        await answer(#"{"res":"pong"}"#)
+      } else {
+        await answer("{}")
+      }
+    }
+    let app = try await App(Install(), cloud, originals: { Large(inner: $0) })
+    try await app.signIn(at: deaf.endpoint)
+    app.phone.add("a.HEIC")
+    try await app.scan()
+    let sha = sha1((0..<Large.blocks).reduce(Data()) { data, _ in data + Large.block })
+    try await app.db.write { try $0.execute("UPDATE device_asset SET checksum = ?1", sha) }
+    try await app.choose()
+    let running = Task { try await app.run(RunBudget(uploads: 1)) }
+    await eventually("it is sent", within: 30) { taken.all.count == 1 && app.engine.running.value.contains { $0.step == .sending } }
+    for _ in 0..<40 where try await app.attempts().first?.error == nil {
+      app.clock.advance(.seconds(30))
+      try await Task.sleep(for: .milliseconds(100))
+    }
+    let attempt = try #require(try await app.attempts().first)
+    #expect(attempt.error == .failed && attempt.phase != .failed, "the server may have it, for all anybody knows")
+    running.cancel()
+    _ = try? await running.value
+    #expect(app.engine.running.value.isEmpty)
+    await app.close()
+    cloud.stop()
+  }
+
   @Test func accessThatEndsWhileItIsSentStopsWithThatReason() async throws {
     try await app(["a.HEIC", "b.HEIC"]) { app, cloud async throws in
       app.phone.onOpen { [phone = app.phone] _, _, _ in
@@ -419,29 +484,6 @@ struct FailureTests {
       try await app.run()
       #expect(cloud.uploads == ["a.HEIC"], "asked, and not sent again")
       #expect(try await app.totals().backedUp == 1)
-    }
-  }
-
-  // Sizes
-
-  @Test func whenTheLibraryTellsNoSizeThePhotoIsPreparedOnTheDisk() async throws {
-    try await app(["a.HEIC"]) { app, cloud async throws in
-      app.hidesSizes.value = true
-      let result = try await app.run()
-      #expect(result.uploaded == 1)
-      #expect(cloud.of("anna").map(\.sha1) == [sha1(bytes("a.HEIC"))])
-      #expect(app.staging.isEmpty)
-    }
-  }
-
-  @Test(arguments: [Int64(3), 5_000])
-  func aWrongSizeIsNoticedAndThePhotoIsPreparedOnTheDisk(_ size: Int64) async throws {
-    try await app(["a.HEIC"]) { app, cloud async throws in
-      app.sizes.value = [try id(app, "a.HEIC"): size]
-      let result = try await app.run()
-      #expect(result.uploaded == 1)
-      #expect(cloud.of("anna").map(\.sha1) == [sha1(bytes("a.HEIC"))])
-      #expect(app.staging.isEmpty)
     }
   }
 }

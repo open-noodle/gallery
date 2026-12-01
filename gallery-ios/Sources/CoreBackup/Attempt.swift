@@ -3,6 +3,8 @@ import CoreModel
 import Foundation
 
 enum AttemptPhase: String, CaseIterable, Sendable {
+  /// It is read. In a new process: the process ended while it was.
+  case reading
   /// The video of a Live Photo is on its way, or the photo is. In a new process it means that nobody knows how it ended.
   case video, sending
   /// The server may or may not have it: ask before it is sent again.

@@ -4,17 +4,12 @@ import Foundation
 
 /// The photos as they are sent: what the index sees, through the reader that hashes them.
 public struct DeviceOriginals: Originals {
-  /// How many bytes the library says a part has. Nil when it does not tell.
-  public typealias Sizes = @Sendable (DeviceKey) async -> [PhotoPart: Int64]
-
   private let library: any PhotoLibrary
   private let reader: any PhotoReader
-  private let sizes: Sizes
 
-  public init(_ library: any PhotoLibrary, _ reader: any PhotoReader, sizes: @escaping Sizes) {
+  public init(_ library: any PhotoLibrary, _ reader: any PhotoReader) {
     self.library = library
     self.reader = reader
-    self.sizes = sizes
   }
 
   public func photo(_ key: DeviceKey) async throws -> OriginalPhoto? {
@@ -26,11 +21,7 @@ public struct DeviceOriginals: Originals {
     // Half an id is none: it would match nothing.
     var cloudId: String?
     if case let .known(id)? = try? await library.cloudIds([key])[key] { cloudId = id }
-    let sizes = await sizes(key)
-    return OriginalPhoto(
-      photo: photo, cloudId: cloudId,
-      sizes: Dictionary(uniqueKeysWithValues: sizes.filter { $0.value > 0 }.map { (OriginalPart($0.key), $0.value) })
-    )
+    return OriginalPhoto(photo: photo, cloudId: cloudId)
   }
 
   public func read(
@@ -41,15 +32,6 @@ public struct DeviceOriginals: Originals {
       try await reader.read(key, PhotoPart(part), network: network, progress: progress, take: take)
     } catch let error as PhotoReadError {
       throw OriginalError(error)
-    }
-  }
-}
-
-extension OriginalPart {
-  fileprivate init(_ part: PhotoPart) {
-    self = switch part {
-    case .current: .photo
-    case .pairedVideo: .pairedVideo
     }
   }
 }

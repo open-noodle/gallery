@@ -48,7 +48,7 @@ struct CloudPhotoTests {
         seen.change { $0 += engine.running.value.map(\.step) }
       }
       try await app.run()
-      #expect(seen.value.contains(.fetching(0)) && seen.value.contains(.fetching(0.5)) && seen.value.last == .sending, "\(seen.value)")
+      #expect(seen.value.contains(.fetching(0)) && seen.value.contains(.fetching(0.5)) && seen.value.last == .sending && !seen.value.contains(.sendingVideo), "\(seen.value)")
     }
   }
 
@@ -158,6 +158,49 @@ struct CloudPhotoTests {
       app.install.free.value = 1_000_000
       #expect(try await app.run().uploaded == 1)
     }
+  }
+
+  @Test func withLittleSpaceWhatIsOnTheDeviceGoesAllTheSame() async throws {
+    try await app(["a.HEIC"]) { app, cloud async throws in
+      // Less than a fetch must leave, more than a copy needs.
+      app.install.free.value = 999
+      #expect(try await app.run().uploaded == 1)
+      #expect(cloud.uploads == ["a.HEIC"])
+    }
+  }
+
+  @Test func withNoSpaceAtAllItWaitsWithThatReasonAndTheRunEnds() async throws {
+    try await app(["a.HEIC"]) { app, cloud async throws in
+      app.install.free.value = 10
+      let result = try await app.run()
+      #expect(result.stop == .done && result.retryAt == app.install.wall.value + 60_000 && cloud.uploads.isEmpty)
+      #expect(try await app.reason("a.HEIC") == .noSpace)
+      #expect(try await app.attempts().allSatisfy { $0.error == nil })
+      app.install.free.value = .max
+      #expect(try await app.run().uploaded == 1)
+    }
+  }
+
+  /// Photos are small; they need no disk at all.
+  @Test func whatFitsIntoMemoryNeedsNoSpace() async throws {
+    let folder = Folder()
+    let staging = Staging(folder.url.appendingPathComponent("s")) { 0 }
+    staging.sweep()
+    let writer = try staging.create(fromCloud: false)
+    for _ in 0..<8 { try writer.write(Data(count: 1 << 20)) }
+    let file = try writer.finish()
+    #expect(file.size == 8 << 20 && !FileManager.default.fileExists(atPath: file.url.path))
+    var read = 0
+    try file.read { read += $0.count }
+    #expect(read == 8 << 20)
+    file.delete()
+    #expect(staging.isEmpty)
+    let large = try staging.create(fromCloud: false)
+    try large.write(Data(count: 8 << 20))
+    #expect(throws: Staging.Refused.noSpace) { try large.write(Data([1])) }
+    #expect(throws: Staging.Refused.noSpace) { _ = try staging.create(fromCloud: true) }
+    large.cancel()
+    #expect(throws: Staging.Refused.full) { try large.write(Data([1])) }
   }
 
   @Test func theReserveIsTwoGigabytesAndTheCapOne() {

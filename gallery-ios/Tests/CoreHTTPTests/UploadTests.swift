@@ -74,6 +74,27 @@ struct UploadTests {
     #expect(rig.server.sent(Self.path).first?.body == whole)
   }
 
+  @Test func manyUploadsOfAllSizesArriveAndNoneHangs() async throws {
+    let rig = try await ConnectionRig()
+    let session = try await rig.signIn()
+    rig.server.set(Self.path, .json("{}", 201))
+    for n in 0..<150 {
+      rig.server.forget()
+      let size = [0, 1, 65_535, 65_536, 65_537, 1 << 20, (1 << 20) + 1, 2_500_000][n % 8] + n, piece = [1 << 20, 4_096, 65_536, 300_000][n % 4]
+      let body = UploadBody(length: Int64(size))
+      let fed = feed(body, stride(from: 0, to: size, by: piece).map { Data(count: min(piece, size - $0)) })
+      let sending = Task { try await send(rig, session, body) }
+      let late = Task {
+        try await Task.sleep(for: .seconds(30))
+        sending.cancel()
+      }
+      _ = try await sending.value
+      late.cancel()
+      #expect(try await fed.value() == "written")
+      #expect(rig.server.sent(Self.path).first?.body.count == size, "\(size) in \(piece)")
+    }
+  }
+
   @Test func whoeverReadsWaitsForTheConnection() async throws {
     let body = UploadBody(length: 10_000_000)
     let fed = feed(body, pieces(100, 100_000))
@@ -177,6 +198,37 @@ struct UploadTests {
     let fed = feed(body, pieces(5000, 100_000))
     #expect(try await send(rig, session, body).code == 413)
     #expect(try await fed.value() == "over")
+  }
+
+  /// Over plain http the network in use decides too, and never more than was allowed.
+  @Test(arguments: [false, true])
+  func whatMustNotGoOverANetworkThatCostsIsKeptFromIt(_ onAnyNetwork: Bool) async throws {
+    let rig = try await ConnectionRig()
+    var request = URLRequest(url: try #require(URL(string: "http://10.0.0.1/api/assets")))
+    Wire.restrict(&request, onAnyNetwork: onAnyNetwork)
+    #expect(request.allowsCellularAccess == onAnyNetwork && request.allowsExpensiveNetworkAccess == onAnyNetwork)
+    #expect(request.allowsConstrainedNetworkAccess == onAnyNetwork)
+    for url in ["http://10.0.0.1/api", "https://gallery.test/api"] {
+      let endpoint = try #require(ServerURL(url))
+      let outgoing = Outgoing(url: endpoint, scope: RequestScope(server: endpoint))
+      let sent = rig.wire.confined(request, outgoing, to: .unknown)
+      #expect(sent.allowsCellularAccess == onAnyNetwork && sent.allowsExpensiveNetworkAccess == onAnyNetwork)
+      #expect(sent.allowsConstrainedNetworkAccess == onAnyNetwork)
+    }
+  }
+
+  /// immich-32550.
+  @Test func theLogNamesNoAddressAndNoSecretWhateverFails() async throws {
+    let rig = try await ConnectionRig()
+    let session = try await rig.signIn()
+    for reply in [Reply(hangsUp: true), .json(#"{"message":"x"}"#, 500), .page(), .json("{}", 201)] {
+      rig.server.set(Self.path, reply)
+      let body = UploadBody(length: 10)
+      _ = feed(body, pieces(1, 10))
+      _ = await failure { try await send(rig, session, body) }
+    }
+    let lines = await rig.log.read(limit: 1000).joined(separator: "\n")
+    #expect(lines.contains("/assets") && !lines.contains("\(rig.server.port)") && !lines.contains("127.0.0.1") && !lines.contains("a-token"), "\(lines)")
   }
 
   @Test func withoutASessionNothingGoesOut() async throws {

@@ -59,7 +59,7 @@ struct JournalTests {
   }
 
   @Test func whatWasOnItsWayWhenTheProcessEndedHasToBeAskedAbout() async throws {
-    for phase in [AttemptPhase.video, .sending] {
+    for phase in [AttemptPhase.reading, .video, .sending] {
       try await journal { journal async throws in
         try await journal.sending(anna, key, version(), sha1: bytes, phase, request: "r")
         try await journal.recover(anna, now: 1_000)
@@ -86,6 +86,13 @@ struct JournalTests {
       try await fail(journal)
       try await journal.withdrawn(anna, key)
       #expect(try await journal.attempts(anna).first?.phase == .failed, "only what is on its way")
+      try await journal.sending(anna, key, version(), sha1: bytes, .reading, request: "")
+      try await journal.withdrawn(anna, key)
+      #expect(try await journal.attempts(anna).first?.tries == 1, "what went before is not forgotten")
+      let other = DeviceKey("other")
+      try await journal.sending(anna, other, version(), sha1: nil, .reading, request: "")
+      try await journal.withdrawn(anna, other)
+      #expect(try await journal.attempts(anna, [other]) == [nil], "nothing went out, and nothing is known of it")
     }
   }
 

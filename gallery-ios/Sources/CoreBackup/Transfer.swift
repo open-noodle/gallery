@@ -5,22 +5,38 @@ import CryptoKit
 import Foundation
 import Synchronization
 
-/// One photo to the server: the journal says `video` or `sending`, the bytes go out, the journal says `accepted`, and only then what
-/// is to be done after. Whatever ends it in between is found in the journal, and the server is asked before anything is sent again.
+/// One photo to the server: its files are read, the journal says `video` or `sending`, the bytes go out, the journal says `accepted`,
+/// and only then what is to be done after. Whatever ends it in between is found in the journal, and the server is asked before
+/// anything is sent again.
 struct Transfer: Sendable {
   let context: UploadContext
   let job: UploadJob
   let deviceId: String
   /// What the account has left; nil: no limit, or not known.
   let room: Int64?
-  /// The library's own word on sizes was wrong before.
-  let distrustsSizes: Bool
+  /// Read here, and gone with this.
+  private let own = Box<StagedPhoto?>(nil)
+
+  init(context: UploadContext, job: UploadJob, deviceId: String, room: Int64?) {
+    self.context = context
+    self.job = job
+    self.deviceId = deviceId
+    self.room = room
+  }
 
   private var account: AccountKey { context.account }
   private var journal: Journal { context.journal }
   private var session: Session { context.session }
+  private var staged: StagedPhoto? { job.staged ?? own.value }
+  private var isRepair: Bool { job.item.task != .upload }
 
   func run() async -> UploadEnd {
+    let end = await ending()
+    own.value?.delete()
+    return end
+  }
+
+  private func ending() async -> UploadEnd {
     do {
       return try await upload()
     } catch is CancellationError {
@@ -32,9 +48,6 @@ struct Transfer: Sendable {
     } catch OriginalError.noAccess {
       try? await journal.withdrawn(account, job.key)
       return .noAccess
-    } catch OriginalError.inCloud {
-      try? await journal.withdrawn(account, job.key)
-      return .needsStaging(isInCloud: true)
     } catch let error as AppError {
       context.log("an upload", error)
       if (try? await journal.withdrawn(account, job.key)) == nil { return .journalBroken }
@@ -57,86 +70,121 @@ struct Transfer: Sendable {
     if original.photo.version != job.item.version { return try await gaveUp(.changed, .failed) }
     // Hashed anew since it was planned: the plan has it under its new bytes.
     guard let item = try await context.facts.find(job.key), item.sha1 == job.sha1 else { return .outdated }
-    if let end = try await sizeEnd(original) { return end }
+    if case let .attachVideo(to) = job.item.task { return try await repair(original, to) }
 
+    if let end = try await stage() { return end }
+    guard let photo = staged?[.photo] else { return try await gaveUp(.unreadable, .failed) }
+    let video = staged?[.pairedVideo]
+    if photo.sha1 != job.sha1 {
+      // It did not change and is not what it was hashed as: an inherited hash, or an edit that moved nothing.
+      _ = try await context.device.storeChecksum(job.key, job.item.version, sha1: photo.sha1, paired: video?.sha1)
+      return try await gaveUp(.changed, .failed)
+    }
+    if item.isInherited || item.isLivePhoto && item.pairedSha1 != video?.sha1 {
+      // Every byte was read here.
+      _ = try await context.device.storeChecksum(job.key, job.item.version, sha1: photo.sha1, paired: video?.sha1)
+    }
+    if let room, photo.size > room {
+      try await journal.withdrawn(account, job.key)
+      return .noRoom(photo.size)
+    }
     var videoId: RemoteId?
-    if job.item.isLivePhoto {
-      switch try await video(original) {
+    if job.item.isLivePhoto, let video {
+      switch try await send(video, original) {
       case let .on(id): videoId = id
       case .none: break
       case let .end(end): return end
       }
     }
-    if case let .attachVideo(to) = job.item.task { return try await attach(videoId, to) }
-    return try await photo(original, videoId)
+    return try await send(photo, original, videoId)
   }
 
-  /// What has to be known before anything goes out.
-  private func sizeEnd(_ original: OriginalPhoto) async throws -> UploadEnd? {
-    if job.staged == nil {
-      var parts: [OriginalPart] = job.item.isLivePhoto && job.pairedSha1 != nil ? [.pairedVideo] : []
-      if case .upload = job.item.task { parts.append(.photo) }
-      if distrustsSizes || parts.contains(where: { original.sizes[$0] == nil }) { return .needsStaging(isInCloud: false) }
+  /// Nil once its files are here.
+  private func stage() async throws -> UploadEnd? {
+    if staged != nil { return nil }
+    try await journal.sending(account, job.key, job.item.version, sha1: job.sha1, .reading, request: "")
+    let preparing = Preparing(
+      context: context, item: job.item, kind: job.kind, parts: Preparing.parts(of: job.item), network: false
+    )
+    let end = await preparing.run()
+    switch end {
+    case let .staged(photo):
+      own.value = photo
+      return nil
+    case .full, .inCloud, .noSpace, .noAccess:
+      try await journal.withdrawn(account, job.key)
+      switch end {
+      case .full: return .needsReading(isInCloud: false)
+      case .inCloud: return .needsReading(isInCloud: true)
+      case .noSpace: return .noSpace
+      default: return .noAccess
+      }
+    case .withdrawn: return try await gaveUp(.withdrawn, .checking)
+    case .noNetwork: return try await gaveUp(.cloud, .failed)
+    case let .failed(error):
+      return try await gaveUp(error == .gone ? .gone : error == .changed ? .changed : error == .cloud ? .cloud : .unreadable, .failed)
+    case let .broken(error): throw error
     }
-    if let room, let size = size(.photo, original), case .upload = job.item.task, size > room { return .noRoom(size) }
-    return nil
-  }
-
-  private func size(_ part: OriginalPart, _ original: OriginalPhoto) -> Int64? {
-    guard let staged = job.staged else { return original.sizes[part] }
-    return part == .photo ? staged.photo.size : staged.video?.size
   }
 
   // The video of a Live Photo
 
   private enum Video { case on(RemoteId), none, end(UploadEnd) }
 
-  private func video(_ original: OriginalPhoto) async throws -> Video {
-    guard let sha1 = try await videoBytes() else { return .none }
-    var answer = job.videoAnswer
+  /// The server has the photo and no video for it.
+  private func repair(_ original: OriginalPhoto, _ photo: RemoteId) async throws -> UploadEnd {
+    if !job.item.isInherited, let known = job.item.pairedSha1, case let .has(id, isTrashed) = job.videoAnswer {
+      // Nothing has to be read.
+      switch try await isSame(known, id, isTrashed) {
+      case let .on(video): return try await attach(video, photo)
+      case .none: return try await attach(nil, photo)
+      case let .end(end): return end
+      }
+    }
+    if let end = try await stage() { return end }
+    guard let video = staged?[.pairedVideo] else { return try await attach(nil, photo) }
+    if !job.item.isInherited, job.item.pairedSha1 != video.sha1 {
+      _ = try await context.device.storeChecksum(job.key, job.item.version, sha1: job.sha1, paired: video.sha1)
+    }
+    switch try await send(video, original) {
+    case let .on(id): return try await attach(id, photo)
+    case .none: return try await attach(nil, photo)
+    case let .end(end): return end
+    }
+  }
+
+  private func send(_ video: StagedFile, _ original: OriginalPhoto) async throws -> Video {
+    var answer = job.item.pairedSha1 == video.sha1 || job.staged != nil ? job.videoAnswer : nil
     if answer == nil {
       let asked = Box<CheckAnswer?>(nil)
-      let outcome = try await context.sessions.run(session, work: { [context] in try await context.server.check([sha1]).first ?? nil }) { found in
-        asked.value = found
-      }
+      let outcome = try await context.sessions.run(session, work: { [context] in
+        try await context.server.check([video.sha1]).first ?? nil
+      }) { found in asked.value = found }
       if outcome == .dropped { return .end(.sessionOver) }
       answer = asked.value
     }
     switch answer {
-    case let .has(id, isTrashed): return try await isSame(sha1, id, isTrashed)
-    case .refused, nil: return .none
+    case let .has(id, isTrashed): return try await isSame(video.sha1, id, isTrashed)
+    case .refused: return .none
+    case nil:
+      try await fail(.failed, .checking)
+      return .end(.failed)
     case .wanted: break
     }
-    guard let size = job.staged?.video?.size ?? original.sizes[.pairedVideo] else { return .end(.needsStaging(isInCloud: false)) }
     let name = UploadFields.videoName(original.photo.name)
     try await journal.sending(account, job.key, job.item.version, sha1: job.sha1, .video, request: UUID().uuidString)
     if let why = try await context.reasonToStop(job.item, job.kind) { return .end(try await gaveUp(why, .checking)) }
     let sent = Box<Sent?>(nil)
     let outcome = try await context.sessions.run(session, work: { [self] in
-      try await send(
-        .pairedVideo, sha1, name, UploadFields.video(original, deviceId: deviceId), size, job.staged?.video, step: .sendingVideo
-      )
+      try await send(.pairedVideo, video, name, UploadFields.video(original, deviceId: deviceId), step: .sendingVideo)
     }) { result in sent.value = result }
     guard outcome == .committed, let result = sent.value else { return .end(.sessionOver) }
     await context.steps("video: noted")
     switch result {
-    case let .taken(id, isCreated): return isCreated ? .on(id) : try await isSame(sha1, id, false)
+    case let .taken(id, isCreated): return isCreated ? .on(id) : try await isSame(video.sha1, id, false)
     // A photo is not left behind for its video, which is repaired later.
-    case .refused(.tooLarge, _), .refused(.rejected, _):
-      if case .upload = job.item.task { return .none }
-      return .end(try await note(result, .pairedVideo, size))
-    default: return .end(try await note(result, .pairedVideo, size))
-    }
-  }
-
-  /// Nil for a photo that calls itself a Live Photo and has no video.
-  private func videoBytes() async throws -> Data? {
-    if let known = job.pairedSha1 { return known }
-    if job.staged != nil { return nil }
-    do {
-      return try await digest(context, job.key, .pairedVideo, network: false)
-    } catch OriginalError.gone {
-      return nil
+    case .refused(.tooLarge, _), .refused(.rejected, _): return isRepair ? .end(try await note(result, video.size)) : .none
+    default: return .end(try await note(result, video.size))
     }
   }
 
@@ -186,24 +234,21 @@ struct Transfer: Sendable {
 
   // The photo
 
-  private func photo(_ original: OriginalPhoto, _ videoId: RemoteId?) async throws -> UploadEnd {
-    guard let size = size(.photo, original) else { return .needsStaging(isInCloud: false) }
+  private func send(_ photo: StagedFile, _ original: OriginalPhoto, _ videoId: RemoteId?) async throws -> UploadEnd {
     try await journal.sending(account, job.key, job.item.version, sha1: job.sha1, .sending, request: UUID().uuidString)
     if let why = try await context.reasonToStop(job.item, job.kind) { return try await gaveUp(why, .checking) }
     let fields = UploadFields.photo(original, deviceId: deviceId, videoId: videoId)
     let end = Box(UploadEnd.sessionOver)
     let outcome = try await context.sessions.run(session, work: { [self] in
-      try await send(.photo, job.sha1, original.photo.name, fields, size, job.staged?.photo, step: .sending)
+      try await send(.photo, photo, original.photo.name, fields, step: .sending)
     }) { [self] sent in
       // In the session and before anybody else's turn: what came of it is on disk before anything is made of it.
-      let noted = try await note(sent, .photo, size)
-      end.value = noted
+      end.value = try await note(sent, photo.size)
     }
     if outcome == .dropped { return .sessionOver }
-    let ended = end.value
     // Whatever comes of it: the photo is there.
-    if case .uploaded = ended { await followUp() }
-    return ended
+    if case .uploaded = end.value { await followUp() }
+    return end.value
   }
 
   private func followUp() async {
@@ -221,21 +266,20 @@ struct Transfer: Sendable {
     case notAnswered(UploadFailure)
     case whole
     case unread(any Error)
-    /// The library gives no bytes, or the server takes none.
-    case hungry, stuck
+    /// The server takes nothing.
+    case stuck
     case stopped(GaveUp)
   }
 
-  private struct Mismatch: Error { let actual: Data }
   private struct Moved: Error { let why: GaveUp }
 
   private func send(
-    _ part: OriginalPart, _ sha1: Data, _ name: String, _ fields: [(String, String)], _ size: Int64, _ staged: StagedFile?,
-    step: RunningUpload.Step
+    _ part: OriginalPart, _ file: StagedFile, _ name: String, _ fields: [(String, String)], step: RunningUpload.Step
   ) async throws -> Sent {
+    let size = file.size
     let form = UploadForm(fields: fields, fileName: name)
     let body = UploadBody(length: form.length(of: size))
-    let sink = Sink(body, size)
+    let sink = Sink(body)
     let (events, post) = AsyncStream<Event>.makeStream()
     let onAnyNetwork = try await mayUseAnyNetwork()
     await context.steps("upload \(part): before")
@@ -243,7 +287,7 @@ struct Transfer: Sendable {
     let tasks = [
       Task { [context, job] in
         do {
-          let answer = try await context.server.upload(form, body, sha1: sha1, onAnyNetwork: onAnyNetwork) { sent in
+          let answer = try await context.server.upload(form, body, sha1: file.sha1, onAnyNetwork: onAnyNetwork) { sent in
             context.board.show(job.item, job.kind, step, sent: min(max(0, sent - Int64(form.head.count)), size), total: size)
           }
           post.yield(.answered(answer))
@@ -255,7 +299,7 @@ struct Transfer: Sendable {
       },
       Task {
         do {
-          try await read(part, sha1, staged, form, sink)
+          try await read(file, form, sink)
           post.yield(.whole)
         } catch is UploadBody.Over {
           // Whoever sends it says why.
@@ -290,8 +334,7 @@ struct Transfer: Sendable {
           return .notSent(isUnauthorized: false)
         case .unknown: return .unknown
         }
-      case let .unread(error): return .givenUp(Self.reason(error), actual: (error as? Mismatch)?.actual)
-      case .hungry: return .givenUp(.unreadable, actual: nil)
+      case let .unread(error): return .givenUp((error as? Moved)?.why ?? .unreadable)
       case .stuck: return .unknown
       case let .stopped(why): return .aborted(why)
       }
@@ -305,35 +348,14 @@ struct Transfer: Sendable {
     return job.item.type == .video ? rules.videosOnCellular : rules.photosOnCellular
   }
 
-  private static func reason(_ error: any Error) -> GaveUp {
-    switch error {
-    case is Mismatch: return .changed
-    case let moved as Moved: return moved.why
-    case is UploadBody.WrongLength: return .wrongSize
-    case let error as OriginalError:
-      return switch error {
-      case .inCloud: .inCloud
-      case .noNetwork, .noSpace: .cloud
-      case .gone: .gone
-      case .noAccess: .noAccess
-      case .unreadable: .unreadable
-      }
-    default: return .unreadable
-    }
-  }
-
-  /// All of it, and its end only if the file was what it is said to be, and still is.
-  private func read(_ part: OriginalPart, _ sha1: Data, _ staged: StagedFile?, _ form: UploadForm, _ sink: Sink) async throws {
+  /// All of it, and its end only if it is what was read before, and the photo still is what it was.
+  private func read(_ file: StagedFile, _ form: UploadForm, _ sink: Sink) async throws {
     try sink.body.write(form.head)
-    if let staged {
-      try await onThread { try staged.read { try sink.take($0) } }
-    } else {
-      try await context.originals.read(job.key, part, network: false, progress: { _ in }) { try sink.take($0) }
-    }
-    let actual = try sink.end()
+    try await onThread { try file.read { try sink.take($0) } }
     guard let now = try await context.originals.photo(job.key) else { throw Moved(why: .gone) }
     if now.photo.version != job.item.version { throw Moved(why: .changed) }
-    if actual != sha1 { throw Mismatch(actual: actual) }
+    // What lies on the disk may rot, too.
+    if sink.end() != file.sha1 { throw Moved(why: .unreadable) }
     if sink.isStopped { throw Moved(why: .withdrawn) }
     try await onThread {
       try sink.body.write(form.tail)
@@ -341,27 +363,22 @@ struct Transfer: Sendable {
     }
   }
 
-  /// Nothing moves: the library gives nothing to a connection that waits, or the connection takes nothing.
+  /// The connection takes nothing any more. Afterwards it is the server's turn, which has its own limits.
   private func watch(_ sink: Sink, _ post: (Event) -> Void) async {
-    var beats = -1, taken: Int64 = -1, quiet = 0
+    var last: Int64 = -1, quiet = 0
     while (try? await context.clock.sleep(for: context.limits.stall)) != nil {
-      let now = (beats: sink.beats, taken: sink.body.taken)
-      if now.taken == sink.body.length { return }
-      if now.beats == beats, now.taken == taken {
-        quiet += 1
-        if sink.body.isHungry { return post(.hungry) }
-        // A slow line gets twice the time.
-        if quiet > 1 { return post(.stuck) }
-      } else {
-        quiet = 0
-      }
-      (beats, taken) = now
+      let taken = sink.body.taken
+      if taken == sink.body.length { return }
+      quiet = taken == last ? quiet + 1 : 0
+      // A slow line gets twice the time.
+      if quiet > 1 { return post(.stuck) }
+      last = taken
     }
   }
 
   // What came of it
 
-  private func note(_ sent: Sent, _ part: OriginalPart, _ size: Int64) async throws -> UploadEnd {
+  private func note(_ sent: Sent, _ size: Int64) async throws -> UploadEnd {
     await context.steps("note: before")
     switch sent {
     case let .taken(id, isCreated): return try await taken(id, isCreated, size)
@@ -375,24 +392,13 @@ struct Transfer: Sendable {
       // The first time it may go again at once, after it was asked about: a connection that was none any more says nothing.
       try await fail(.failed, .checking) { tries, _ in tries <= 1 ? 0 : Backoff.wait(tries - 1) }
       return .trouble
-    case let .givenUp(why, actual):
-      // The photo did not change and is not what it was hashed as: an inherited hash, or an edit that moved nothing.
-      if let actual, part == .photo {
-        _ = try await context.device.storeChecksum(job.key, job.item.version, sha1: actual, paired: job.pairedSha1)
-      } else if let actual, !job.item.isInherited {
-        _ = try await context.device.storeChecksum(job.key, job.item.version, sha1: job.sha1, paired: actual)
-      }
-      return try await gaveUp(why, .failed)
+    case let .givenUp(why): return try await gaveUp(why, .failed)
     case let .aborted(why): return try await gaveUp(why, .checking)
     case let .refused(why, message): return try await refused(why, message)
     }
   }
 
   private func taken(_ id: RemoteId, _ isCreated: Bool, _ size: Int64) async throws -> UploadEnd {
-    if job.item.isInherited, isCreated {
-      // Every byte was read on the way.
-      _ = try await context.device.storeChecksum(job.key, job.item.version, sha1: job.sha1, paired: job.pairedSha1)
-    }
     // Not created: it may be another asset that the server keeps instead. Looked up with the next check of what is accepted.
     let accepted = Accepted(
       sha1: job.sha1, id: id, relation: isCreated ? .same : .unknown, isTrashed: false, acceptedAt: context.now(),
@@ -406,21 +412,18 @@ struct Transfer: Sendable {
 
   private func gaveUp(_ why: GaveUp, _ phase: AttemptPhase) async throws -> UploadEnd {
     switch why {
-    case .withdrawn, .inCloud, .wrongSize, .noAccess:
+    case .withdrawn:
       try await journal.withdrawn(account, job.key)
       context.board.tile(job.item.row, nil)
-      return switch why {
-      case .inCloud, .wrongSize: .needsStaging(isInCloud: why == .inCloud)
-      case .noAccess: .noAccess
-      default: .withdrawn
-      }
+      return .withdrawn
     // The index will say so too, or that it is there after all.
     case .gone: try await fail(.gone, phase)
     case .changed: try await fail(.changed, phase) { _, changes in Backoff.wait(changes) }
     case .unreadable: try await fail(.unreadable, phase)
     case .cloud: try await fail(.cloud, phase)
     }
-    if why == .changed || why == .gone { context.kept.drop(job.key) }
+    // What was read of it is of no use any more, or is not what was read.
+    if why != .cloud { context.kept.drop(job.key) }
     if why == .gone || why == .unreadable { try await manualFailed(why == .gone ? .gone : .unreadable) }
     return why == .unreadable || why == .cloud ? .failed : .outdated
   }
@@ -472,44 +475,25 @@ func followups(_ item: BackupItem, _ accepted: Accepted) -> [Followup] {
   return out + [.remember(item.device)]
 }
 
-/// Takes the bytes of one file, counts and digests them, and hands them on. From one thread at a time.
+/// Takes the bytes of one file, digests them, and hands them on. From one thread at a time.
 private final class Sink: Sendable {
   private struct State {
     var sha1 = Insecure.SHA1()
-    var count: Int64 = 0
-    var beats = 0
     var isStopped = false
   }
 
   let body: UploadBody
-  private let size: Int64
   private let state = Mutex(State())
 
-  init(_ body: UploadBody, _ size: Int64) {
-    self.body = body
-    self.size = size
-  }
+  init(_ body: UploadBody) { self.body = body }
 
-  var beats: Int { state.withLock { $0.beats } }
   var isStopped: Bool { state.withLock { $0.isStopped } }
   func stop() { state.withLock { $0.isStopped = true } }
 
   func take(_ data: Data) throws {
-    let fits = state.withLock { state in
-      state.sha1.update(data: data)
-      state.count += Int64(data.count)
-      state.beats += 1
-      return state.count <= size
-    }
-    if !fits { throw UploadBody.WrongLength() }
+    state.withLock { $0.sha1.update(data: data) }
     try body.write(data)
-    state.withLock { $0.beats += 1 }
   }
 
-  func end() throws -> Data {
-    try state.withLock { state in
-      if state.count != size { throw UploadBody.WrongLength() }
-      return Data(state.sha1.finalize())
-    }
-  }
+  func end() -> Data { state.withLock { Data($0.sha1.finalize()) } }
 }

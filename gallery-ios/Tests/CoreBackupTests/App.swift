@@ -171,13 +171,13 @@ final class App: Sendable {
   /// Told of every step.
   let onStep: Shared<@Sendable (String) async -> Void>
   let steps = Events()
-  /// The library's own word on sizes, where it differs.
-  let sizes = Shared<[String: Int64]>([:])
-  let hidesSizes = Shared(false)
   var phone: Phone { install.phone }
   var kept: Kept { engine.kept }
 
-  init(_ install: Install, _ cloud: Cloud, limits: UploadLimits = UploadLimits(), stagingCap: Int64 = Staging.cap) async throws {
+  init(
+    _ install: Install, _ cloud: Cloud, limits: UploadLimits = UploadLimits(), stagingCap: Int64 = Staging.cap,
+    originals other: (@Sendable (any Originals) -> any Originals)? = nil
+  ) async throws {
     self.install = install
     self.cloud = cloud
     let onStep = Shared<@Sendable (String) async -> Void>({ _ in })
@@ -203,19 +203,14 @@ final class App: Sendable {
       install.phone, install.phone, store, session: sessions.state, foreground: foreground, conditions: LiveValue(HashConditions()),
       freeSpace: { .max }
     )
+    // Everything beyond a few bytes is on the disk.
     staging = Staging(
-      folder.appendingPathComponent("staging"), cap: stagingCap, reserve: 1000, freeSpace: { [free = install.free] in free.value }
+      folder.appendingPathComponent("staging"), cap: stagingCap, reserve: 1000, localReserve: 100, inMemory: 4,
+      freeSpace: { [free = install.free] in free.value }
     )
-    let phone = install.phone, sizes = sizes, hidesSizes = hidesSizes
-    let originals = DeviceOriginals(phone, phone) { key in
-      let photo = phone.visible().first { $0.id == key.localIdentifier }
-      guard let photo, !hidesSizes.value else { return [:] }
-      var out: [PhotoPart: Int64] = [.current: sizes.value[photo.id] ?? Int64(photo.content.utf8.count)]
-      out[.pairedVideo] = photo.video.map { Int64($0.utf8.count) }
-      return out
-    }
+    let originals = DeviceOriginals(install.phone, install.phone)
     var parts = BackupParts(
-      sessions: sessions, connection: connection, facts: DatabaseBackupFacts(db), device: index, originals: originals, sync: sync,
+      sessions: sessions, connection: connection, facts: DatabaseBackupFacts(db), device: index, originals: other?(originals) ?? originals, sync: sync,
       journal: journal, staging: staging, network: install.network
     )
     parts.limits = limits
@@ -241,9 +236,9 @@ final class App: Sendable {
   var account: AccountKey { session.account }
 
   @discardableResult
-  func signIn(_ user: String = "anna") async throws -> Session {
+  func signIn(_ user: String = "anna", at other: ServerURL? = nil) async throws -> Session {
     install.signIns.change { $0 += 1 }
-    let endpoint = cloud.server.endpoint
+    let endpoint = other ?? cloud.server.endpoint
     let secret = SessionSecret(
       endpoint: endpoint.text, token: Cloud.token(user, install.signIns.value), user: .init(name: "", email: ""), origins: [endpoint.origin],
       verified: [endpoint.origin]
