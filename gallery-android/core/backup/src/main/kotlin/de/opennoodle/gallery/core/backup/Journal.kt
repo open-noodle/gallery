@@ -1,0 +1,381 @@
+package de.opennoodle.gallery.core.backup
+
+import androidx.sqlite.SQLiteDriver
+import androidx.sqlite.SQLiteStatement
+import de.opennoodle.gallery.core.api.DeviceFileType
+import de.opennoodle.gallery.core.api.FileVersion
+import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.DeviceKey
+import de.opennoodle.gallery.core.model.RemoteId
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import java.util.UUID
+import kotlin.coroutines.CoroutineContext
+
+/** What the user chose about backup, for one account. */
+data class BackupSettings(val enabled: Boolean = false, val rules: NetworkRules = NetworkRules())
+
+enum class Relation { Same, Other, Unknown }
+
+/** See the table. [absentAt] is the end of the first complete sync after [syncedAt] that did not bring [id]. */
+data class Accepted(
+  val sha1: Sha1, val id: RemoteId, val relation: Relation, val trashed: Boolean, val acceptedAt: Long, val syncedAt: Long?, val absentAt: Long?,
+) {
+  val fact: JournalFact
+    get() = when {
+      relation != Relation.Other -> JournalFact.Accepted
+      trashed -> JournalFact.TrashedDuplicate
+      else -> JournalFact.KeptDuplicate
+    }
+}
+
+sealed interface Destination {
+  val id: RemoteId
+
+  data class Album(override val id: RemoteId) : Destination
+
+  data class Space(override val id: RemoteId) : Destination
+}
+
+sealed interface Followup {
+  /** What the server has of the file now; the file's next edit replaces it. */
+  data class Remember(val file: DeviceKey) : Followup
+
+  /** On top of the asset with the bytes of [previous]. */
+  data class Stack(val previous: Sha1) : Followup
+
+  data class Add(val to: Destination) : Followup
+}
+
+data class PendingFollowup(
+  val row: Long, val sha1: Sha1, val remote: RemoteId, val what: Followup, val tries: Int, val failedAt: Long, val nextAt: Long,
+)
+
+/** A file the user asked to upload. [path] is the copy of a shared one. */
+data class ManualRequest(
+  val id: Long, val source: Source, val path: String?, val name: String, val type: DeviceFileType, val createdAt: Long,
+  val destinations: List<Destination>, val failed: Boolean, val error: AttemptError?, val detail: String?,
+)
+
+/** A new [ManualRequest]. */
+data class ManualFile(
+  val device: DeviceKey?, val path: String?, val name: String, val type: DeviceFileType, val createdAt: Long, val destinations: List<Destination>,
+)
+
+/**
+ * What cannot be derived (4.5): attempts, accepted ids and what is still to do for them, manual requests, and the choices about
+ * backup. Every call that writes is one transaction, on disk when it returns. Everything belongs to an account.
+ */
+class Journal private constructor(private val db: JournalDatabase, private val steps: Steps) {
+  /** Emits at once and after every change. */
+  val changes: Flow<Unit> = db.version.map { }.conflate()
+
+  private suspend fun <T> write(what: String, block: JournalSql.() -> T): T {
+    steps.at("journal $what: before")
+    return db.write(block).also { steps.at("journal $what: after") }
+  }
+
+  // The account
+
+  private fun JournalSql.account(account: AccountKey): Long =
+    single("SELECT id FROM account WHERE user_id = ?1 AND local = ?2", account.userId, account.local) { it.getLong(0) }
+      ?: single("INSERT INTO account (user_id, local) VALUES (?1, ?2) RETURNING id", account.userId, account.local) { it.getLong(0) }!!
+
+  private fun JournalSql.known(account: AccountKey): Long =
+    single("SELECT id FROM account WHERE user_id = ?1 AND local = ?2", account.userId, account.local) { it.getLong(0) } ?: -1
+
+  fun settings(account: AccountKey): Flow<BackupSettings> = db.version.map { settingsNow(account) }.distinctUntilChanged()
+
+  suspend fun settingsNow(account: AccountKey): BackupSettings = db.read {
+    single("SELECT enabled, mobile_photos, mobile_videos FROM account WHERE user_id = ?1 AND local = ?2", account.userId, account.local) {
+      BackupSettings(it.boolean(0), NetworkRules(it.boolean(1), it.boolean(2)))
+    } ?: BackupSettings()
+  }
+
+  suspend fun choose(account: AccountKey, settings: BackupSettings) = write("choose") {
+    execute(
+      "UPDATE account SET enabled = ?2, mobile_photos = ?3, mobile_videos = ?4 WHERE id = ?1",
+      account(account), settings.enabled, settings.rules.photosOnMobileData, settings.rules.videosOnMobileData,
+    )
+  }
+
+  /** What every upload of this installation names as its device. */
+  suspend fun deviceId(): String = write("device id") {
+    execute("INSERT INTO install VALUES (1, ?1) ON CONFLICT DO NOTHING", UUID.randomUUID().toString())
+    single("SELECT device_id FROM install") { it.getText(0) }!!
+  }
+
+  // Attempts
+
+  /**
+   * What another process was sending when it ended. Nobody knows whether the server has it. A photo with which the process ended
+   * time and again has to let others go first, in case it is why.
+   */
+  suspend fun recover(account: AccountKey, now: Long) = write("recover") {
+    val id = known(account)
+    for (attempt in query("$ATTEMPT WHERE account = ?1 AND phase = 'sending'", id) { attempt(it) }) {
+      val (volume, store, media) = attempt.source.columns()
+      val tries = attempt.tries + 1
+      execute(
+        "UPDATE attempt SET phase = 'checking', tries = ?5, failed_at = ?6, next_at = ?7 " +
+          "WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4",
+        id, volume, store, media, tries, now, if (tries < DEATHS) now else now + Backoff.wait(tries - DEATHS + 1),
+      )
+    }
+  }
+
+  suspend fun attempts(account: AccountKey): List<Attempt> =
+    db.read { query("$ATTEMPT WHERE account = ?1", known(account)) { attempt(it) } }
+
+  suspend fun attempts(account: AccountKey, sources: List<Source>): List<Attempt?> = db.read {
+    val id = known(account)
+    sources.map { source ->
+      val (volume, version, media) = source.columns()
+      single("$ATTEMPT WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4", id, volume, version, media) { attempt(it) }
+    }
+  }
+
+  /** Before the first byte goes out. The tries of another version count no more, its changes do. */
+  suspend fun sending(account: AccountKey, source: Source, version: FileVersion, sha1: Sha1, requestId: String) = write("sending") {
+    val (volume, store, media) = source.columns()
+    execute(
+      "INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'sending', 0, 0, 0, 0, NULL, NULL) " +
+        "ON CONFLICT (account, volume, store_version, media_id) DO UPDATE SET size = ?5, modified_at = ?6, sha1 = ?7, request_id = ?8, " +
+        "phase = 'sending', tries = CASE WHEN $SAME_VERSION THEN tries ELSE 0 END",
+      account(account), volume, store, media, version.size, version.modifiedAt, sha1, requestId,
+    )
+  }
+
+  /** It did not work. [phase] says whether the server may have it all the same; [wait] gets the number of tries and of changes. */
+  suspend fun failed(
+    account: AccountKey, source: Source, version: FileVersion, sha1: Sha1, phase: AttemptPhase, error: AttemptError, detail: String?, now: Long,
+    wait: (tries: Int, changes: Int) -> Long,
+  ): Attempt = write("failed") {
+    val (volume, store, media) = source.columns()
+    val id = account(account)
+    val before = single("$ATTEMPT WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4", id, volume, store, media) { attempt(it) }
+    val tries = (before?.takeIf { it.isOf(version) }?.tries ?: 0) + 1
+    val changes = (before?.changes ?: 0) + if (error == AttemptError.Changed) 1 else 0
+    val attempt = Attempt(source, version, sha1, before?.requestId.orEmpty(), phase, tries, changes, now, now + wait(tries, changes), error, detail)
+    execute(
+      "INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15) " +
+        "ON CONFLICT (account, volume, store_version, media_id) DO UPDATE SET size = ?5, modified_at = ?6, sha1 = ?7, phase = ?9, tries = ?10, " +
+        "changes = ?11, failed_at = ?12, next_at = ?13, error = ?14, detail = ?15",
+      id, volume, store, media, version.size, version.modifiedAt, sha1, attempt.requestId, phase, tries, changes, now, attempt.nextAt, error,
+      detail,
+    )
+    attempt
+  }
+
+  /** Given up for a reason that is nobody's fault: not counted, and asked about before it is sent again. */
+  suspend fun withdrawn(account: AccountKey, source: Source) = write("withdrawn") {
+    val (volume, store, media) = source.columns()
+    execute(
+      "UPDATE attempt SET phase = 'checking' WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4 AND phase = 'sending'",
+      known(account), volume, store, media,
+    )
+  }
+
+  suspend fun forget(account: AccountKey, source: Source) = write("forget") { deleteAttempt(known(account), source) }
+
+  /** The user wants them tried again now. */
+  suspend fun retryFailed(account: AccountKey) = write("retry") {
+    execute("UPDATE attempt SET next_at = 0, failed_at = 0, tries = 0, changes = 0 WHERE account = ?1", known(account))
+  }
+
+  private fun JournalSql.deleteAttempt(account: Long, source: Source) {
+    val (volume, store, media) = source.columns()
+    execute("DELETE FROM attempt WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4", account, volume, store, media)
+  }
+
+  // Accepted
+
+  suspend fun accepted(account: AccountKey): List<Accepted> = db.read { query("$ACCEPTED WHERE account = ?1", known(account)) { accepted(it) } }
+
+  suspend fun accepted(account: AccountKey, sha1s: List<Sha1>): List<Accepted?> = db.read {
+    val id = known(account)
+    sha1s.map { single("$ACCEPTED WHERE account = ?1 AND sha1 = ?2", id, it) { row -> accepted(row) } }
+  }
+
+  /**
+   * The server has these bytes, as [accepted] says: the attempts of [sources] are over, what is to do for it is written down, and
+   * the manual requests for [sources] are answered. Returns those.
+   */
+  suspend fun accept(account: AccountKey, accepted: Accepted, sources: List<Source>, followups: List<Followup>): List<ManualRequest> = write("accept") {
+    val id = account(account)
+    execute(
+      "INSERT INTO accepted VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL) ON CONFLICT (account, sha1) DO UPDATE SET remote_id = ?3, relation = ?4, " +
+        "trashed = ?5, accepted_at = ?6, synced_at = ?7, absent_at = NULL",
+      id, accepted.sha1, accepted.id, accepted.relation, accepted.trashed, accepted.acceptedAt, accepted.syncedAt,
+    )
+    followups.forEach { addFollowup(id, accepted.sha1, accepted.id, it) }
+    sources.flatMap { source ->
+      deleteAttempt(id, source)
+      answerManual(id, source, accepted)
+    }
+  }
+
+  /** The same bytes under an account: what was wanted of the upload is wanted of what the server has. */
+  private fun JournalSql.answerManual(account: Long, source: Source, accepted: Accepted): List<ManualRequest> {
+    val (volume, store, media) = source.columns()
+    val requests = query("$MANUAL WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4", account, volume, store, media) { manual(it) }
+    if (!accepted.trashed) for (to in requests.flatMap { it.destinations }) addFollowup(account, accepted.sha1, accepted.id, Followup.Add(to))
+    for (request in requests) execute("DELETE FROM manual WHERE id = ?1", request.id)
+    return requests
+  }
+
+  private fun JournalSql.addFollowup(account: Long, sha1: Sha1, remote: RemoteId, what: Followup) {
+    val file = (what as? Followup.Remember)?.file
+    val (kind, target) = when (what) {
+      is Followup.Remember -> "remember" to ByteArray(0)
+      is Followup.Stack -> "stack" to what.previous.bytes
+      is Followup.Add -> (if (what.to is Destination.Album) "album" else "space") to what.to.id.toBytes()
+    }
+    execute(
+      "INSERT INTO followup (account, sha1, remote_id, kind, volume, store_version, media_id, target) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) " +
+        "ON CONFLICT DO NOTHING",
+      account, sha1, remote, kind, file?.volume.orEmpty(), file?.storeVersion.orEmpty(), file?.id ?: 0, target,
+    )
+  }
+
+  suspend fun resolve(account: AccountKey, sha1: Sha1, relation: Relation, trashed: Boolean) = write("resolve") {
+    execute("UPDATE accepted SET relation = ?3, trashed = ?4 WHERE account = ?1 AND sha1 = ?2", known(account), sha1, relation, trashed)
+  }
+
+  /** Not in a complete sync that ended at [at]; null: it is there again. */
+  suspend fun absent(account: AccountKey, sha1: Sha1, at: Long?) = write("absent") {
+    execute("UPDATE accepted SET absent_at = ?3 WHERE account = ?1 AND sha1 = ?2", known(account), sha1, at)
+  }
+
+  /** A sync says it, or the server does not have it any more. */
+  suspend fun settled(account: AccountKey, sha1s: List<Sha1>) = write("settled") {
+    val id = known(account)
+    for (sha1 in sha1s) execute("DELETE FROM accepted WHERE account = ?1 AND sha1 = ?2", id, sha1)
+  }
+
+  // Follow-ups
+
+  suspend fun followups(account: AccountKey): List<PendingFollowup> = db.read {
+    query(
+      "SELECT id, sha1, remote_id, kind, volume, store_version, media_id, target, tries, failed_at, next_at FROM followup WHERE account = ?1 ORDER BY id",
+      known(account),
+    ) {
+      val what = when (val kind = it.getText(3)) {
+        "remember" -> Followup.Remember(DeviceKey(it.getText(4), it.getText(5), it.getLong(6)))
+        "stack" -> Followup.Stack(it.sha1(7))
+        "album" -> Followup.Add(Destination.Album(it.id(7)))
+        "space" -> Followup.Add(Destination.Space(it.id(7)))
+        else -> error("a follow-up $kind")
+      }
+      PendingFollowup(it.getLong(0), it.sha1(1), it.id(2), what, it.int(8), it.getLong(9), it.getLong(10))
+    }
+  }
+
+  suspend fun followupDone(row: Long) = write("follow-up done") { execute("DELETE FROM followup WHERE id = ?1", row) }
+
+  suspend fun followupFailed(row: Long, now: Long, nextAt: Long) =
+    write("follow-up failed") { execute("UPDATE followup SET tries = tries + 1, failed_at = ?2, next_at = ?3 WHERE id = ?1", row, now, nextAt) }
+
+  // What the user asked for
+
+  /** In the order they were asked for. A file that is asked for again is one request, with the destinations of both. */
+  suspend fun request(account: AccountKey, files: List<ManualFile>): List<ManualRequest> = write("request") {
+    val id = account(account)
+    files.map { file ->
+      val key = file.device
+      val before = key?.let {
+        single("$MANUAL WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4", id, it.volume, it.storeVersion, it.id) { row -> manual(row) }
+      }
+      val destinations = (before?.destinations.orEmpty() + file.destinations).distinct().joinToString("\n") { it.text() }
+      val row = if (before != null) {
+        execute("UPDATE manual SET destinations = ?2, state = 'waiting', error = NULL, detail = NULL WHERE id = ?1", before.id, destinations)
+        before.id
+      } else {
+        single(
+          "INSERT INTO manual (account, volume, store_version, media_id, path, name, video, created_at, destinations, state) " +
+            "VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, 'waiting') RETURNING id",
+          id, key?.volume.orEmpty(), key?.storeVersion.orEmpty(), key?.id ?: 0, file.path, file.name, file.type == DeviceFileType.Video, file.createdAt,
+          destinations,
+        ) { it.getLong(0) }!!
+      }
+      if (key == null) execute("UPDATE manual SET media_id = id WHERE id = ?1", row)
+      // A photo that waits for another try is tried now.
+      key?.let { execute("UPDATE attempt SET next_at = 0, failed_at = 0 WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4", id, it.volume, it.storeVersion, it.id) }
+      single("$MANUAL WHERE id = ?1", row) { manual(it) }!!
+    }
+  }
+
+  suspend fun manual(account: AccountKey): List<ManualRequest> = db.read { query("$MANUAL WHERE account = ?1 ORDER BY id", known(account)) { manual(it) } }
+
+  suspend fun manualFailed(account: AccountKey, source: Source, error: AttemptError, detail: String?): List<ManualRequest> = write("manual failed") {
+    val id = known(account)
+    val (volume, store, media) = source.columns()
+    val where = "WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4 AND state = 'waiting'"
+    query("$MANUAL $where", id, volume, store, media) { manual(it) }
+      .also { execute("UPDATE manual SET state = 'failed', error = ?5, detail = ?6 $where", id, volume, store, media, error, detail) }
+  }
+
+  /** Returns those that were there. */
+  suspend fun cancelManual(account: AccountKey, ids: Collection<Long>): List<ManualRequest> = write("cancel") {
+    val id = known(account)
+    ids.mapNotNull { row ->
+      single("$MANUAL WHERE id = ?1 AND account = ?2", row, id) { manual(it) }?.also { request ->
+        execute("DELETE FROM manual WHERE id = ?1", row)
+        if (request.source is Source.Shared) deleteAttempt(id, request.source)
+      }
+    }
+  }
+
+  suspend fun close() = db.close()
+
+  // Rows
+
+  private fun attempt(row: SQLiteStatement) = Attempt(
+    source(row, 0), FileVersion(row.getLong(3), row.getLong(4), 0), row.sha1(5), row.getText(6), enumNamed(row.getText(7)), row.int(8), row.int(9),
+    row.getLong(10), row.getLong(11), row.textOrNull(12)?.let { enumNamed<AttemptError>(it) }, row.textOrNull(13),
+  )
+
+  private fun accepted(row: SQLiteStatement) = Accepted(
+    row.sha1(0), row.id(1), enumNamed(row.getText(2)), row.boolean(3), row.getLong(4), row.longOrNull(5), row.longOrNull(6),
+  )
+
+  private fun manual(row: SQLiteStatement) = ManualRequest(
+    row.getLong(0), source(row, 1), row.textOrNull(4), row.getText(5), if (row.boolean(6)) DeviceFileType.Video else DeviceFileType.Image,
+    row.getLong(7), row.getText(8).lines().mapNotNull(::destination), row.getText(9) == "failed",
+    row.textOrNull(10)?.let { enumNamed<AttemptError>(it) }, row.textOrNull(11),
+  )
+
+  companion object {
+    suspend fun open(driver: SQLiteDriver, path: String, steps: Steps = Steps { }, context: CoroutineContext = Dispatchers.IO) =
+      Journal(JournalDatabase.open(driver, path, context), steps)
+
+    /** How often a process may end during one upload before that upload has to wait. */
+    private const val DEATHS = 3
+
+    private const val ATTEMPT = "SELECT volume, store_version, media_id, size, modified_at, sha1, request_id, phase, tries, changes, failed_at, " +
+      "next_at, error, detail FROM attempt"
+    private const val ACCEPTED = "SELECT sha1, remote_id, relation, trashed, accepted_at, synced_at, absent_at FROM accepted"
+    private const val MANUAL = "SELECT id, volume, store_version, media_id, path, name, video, created_at, destinations, state, error, detail FROM manual"
+
+    /** In an upsert: the stored version is the one of the new row. */
+    private const val SAME_VERSION = "attempt.size = ?5 AND attempt.modified_at = ?6"
+
+    private fun Source.columns(): Triple<String, String, Long> = when (this) {
+      is Source.Device -> Triple(key.volume, key.storeVersion, key.id)
+      is Source.Shared -> Triple("", "", request)
+    }
+
+    private fun source(row: SQLiteStatement, at: Int): Source =
+      if (row.getText(at).isEmpty()) Source.Shared(row.getLong(at + 2)) else Source.Device(DeviceKey(row.getText(at), row.getText(at + 1), row.getLong(at + 2)))
+
+    private fun Destination.text() = if (this is Destination.Album) "album $id" else "space $id"
+
+    private fun destination(text: String): Destination? {
+      val id = RemoteId.parse(text.substringAfter(' ')) ?: return null
+      return if (text.startsWith("album ")) Destination.Album(id) else Destination.Space(id)
+    }
+  }
+}
