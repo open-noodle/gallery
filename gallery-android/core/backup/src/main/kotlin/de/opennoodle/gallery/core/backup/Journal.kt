@@ -268,7 +268,7 @@ class Journal private constructor(private val db: JournalDatabase, private val s
 
   /** The user wants them tried again now. */
   suspend fun retryFailed(account: AccountKey) = write("retry") {
-    execute("UPDATE attempt SET next_at = 0, failed_at = 0, tries = 0, changes = 0 WHERE account = ?1 AND ignored = 0", known(account))
+    execute("UPDATE attempt SET next_at = 0, failed_at = 0, tries = 0, changes = 0 WHERE account = ?1", known(account))
   }
 
   /** The same for some of them, also for those that were left out. */

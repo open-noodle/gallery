@@ -148,6 +148,48 @@ class ListsTest : BackupTest() {
   }
 
   @Test
+  fun `an edit of one that was left out fails like any other`() = app {
+    val photo = phone.add("a.jpg")
+    setUp(me)
+    refuse("a.jpg")
+    backUp()
+    engine.leaveOut(listOf(item("a.jpg")))
+    phone.now += 60
+    phone.edit(photo, "another one")
+    index()
+    assertEquals(mapOf(BackupGroup.Waiting to listOf("a.jpg")), lists())
+    run()
+    assertEquals(mapOf(BackupGroup.Failed to listOf("a.jpg")), lists())
+  }
+
+  @Test
+  fun `one that is asked for is not left out, also before it can go`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    refuse("a.jpg")
+    backUp()
+    engine.leaveOut(listOf(item("a.jpg")))
+    conditions.network.value = NetworkKind.None
+    engine.request(listOf(item("a.jpg").device))
+    assertEquals(mapOf(BackupGroup.Waiting to listOf("a.jpg")), lists())
+  }
+
+  @Test
+  fun `one that keeps changing is failing at whatever version it is`() = app {
+    val photo = phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    val old = item("a.jpg")
+    journal.failed(account, Source.Device(old.device), old.version, Sha1(old.sha1!!), AttemptPhase.Failed, AttemptError.Changed, null, install.clock) { _, _ -> 60_000 }
+    phone.now += 60
+    phone.edit(photo, "another one")
+    index()
+    assertEquals(mapOf(BackupGroup.Failed to listOf("a.jpg")), lists())
+    assertEquals(mapOf("a.jpg" to "Changed"), failed())
+  }
+
+  @Test
   fun `a deselected album takes its photos out of every list`() = app {
     phone.add("large.jpg")
     phone.add("left.jpg")

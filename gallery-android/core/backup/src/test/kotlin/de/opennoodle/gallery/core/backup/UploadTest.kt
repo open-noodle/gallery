@@ -803,6 +803,7 @@ class UploadTest : BackupTest() {
     assertEquals(emptyList<Accepted>(), journal.accepted(old))
     assertEquals(SessionState.Expired(old), sessions.state.value)
     assertEquals(GlobalReason.SignedOutByServer, status().reason)
+    assertTrue("it waits for its user", status().enabled)
     onStep = { }
     signIn(me)
     assertTrue("backup is still on for the same user", journal.settingsNow(account).enabled)

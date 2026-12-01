@@ -62,6 +62,11 @@ class ProblemsTest {
   }
 
   @Test
+  fun `the channel that tells of problems may be turned off by itself`() {
+    assertEquals(listOf(Problem.Notifications), problems(situation(), SystemFacts(problemNotices = false)))
+  }
+
+  @Test
   fun `standby is said when it holds backup up, and not that Android saves battery as with any app`() {
     fun standby(bucket: StandbyBucket, good: Long? = null, optimized: Boolean = true, waiting: Int = 1) =
       problems(situation(totals(ready = waiting), goodAt = good), SystemFacts(bucket = bucket, batteryOptimized = optimized))
@@ -99,6 +104,7 @@ class ProblemsTest {
   fun `nothing is told while a screen shows it, with backup off, or of what passes by itself`() {
     assertNull(notice(failed, Told(), visible = true))
     assertNull(notice(situation(totals(failing = 2), GlobalReason.Off), Told(), visible = false))
+    assertNull("nobody's backup", notice(situation(null, GlobalReason.SignedOutByServer, enabled = false), Told(), visible = false))
     for (reason in GlobalReason.entries) {
       val told = notice(situation(totals(ready = 1), reason), Told(), visible = false)
       val expected = setOf(

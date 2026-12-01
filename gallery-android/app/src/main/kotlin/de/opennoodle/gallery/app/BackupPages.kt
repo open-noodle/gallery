@@ -18,6 +18,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.AppSettings
@@ -27,6 +28,7 @@ import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.backup.BackgroundHealth
 import de.opennoodle.gallery.core.backup.BackupGroup
 import de.opennoodle.gallery.core.backup.BackupPhoto
 import de.opennoodle.gallery.core.backup.BackupPhotos
@@ -73,6 +75,7 @@ import de.opennoodle.gallery.feature.backup.SettingsLinks
 import de.opennoodle.gallery.feature.backup.Situation
 import de.opennoodle.gallery.feature.backup.StatusActions
 import de.opennoodle.gallery.feature.backup.StatusState
+import de.opennoodle.gallery.feature.backup.SystemFacts
 import de.opennoodle.gallery.feature.backup.VerifyActions
 import de.opennoodle.gallery.feature.backup.VerifyPage
 import de.opennoodle.gallery.feature.backup.VerifyScreen
@@ -263,6 +266,17 @@ private fun KeepScreenOn(on: Boolean) {
   }
 }
 
+/** Read again with every return to the app: a channel may have been turned off meanwhile. */
+@Composable
+private fun rememberFacts(activity: Activity, health: BackgroundHealth): SystemFacts {
+  var returns by remember { mutableStateOf(0) }
+  LifecycleResumeEffect(Unit) {
+    returns++
+    onPauseOrDispose { }
+  }
+  return remember(health, returns) { health.facts(activity) }
+}
+
 /** The pages of backup. */
 @Composable
 fun BackupDestination(route: Route, leave: () -> Unit, graph: AppGraph, core: AppCore, model: MainViewModel, activity: Activity) {
@@ -290,7 +304,7 @@ fun BackupDestination(route: Route, leave: () -> Unit, graph: AppGraph, core: Ap
           override fun back() = leave()
         }
       }
-      BackupScreen(StatusState(situation, remember(health) { health.facts() }, speed, canBackUpNow = true), actions)
+      BackupScreen(StatusState(situation, rememberFacts(activity, health), speed, canBackUpNow = true), actions)
     }
     Route.BackupAlbums -> Albums(situation, work, leave)
     Route.BackupVerify -> Verify(core, situation, work, graph, leave)

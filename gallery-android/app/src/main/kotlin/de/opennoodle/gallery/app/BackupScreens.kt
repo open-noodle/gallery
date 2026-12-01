@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.app
 
+import android.app.NotificationManager
+import android.content.Context
 import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.SessionPort
@@ -13,6 +15,7 @@ import de.opennoodle.gallery.core.backup.NotificationAccess
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.feature.backup.Background
+import de.opennoodle.gallery.feature.backup.NoticeChannel
 import de.opennoodle.gallery.feature.backup.Situation
 import de.opennoodle.gallery.feature.backup.Speed
 import de.opennoodle.gallery.feature.backup.SystemFacts
@@ -103,6 +106,7 @@ class BackupScreens(
   }
 }
 
-fun BackgroundHealth.facts() = SystemFacts(
+fun BackgroundHealth.facts(context: Context) = SystemFacts(
   backgroundRestricted = restricted, batteryOptimized = !batteryExempt, bucket = bucket, hibernates = hibernates, notifications = notifications == NotificationAccess.Granted,
+  problemNotices = context.getSystemService(NotificationManager::class.java).getNotificationChannel(NoticeChannel.Problems.id)?.importance != NotificationManager.IMPORTANCE_NONE,
 )
