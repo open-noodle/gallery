@@ -11,6 +11,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.SocketEffect
 import org.junit.Assert.assertEquals
@@ -126,6 +127,31 @@ class UploadTest : BackupTest() {
     install.clock += Backoff.LONGEST
     assertDone(1, run())
     assertEquals(emptyList<Attempt>(), journal.attempts(account))
+  }
+
+  @Test
+  fun `a photo with which the app ends time and again lets the others go`() {
+    app {
+      phone.add("good.jpg")
+      phone.now += 10
+      phone.add("deadly.jpg")
+      setUp(me)
+      index()
+      syncs()
+      install.crash()
+    }
+    repeat(3) {
+      runBlocking {
+        App(install, cloud.address, killAt = { it == "upload: before" }).use { assertTrue(runCatching { it.run() }.exceptionOrNull() is Killed) }
+      }
+    }
+    app {
+      run()
+      assertEquals(listOf("good.jpg"), names())
+      install.clock += Backoff.LONGEST
+      run()
+      assertEquals(listOf("good.jpg", "deadly.jpg"), names())
+    }
   }
 
   @Test

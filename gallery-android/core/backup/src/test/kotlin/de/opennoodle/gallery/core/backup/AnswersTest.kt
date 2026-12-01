@@ -1,5 +1,8 @@
 package de.opennoodle.gallery.core.backup
 
+import de.opennoodle.gallery.testing.conformance.SyncServerModel
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -97,7 +100,7 @@ class AnswersTest : BackupTest() {
     cloud.before = { null }
     // The stream lost it.
     val asset = cloud.of(me).single()
-    me.sync.remove("X", de.opennoodle.gallery.testing.conformance.SyncServerModel.data()) { _, row -> asset.id in "$row" }
+    me.sync.remove("X", SyncServerModel.data()) { _, row -> asset.id in "$row" }
     val resets = { me.sync.streamed.size }
     repeat(5) { run() }
     assertEquals("a server that is busy with it leaves it out of a sync or two", 0, logged.count { "did not bring" in it })
@@ -194,6 +197,20 @@ class AnswersTest : BackupTest() {
     ready("a.jpg" to "a")
     assertDone(1, run())
     assertEquals(2, cloud.assets.size)
+  }
+
+  @Test
+  fun `an id that turns out to be somebody else's says nothing about the photo`() = app {
+    val theirs = cloud.store(cloud.user("you"), bytes("kept"))
+    // A partner's photo is synced too.
+    val row = cloud.store(me, bytes("kept"), id = theirs.id).also { cloud.assets[theirs.id] = theirs }
+    me.sync.put("AssetV2", JsonObject(me.sync.rows().last() + ("ownerId" to JsonPrimitive(cloud.user("you").id))))
+    me.sync.put("PartnerV1", SyncServerModel.data("sharedById" to cloud.user("you").id, "sharedWithId" to me.id, "inTimeline" to true), "sharedById")
+    cloud.tombstones[me.id to Cloud.hex(bytes("a"))] = row.id
+    ready("a.jpg" to "a")
+    assertEquals(1, facts.assets(session, listOf(remoteId(Cloud.bytes(row.id.replace("-", ""))))).filterNotNull().size)
+    assertDone(0, run())
+    assertEquals(listOf(0, 1), totals().let { listOf(it.keptAsDuplicate, it.confirming) })
   }
 
   // Edits
@@ -372,7 +389,7 @@ class AnswersTest : BackupTest() {
     assertEquals(2, totals().backedUp)
     cloud.restore { String(it.bytes) == "old" }
     // The restored server tells what it has, after a reset; and nothing about what it does not know of.
-    me.sync.remove("X", de.opennoodle.gallery.testing.conformance.SyncServerModel.data()) { _, row -> cloud.assets.keys.none { it in "$row" } }
+    me.sync.remove("X", SyncServerModel.data()) { _, row -> cloud.assets.keys.none { it in "$row" } }
     me.sync.forgetDeletions()
     assertEquals("believed as before", 2, totals().backedUp)
     val outcome = engine.verify() as VerifyOutcome.Checked
