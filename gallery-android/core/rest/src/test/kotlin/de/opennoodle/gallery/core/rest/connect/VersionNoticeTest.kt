@@ -22,7 +22,7 @@ class VersionNoticeTest {
   }
 
   private fun notice(server: String?, latest: String?, admin: Boolean, app: String = "5.11.1") =
-    VersionNotice.of(ServerFacts(version = server?.let(::v), latest = latest?.let(::v)), v(app), admin)
+    VersionNotice.of(ServerFacts(version = server?.let(::v), latest = latest?.let(::v)), AppVersions(v(app), v("3.4.2")), admin)
 
   @Test
   fun `an outdated server is the administrator's business, and only when there is a release`() {
@@ -49,11 +49,21 @@ class VersionNoticeTest {
   }
 
   @Test
+  fun `a stock Immich is compared with the Immich the app is based on`() {
+    val stock = ServerFeatures(passwordLogin = true, realtimeTranscoding = false)
+    fun notice(server: String, latest: String?) = VersionNotice.of(ServerFacts(v(server), stock, latest = latest?.let(::v)), AppVersions(v("5.11.1"), v("3.4.2")), isAdmin = true)
+    assertNull("its newest", notice("3.4.2", "3.4.2"))
+    assertNull(notice("3.5.0", "3.5.0"))
+    assertEquals(VersionNotice.ServerOutOfDate, notice("3.4.2", "3.5.0"))
+    assertEquals(VersionNotice.AppOutOfDate, notice("4.0.0", null))
+  }
+
+  @Test
   fun `a version that cannot be read is said, except offline, which has its own mark`() {
     for (facts in listOf(ServerFacts(features = ServerFeatures()), ServerFacts(config = ServerConfig()))) {
-      assertEquals(VersionNotice.Unknown, VersionNotice.of(facts, v("5.11.1"), isAdmin = false))
+      assertEquals(VersionNotice.Unknown, VersionNotice.of(facts, AppVersions(v("5.11.1"), v("3.4.2")), isAdmin = false))
     }
-    assertNull(VersionNotice.of(ServerFacts(), v("5.11.1"), isAdmin = true))
+    assertNull(VersionNotice.of(ServerFacts(), AppVersions(v("5.11.1"), v("3.4.2")), isAdmin = true))
   }
 
   @Test

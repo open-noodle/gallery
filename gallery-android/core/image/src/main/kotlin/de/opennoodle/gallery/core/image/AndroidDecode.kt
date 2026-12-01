@@ -22,11 +22,14 @@ internal object AndroidDecode : ImageDecode<Bitmap> {
   /** A texture is never larger on either side; a picture that is, is scaled instead of failing to draw. */
   private const val LONGEST = 8_192
 
+  /** Twice what the largest camera has. The time a picture takes goes with its pixels, and a small file may claim any number. */
+  private const val MOST_PIXELS = 400_000_000L
+
   /** Where the first directory of a raw file is. */
   private const val HEAD = 64 * 1024
 
   override fun decode(bytes: ByteArray, side: Int, isSquare: Boolean): Bitmap = try {
-    val bitmap = decode(ImageDecoder.createSource(ByteBuffer.wrap(bytes)), side, isSquare)
+    val bitmap = decode(ImageDecoder.createSource(ByteBuffer.wrap(bytes)), side, isSquare, MOST_PIXELS)
     // The decoder reports the preview it found inside, which is a JPEG.
     if (isRaw(bytes)) upright(bitmap) { ByteArrayInputStream(bytes) } else bitmap
   } catch (e: ImageDecoder.DecodeException) {
@@ -36,10 +39,11 @@ internal object AndroidDecode : ImageDecode<Bitmap> {
   }
 
   /** Software, so that it can be drawn into a page. At least [side] pixels on the shorter side, if it has them. */
-  fun decode(source: ImageDecoder.Source, side: Int, isSquare: Boolean): Bitmap =
+  fun decode(source: ImageDecoder.Source, side: Int, isSquare: Boolean, most: Long = Long.MAX_VALUE): Bitmap =
     ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
       decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
       val (width, height) = info.size.width to info.size.height
+      if (width.toLong() * height > most) throw ImageError.Undecodable(info.mimeType)
       val shorter = min(width, height)
       var scale = min(1.0, side / shorter.toDouble())
       if (!isSquare) scale = min(scale, LONGEST / max(width, height).toDouble())

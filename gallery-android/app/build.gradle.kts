@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import groovy.json.JsonSlurper
 import de.opennoodle.gallery.buildlogic.ApkSizeReport
 import de.opennoodle.gallery.buildlogic.LicenseList
 import de.opennoodle.gallery.buildlogic.NativeAlignmentCheck
@@ -25,7 +26,9 @@ android {
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     versionCode = env("GALLERY_ANDROID_VERSION_CODE").orElse("1").get().toInt()
     versionName = env("GALLERY_ANDROID_VERSION_NAME").orElse("0.1.0").get()
-    // Previews are numbered on their own; this is the Gallery release whose servers they are made for.
+    // Previews are numbered on their own; these are the Gallery release whose servers they are made for, and the Immich it is based on.
+    val branding = providers.fileContents(layout.settingsDirectory.file("../branding/config.json")).asText
+    buildConfigField("String", "IMMICH_VERSION", "\"${((JsonSlurper().parseText(branding.get()) as Map<*, *>)["upstream"] as Map<*, *>)["version"]}\"")
     buildConfigField("String", "GALLERY_VERSION", "\"${env("GALLERY_VERSION").orElse("5.11.1").get()}\"")
   }
   // Previews have their own key. Without one in the environment the debug key signs, so a build always installs.

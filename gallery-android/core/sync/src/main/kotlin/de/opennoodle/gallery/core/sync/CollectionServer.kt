@@ -12,6 +12,7 @@ import de.opennoodle.gallery.core.http.HttpTransport
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.SpaceRole
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -77,7 +78,7 @@ internal class CollectionServer(private val transport: HttpTransport) {
         error == "duplicate" -> already += asset
         error == "no_permission" -> failed[asset] = AppError.Forbidden
         error == "not_found" -> failed[asset] = AppError.Gone
-        else -> failed[asset] = AppError.Validation(error)
+        else -> failed[asset] = AppError.Validation(ServerText.lines(error))
       }
     }
     // One it says nothing of is not known to be there.

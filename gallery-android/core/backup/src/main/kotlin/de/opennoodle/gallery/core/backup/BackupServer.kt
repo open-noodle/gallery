@@ -2,14 +2,17 @@ package de.opennoodle.gallery.core.backup
 
 import de.opennoodle.gallery.core.http.ApiRequest
 import de.opennoodle.gallery.core.http.HttpTransport
+import de.opennoodle.gallery.core.http.Most
+import de.opennoodle.gallery.core.http.ServerJson
 import de.opennoodle.gallery.core.http.ServerConnection
 import de.opennoodle.gallery.core.http.ServerUnavailable
+import de.opennoodle.gallery.core.http.text
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.Session
 import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -95,7 +98,7 @@ internal class BackupServer(connection: ServerConnection, private val session: S
       when {
         result.text("action") == "accept" -> CheckAnswer.Wanted
         id != null -> CheckAnswer.Has(id, result.boolean("isTrashed") ?: false)
-        else -> CheckAnswer.Refused(result.text("reason"))
+        else -> CheckAnswer.Refused(ServerText.lines(result.text("reason")))
       }
     }
   }
@@ -118,7 +121,7 @@ internal class BackupServer(connection: ServerConnection, private val session: S
   suspend fun addToAlbum(album: RemoteId, asset: RemoteId) {
     val results = call("PUT", listOf("albums", "$album", "assets"), buildJsonObject { put("ids", ids(asset)) }).json() as? JsonArray ?: return
     val result = results.firstOrNull() as? JsonObject ?: return
-    if (result.boolean("success") == false && result.text("error") != "duplicate") throw AppException(AppError.Validation(result.text("error")))
+    if (result.boolean("success") == false && result.text("error") != "duplicate") throw AppException(AppError.Validation(ServerText.lines(result.text("error"))))
   }
 
   suspend fun addToSpace(space: RemoteId, asset: RemoteId) {
@@ -188,11 +191,7 @@ internal class BackupServer(connection: ServerConnection, private val session: S
 
     private fun undecodable(): Nothing = throw AppException(AppError.Bug(IllegalStateException("undecodable answer")))
 
-    private fun String.json(): JsonElement? = try {
-      Json.parseToJsonElement(this)
-    } catch (_: Exception) {
-      null
-    }
+    private fun String.json(): JsonElement? = ServerJson.parseOrNull(this)
 
     private fun checksum(text: String): Sha1? = try {
       Base64.getDecoder().decode(text).takeIf { it.size == Sha1.SIZE }?.let(::Sha1)
@@ -208,7 +207,7 @@ internal class BackupServer(connection: ServerConnection, private val session: S
       is JsonPrimitive -> message.contentOrNull
       is JsonArray -> message.mapNotNull { (it as? JsonPrimitive)?.contentOrNull }.joinToString("\n")
       else -> null
-    }
+    }.let(ServerText::lines)
   }
 }
 
@@ -220,7 +219,7 @@ private suspend fun <T> Call.answer(read: (Int, String) -> T): T = suspendCancel
 
     override fun onResponse(call: Call, response: Response) {
       val result = try {
-        response.use { read(it.code, it.body.string()) }
+        response.use { read(it.code, it.text(Most.ONE)) }
       } catch (e: IOException) {
         return continuation.resumeWith(Result.failure(e))
       }

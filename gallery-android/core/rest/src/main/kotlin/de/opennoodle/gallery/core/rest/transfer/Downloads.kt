@@ -14,6 +14,7 @@ import de.opennoodle.gallery.core.http.downloadMedia
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import kotlinx.coroutines.CancellationException
@@ -113,9 +114,18 @@ class Downloads(
   private fun nameOf(photo: AssetDetails) = fileName(photo.name) ?: "${photo.ref.remote}"
 }
 
-/** A name as a file may have it. Null when nothing is left of it. */
-internal fun fileName(name: String): String? =
-  name.takeIf { it.any { c -> c != '/' && c != '\\' } }?.replace('/', '_')?.replace('\\', '_')?.trim()?.takeIf { it.isNotEmpty() && it != "." && it != ".." }
+/** A name as a file may have it, and as it may be shown. Null when nothing is left of it. */
+internal fun fileName(name: String): String? {
+  if (name.all { it == '/' || it == '\\' }) return null
+  val ending = name.substringAfterLast('.', "").takeIf { it.length in 1..LONGEST_ENDING && name.length > it.length + 1 }?.let { ".$it" }.orEmpty()
+  var stem = ServerText.line(name.removeSuffix(ending))
+  // A file system counts bytes.
+  while (stem.toByteArray().size > LONGEST_NAME) stem = stem.substring(0, stem.offsetByCodePoints(stem.length, -1))
+  return (stem + ServerText.line(ending)).replace('/', '_').replace('\\', '_').trim().takeIf { it.isNotEmpty() && it != "." && it != ".." }
+}
+
+private const val LONGEST_ENDING = 10
+private const val LONGEST_NAME = 200
 
 /** A failure of the disk is the phone's, and no room on it a reason of its own. */
 internal fun errorOf(e: Throwable): AppError = when {

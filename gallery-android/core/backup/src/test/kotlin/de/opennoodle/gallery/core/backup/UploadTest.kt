@@ -13,7 +13,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
+import mockwebserver3.MockResponseBody
 import mockwebserver3.SocketEffect
+import okio.BufferedSink
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -180,6 +182,43 @@ class UploadTest : BackupTest() {
     val attempt = journal.attempts(account).single { it.error != null }
     assertEquals(listOf(AttemptError.Rejected, "File is an Exiv2 metadata blob", AttemptPhase.Failed), listOf(attempt.error, attempt.detail, attempt.phase))
     assertTrue(attempt.nextAt - install.clock >= Backoff.REJECTED)
+  }
+
+  @Test
+  fun `what the server says of a photo is plain text`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    cloud.after = { request, answer -> if (request.isUpload()) Cloud.error(400, "No\u202E\n\n\n" + "x".repeat(5_000)) else answer }
+    backUp()
+    val said = journal.attempts(account).single().detail!!
+    assertTrue(said, said.startsWith("No\n") && said.length <= 500 && '\u202E' !in said && "\n\n" !in said)
+  }
+
+  @Test
+  fun `an answer is not read to no end`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    var sent = 0L
+    cloud.after = { request, answer ->
+      if (!request.isUpload()) answer
+      else MockResponse.Builder().code(201).addHeader("Content-Type", "application/json").body(object : MockResponseBody {
+        override val contentLength = -1L
+        override fun writeTo(sink: BufferedSink) {
+          while (sent < 60_000_000) sink.write(ByteArray(64 * 1024) { 32 }).also { sent += 64 * 1024 }
+        }
+      }).build()
+    }
+    backUp()
+    assertTrue("$sent", sent in 1..20_000_000)
+  }
+
+  @Test
+  fun `one without a bottom is none of the server's`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    cloud.after = { request, answer -> if (request.isUpload()) MockResponse.Builder().code(400).addHeader("Content-Type", "application/json").body("{\"id\":" + "[".repeat(70) + "1" + "]".repeat(70) + ",\"message\":\"x\"}").build() else answer }
+    backUp()
+    assertTrue(journal.attempts(account).none { it.error == AttemptError.Rejected })
   }
 
   @Test
