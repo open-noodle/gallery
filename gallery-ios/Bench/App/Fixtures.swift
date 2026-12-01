@@ -9,6 +9,8 @@ import UITimeline
 struct Fx {
   let k: Int, hash: [UInt8]?, minute: Int, city: String?, people: [Int], video: Bool, motion: Bool, ms: Int, burst: [Int]
   let extra: Bool, cluster: Int, ratio: Double
+  let width: Int, height: Int, file: String, desc: String, country: String?, make: String?, model: String?, lens: String?
+  let f: Double?, mm: Double?, exp: String?, iso: Int?, bytes: Int, lat: Double?, lon: Double?
 
   init?(_ o: [String: Any]) {
     guard let k = o["k"] as? Int, let w = o["w"] as? Int, let h = o["h"] as? Int else { return nil }
@@ -25,6 +27,21 @@ struct Fx {
     extra = o["extra"] as? Bool ?? false
     cluster = o["cluster"] as? Int ?? 12
     ratio = Double(w) / Double(max(1, h))
+    width = w
+    height = h
+    file = text("file") ?? ""
+    desc = text("desc") ?? ""
+    country = text("country")
+    make = text("make")
+    model = text("model")
+    lens = text("lens")
+    f = o["f"] as? Double
+    mm = o["mm"] as? Double
+    exp = text("exp")
+    iso = o["iso"] as? Int
+    bytes = o["bytes"] as? Int ?? 0
+    lat = o["lat"] as? Double
+    lon = o["lon"] as? Double
   }
 
   /// Without the bundled photos: plain colored squares, enough to see that things work.
@@ -41,6 +58,10 @@ struct Fx {
     extra = false
     cluster = k % 13
     ratio = k % 3 == 0 ? 0.75 : 1.33
+    width = k % 3 == 0 ? 3000 : 4000
+    height = k % 3 == 0 ? 4000 : 3000
+    (file, desc, country, make, model, lens) = ("IMG_\(k).jpg", "", nil, nil, nil, nil)
+    (f, mm, exp, iso, bytes, lat, lon) = (nil, nil, nil, nil, 0, nil, nil)
   }
 }
 
@@ -102,6 +123,8 @@ final class Account: Sendable {
 
   /// Which bundled photo a key shows, whatever snapshot it is in.
   func source(_ key: RowKey) -> Int {
+    // A photo of a stack.
+    if key.high == 1 { return Int(key.low) % Fixtures.photos.count }
     let n = Int(key.low)
     if n < src.count { return Int(src[n]) }
     return (n - Account.extra) * 37 % Fixtures.photos.count

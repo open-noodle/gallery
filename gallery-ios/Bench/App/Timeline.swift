@@ -35,6 +35,17 @@ enum Move: String, CaseIterable {
 
   var index: TimelineIndex { model.index }
 
+  /// As if it had been trashed.
+  func remove(_ key: RowKey) {
+    guard let i = index.find(key) else { return }
+    version += 1
+    let s = index.snapshot
+    func without<T>(_ a: [T]) -> [T] { Array(a[..<i]) + Array(a[(i + 1)...]) }
+    model.update(TimelineIndex(IndexSnapshot(
+      version: version, keysHigh: s.keysHigh.map(without), keysLow: without(s.keysLow), days: without(s.days), colors: without(s.colors),
+      flags: without(s.flags)), after: index))
+  }
+
   /// What `move` makes of the list. Positions on screen decide where.
   func after(_ move: Move) -> TimelineIndex {
     version += 1
@@ -150,5 +161,17 @@ struct Options {
   var scenes: String? = d.string(forKey: "scenes")
   var moves: [Move] = (d.string(forKey: "moves") ?? "").split(separator: ",").compactMap { Move(rawValue: String($0)) }
   var every = d.object(forKey: "every") == nil ? 0.45 : d.double(forKey: "every")
+  // The viewer's.
+  var offline = d.bool(forKey: "offline")
+  var readOnly = d.bool(forKey: "readOnly")
+  var kind = d.string(forKey: "kind") ?? ""
+  var tapToNavigate = d.bool(forKey: "tapNav")
+  var stillVideos = d.bool(forKey: "still")
+  /// Opens the photo at this position once it is up; "loose" without its tile.
+  var show: Int? = d.object(forKey: "show") == nil ? nil : d.integer(forKey: "show")
+  var loose = d.bool(forKey: "loose")
+  /// Its motion this many times slower, and its pictures this many seconds late.
+  var slow = d.double(forKey: "slow")
+  var loads = d.double(forKey: "loads")
   var jump: Int? = d.object(forKey: "jump") == nil ? nil : d.integer(forKey: "jump")
 }

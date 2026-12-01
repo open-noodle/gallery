@@ -1,0 +1,13 @@
+/// The viewer's settings (Android's appendix C), with their defaults.
+public struct ViewerSettings: Hashable, Codable, Sendable {
+  public var loadOriginal = false
+  public var tapToNavigate = false
+  public var autoplay = true
+  public var loop = true
+  public var originalVideo = false
+  /// Only where the server makes the small copies.
+  public var dataSaver = true
+  /// Of 13.6: the server's copy although the device has one.
+  public var preferRemote = false
+  public init() {}
+}
