@@ -8,6 +8,8 @@ import PackageDescription
 struct Graph: Decodable {
   let modules: [String: [String]]
   let tests: [String: [String]]
+  /// Targets of C sources, with what they are compiled with.
+  let c: [String: [String: String]]
 }
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let graph = try! JSONDecoder().decode(Graph.self, from: Data(contentsOf: root.appendingPathComponent("modules.json")))
@@ -35,6 +37,14 @@ let package = Package(
       dependencies: sees.sorted().map { .target(name: $0) },
       resources: resources[name] ?? [],
       swiftSettings: swift5.contains(name) ? [.swiftLanguageMode(.v5)] : []
+    )
+  } + graph.c.sorted { $0.key < $1.key }.map { name, defines in
+    .target(
+      name: name,
+      exclude: ["README.md"],
+      // Other people's code, taken as it is, so its warnings are not ours.
+      cSettings: defines.sorted { $0.key < $1.key }.map { .define($0.key, to: $0.value) }
+        + ["shorten-64-to-32", "ambiguous-macro"].map { .disableWarning($0) }
     )
   } + testFolders.map { name in
     .testTarget(name: name, dependencies: needs(name).sorted().map { .target(name: $0) })
