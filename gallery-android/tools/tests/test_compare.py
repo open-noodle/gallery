@@ -103,6 +103,11 @@ class CheckTest(Base):
         self.assertEqual(1, code)
         self.assertRegex(text, r'FAIL.*tablet')
 
+    def test_one_device_can_be_looked_at_alone(self):
+        samples.write(self.results, 'new', 'sm-a526u1', [samples.run()] * 3)
+        self.assertEqual(0, self.check('new', '--only', 'phone')[0])
+        self.assertEqual(1, self.check('new', '--only', 'tablet')[0])
+
     def test_two_runs_are_not_three(self):
         samples.both(self.results, 'new', n=2)
         code, text = self.check('new')

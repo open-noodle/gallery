@@ -261,7 +261,7 @@ def show(verdict):
 # ---- commands ---------------------------------------------------------------------------------------------------------
 
 
-def check(bench, tag, baseline=None):
+def check(bench, tag, baseline=None, classes=CLASSES):
     budgets = load_toml(bench / 'budgets.toml')
     noise = load_toml(bench / 'noise.toml') if (bench / 'noise.toml').exists() else {}
     baseline = baseline or budgets['gate']['baseline']
@@ -270,7 +270,7 @@ def check(bench, tag, baseline=None):
     old, _ = read_tag(bench / 'results', baseline)
     for b in broken:
         verdict.fail('', '', b)
-    judge(new, old, budgets, noise, verdict)
+    judge(new, old, budgets, noise, verdict, classes)
     print(f'{tag} against {baseline}. Each cell: median of the runs, and (change from the baseline/what noise explains).')
     table(new, old, noise, budgets)
     return show(verdict)
@@ -427,6 +427,7 @@ def main(argv):
     c = sub.add_parser('check')
     c.add_argument('tag')
     c.add_argument('--baseline')
+    c.add_argument('--only', choices=CLASSES, help='one device; the gate always takes both')
     c = sub.add_parser('noise')
     c.add_argument('tag')
     c = sub.add_parser('ci')
@@ -435,7 +436,7 @@ def main(argv):
     a = p.parse_args(argv)
     try:
         if a.command == 'check':
-            return check(a.bench, a.tag, a.baseline)
+            return check(a.bench, a.tag, a.baseline, (a.only,) if a.only else CLASSES)
         if a.command == 'noise':
             return noise_command(a.bench, a.tag)
         return ci(a.bench, a.base, a.head)
