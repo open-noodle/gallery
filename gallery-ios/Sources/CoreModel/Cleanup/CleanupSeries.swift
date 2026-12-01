@@ -218,8 +218,8 @@ extension CleanupSeriesMarks {
     }
   }
 
-  /// Nil when there is nothing to keep. A skip is not kept, nor a step that only skipped; one that took a skip back takes it
-  /// back to undecided.
+  /// Nil when there is nothing to keep. A skip is not read back, nor kept as a step; one that took a skip back takes it back
+  /// to undecided.
   public var saved: Data? {
     guard !isEmpty else { return nil }
     func row(_ id: String, _ value: Any?) -> [Any] { [id, value ?? NSNull()] }
@@ -228,7 +228,7 @@ extension CleanupSeriesMarks {
     let json: [String: Any] = [
       "photos": photos.sorted { utf16Order($0.key, $1.key) < 0 }.map { row($0.key, $0.value) },
       "instead": instead.sorted { utf16Order($0, $1) < 0 },
-      "decisions": decided.pairs.filter(\.value.isPending).map { row($0.key, $0.value.rawValue) },
+      "decisions": decided.pairs.map { row($0.key, $0.value.rawValue) },
       "history": steps.map { step in
         [
           "decisions": step.decisions.map { row($0.0, name($0.1)) }, "photos": step.photos.map { row($0.0, $0.1) },

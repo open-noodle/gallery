@@ -103,6 +103,20 @@ struct ActionPlanTests {
     #expect(!offersCover([mine(1), mine(2)]) && !offersCover([local(1)]))
   }
 
+  /// selection_targets_test.dart
+  @Test func aSpaceTakesOnlyWhatIsMine() {
+    #expect(SpaceTarget([mine(1), local(2)]) == .allowed && SpaceTarget([]) == .allowed && SpaceTarget([mine(1), others(2)]) == .notAllMine)
+    #expect(SpaceTarget([mine(1) { $0.visibility = .locked }, mine(2)]) == .hasLocked && SpaceTarget([mine(1) { $0.visibility = .archive }]) == .allowed)
+    let many = Array(repeating: local(1), count: 50_000)
+    #expect(SpaceTarget(many) == .allowed && SpaceTarget(many + [local(2)]) == .tooMany)
+  }
+
+  @Test func theWebHasPagesOfItsOwn() {
+    let id = RemoteId(high: 9, low: 1)
+    let pages: [ActionSurface: String] = [.favorites: "/favorites", .trash: "/trash", .archive: "/archive"]
+    for surface in ActionSurface.allCases { #expect(webPath(of: id, on: surface) == "\(pages[surface] ?? "")/photos/\(id)") }
+  }
+
   @Test func theLockedFolderArchivesNothing() {
     let policy = ActionPolicy(tagsEnabled: true, trashEnabled: true)
     #expect(offeredActions([mine(1)], on: .locked, policy).actions == [.share, .download, .delete, .lock])

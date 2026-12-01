@@ -243,5 +243,26 @@ public struct DeletePlan: Hashable, Sendable {
 
 public func restorable(_ selection: [ActionPhoto]) -> [AssetRef] { selection.filter { $0.isMine && $0.isTrashed }.map(\.ref) }
 
+/// Whether a selection may go to a space (18). A space takes all of a request or none, so one photo of someone else's is
+/// enough to refuse; a photo that is only on this device is uploaded as one's own.
+public enum SpaceTarget: Hashable, Sendable {
+  case allowed, notAllMine
+  /// Defensive: the locked folder has a sheet of its own.
+  case hasLocked
+  case tooMany
+
+  public static let limit = 50_000
+
+  public init(_ selection: [ActionPhoto]) {
+    if selection.contains(where: { $0.isRemote && !$0.isOwned }) {
+      self = .notAllMine
+    } else if selection.contains(where: { $0.isRemote && $0.visibility == .locked }) {
+      self = .hasLocked
+    } else {
+      self = selection.count > Self.limit ? .tooMany : .allowed
+    }
+  }
+}
+
 /// Off on the server, there is no trash to show (16.10).
 public func showsTrash(_ capabilities: Capabilities) -> Bool { capabilities.contains(.trash) }

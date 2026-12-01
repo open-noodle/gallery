@@ -225,6 +225,8 @@ struct CleanupModelTests {
   @Test func shadesAreByRank() {
     let shades = CleanupShades([0, 1, 2, 3, 4, 5, 6, 7, 800])
     #expect([0, 1, 2, 3, 4, 5, 6, 7, 800, 900, -1].map { shades.level($0) } == [0, 1, 1, 2, 2, 3, 3, 4, 4, 4, 0])
+    let ten = CleanupShades(Array(1...10))
+    #expect([2, 3, 4, 5, 6, 8, 9].map { ten.level($0) } == [1, 1, 2, 2, 3, 3, 4])
     #expect(CleanupShades([]).level(5) == 0 && CleanupShades([5, 5, 5]).level(5) == 4 && CleanupShades([7]).level(3) == 1)
   }
 

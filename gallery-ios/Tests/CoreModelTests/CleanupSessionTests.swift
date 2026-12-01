@@ -676,6 +676,8 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     let r = await s.apply()
     try await s.restore(r)
     #expect(s.state.series == [a] && a.only(["a1"]) == nil && a.bytes == 0)
+    // Its marks were applied, so it follows the suggestion again.
+    #expect(s.state.isKept(a, "a2") && !s.state.isKept(a, "a1") && s.state.marks.photos.isEmpty)
   }
 
   @Test func aSeriesSpreadOverTwoRequestsIsDoneWithTheSecond() async {
@@ -770,7 +772,21 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     second.undo()
     #expect(second.state.undecided.count == 3 && !second.state.marks.canUndo)
     let third = await open(.bursts, [])
-    #expect(third.state.marks.isEmpty && !third.state.restoredMarks)
+    #expect(third.state.marks.isEmpty && !third.state.restoredMarks && !third.state.marks.canUndo)
+  }
+
+  @Test func whatIsOnlySkippedLeavesNothing() async {
+    let s = await open([series("a"), series("b")])
+    s.skip("a")
+    await s.settled()
+    #expect(await store.files.isEmpty)
+    s.pick("b", .instead)
+    await s.settled()
+    #expect(await store.files.count == 1)
+    let gone = await open([series("a")])
+    #expect(gone.state.marks.instead.isEmpty && !gone.state.restoredMarks)
+    await gone.settled()
+    #expect(await store.files.isEmpty)
   }
 
   @Test func insteadAndStepsAreSavedToo() async throws {
