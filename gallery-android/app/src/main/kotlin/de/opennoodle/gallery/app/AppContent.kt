@@ -315,7 +315,8 @@ private fun Destination(
       LicensesScreen(licenses, activity::view, leave)
     }
     Route.Backup, Route.BackupAlbums, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked, is Route.DeviceAlbum ->
-      BackupDestination(route, leave, graph, core, model, activity)
+      // A notice opens it too, and somebody else may have the phone.
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else BackupDestination(route, leave, graph, core, model, activity)
     Route.People, is Route.SpacePeople -> {
       val open = { person: PersonRef -> model.navigate { it.push(Route.Person(person.id, person.space)) } }
       val people = rememberPeople(core, (route as? Route.SpacePeople)?.space)
