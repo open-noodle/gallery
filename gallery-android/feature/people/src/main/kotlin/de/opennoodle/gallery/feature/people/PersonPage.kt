@@ -203,8 +203,9 @@ private fun Header(person: Person, state: PersonState, faces: FacePictures, toda
 }
 
 private fun Modifier.touch(tag: String, isEnabled: Boolean, label: String?, onClick: () -> Unit) =
-  testTag(tag).clip(RoundedCornerShape(12.dp)).then(if (isEnabled) Modifier.clickable(role = Role.Button, onClickLabel = label, onClick = onClick).heightIn(min = 48.dp) else Modifier)
-    .padding(horizontal = 8.dp, vertical = 6.dp)
+  // As high either way: nothing moves when the server goes or comes back.
+  testTag(tag).clip(RoundedCornerShape(12.dp)).then(if (isEnabled) Modifier.clickable(role = Role.Button, onClickLabel = label, onClick = onClick) else Modifier)
+    .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 6.dp)
 
 /** The day, and how old they are, unless they are not born yet. */
 @Composable
