@@ -34,7 +34,7 @@ already ships.
 
 ## CI
 
-`.github/workflows/gallery-android.yml` has a `Parity ledger` job (Node only) that runs `node --test gallery-android/parity/ledger.test.mjs`,
+`.github/workflows/gallery-android-ledger.yml` has a `Parity ledger` job (Node only) that runs `node --test gallery-android/parity/ledger.test.mjs`,
 `ledger.mjs check` and `ledger.mjs check --slice 4`, on pull requests that touch `gallery-android/**` or anything under `mobile/test/`.
 
 `check` only warns when the CSVs are out of sync, so a Dart-only pull request never fails on it. In the pull request that closes slice N
