@@ -647,7 +647,7 @@ Search (21) and widgets (35) have no routes of their own.
 | --- | --- | --- |
 | I1 | Core (3.1)? | **Decided 2026-12-01:** our own Swift core behind Android's ports |
 | I2 | Oldest iOS (3.3)? | **Decided 2026-12-01:** 26.5 |
-| I3 | One additive server endpoint so the system can upload while the app is closed (9c)? | **Decided 2026-12-01:** yes, if 9a shows on the owner's iPhone that it is needed and works |
+| I3 | One additive server endpoint so the system can upload while the app is closed (9c)? | **Decided 2026-12-01:** yes, after the reason was explained (a system upload is a bare file, the existing route only takes a form, and only answer headers can be read). 9a still tests the extension on the owner's iPhone before the endpoint is written |
 | I4 | Map: MapLibre or Apple Maps? | **Decided 2026-12-01:** MapLibre with the server's styles |
 | I5 | Branch from `feat/native-android` (3.5)? | **Decided 2026-12-01:** yes |
 | I6 | Build screens without a prototype directly (5)? | **Decided 2026-12-01:** yes, shown at milestones |
