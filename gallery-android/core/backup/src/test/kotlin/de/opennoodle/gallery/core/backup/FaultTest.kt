@@ -1,7 +1,9 @@
 package de.opennoodle.gallery.core.backup
 
 import de.opennoodle.gallery.core.api.AlbumSelection
+import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.device.Phone
+import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -48,7 +50,9 @@ class FaultTest {
     val deletions = HashMap<Pair<String, String>, Int>()
     val log = ArrayList<String>()
     var number = 0
+    var files = 0
     var faults = 0
+    var full = false
 
     fun chance(percent: Int) = random.nextInt(100) < percent
     fun <T> List<T>.any(): T = this[random.nextInt(size)]
@@ -67,15 +71,22 @@ class FaultTest {
       phone.now += random.nextInt(3)
       val name = if (chance(5)) "${number++}.tif" else if (chance(10)) "${number++}.mp4" else "${number++}.jpg"
       note(phone.add(name, listOf(camera, camera, holiday, private).any(), content()))
+      files++
     }
 
     fun happensToPhone() {
       val file = phone.files.filter { !it.trashed }.takeIf { it.isNotEmpty() }?.any()
       if (file == null || chance(40)) return add()
-      when (random.nextInt(8)) {
+      when (random.nextInt(11)) {
+        8 -> phone.media = listOf(MediaAccess.None, MediaAccess.Partial, MediaAccess.Full, MediaAccess.Full).any().also { file.picked = true }
+        9 -> if (chance(50)) phone.location = !phone.location else phone.offload(file, chance(50))
+        10 -> if (phone.faults.isEmpty()) phone.faults[file.name] = Phone.broken else phone.faults.clear()
         0 -> phone.edit(file, content())
         1 -> phone.editWithinSecond(file, file.content.replace('n', 'm'))
-        2 -> phone.delete(file)
+        2 -> {
+          phone.delete(file)
+          files--
+        }
         3 -> phone.trash(file)
         4 -> phone.favorite(file)
         5 -> phone.rename(file, "renamed ${number++}.jpg")
@@ -88,7 +99,17 @@ class FaultTest {
     fun happensToServer() = synchronized(cloud) {
       val user = if (chance(80)) me else you
       val asset = cloud.of(user).takeIf { it.isNotEmpty() }?.any()
-      when (random.nextInt(6)) {
+      when (random.nextInt(7)) {
+        // Restored from a backup: some of it is gone, and nobody is told.
+        6 -> if (chance(30)) {
+          val keep = cloud.assets.keys.filter { chance(70) }.toSet()
+          for (lost in cloud.assets.values.filter { it.id !in keep }) deletions.merge(lost.owner to lost.sha1, 1, Int::plus)
+          cloud.restore { it.id in keep }
+          for (one in listOf(me, you)) {
+            one.sync.remove("X", SyncServerModel.data()) { _, row -> cloud.assets.keys.none { it in "$row" } }
+            one.sync.forgetDeletions()
+          }
+        }
         0 -> {
           val bytes = (phone.files.takeIf { it.isNotEmpty() && chance(60) }?.any()?.data ?: content().toByteArray())
           val sha1 = Cloud.hex(bytes)
@@ -133,6 +154,8 @@ class FaultTest {
                 else cut()
               },
               { Cloud.error(401, "Invalid user token") },
+              { Cloud.error(500, "slow").newBuilder().throttleBody(4, 5, TimeUnit.MILLISECONDS).build() },
+              { MockResponse.Builder().onRequestBody(SocketEffect.CloseSocket()).build() },
             ),
           )()
         }
@@ -158,7 +181,7 @@ class FaultTest {
     if (app.signedIn()) {
       if (chance(10)) app.turn(chance(60), NetworkRules(chance(50), chance(50)))
       if (chance(8)) app.choose(if (app.account == me.key) camera else holiday, if (chance(50)) AlbumSelection.None else AlbumSelection.Selected)
-      if (chance(70)) app.scan()
+      if (chance(70) && phone.media != MediaAccess.None) app.scan()
       if (chance(70)) app.hash()
       if (chance(30)) {
         val file = phone.files.filter { !it.trashed }.takeIf { it.isNotEmpty() }?.any()
@@ -196,6 +219,27 @@ class FaultTest {
     }
   }
 
+  /** As Android runs it: nobody calls the uploader but the app itself. */
+  private suspend fun World.unseen(app: App) {
+    val android = install.android
+    app.begin(visible = chance(40))
+    repeat(5 + random.nextInt(25)) {
+      android.tick()
+      delay(10)
+      if (chance(15)) when (random.nextInt(9)) {
+        0 -> happensToPhone()
+        1 -> happensToServer()
+        2 -> android.photo()
+        3 -> app.network(NetworkKind.entries.any())
+        4 -> android.stop(RunKind.entries.any(), random.nextInt(16))
+        5 -> app.show(chance(50))
+        6 -> android.period()
+        7 -> if (app.signedIn()) app.background.backUpNow()
+        8 -> if (app.signedIn()) app.background.pause(if (chance(50)) install.clock + random.nextLong(7_200_000) else null)
+      }
+    }
+  }
+
   private fun App.signedIn() = sessions.state.value is de.opennoodle.gallery.core.model.SessionState.Active
 
   private fun World.live() = runBlocking {
@@ -224,7 +268,10 @@ class FaultTest {
             repeat(random.nextInt(4)) { happensToPhone() }
             repeat(random.nextInt(3)) { happensToServer() }
             install.clock += listOf(0L, 10_000, 3_600_000, 5 * Backoff.LONGEST, -3 * Backoff.LONGEST).any()
-            episode(app)
+            full = chance(4)
+            if (full) app.journal.fill()
+            if (chance(35)) unseen(app) else episode(app)
+            if (full) app.journal.unfill()
           }
         }
       } catch (e: Killed) {
@@ -232,15 +279,25 @@ class FaultTest {
       } catch (_: ClassCastException) {
         // The session ended between two lines of this test.
       } catch (e: JournalException) {
-        if (!app.isDead) throw e
+        if (!app.isDead && !full) throw e
       } catch (e: Exception) {
         if (!app.isDead) throw e
       } finally {
         app.close()
       }
       if (!app.isDead) install.crash()
+      when (random.nextInt(6)) {
+        0 -> install.android.reboot()
+        1 -> install.android.forceStop()
+        2 -> install.android.taskManager()
+        else -> install.android.killed()
+      }
     }
     calm()
+    phone.media = MediaAccess.Full
+    phone.location = true
+    phone.faults.clear()
+    phone.files.forEach { phone.offload(it, false) }
     me.quota = null
     you.quota = null
     // Time passes, and nothing is in the way any more.
@@ -249,7 +306,11 @@ class FaultTest {
       App(install, cloud.address, limits = UploadLimits(parallel = 3)).use { app ->
         if (round == 0 || !app.signedIn()) app.setUp(me, camera, holiday)
         withTimeout(60_000) {
+          app.engine.pause(null)
           app.index()
+          app.run()
+          // A server that was restored is found out only by asking.
+          app.engine.verify()
           app.run()
           if (round == 7) check(app)
         }
@@ -292,12 +353,15 @@ class FaultTest {
     assertEquals(emptyList<Attempt>(), left)
     assertEquals(emptyList<PendingFollowup>(), app.journal.followups(app.account).filter { it.what !is Followup.Stack })
     assertEquals(emptyList<Accepted>(), app.journal.accepted(app.account).filter { it.relation != Relation.Other })
+    // What the user did not delete is there still.
+    assertEquals(files, phone.files.size)
   }
 
   @Test
   fun `whatever happens, every photo arrives, once, whole and for whom it was meant`() {
     val one = System.getProperty("gallery.seed")?.toLong()
-    val seeds = if (one != null) listOf(one) else (1L..(System.getProperty("gallery.runs")?.toLong() ?: 60)).toList()
+    val first = System.getProperty("gallery.first")?.toLong() ?: 1L
+    val seeds = if (one != null) listOf(one) else List(System.getProperty("gallery.runs")?.toInt() ?: 60) { first + it }
     var uploads = 0
     var deaths = 0
     for (seed in seeds) {

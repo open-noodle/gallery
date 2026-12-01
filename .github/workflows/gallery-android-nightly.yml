@@ -1,0 +1,55 @@
+# More random worlds of failures for backup and the device index than a pull request has time for (slice 11 of
+# specs/2026-12-01-native-android-app-design.md). A failure names its seed: ./gradlew :core:backup:test -Pseed=…
+name: Gallery Android Nightly
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: 'Random worlds'
+        default: '1500'
+        type: string
+  schedule:
+    - cron: '17 2 * * *'
+
+permissions: {}
+
+jobs:
+  random:
+    name: Random worlds and deaths
+    if: github.repository == 'open-noodle/gallery'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ./gallery-android
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+
+      - name: Setup Java
+        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      # Other seeds than last night's: the number of the run moves them.
+      - name: Backup
+        env:
+          RUNS: ${{ inputs.runs || '1500' }}
+          FIRST: ${{ github.run_number }}
+        run: ./gradlew :core:backup:test --tests '*FaultTest*' --tests '*DeathTest*' --tests '*FaultMatrixTest*' -Pruns="$RUNS" -Pfirst="${FIRST}00000" --no-daemon
+
+      - name: Device index
+        if: ${{ !cancelled() }}
+        run: ./gradlew :core:device:test -Psequences=20000 --no-daemon
