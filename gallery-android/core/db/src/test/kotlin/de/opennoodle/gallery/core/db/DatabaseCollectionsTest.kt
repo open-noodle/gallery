@@ -475,7 +475,7 @@ class DatabaseCollectionsTest {
   @Test
   fun `nothing locked is in any of it, whatever it is in`() = world {
     for (seed in 0L until 20L) {
-      random(seed)
+      everyPath(seed)
       for (i in 0 until 3) ownedAlbum("album $i")
       for (i in 0 until 3) {
         space("space $i")

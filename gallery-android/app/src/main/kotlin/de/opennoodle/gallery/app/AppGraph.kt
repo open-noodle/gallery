@@ -37,6 +37,7 @@ import de.opennoodle.gallery.core.backup.BackupConditions
 import de.opennoodle.gallery.core.backup.BackupEngine
 import de.opennoodle.gallery.core.backup.ForegroundBackup
 import de.opennoodle.gallery.core.backup.Journal
+import de.opennoodle.gallery.core.backup.UploadsIntoCollections
 import de.opennoodle.gallery.core.backup.endBackup
 import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.api.TimelinePort
@@ -260,10 +261,9 @@ class AppCore(
     scope.launch { facts.state.collect { lists.reconsider() } }
   }
 
-  /** Photos that are only on this phone stay selected until there is an uploader to hand them to. */
   val collections: CollectionsPort = Collections(
     scope, sessions, connection, database, LiveCollectionLists(serverLists, { facts.state.value.capabilities() }, connection::transport), serverLists, sync,
-    log = { level, text, error -> log.write(level, "collections", text, error) },
+    UploadsIntoCollections(backup, backupFacts, sessions), log = { level, text, error -> log.write(level, "collections", text, error) },
   )
   val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
