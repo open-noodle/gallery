@@ -73,6 +73,36 @@ class OverviewState internal constructor(
   /** 0 Years, 1 Months, 2 All, and anything between on the way. */
   internal val depth = Animatable(grouping.ordinal.toFloat())
 
+  /** Between Years and All with nothing in between: Months would be a flash of where it was last, without its photos. */
+  internal var isDirect by mutableStateOf(false)
+    private set
+
+  /** Where a view lies in [depth]. */
+  internal fun depthOf(grouping: Grouping): Float = if (isDirect && grouping == Grouping.All) Grouping.Months.ordinal.toFloat() else grouping.ordinal.toFloat()
+
+  /** Before [depth] goes to [to]. Interrupted on the way it stays on it, unless Months is wanted now. Returns its speed. */
+  internal suspend fun set(to: Grouping): Float {
+    var speed = depth.velocity
+    val from = depth.value
+    val isAcross = !isDirect && (to == Grouping.Years && from == Grouping.All.ordinal.toFloat() || to == Grouping.All && from == Grouping.Years.ordinal.toFloat())
+    if (isAcross) {
+      isDirect = true
+      depth.snapTo(from / 2)
+    } else if (isDirect && to == Grouping.Months) {
+      isDirect = false
+      depth.snapTo(from * 2)
+      speed *= 2
+    }
+    return speed
+  }
+
+  /** [depth] is where it was to go. */
+  internal suspend fun arrived() {
+    if (!isDirect) return
+    isDirect = false
+    depth.snapTo(current.ordinal.toFloat())
+  }
+
   internal var all: AllPhotos? = null
   internal var years: CardsView? = null
   internal var months: CardsView? = null

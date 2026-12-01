@@ -337,6 +337,48 @@ class TimelineLayersTest {
     assertEquals(0f, depths.last(), .02f)
   }
 
+  @Test fun `between All and Years there is nothing but the two`() {
+    for ((from, to) in listOf(Grouping.All to Grouping.Years, Grouping.Years to Grouping.All)) {
+      if (from == Grouping.All) show() else compose.mainClock.autoAdvance = true
+      compose.waitForIdle()
+      compose.mainClock.autoAdvance = false
+      begin(to)
+      var both = 0
+      repeat(120) { frame ->
+        compose.mainClock.advanceTimeByFrame()
+        val months = state.months!!.visibility == android.view.View.VISIBLE
+        val years = state.years!!.visibility == android.view.View.VISIBLE
+        assertFalse("$to, frame $frame: Months is drawn", months)
+        assertTrue("$to, frame $frame: nothing is drawn", years || !stage.isCovered)
+        if (years && !stage.isCovered) both++
+      }
+      assertTrue("$to: $both frames of both", both > 5)
+      assertEquals(to.ordinal.toFloat(), state.depth.value, 0f)
+      assertFalse(state.isDirect)
+    }
+    // And Months lies where it always does.
+    begin(Grouping.Months)
+    repeat(120) { compose.mainClock.advanceTimeByFrame() }
+    assertEquals(1f, state.depth.value, .001f)
+  }
+
+  @Test fun `on the way between All and Years, Months is chosen`() {
+    show()
+    compose.mainClock.autoAdvance = false
+    begin(Grouping.Years)
+    repeat(6) { compose.mainClock.advanceTimeByFrame() }
+    assertTrue(state.isDirect)
+    val half = state.depth.value
+    begin(Grouping.Months)
+    compose.mainClock.advanceTimeByFrame()
+    compose.mainClock.advanceTimeByFrame()
+    assertFalse(state.isDirect)
+    assertEquals("as deep as it was", half * 2, state.depth.value, .5f)
+    repeat(120) { compose.mainClock.advanceTimeByFrame() }
+    assertEquals(1f, state.depth.value, .001f)
+    assertEquals(android.view.View.VISIBLE, state.months!!.visibility)
+  }
+
   @Test fun `interrupted, it goes back from where it is with the speed it has`() {
     show()
     compose.mainClock.autoAdvance = false

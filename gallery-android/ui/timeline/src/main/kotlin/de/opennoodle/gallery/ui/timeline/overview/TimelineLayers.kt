@@ -109,18 +109,19 @@ fun TimelineLayers(
     onDispose { state.attach(null) }
   }
   LaunchedEffect(state.current, policy) {
-    val to = state.current.ordinal.toFloat()
+    val speed = state.set(state.current)
+    val to = state.depthOf(state.current)
     // Reduced, nothing swells: the same number only fades.
     if (policy.reduced) policy.fading { state.depth.animateTo(to, policy.fade(Duration.Base)) }
-    else state.depth.animateTo(to, policy.movement(Spring.Depth))
+    else state.depth.animateTo(to, policy.movement(Spring.Depth), speed)
+    state.arrived()
   }
-  val isMoving by remember(state) { derivedStateOf { state.depth.value != state.depth.targetValue || state.depth.value != state.current.ordinal.toFloat() } }
-  val isAllCovered by remember(state) { derivedStateOf { state.depth.value <= Grouping.Months.ordinal + UNSEEN } }
+  val isMoving by remember(state) { derivedStateOf { state.depth.value != state.depth.targetValue || state.depth.value != state.depthOf(state.current) } }
+  val isAllCovered by remember(state) { derivedStateOf { state.depth.value <= state.depthOf(Grouping.All) - 1 + UNSEEN } }
   Box(modifier) {
     Layer(state, Grouping.All, policy, isMoving, !isAllCovered) { all(isAllCovered) }
     for (grouping in listOf(Grouping.Months, Grouping.Years)) key(grouping) {
-      val depth = grouping.ordinal
-      val isSeen by remember(state) { derivedStateOf { abs(state.depth.value - depth) < 1 - UNSEEN || state.current == grouping } }
+      val isSeen by remember(state) { derivedStateOf { abs(state.depth.value - state.depthOf(grouping)) < 1 - UNSEEN && !(state.isDirect && grouping == Grouping.Months) || state.current == grouping } }
       Layer(state, grouping, policy, isMoving, isSeen) {
         CardsLayer(
           state, grouping, index, if (grouping == Grouping.Years) years else months, shownList, room, flags, listener,
@@ -138,7 +139,7 @@ private fun Layer(state: OverviewState, grouping: Grouping, policy: MotionPolicy
     // Clipped outside the layer, so that swelling never reaches what is beside the page.
     Modifier.fillMaxSize().clipToBounds()
       .graphicsLayer {
-        sink(state.depth.value - grouping.ordinal, state.focus, policy)
+        sink(state.depth.value - state.depthOf(grouping), state.focus, policy)
         // While it fades it is drawn once, into a buffer, and then only moved.
         compositingStrategy = if (isMoving && alpha > 0f && alpha < 1f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
       }
