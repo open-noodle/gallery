@@ -93,11 +93,15 @@ If we switch to Immich's app or core later, database and sync move together; the
 
 ### 3.5 Where the code lives
 
-Top-level `gallery-ios/`, listed in `docs/fork/ownership.yml`, on a branch `feat/native-ios` started from `feat/native-android`, because the fixtures and ledger are there. **First step:** merge `worktree-native-ios-prototype` (prototype, this spec, reports) and the Android spec and shared findings at `5efe0ddc550` into it. `gallery-android/` is only read: iOS-only fixtures live in `gallery-ios/fixtures/`, because a new tag or suite in the shared ones fails Android's coverage test. The prototype stays in `prototypes/native-ios/` as the reference, stays installed as `de.opennoodle.gallery.proto`, and is ported file by file, with tests.
+Top-level `gallery-ios/`, listed in `docs/fork/ownership.yml`, on a branch `feat/native-ios` started from `feat/native-android` (with slices 2 to 6a and 3 merged), taking 6b and 7 in as they merge; iOS slices 2 to 5 do not need them, because the fixtures and ledger are there. **First step:** merge `worktree-native-ios-prototype` (prototype, this spec, reports) and the Android spec and shared findings at `5efe0ddc550` into it. `gallery-android/` is only read: iOS-only fixtures live in `gallery-ios/fixtures/`, because a new tag or suite in the shared ones fails Android's coverage test. The prototype stays in `prototypes/native-ios/` as the reference, stays installed as `de.opennoodle.gallery.proto`, and is ported file by file, with tests.
 
 ### 3.6 Local database
 
-Criteria as Android 3.5: the space timeline as SQL close to the original, partial indexes, `WITHOUT ROWID`, being told about every table a query reads, a 200,000-row index in budget, tests on the Mac. **GRDB over a bundled or system SQLite (proposed)**, with raw statements for the index; 6a confirms it or falls back to a thin layer like Android's. Schema decisions are taken from Android's database spike: 16-byte ids, row identity and its sequence, generation marks instead of emptying tables, the timeline's legs as separate queries combined in code, with Drift's own query as the test oracle.
+Criteria as Android 3.5: the space timeline as SQL close to the original, partial indexes, `WITHOUT ROWID`, being told about every table a query reads, a 200,000-row index in budget, tests on the Mac. **A thin layer of our own, as Android built (about 400 lines), over one SQLite bundled for Mac, simulator and device.** GRDB learns of changes through SQLite's update hook, which is not called for `WITHOUT ROWID` tables (SDK header), and every link table is one; the system's SQLite differs between 26.5, 27.2 and the Mac, and query plans are pinned. Tables read come from `EXPLAIN`, a write counts if `total_changes()` moved; a test per table.
+
+Schema from Android's slices 6a and 6b: 16-byte ids, row identity and its sequence, marks instead of emptying tables, the timeline's legs as separate queries combined in code, Drift's own query as the oracle on random worlds. Remembered before freezing it: `TileFlags` needs bits for GIF and the space badge.
+
+**The device half is different here and is measured first in 6a.** Android has one album per file and its index relies on that. iOS has several albums per photo, and everything not excluded shows: a membership table, with "shows" and "selected" derived per account.
 
 ## 4. Architecture
 
@@ -106,35 +110,45 @@ Criteria as Android 3.5: the space timeline as SQL close to the original, partia
 ```
  App ── wires everything; the only target that sees implementations
   │
- Feature* ── screens and their state. See: CoreAPI, CoreREST, CoreImage, UI*, the backup facade.
+ Feature* ── screens and their state. See: CoreAPI, CoreREST, GalleryImages, UI*, the backup facade.
   │          Never another feature.
  UIDesign  UIMotion  UITimeline
   │
- CoreBackup  CoreMedia (PhotoKit)  CoreImage
+ CoreBackup  GalleryPhotos (PhotoKit)  GalleryImages
   │
- CoreAPI   six ports and value types ◄── CoreDB, CoreSync
+ CoreAPI   six ports and value types ◄── CoreDB, CoreSync, CoreDevice
  CoreModel
  CoreHTTP  session, transport, endpoints      CoreREST  plain server features
   │
  Extensions: Widgets, Share, BackgroundUpload ── CoreModel, CoreHTTP and one small shared target only
 ```
 
-- One Swift package; `CoreModel`, `CoreAPI`, `CoreHTTP`, `CoreDB`, `CoreSync`, `CoreREST` import neither UIKit nor Photos and run under `swift test` on the Mac. A graph test fails on any other import.
-- Swift 6 language mode in the core, with strict concurrency; one actor owns writing to the database. The timeline's drawing code may stay in Swift 5 mode, as in the prototype, behind the main actor.
-- The **app group** holds no database. It holds the widget's credentials reference, staged share files, and for uploads a **rules file** the app writes whole and **outcome files** the extensions add, one per job. The app absorbs outcomes into its journal.
+- `CoreMedia` and `CoreImage` are Apple's names, hence `GalleryPhotos` and `GalleryImages`. `CoreDevice` decides what to scan, what may go and what to hash, without PhotoKit, so it runs under `swift test`; `GalleryPhotos` only reads. `CoreSync` sees HTTP and DB.
+- One Swift package; `CoreModel`, `CoreAPI`, `CoreHTTP`, `CoreDB`, `CoreSync`, `CoreDevice`, `CoreREST` import neither UIKit nor Photos and run under `swift test` on the Mac. A graph test fails on any other import.
+- Swift 6 language mode in the core, with strict concurrency; one actor owns writing to the database. An actor lets others in at every `await`, so a whole sync also holds a mutex: a cancelled one writes its last before the next starts. Work and its commit belong to a session. The timeline's drawing code may stay in Swift 5 mode, as in the prototype, behind the main actor.
+- The **app group** holds no database. It holds the widget's credentials reference, staged share files, and for uploads a **rules file** the app writes whole and **outcome files** the extensions add, one per job. The app absorbs outcomes into its journal, and checksums into its rows, **before any sync** after start or return: a server row that arrives before the checksum makes a second row for the same photo.
 - Files use "until first unlock" protection, so background runs work on a locked phone; the keychain items likewise, this device only. Databases, caches and journal are excluded from backups. Keychain items can outlive the app: an **install marker** beside the database is checked at start, and a token without it is wiped, because the server would send an empty database only changes. One database connection writes; the SQLite version is asserted, because 3.50.1 can corrupt its log with two writers.
 
 ### 4.2 Shared types
 
-Android 4.2 applies by name: `AccountKey`, `Session`, `AssetRef`, `TimelineSource`, `Selection`, `Action` eligibility, `Policy` and `Capabilities`, `Mutation`, `ServerList`, `AppError`, `ImageRequest`, `TaskProgress`, `Route`. A device key is the local identifier; its version is adjustment time, creation date, dimensions and the current resource's name. The modification date also moves on favorites, so it only makes the photo worth a look; it never invalidates a hash (today's rule on iOS too). State restoration stands in for process death.
+Android 4.2 applies by name: `AccountKey`, `Session`, `AssetRef`, `TimelineSource`, `Selection`, `Action` eligibility, `Policy` and `Capabilities`, `Mutation`, `ServerList`, `AppError` (with "network not verified"), `ImageRequest`, `TaskProgress`, `Route`. A device key is the local identifier; its version is adjustment time, creation date, dimensions and the current resource's name. The modification date also moves on favorites, so it only makes the photo worth a look; it never invalidates a hash (today's rule on iOS too). State restoration stands in for process death.
 
 ### 4.3 Timeline
 
-Android 4.3 (index snapshots, never rows). The prototype's `Store` already reads parallel arrays; it becomes the snapshot's consumer. Positions are anchored to an `AssetRef`.
+Android 4.3 (index snapshots, never rows). The prototype's `Store` reads parallel arrays but its identity is a row number that never moves, and the timeline, viewer, scrubber and overview rely on that. **Keys replace row numbers before anything else is ported.** First, in a day: the prototype's grid on snapshots that rebuild while scrolling (insert at the top, upload merge, reset) at 200,000, with anchor, viewer and selection open. Positions are anchored to an `AssetRef`.
 
 ### 4.4 Sync
 
-Android 4.4, all ten rules. The websocket lives while the app is in front. iOS adds: a photo's iCloud id metadata is a synced type (finding 6), and sign-out and 401 rules also cover the app group and the extensions' credentials.
+Android 4.4, all ten rules, as changed by its slice 6b (`b2402c2e81d`):
+
+- A type or line that cannot be read is held back: not acked, no pruning, `SyncCompleteV1` not acked. **While something is held the sync does not count as complete for backup** (open on Android).
+- Space albums are requested from 5.2.0 on where declared, hidden ones from 5.6.0; Flutter's rule makes 5.1.0 to 5.2.2 answer 400 for the whole stream. Only the old test server shows this, no fixture does.
+- `reset: true` while nothing of this session is stored. The sweep runs in steps.
+- Declared sync types are remembered per account, because a failed `features` call would fall back to version rules and a reset would drop fork rows.
+- Payloads and socket events are decoded by hand, tolerant; only a missing id fails a line.
+- The server may be silent for minutes: no read timeout (`URLSession`'s 60 s must go), a probe after 15 s of silence, runs cut at 5,000 lines or 4 MB, one run read ahead, a cut last line dropped, whole runs kept on a break.
+
+The websocket lives while the app is in front. iOS adds: a photo's iCloud id metadata is a synced type (finding 6), and sign-out and 401 rules also cover the app group and the extensions' credentials.
 
 ### 4.5 Backup
 
@@ -180,12 +194,15 @@ Swiping the app away ends background transfers and stops refresh until it is ope
 - A local file is hashed first and sent with its checksum. A file that is only in iCloud is sent without one; the endpoint computes it, applies the same duplicate and trash rules, and answers id, checksum and status in headers. This is the one exception to "always send the checksum". Such a photo stays "uploaded, confirming" until the app has hashed it and it matches.
 - A Live Photo is two jobs, video first; the photo's job is made when the video's is acknowledged.
 - One network option covers everything, so the stricter switch wins: if only photos may use cellular, the extension waits for Wi-Fi and the other paths send photos.
-- Off, with the reason in backup status, for: iOS below 27, limited access, client certificates, basic auth, a server without the endpoint. Custom headers work. Signing out disables it and cancels jobs; the server has already ended the token.
+- Off, with the reason in backup status, for: backup off, signed out, session expired, first sync not complete, iOS below 27, limited access, a plain-http server, client certificates, basic auth, a server without the endpoint. Custom headers work. Signing out disables it and cancels jobs; the server has already ended the token.
 - **Two uploaders, one photo.** The app skips a version that has a job until its outcome, or a day. If the app may cancel jobs (9a), it does when it overtakes one. The server's check makes a double send harmless.
 
 ### 4.6 Network and secrets
 
-- `URLSession` from `URLSessionManager.swift`: cookies, headers, client certificate from a `.p12` in the keychain, basic auth, `/.well-known/immich`. Cleartext allowed, with a warning before credentials. Errors are not cached. Validating another server never repoints the live client.
+- `URLSession`, with a client certificate from a `.p12` in the keychain, basic auth, `/.well-known/immich`. From `URLSessionManager.swift` **only the challenge code** is taken: it copies auth cookies to every known host whatever the port, keeps them in the app group, sends headers to every host and offers the certificate to whoever asks. Here one gate sets token, headers and certificate per request for one origin; no cookie storage; no other `URLSession` in the app (lint).
+- **Verified network:** a fingerprint of gateways, subnet and DNS from the path, without location permission; unknown means unverified; every network change makes a new session object, because the socket a request uses cannot be seen. States: "Use it on this network?", "Another server answers here", and their texts.
+- Media may be redirected to S3: followed for GET only, with nothing of the session, never from https to http.
+- **Plain-http servers get no background session and no upload extension**, because nothing can check the network there; the status says so and suggests https. Cleartext allowed, with a warning before credentials. Errors are not cached. Validating another server never repoints the live client.
 - Background sessions always follow redirects and do not ask. So the address is resolved in front first; the token goes as a cookie bound to the host, never as a header; and a server that redirects uploads gets no background uploads, with that reason shown.
 - Video goes through a resource loader or the local proxy so that certificates, basic auth and headers work.
 - `x-gallery-app` on every request and socket. Generated client; unknown fields and enum values decode. What older servers answer (login, user, config, features) uses tolerant models by hand, because generated ones fail on a missing required field.
@@ -212,7 +229,7 @@ Swiping the app away ends background transfers and stops refresh until it is ope
 - Right to left: grid, scrubber, gestures and flights mirror.
 - A tab appears when its slice does. Search stays hidden until 21.
 - The bar, sheets, menus, search field and swipe-back are the system's. No blur of our own over the grid.
-- No third-party UI library. Allowed dependencies: GRDB, MapLibre, and a small Socket.IO client or the protocol by hand (builder).
+- No third-party UI library. Allowed dependencies: a bundled SQLite and MapLibre. Socket.IO is by hand (117 lines on Android), its handshake without redirects.
 
 ### 4.9 Compatibility
 
@@ -220,11 +237,11 @@ Android 4.9. Flutter and native on one phone have separate sessions; both could 
 
 ### 4.10 Keeping the core replaceable
 
-Android 4.10. The **same conformance suite** (recorded streams in, canonical exports out) runs against this core.
+Android 4.10. The conformance suite is Kotlin (about 780 lines) against a scriptable server model, on slice 6b; it is ported to Swift, case by case.
 
 ### 4.11 Translations
 
-`i18n/` plus the overlay, branded, formatted at runtime as ICU messages. All locales; the app's own language picker and the system's per-app setting agree. Permission texts in `InfoPlist` for the same locales. New strings follow the nine-locale rule.
+`i18n/` plus the overlay, branded by `gallery-android/tools/brand-i18n.sh`, formatted at runtime as ICU messages. All locales; the app's own language picker and the system's per-app setting agree. Permission texts in `InfoPlist` for the same locales. New strings follow the nine-locale rule.
 
 ### 4.12 Offline
 
@@ -235,7 +252,7 @@ Android 4.12 in full, including the surface table, "nothing is queued" and the p
 | Surface | Source |
 | --- | --- |
 | Timeline, zooming, dates, scrubber, title, Years, Months, viewer, memories, selection and its header and bar, flights, toast, Library, albums, spaces and people pages (hero header, cards, member circles, system zoom from the card), picker, Places, empty states, bar on iPhone and iPad | The prototype: `TimelineView`, `GridLayout`, `Tiles`, `Pages`, `Scrubber`, `Overview`, `Viewer`, `Memories`, `Selection`, `Model`, `Motion`, `Lists`, `LibraryTab`, `Shell`, `Fingers`, `Thumbs`. Approved by the owner on device |
-| Search | What search looks like is being worked out for Android now; this app takes that result (owner, 2026-12-01), with the system's search field and tab. What search does, with every filter and count, is `2026-10-23-mobile-search-redesign-design.md`: parity required, its look is not (owner) |
+| Search | What search looks like is being worked out for Android now; this app takes that result (owner, 2026-12-01; its prototype adds an aspect-ratio filter Flutter mobile lacks, for the owner to decide with it), with the system's search field and tab. What search does, with every filter and count, is `2026-10-23-mobile-search-redesign-design.md`: parity required, its look is not (owner) |
 | Cleanup | `2026-10-29-mobile-library-cleanup-design.md` |
 | Motion | Android 6, with the prototype's numbers in `Motion.swift` where they differ. The pull-to-close, `flight` and memory motion are the owner's approved feel |
 | Dock settings | Spaces or Albums in the bar on iPhone; both on iPad |
@@ -285,10 +302,10 @@ Privacy rule (locked photos are matched but never displayed before 30) and "tras
 
 ## 8. Tests
 
-- Routes and ledger as Android section 8. `gallery-ios/parity/` has its own copy of the ledger tool and its own CSVs (Swift test names instead of Kotlin); the same JSON fixtures are replayed by Swift tests.
+- Routes and ledger as Android section 8. `gallery-ios/parity/` has its own copy of the ledger tool and its own CSVs (Swift test names instead of Kotlin); the same JSON fixtures are replayed by Swift tests. Known limits: ids and checksums in sync fixtures are words, so they are translated to 16 bytes (as `SyncFixtureTest.Names`); expectations tagged `native-differs` and `native-undefined` exist only in Kotlin code and are ported; `ackDeletes` are Flutter's migrations and ignored; a favorite of an unsynced asset stays unstored on purpose. 21 sync scenarios, 857 action rows.
 - Core: `swift test`. Screens: XCUITest on iPhone and iPad simulators, driven by the prototype's scripted driver, with screenshots for states. Photo library tests use a simulator library filled by script.
-- A real server: `gallery-android/tools/testserver.sh` (current Gallery, old Gallery, stock Immich, mock OAuth) with seeded users, spaces and albums; end-to-end tests sign in against it, and against an older Gallery and stock Immich.
-- iOS-only fixtures are in `gallery-ios/fixtures/`; every field in them has its own value, and swapping any two of a kind must fail a test. Every screen is swept in every state at 6,000 and 200,000 photos and with empty libraries, because taking the first of an empty collection was Android's known crash. An attacker reviews slice 5, a reviewer who has not seen the code reviews 7 to 9. Guards in backup and sync are mutation-checked once. Every upload phase has a kill test.
+- A real server: `gallery-android/tools/testserver.sh` (current Gallery, old Gallery, stock Immich, mock OAuth) with its own set and port offset, so the Android session's servers are not hit, with seeded users, spaces and albums; end-to-end tests sign in against it, and against an older Gallery and stock Immich.
+- iOS-only fixtures are in `gallery-ios/fixtures/`; every field in them has its own value, and swapping any two of a kind must fail a test. Every screen is swept in every state at 6,000 and 200,000 photos and with empty libraries, because taking the first of an empty collection was Android's known crash. An attacker reviews slice 5 **twice** (Android needed both), with `SessionManagerTest` and `SecretsStayTest` ported by name; a reviewer who has not seen the code reviews 7 to 9. The device index also runs on random sequences. Guards in backup and sync are mutation-checked once. Every upload phase has a kill test.
 - **On a device only:** background runs, the upload extension, iCloud, cellular, Face ID, haptics, 120 Hz, thermal, VoiceOver by hand. Each has a row in `gallery-ios/device-checks.md` with who ran it, when and the result. A row nobody ran says so.
 
 ## 9. Performance gate
@@ -310,6 +327,7 @@ Privacy rule (locked photos are matched but never displayed before 30) and "tras
 | 1,000 photos backed up; 50,000 scanned | Time, energy and memory recorded in 7 to 9, then a budget |
 | App size | Recorded from 2 |
 | Touch latency | High-speed camera once per milestone |
+| When | For code a scene covers, not for every slice of a kind (Android narrowed it too); ten noise runs and a same-day control build first |
 | Method | Median of three, regression beyond measured noise fails; a run on a locked or covered screen is refused |
 
 Devices: iPad Air M4 (60 Hz) and iPhone 17 Pro Max (120 Hz). There is no old iPhone (owner), so how it runs on one is **unknown**, and said so wherever speed is claimed. The prototype's benchmark becomes the harness: results committed per slice that touches drawing, images, database or background work; a deliberately slowed build must fail. On devices, hitches come from `xctrace` (it sees dropped frames the display link cannot) with real touches by hand; on simulators the display link is used and the result marked so. Code complete may rest on the simulator and the iPad; closed needs the iPhone. The densest level is also measured on a real library in 13.
@@ -330,10 +348,10 @@ Every feature has a number; the ledger, commits and tests cite it. **e** marks a
 | --- | --- |
 | 2.1 | Package, targets, graph test, three extensions as empty targets, xcodegen, signing from a config file, bundle ids and app group for debug and release |
 | 2.2 | `Session`, `AppError`, `Route` and one deep-link parser |
-| 2.3 | Generated API client with unknown-value decoding; absent and null distinct |
+| 2.3 | API client generated by a port of Android's own generator (`build-logic/…/OpenApi.kt`): unknown values decode, absent and null stay distinct. Others were tried there and fail on both |
 | 2.4 | Translations at runtime, RTL, pluralization fixtures |
 | 2.5 | `UIMotion` tokens, haptics, reduced-motion policy; a lint rule rejects raw springs and haptics elsewhere |
-| 2.6 | Logging with redaction, privacy manifest, transport exceptions (e: cleartext allowed) |
+| 2.6 | Logging with redaction in time linear in the line, short header values too, privacy manifest, transport exceptions (e: cleartext allowed) |
 | 2.7 | CI on a macOS runner: core tests, build, graph, lint; simulator tests on demand |
 
 **3. Benchmark harness.** Scenes of the prototype plus Android section 9's list, compare script, noise measured.
@@ -346,15 +364,16 @@ Every feature has a number; the ledger, commits and tests cite it. **e** marks a
 
 | # | Feature |
 | --- | --- |
+| 5.10 | Asks before going to another server a redirect names; "is this the same server?"; sign-in options unreadable: says so, retry, password still offered; session expired, sign-out failed, sign-in not saved: each with its text (Android's `connect_*` keys, `connect_handshake` reworded) |
 | 5.1 | Server address entry, discovery, validation without repointing the live client (e), version warning, older servers and stock Immich |
 | 5.2 | Password sign-in; password login off; login disabled; demo button |
-| 5.3 | OAuth from its button, with the server's text |
-| 5.4 | Custom headers (before sign-in too), client certificate import and removal, basic auth in the address |
+| 5.3 | OAuth from its button, with the server's text; redirect `app.immich:///oauth-callback`, which identity providers have registered |
+| 5.4 | Custom headers (before sign-in too) and the certificate belong to one server address, also on screen; client certificate import and removal, basic auth in the address |
 | 5.5 | Forced password change: non-admins, password login, ends at login (e) |
 | 5.6 | Settings and logs reachable before sign-in (e); log list, detail (copy message, copy stack), level, share, clear all |
 | 5.7 | Cleartext warning; local network permission explained and recoverable |
-| 5.8 | Sign-out and 401 rules (Android 4.4 rule 9); a late 401 for an old token does nothing (e) |
-| 5.9 | Splash: start from stored session without the network; startup failure offers copy, share logs, clear data (e) |
+| 5.8 | Sign-out and 401 rules (Android 4.4 rule 9): change state, save, cancel and join, hooks, finish at the next start; nobody signs in before the hooks ran; a late 401 for an old token does nothing (e) |
+| 5.9 | Splash: start from stored session without the network; startup failure offers retry, copy, share logs, clear data (e) |
 
 **6. Sync**
 
@@ -367,7 +386,9 @@ Every feature has a number; the ledger, commits and tests cite it. **e** marks a
 | 6.4 | Ack order, reset keeps the timeline visible, prune after complete, incomplete is not success |
 | 6.5 | Websocket: upload-ready batches, edit-ready, config, new-release; album update, stack, asset delete, trash, restore, hidden and update each start a sync; resume cancels stale syncs then syncs (e) |
 | 6.6 | Server features, config and synced preferences drive screens (e) |
-| 6.7 | Reachability: fail fast, probe with backoff, captive portal, slow trickle |
+| 6.7 | Reachability: 1.5 s patience, 3 s probe, backoff, 502 to 504 and HTML are unreachable, a silent probe during an upload proves nothing, 30 s in background; captive portal, slow trickle |
+| 6.8 | Full resync on demand (Verify, reset) |
+| 6.9 | Process death at every step; 400,000 lines under a memory cap |
 
 Done when canonical exports equal Dart's, the conformance suite passes, and 100,000 rows sync in a test.
 
@@ -377,7 +398,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | --- | --- |
 | 7.1 | Permission: full, limited, denied, later changed; explanation and route to Settings |
 | 7.2 | Index from change history, full pass, albums (user, smart, shared), several albums per photo, library observer; new photo within 2 s |
-| 7.3 | Hashing with cancel and bounded parallelism (batches of 32 as today, fewer in background); runs with backup off (e) |
+| 7.3 | Hashing with cancel and bounded parallelism (batches of 32 as today, fewer in background); runs with backup off (e). A read without bytes for 30 s is given up, retried from 5 s to a day, five times, without holding others; failures have their own table so they do not rebuild the timeline |
 | 7.4 | iCloud ids resolved, missing ones retried, hashes inherited and marked inherited |
 | 7.5 | Album choice: include, exclude, search, select all, deselect all, chips that remove, view an album's photos, "(iCloud Shared Album)"; kept by account. Recents cannot be excluded, and a message says so (e). Changing albums restarts hashing and a running backup; changing cellular rules restarts the backup (e) |
 | 7.7 | What PhotoKit reports for a same-second edit, a revert and a favorite is tested on a device and recorded; 4.2's version rule follows it |
@@ -407,11 +428,13 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 9.1 | Cellular rules per photo and video, checked while running |
 | 9.2 | Reboot, update, permission change, signed out, server unreachable |
 
+9c is built after 15: it is the youngest piece and nothing waits for it.
+
 **10. Backup screens**
 
 | # | Feature |
 | --- | --- |
-| 10.1 | One true sentence, counts (total, backed up, remainder, preparing while hashing, ready for upload, in iCloud, failed), last contact, on/off, Back up now |
+| 10.1 | One true sentence (states and wording from the Android prototype's 20, `BackupModel.kt`), counts (total, backed up, remainder, preparing while hashing, ready for upload, in iCloud, failed), last contact, on/off, Back up now |
 | 10.2 | Albums summary and selection; excluded |
 | 10.3 | Upload detail: running with progress, iCloud progress, speed, errors with reason and file facts; retry |
 | 10.4 | Remainder list: source album, date, checksum; tap opens the photo in the timeline |
@@ -677,6 +700,11 @@ Search (21) and widgets (35) have no routes of their own.
 
 ### How the long session runs
 
+Android's slices 2 to 7 took about 18 hours of session time over five parallel worktrees, about 33,000 lines, half of them tests, with only three screens (review of its commits). Slices 13, 16, 18, 21 and 39 are larger. So this is one programme, planned to survive losing its context: **a written hand-over in `gallery-ios/HANDOVER.md` after every slice** (what is done, what is next, what surprised, how to run everything), and groups that a fresh session can pick up: 2 to 5; 6 and 7; 8 to 11; 12 to 16; 17 to 20 and 25; 21 to 24 and 26 to 31; 32 to 40.
+
+The three riskiest assumptions are tested first, each within a day: the sign-in rules on `URLSession` (two servers on one host, a network change in mid-request, a late `Set-Cookie`, a 307), in slice 5 before any screen; the device half of the schema, in 6a; the prototype's grid on moving snapshots (4.3), before 13.
+
+
 1. **Order** as listed. 9a was run on the owner's iPad; what is left of it (cellular, iPhone, days) is marked [U], and the session goes on.
 2. **Nothing waits for the owner** except pushing, server changes and anything on the owner's devices. Where a choice is open, the recommendation here is built.
 3. **Device checks are collected**, not asked one by one: one list per milestone.
@@ -685,7 +713,7 @@ Search (21) and widgets (35) have no routes of their own.
 6. A build goes to the owner's devices at each milestone and when a slice changes feel.
 7. Stop and ask only for: a server change other than 9c's, a loss-of-data risk not covered here, a feature that cannot be built as written.
 
-**Cannot finish inside one session:** the two weeks of 11 and everything it gates; the offline day; background timing over days; approval of feel; TestFlight review.
+**Cannot finish by building alone:** the two weeks of 11 and everything it gates; the offline day; background timing over days; approval of feel; TestFlight review.
 
 **Needed from the owner before or during:** app ids, app group and the upload extension registered for team signing (automatic signing does it when the account allows); the iPad (9a was run on it) and the iPhone when the owner has time.
 
@@ -698,6 +726,7 @@ Search (21) and widgets (35) have no routes of their own.
 | Background limits | Promises limited (4.5), status honest, 9a first |
 | The upload extension needs the server, is young, and cannot read answers fully; its fixed address may be enforced one day, or refused in review | Optional; everything works without it. Measured in `research/2026-12-01-native-ios-background-spike.md`. The first TestFlight build repeats the test before anyone relies on it |
 | A session this long drifts from the spec | Numbered features, ledger, coverage check, this file corrected per slice |
+| It takes longer than one session | Hand-over after every slice; groups a fresh session can take |
 | Simulator-only evidence | Code complete and closed are different words; `device-checks.md` |
 | Undocumented keys rejected in review | One type, public fallback; they are in the store today |
 | The grid's accessibility and memory | 13.9, 13.8 and the budgets |
@@ -717,4 +746,4 @@ Inherited from Android and already decided: stale-backup notices (D4), Library (
 
 ## 13. Left to the builder
 
-Package names, view state pattern, navigation internals, Socket.IO client, concurrency and cache sizes, contract layout, GRDB or a thin layer by the spike, how cast is written, share-extension layout.
+Package names, view state pattern, navigation internals, concurrency and cache sizes, contract layout, how cast is written, share-extension layout.

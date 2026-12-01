@@ -17,10 +17,12 @@ For `specs/2026-12-01-native-ios-app-design.md` 4.5 and slice 9. Throwaway code 
 | Enabling twice | Error 3202; check `uploadJobExtensionEnabled` first [M] |
 | Preflight | Apple says the server gets `OPTIONS` and should answer 501 when it does not support resumable uploads [D]. None was sent for these small files; the request carried `Upload-Complete: ?1`, `Upload-Draft-Interop-Version: 6` [M] |
 | A new photo after the app was swiped away | **Uploaded, app never opened [M].** Screenshot: job 4 s after it was taken, bytes about 8 s after. Live Photo: job 9 s after, photo and video about 14 s after, results back 2 s later. Test mode was on |
-| The same without test mode, unplugged, over hours; taken while locked | [U]. The iPad was locked after the photos were taken |
+| The same without test mode, iCloud Photos on | **Uploaded [M].** Three Live Photos (six files): jobs 19 to 23 s after they were taken, everything there within about 28 s, results 1 s later. The app had not been opened since; locked around that time, not known to the second |
+| Over hours, on battery, taken while locked for long, TestFlight build | [U] |
 | Live Photo | Two resources, two jobs, both arrived [M] |
-| Photos only in iCloud; with iCloud Photos on | Reported as not uploaded, and the extension as never called [R, pages not readable to us]. [U] |
-| Test mode | Settings, Developer, Resource Upload Test Mode lifts limits for development builds [D]. It was on for everything in this table (owner) |
+| iCloud Photos on | Works [M]; others report that the extension is never called [R] |
+| Photos only in iCloud | Reported as not uploaded [R, page not readable to us]. [U] |
+| Test mode | Settings, Developer, Resource Upload Test Mode lifts limits for development builds [D]. It was on for everything in this table unless a row says otherwise (owner) |
 
 ## Continued task ("Back up now")
 
