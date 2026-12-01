@@ -90,7 +90,7 @@ class ManifestTest {
   fun `other apps get only what is handed to them`() {
     val providers = application.getElementsByTagName("provider").elements()
     assertEquals(
-      listOf("androidx.startup.InitializationProvider", "androidx.core.content.FileProvider"), providers.map { it.getAttribute("android:name") },
+      listOf("androidx.startup.InitializationProvider", "androidx.core.content.FileProvider", ".platform.LockedShareProvider"), providers.map { it.getAttribute("android:name") },
     )
     for (provider in providers) assertEquals("false", provider.getAttribute("android:exported"))
     val paths = xml("res/xml/shared_files.xml").childNodes.elements()

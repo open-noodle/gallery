@@ -451,8 +451,8 @@ class DatabaseTimelinesTest {
     assertEquals(false, photos.contains(world.id("theirs")))
     assertEquals(false, photos.contains(world.id("nowhere")))
     world.asset("theirs", owner = "peer", visibility = "locked")
-    withTimeout(5_000) { photos.rows.first { it.size == 2 } }
-    world.asset("a")
-    assertEquals("unlocked meanwhile", emptyList<Any>(), photos.details(rows))
+    val both = withTimeout(5_000) { photos.rows.first { it.size == 2 } }
+    world.asset("theirs", owner = "peer")
+    assertEquals("unlocked meanwhile", listOf(world.id("a")), photos.details(both).map { it.ref.remote })
   }
 }
