@@ -241,6 +241,29 @@ class BackgroundBackupTest : BackupTest() {
   }
 
   @Test
+  fun `a transfer takes over from the job, without a gap`() = app {
+    repeat(30) { phone.add("$it.jpg") }
+    setUp(me)
+    index()
+    syncs()
+    cloud.before = {
+      if (it.isUpload()) Thread.sleep(20)
+      null
+    }
+    show(true)
+    begin(visible = true)
+    ticking("the job runs") { RunKind.Upload in background.running.value && names().size in 1..15 }
+    background.backUpNow()
+    ticking("the transfer runs alone") { background.running.value == setOf(RunKind.Transfer) }
+    assertTrue("${names().size}", names().size < 30)
+    show(false)
+    ticking("all") { names().size == 30 }
+    settled()
+    assertEquals(30, uploads().size)
+    assertEquals(RunEnd(RunEnded.Done, "a transfer took over"), runs().single { it.kind == RunKind.Upload }.end)
+  }
+
+  @Test
   fun `before Android 14 what is asked for now is a service`() = app {
     android.sdk = 33
     phone.add("a.jpg")

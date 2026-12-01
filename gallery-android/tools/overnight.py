@@ -50,7 +50,7 @@ look() {{
   now=$(date +%s)
   [ $((now - looked)) -lt 240 ] && return
   looked=$now
-  echo "$now state bucket=$(am get-standby-bucket {PACKAGE}) deep=$(dumpsys deviceidle get deep) light=$(dumpsys deviceidle get light) level=$(dumpsys battery | grep level | tr -dc 0-9) plugged=$(dumpsys battery | grep -c 'powered: true') screen=$(dumpsys power | grep -o 'mWakefulness=[A-Za-z]*' | head -1 | cut -d= -f2)" >> $L
+  echo "$now state bucket=$(am get-standby-bucket {PACKAGE}) deep=$(dumpsys deviceidle get deep) light=$(dumpsys deviceidle get light) level=$(dumpsys battery | grep '^  level:' | tr -dc 0-9) plugged=$(dumpsys battery | grep -c 'powered: true') screen=$(dumpsys power | grep -o 'mWakefulness=[A-Za-z]*' | head -1 | cut -d= -f2)" >> $L
 }}
 make() {{
   case $1 in *.mp4) base=$W/base.mp4 ;; *) base=$W/base.jpg ;; esac

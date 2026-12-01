@@ -14,6 +14,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -199,7 +200,7 @@ class BackgroundBackup(
   /** Android ends it. True: it should begin again when it can. Returns at once. */
   fun stopped(kind: RunKind, reason: Int?): Boolean {
     val running = synchronized(lock) { executing[kind] } ?: return false
-    running.stopped = RunEnd(RunEnded.Stopped, reason?.toString())
+    if (running.stopped == null) running.stopped = RunEnd(RunEnded.Stopped, reason?.toString())
     running.job.cancel()
     // A periodic one comes by itself, and the one for new photos is put again when it is over.
     return (kind == RunKind.Upload || kind == RunKind.Transfer) && active != null && chosen.enabled && !Gates.isPaused(chosen.pausedUntil, clock())
@@ -381,6 +382,26 @@ class BackgroundBackup(
     val syncedAt = sync.status.value.completedAt
     if (syncedAt == null || clock() - syncedAt >= FRESH || clock() < syncedAt) sync.sync()
     val reason = if (kind == RunKind.Transfer || kind == RunKind.Service) RunReason.Transfer else RunReason.Job
+    if (reason == RunReason.Job) return upload(reason, session, took)
+    coroutineScope {
+      // What it holds the uploader with from now on costs none of a job's minutes.
+      val takesOver = launch {
+        engine.heldFor.first { RunReason.Transfer in it }
+        giveWay()
+      }
+      upload(reason, session, took)
+      takesOver.cancel()
+    }
+  }
+
+  private fun giveWay() {
+    val job = synchronized(lock) { executing[RunKind.Upload] } ?: return
+    job.stopped = RunEnd(RunEnded.Done, "a transfer took over")
+    job.job.cancel()
+    jobs.cancel(RunKind.Upload)
+  }
+
+  private suspend fun upload(reason: RunReason, session: Session, took: (RunResult) -> Unit) {
     var patience = if (reason == RunReason.Transfer) PATIENCE.size else 0
     while (active == session) {
       val result = engine.run(reason)

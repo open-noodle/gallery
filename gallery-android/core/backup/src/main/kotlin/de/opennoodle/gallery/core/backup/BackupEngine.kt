@@ -180,7 +180,13 @@ class BackupEngine(
     }
   }
 
+  private val reasons = MutableStateFlow<Set<RunReason>>(emptySet())
+
+  /** Why it runs, for all who want it to. */
+  val heldFor: StateFlow<Set<RunReason>> = reasons.asStateFlow()
+
   private fun whoRuns() {
+    reasons.value = holders.map { it.reason }.toSet()
     gates.inBackground.value = if (holders.isEmpty()) null else holders.all { it.reason == RunReason.Job }
   }
 
