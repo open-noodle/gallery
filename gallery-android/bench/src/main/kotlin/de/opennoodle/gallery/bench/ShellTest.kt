@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.bench
 
+import android.graphics.Rect
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -41,13 +42,23 @@ class ShellTest(private val variant: String, private val server: Int, private va
 
   private fun tag(tag: String) = find(By.res(tag))
 
+  /** Where it is once it has come to rest: cards and the keyboard move what is below them. */
   private fun tap(tag: String) {
     device.waitForIdle()
-    try {
-      tag(tag).click()
-    } catch (_: StaleObjectException) {
-      tag(tag).click()
+    var before: Rect? = null
+    repeat(20) {
+      try {
+        val found = tag(tag)
+        val now = found.visibleBounds
+        if (now == before) return found.click()
+        before = now
+      } catch (_: StaleObjectException) {
+        // The page was drawn anew between finding and tapping.
+        before = null
+      }
+      Thread.sleep(150)
     }
+    tag(tag).click()
   }
 
   private fun assertGone(tag: String) = assertTrue(tag, device.wait(Until.gone(By.res(tag)), TIMEOUT))
