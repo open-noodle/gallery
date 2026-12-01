@@ -1,8 +1,8 @@
 # Native iOS prototype: what we learned so far
 
 Counterpart of the native Android prototype (`2026-12-01-native-android-prototype.md` and `2026-12-01-native-android-app-design.md`, on
-branch `worktree-native-android-prototype`). Throwaway code in `prototypes/native-ios/`. Everything here was seen on simulators only,
-driven by scripted touches. **Nothing has run on a device**, so nothing here says how fast or how good it feels.
+branch `worktree-native-android-prototype`). Throwaway code in `prototypes/native-ios/`. Checked on simulators with scripted touches. On the owner's
+iPhone 17 Pro Max and iPad Air M4 it "feels really smooth"; no device was measured yet.
 
 ## Why
 
@@ -19,6 +19,10 @@ stack as theirs, and screens that do not depend on what sits under them.
 | --- | --- |
 | Approach A: iOS-native shell, our timeline | System tab bar, sheets, menus, navigation. Our own grid, Years/Months/All, scrubber, viewer, motion |
 | The scrubber gets a very satisfying animation, with glass | Asked for after seeing the first build |
+| Memories are the spotlight at the top of Photos | As today: a lane above the first day, scrolling with it |
+| A memory opens full screen | One photo at a time, moving on by itself every few seconds or on a tap, as today's viewer works; animations may improve |
+| The tab bar stays at the bottom on a tablet | So photos get the room. Photos, Albums, Spaces, Library and Search all fit there |
+| Long-press selects photos | Over the iOS preview with a menu, so it stays as in today's app |
 
 The timeline decisions from the Android report apply unchanged.
 
@@ -28,7 +32,7 @@ The timeline decisions from the Android report apply unchanged.
 | --- | --- |
 | Folding dock | `TabView` with `tabViewBottomAccessory(isEnabled:)` (iOS 26.1) and `tabBarMinimizeBehavior(.onScrollDown)` is the dock design: grouping row above the tabs, folding into one row. The row appears only where a grid is showing and steers that grid, in albums and spaces too. On Android the dock is 463 lines |
 | Folding with a custom grid | Works once the grid's scroll view is announced with `setContentScrollView(_:for:)` up the controller chain |
-| iPad | The tab bar moves to the top by itself. The accessory stays at the bottom at full width, which looks wide |
+| iPad | The system puts the tab bar at the top. Telling only the tab view that it is compact (`horizontalSizeClass`) keeps it at the bottom, folding; pages still get the real size class. With the grouping row both stretch to full width |
 | Album and space open | The system zoom transition from the card |
 | Right to left, dark, landscape | Little of our own work, apart from the grid's column order and the scrubber |
 
@@ -50,6 +54,11 @@ opening wave, video and motion photos, stack strip, pinching together, reduced m
 - A pinch scales and cross-fades two whole levels, so no tile is repositioned while fingers move.
 - All springs use the Android spec's numbers (`Motion.swift`), stepped by us where they must be caught mid-flight.
 
+- Years and Months place their cards at positions worked out beforehand. `LazyVGrid` guesses the height of what it has not built: opened
+  part-way down it landed in the wrong place and corrected itself one card per frame, which the owner saw as flashing, and the corrections
+  were taken for scrolling and moved the shared position. Only a finger may move that position.
+- The memory lane is a plain view inside the grid's scroll view; the grid's own recognizers must ignore touches on it.
+
 ## Our pages against UICollectionView
 
 Simulator, M5 Max, 200,000 photos, 60 Hz, scripted positions. Scenes: scroll, fling, scrub at four densities, two passes.
@@ -65,9 +74,9 @@ memory, is that and not the view class. `IOSurface` memory may not be in our num
 
 ## Not yet known
 
-1. Frame rate, memory, touch latency and feel on a device, and on an older iPhone. The two devices at hand are fast.
+1. Frame rate, memory and touch latency on a device, and any of it on an older iPhone. The two devices at hand are fast. One benchmark
+   run on the iPad wrote no result.
 2. Whether glass over a moving grid, and the scrubber's glass in particular, holds 120 Hz.
 3. Memory pressure, a real library, long sessions. VoiceOver: labels exist for the large levels only, never tried.
-4. Long-press selects, as in our app today. iOS habit is a preview with a menu.
-5. The oldest iOS version. The prototype needs 26.1; today's app supports older ones.
-6. Sync and backup. They decide how soon there can be a real app, and none of it is touched here.
+4. The oldest iOS version. The prototype needs 26.1; today's app supports older ones.
+5. Sync and backup. They decide how soon there can be a real app, and none of it is touched here.

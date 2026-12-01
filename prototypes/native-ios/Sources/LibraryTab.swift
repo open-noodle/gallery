@@ -298,10 +298,14 @@ struct HeaderItems: ToolbarContent {
 
 private struct Shelf: View {
   let app: Model, s: Shelves, pinned: Bool
+  @Environment(\.horizontalSizeClass) private var width
   var body: some View {
     LazyVStack(alignment: .leading, spacing: 0) {
       if pinned { PinnedRow(app: app, s: s) }
-      if Proto.shared.albumsInDock {
+      // What the tab bar holds is not repeated; a wide one holds both.
+      if width == .regular {
+        EmptyView()
+      } else if Proto.shared.albumsInDock {
         ShelfTitle(title: "Spaces")
         row { ForEach(s.spaces, id: \.space.k) { SpaceCard(app: app, x: $0).frame(width: 290, height: 190) } }
       } else {
@@ -321,7 +325,7 @@ private struct Shelf: View {
       ShelfTitle(title: "Places") { app.push(.places) }
       PlacesMap(app: app, pins: s.places).frame(height: 230).clipShape(.rect(cornerRadius: 28, style: .continuous)).padding(.horizontal, 18)
       ShelfTitle(title: "Memories") { app.push(.memories) }
-      row { ForEach(s.memories, id: \.self) { m in Card(app: app, route: .grid(.memory(m.title, m.from, m.until))) { Captioned(src: m.cover, title: m.title).frame(width: 160, height: 220) } } }
+      row { ForEach(s.memories.indices, id: \.self) { k in MemoryButton(app: app, list: s.memories, k: k).frame(width: 160, height: 220) } }
       More(app: app, s: s)
     }
   }
@@ -401,10 +405,11 @@ private struct MosaicLook: View {
 
 private struct IndexLook: View {
   let app: Model, s: Shelves
+  @Environment(\.horizontalSizeClass) private var width
   var body: some View {
     PinnedRow(app: app, s: s)
     Rows {
-      RowLink(app: app, icon: "rectangle.stack", title: "Albums", n: s.albums.count, route: .albums)
+      if width != .regular { RowLink(app: app, icon: "rectangle.stack", title: "Albums", n: s.albums.count, route: .albums) }
       RowLink(app: app, icon: "person.crop.circle", title: "People", n: s.people.count, route: .people)
       RowLink(app: app, icon: "map", title: "Places", n: s.places.count, route: .places)
       RowLink(app: app, icon: "sparkles", title: "Memories", n: s.memories.count, route: .memories)
@@ -459,3 +464,21 @@ private struct More: View {
     .padding(.top, 28)
   }
 }
+
+/// A memory card outside the timeline; opens the same viewer.
+struct MemoryButton: View {
+  let app: Model, list: [Memory], k: Int
+  var body: some View {
+    Button {
+      Haptics.tick()
+      app.memory = OpenMemory(list: list, index: k, rect: { MemoryRects.all[$0] })
+    } label: {
+      Captioned(src: list[k].cover, title: list[k].title).clipShape(.rect(cornerRadius: 26, style: .continuous))
+    }
+    .buttonStyle(Press())
+    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { MemoryRects.all[k] = $0 }
+    .onDisappear { MemoryRects.all[k] = nil }
+  }
+}
+
+enum MemoryRects { @MainActor static var all: [Int: CGRect] = [:] }

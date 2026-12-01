@@ -164,52 +164,133 @@ private struct Pinchable: ViewModifier {
   }
 }
 
+// MARK: the scroll of cards
+
+struct CardSlot: Identifiable {
+  enum Kind { case card, heading }
+  let id: Int, kind: Kind, rect: CGRect, period: Period
+}
+
+/// Cards at positions worked out beforehand. A lazy grid guesses the height of what it has not built, opens in the wrong
+/// place and corrects itself on screen; here there is nothing to guess.
+private struct CardScroll<V: View>: View {
+  let s: SurfaceState, mode: Int, slots: [CardSlot], height: CGFloat, head: CGFloat, cols: Int, most: Int
+  let set: (Int) -> Void
+  @ViewBuilder let card: (CardSlot) -> V
+  @State private var pos: ScrollPosition
+  @State private var y: CGFloat
+  @State private var view: CGFloat
+  @State private var byHand = false
+
+  init(
+    s: SurfaceState, mode: Int, slots: [CardSlot], height: CGFloat, head: CGFloat, viewport: CGFloat, cols: Int, most: Int,
+    set: @escaping (Int) -> Void, @ViewBuilder card: @escaping (CardSlot) -> V
+  ) {
+    self.s = s
+    self.mode = mode
+    self.slots = slots
+    self.height = height
+    self.head = head
+    self.cols = cols
+    self.most = most
+    self.set = set
+    self.card = card
+    var at = CardScroll.offset(slots, s.top, head, height, viewport)
+    if let h = s.hold, let c = slots.first(where: { $0.kind == .card && $0.period.start == h.0 }) {
+      at = (c.rect.minY - h.1).clamped(0, max(0, height - viewport))
+    }
+    _pos = State(initialValue: ScrollPosition(point: CGPoint(x: 0, y: at)))
+    _y = State(initialValue: at)
+    _view = State(initialValue: max(400, viewport))
+  }
+
+  /// Where the anchor's card is just under the header, with its heading when it has one.
+  static func offset(_ slots: [CardSlot], _ anchor: Int, _ head: CGFloat, _ height: CGFloat, _ viewport: CGFloat) -> CGFloat {
+    guard let k = slots.firstIndex(where: { $0.kind == .card && $0.period.contains(anchor) }) else { return 0 }
+    let top = k > 0 && slots[k - 1].kind == .heading ? slots[k - 1].rect.minY : slots[k].rect.minY
+    return (top - head).clamped(0, max(0, height - viewport))
+  }
+
+  var body: some View {
+    let lo = y - view * 0.7, hi = y + view * 1.7
+    ScrollView {
+      ZStack(alignment: .topLeading) {
+        Color.clear.frame(height: height)
+        ForEach(slots.filter { $0.rect.maxY > lo && $0.rect.minY < hi }) { c in
+          card(c).frame(width: c.rect.width, height: c.rect.height, alignment: .topLeading).offset(x: c.rect.minX, y: c.rect.minY)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .topLeading)
+      .modifier(Pinchable(cols: cols, most: most, set: change))
+    }
+    .scrollPosition($pos)
+    .onScrollGeometryChange(for: CGSize.self) { CGSize(width: ($0.contentOffset.y / 60).rounded() * 60, height: $0.containerSize.height) } action: { _, v in
+      y = v.width
+      view = max(400, v.height)
+      track(v.width)
+    }
+    // Only a finger moves the place the three views share; opening a view never does.
+    .onScrollPhaseChange { _, p in byHand = p == .tracking || p == .interacting || p == .decelerating }
+    .onAppear { s.hold = nil }
+    .onChange(of: s.jumps) { pos.scrollTo(y: CardScroll.offset(slots, s.top, head, height, view)) }
+  }
+
+  private func track(_ at: CGFloat) {
+    guard byHand, s.mode == mode, let c = slots.first(where: { $0.kind == .card && $0.rect.midY > at + head }), !c.period.contains(s.top) else { return }
+    s.top = c.period.start
+    s.setTitle(force: false)
+  }
+
+  /// The card nearest the top stays where it is while the columns change.
+  private func change(_ to: Int) {
+    if let c = slots.first(where: { $0.kind == .card && $0.rect.maxY > y + head + 20 }) { s.hold = (c.period.start, c.rect.minY - y) }
+    set(to)
+  }
+}
+
+private func place(_ w: CGFloat, _ cols: Int, _ k: Int) -> (x: CGFloat, w: CGFloat) {
+  let cw = (w - gap * CGFloat(cols - 1)) / CGFloat(cols)
+  return (14 + CGFloat(k) * (cw + gap), cw)
+}
+
 // MARK: Years
 
 struct YearsView: View {
   let s: SurfaceState, periods: Periods, head: CGFloat, foot: CGFloat
-  @State private var pos = ScrollPosition(idType: Int.self)
 
   var body: some View {
     GeometryReader { geo in
-      let width = geo.size.width - 28
-      let most = mostColumns(width)
+      let width = geo.size.width - 28, most = mostColumns(width)
       let cols = (s.yearColumns == 0 ? min(Int(width / 360), Proto.shared.yearColumns) : s.yearColumns).clamped(1, most)
-      ScrollView {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: cols), spacing: gap) {
-          ForEach(periods.years, id: \.start) { y in
-            YearCard(s: s, periods: periods, y: y, width: (width - gap * CGFloat(cols - 1)) / CGFloat(cols))
-          }
-        }
-        .scrollTargetLayout()
-        .padding(.horizontal, 14)
-        .modifier(Pinchable(cols: cols, most: most) { s.yearColumns = $0 })
-      }
-      .contentMargins(.top, head, for: .scrollContent)
-      .contentMargins(.bottom, foot, for: .scrollContent)
-      .scrollPosition($pos, anchor: .top)
-      .onAppear { if let y = periods.years.first(where: { $0.contains(s.top) }), y.start > 0 { pos.scrollTo(id: y.start, anchor: .top) } }
-      .onScrollTargetVisibilityChange(idType: Int.self, threshold: 0.5) { ids in track(ids) }
+      let slots = layout(width, cols)
+      CardScroll(
+        s: s, mode: 0, slots: slots, height: (slots.last?.rect.maxY ?? 0) + foot, head: head, viewport: geo.size.height,
+        cols: cols, most: most, set: { s.yearColumns = $0 }
+      ) { c in YearCard(s: s, periods: periods, y: c.period, width: c.rect.width) }
+        .id("\(cols) \(Int(width))")
     }
     .background(Color(.systemBackground))
   }
 
-  private func track(_ ids: [Int]) {
-    guard s.mode == 0, let f = ids.min(), let p = periods.years.first(where: { $0.start == f }), !p.contains(s.top) else { return }
-    s.top = f
-    s.setTitle(force: false)
+  private func layout(_ width: CGFloat, _ cols: Int) -> [CardSlot] {
+    let cw = place(width, cols, 0).w, h = YearCard.height(cw)
+    return periods.years.enumerated().map { k, y in
+      CardSlot(id: y.start, kind: .card, rect: CGRect(x: place(width, cols, k % cols).x, y: head + CGFloat(k / cols) * (h + gap), width: cw, height: h), period: y)
+    }
   }
 }
 
 private struct YearCard: View {
   let s: SurfaceState, periods: Periods, y: Period, width: CGFloat
 
+  static func height(_ w: CGFloat) -> CGFloat { w < 280 ? 190 : w > 620 ? 340 : 290 }
+
   var body: some View {
     let lib = periods.lib
     let cover = periods.highlights(y, 1)[0]
     let dark = shade(lib.color[cover])
     let small = width < 280
-    let h: CGFloat = small ? 190 : width > 620 ? 340 : 290
+    let h = YearCard.height(width)
     let months = periods.months.filter { $0.year == y.year }
     Cover(src: lib.src(cover))
       // The cover drifts more slowly than the card.
@@ -309,50 +390,53 @@ private struct Bars: View, Animatable {
 
 struct MonthsView: View {
   let s: SurfaceState, periods: Periods, head: CGFloat, foot: CGFloat
-  @State private var pos = ScrollPosition(idType: Int.self)
 
   var body: some View {
     GeometryReader { geo in
-      let width = geo.size.width - 28
-      let most = mostColumns(width)
+      let width = geo.size.width - 28, most = mostColumns(width)
       let cols = s.monthColumns.clamped(1, most)
-      ScrollView {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap), count: cols), alignment: .leading, spacing: gap) {
-          ForEach(periods.years, id: \.start) { y in
-            Section {
-              ForEach(periods.months.filter { $0.year == y.year }, id: \.start) { m in
-                MonthCard(s: s, periods: periods, m: m, width: (width - gap * CGFloat(cols - 1)) / CGFloat(cols))
-              }
-            } header: {
-              HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text(String(y.year)).font(.system(size: 38, weight: .bold)).kerning(-1)
-                Text(photosText(y.count)).foregroundStyle(.secondary)
-              }
-              .padding(.leading, 6)
-              .padding(.top, 14)
-            }
+      let slots = layout(width, cols)
+      CardScroll(
+        s: s, mode: 1, slots: slots, height: (slots.last?.rect.maxY ?? 0) + foot, head: head, viewport: geo.size.height,
+        cols: cols, most: most, set: { s.monthColumns = $0 }
+      ) { c in
+        if c.kind == .heading {
+          HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text(String(c.period.year)).font(.system(size: 38, weight: .bold)).kerning(-1)
+            Text(photosText(c.period.count)).foregroundStyle(.secondary)
           }
+          .padding(.leading, 6)
+          .frame(maxHeight: .infinity, alignment: .bottom)
+        } else {
+          MonthCard(s: s, periods: periods, m: c.period, width: c.rect.width)
         }
-        .scrollTargetLayout()
-        .padding(.horizontal, 14)
-        .modifier(Pinchable(cols: cols, most: most) { s.monthColumns = $0 })
       }
-      .contentMargins(.top, head, for: .scrollContent)
-      .contentMargins(.bottom, foot, for: .scrollContent)
-      .scrollPosition($pos, anchor: .top)
-      .onAppear {
-        guard let m = periods.months.first(where: { $0.contains(s.top) }), m.start > 0 else { return }
-        // A year's first month also shows that year's heading.
-        _ = periods.years.contains { $0.start == m.start }
-        pos.scrollTo(id: m.start, anchor: .top)
-      }
-      .onScrollTargetVisibilityChange(idType: Int.self, threshold: 0.5) { ids in
-        guard s.mode == 1, let f = ids.min(), let p = periods.months.first(where: { $0.start == f }), !p.contains(s.top) else { return }
-        s.top = f
-        s.setTitle(force: false)
-      }
+      .id("\(cols) \(Int(width))")
     }
     .background(Color(.systemBackground))
+  }
+
+  private func layout(_ width: CGFloat, _ cols: Int) -> [CardSlot] {
+    var out: [CardSlot] = []
+    var y = head, col = 0, year = -1
+    let cw = place(width, cols, 0).w, h: CGFloat = cw < 280 ? 150 : 208
+    let years = Dictionary(uniqueKeysWithValues: periods.years.map { ($0.year, $0) })
+    for m in periods.months {
+      if m.year != year {
+        if col > 0 { y += h + gap }
+        col = 0
+        year = m.year
+        out.append(CardSlot(id: -1 - m.start, kind: .heading, rect: CGRect(x: 14, y: y, width: width, height: 58), period: years[year]!))
+        y += 66
+      }
+      out.append(CardSlot(id: m.start, kind: .card, rect: CGRect(x: place(width, cols, col).x, y: y, width: cw, height: h), period: m))
+      col += 1
+      if col == cols {
+        col = 0
+        y += h + gap
+      }
+    }
+    return out
   }
 }
 

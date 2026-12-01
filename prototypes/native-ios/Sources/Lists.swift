@@ -67,7 +67,8 @@ struct MemoriesPage: View {
   var body: some View {
     ScrollView {
       LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 12)], spacing: 12) {
-        ForEach(Shelves.of(app.store).memories, id: \.self) { m in Card(app: app, route: .grid(.memory(m.title, m.from, m.until))) { Captioned(src: m.cover, title: m.title).frame(height: 220) } }
+        let l = Shelves.of(app.store).memories
+        ForEach(l.indices, id: \.self) { k in MemoryButton(app: app, list: l, k: k).frame(height: 220) }
       }
       .padding(16)
     }

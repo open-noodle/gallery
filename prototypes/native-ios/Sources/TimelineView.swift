@@ -218,6 +218,17 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
   var always = false
   var rtl = false
   var head: Double = 60 { didSet { if head != oldValue { relayout() } } }
+  /// Scrolls with the photos, above the first section.
+  var banner: UIView? {
+    didSet {
+      if banner === oldValue { return }
+      oldValue?.removeFromSuperview()
+      if let b = banner { scroll.addSubview(b) }
+      relayout()
+    }
+  }
+  var bannerHeight: Double = 0 { didSet { if bannerHeight != oldValue { relayout() } } }
+  private var padTop: Double { head + (banner == nil ? 0 : bannerHeight) }
   var foot: Double = 150 { didSet { if foot != oldValue { relayout() } } }
   var tint: UIColor = .tintColor
 
@@ -325,7 +336,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     let group: Group = always ? .day : mixed[l]
     let g = GridLayout(
       lib!, width: bounds.width, cols: max(2, Int((bounds.width / cells[l]).rounded())), gap: l >= 4 ? 1 : 2, group: group,
-      header: group == .day ? 54 : group == .month ? 62 : 88, top: head, bottom: foot, rtl: rtl
+      header: group == .day ? 54 : group == .month ? 62 : 88, top: padTop, bottom: foot, rtl: rtl
     )
     layouts[l] = g
     return g
@@ -359,6 +370,8 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
   }
 
   private func applySize() {
+    banner?.transform = .identity
+    banner?.frame = CGRect(x: 0, y: head, width: bounds.width, height: bannerHeight)
     scroll.contentSize = CGSize(width: bounds.width, height: lib!.size == 0 ? 0 : layout(settled).height)
   }
 
@@ -576,6 +589,11 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
       let ax = la.left(anchor) + la.cell / 2, bx = lb.left(anchor) + lb.cell / 2
       let px = ax + (bx - ax) * f
       let sa = pitch / la.pitch, sb = pitch / lb.pitch
+      // The banner keeps its size and rides on top of the first section.
+      if let n = banner {
+        let ya = anchorY + (la.tops[0] - la.top(anchor) - la.cell / 2) * sa, yb = anchorY + (lb.tops[0] - lb.top(anchor) - lb.cell / 2) * sb
+        n.transform = CGAffineTransform(translationX: 0, y: ya + (yb - ya) * f - bannerHeight - (head - offset))
+      }
       for (k, l) in levels where k != a && k != b {
         l.clear()
         levels[k] = nil
@@ -815,7 +833,11 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     return true
   }
 
-  func gestureRecognizer(_ r: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { true }
+  func gestureRecognizer(_ r: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool {
+    // The banner answers its own taps and holds.
+    if let b = banner, let v = t.view, v.isDescendant(of: b) { return r === pincher }
+    return true
+  }
 
   private func index(_ p: CGPoint, exact: Bool = true) -> Int { layout(settled).at(p.x, offset + slip + p.y, exact: exact) }
 

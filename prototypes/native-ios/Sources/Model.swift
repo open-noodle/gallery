@@ -31,6 +31,10 @@ struct Toast: Identifiable {
   var selected = 0
   var scrollY = 0.0
   var yearColumns = 0
+  /// Bumped when a card view that already exists must move to `top`.
+  var jumps = 0
+  /// A card, and where it stood, while the number of columns changes.
+  @ObservationIgnored var hold: (Int, CGFloat)?
   var monthColumns = 1
   /// Keeps the action bar up while photos fly into it.
   var barHeld = false
@@ -92,7 +96,7 @@ struct Toast: Identifiable {
     if to == mode || lib.size == 0 { return }
     focus = at
     if to == 2 { view?.jump(top) }
-    live.insert(to)
+    if live.contains(to) { jumps += 1 } else { live.insert(to) }
     let from = mode
     withAnimation(Policy.move(Motion.snappy)) { mode = to }
     live.insert(from)
@@ -102,6 +106,13 @@ struct Toast: Identifiable {
     }
     setTitle(force: true)
   }
+}
+
+/// A memory on screen, and how to find the card it came from, now.
+struct OpenMemory {
+  let list: [Memory], index: Int
+  let rect: (Int) -> CGRect?
+  var hide: (Int?) -> Void = { _ in }
 }
 
 struct Open: Equatable {
@@ -122,6 +133,7 @@ struct Open: Equatable {
   var grids: [Int: [SurfaceState]] = [:]
   var viewer: Open?
   var viewerCovers = false
+  var memory: OpenMemory?
   var panel = false
   var account = false
   var picker: Picking?

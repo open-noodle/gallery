@@ -12,6 +12,7 @@ struct Root: View {
       if let o = app.viewer {
         ViewerHost(app: app, open: o).ignoresSafeArea().id(o.uid * 1000 + ObjectIdentifier(o.state).hashValue % 1000)
       }
+      if let m = app.memory { MemoryViewer(app: app, open: m) }
       ToastView(app: app)
       if proto.fps { FrameMeter().allowsHitTesting(false) }
     }
@@ -35,11 +36,16 @@ struct Root: View {
 struct Tabs: View {
   @Bindable var app: Model
   private let proto = Proto.shared
+  @Environment(\.horizontalSizeClass) private var width
 
   var body: some View {
     TabView(selection: Binding(get: { app.tab }, set: select)) {
-      Tab("Photos", systemImage: "photo.on.rectangle.angled", value: 0) { PhotosTab(app: app) }
-      if proto.albumsInDock {
+      Tab("Photos", systemImage: "photo.on.rectangle.angled", value: 0) { PhotosTab(app: app).environment(\.horizontalSizeClass, width) }
+      if width == .regular {
+        // Room for both.
+        Tab("Albums", systemImage: "rectangle.stack", value: 4) { stack(4) { AlbumsPage(app: app) } }
+        Tab("Spaces", systemImage: "person.2", value: 1) { stack(1) { SpacesTab(app: app) } }
+      } else if proto.albumsInDock {
         Tab("Albums", systemImage: "rectangle.stack", value: 1) { stack(1) { AlbumsPage(app: app) } }
       } else {
         Tab("Spaces", systemImage: "person.2", value: 1) { stack(1) { SpacesTab(app: app) } }
@@ -48,7 +54,10 @@ struct Tabs: View {
       Tab(value: 3, role: .search) { stack(3) { SearchTab(app: app) } }
     }
     .tabBarMinimizeBehavior(.onScrollDown)
+    .onChange(of: width) { if width != .regular && app.tab == 4 { app.tab = 2 } }
     .tabViewBottomAccessory(isEnabled: accessory) { GroupingRow(app: app) }
+    // At the bottom on a tablet too: glass over photos that folds away, instead of a row of its own at the top.
+    .environment(\.horizontalSizeClass, .compact)
   }
 
   private var accessory: Bool {
@@ -74,6 +83,7 @@ struct Tabs: View {
     NavigationStack(path: Binding(get: { app.paths[t] ?? NavigationPath() }, set: { app.paths[t] = $0 })) {
       root().navigationDestination(for: Route.self) { Page(app: app, tab: t, route: $0) }
     }
+    .environment(\.horizontalSizeClass, width)
   }
 
   private struct Page: View {
@@ -196,6 +206,7 @@ struct TimelineHost: UIViewRepresentable {
     v.badges = s.surface != .trash
     update(v)
     s.view = v
+    lane(v)
     v.setData(s.lib, app.thumbs)
     if s.surface == .photos {
       let z = UserDefaults.standard.integer(forKey: "zoom")
@@ -205,6 +216,32 @@ struct TimelineHost: UIViewRepresentable {
       }
     }
     return v
+  }
+
+  /// Memories sit above the first day of Photos, unless the list is narrowed.
+  private func lane(_ v: TimelineView) {
+    guard s.surface == .photos else { return }
+    let mode = Proto.shared.mode
+    let list = mode == .empty || mode == .firstRun || Proto.shared.shown != 0 || s.lib.size == 0 ? [] : Shelves.of(app.store).memories
+    if list.isEmpty {
+      v.banner = nil
+      return
+    }
+    let l = (v.banner as? MemoryLane) ?? MemoryLane()
+    l.rtl = Proto.shared.rtl
+    l.set(list)
+    l.open = { [weak app, weak l] k in
+      guard let app, let l else { return }
+      app.memory = OpenMemory(
+        list: l.list, index: k,
+        rect: { [weak l] n in
+          l?.reveal(n)
+          return l?.rect(n)
+        }, hide: { [weak l] n in l?.hide(n) }
+      )
+    }
+    v.bannerHeight = MemoryLane.height
+    v.banner = l
   }
 
   private func update(_ v: TimelineView) {
@@ -221,6 +258,7 @@ struct TimelineHost: UIViewRepresentable {
   func updateUIView(_ v: TimelineView, context: Context) {
     let flip = v.rtl != Proto.shared.rtl
     update(v)
+    lane(v)
     if flip { v.relayout() }
   }
 }
