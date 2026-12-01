@@ -154,13 +154,15 @@ private fun SignedIn(
       override fun toggleReadOnly() = toggleReadOnly()
     }
   }
-  CompositionLocalProvider(LocalMemoryStage provides stage) { Shell(
-    ShellState(
-      navigation, capabilities, policy, settings.spacesInDock, Connection.of(link), syncing,
-      AccountMark(name, color, picture, backup = null, hasNotice = notice != null),
-    ),
-    content, actions, modifier,
-  ) }
+  CompositionLocalProvider(LocalMemoryStage provides stage) {
+    Shell(
+      ShellState(
+        navigation, capabilities, policy, settings.spacesInDock, Connection.of(link), syncing,
+        AccountMark(name, color, picture, backup = null, hasNotice = notice != null),
+      ),
+      content, actions, modifier,
+    )
+  }
   LaunchedEffect(core) { core.linkPhotos.keepOnly(navigation) }
   val sheet = remember(core, activity) { AccountSheetModel(graph, core, model, activity, toggleReadOnly) }
   if (account) {

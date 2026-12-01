@@ -117,7 +117,10 @@ class MemoriesOnDeviceTest {
   private fun open(link: String? = null) {
     val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     if (link != null) intent.setAction(Intent.ACTION_VIEW).setData(link.toUri())
-    activity = instrumentation.startActivitySync(intent) as MainActivity
+    // Not startActivitySync: it waits until nothing moves, and a memory moves until its end.
+    val monitor = instrumentation.addMonitor(MainActivity::class.java.name, null, false)
+    context.startActivity(intent)
+    activity = instrumentation.waitForMonitorWithTimeout(monitor, 30_000) as MainActivity
   }
 
   private fun nodes(of: AccessibilityNodeInfo?): Sequence<AccessibilityNodeInfo> =

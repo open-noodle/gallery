@@ -20,7 +20,7 @@ import de.opennoodle.gallery.ui.motion.MotionPolicy
 internal class Shot(val photo: MemoryPhoto, val k: Int, private val pictures: MemoryPictures) {
   val details: AssetDetails get() = photo.details
   val isFilm: Boolean get() = details.kind == AssetKind.Video
-  val color: Int = pictures.color(details)
+  val color: Int by lazy(LazyThreadSafetyMode.NONE) { pictures.color(details) }
   val ratio: Float = run {
     val w = details.width ?: 0
     val h = details.height ?: 0

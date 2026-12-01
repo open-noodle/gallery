@@ -88,7 +88,8 @@ class MemoryClips(private val context: Context, private val core: AppCore) {
     val session = (core.sessions.state.value as? SessionState.Active)?.session
     if (session == null || core.connection.link.value?.isAvailable != true) return null
     val path = listOf("assets", "$id", "video", "playback")
-    return source(OkHttpDataSource.Factory(callsTo(core.connection, session, path)), Uri.parse("gallery:/$id"))
+    val address = core.connection.media(session, path).build().url
+    return source(OkHttpDataSource.Factory(callsTo(core.connection, session, path)), Uri.parse("$address"))
   }
 
   /** Not where the server's version is an edited one, which this is not. */

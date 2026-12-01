@@ -593,7 +593,7 @@ private fun Loading(state: PlayerState, online: Boolean) {
 }
 
 private const val AHEAD = 2
-private const val SMALL = 12
+private const val SMALL = 4
 
 /** Taps at the sides and the middle, holding, sideways to another memory, up to the next, down into the card. */
 private fun Modifier.playerGestures(m: PlayerState, rtl: Boolean, haptic: (Haptic) -> Unit): Modifier = pointerInput(m, rtl) {
