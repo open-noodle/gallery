@@ -84,6 +84,23 @@ Gallery needs. Streams recorded from the Flutter app: `fixtures/sync`.
 `core:db` keeps the rows, both behind ports of `core:api`. Its tests run on the JVM against the real database and `Phone`, which has
 the media store's habits as they were measured. A rule about the store itself is tested in `core:media` on an emulator.
 
+## Timelines and pictures
+
+`TimelinePort` opens a `TimelineSource` per `TimelineScope`; `core:db`'s `ScopeTimelines` holds one query per scope and
+`IndexFeed` when it is read: one build at a time, resting five times as long as it took (200 ms at least), patches where only
+tiles changed, at once for a write marked `urgent`. A screen collects snapshots and follows them with `positionOf` and
+`SnapshotDiff`; a source it opened it closes. What is not in the database is a `TimelineProvider`. A new scope goes into
+`ScopeTimelineTest` (its privacy test names them all), `ScopeOracleTest` and the table list of `DatabaseTimelinesTest`.
+
+`core:image` gets pictures: `locations` decides from where, `ImageLoader` fetches, keeps and decodes, `Pages` draws dense levels
+into pages keyed by the photos on them, `Tiles` holds one picture per photo. All of it is JVM code over a bitmap type; only
+`BitmapGraphics`, `AndroidDecode` and `AndroidDeviceImages` know Android. The system decodes: no JPEG XL, and AVIF from Android 12.
+
+| | |
+| --- | --- |
+| `./gradlew :core:image:connectedDebugAndroidTest` | formats, pages and the media store on the connected emulator |
+| `./gradlew :core:sync:scaleTest` | includes an open timeline during a first sync of 100,000 |
+
 ## Generated, never committed
 
 - `core:rest`: models and calls from `open-api/immich-openapi-specs.json`, by `build-logic`'s `OpenApi` (its comment says
