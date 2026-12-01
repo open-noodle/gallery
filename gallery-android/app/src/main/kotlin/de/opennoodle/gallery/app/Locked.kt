@@ -30,6 +30,7 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.locked.LiveLockedFolder
+import de.opennoodle.gallery.core.rest.locked.LockedFolder
 import de.opennoodle.gallery.core.rest.locked.OpenMark
 import de.opennoodle.gallery.core.rest.transfer.Downloads
 import de.opennoodle.gallery.core.rest.transfer.OutgoingShares
@@ -103,13 +104,7 @@ class LockedVault(
 
   /** [foreground] false: nothing of the app is seen. */
   fun watch(foreground: Flow<Boolean>, screenOn: Flow<Boolean>) {
-    main.launch {
-      foreground.collect { seen ->
-        if (seen || !folder.isOpen.value) return@collect
-        folder.close()
-        gone.tryEmit(Unit)
-      }
-    }
+    main.launch { closeOutOfSight(folder, foreground) { gone.tryEmit(Unit) } }
     main.launch { screenOn.collect { if (!it) folder.close() } }
   }
 
@@ -122,6 +117,14 @@ class LockedVault(
       }
     }
   }
+}
+
+/** [onLeft]: it was open. Closed all the same when it is not: a PIN may be on its way, and would open it with nobody looking. */
+internal suspend fun closeOutOfSight(folder: LockedFolder, foreground: Flow<Boolean>, onLeft: () -> Unit) = foreground.collect { seen ->
+  if (seen) return@collect
+  val wasOpen = folder.isOpen.value
+  folder.close()
+  if (wasOpen) onLeft()
 }
 
 /** Whoever locked it: nothing of a locked photo stays in the caches. */
