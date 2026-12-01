@@ -183,10 +183,10 @@ class RandomTest {
       val before = rig.index()
       val access = phone.media
       val mounted = phone.volumes.values.filter { it.mounted }.map { it.name }.toSet()
-      val seen = HashSet<Phone.File>()
+      val hidden = HashSet<Phone.File>()
       phone.onRead = {
         onRead(it)
-        seen += phone.volumes.keys.flatMap { volume -> phone.visible(volume) }
+        for (volume in phone.volumes.values) hidden += volume.files - phone.visible(volume.name).toSet()
       }
       val quiet = story.size
       val result = rig.scan()
@@ -208,8 +208,8 @@ class RandomTest {
             assertTrue("rows of $volume were lost", now.map { it.row }.containsAll(was.map { it.row }))
           }
           if (undisturbed && (access == MediaAccess.None || volume !in mounted)) assertEquals("$volume is frozen", was, now)
-          // Seen or not, deleted or not: nothing is known of what it was.
-          if (access == MediaAccess.Full) phone.volumes.getValue(volume).files.forEach { if (it !in phone.visible(volume)) rows -= it }
+          // Gone for a moment while it was read, or still: nothing is known of what it was.
+          if (access == MediaAccess.Full) rows -= hidden
           continue
         }
         val visible = phone.visible(volume)

@@ -177,8 +177,10 @@ class DeviceIndex(
   override suspend fun retryFailed() = store.retryFailed()
 
   override suspend fun currentVersion(key: DeviceKey): FileVersion? {
+    val row = source.rows(key.volume, RowQuery.Ids(listOf(key.id))).firstOrNull()
+    // After the row: in a store that was rebuilt meanwhile the id is another file's.
     if (source.head(key.volume).version != key.storeVersion) return null
-    return source.rows(key.volume, RowQuery.Ids(listOf(key.id))).firstOrNull()?.settle()?.takeIf { it.isPresent }?.version
+    return row?.settle()?.takeIf { it.isPresent }?.version
   }
 
   override suspend fun storeChecksum(key: DeviceKey, version: FileVersion, sha1: ByteArray) = store.storeChecksum(key, version, sha1)

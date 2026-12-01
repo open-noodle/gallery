@@ -29,7 +29,7 @@ class ScannerTest {
   fun `the first look indexes everything, the newest first, in chunks`() = rig {
     for (i in 1..8) phone.add("$i.jpg")
     var first: List<String>? = null
-    phone.onRead = { if (it == 3) first = kotlinx.coroutines.runBlocking { names() } }
+    phone.onRead = { if (it == 4) first = kotlinx.coroutines.runBlocking { names() } }
     assertTrue(scan().isComplete)
     assertEquals((1..8).map { "$it.jpg" }, names())
     assertEquals(listOf("6.jpg", "7.jpg", "8.jpg"), first)
@@ -119,8 +119,8 @@ class ScannerTest {
     val read = phone.reads
     phone.add("new.jpg")
     scanned()
-    // volumes, head, one page and its end, ids, volumes, head
-    assertEquals(7, phone.reads - read)
+    // volumes, head, one page, head, its end, ids, volumes, head
+    assertEquals(8, phone.reads - read)
     assertEquals(2, progress.drop(3).size - progress.drop(4).size + 1)
   }
 
@@ -230,8 +230,8 @@ class ScannerTest {
       assertTrue(index().map { it.row }.containsAll(rows))
       failures++
     }
-    // volumes, head, page, end, ids, volumes, head
-    assertEquals(7, failures)
+    // volumes, head, page, head, end, ids, volumes, head
+    assertEquals(8, failures)
     assertEquals(phone.files.map { it.name }.sorted(), names())
   }
 
@@ -380,6 +380,32 @@ class ScannerTest {
     // Nothing proves it is the same file.
     assertNotEquals(rows["moved.jpg"], row("moved.jpg").row)
     assertEquals("pending", row("moved.jpg").state)
+  }
+
+  @Test
+  fun `a store that is rebuilt while it is read confuses no files`() = rig {
+    // All alike to the store: only the bytes tell them apart.
+    for (i in 1..7) phone.add("$i.jpg", content = "bytes $i")
+    scanned()
+    hashAll()
+    val rows = index().associate { it.name to (it.row to it.checksum) }
+    for (at in 0..12) {
+      phone.add("new $at.jpg", content = "bytes $at")
+      phone.favorite(phone.files.first { it.name == "1.jpg" })
+      val from = phone.reads
+      phone.onRead = {
+        if (it - from == at) {
+          phone.reset { file -> if (at % 2 == 0) file.name.hashCode() else -file.name.hashCode() }
+          // Its generations have already passed the one that was stored for the store before.
+          repeat(20) { phone.files.forEach(phone::favorite) }
+        }
+      }
+      scan()
+      phone.onRead = {}
+      scanned()
+      assertEquals("$at", rows, index().filter { it.name in rows }.associate { it.name to (it.row to it.checksum) })
+      assertTrue("$at", index().all { it.checksum == null || it.checksum == hex("bytes ${it.name.removeSuffix(".jpg")}") })
+    }
   }
 
   @Test

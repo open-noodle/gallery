@@ -27,6 +27,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import java.io.FileNotFoundException
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -178,6 +179,11 @@ class Phases {
     val version = store.checkpoint(PRIMARY)!!.version
     until("the store has everything again", 300_000) { source.ids(PRIMARY).size == count }
     assertNotEquals(version, source.head(PRIMARY).version)
+    // An id of before is another file now, or none. It is never read as the one it was.
+    for (row in before.take(50)) {
+      val read = runCatching { originals.open(DeviceKey(PRIMARY, version, row.id), DeviceFileType.Image).close() }
+      assertTrue("${row.name} $read", read.exceptionOrNull() is FileNotFoundException)
+    }
     assertTrue(scan().isComplete)
     assertNotEquals(before.map { it.id }, rows().map { it.id })
     assertEquals(before.map { it.copy(id = 0) }, rows().map { it.copy(id = 0) })

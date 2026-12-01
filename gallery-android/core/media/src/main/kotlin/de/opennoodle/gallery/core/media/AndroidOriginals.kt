@@ -42,7 +42,10 @@ class AndroidOriginals(private val context: Context) : DeviceOriginals {
     } catch (e: IllegalArgumentException) {
       throw FileNotFoundException("the volume is gone").initCause(e)
     }
-    return Open(file ?: throw FileNotFoundException("no answer for a file"))
+    val open = Open(file ?: throw FileNotFoundException("no answer for a file"))
+    // After it was opened: in a store that was rebuilt the id is another file's.
+    if (MediaStore.getVersion(context, key.volume) != key.storeVersion) open.use { throw FileNotFoundException("the store was rebuilt") }
+    return open
   }
 
   private class Open(private val file: ParcelFileDescriptor) : OriginalFile {

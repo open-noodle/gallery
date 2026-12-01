@@ -120,7 +120,7 @@ class OriginalsNotAllowedException(cause: Throwable? = null) : Exception(cause)
 fun interface DeviceOriginals {
   /**
    * @throws OriginalsNotAllowedException without the permission to read photos with their location
-   * @throws java.io.FileNotFoundException when there is no such file
+   * @throws java.io.FileNotFoundException when there is no such file, or the store was rebuilt and the id is another file's
    * @throws java.io.IOException
    */
   fun open(key: DeviceKey, type: DeviceFileType): OriginalFile

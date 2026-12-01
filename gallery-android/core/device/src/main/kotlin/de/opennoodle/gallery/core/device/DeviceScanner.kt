@@ -116,6 +116,8 @@ class DeviceScanner(
   }
 
   private suspend fun put(volume: String, version: String, rows: List<MediaRow>, pass: Pass? = null) {
+    // Rows of a store that was rebuilt since: their ids are those of other files here.
+    if (source.head(volume).version != version) throw MediaReadException("$volume changed while it was read")
     val files = rows.mapNotNull { it.settle() }
     if (files.isNotEmpty() || pass != null) store.put(volume, version, files, pass)
   }
