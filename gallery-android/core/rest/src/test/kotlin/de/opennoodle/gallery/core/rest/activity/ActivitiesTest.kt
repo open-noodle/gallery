@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.rest.activity
 import de.opennoodle.gallery.core.api.ServerUser
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.rest.LONG
 import de.opennoodle.gallery.core.rest.Recorded
 import de.opennoodle.gallery.core.rest.Server
 import kotlinx.coroutines.runBlocking
@@ -22,7 +23,7 @@ class ActivitiesTest {
       val recorded = Recorded(server)
       val contract = recorded.contract(*fixtures)
       Server(recorded.id("me")).use { world ->
-        withTimeout(20_000) { recorded.block(world.with(contract).activities()) }
+        withTimeout(LONG) { recorded.block(world.with(contract).activities()) }
         assertEquals("$server ${fixtures.toList()}", emptyList<String>(), contract.unmatched)
         assertEquals(server, fixtures.toSet(), contract.served.map { it.drop(4) }.toSet())
       }
@@ -99,7 +100,7 @@ class ActivitiesTest {
     """{"id":"${uuid(name)}","type":"$type","createdAt":"2026-01-01T00:00:00Z","assetId":${asset?.let { "\"${uuid(it)}\"" }},"comment":${comment?.let { "\"$it\"" }},"user":{"id":"${uuid(user)}","name":"$user"}}"""
 
   private fun answering(answer: (String) -> Pair<Int, String>, block: suspend Server.(LiveActivities) -> Unit) = runBlocking {
-    Server(uuid("me")).use { world -> withTimeout(20_000) { world.block(world.answering(answer).activities()) } }
+    Server(uuid("me")).use { world -> withTimeout(LONG) { world.block(world.answering(answer).activities()) } }
   }
 
   private fun LiveActivities.shown(asset: String? = null) = of(uuid("album"), asset?.let(::uuid)).state.value.value?.map { it.text }

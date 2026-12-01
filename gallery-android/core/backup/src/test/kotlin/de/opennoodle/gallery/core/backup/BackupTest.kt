@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.core.backup
 
+import de.opennoodle.gallery.testing.conformance.LONG
+import de.opennoodle.gallery.testing.conformance.LONGEST
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -9,6 +11,8 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** A phone, a server and the app between them. */
 abstract class BackupTest {
@@ -25,8 +29,8 @@ abstract class BackupTest {
   }
 
   /** A new process of the app each time; what is in memory of the last is gone. */
-  fun app(install: Install = this.install, killAt: (String) -> Boolean = { false }, parallel: Int = 1, stall: Long = 90_000, limit: Long = 60_000, block: suspend App.() -> Unit) = runBlocking {
-    App(install, cloud.address, killAt, UploadLimits(parallel = parallel, check = 10, page = 25, stallMillis = stall)).use { app ->
+  fun app(install: Install = this.install, killAt: (String) -> Boolean = { false }, parallel: Int = 1, limits: UploadLimits = UploadLimits(parallel = parallel, check = 10, page = 25, settlesMillis = LONG), limit: Long = LONGEST, block: suspend App.() -> Unit) = runBlocking {
+    App(install, cloud.address, killAt, limits).use { app ->
       try {
         withTimeout(limit) { app.block() }
       } catch (e: Throwable) {
@@ -53,10 +57,13 @@ abstract class BackupTest {
 
   fun assertDone(uploaded: Int, result: RunResult) = assertEquals(Stop.Done to uploaded, result.stop to result.uploaded)
 
+  /** Blocks whoever answers a request. */
+  fun CountDownLatch.awaitLong(): Boolean = await(LONG, TimeUnit.MILLISECONDS)
+
   suspend fun until(what: String, condition: suspend () -> Boolean) {
-    val end = System.nanoTime() + 10_000_000_000
+    val end = System.nanoTime() + LONG * 1_000_000
     while (!condition()) {
-      check(System.nanoTime() < end) { "not in 10 s: $what" }
+      check(System.nanoTime() < end) { "never: $what" }
       delay(5)
     }
   }

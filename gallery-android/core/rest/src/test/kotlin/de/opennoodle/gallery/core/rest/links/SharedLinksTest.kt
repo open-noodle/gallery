@@ -10,6 +10,7 @@ import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.rest.LONG
 import de.opennoodle.gallery.core.rest.Recorded
 import de.opennoodle.gallery.core.rest.Server
 import kotlinx.coroutines.flow.first
@@ -36,7 +37,7 @@ class SharedLinksTest {
     val contract = recorded.contract(*fixtures)
     Server(recorded.id("me")).use { world ->
       val links = world.with(contract).links(if (server == "immich") Capabilities(emptySet(), true) else if (server == "old") Capabilities(all.without(Capability.SpaceLinks), true) else all)
-      withTimeout(20_000) { recorded.block(links) }.also {
+      withTimeout(LONG) { recorded.block(links) }.also {
         assertEquals("$server ${fixtures.toList()}", emptyList<String>(), contract.unmatched)
         assertEquals("$server", fixtures.toSet(), contract.served.map { it.drop(4) }.toSet())
       }
@@ -276,7 +277,7 @@ class SharedLinksTest {
     Server(uuid("me")).use { world ->
       val links = world.answering { 200 to "[${row("one")}]" }.links()
       assertEquals(0, world.calls.size)
-      val shown = withTimeout(10_000) { links.all.state.first { it.value != null } }
+      val shown = withTimeout(LONG) { links.all.state.first { it.value != null } }
       assertEquals("key-one", shown.value!!.single().key)
     }
   }

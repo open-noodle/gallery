@@ -13,10 +13,17 @@ import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.LONG
+import de.opennoodle.gallery.core.rest.patient
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -33,14 +40,21 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** `user_service_test.dart`, `server_info.provider.dart`, `app_bar_dialog.dart`. */
 class LiveAccountTest {
   private class Cache : ServerCache {
-    val kept = HashMap<Pair<AccountKey, String>, String>()
-    override suspend fun read(account: AccountKey, key: String) = kept[account to key]
+    val kept = ConcurrentHashMap<Pair<AccountKey, String>, String>()
+    var reading: suspend () -> Unit = {}
+    var writing: suspend () -> Unit = {}
+    override suspend fun read(account: AccountKey, key: String): String? {
+      reading()
+      return kept[account to key]
+    }
     override suspend fun write(account: AccountKey, key: String, value: String) {
+      writing()
       kept[account to key] = value
     }
     override suspend fun clear(account: AccountKey) {
@@ -113,7 +127,7 @@ class LiveAccountTest {
   }
 
   private fun account() = LiveAccount(
-    scope, sessions, link, { HttpTransport(OkHttpClient(), { web.url("/api") }) },
+    scope, sessions, link, { HttpTransport(OkHttpClient().patient(), { web.url("/api") }) },
     { _, path, query ->
       asked += "picture $path $query"
       downloads++
@@ -123,7 +137,7 @@ class LiveAccountTest {
     cache, { stores.getOrPut(it) { Pictures() } },
   )
 
-  private fun <T> soon(block: suspend () -> T): T = runBlocking { withTimeout(10_000) { block() } }
+  private fun <T> soon(block: suspend () -> T): T = runBlocking { withTimeout(LONG) { block() } }
 
   private fun withPicture(changed: String) = """{"name":"Alice","profileImagePath":"/p","profileChangedAt":"$changed"}"""
 
@@ -181,6 +195,48 @@ class LiveAccountTest {
     assertNotNull(again.facts.value.usage)
     assertEquals("picture 1", again.picture.value!!.decodeToString())
     assertEquals(1, downloads)
+  }
+
+  /** Whoever saw it may have made something of it when the process ends. */
+  @Test
+  fun `nothing is shown that a restart would not know`() {
+    val writing = CompletableDeferred<Unit>()
+    val disk = CompletableDeferred<Unit>()
+    cache.writing = {
+      writing.complete(Unit)
+      disk.await()
+    }
+    val account = account()
+    soon { writing.await() }
+    assertEquals(AccountFacts(), account.facts.value)
+    disk.complete(Unit)
+    soon { account.facts.first { it.storage != null } }
+    assertEquals(1, cache.kept.size)
+  }
+
+  /** The user asks before the first read of the disk is over, and the server says nothing. */
+  @Test
+  fun `an early question that is not answered takes nothing of what was known away`() {
+    soon { account().facts.first { it.storage != null } }
+    val kept = cache.kept.toMap()
+    user = "<html>"
+    storage = "<html>"
+    asked.clear()
+    val disk = CompletableDeferred<Unit>()
+    cache.reading = { disk.await() }
+    link.value = null
+    val again = account()
+    soon {
+      coroutineScope {
+        val question = async(start = CoroutineStart.UNDISPATCHED) { again.refresh() }
+        while (asked.size < 2) delay(5)
+        delay(100)
+        disk.complete(Unit)
+        question.await()
+      }
+    }
+    assertEquals("Alice", soon { again.facts.first { it.storage != null } }.user?.name)
+    assertEquals(kept, cache.kept.toMap())
   }
 
   @Test

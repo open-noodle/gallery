@@ -4,6 +4,14 @@
   <uses-permission android:name="android.permission.INTERNET" />
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+  <!-- Backup without a screen. RUN_USER_INITIATED_JOBS is for "Back up now" on 14 and later, the service's permission for it before. -->
+  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+  <uses-permission android:name="android.permission.RUN_USER_INITIATED_JOBS" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" android:maxSdkVersion="33" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- A server at home, for an app that targets Android 17: not asked before that. -->
+  <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+
   <!-- The photos of this phone. ACCESS_MEDIA_LOCATION is for their bytes as they are: without it they can be neither hashed nor backed up. -->
   <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
   <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
@@ -83,6 +91,27 @@
       </intent-filter>
     </activity>
 
+    <service
+      android:name=".background.BackupJobService"
+      android:exported="false"
+      android:permission="android.permission.BIND_JOB_SERVICE" />
+    <!-- Only where there are no transfer jobs; so later versions need no permission for its type, and no declaration at Play. -->
+    <service
+      android:name=".background.BackupService"
+      android:enabled="@bool/backup_service"
+      android:exported="false"
+      android:foregroundServiceType="dataSync"
+      tools:ignore="ForegroundServicePermission" />
+    <receiver
+      android:name=".background.BackupReceiver"
+      android:exported="false">
+      <intent-filter>
+        <action android:name="android.intent.action.BOOT_COMPLETED" />
+        <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+        <action android:name="android.intent.action.TIME_SET" />
+        <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+      </intent-filter>
+    </receiver>
     <!-- WorkManager is made when a widget wants it (GalleryApp), not at every start. -->
     <provider
       android:name="androidx.startup.InitializationProvider"

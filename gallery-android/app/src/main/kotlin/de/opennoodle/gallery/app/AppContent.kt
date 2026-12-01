@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,11 +19,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.app.background.AndroidHealth
 import de.opennoodle.gallery.app.platform.profilePhoto
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.PeopleQuery
 import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.backup.NotificationAccess
 import de.opennoodle.gallery.core.media.mediaPermissions
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.Navigation
@@ -71,15 +75,15 @@ import de.opennoodle.gallery.feature.shell.account.AccountState
 import de.opennoodle.gallery.ui.design.components.rememberAvatar
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 
 /** The first screen, which the session decides, and the pages above it. */
 @Composable
@@ -337,7 +341,7 @@ private fun Section(
     Route.LanguageSettings -> LanguageScreen(graph.strings.shipped, graph.language.current(), { graph.language.choose(it, activity) }, onBack)
     Route.AdvancedSettings -> Advanced(graph, core, model, connect, settings, activity, onBack)
     Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, Route.Logs -> SettingsSection(route, onBack, graph, core, model, activity)
-    Route.DeviceIndex -> Device(graph, core, onBack)
+    Route.DeviceIndex -> Device(graph, core, activity, onBack)
     else -> Unit
   }
 }
@@ -415,19 +419,34 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
 }
 
 @Composable
-private fun Device(graph: AppGraph, core: AppCore, onBack: (() -> Unit)?) {
+private fun Device(graph: AppGraph, core: AppCore, activity: Activity, onBack: (() -> Unit)?) {
   val state by produceState<DeviceIndexState?>(null, core) {
     val port = core.device
     val account = (core.sessions.state.value as? SessionState.Active)?.session?.account
-    combine(port.index, port.hashing, port.albums(account), ::DeviceIndexState).collect { value = it }
+    core.health.shownBy(activity)
+    combine(port.index, port.hashing, port.albums(account), core.background.changes, core.health.state) { index, hashing, albums, _, health ->
+      DeviceIndexState(index, hashing, albums, core.background.report(), health)
+    }.collect { value = it }
+  }
+  val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    core.health.notificationsAsked()
+    core.health.shownBy(activity)
   }
   DeviceIndexScreen(
-    state, mediaPermissions(),
+    state, mediaPermissions() + listOfNotNull(AndroidHealth.LOCAL_NETWORK.takeIf { state?.health?.localNetworkAllowed == false }),
     onRefresh = { graph.scope.launch { core.device.refresh() } },
     onRetry = { graph.scope.launch { core.device.retryFailed() } },
+    onBackUpNow = { graph.scope.launch { core.background.backUpNow() } },
+    onNotifications = {
+      if (core.health.state.value.notifications == NotificationAccess.CanAsk) ask.launch(AndroidHealth.NOTIFICATIONS) else activity.openNotificationSettings()
+    },
     onBack = onBack,
   )
 }
+
+private fun Activity.openNotificationSettings() = startActivity(
+  Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName),
+)
 
 private fun InputStream.readAtMost(limit: Int): ByteArray {
   val buffer = ByteArray(limit)

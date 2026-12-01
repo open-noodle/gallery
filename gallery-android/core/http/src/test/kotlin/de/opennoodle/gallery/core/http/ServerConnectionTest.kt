@@ -29,6 +29,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import mockwebserver3.MockResponse
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.WebSocket
@@ -104,11 +105,16 @@ class ServerConnectionTest {
   }
 
   /** Every host is this machine, as a home network's DNS would have it. */
-  private fun http() = galleryHttpClient(ClientIdentity("1", "m"), log).newBuilder()
+  private fun http() = patientClient(log).newBuilder()
     .dns { listOf(java.net.InetAddress.getByName("127.0.0.1")) }.build()
 
-  private fun connect(jar: ProxyCookies? = null) = ServerConnection(scope, sessions, http(), { headers }, network, foreground, log, jar, { _, origin -> origins += origin })
-    .also { connection = it }
+  private fun connect(jar: ProxyCookies? = null, waits: ServerWaits = patient, client: OkHttpClient = http()): ServerConnection {
+    val before = network.listeners
+    return ServerConnection(scope, sessions, client, { headers }, network, foreground, log, jar, { _, origin -> origins += origin }, waits = waits).also {
+      connection = it
+      eventually("it listens to the network") { network.listeners > before }
+    }
+  }
 
   private val origins = mutableListOf<String>()
 
@@ -137,14 +143,6 @@ class ServerConnectionTest {
   }
 
   private fun transport(of: Session? = null) = connection.transport(of ?: sessions.active?.session ?: Session(alice, -1))
-
-  private fun eventually(what: String, condition: () -> Boolean) {
-    val deadline = System.nanoTime() + 5_000_000_000
-    while (!condition()) {
-      if (System.nanoTime() > deadline) fail(what)
-      Thread.sleep(10)
-    }
-  }
 
   private fun assertStaysSignedIn(session: Session) {
     Thread.sleep(300)
@@ -242,7 +240,7 @@ class ServerConnectionTest {
         override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) = opened.countDown()
       },
     )
-    assertTrue(opened.await(5, TimeUnit.SECONDS))
+    assertTrue(opened.awaitLong())
     assertTrue("immich_access_token=a-token" in server.requests.single().headers["Cookie"].orEmpty())
     socket.cancel()
   }
@@ -290,7 +288,7 @@ class ServerConnectionTest {
     server.requests.clear()
     assertEquals(AppError.UnverifiedNetwork, get())
     assertEquals("not even who it is", emptyList<String>(), server.paths)
-    assertEquals("said", true, runBlocking { withTimeoutOrNull(2_000) { connection.link.first { it?.unverifiedNetwork != null } } }?.let { true })
+    assertEquals("said", true, runBlocking { withTimeoutOrNull(LONG) { connection.link.first { it?.unverifiedNetwork != null } } }?.let { true })
     assertFalse(connection.link.value!!.isAvailable)
     assertTrue("it answers, though", runBlocking { connection.check() })
     val probe = server.requests.single()
@@ -326,7 +324,7 @@ class ServerConnectionTest {
     // Through a proxy, so that a public name needs no public server.
     val proxy = java.net.Proxy(java.net.Proxy.Type.HTTP, java.net.InetSocketAddress("127.0.0.1", server.web.port))
     val client = http().newBuilder().proxy(proxy).dns { listOf(java.net.InetAddress.getByAddress(it, byteArrayOf(8, 8, 8, 8))) }.build()
-    connection = ServerConnection(scope, sessions, client, { headers }, network, foreground, log)
+    connect(client = client)
     signIn(endpoint = "http://photos.example.org/api".toHttpUrl())
     assertNull(get())
     assertEquals(listOf("/api/x"), server.paths)
@@ -445,7 +443,7 @@ class ServerConnectionTest {
     signIn()
     val hold = CountDownLatch(1)
     server.answers["/api/slow"] = {
-      hold.await(5, TimeUnit.SECONDS)
+      hold.awaitLong()
       refusal()
     }
     val late = Thread { get("slow") }.apply { start() }
@@ -463,7 +461,7 @@ class ServerConnectionTest {
     val session = signIn(endpoint = server.lan())
     val hold = CountDownLatch(1)
     server.answers["/api/x"] = {
-      hold.await(5, TimeUnit.SECONDS)
+      hold.awaitLong()
       refusal()
     }
     server.answers["/api/users/me"] = { refusal() }
@@ -485,11 +483,15 @@ class ServerConnectionTest {
     signIn()
     foreground.value = true
     eventually("asked") { "/api/users/me" in server.paths }
-    foreground.value = false
     server.endNow()
-    Thread.sleep(200)
-    foreground.value = true
-    eventually("expired") { sessions.state.value == SessionState.Expired(alice) }
+    // Away and back, for as long as it takes to be seen away: in between is not long enough to be noticed on a busy machine.
+    eventually("expired") {
+      foreground.value = false
+      Thread.sleep(100)
+      foreground.value = true
+      Thread.sleep(100)
+      sessions.state.value == SessionState.Expired(alice)
+    }
   }
 
   @Test
@@ -522,35 +524,41 @@ class ServerConnectionTest {
 
   @Test
   fun `a server that accepts and never answers is known to be gone within five seconds`() {
-    connect()
+    // When, is ReachabilityTest's, on a clock of its own. Here: that a request is given up then, and not when it would end itself.
+    assertTrue(ServerWaits().run { patience + probe } <= 5_000)
+    connect(waits = ServerWaits(patience = 50, probe = 50))
     signIn()
     server.answers.keys.forEach { server.answers[it] = { FakeServer.silent } }
-    val start = System.nanoTime()
     assertEquals(AppError.Unreachable, get())
-    val millis = (System.nanoTime() - start) / 1_000_000
-    assertTrue("$millis ms", millis < 5_500)
-    val again = System.nanoTime()
     assertEquals(AppError.Unreachable, get())
-    assertTrue("at once", (System.nanoTime() - again) / 1_000_000 < 200)
+    // Given up so soon, the first may not even have come.
+    assertTrue("the second fails without asking", server.paths.count { it == "/api/x" } <= 1)
   }
 
   @Test
   fun `a server that trickles its headers is given up too`() {
-    connect()
+    connect(waits = ServerWaits(patience = 50, probe = 300))
     signIn()
     server.answers["/api/server/ping"] = { FakeServer.trickle("""{"res":"pong"}""") }
     server.answers["/api/x"] = { FakeServer.silent }
-    val start = System.nanoTime()
     assertEquals(AppError.Unreachable, get())
-    assertTrue((System.nanoTime() - start) / 1_000_000 < 5_500)
   }
 
   @Test
   fun `a slow answer of a server that is there is waited for`() {
-    connect()
+    connect(waits = ServerWaits(patience = 50, probe = LONG, doubtAgain = 50))
     signIn()
-    server.answers["/api/x"] = { json("{}").newBuilder().headersDelay(2_500, TimeUnit.MILLISECONDS).build() }
+    val doubted = CountDownLatch(3)
+    server.answers["/api/server/ping"] = {
+      doubted.countDown()
+      json("""{"res":"pong"}""")
+    }
+    server.answers["/api/x"] = {
+      doubted.awaitLong()
+      json("{}")
+    }
     assertNull(get())
+    assertEquals("it was doubted meanwhile", 0, doubted.count)
   }
 
   @Test
@@ -628,9 +636,9 @@ class ServerConnectionTest {
     connect()
     signIn()
     runBlocking {
-      withTimeout(5_000) { connection.link.first { it?.state == ServerState.Unreachable } }
+      withTimeout(LONG) { connection.link.first { it?.state == ServerState.Unreachable } }
       server.answers["/api/server/ping"] = { json("""{"res":"pong"}""") }
-      withTimeout(5_000) { connection.link.first { it?.state == ServerState.Reachable } }
+      withTimeout(LONG) { connection.link.first { it?.state == ServerState.Reachable } }
     }
     assertNull(get())
   }
@@ -665,7 +673,8 @@ class ServerConnectionTest {
 
   @Test
   fun `a server that moves to https is followed only to the same address`() = runBlocking {
-    connect()
+    // What it answers over https is nothing, for as long as the probe waits.
+    connect(waits = ServerWaits(probe = 3_000))
     signIn()
     server.answers["/api/server/ping"] = { redirect("https://elsewhere.test/api/server/ping") }
     assertFalse(connection.check())
@@ -678,10 +687,10 @@ class ServerConnectionTest {
 
   @Test
   fun `an upload is not given up because the line is full`() {
-    connect()
+    connect(waits = ServerWaits(patience = 10, probe = 10))
     val session = signIn()
     server.answers["/api/server/ping"] = { FakeServer.silent }
-    server.answers["/api/assets"] = { json("{}").newBuilder().headersDelay(6, TimeUnit.SECONDS).build() }
+    server.answers["/api/assets"] = { json("{}").newBuilder().headersDelay(1, TimeUnit.SECONDS).build() }
     val request = connection.request(session, listOf("assets")).post(ByteArray(200_000).toRequestBody()).build()
     connection.client.newCall(request).execute().use { assertEquals(200, it.code) }
   }
@@ -706,7 +715,7 @@ class ServerConnectionTest {
     val failure = runCatching { routes.newCall(connection.request(session, listOf("assets")).post(body).build()).execute() }.exceptionOrNull()
     assertTrue("$failure", failure is RequestWithdrawn)
     assertEquals(1, written)
-    assertEquals(ServerState.Reachable, connection.link.value?.state)
+    eventually("the server is there") { connection.link.value?.state == ServerState.Reachable }
     assertNull(get())
     assertEquals(0, server.paths.count { it == "/api/assets" })
   }
@@ -715,7 +724,7 @@ class ServerConnectionTest {
   fun `the link names the server without its password`() {
     connect()
     signIn(endpoint = server.web.url("/api").newBuilder().username("u").password("pw").build())
-    val link = runBlocking { withTimeoutOrNull(2_000) { connection.link.first { it != null } } }
+    val link = runBlocking { withTimeoutOrNull(LONG) { connection.link.first { it != null } } }
     assertEquals("http://${server.web.hostName}:${server.web.port}", link?.address)
   }
 

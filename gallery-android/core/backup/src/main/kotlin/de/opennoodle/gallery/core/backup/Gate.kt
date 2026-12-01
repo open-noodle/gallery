@@ -19,6 +19,9 @@ enum class GlobalReason {
   /** The server ended the session. Backup goes on when the same user signs in. */
   SignedOutByServer,
   Off,
+
+  /** By the user, for a while. */
+  Paused,
   NoPhotoAccess,
 
   /** Without `ACCESS_MEDIA_LOCATION` Android hands out other bytes than the file's. */
@@ -47,6 +50,9 @@ enum class GlobalReason {
   QuotaFull,
   NoUnmeteredNetwork,
   BatteryLow,
+
+  /** The user wants it only while the phone charges, and no screen of the app is up. */
+  NotCharging,
 }
 
 /** Who wants the upload. What the user asked for goes through where automatic backup waits; a [Shared] file is a copy of our own. */
@@ -75,6 +81,9 @@ data class GateFacts(
   val quotaFull: Boolean,
   /** The battery is low and no screen of the app is up. */
   val batteryLow: Boolean,
+  val paused: Boolean = false,
+  /** It should be charging and is not, and no screen of the app is up. */
+  val notCharging: Boolean = false,
 )
 
 /** Null: nothing is in the way of a [kind] upload of [type]. */
@@ -86,6 +95,7 @@ fun globalReason(facts: GateFacts, kind: UploadKind, type: DeviceFileType): Glob
     facts.signedIn == SignedIn.EndedByServer -> GlobalReason.SignedOutByServer
     facts.signedIn == SignedIn.No -> GlobalReason.SignedOut
     automatic && !facts.enabled -> GlobalReason.Off
+    automatic && facts.paused -> GlobalReason.Paused
     fromLibrary && facts.access.media == MediaAccess.None -> GlobalReason.NoPhotoAccess
     fromLibrary && !facts.access.originals -> GlobalReason.NeedsLocation
     !facts.journalWritable -> GlobalReason.DeviceFull
@@ -100,6 +110,7 @@ fun globalReason(facts: GateFacts, kind: UploadKind, type: DeviceFileType): Glob
     facts.quotaFull -> GlobalReason.QuotaFull
     automatic && !facts.rules.allow(type, facts.network) -> GlobalReason.NoUnmeteredNetwork
     automatic && facts.batteryLow -> GlobalReason.BatteryLow
+    automatic && facts.notCharging -> GlobalReason.NotCharging
     else -> null
   }
 }

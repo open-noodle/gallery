@@ -28,6 +28,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.SerializationException
 
@@ -45,18 +47,19 @@ class LiveAccount(
   override val facts: StateFlow<AccountFacts> = current.asStateFlow()
   private val image = MutableStateFlow<ByteArray?>(null)
   override val picture: StateFlow<ByteArray?> = image.asStateFlow()
+
+  /** Whose [current] and [image] are. */
   private var of: AccountKey? = null
+
+  /** One at a time changes them, and what is kept. */
+  private val turn = Mutex()
 
   init {
     scope.launch {
       combine(sessions.state, link.map { it != null && it.state == ServerState.Reachable && it.isAvailable }.distinctUntilChanged()) { state, reachable ->
         (state as? SessionState.Active)?.session to reachable
       }.distinctUntilChanged().collectLatest { (session, reachable) ->
-        if (session?.account != of) {
-          current.value = session?.let { remembered(it) } ?: AccountFacts()
-          image.value = session?.let { pictures(it.account).newest() }.takeIf { hasPicture() }
-        }
-        of = session?.account
+        turn.withLock { follow(session?.account) }
         if (session != null && reachable) read(session)
       }
     }
@@ -83,6 +86,21 @@ class LiveAccount(
 
   private fun hasPicture() = current.value.user?.profileImagePath.orEmpty().isNotEmpty()
 
+  /** With what is kept of it, before anything is added: a server that says nothing takes nothing of it away. */
+  private suspend fun follow(account: AccountKey?) {
+    if (account == of) return
+    current.value = account?.let { remembered(it) } ?: AccountFacts()
+    image.value = account?.let { pictures(it).newest() }.takeIf { hasPicture() }
+    of = account
+  }
+
+  /** Not for a session that ended while another had its turn. */
+  private suspend fun inTurn(session: Session, commit: suspend () -> Unit) = turn.withLock {
+    if (active() != session) return@withLock
+    follow(session.account)
+    commit()
+  }
+
   private suspend fun read(session: Session) {
     sessions.run(session, {
       coroutineScope {
@@ -91,11 +109,18 @@ class LiveAccount(
         AccountFacts(user.await()?.plain(), storage.await()?.plain())
       }
     }) { read ->
-      current.value = AccountFacts(read.user ?: current.value.user, read.storage ?: current.value.storage)
-      cache.write(session.account, FACTS, ApiCaller.json.encodeToString(current.value))
-      if (!hasPicture()) {
-        image.value = null
-        pictures(session.account).clear()
+      inTurn(session) {
+        val next = AccountFacts(read.user ?: current.value.user, read.storage ?: current.value.storage)
+        try {
+          // Kept before it is shown: what was seen once is known after a restart.
+          cache.write(session.account, FACTS, ApiCaller.json.encodeToString(next))
+        } finally {
+          current.value = next
+        }
+        if (!hasPicture()) {
+          image.value = null
+          pictures(session.account).clear()
+        }
       }
     }
     val user = current.value.user ?: return
@@ -103,8 +128,10 @@ class LiveAccount(
     val store = pictures(session.account)
     sessions.run(session, { store.read(user.profileChangedAt) ?: fetched(session, user) }) { bytes ->
       if (bytes == null) return@run
-      store.write(user.profileChangedAt, bytes)
-      image.value = bytes
+      inTurn(session) {
+        store.write(user.profileChangedAt, bytes)
+        image.value = bytes
+      }
     }
   }
 
@@ -127,8 +154,8 @@ class LiveAccount(
     null
   }
 
-  private suspend fun remembered(session: Session): AccountFacts? = try {
-    cache.read(session.account, FACTS)?.let { ApiCaller.json.decodeFromString<AccountFacts>(it) }
+  private suspend fun remembered(account: AccountKey): AccountFacts? = try {
+    cache.read(account, FACTS)?.let { ApiCaller.json.decodeFromString<AccountFacts>(it) }
   } catch (_: SerializationException) {
     null
   }

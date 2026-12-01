@@ -267,7 +267,7 @@ class RandomTest {
       coroutineScope {
         val hasher = DeviceHasher(rig.store, phone, MutableStateFlow(1), { 0 })
         val job = launch(Dispatchers.Default) { hasher.run(rig.account) }
-        withTimeout(20_000) {
+        withTimeout(LONG) {
           combine(rig.store.hashCounts(rig.account), hasher.phase) { counts, _ -> counts.waiting == 0 && counts.rechecking == 0 }
             .first { it || !job.isActive || phone.media == MediaAccess.None || rig.store.hashQueue(rig.account, 0, 1, emptySet()).isEmpty() }
         }

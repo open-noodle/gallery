@@ -16,5 +16,10 @@
       android:name=".BackupReceiver"
       android:exported="true"
       android:permission="android.permission.DUMP" />
+    <!-- Background backup by hand: see its comment. -->
+    <receiver
+      android:name=".ControlReceiver"
+      android:exported="true"
+      android:permission="android.permission.DUMP" />
   </application>
 </manifest>

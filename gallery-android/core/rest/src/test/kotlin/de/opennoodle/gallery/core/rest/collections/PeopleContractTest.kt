@@ -21,6 +21,7 @@ import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.patient
 import de.opennoodle.gallery.testing.ContractDispatcher
 import de.opennoodle.gallery.testing.ContractFixtures
 import kotlinx.coroutines.CoroutineScope
@@ -83,7 +84,7 @@ class PeopleContractTest(private val server: String) {
     val capabilities = Capabilities(if (hasSpaces) Capability.entries.toSet() else emptySet(), loaded = true)
     val registry = ServerLists(scope, Sessions(Session(AccountKey(id(user), "here"), 1)), MutableStateFlow(ServerLink("x", ServerState.Reachable)), Cache())
     try {
-      block(LiveCollectionLists(registry, { capabilities }) { HttpTransport(OkHttpClient(), { web.url("/api") }) })
+      block(LiveCollectionLists(registry, { capabilities }) { HttpTransport(OkHttpClient().patient(), { web.url("/api") }) })
       assertEquals(emptyList<String>(), contract.unmatched)
     } finally {
       scope.cancel()
