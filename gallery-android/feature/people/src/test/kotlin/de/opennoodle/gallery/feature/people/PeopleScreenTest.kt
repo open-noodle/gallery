@@ -20,7 +20,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -60,7 +59,9 @@ class PeopleScreenTest {
   private val named = ArrayList<Pair<PersonRef, String>>()
   private var retries = 0
   private var backs = 0
-  private var answer = CompletableDeferred<AppError?>(null)
+  private var answer = answered(null)
+
+  private fun answered(error: AppError?) = CompletableDeferred<AppError?>().also { it.complete(error) }
 
   private val actions = object : PeopleActions {
     override fun open(person: PersonRef) {
@@ -138,7 +139,8 @@ class PeopleScreenTest {
     assertEquals(listOf("Edit name"), actionsOf(ann))
     assertEquals(listOf("Add a name"), actionsOf(unnamed))
     assertEquals("View person", face(ann).fetchSemanticsNode().config[SemanticsActions.OnClick].label)
-    assertTrue("the name is said once", compose.onAllNodesWithTag("person-name:${ann.ref.id}").fetchSemanticsNodes().isEmpty())
+    val below = compose.onNodeWithTag("person-name:${ann.ref.id}").fetchSemanticsNode().config
+    assertTrue("the name is said once, and done from there", SemanticsActions.OnClick !in below && SemanticsProperties.Text !in below)
   }
 
   // Who may be named
@@ -181,7 +183,7 @@ class PeopleScreenTest {
 
   // Naming
 
-  private fun edit(person: Person) = face(person).performSemanticsAction(SemanticsActions.CustomActions) { }.let {
+  private fun edit(person: Person) {
     val action = face(person).fetchSemanticsNode().config[SemanticsActions.CustomActions].single()
     compose.runOnUiThread { action.action() }
     compose.waitForIdle()
@@ -205,32 +207,24 @@ class PeopleScreenTest {
 
   @Test
   fun `a name that was not saved stays, with why, and can be tried again`() {
-    for ((error, text) in listOf(
-      AppError.Unreachable to "The server cannot be reached", AppError.Forbidden to "They may be hidden, or you may no longer have access to them.",
-      AppError.Validation("no") to "Unable to save name", AppError.Bug(null) to "Unable to save name",
-    ).take(1)) {
-      answer = CompletableDeferred(error)
-      show()
-      edit(ben)
-      compose.onNodeWithTag("person-name-field").performTextReplacement("Benjamin")
-      compose.onNodeWithTag("save").performClick()
-      compose.onNodeWithText(text).assertIsDisplayed()
-    }
-    answer = CompletableDeferred(null)
-    compose.onNodeWithTag("save").performClick()
-    compose.waitForIdle()
-    assertEquals(listOf("Benjamin", "Benjamin"), named.map { it.second })
-    compose.onAllNodesWithTag("person-name-field").assertCountEquals(0)
-  }
-
-  @Test
-  fun `a refusal says what it may mean`() {
-    answer = CompletableDeferred(AppError.Forbidden)
+    answer = answered(AppError.Unreachable)
     show()
     edit(ben)
     compose.onNodeWithTag("person-name-field").performTextReplacement("Benjamin")
+    for ((error, text) in listOf(
+      AppError.Unreachable to "The server cannot be reached", AppError.Forbidden to "They may be hidden, or you may no longer have access to them.",
+      AppError.Validation("no") to "Unable to save name", AppError.Bug(null) to "Unable to save name",
+    )) {
+      answer = answered(error)
+      compose.onNodeWithTag("save").performClick()
+      compose.onNodeWithText(text).assertIsDisplayed()
+    }
+    named.clear()
+    answer = answered(null)
     compose.onNodeWithTag("save").performClick()
-    compose.onNodeWithText("They may be hidden, or you may no longer have access to them.").assertIsDisplayed()
+    compose.waitForIdle()
+    assertEquals(listOf(ben.ref to "Benjamin"), named)
+    compose.onAllNodesWithTag("person-name-field").assertCountEquals(0)
   }
 
   @Test

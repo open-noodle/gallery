@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
@@ -133,7 +134,7 @@ internal fun BirthdayDialog(day: LocalDate?, save: suspend (LocalDate) -> AppErr
   val scope = rememberCoroutineScope()
   val start = day ?: LocalDate.of(today.year - 30, 1, 1)
   // The calendar does not fit a low window; typing does.
-  val isLow = LocalConfiguration.current.screenHeightDp < LOW_WINDOW || LocalConfiguration.current.fontScale > 1.5f
+  val isLow = LocalConfiguration.current.screenHeightDp < LOW_WINDOW || LocalDensity.current.fontScale > 1.5f
   val state = rememberDatePickerState(
     millis(start), yearRange = FIRST_YEAR..today.year, initialDisplayMode = if (isLow) DisplayMode.Input else DisplayMode.Picker,
     selectableDates = object : SelectableDates {

@@ -50,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -60,6 +61,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -187,7 +189,7 @@ private fun People(
     else -> {
       val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()
       LazyVerticalGrid(
-        GridCells.Adaptive(CELL), Modifier.fillMaxSize().testTag("people"), grid,
+        GridCells.Adaptive(cell()), Modifier.fillMaxSize().testTag("people"), grid,
         contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 24.dp + bottom.calculateBottomPadding()),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
       ) {
@@ -233,10 +235,9 @@ private fun PersonCell(person: Person, state: PeopleState, faces: FacePictures, 
     val text = if (person.hasName) person.name else if (access == CollectionAccess.Hidden) "" else naming
     // The minimum height keeps the rows even where nobody has a name.
     Box(
-      Modifier.fillMaxWidth().heightIn(min = 48.dp)
-        .then(if (mayName) Modifier.clip(RoundedCornerShape(16.dp)).clickable { onName(person.ref) }.testTag("person-name:${person.ref.id}") else Modifier)
-        // Said above, and done by the action there.
-        .clearAndSetSemantics { },
+      // Said above, and done by the action there.
+      Modifier.clearAndSetSemantics { if (mayName) testTag = "person-name:${person.ref.id}" }.fillMaxWidth().heightIn(min = 48.dp)
+        .then(if (mayName) Modifier.clip(RoundedCornerShape(16.dp)).clickable { onName(person.ref) } else Modifier),
       Alignment.TopCenter,
     ) {
       val colors = MaterialTheme.colorScheme
@@ -265,7 +266,7 @@ internal fun nameOf(person: Person): String = when {
 private fun Skeleton() {
   val color = MaterialTheme.colorScheme.surfaceContainerHigh
   LazyVerticalGrid(
-    GridCells.Adaptive(CELL), Modifier.fillMaxSize().testTag("people-loading").clearAndSetSemantics { },
+    GridCells.Adaptive(cell()), Modifier.fillMaxSize().testTag("people-loading").clearAndSetSemantics { },
     contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp), userScrollEnabled = false,
     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
   ) {
@@ -323,7 +324,10 @@ private fun <T : Enum<T>> ChoiceButton(
   }
 }
 
-private val CELL = 104.dp
+/** Larger words need more room, or "Add a name" ends in dots. */
+@Composable
+private fun cell() = 104.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+
 private val FACE = 92.dp
 
 internal fun key(ref: PersonRef) = "${ref.id} ${ref.space ?: ""}"

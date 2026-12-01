@@ -132,7 +132,7 @@ class DrawnFaces(var missing: Set<RemoteId> = emptySet()) : FacePictures {
 
 fun snapshot(size: Int) = IndexSnapshot(
   1, size, null, LongArray(size) { it + 1L }, IntArray(size) { 19_800 - it / 5 },
-  IntArray(size) { Color.HSVToColor(floatArrayOf(it * 37f % 360, .3f, .8f)) }, IntArray(size), IntArray((size + 4) / 5) { it * 5 },
+  IntArray(size) { (0xFF000000 or (0x9FB0C0L + it * 0x030709L and 0xFFFFFF)).toInt() }, IntArray(size), IntArray((size + 4) / 5) { it * 5 },
 )
 
 class FakeSettings(first: AppSettings = AppSettings()) : AppSettingsPort {

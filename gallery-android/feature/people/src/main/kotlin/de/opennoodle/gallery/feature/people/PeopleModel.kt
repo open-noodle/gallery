@@ -44,6 +44,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import java.time.LocalDate
 
@@ -95,6 +96,7 @@ class PeopleModel(
   }.distinctUntilChanged()
 
   private val list: Flow<Pair<PeopleQuery, PeopleList>> = query.flatMapLatest { query -> collections.people.list(query, space).map { query to it } }
+    .shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1)
 
   /** Their roles are read only where somebody is of a space. */
   private val spaces: Flow<List<Space>> = list.map { (_, list) -> space != null || list.people.any { it.ref.space != null } }

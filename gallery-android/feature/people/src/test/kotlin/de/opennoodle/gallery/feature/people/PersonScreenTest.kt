@@ -5,12 +5,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -222,6 +224,17 @@ class PersonScreenTest {
     compose.onNodeWithText("Unable to save date of birth").assertIsDisplayed()
     compose.onNodeWithTag("cancel").performClick()
     gone("birthday")
+  }
+
+  @Test
+  @Config(qualifiers = "w915dp-h412dp-land-mdpi")
+  fun `in a low window the birthday is typed, and can be saved there`() {
+    show(ben)
+    compose.onNodeWithTag("header-birthday").performClick()
+    compose.onNode(hasSetTextAction()).assertIsDisplayed()
+    compose.onNodeWithTag("save").assertIsDisplayed().performClick()
+    compose.waitForIdle()
+    assertEquals(LocalDate.of(1996, 1, 1), born.single().second)
   }
 
   // Their photos
