@@ -4,6 +4,7 @@ import org.gradle.api.DefaultTask
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
@@ -38,6 +39,9 @@ abstract class CompileTranslations : DefaultTask() {
   @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val branded: DirectoryProperty
   @get:InputFile @get:PathSensitive(PathSensitivity.NONE) abstract val localesDart: RegularFileProperty
   @get:Input abstract val packageName: Property<String>
+
+  /** Keys that become resources as well: what the system shows without the app. */
+  @get:Input abstract val systemStrings: ListProperty<String>
   @get:OutputDirectory abstract val assets: DirectoryProperty
   @get:OutputDirectory abstract val resources: DirectoryProperty
   @get:OutputDirectory abstract val kotlin: DirectoryProperty
@@ -45,7 +49,7 @@ abstract class CompileTranslations : DefaultTask() {
   @TaskAction
   fun run() = Translations.compile(
     branded.get().asFile, localesDart.get().asFile, assets.get().asFile, resources.get().asFile, kotlin.get().asFile,
-    packageName.get(),
+    packageName.get(), systemStrings.get(),
   )
 }
 

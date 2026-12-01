@@ -1975,6 +1975,12 @@
   "view_person": "Ver persona",
   "view_space": "Ver Space",
   "view_tag": "Ver etiqueta",
+  "widget_album_empty_hint": "Si tu elección no tiene fotos, el widget muestra cualquiera de las tuyas.",
+  "widget_random_description": "Una foto de tu biblioteca, tus favoritos o un álbum.",
+  "widget_random_title": "Foto aleatoria",
+  "widget_show_album_name": "Mostrar el nombre del álbum",
+  "widget_sign_in": "Inicia sesión para ver tus fotos aquí",
+  "widget_unreachable": "No se puede acceder al servidor",
   "workflow_close_summary": "Cerrar el resumen",
   "workflow_space_album_choose_space_first": "Elige primero un Space",
   "workflow_space_unavailable": "Space no disponible"

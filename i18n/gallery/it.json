@@ -1974,6 +1974,12 @@
   "view_person": "Visualizza persona",
   "view_space": "Vedi lo Space",
   "view_tag": "Visualizza tag",
+  "widget_album_empty_hint": "Se la tua scelta non contiene foto, il widget mostra una qualsiasi delle tue.",
+  "widget_random_description": "Una foto dalla tua libreria, dai preferiti o da un album.",
+  "widget_random_title": "Foto casuale",
+  "widget_show_album_name": "Mostra il nome dell'album",
+  "widget_sign_in": "Accedi per vedere qui le tue foto",
+  "widget_unreachable": "Il server non è raggiungibile",
   "workflow_close_summary": "Chiudi il sommario",
   "workflow_space_album_choose_space_first": "Scegli prima uno Space",
   "workflow_space_unavailable": "Space non disponibile"

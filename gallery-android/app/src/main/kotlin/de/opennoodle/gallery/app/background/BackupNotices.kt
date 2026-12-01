@@ -10,7 +10,6 @@ import androidx.core.content.edit
 import de.opennoodle.gallery.app.BackupScreens
 import de.opennoodle.gallery.app.MainActivity
 import de.opennoodle.gallery.app.R
-import de.opennoodle.gallery.app.platform.LanguageSetting
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.TaskProgressStore
 import de.opennoodle.gallery.core.backup.BackgroundBackup
@@ -29,7 +28,6 @@ import de.opennoodle.gallery.feature.backup.staleNotice
 import de.opennoodle.gallery.feature.backup.uploadNotice
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
-import de.opennoodle.gallery.ui.design.strings.StringsLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -46,7 +44,7 @@ import kotlinx.coroutines.sync.withLock
  * `feature:backup`; never a file's name, which may be on a locked screen.
  */
 class BackupNotices(
-  private val context: Context, private val strings: StringsLoader, private val engine: BackupEngine, private val screens: BackupScreens,
+  private val context: Context, private val strings: () -> Strings, private val engine: BackupEngine, private val screens: BackupScreens,
   private val settings: StateFlow<AppSettings>, private val visible: StateFlow<Boolean>,
 ) {
   private val manager = context.getSystemService(NotificationManager::class.java)
@@ -119,8 +117,6 @@ class BackupNotices(
     told = Told()
     manager.cancel(PROBLEM)
   }
-
-  private fun strings(): Strings = strings.load(LanguageSetting.wrap(context).resources.configuration)
 
   private fun builder(channel: NoticeChannel, action: String) = NotificationCompat.Builder(context, channel.id)
     .setSmallIcon(R.drawable.notification).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)

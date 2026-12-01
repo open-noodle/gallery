@@ -62,7 +62,25 @@ object Translations {
     }
   }
 
-  fun compile(branded: File, localesDart: File, assets: File, res: File, kotlin: File, packageName: String) {
+  /**
+   * Android's own resources, for the few strings the system reads from the manifest before the app runs, such as a widget's name
+   * in the launcher. Every locale has every one of them, so that none is missing to a check or a launcher.
+   */
+  fun resources(strings: Map<String, String>): String = buildString {
+    append("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
+    for ((key, text) in strings) append("  <string name=\"${identifier(key)}\">${escaped(text)}</string>\n")
+    append("</resources>\n")
+  }
+
+  private fun escaped(text: String): String {
+    require('{' !in text && '<' !in text) { "a string of the system's takes neither arguments nor tags: $text" }
+    val plain = text.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"").replace("&", "&amp;").replace(">", "&gt;")
+    return if (plain.startsWith('@') || plain.startsWith('?')) "\\$plain" else plain
+  }
+
+  fun compile(
+    branded: File, localesDart: File, assets: File, res: File, kotlin: File, packageName: String, systemStrings: List<String> = emptyList(),
+  ) {
     val english = flatten(branded.resolve("en.json").readText())
     val keys = english.keys.toList()
     val locales = locales(localesDart.readText())
@@ -72,6 +90,11 @@ object Translations {
     for ((file, tag) in locales) {
       val values = flatten(branded.resolve("$file.json").readText())
       strings.resolve("$tag.bin").writeBytes(catalog(keys, values))
+      val system = systemStrings.associateWith { key -> values[key] ?: requireNotNull(english[key]) { "$key is not in en.json" } }
+      if (system.isNotEmpty()) {
+        val folder = if (tag == "en") "values" else "values-b+${tag.replace('-', '+')}"
+        res.resolve(folder).apply { mkdirs() }.resolve("system_strings.xml").writeText(resources(system))
+      }
     }
     strings.resolve("locales.txt").writeText(locales.joinToString("\n") { it.second })
     res.resolve("xml").apply { mkdirs() }.resolve("locales_config.xml").writeText(
