@@ -1,0 +1,35 @@
+import de.opennoodle.gallery.buildlogic.ModuleGraph
+import de.opennoodle.gallery.buildlogic.ModuleGraphCheck
+import de.opennoodle.gallery.buildlogic.MotionCheck
+
+val kotlinSources = fileTree("src") { include("**/*.kt", "**/*.java") }
+
+val moduleGraph = tasks.register<ModuleGraphCheck>("moduleGraphCheck") {
+  group = "verification"
+  description = "Fails on a module edge, or an Android reference in a plain module, that spec 4.1 does not allow."
+  module = path.substringBeforeLast(":")
+  edges = provider {
+    configurations.flatMap { c ->
+      c.dependencies.filterIsInstance<ProjectDependency>().map { ModuleGraph.Edge(it.path, c.name) }
+    }.distinct()
+  }
+  external = provider {
+    configurations.flatMap { c ->
+      c.dependencies.filterIsInstance<ExternalModuleDependency>().map { "${it.group}:${it.name}" }
+    }.distinct()
+  }
+  androidPlugins = provider {
+    listOf("com.android.base").filter { pluginManager.hasPlugin(it) }
+  }
+  sources.from(kotlinSources)
+  marker = layout.buildDirectory.file("checks/module-graph.txt")
+}
+
+val motion = tasks.register<MotionCheck>("motionCheck") {
+  group = "verification"
+  description = "Fails on raw springs, tweens and haptics outside ui:motion."
+  if (project.path != ":ui:motion") sources.from(kotlinSources)
+  marker = layout.buildDirectory.file("checks/motion.txt")
+}
+
+tasks.matching { it.name == "check" }.configureEach { dependsOn(moduleGraph, motion) }

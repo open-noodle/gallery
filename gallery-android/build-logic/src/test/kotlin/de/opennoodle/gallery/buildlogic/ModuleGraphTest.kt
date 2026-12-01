@@ -1,0 +1,87 @@
+package de.opennoodle.gallery.buildlogic
+
+import de.opennoodle.gallery.buildlogic.ModuleGraph.Edge
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ModuleGraphTest {
+  private fun problems(module: String, vararg to: String) = ModuleGraph.check(module, to.map { Edge(it, "implementation") })
+
+  @Test
+  fun `the edges of 4_1 pass`() {
+    for ((module, uses) in mapOf(
+      ":core:api" to listOf(":core:model"),
+      ":core:http" to listOf(":core:api", ":core:model"),
+      ":core:rest" to listOf(":core:http"),
+      ":core:sync" to listOf(":core:http", ":core:db"),
+      ":ui:timeline" to listOf(":core:api", ":ui:motion"),
+      ":feature:connect" to listOf(":core:api", ":core:rest", ":core:image", ":core:backup", ":ui:design", ":ui:motion"),
+      ":feature:viewer" to listOf(":core:http"),
+      ":app" to listOf(":core:db", ":core:sync", ":feature:connect"),
+      ":bench" to listOf(":app"),
+    )) assertEquals(module, emptyList<String>(), problems(module, *uses.toTypedArray()))
+  }
+
+  @Test
+  fun `any other edge fails and names both ends`() {
+    for ((module, uses) in listOf(
+      ":feature:connect" to ":core:db",
+      ":feature:connect" to ":core:sync",
+      ":feature:connect" to ":core:http",
+      ":feature:connect" to ":feature:viewer",
+      ":core:model" to ":core:api",
+      ":core:api" to ":core:http",
+      ":core:http" to ":core:rest",
+      ":core:db" to ":core:http",
+      ":core:backup" to ":core:db",
+      ":core:backup" to ":core:rest",
+      ":core:image" to ":core:media",
+      ":core:sync" to ":core:rest",
+      ":ui:timeline" to ":core:db",
+      ":ui:design" to ":core:api",
+      ":ui:motion" to ":ui:design",
+      ":ui:timeline" to ":feature:connect",
+      ":app" to ":bench",
+    )) {
+      val found = problems(module, uses)
+      assertEquals("$module -> $uses", 1, found.size)
+      assertTrue(found.single(), module in found.single() && uses in found.single())
+    }
+  }
+
+  @Test
+  fun `a test or debug edge counts like any other`() {
+    val found = ModuleGraph.check(":feature:connect", listOf(Edge(":core:db", "testImplementation")))
+    assertEquals(listOf(":feature:connect must not depend on :core:db (testImplementation)"), found)
+  }
+
+  @Test
+  fun `only core model may be re-exported`() {
+    assertEquals(emptyList<String>(), ModuleGraph.check(":core:api", listOf(Edge(":core:model", "api"))))
+    assertEquals(
+      listOf(":core:rest must not re-export :core:http (api)"),
+      ModuleGraph.check(":core:rest", listOf(Edge(":core:http", "api"))),
+    )
+  }
+
+  @Test
+  fun `a module nobody listed fails even with no edges`() {
+    assertEquals(1, problems(":core:surprise").size)
+  }
+
+  @Test
+  fun `plain modules take no Android dependency or plugin`() {
+    assertEquals(
+      emptyList<String>(),
+      ModuleGraph.checkPlainDependencies(":core:http", listOf("com.squareup.okhttp3:okhttp"), emptyList()),
+    )
+    assertEquals(
+      listOf(
+        ":core:http is a plain module and must not depend on androidx.core:core",
+        ":core:http is a plain module and must not apply com.android.library",
+      ),
+      ModuleGraph.checkPlainDependencies(":core:http", listOf("androidx.core:core"), listOf("com.android.library")),
+    )
+  }
+}

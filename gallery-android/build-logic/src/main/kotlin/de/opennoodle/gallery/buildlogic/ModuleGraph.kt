@@ -1,0 +1,64 @@
+package de.opennoodle.gallery.buildlogic
+
+/**
+ * The module graph of specs/2026-12-01-native-android-app-design.md, 4.1. A module may see `core:model` and what is
+ * listed here, nothing else. A new module needs an entry before it can be built.
+ */
+object ModuleGraph {
+  private val ui = setOf(":ui:design", ":ui:motion", ":ui:timeline")
+
+  private val allowed: Map<String, Set<String>> = mapOf(
+    ":core:model" to emptySet(),
+    ":core:api" to emptySet(),
+    ":core:http" to setOf(":core:api"),
+    ":core:rest" to setOf(":core:api", ":core:http"),
+    ":core:db" to setOf(":core:api"),
+    ":core:sync" to setOf(":core:api", ":core:http", ":core:db"),
+    ":core:media" to setOf(":core:api"),
+    ":core:image" to setOf(":core:api", ":core:http"),
+    ":core:backup" to setOf(":core:api", ":core:http"),
+    ":ui:motion" to emptySet(),
+    ":ui:design" to setOf(":ui:motion"),
+    ":ui:timeline" to setOf(":core:api", ":core:image", ":ui:design", ":ui:motion"),
+    ":bench" to setOf(":app"),
+  )
+  private val feature = setOf(":core:api", ":core:rest", ":core:image", ":core:backup") + ui
+
+  /** Features that see more, each named in 4.1. */
+  private val featureExtras = mapOf(":feature:viewer" to setOf(":core:http"))
+
+  /** These hold no Android code, so a core can be swapped or tested on a JVM. */
+  val plainModules = setOf(":core:model", ":core:api", ":core:http", ":core:db", ":core:sync")
+
+  fun check(module: String, edges: Collection<Edge>): List<String> {
+    // The profile plugin wires bench's generated profile into the app; nothing else in app may see bench.
+    if (module == ":app") {
+      return edges.filter { it.to == ":bench" && it.configuration != "baselineProfile" }
+        .map { "$module must not depend on :bench (${it.configuration})" }
+    }
+    val mayUse = when {
+      module in allowed -> allowed.getValue(module) + ":core:model"
+      module.startsWith(":feature:") -> feature + featureExtras[module].orEmpty() + ":core:model"
+      else -> return listOf("$module is not in ModuleGraph: add it with the modules it may see")
+    }
+    return edges.filter { it.to != module }.flatMap { edge ->
+      buildList {
+        if (edge.to !in mayUse) add("$module must not depend on ${edge.to} (${edge.configuration})")
+        // An `api` edge hands a module to consumers that are not allowed to see it.
+        if (edge.configuration.endsWith("api", ignoreCase = true) && edge.to != ":core:model") {
+          add("$module must not re-export ${edge.to} (${edge.configuration})")
+        }
+      }
+    }.distinct()
+  }
+
+  data class Edge(val to: String, val configuration: String) : java.io.Serializable
+
+  private val androidGroups = listOf("androidx.", "com.android.", "com.google.android.")
+
+  /** [external] holds `group:name` of every declared dependency of a plain module. */
+  fun checkPlainDependencies(module: String, external: Collection<String>, pluginIds: Collection<String>): List<String> =
+    external.filter { dep -> androidGroups.any { dep.startsWith(it) } }
+      .map { "$module is a plain module and must not depend on $it" } +
+      pluginIds.map { "$module is a plain module and must not apply $it" }
+}
