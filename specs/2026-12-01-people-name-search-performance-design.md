@@ -115,13 +115,31 @@ new interleaved; the table gives the median page query in milliseconds (script `
 | no match (0 rows) | 3,447 | 143 | 3,206 | 136 |
 
 Both shapes returned the same identities in the same order in all eight cases (compared by hash). Hydrate is unchanged
-and is not part of the table. Figures from the live system follow.
+and is not part of the table.
+
+The same protocol on the live production database an hour later (2026-12-01, read-only transaction ending in
+`ROLLBACK`, no scan or face job queued, PostgreSQL 14.19, JIT off, no CPU or memory limit on the database container,
+script `people-perf-v3.sql`; another client read the same database during the window, so the figures may carry some
+noise):
+
+| Term | Admin, v5.9.0 | Admin, name first | Member, v5.9.0 | Member, name first |
+| --- | ---: | ---: | ---: | ---: |
+| one letter (50 rows) | 6,800 | 1,058 | 3,758 | 675 |
+| two letters (50 rows) | 4,034 | 737 | 3,673 | 629 |
+| a full name (1 row) | 3,986 | 345 | 3,844 | 333 |
+| no match (0 rows) | 3,796 | 125 | 3,515 | 118 |
+
+Again the same identities in the same order in all eight cases. The plan of the one-letter case shows the intended
+shape: the access test ran for 50 identities only (`Limit` over the `EXISTS` filter on the sorted candidates) and the
+page was known after about 130 ms; most of the remaining time is the 50 per-row counts (about 11 ms each) and the
+`embedded_pet_identities` set (about 60 ms).
 
 A real-data oracle on the same copy ran the general query and the name-first query (same build) for every letter and
 the first two-letter terms, per viewer, and compared rows, order and counts: 0 differences (a to z: 26 terms per
 viewer; two-letter terms `aa` to `dz`: 104 for the admin (54 matched some name, 50 matched none) and `aa` to `cz`: 78
 for the member (43 and 35); for a term that matches no name only the empty new result was checked, because the general
-query reads its rows from name-matching profiles only). Two-letter terms beyond those, and profile names, were not run on the copy.
+query reads its rows from name-matching profiles only). On the production database the oracle ran eight terms per
+viewer (four letters, four two-letter terms): 0 differences. Two-letter terms beyond those, and profile names, were not run on the copy.
 
 ## Testing
 
