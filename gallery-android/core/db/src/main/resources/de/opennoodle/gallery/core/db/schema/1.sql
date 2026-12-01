@@ -27,7 +27,7 @@ CREATE TABLE sync_state (
   generation INTEGER,
   mark INTEGER NOT NULL,
   resetting INTEGER NOT NULL CHECK (resetting IN (0, 1)),
-  -- When a stream of that session last ended with SyncCompleteV1. Null: what is missing here may only not have arrived.
+  -- When a stream last ended with SyncCompleteV1. Null, or a reset under way: what is missing may only not have arrived.
   completed_at INTEGER
 ) STRICT;
 INSERT INTO sync_state VALUES (1, NULL, NULL, 1, 0, NULL);

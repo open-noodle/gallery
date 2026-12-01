@@ -33,7 +33,7 @@ fun Transaction.wipeRemote() {
 
 /** `SyncResetV1`: everything stored becomes stale and stays visible (rule 6). A second reset on the way starts over. */
 fun Transaction.beginReset() {
-  execute("UPDATE sync_state SET mark = mark + 1, resetting = 1, completed_at = NULL")
+  execute("UPDATE sync_state SET mark = mark + 1, resetting = 1")
   execute("DELETE FROM sync_ack")
 }
 
