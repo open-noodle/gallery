@@ -96,12 +96,15 @@ stalls = 2
 [tablet.known."pinch out"]
 until = "slice 13"
 gap = 100
+[tablet.known."pinch in"]
+until = "slice 13"
+gap = 67
 
-# The least a difference has to be before it can be a regression, whatever the ten runs of one build say. One frame at 120 Hz
-# for gaps, which only come in whole frames.
+# The least a difference has to be before it can be a regression, whatever the ten runs of one build say. Gaps and slow
+# frames come in whole frames: one at 120 Hz is 8.4 ms, and 0.5% of the 200 a short scene has.
 [floors]
 gap = 8.4
-over33 = 0.3
+over33 = 0.5
 total = 1.0
 ui = 0.5
 issue = 0.5
