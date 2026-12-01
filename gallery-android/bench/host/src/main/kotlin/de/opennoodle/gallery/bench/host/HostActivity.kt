@@ -41,7 +41,7 @@ class HostActivity : ComponentActivity() {
     stage.addView(view)
     setContentView(stage)
     if (intent.getBooleanExtra("overview", false)) return OverviewStage(this, stage, view, photos, days, view.meter).show()
-    if (intent.getBooleanExtra("bench", false)) Bench.start(this, stage, GridScenes(view, ShellStage(this, stage, view), OverviewStage(this, stage, view, photos, days, view.meter), slow), view.meter)
+    if (intent.getBooleanExtra("bench", false)) Bench.start(this, stage, GridScenes(view, ShellStage(this, stage, view), OverviewStage(this, stage, view, photos, days, view.meter), MemoriesStage(this, stage, view), slow), view.meter)
   }
 
   override fun onDestroy() {
@@ -55,7 +55,7 @@ class HostActivity : ComponentActivity() {
 }
 
 /** The prototype's grid scenes, plus selecting and opening; then the shell's, then those of Years and Months. */
-private class GridScenes(private val view: GridView, private val shell: ShellStage, private val overview: OverviewStage, slow: Slow) : SceneProvider {
+private class GridScenes(private val view: GridView, private val shell: ShellStage, private val overview: OverviewStage, private val memories: MemoriesStage, slow: Slow) : SceneProvider {
   override val facts = mapOf("cells" to "200000", "variant" to slow.name.lowercase())
   override val countsDrawing = true
 
@@ -122,5 +122,6 @@ private class GridScenes(private val view: GridView, private val shell: ShellSta
     scene("tab cycle", Kind.TRANSITION) { repeat(3) { for (tab in 0 until shell.tabs) { tap(shell.tab(tab)); pause(500) } } }
     step { shell.hide() }
     overview.scenes(this)
+    memories.scenes(this)
   }
 }
