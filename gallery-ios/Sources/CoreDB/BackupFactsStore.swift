@@ -125,13 +125,13 @@ public struct DatabaseBackupFacts: BackupFacts {
 
 private let mine = "r.owner_id = ?1 AND r.mark = \(mark)"
 
-private let assetStatement = """
+let assetStatement = """
   SELECT r.owner_id, r.checksum, r.deleted_at IS NOT NULL, r.visibility = 'locked', r.live_photo_video_id
   FROM remote_asset r WHERE r.id = ?1 AND r.mark = \(mark)
   """
 
 // Untrashed before locked before trashed, one with a video before one without.
-private let copyStatement = """
+let copyStatement = """
   SELECT r.id, r.deleted_at IS NOT NULL, r.visibility = 'locked', r.live_photo_video_id
   FROM remote_asset r WHERE r.checksum = ?2 AND \(mine)
   ORDER BY r.deleted_at IS NOT NULL, r.visibility = 'locked', r.live_photo_video_id IS NULL, r.id LIMIT 1
@@ -150,13 +150,13 @@ private let waits = """
   d.available = 1 AND d.state <> 'unreadable' AND NOT EXISTS (SELECT 1 FROM \(onServer)) AND \(selectedForBackup) AND NOT \(unsupported)
   """
 
-private let waitingBySha1 = """
+let waitingBySha1 = """
   SELECT count(*), coalesce(sum(d.in_cloud), 0) FROM device_asset d WHERE d.checksum = ?3 AND \(waits)
   """
 
-private let waitingByKey = "SELECT 1 FROM device_asset d WHERE d.id = ?3 AND \(waits)"
+let waitingByKey = "SELECT 1 FROM device_asset d WHERE d.id = ?3 AND \(waits)"
 
-private let findStatement = """
+let findStatement = """
   SELECT \(backupItemOf("NULL")) FROM device_asset d WHERE d.id = ?1 AND d.available = 1
   """
 

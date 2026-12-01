@@ -49,7 +49,7 @@ public actor BackupEngine: Backup, RunOwner {
   nonisolated let parts: BackupParts
   nonisolated let gates: Gates
   private nonisolated let board: UploadBoard
-  private nonisolated let kept = Kept()
+  nonisolated let kept = Kept()
   private nonisolated let following = AsyncLock()
   private nonisolated let settler: Settler
   private var watching: [Task<Void, Never>] = []
@@ -113,7 +113,7 @@ public actor BackupEngine: Backup, RunOwner {
           if (try? await parts.clock.sleep(for: .milliseconds(250))) == nil { return }
         }
       },
-      Task { [weak self] in for await _ in self?.running.values() ?? AsyncStream { $0.finish() } { await self?.showRunning() } },
+      Task { [weak self, running = board.running] in for await _ in running.values() { await self?.showRunning() } },
     ]
   }
 

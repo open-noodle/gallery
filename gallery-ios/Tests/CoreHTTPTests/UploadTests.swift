@@ -60,6 +60,20 @@ struct UploadTests {
     #expect(sent.value == sent.value.sorted() && sent.value.last == 4_000_000)
   }
 
+  @Test func manySmallPiecesArriveInTheirOrder() async throws {
+    let rig = try await ConnectionRig()
+    let session = try await rig.signIn()
+    rig.server.set(Self.path, .json("{}", 201))
+    var dice = SystemRandomNumberGenerator()
+    var all: [Data] = []
+    while all.reduce(0, { $0 + $1.count }) < 300_000 { all.append(Data((0..<Int.random(in: 1...700, using: &dice)).map { _ in UInt8.random(in: 0...255) })) }
+    let whole = all.reduce(Data(), +), body = UploadBody(length: Int64(whole.count))
+    let fed = feed(body, all)
+    _ = try await send(rig, session, body)
+    #expect(try await fed.value() == "written")
+    #expect(rig.server.sent(Self.path).first?.body == whole)
+  }
+
   @Test func whoeverReadsWaitsForTheConnection() async throws {
     let body = UploadBody(length: 10_000_000)
     let fed = feed(body, pieces(100, 100_000))

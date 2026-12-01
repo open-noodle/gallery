@@ -76,6 +76,7 @@ actor UploadRun {
   private var failures = 0
   private var inARow = 0
   private var outdated = 0
+  private var hasRepaired = false
 
   init(_ context: UploadContext, _ owner: any RunOwner, loop: Int) {
     self.context = context
@@ -149,14 +150,43 @@ actor UploadRun {
   private func reason(_ kind: UploadKind) async throws -> BackupReason? { try await gates.now().reason(kind) }
 
   private func tidy() async throws {
+    try await adopt()
     if try await context.settler.settle(context.session, context.server), await owner.mayResync(context.session) {
       context.log("the server has what a whole sync did not bring", nil)
       _ = await context.sync.resync()
     }
     try await context.followUp()
-    for key in context.kept.keys where !preparing.keys.contains(key) {
-      if try await !context.facts.isWork(context.session, key), try await !context.journal.isRequested(account, key) { context.kept.drop(key) }
+    if context.sync.status.value.completedAt != nil {
+      // The server has them by now, or nobody wants them.
+      var over: [DeviceKey] = []
+      for attempt in try await context.journal.attempts(account) where try await !isNeeded(attempt.device) { over.append(attempt.device) }
+      if !over.isEmpty { try await context.journal.forget(account, over) }
     }
+    for key in context.kept.keys where !preparing.keys.contains(key) {
+      let version = try await context.facts.find(key)?.version
+      if try await !isNeeded(key) { context.kept.drop(key) } else if let version { _ = context.kept.get(key, version) }
+    }
+  }
+
+  /// What sync says arrived of what nobody saw arriving, because the process ended. What is to be done after an upload is to be
+  /// done all the same.
+  private func adopt() async throws {
+    guard context.sync.status.value.completedAt != nil else { return }
+    let attempts = try await context.journal.attempts(account).filter { $0.sha1 != nil && $0.phase != .attached }
+    let copies = try await context.facts.copies(context.session, attempts.compactMap(\.sha1))
+    for (attempt, copy) in zip(attempts, copies) {
+      guard let sha1 = attempt.sha1, let id = copy.id, let item = try await context.facts.find(attempt.device), item.sha1 == sha1 else { continue }
+      let accepted = Accepted(
+        sha1: sha1, id: id, relation: .same, isTrashed: copy.copy == .trashed, acceptedAt: context.now(),
+        syncedAt: context.sync.status.value.completedAt, absentAt: nil
+      )
+      try await context.journal.accept(account, accepted, [attempt.device], followups(item, accepted))
+    }
+  }
+
+  private func isNeeded(_ key: DeviceKey) async throws -> Bool {
+    if try await context.facts.isWork(context.session, key) { return true }
+    return try await context.journal.isRequested(account, key)
   }
 
   private func stopping(_ with: RunStop) { if stop == nil { stop = with } }
@@ -249,6 +279,7 @@ actor UploadRun {
     switch end {
     case let .uploaded(bytes):
       uploads += 1
+      if job.item.task != .upload { hasRepaired = true }
       inARow = 0
       outdated = 0
       if let left = await owner.room(of: account) { await owner.setRoom(left - bytes, of: account) }
@@ -321,7 +352,8 @@ actor UploadRun {
   private func afterwards() async throws {
     guard try await reason(.manual) == nil else { return }
     do {
-      if try await context.journal.accepted(account).contains(where: { $0.relation != .other }) {
+      let unconfirmed = try await context.journal.accepted(account).contains { $0.relation != .other }
+      if hasRepaired || unconfirmed {
         if await context.sync.sync() { try await tidy() }
       } else {
         try await context.followUp()
@@ -530,7 +562,7 @@ actor UploadRun {
     if outcome == .dropped { return .sessionOver }
     var sendable: [UploadJob] = []
     for job in box.value {
-      if job.staged == nil, job.item.inCloud, job.item.task == .upload || job.pairedSha1 != nil, !isOnServer(job.videoAnswer, job.item) {
+      if job.staged == nil, job.item.inCloud, !isOnServer(job.videoAnswer, job.item) {
         want(Wanted(item: job.item, kind: job.kind, mode: .stage, network: true, isWanted: true))
       } else {
         sendable.append(job)
@@ -609,6 +641,10 @@ actor UploadRun {
 
   /// One at a time, and one more for the user's own.
   private func prepareMore() async throws {
+    // What was kept for later is in the way of the only thing there is to do now.
+    if busy.isEmpty, preparing.isEmpty, ready.isEmpty, !wanted.isEmpty, !wanted.contains(where: mayPrepare) {
+      for key in context.kept.keys { context.kept.drop(key) }
+    }
     for kind in UploadKind.allCases.reversed() where !preparing.values.contains(kind) {
       guard let i = wanted.firstIndex(where: { $0.kind == kind && mayPrepare($0) }) else { continue }
       let job = wanted.remove(at: i)

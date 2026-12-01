@@ -42,7 +42,12 @@ public final class UploadBody: Sendable {
         if state.isOver || state.isFinished { throw Over() }
         if state.written + Int64(data.count) > length { throw WrongLength() }
         if state.count >= Self.most { return false }
-        state.kept.append(data)
+        // Small pieces become larger ones, but not the first, which may be going out now.
+        if state.kept.count > 1, let last = state.kept.last, last.count + data.count <= Self.piece {
+          state.kept[state.kept.count - 1].append(data)
+        } else {
+          state.kept.append(data)
+        }
         state.count += data.count
         state.written += Int64(data.count)
         return true

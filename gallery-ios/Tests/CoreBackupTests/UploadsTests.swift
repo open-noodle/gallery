@@ -12,7 +12,7 @@ struct UploadsTests {
   @Test func newPhotosAreUploadedTheNewestFirst() async throws {
     var limits = UploadLimits()
     limits.inFront = 1
-    try await app(["a.HEIC", "b.HEIC", "c.HEIC"], limits: limits) { app, cloud in
+    try await app(["a.HEIC", "b.HEIC", "c.HEIC"], limits: limits) { app, cloud async throws in
       let result = try await app.run()
       #expect(result.stop == .done && result.uploaded == 3 && result.failed == 0)
       #expect(cloud.uploads == ["c.HEIC", "b.HEIC", "a.HEIC"])
@@ -22,7 +22,7 @@ struct UploadsTests {
   }
 
   @Test func aSecondRunHasNothingToDoAndAsksTheServerNothingAboutPhotos() async throws {
-    try await app(["a.HEIC"]) { app, cloud in
+    try await app(["a.HEIC"]) { app, cloud async throws in
       try await app.run()
       cloud.forget()
       cloud.server.forget()
@@ -32,7 +32,7 @@ struct UploadsTests {
   }
 
   @Test func theOrderOnDiskIsSendingTheBytesAcceptedAndThenTheRest() async throws {
-    try await app(["a.HEIC"]) { app, cloud in
+    try await app(["a.HEIC"]) { app, cloud async throws in
       app.onStep.value = { [steps = app.steps, cloud] step in
         if step == "journal accept: before" { steps.add("server has \(cloud.uploads.count)") }
       }

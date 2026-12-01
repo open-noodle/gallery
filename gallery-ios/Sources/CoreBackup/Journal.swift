@@ -159,6 +159,18 @@ public final class Journal: Sendable {
     }
   }
 
+  /// There is nothing to do for them any more.
+  func forget(_ account: AccountKey, _ keys: [DeviceKey]) async throws {
+    try await write("forget") { sql in
+      let id = try sql.known(account)
+      for key in keys {
+        try sql.execute(
+          "DELETE FROM attempt WHERE account = ?1 AND device = ?2 AND phase NOT IN ('video', 'sending')", id, key.localIdentifier
+        )
+      }
+    }
+  }
+
   /// The user wants them tried again now.
   func retryFailed(_ account: AccountKey) async throws {
     try await write("retry") { sql in

@@ -87,6 +87,8 @@ final class FakeSync: SyncStatusPort {
   let holds = Shared(false)
   let runs = Shared(0)
   let resyncs = Shared(0)
+  /// What the server does not have any more goes. False for a server that does not know what it once said.
+  let forgets = Shared(true)
   /// Others whose photos the viewer sees too.
   let partners = Shared<[String]>([])
 
@@ -119,12 +121,13 @@ final class FakeSync: SyncStatusPort {
       return row
     }
     install.syncs.change { $0 += 1 }
+    let forgets = forgets.value
     let at = install.syncs.value, held = holds.value
     do {
       try await db.write { transaction in
         try transaction.startSession(session)
         let there = Set(rows.map(\.id))
-        for id in try transaction.query("SELECT id FROM remote_asset", row: { $0.id(0) }) where !there.contains(id) {
+        for id in try transaction.query("SELECT id FROM remote_asset", row: { $0.id(0) }) where forgets && !there.contains(id) {
           try transaction.delete(.remoteAsset, id)
         }
         try transaction.upsertAssets(rows, viewer: session.account.userId, now: 1, zone: .gmt)
@@ -142,6 +145,7 @@ final class FakeSync: SyncStatusPort {
 
   func resync() async -> Bool {
     resyncs.change { $0 += 1 }
+    forgets.value = true
     return await sync()
   }
 }
@@ -171,6 +175,7 @@ final class App: Sendable {
   let sizes = Shared<[String: Int64]>([:])
   let hidesSizes = Shared(false)
   var phone: Phone { install.phone }
+  var kept: Kept { engine.kept }
 
   init(_ install: Install, _ cloud: Cloud, limits: UploadLimits = UploadLimits(), stagingCap: Int64 = Staging.cap) async throws {
     self.install = install

@@ -32,6 +32,9 @@ struct Transfer: Sendable {
     } catch OriginalError.noAccess {
       try? await journal.withdrawn(account, job.key)
       return .noAccess
+    } catch OriginalError.inCloud {
+      try? await journal.withdrawn(account, job.key)
+      return .needsStaging(isInCloud: true)
     } catch let error as AppError {
       context.log("an upload", error)
       if (try? await journal.withdrawn(account, job.key)) == nil { return .journalBroken }
