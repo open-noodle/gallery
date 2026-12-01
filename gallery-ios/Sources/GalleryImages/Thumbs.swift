@@ -67,6 +67,9 @@ public final class Thumbs {
     queue.start(workers)
   }
 
+  // The workers keep the queue, not this, so it ends when its owner lets it go.
+  deinit { queue.close() }
+
   public func close() { queue.close() }
 
   /// While a page flies in, nothing is decoded.
@@ -225,13 +228,9 @@ private final class ThumbQueue: @unchecked Sendable {
     self.smalls = smalls
   }
 
-  deinit { close() }
-
   func start(_ workers: Int) {
     for _ in 0..<workers {
-      let t = Thread { [weak self] in
-        while self?.work() == true {}
-      }
+      let t = Thread { while self.work() {} }
       t.qualityOfService = .userInitiated
       t.start()
     }
@@ -285,8 +284,7 @@ private final class ThumbQueue: @unchecked Sendable {
           break
         }
       }
-      // Times out so that a queue nobody holds any more lets its workers go.
-      if !lock.wait(until: Date(timeIntervalSinceNow: 5)) { break }
+      lock.wait()
     }
     let go = open
     lock.unlock()

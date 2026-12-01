@@ -47,7 +47,7 @@ struct Place: Equatable {
 
   /// A photo whose date was changed leaves; following it would take the whole screen along. When it moved more than `far`
   /// against the photos after it, the first of those that did not is held.
-  private static func steady(_ at: Int, _ old: TimelineIndex, _ new: TimelineIndex, _ far: Int) -> Int {
+  static func steady(_ at: Int, _ old: TimelineIndex, _ new: TimelineIndex, _ far: Int) -> Int {
     var moved: [(Int, Int)] = []
     for k in at..<min(old.size, at + 24) {
       if let n = new.find(old.key(k)) { moved.append((k, n - k)) }

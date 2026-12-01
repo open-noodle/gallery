@@ -267,6 +267,7 @@ private struct CardScroll<V: View>: View {
     owner.height = Double(height)
     owner.viewport = Double(view)
     owner.index = index
+    if s.mode == mode { s.cards = owner }
     owner.rtl = rtl
     owner.yearly = mode == .years
     owner.go = { pos.scrollTo(y: CGFloat($0)) }

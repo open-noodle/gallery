@@ -84,7 +84,7 @@ final class PageLayer: Still {
 final class LevelLayer: Still {
   private(set) var g: GridLayout!
   let level: Int
-  private weak var view: TimelineView?
+  private weak var view: GridView?
   /// Content y of the layer's own origin. Positions stay small, so nothing loses precision at 200,000 photos.
   private(set) var base = 0.0
   private(set) var tiles: [Int: Tile] = [:] // position * 4 + wrap
@@ -114,7 +114,7 @@ final class LevelLayer: Still {
   /// How far the own origin may be from the top of the screen before it follows.
   static let reach = 12000.0
 
-  @MainActor init(_ g: GridLayout, _ level: Int, _ view: TimelineView) {
+  @MainActor init(_ g: GridLayout, _ level: Int, _ view: GridView) {
     self.g = g
     self.level = level
     self.view = view
@@ -223,7 +223,7 @@ final class LevelLayer: Still {
   private var window = Window()
   private var stale = true
 
-  @MainActor private func fill(_ view: TimelineView, _ lo: Double, _ hi: Double, _ colA: Int, _ colB: Int, _ fast: Bool) {
+  @MainActor private func fill(_ view: GridView, _ lo: Double, _ hi: Double, _ colA: Int, _ colB: Int, _ fast: Bool) {
     guard g.index.size > 0 else { return }
     var w = Window(a: g.sectionAt(lo), colA: colA, colB: colB)
     w.z = max(w.a, g.sectionAt(hi))
@@ -238,7 +238,7 @@ final class LevelLayer: Still {
     if !fast { for t in tiles.values where !t.complete { view.thumbs.request(t.key, tier) } }
   }
 
-  @MainActor private func refill(_ view: TimelineView, _ lo: Double, _ hi: Double, _ colA: Int, _ colB: Int) {
+  @MainActor private func refill(_ view: GridView, _ lo: Double, _ hi: Double, _ colA: Int, _ colB: Int) {
     var keepT = Set<Int>(), keepH = Set<Int>(), keepP = Set<Int>()
     first = .max
     last = -1
@@ -305,7 +305,7 @@ final class LevelLayer: Still {
     }
   }
 
-  @MainActor private func addHead(_ view: TimelineView, _ s: Int) {
+  @MainActor private func addHead(_ view: GridView, _ s: Int) {
     let h = headPool.popLast() ?? HeadLayer()
     h.removeAllAnimations()
     h.set(g, s, view.look, view.words, view.details)
@@ -315,7 +315,7 @@ final class LevelLayer: Still {
     heads[s] = h
   }
 
-  @MainActor private func addTile(_ view: TimelineView, _ key: Int, _ i: Int, _ col: Int, _ top: Double) {
+  @MainActor private func addTile(_ view: GridView, _ key: Int, _ i: Int, _ col: Int, _ top: Double) {
     let t = pool.popLast() ?? Tile()
     t.begin(i, g.index, g.cell, radius, tier)
     t.position = CGPoint(x: Double(col) * g.pitch + g.cell / 2, y: top + g.cell / 2 - base)
@@ -327,7 +327,7 @@ final class LevelLayer: Still {
     tiles[key] = t
   }
 
-  @MainActor private func label(_ view: TimelineView, _ lo: Double, _ hi: Double) {
+  @MainActor private func label(_ view: GridView, _ lo: Double, _ hi: Double) {
     var keep = Set<Int>()
     if !g.marks.isEmpty {
       let a = g.markOf(g.at(0, max(0, lo))), z = g.at(g.width - 1, max(0, hi))
@@ -358,7 +358,7 @@ final class LevelLayer: Still {
     }
   }
 
-  @MainActor private func page(_ view: TimelineView, _ span: GridLayout.PageSpan) -> PageLayer {
+  @MainActor private func page(_ view: GridView, _ span: GridLayout.PageSpan) -> PageLayer {
     if let l = pages[span.first] { return l }
     let l = PageLayer(Page(g, span, Double(view.look.scale)), gapMask: gapMask, scale: view.look.scale)
     l.position = CGPoint(x: 0, y: span.top - base)
@@ -439,9 +439,11 @@ final class LevelLayer: Still {
       if k % 4 == 0 && had[t.key] == nil { had[t.key] = t } else { recycle(t) }
     }
     tiles = [:]
+    // One photo goes at once; when the whole screen goes it stays until the new one has had time to come.
+    let gone = had.keys.filter { index.find($0) == nil }.count
     for t in had.values {
       guard let i = index.find(t.key) else {
-        leave(t, Motion.base, after: 0)
+        leave(t, Motion.base, after: gone * 2 > had.count ? GridTimes.denseKeep : 0)
         continue
       }
       let was = t.animation(forKey: "flow") == nil ? t.position : t.presentation()?.position ?? t.position
@@ -517,20 +519,26 @@ final class LevelLayer: Still {
     pool.append(t)
   }
 
+  /// An old picture is still over this place of the layer.
+  func covered(_ p: CGPoint) -> Bool { leaving.contains { $0.opacity > 0 && $0.frame.contains(p) } }
+
   /// Out of use, but on screen until it has faded.
   @MainActor private func leave(_ l: CALayer, _ seconds: Double, after: Double) {
     if let t = l as? Tile { view?.thumbs.cancel(t.key, tier) }
     l.zPosition = 2
     leaving.append(l)
-    func go() {
-      l.opacity = 0
-      l.add(LayerMotion.fade(from: 1, seconds), forKey: "out")
-      DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
-        l.removeFromSuperlayer()
-        self?.leaving.removeAll { $0 === l }
-      }
+    if after == 0 { fade(l, seconds) } else {
+      DispatchQueue.main.asyncAfter(deadline: .now() + after) { [weak self] in self?.fade(l, seconds) }
     }
-    if after == 0 { go() } else { DispatchQueue.main.asyncAfter(deadline: .now() + after, execute: go) }
+  }
+
+  private func fade(_ l: CALayer, _ seconds: Double) {
+    l.opacity = 0
+    l.add(LayerMotion.fade(from: 1, seconds), forKey: "out")
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in
+      l.removeFromSuperlayer()
+      self?.leaving.removeAll { $0 === l }
+    }
   }
 }
 #endif

@@ -14,8 +14,8 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   public private(set) var index = TimelineIndex.empty
   private(set) var periods: Periods?
   public let thumbs: Thumbs
-  @ObservationIgnored public private(set) weak var details: (any TimelineDetails)?
-  @ObservationIgnored public private(set) weak var view: TimelineView?
+  @ObservationIgnored public private(set) var details: (any TimelineDetails)?
+  @ObservationIgnored public private(set) weak var view: GridView?
   @ObservationIgnored public let strings: Strings
   @ObservationIgnored public let words: DateText
 
@@ -27,6 +27,8 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   /// What is at the top: the same in all three views.
   @ObservationIgnored private var topKey: RowKey?
   @ObservationIgnored private var topDay = 0
+  /// The cards on screen.
+  @ObservationIgnored weak var cards: (any ScrubOwner)?
   /// The scrubber of Months or Years is held.
   @ObservationIgnored var scrubbing = false
   /// Year * 12 + month - 1 at the top, or -1.
@@ -58,7 +60,7 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     self.strings = strings
     self.words = words
     let clock = { CACurrentMediaTime() }
-    func after(_ s: Double, _ f: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: f) }
+    func after(_ s: Double, _ f: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: DispatchWorkItem(block: f)) }
     roller = TitleRoller(now: clock, after: after, read: { [weak self] in
       MainActor.assumeIsolated { self.flatMap { $0.mode == .all ? $0.view?.timeRange : nil } }
     }, show: { [weak self] r in MainActor.assumeIsolated { self?.show(r) } })
@@ -102,7 +104,7 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     }
   }
 
-  func attach(_ v: TimelineView) {
+  func attach(_ v: GridView) {
     view = v
     v.details = details
     v.onTop = { [weak self] k, i in self?.reached(k, i) }
@@ -172,6 +174,11 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     public var place: GridPlace?
     public var density: Int
     public var mode: TimelineMode
+    public init(place: GridPlace?, density: Int, mode: TimelineMode) {
+      self.place = place
+      self.density = density
+      self.mode = mode
+    }
   }
 
   public var saved: Saved { Saved(place: view?.place, density: view?.settled ?? Density.initial, mode: mode) }
@@ -193,9 +200,9 @@ public struct TimelineLayers: View {
   let s: TimelineModel
   let head: CGFloat, foot: CGFloat, overviewHead: CGFloat
   let rtl: Bool
-  let configure: (TimelineView) -> Void
+  let configure: (GridView) -> Void
 
-  public init(_ s: TimelineModel, head: CGFloat, foot: CGFloat, overviewHead: CGFloat? = nil, rtl: Bool, configure: @escaping (TimelineView) -> Void = { _ in }) {
+  public init(_ s: TimelineModel, head: CGFloat, foot: CGFloat, overviewHead: CGFloat? = nil, rtl: Bool, configure: @escaping (GridView) -> Void = { _ in }) {
     self.s = s
     self.head = head
     self.foot = foot
@@ -241,10 +248,10 @@ struct Sink: ViewModifier, Animatable {
 struct TimelineHost: UIViewRepresentable {
   let s: TimelineModel
   let head: CGFloat, foot: CGFloat, rtl: Bool
-  let configure: (TimelineView) -> Void
+  let configure: (GridView) -> Void
 
-  func makeUIView(context: Context) -> TimelineView {
-    let v = TimelineView(s.thumbs, strings: s.strings, words: s.words)
+  func makeUIView(context: Context) -> GridView {
+    let v = GridView(s.thumbs, strings: s.strings, words: s.words)
     v.tint = UIColor(Color.accentColor)
     update(v)
     s.attach(v)
@@ -252,7 +259,7 @@ struct TimelineHost: UIViewRepresentable {
     return v
   }
 
-  private func update(_ v: TimelineView) {
+  private func update(_ v: GridView) {
     v.rtl = rtl
     v.selectable = s.selectable
     v.head = Double(head)
@@ -263,7 +270,7 @@ struct TimelineHost: UIViewRepresentable {
     }
   }
 
-  func updateUIView(_ v: TimelineView, context: Context) {
+  func updateUIView(_ v: GridView, context: Context) {
     update(v)
     configure(v)
   }

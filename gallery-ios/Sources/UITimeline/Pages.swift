@@ -78,7 +78,8 @@ final class Page {
   }
 }
 
-/// Fills pages on worker threads and publishes them as IOSurfaces, which the compositor shows without copying.
+/// Fills pages on worker threads and publishes them as IOSurfaces, which the compositor shows without copying. The workers
+/// keep it until it is closed.
 final class Pages: @unchecked Sendable {
   private let thumbs: Thumbs
   private let source: any ThumbnailSource
@@ -98,16 +99,12 @@ final class Pages: @unchecked Sendable {
     source = thumbs.source
     smalls = thumbs.smalls
     for _ in 0..<max(3, ProcessInfo.processInfo.activeProcessorCount - 2) {
-      let t = Thread { [weak self] in
-        while self?.work() == true {}
-      }
+      let t = Thread { while self.work() {} }
       t.qualityOfService = .userInitiated
       t.start()
     }
     thumbs.onReady(self) { [weak self] in self?.again($0) }
   }
-
-  deinit { close() }
 
   private func locked(_ f: () -> Void) {
     lock.lock()
@@ -196,14 +193,12 @@ final class Pages: @unchecked Sendable {
     while open {
       job = pick()
       if job != nil { break }
-      // Times out so that pages nobody holds any more let their workers go.
-      let dirty = wanted.contains { $0.dirty }
-      if !lock.wait(until: Date(timeIntervalSinceNow: dirty ? 0.04 : 5)) && !dirty { break }
+      if wanted.contains(where: { $0.dirty }) { lock.wait(until: Date(timeIntervalSinceNow: 0.04)) } else { lock.wait() }
     }
     let go = open
     lock.unlock()
-    guard go else { return false }
-    if let job { autoreleasepool { run(job) } }
+    guard go, let job else { return false }
+    autoreleasepool { run(job) }
     return true
   }
 
@@ -271,8 +266,8 @@ final class Pages: @unchecked Sendable {
       let dead = p.dead
       lock.unlock()
       if let s, !dead {
-        nonisolated(unsafe) let surface = s, page = p
-        DispatchQueue.main.async { self.publish(page, surface) }
+        nonisolated(unsafe) let page = p
+        DispatchQueue.main.async { self.publish(page, s) }
       }
     }
   }

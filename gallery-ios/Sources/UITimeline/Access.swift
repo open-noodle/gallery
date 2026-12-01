@@ -8,9 +8,9 @@ import UIMotion
 /// its photo when the list around it changes.
 final class PhotoElement: UIAccessibilityElement {
   let key: RowKey
-  private weak var view: TimelineView?
+  private weak var view: GridView?
 
-  init(_ key: RowKey, _ view: TimelineView) {
+  init(_ key: RowKey, _ view: GridView) {
     self.key = key
     self.view = view
     super.init(accessibilityContainer: view)
@@ -93,9 +93,9 @@ final class HeadingElement: UIAccessibilityElement {
   var first = 0
   var span = 0..<0
   var frameNow: () -> CGRect = { .zero }
-  private weak var view: TimelineView?
+  private weak var view: GridView?
 
-  init(_ view: TimelineView) {
+  init(_ view: GridView) {
     self.view = view
     super.init(accessibilityContainer: view)
   }
@@ -134,7 +134,7 @@ final class HeadingElement: UIAccessibilityElement {
   }
 }
 
-extension TimelineView {
+extension GridView {
   func element(_ k: RowKey) -> PhotoElement {
     if let e = elements[k] { return e }
     let e = PhotoElement(k, self)

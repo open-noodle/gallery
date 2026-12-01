@@ -49,8 +49,8 @@ struct Pinch {
   /// The list changed under the fingers. Every unbroken density starts where the anchor's cell is again the one it was in;
   /// the pages stay cut where they were.
   mutating func move(to index: TimelineIndex, from old: TimelineIndex, _ was: (Int) -> GridLayout) -> [Int] {
-    let at = Place.survivor(of: position, old, index)
     let before = position
+    let at = Place.survivor(of: Place.steady(position, old, index, Place.reach), old, index)
     position = at.position
     anchor = index.size > 0 ? index.key(at.position) : anchor
     return (0...Density.last).map { l in

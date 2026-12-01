@@ -94,26 +94,32 @@ struct GridSelection {
 
   // MARK: a new snapshot
 
-  /// Drops what is gone and returns it. A sweep goes on from the photo it started at, or ends when that went.
+  /// Drops what is gone and returns it. A sweep goes on from the photo it started at, or ends when that went, or went far
+  /// from the others: it must never reach across a library. A photo that left its range because the list changed, and not
+  /// because the finger moved, stays as the sweep had it.
   mutating func adopt(_ index: TimelineIndex, from old: TimelineIndex) -> (vanished: Set<RowKey>, flipped: [RowKey]) {
     let gone = chosen.filter { index.find($0) == nil }
     chosen.subtract(gone)
     guard var s = sweep else { return (gone, []) }
     sweep = nil
     guard let from = index.find(s.from) else { return (gone, []) }
-    var flipped: [RowKey] = []
-    for i in s.range {
-      let k = old.key(i)
-      if index.find(k) != nil, put(k, s.was[k] ?? false) { flipped.append(k) }
+    let first = s.from == old.key(s.range.lowerBound) ? s.range.lowerBound : s.range.upperBound - 1
+    let moved = stride(from: s.range.lowerBound, to: s.range.upperBound, by: max(1, s.range.count / 9)).compactMap { k in
+      index.find(old.key(k)).map { $0 - k }
+    }.sorted()
+    let shift = moved.isEmpty ? from - first : moved[moved.count / 2]
+    guard abs(from - first - shift) <= Place.reach else { return (gone, []) }
+    // The last photo it reached that stayed with the others.
+    var to = from
+    for k in stride(from: s.to, through: first, by: s.to > first ? -1 : 1) {
+      if let n = index.find(old.key(k)), abs(n - k - shift) <= Place.reach {
+        to = n
+        break
+      }
     }
-    let to = Place.survivor(of: s.to, old, index).position
     s.range = from..<from
     s.was = s.was.filter { index.find($0.key) != nil }
     sweep = s
-    flipped += move(from, to, index)
-    // What was put back and chosen again did not change.
-    var odd = Set<RowKey>()
-    for k in flipped { if !odd.insert(k).inserted { odd.remove(k) } }
-    return (gone, Array(odd))
+    return (gone, move(from, to, index))
   }
 }

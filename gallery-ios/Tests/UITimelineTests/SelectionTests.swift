@@ -82,6 +82,38 @@ struct SelectionTests {
     #expect(q.vanished == [index.key(305)] && q.flipped == [RowKey(low: 777_777)])
     #expect(t.chosen == keys(300..<311).subtracting([index.key(305)]).union([RowKey(low: 777_777)]))
 
+    // One in it gets another date: it stays selected, also when the finger goes on and comes back.
+    var v = GridSelection()
+    _ = v.begin(300, on: true, index)
+    _ = v.sweep(to: 310, index)
+    k = index.snapshot.keysLow
+    d = index.snapshot.days
+    let moved = k.remove(at: 305)
+    d.remove(at: 305)
+    k.append(moved)
+    d.append(d[d.count - 1])
+    let later = Make.index(k, d)
+    _ = v.adopt(later, from: index)
+    #expect(v.chosen == keys(300..<311))
+    _ = v.sweep(to: 330, later)
+    _ = v.sweep(to: 300, later)
+    #expect(v.chosen == [index.key(300), RowKey(low: moved)])
+
+    // The photo it reached, or the one it started at, gets another date: it never reaches across the library.
+    for far in [310, 300] {
+      var w = GridSelection()
+      _ = w.begin(300, on: true, index)
+      _ = w.sweep(to: 310, index)
+      k = index.snapshot.keysLow
+      d = index.snapshot.days
+      let away = k.remove(at: far)
+      d.remove(at: far)
+      k.append(away)
+      d.append(d[d.count - 1])
+      _ = w.adopt(Make.index(k, d), from: index)
+      #expect(w.chosen == keys(300..<311) && w.sweeping == (far == 310))
+    }
+
     // Where it started goes: it ends, what it chose stays.
     var u = GridSelection()
     _ = u.begin(300, on: true, index)

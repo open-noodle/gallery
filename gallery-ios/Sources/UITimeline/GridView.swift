@@ -17,7 +17,7 @@ public struct Vanished: Sendable {
 
 /// The grid. Everything it remembers about a photo is its key; positions belong to the snapshot shown now and are asked for
 /// again whenever it changes, which it may do at any moment: in a scroll, a fling, a pinch or a drag.
-public final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate, ScrubOwner {
+public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate, ScrubOwner {
   public let scroll = UIScrollView()
   private let canvas = CALayer()
   private let canvasView = UIView()
@@ -107,19 +107,21 @@ public final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecogniz
     }
     listen()
     gestures()
-    registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (v: TimelineView, _) in
+    registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (v: GridView, _) in
       v.resolve()
       v.relayout()
     }
     let center = NotificationCenter.default
     for name in [UIApplication.didReceiveMemoryWarningNotification, UIApplication.didEnterBackgroundNotification] {
-      center.addObserver(self, selector: #selector(release), name: name, object: nil)
+      center.addObserver(self, selector: #selector(lowMemory), name: name, object: nil)
     }
     isAccessibilityElement = false
     rotors()
   }
 
   required init?(coder: NSCoder) { nil }
+
+  deinit { pageStore.close() }
 
   private func listen() {
     thumbs.listen(self) { [weak self] key in
@@ -131,7 +133,7 @@ public final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecogniz
   }
 
   /// A memory warning, or the app went to the background: no picture is kept (spec 4.7). What is on screen comes back.
-  @objc private func release() {
+  @objc private func lowMemory() {
     thumbs.release()
     reload()
   }
@@ -164,8 +166,8 @@ public final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecogniz
   public var inFront = true { didSet { scroll.scrollsToTop = inFront } }
 
   private final class Proxy {
-    weak var v: TimelineView?
-    init(_ v: TimelineView) { self.v = v }
+    weak var v: GridView?
+    init(_ v: GridView) { self.v = v }
     @MainActor @objc func tick(_ l: CADisplayLink) { v?.frameTick(l) }
   }
 
@@ -304,6 +306,8 @@ public final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecogniz
   }
 
   private var pendingPlace: GridPlace?
+  /// What the last new snapshot was held by.
+  private(set) var lastHeld: RowKey?
 
   /// Where the grid stands, to be there again after the app was gone (4.8).
   public var place: GridPlace? {
@@ -357,6 +361,7 @@ public final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecogniz
       leads[settled] = plan.lead
       layouts = Array(repeating: nil, count: Density.cells.count)
       to = plan.offset
+      lastHeld = plan.held
       shifts[settled] = to - was
     } else {
       index = new
@@ -492,7 +497,7 @@ public final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecogniz
       DispatchQueue.main.asyncAfter(deadline: .now() + GridTimes.rest) { [weak self] in self?.rest() }
     }
     pace = max(speed, pace * pow(0.6, dt * 60))
-    fast = pace > TimelineView.readable || hold
+    fast = pace > GridView.readable || hold
     var want: [Page] = []
     var visible = 0
     if !zooming {
@@ -726,7 +731,7 @@ public final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecogniz
     leave(old, for: settled, since: CACurrentMediaTime(), from: nil)
   }
 
-  private func beginZoom(_ p: CGPoint) {
+  func beginZoom(_ p: CGPoint) {
     straightenShift()
     if shift != 0 { setOffset(offset, clamp: false) }
     scroll.setContentOffset(scroll.contentOffset, animated: false)
@@ -790,7 +795,7 @@ public final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecogniz
     settle(Pinch.target(zoom, speed), speed)
   }
 
-  private func settle(_ t: Int, _ v: Double) {
+  func settle(_ t: Int, _ v: Double) {
     if abs(zoom - Double(t)) < 0.002 || MotionPolicy.grid.reduced { return finishZoom(t) }
     zoomSpring.hold(at: zoom, speed: v)
     zoomSpring.target = Double(t)
@@ -1018,7 +1023,7 @@ public final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecogniz
   }
 
   private func sweep(_ p: CGPoint) {
-    let edge = TimelineView.edge
+    let edge = GridView.edge
     sweepPoint = p
     pulling = p.y < edge ? -(edge - p.y) / edge : p.y > bounds.height - edge ? (p.y - bounds.height + edge) / edge : 0
     if pulling != 0 { wake() }
@@ -1027,7 +1032,7 @@ public final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecogniz
 
   private func pullSelection(_ dt: Double) {
     guard let p = sweepPoint else { return }
-    setOffset(offset + pulling * TimelineView.pull * dt)
+    setOffset(offset + pulling * GridView.pull * dt)
     sweepTo(hit(p, exact: false))
   }
 
@@ -1129,7 +1134,7 @@ public final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecogniz
 }
 
 extension Tile {
-  @MainActor func badgeIfNeeded(_ v: TimelineView) {
+  @MainActor func badgeIfNeeded(_ v: GridView) {
     if v.badges, index >= 0, index < v.index.size { badge(v.index.tile(index), v.details?.detail(key), v.look.scale) }
   }
 }

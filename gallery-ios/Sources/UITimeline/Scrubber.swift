@@ -120,10 +120,17 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
     if active { grabAt = handleY - fingerY }
   }
 
-  @objc private func dragged(_ r: UILongPressGestureRecognizer) {
+  @objc private func dragged(_ r: UILongPressGestureRecognizer) { finger(r.state, Double(r.location(in: self).y)) }
+
+  /// As a finger would, for the benchmark.
+  func force(_ on: Bool, at f: Double) {
+    if on != active { finger(on ? .began : .ended, handleY) }
+    if on { finger(.changed, top + (bottom - top) * f - grabAt) }
+  }
+
+  private func finger(_ state: UIGestureRecognizer.State, _ y: Double) {
     guard let o = owner else { return }
-    let y = Double(r.location(in: self).y)
-    switch r.state {
+    switch state {
     case .began:
       active = true
       fingerY = y
@@ -419,8 +426,8 @@ final class ScrubberView: UIView {
 
   private static func find(_ v: UIView, _ depth: Int) -> UIScrollView? {
     for c in v.subviews {
-      if let s = c as? UIScrollView, !(s.superview is TimelineView), s.bounds.height > 300 { return s }
-      if depth > 0, !(c is TimelineView), let s = find(c, depth - 1) { return s }
+      if let s = c as? UIScrollView, !(s.superview is GridView), s.bounds.height > 300 { return s }
+      if depth > 0, !(c is GridView), let s = find(c, depth - 1) { return s }
     }
     return nil
   }

@@ -118,7 +118,7 @@ struct PinnedTests {
 /// The same for what only exists with UIKit.
 @MainActor struct PinnedGridTests {
   @Test func grid() {
-    #expect(LevelLayer.reach == 12000 && TimelineView.readable == 5 && TimelineView.edge == 110 && TimelineView.pull == 1500)
+    #expect(LevelLayer.reach == 12000 && GridView.readable == 5 && GridView.edge == 110 && GridView.pull == 1500)
   }
 }
 #endif
