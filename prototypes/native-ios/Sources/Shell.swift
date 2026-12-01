@@ -237,6 +237,7 @@ struct TimelineHost: UIViewRepresentable {
       if (s.selected == 0) != (n == 0) { withAnimation(Policy.move(Motion.snappy)) { s.selected = n } } else { s.selected = n }
     }
     v.onScrollY = { [weak s] y in
+      s?.range(false)
       guard let s, s.surface.hero || s.surface == .trash else { return }
       s.scrollY = y
     }
@@ -341,7 +342,11 @@ struct PhotosHeader: View {
       VStack(alignment: .leading, spacing: 0) {
         if m >= 0, s.mode == 2, let r = s.titleRange {
           Text(r).font(.system(size: 34, weight: .bold)).kerning(-0.5).lineLimit(1).minimumScaleFactor(0.6)
-          if !s.titleUnder.isEmpty { Text(s.titleUnder).font(.subheadline.weight(.medium)).foregroundStyle(.secondary) }
+            .contentTransition(Policy.reduced ? .opacity : .numericText(value: Double(s.titleDay)))
+          if !s.titleUnder.isEmpty {
+            Text(s.titleUnder).font(.subheadline.weight(.medium)).foregroundStyle(.secondary)
+              .contentTransition(Policy.reduced ? .opacity : .numericText(value: Double(s.titleDay)))
+          }
         } else {
           Text(m < 0 ? "Photos" : s.mode == 0 ? "Years" : s.mode == 1 ? String(m / 12) : Day.months[m % 12])
             .font(.system(size: 34, weight: .bold)).kerning(-0.5)

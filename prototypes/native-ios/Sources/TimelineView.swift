@@ -334,10 +334,11 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
   /// The furthest out, years are blocks with a gap between them: a label would turn up anywhere.
   func gaps(_ l: Int) -> Bool { dates == 1 && l == last }
   /// The time on screen, where nothing in the grid says so: days, months or years, as dense as it is.
-  var timeRange: (String, String)? {
+  var timeRange: (String, String, Int)? {
     guard dates == 2, let lib, lib.size > 0, bounds.width > 0, topIndex >= 0, topIndex < lib.size else { return nil }
     let z = layout(settled).at(rtl ? 0 : bounds.width - 1, offset + bounds.height - 130)
-    return Day.range(Int(lib.day[max(topIndex, z)]), Int(lib.day[topIndex]), always ? .day : mixed[settled])
+    let r = Day.range(Int(lib.day[max(topIndex, z)]), Int(lib.day[topIndex]), always ? .day : mixed[settled])
+    return (r.0, r.1, Int(lib.day[topIndex]))
   }
   var rtl = false
   var head: Double = 60 { didSet { if head != oldValue { relayout() } } }

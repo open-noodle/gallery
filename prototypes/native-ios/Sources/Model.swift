@@ -33,6 +33,8 @@ struct Toast: Identifiable {
   /// The day at the top, when days are labels and there is no heading to read it from.
   var titleRange: String?
   var titleUnder = ""
+  /// The newest day on screen: which way the title rolls.
+  var titleDay = 0
   @ObservationIgnored private var rangeAt = 0.0
   var selected = 0
   var scrollY = 0.0
@@ -45,7 +47,8 @@ struct Toast: Identifiable {
   /// Keeps the action bar up while photos fly into it.
   var barHeld = false
   @ObservationIgnored private var titleAt = 0.0
-  @ObservationIgnored private var rangeDue = false
+  @ObservationIgnored private var rangeTurn = 0
+  @ObservationIgnored private var rangeSeen: String?
 
   init(_ app: Model, _ surface: Surface) {
     self.app = app
@@ -90,22 +93,7 @@ struct Toast: Identifiable {
       return
     }
     let t = top.clamped(0, lib.size - 1), m = Int(lib.month[t])
-    let r = mode == 2 ? view?.timeRange : nil
-    if r?.0 != titleRange || r?.1 ?? "" != titleUnder {
-      // Plain text, at most eight times a second.
-      let now = CACurrentMediaTime()
-      if force || now - rangeAt > 0.12 {
-        rangeAt = now
-        titleRange = r?.0
-        titleUnder = r?.1 ?? ""
-      } else if !rangeDue {
-        rangeDue = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.13) { [weak self] in
-          self?.rangeDue = false
-          self?.setTitle(force: false)
-        }
-      }
-    }
+    range(force)
     if m == titleMonth { return }
     let now = CACurrentMediaTime()
     if !force && now - titleAt < 0.12 {
@@ -115,6 +103,32 @@ struct Toast: Identifiable {
     titleAt = now
     // While scrubbing the drop rolls; the title just follows.
     if view?.scrubbing == true || scrubbing { titleMonth = m } else { withAnimation(Policy.move(Motion.snappy)) { titleMonth = m } }
+  }
+
+  /// The time on screen rolls to its new value once it has held still for a moment; in a long scroll, now and then.
+  func range(_ force: Bool) {
+    let r = mode == 2 ? view?.timeRange : nil
+    let seen = r.map { $0.0 + $0.1 }
+    if !force && seen == rangeSeen { return } // the same as a moment ago: whatever is due stays due
+    rangeSeen = seen
+    rangeTurn += 1
+    if r?.0 == titleRange && (r?.1 ?? "") == titleUnder { return }
+    if force || titleRange == nil || r == nil || CACurrentMediaTime() - rangeAt > 1.4 { return show(r) }
+    let turn = rangeTurn
+    // Held still for a third of a second, and never twice within one.
+    DispatchQueue.main.asyncAfter(deadline: .now() + max(0.32, 1 - (CACurrentMediaTime() - rangeAt))) { [weak self] in
+      guard let self, rangeTurn == turn else { return }
+      show(mode == 2 ? view?.timeRange : nil)
+    }
+  }
+
+  private func show(_ r: (String, String, Int)?) {
+    rangeAt = CACurrentMediaTime()
+    withAnimation(titleRange == nil ? nil : Policy.reduced ? Policy.fade() : Motion.gentle.anim) {
+      titleRange = r?.0
+      titleUnder = r?.1 ?? ""
+      titleDay = r?.2 ?? 0
+    }
   }
 
   func go(_ to: Int, at: UnitPoint = .center) {

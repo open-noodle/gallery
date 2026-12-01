@@ -109,6 +109,7 @@ struct GridPage: View {
           VStack(spacing: 0) {
             Text(title).font(.headline).lineLimit(1)
             Text(under).font(.footnote.weight(.semibold)).foregroundStyle(.primary.opacity(0.78)).lineLimit(1).monospacedDigit()
+              .contentTransition(Policy.reduced ? .opacity : .numericText(value: Double(s?.titleDay ?? 0)))
           }
           .padding(.horizontal, 16)
           .frame(height: 44)
