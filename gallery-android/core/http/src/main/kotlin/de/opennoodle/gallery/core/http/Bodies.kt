@@ -43,7 +43,8 @@ internal fun Response.bytes(most: Long, now: () -> Long = System::nanoTime): Buf
   return buffer
 }
 
-internal fun Response.text(most: Long): String = bytes(most).readString(body.contentType()?.charset() ?: Charsets.UTF_8)
+/** Fails with an [IOException] where [most] is not enough. */
+fun Response.text(most: Long): String = bytes(most).readString(body.contentType()?.charset() ?: Charsets.UTF_8)
 
 /** Enough of it to find out why, when what it says is not worth failing for. */
 fun Response.refusal(): String = peekBody(REFUSAL).string()
