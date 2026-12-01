@@ -17,8 +17,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.ui.design.components.FittingText
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
@@ -217,10 +216,7 @@ private fun BoxScope.DockPlace(
 @Composable
 internal fun Label(text: String, size: Float, weight: FontWeight, ink: ColorProducer, modifier: Modifier = Modifier) {
   Box(modifier.height(22.dp), Alignment.Center) {
-    BasicText(
-      text, style = LocalTextStyle.current.copy(fontSize = size.sp, fontWeight = weight, lineHeight = 1.2.em), color = ink,
-      maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(6.sp, size.sp, .5.sp),
-    )
+    FittingText(text, LocalTextStyle.current.copy(fontSize = size.sp, fontWeight = weight, lineHeight = 1.2.em), ink)
   }
 }
 

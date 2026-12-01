@@ -434,7 +434,7 @@ class ShellTest {
     show(DpSize(320.dp, 640.dp), fontScale = 2f, language = "de")
     for (text in listOf("Fotos", "Bibliothek", "Suche")) {
       for (node in compose.onAllNodesWithTextIn(text)) {
-        val box = node.getUnclippedBoundsInRoot()
+        val box = node.getBoundsInRoot()
         if (box.top > 320.dp) assertTrue("$text $box", box.width <= 70.dp && box.left >= 20.dp && box.right <= 300.dp)
       }
     }

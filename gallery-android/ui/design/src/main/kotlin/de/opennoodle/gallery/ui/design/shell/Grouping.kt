@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
-import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -19,7 +17,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.ColorProducer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.testTag
@@ -30,6 +27,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import de.opennoodle.gallery.ui.design.components.FittingText
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
@@ -104,10 +102,9 @@ fun GroupingPart(control: GroupingControl, grouping: Grouping, size: TextUnit, m
     }.focusRing(source, CircleShape).pressed(source, Press.Control).padding(horizontal = 4.dp),
     Alignment.Center,
   ) {
-    BasicText(
-      tr(grouping.label), style = LocalTextStyle.current.copy(fontSize = size, lineHeight = 1.2.em, fontWeight = FontWeight.SemiBold),
-      color = ColorProducer { lerp(colors.onSurfaceVariant, colors.onPrimary, on.value) },
-      maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(5.sp, size, .5.sp),
+    FittingText(
+      tr(grouping.label), LocalTextStyle.current.copy(fontSize = size, lineHeight = 1.2.em, fontWeight = FontWeight.SemiBold),
+      { lerp(colors.onSurfaceVariant, colors.onPrimary, on.value) },
     )
   }
 }
