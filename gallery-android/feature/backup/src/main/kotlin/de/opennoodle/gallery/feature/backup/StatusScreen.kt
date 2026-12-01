@@ -304,14 +304,14 @@ internal fun ProblemCard(problem: Problem, situation: Situation, modifier: Modif
       words.text, "server" to situation.link?.address.orEmpty(), "time" to (situation.status?.checkedAt?.let { moments.past(it, now) } ?: tr(S.backup_time_never)),
     )
     Problem.NewNetwork -> tr(words.text, "server" to situation.link?.address.orEmpty())
-    Problem.OnlyPicked -> tr(words.text, "count" to situation.albums.orEmpty().sumOf { it.count })
     Problem.Interrupted -> tr(
       if (situation.background.forceStopped) S.backup_problem_interrupted_text else S.backup_problem_interrupted_unknown_text,
       "day" to moments.weekday(situation.background.interruptedAt ?: now, now),
     )
     else -> tr(words.text)
   }
-  AnswerCard(problem.sign, color(if (problem.bad) Tone.Bad else Tone.Warn), tr(words.title), text, modifier.testTag("problem:$problem"), buttons = words.button?.let { label ->
+  val title = if (problem == Problem.OnlyPicked) tr(words.title, "count" to situation.albums.orEmpty().sumOf { it.count }) else tr(words.title)
+  AnswerCard(problem.sign, color(if (problem.bad) Tone.Bad else Tone.Warn), title, text, modifier.testTag("problem:$problem"), buttons = words.button?.let { label ->
     { QuietButton(tr(label), "fix:$problem", onClick = onFix) }
   })
 }

@@ -5,6 +5,7 @@ import android.icu.text.RelativeDateTimeFormatter
 import android.icu.text.RelativeDateTimeFormatter.Direction
 import android.icu.text.RelativeDateTimeFormatter.RelativeUnit
 import android.icu.util.Calendar
+import android.icu.util.TimeZone
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.Strings
@@ -37,11 +38,14 @@ class Moments(private val strings: Strings, private val is24Hour: Boolean) {
 
   private val time get() = if (is24Hour) "Hm" else "hm"
 
-  private fun format(skeleton: String, at: Long): String = DateFormat.getInstanceForSkeleton(skeleton, locale).format(Date(at))
+  // ICU's own default does not follow a phone that travels.
+  private val zone = TimeZone.getTimeZone(java.util.TimeZone.getDefault().id)
+
+  private fun format(skeleton: String, at: Long): String = DateFormat.getInstanceForSkeleton(skeleton, locale).apply { timeZone = zone }.format(Date(at))
 
   private fun isSameDay(a: Long, b: Long): Boolean {
-    val first = Calendar.getInstance(locale).apply { timeInMillis = a }
-    val second = Calendar.getInstance(locale).apply { timeInMillis = b }
+    val first = Calendar.getInstance(zone, locale).apply { timeInMillis = a }
+    val second = Calendar.getInstance(zone, locale).apply { timeInMillis = b }
     return first.get(Calendar.YEAR) == second.get(Calendar.YEAR) && first.get(Calendar.DAY_OF_YEAR) == second.get(Calendar.DAY_OF_YEAR)
   }
 }
@@ -132,6 +136,7 @@ fun Strings.detail(said: Said, moments: Moments, now: Long, carriesOn: Boolean):
   Case.Kept -> get(S.backup_lead_kept)
   Case.Some -> listOfNotNull(
     if (said.kept > 0) count(S.backup_detail_kept, said.kept) else null, if (said.leftOut > 0) count(S.backup_detail_left_out, said.leftOut) else null,
+    if (said.cardOut) get(S.backup_problem_card_text) else null,
   ).joinToString(" ")
   Case.Done -> said.since?.let { get(S.backup_detail_checked, "time" to moments.past(it, now)) }
 }

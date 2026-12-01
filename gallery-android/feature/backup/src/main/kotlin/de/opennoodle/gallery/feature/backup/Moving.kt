@@ -52,7 +52,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -139,20 +138,33 @@ fun Sentence(text: String, case: Any, modifier: Modifier = Modifier, center: Boo
     if (shown == case) kept.value = text
     FlowRow(
       Modifier.layout { measurable, constraints ->
-        val words = kept.value
-        val room = (style.fontSize.toPx() * .5f).toInt()
-        fun lines(width: Int) = measurer.measure(words, style, constraints = Constraints(maxWidth = width.coerceAtLeast(1))).lineCount
-        val widest = constraints.maxWidth - room
-        val needed = lines(widest)
+        // As it is laid out below: word by word, and digit by digit.
+        val words = kept.value.split(' ')
+        fun wide(text: String) = measurer.measure(text, style).size.width
+        val widths = words.mapIndexed { k, word ->
+          val space = if (k < words.lastIndex) " " else ""
+          if (word.isNumber()) word.sumOf { wide("$it") } + (if (space.isEmpty()) 0 else wide(space)) else wide(word + space)
+        }
+        fun lines(width: Int): Int {
+          var lines = 1
+          var used = 0
+          for (w in widths) {
+            if (used > 0 && used + w > width) {
+              lines++
+              used = 0
+            }
+            used += w
+          }
+          return lines
+        }
+        val needed = lines(constraints.maxWidth)
         var width = constraints.maxWidth
         if (needed > 1) {
           var low = constraints.maxWidth / 2
-          var high = widest
-          while (high - low > 8) {
-            val middle = (low + high) / 2
-            if (lines(middle) > needed) low = middle else high = middle
+          while (width - low > 8) {
+            val middle = (low + width) / 2
+            if (lines(middle) > needed) low = middle else width = middle
           }
-          width = (high + room).coerceAtMost(constraints.maxWidth)
         }
         val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
         layout(constraints.maxWidth, placeable.height) { placeable.place(if (center) (constraints.maxWidth - width) / 2 else if (rtl) constraints.maxWidth - width else 0, 0) }
@@ -177,7 +189,9 @@ fun StatusRing(tone: Tone, progress: Float?, sign: ImageVector, size: Dp, celebr
   val policy = LocalMotionPolicy.current
   val color by animateColorAsState(color(tone), policy.fade(Duration.Base), label = "tone")
   val track = MaterialTheme.colorScheme.surfaceContainerHighest
-  val part by animateFloatAsState(if (tone == Tone.Good) 1f else progress ?: 0f, policy.movement(Spring.Gentle), label = "progress")
+  // Round ends would close a gap as small as that of one photo in a thousand.
+  val wanted = if (tone == Tone.Good) 1f else progress?.let { if (it < 1f) it.coerceAtMost(.93f) else it } ?: 0f
+  val part by animateFloatAsState(wanted, policy.movement(Spring.Gentle), label = "progress")
   val tick = remember { Animatable(if (tone == Tone.Good) 1f else 0f) }
   val pulse = remember { Animatable(1f) }
   LaunchedEffect(tone == Tone.Good) { if (tone == Tone.Good) tick.animateTo(1f, policy.movement(Duration.Slow)) else tick.snapTo(0f) }

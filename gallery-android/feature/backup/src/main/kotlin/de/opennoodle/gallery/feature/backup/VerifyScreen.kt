@@ -231,7 +231,7 @@ private val VerifyGroup.words: ResultWords
     VerifyGroup.InServerTrash -> ResultWords(StatusIcons.Trash, S.backup_group_trash, S.backup_group_trash_sub, Tone.Warn)
     VerifyGroup.KeptAsDuplicate -> ResultWords(StatusIcons.Copy, S.backup_group_kept, S.backup_group_kept_sub, null)
     VerifyGroup.NotHashed -> ResultWords(StatusIcons.Hourglass, S.backup_why_preparing, S.backup_result_unhashed_sub, null)
-    VerifyGroup.Unreadable -> ResultWords(StatusIcons.Failed, S.backup_why_unreadable, S.backup_result_unreadable_sub, Tone.Bad)
+    VerifyGroup.Unreadable -> ResultWords(StatusIcons.Failed, S.backup_result_unreadable, S.backup_result_unreadable_sub, Tone.Bad)
     VerifyGroup.NotSupported -> ResultWords(StatusIcons.Block, S.backup_group_unsupported, S.backup_group_outside, null)
   }
 

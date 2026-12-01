@@ -27,7 +27,7 @@ class SayTest {
         "unmetered" to Case.Unmetered, "videos-unmetered" to Case.PartUnmetered, "battery" to Case.Battery, "stale" to Case.Stale, "uploading" to Case.Uploading,
         "preparing" to Case.Preparing, "queued" to Case.Queued, "unread" to Case.Unread, "confirming" to Case.Confirming, "failed" to Case.Failed,
         "one-failed" to Case.Failed, "attention" to Case.NeedsAttention, "trashed" to Case.Trashed, "empty" to Case.Empty, "only-picked" to Case.OnlyPicked,
-        "some" to Case.Some, "kept" to Case.Kept, "done" to Case.Done, "done-one" to Case.Done, "held-part" to Case.Done, "card-out" to Case.Done, "interrupted" to Case.Uploading,
+        "some" to Case.Some, "kept" to Case.Kept, "done" to Case.Done, "done-one" to Case.Done, "held-part" to Case.Done, "card-out" to Case.Some, "interrupted" to Case.Uploading,
         "background-limits" to Case.Done, "signed-out" to Case.SignedOut, "session-ended" to Case.SessionEnded,
       ),
       States.mapValues { case(it.value.first) },

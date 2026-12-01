@@ -129,7 +129,7 @@ private fun Albums(state: AlbumsState, actions: AlbumActions, padding: PaddingVa
       contentPadding = PaddingValues(18.dp, padding.calculateTopPadding(), 18.dp, largePageBottom() + 120.dp),
     ) {
       if (onLater != null) item(key = "title") {
-        Box(Modifier.padding(horizontal = 6.dp)) { StepTitle(tr(S.backup_albums_title), tr(if (state.onlyPicked) S.backup_albums_title_picked else S.backup_albums_title_text)) }
+        Column(Modifier.padding(horizontal = 6.dp)) { StepTitle(tr(S.backup_albums_title), tr(if (state.onlyPicked) S.backup_albums_title_picked else S.backup_albums_title_text)) }
       }
       item(key = "legend") { Legend() }
       if (albums != null && albums.isEmpty()) item(key = "empty") {
@@ -199,12 +199,10 @@ private fun AlbumRow(album: DeviceAlbum, onChoose: (AlbumSelection) -> Unit, onV
       ) {
         Thumb(album.newest?.let { Picture(it, album.newestIsVideo) }, Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)))
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-              album.title(), Modifier.weight(1f, false), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis,
-            )
-            if (album.isCamera && !large) Text(
-              tr(S.backup_suggested), Modifier.padding(start = 8.dp).background(colors.tertiaryContainer, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
+          FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(album.title(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (album.isCamera) Text(
+              tr(S.backup_suggested), Modifier.background(colors.tertiaryContainer, CircleShape).padding(horizontal = 8.dp, vertical = 2.dp),
               color = colors.onTertiaryContainer, style = MaterialTheme.typography.labelSmall, maxLines = 1,
             )
           }

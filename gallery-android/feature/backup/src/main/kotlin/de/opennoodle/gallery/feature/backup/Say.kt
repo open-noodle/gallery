@@ -93,6 +93,8 @@ data class Said(
   val leftOut: Int = 0,
   /** Whether [count] and [safe] are known. */
   val known: Boolean = false,
+  /** A card with chosen photos is not in this phone, and they are not counted. */
+  val cardOut: Boolean = false,
 ) {
   val tone: Tone get() = case.tone
 }
@@ -163,15 +165,15 @@ fun say(s: Situation): Said {
     return if (hashingIsStuck(s.hashing)) said(Case.Unread, totals.hashing, remedy = Remedy.TryNow) else said(Case.Preparing, totals.hashing)
   }
   if (totals.confirming > 0) return said(Case.Confirming, totals.confirming)
-  return settled(status.onlyPicked, totals, progress, status.checkedAt)
+  return settled(s, totals, progress, status.checkedAt)
 }
 
 private fun away(s: Situation, totals: BackupTotals?, said: (Case, Int, Long?, Remedy?) -> Said): Said {
   val contact = s.status?.checkedAt
   if (totals == null || contact == null || !phoneIsKnown(s.index)) return said(Case.Away, 0, contact, Remedy.TryNow)
   val left = totals.waiting + totals.confirming + totals.unreadable
-  if (left > 0) return said(if (s.now - contact >= DAY) Case.AwaySince else Case.AwayWaiting, left, contact, Remedy.TryNow)
-  val last = settled(s.status.onlyPicked, totals, null, contact)
+  if (left > 0) return if (s.now - contact >= DAY) said(Case.AwaySince, left, contact, null) else said(Case.AwayWaiting, left, contact, Remedy.TryNow)
+  val last = settled(s, totals, null, contact)
   return if (last.case == Case.Done) said(Case.AwayDone, last.count, contact, Remedy.TryNow) else said(Case.Away, 0, contact, Remedy.TryNow)
 }
 
@@ -181,18 +183,19 @@ private fun stale(s: Situation, said: Said): Said {
 }
 
 /** Nothing is on its way any more. What is left is for the user, or there is nothing. */
-private fun settled(onlyPicked: Boolean, totals: BackupTotals, progress: Float?, checkedAt: Long?): Said {
+private fun settled(s: Situation, totals: BackupTotals, progress: Float?, checkedAt: Long?): Said {
   val failed = totals.failingCount + totals.unreadable
+  val cardOut = s.chosen.any { !it.mounted }
   fun said(case: Case, count: Int, remedy: Remedy? = null) =
-    Said(case, count, totals.backedUp, checkedAt, null, progress, remedy, totals.keptAsDuplicate, totals.leftOut, known = true)
+    Said(case, count, totals.backedUp, checkedAt, null, progress, remedy, totals.keptAsDuplicate, totals.leftOut, known = true, cardOut = cardOut)
   return when {
     failed > 0 -> said(Case.Failed, failed, Remedy.SeeFailed)
     totals.needsAttention > 0 -> said(Case.NeedsAttention, totals.needsAttention, Remedy.SeeAttention)
     totals.inServerTrash > 0 -> said(Case.Trashed, totals.inServerTrash, Remedy.SeeTrash)
     totals.backedUp == 0 && totals.keptAsDuplicate == 0 -> said(Case.Empty, totals.leftOut)
     totals.backedUp == 0 -> said(Case.Kept, totals.keptAsDuplicate)
-    onlyPicked -> said(Case.OnlyPicked, totals.backedUp)
-    totals.keptAsDuplicate > 0 || totals.leftOut > 0 -> said(Case.Some, totals.backedUp)
+    s.status?.onlyPicked == true -> said(Case.OnlyPicked, totals.backedUp)
+    totals.keptAsDuplicate > 0 || totals.leftOut > 0 || cardOut -> said(Case.Some, totals.backedUp)
     else -> said(Case.Done, totals.backedUp)
   }
 }
