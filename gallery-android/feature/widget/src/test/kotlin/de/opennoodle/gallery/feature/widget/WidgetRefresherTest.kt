@@ -224,9 +224,11 @@ class WidgetRefresherTest {
     set(PhotoChoice.Favorites)
     refresh()
     assertEquals(2, shownId())
+    // Both accounts may see it.
+    photos.library += photo(2)
     sessions.state.value = SessionState.Active(Session(ben, 2))
     server.error = AppError.Offline
-    failing[1] = ImageError.Unavailable(null)
+    for (n in 1..2) failing[n] = ImageError.Unavailable(null)
     refresh()
     assertNull(shown)
     server.error = null
