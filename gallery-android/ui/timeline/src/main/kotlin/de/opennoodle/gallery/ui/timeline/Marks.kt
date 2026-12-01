@@ -1,6 +1,8 @@
 package de.opennoodle.gallery.ui.timeline
 
+import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.TileFlags
+import de.opennoodle.gallery.core.model.RowKey
 
 /** What a tile of this list may be marked with. A list's own page says nothing about what all of it has in common. */
 data class MarkRules(
@@ -71,26 +73,86 @@ interface TileUploads {
   }
 }
 
-/** The selection as the grid needs it. Asked for every tile in every frame: no objects. The model behind it is slice 16a's. */
+/**
+ * The selection as the grid needs it. Asked for every tile in every frame: no objects. The model behind it is slice 16a's, and says
+ * so through [version]. Main thread.
+ */
 interface GridSelection {
+  /** Differs after every change. */
+  val version: Long
+
   /** How many, also of photos that are not in this list. */
   val size: Int
 
   fun contains(high: Long, low: Long): Boolean
 
-  /** Positions [first] until [until] of what is shown, all on or all off. */
-  fun set(first: Int, until: Int, selected: Boolean)
+  /** Positions [first] until [until] of [list], all on or all off. */
+  fun set(list: IndexSnapshot, first: Int, until: Int, selected: Boolean)
 
-  /** A drag: everything between [anchor] and [to], both included, on top of what was selected when it began. Ends with the next call of another kind. */
-  fun dragTo(anchor: Int, to: Int)
+  /** What is selected now stays so, whatever the drag does. */
+  fun dragStart()
+
+  /** Everything between two positions, both included, and what was selected when the drag began. */
+  fun dragTo(list: IndexSnapshot, anchor: Int, to: Int)
 
   fun dragEnd()
 
   object None : GridSelection {
+    override val version get() = 0L
     override val size get() = 0
     override fun contains(high: Long, low: Long) = false
-    override fun set(first: Int, until: Int, selected: Boolean) = Unit
-    override fun dragTo(anchor: Int, to: Int) = Unit
+    override fun set(list: IndexSnapshot, first: Int, until: Int, selected: Boolean) = Unit
+    override fun dragStart() = Unit
+    override fun dragTo(list: IndexSnapshot, anchor: Int, to: Int) = Unit
     override fun dragEnd() = Unit
+  }
+}
+
+/** A selection that only the grid changes. */
+class RowSelection(private val onChange: () -> Unit = {}) : GridSelection {
+  private val rows = RowSet()
+  private var before: RowSet? = null
+
+  override var version = 0L
+    private set
+  override val size get() = rows.size
+
+  override fun contains(high: Long, low: Long) = rows.contains(high, low)
+
+  override fun set(list: IndexSnapshot, first: Int, until: Int, selected: Boolean) {
+    for (i in first until until) if (selected) rows.add(list.keyHigh(i), list.keyLow(i)) else rows.remove(list.keyHigh(i), list.keyLow(i))
+    changed()
+  }
+
+  override fun dragStart() {
+    before = RowSet().also { copy -> rows.forEach { high, low -> copy.add(high, low) } }
+  }
+
+  override fun dragTo(list: IndexSnapshot, anchor: Int, to: Int) {
+    rows.clear()
+    before?.forEach { high, low -> rows.add(high, low) }
+    for (i in minOf(anchor, to)..maxOf(anchor, to)) rows.add(list.keyHigh(i), list.keyLow(i))
+    changed()
+  }
+
+  override fun dragEnd() {
+    before = null
+  }
+
+  fun add(row: RowKey) {
+    rows.add(row.high, row.low)
+    changed()
+  }
+
+  fun clear() {
+    rows.clear()
+    changed()
+  }
+
+  val keys: List<RowKey> get() = ArrayList<RowKey>(rows.size).also { list -> rows.forEach { high, low -> list += RowKey(high, low) } }
+
+  private fun changed() {
+    version++
+    onChange()
   }
 }

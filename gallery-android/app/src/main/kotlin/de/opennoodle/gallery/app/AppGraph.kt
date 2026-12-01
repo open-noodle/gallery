@@ -46,6 +46,7 @@ import de.opennoodle.gallery.core.http.StoredNetwork
 import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.http.origin
 import de.opennoodle.gallery.core.image.Images
+import de.opennoodle.gallery.core.image.serverPictures
 import de.opennoodle.gallery.core.media.AndroidMediaEvents
 import de.opennoodle.gallery.core.media.AndroidMediaSource
 import de.opennoodle.gallery.core.media.AndroidOriginals
@@ -163,7 +164,7 @@ class AppCore(
     scope, database, sessions.state, zone.state, onFailure = { log.write(LogLevel.Error, "timeline", "cannot be read", it) },
   )
   val imageSettings: ImageSettings = StoredImageSettings(app)
-  val images = Images(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
+  val images = serverPictures(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
     shownImages = images
     app.registerComponentCallbacks(object : ComponentCallbacks2 {
       override fun onTrimMemory(level: Int) = images.onTrimMemory(level)

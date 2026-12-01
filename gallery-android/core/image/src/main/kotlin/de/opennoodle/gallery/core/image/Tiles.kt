@@ -335,7 +335,7 @@ class Tiles<B : Any>(
         val result = load(photo, work.tier.side)
         picture = result.picture
         if (!result.isExact) error = ImageError.Unavailable(null)
-        else if (!photo.isLocked && photo.key !in squares) squares.put(photo.key, graphics.square(picture, Squares.SIDE))
+        else if (!photo.isLocked && photo.key !in squares) squares.put(photo, graphics.square(picture, Squares.SIDE))
         currentCoroutineContext().ensureActive()
         picture = graphics.toScreen(picture)
       }

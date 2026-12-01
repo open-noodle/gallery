@@ -8,4 +8,8 @@ dependencies {
   implementation(project(":core:image"))
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
+  implementation(libs.androidx.core)
+  implementation(libs.androidx.customview)
+  implementation(libs.compose.material3)
+  implementation(libs.coroutines.android)
 }

@@ -80,6 +80,11 @@ class IndexSnapshot(
     return IndexSnapshot(version, size, keysHigh, keysLow, days, colors, flags, sectionStarts, order, successors)
   }
 
+  /** The same photos in the same places, whatever their tiles show. */
+  fun hasSamePlaces(other: IndexSnapshot): Boolean = this === other || size == other.size && order == other.order &&
+    (keysLow === other.keysLow || keysLow.contentEquals(other.keysLow)) && (days === other.days || days.contentEquals(other.days)) &&
+    (keysHigh === other.keysHigh || keysHigh contentEquals other.keysHigh || (0 until size).all { keyHigh(it) == other.keyHigh(it) })
+
   /** The same photos in the same places with the same tiles: nothing to show anew. [version] and [successors] may differ. */
   fun shows(other: IndexSnapshot): Boolean = size == other.size && order == other.order && keysLow.contentEquals(other.keysLow) &&
     days.contentEquals(other.days) && colors.contentEquals(other.colors) && flags.contentEquals(other.flags) &&

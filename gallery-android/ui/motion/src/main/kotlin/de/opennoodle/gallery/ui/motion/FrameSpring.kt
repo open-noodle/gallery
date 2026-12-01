@@ -1,7 +1,10 @@
 package de.opennoodle.gallery.ui.motion
 
 import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.min
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
@@ -47,4 +50,14 @@ class FrameSpring(var spring: Spring, value: Float = 0f) {
     const val STEP = .004f
     const val LONGEST = .064f
   }
+}
+
+/** How far a movement from 0 to 1 has come after [seconds], as the spring plays it from rest. For many small things at once. */
+fun Spring.progress(seconds: Float): Float {
+  if (seconds <= 0f) return 0f
+  val omega = sqrt(stiffness)
+  if (damping >= 1f) return 1 - exp(-omega * seconds) * (1 + omega * seconds)
+  val damped = omega * sqrt(1 - damping * damping)
+  val value = 1 - exp(-damping * omega * seconds) * (cos(damped * seconds) + damping * omega / damped * sin(damped * seconds))
+  return if (seconds > 2f) 1f else value
 }

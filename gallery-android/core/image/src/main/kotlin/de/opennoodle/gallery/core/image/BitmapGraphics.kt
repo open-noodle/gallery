@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import java.nio.ByteBuffer
 import kotlin.math.min
 
 /** Pages and tiles as Android's bitmaps. */
@@ -43,6 +44,14 @@ object BitmapGraphics : PageGraphics<Bitmap> {
     if (picture.config == Bitmap.Config.HARDWARE) picture.width * picture.height * 4L else picture.allocationByteCount.toLong()
 
   override fun recycle(picture: Bitmap) = picture.recycle()
+
+  override fun pack(square: Bitmap): ByteArray? {
+    if (square.config != Bitmap.Config.RGB_565 || square.width != Squares.SIDE || square.height != Squares.SIDE) return null
+    return ByteArray(Squares.BYTES).also { square.copyPixelsToBuffer(ByteBuffer.wrap(it)) }
+  }
+
+  override fun unpack(pixels: ByteArray): Bitmap =
+    Bitmap.createBitmap(Squares.SIDE, Squares.SIDE, Bitmap.Config.RGB_565).apply { copyPixelsFromBuffer(ByteBuffer.wrap(pixels)) }
 
   fun hash(pixels: HashPixels): Bitmap = Bitmap.createBitmap(pixels.argb, pixels.width, pixels.height, Bitmap.Config.ARGB_8888)
 

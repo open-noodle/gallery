@@ -31,7 +31,7 @@ class DrawnGrid {
   /** It is what the grid shows, and not something that fades out over it. */
   var isMain = true
 
-  internal fun set(layout: GridLayout, level: Int, scale: Float, x: Float, y: Double, alpha: Float, covers: Boolean, isMain: Boolean) {
+  fun set(layout: GridLayout, level: Int, scale: Float, x: Float, y: Double, alpha: Float, covers: Boolean, isMain: Boolean) {
     this.layout = layout
     this.level = level
     this.scale = scale
@@ -95,7 +95,7 @@ class GridModel(
     val header = when (arrangement) {
       Arrangement.Flow -> 0f
       Arrangement.Gaps -> Levels.YEAR_GAP_DP * metrics.dp
-      Arrangement.Headings -> Levels.headingHeight(level, period, metrics.dp)
+      Arrangement.Headings -> Levels.headingHeight(level, period, metrics.dp) * metrics.textScale
     }
     return GridLayout(
       size, metrics.width, Levels.columns(level, metrics.width, metrics.dp), Levels.gap(level, metrics.dp), period, arrangement, header,
@@ -508,8 +508,9 @@ class GridModel(
 
   private fun leave(level: Int, value: Float) {
     if (value < .02f) return
+    // Never more than three grids on top of each other: each is the whole screen once more for the GPU.
     leaving.removeAll { it.level == level }
-    if (leaving.size > 1) leaving.remove(leaving.minBy { it.value })
+    if (leaving.isNotEmpty()) leaving.remove(leaving.minBy { it.value })
     leaving += Leaving(level, layout(level), value).also {
       it.holdX = holdX[level]
       it.holdY = holdY[level]

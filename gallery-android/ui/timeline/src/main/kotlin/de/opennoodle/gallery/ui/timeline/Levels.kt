@@ -66,6 +66,8 @@ data class GridMetrics(
   val head: Float = 0f,
   val foot: Float = 0f,
   val rtl: Boolean = false,
+  /** Headings have room for text this much larger. */
+  val textScale: Float = 1f,
 ) {
   /** Photos are read from below the header, not from behind it. */
   val readFrom: Float get() = topInset + minOf(head, 84 * dp)

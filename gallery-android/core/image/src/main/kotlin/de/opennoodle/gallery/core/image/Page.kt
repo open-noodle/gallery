@@ -24,6 +24,11 @@ interface PageGraphics<B : Any> {
   fun bytes(picture: B): Long
 
   fun recycle(picture: B)
+
+  /** A square's pixels, [Squares.BYTES] of them, or null when it is not of that size. */
+  fun pack(square: B): ByteArray? = null
+
+  fun unpack(pixels: ByteArray): B? = null
 }
 
 /** The pixels of one page. Cells never overlap, so different ones may be drawn at the same time. */

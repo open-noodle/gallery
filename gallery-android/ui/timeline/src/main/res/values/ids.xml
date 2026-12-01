@@ -1,0 +1,6 @@
+<resources>
+  <!-- Actions of the grid for accessibility services. -->
+  <item name="timeline_select" type="id" />
+  <item name="timeline_zoom_in" type="id" />
+  <item name="timeline_zoom_out" type="id" />
+</resources>
