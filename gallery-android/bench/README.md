@@ -59,7 +59,7 @@ there a regression beyond the noise only warns, while budgets, stalls, missing s
 `slice-3-sessions`: eight sessions of two runs of one APK over three and a half hours, 15 minutes or more apart, with nobody
 else on the tablet. The noise is the larger of two numbers: how far medians of three runs are apart, and how far sessions are.
 What was recorded does not explain the differences. Thermal status was 0 and the display at 120 Hz in every run; battery went
-from 25 to 34 °C, skin from 28 to 40 °C, brightness from 9 to 227. Pinch in jumps between about 25 and 67 ms in every session, whole
+from 25 to 34 °C, skin from 28 to 40 °C, brightness from 9 to 227. Pinch in jumps between about 25 and 67 ms within six of the eight sessions, whole
 frames of one texture upload, whatever the temperature (rank correlation 0.0). Warmer sessions had a few more slow frames in
 pinch out (0.6) and fewer in fling days (-0.4); the fastest and the slowest pinch out came from the same conditions. So no
 precondition was added to `bench.py`: waiting for a cooler tablet would not have changed the result.
