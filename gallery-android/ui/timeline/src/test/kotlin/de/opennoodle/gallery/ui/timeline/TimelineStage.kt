@@ -39,6 +39,7 @@ internal class TimelineStage {
   var options by mutableStateOf(TimelineOptions())
   var room by mutableStateOf(GridRoom(24.dp, 16.dp, 72.dp, 100.dp))
   var lane by mutableStateOf<(@Composable () -> Unit)?>(null)
+  var isShown by mutableStateOf(true)
   var reduced by mutableStateOf(false)
   var uploads by mutableStateOf<TileUploads>(TileUploads.Nothing)
   var facts by mutableStateOf<FactsLoader?>(null)
@@ -62,7 +63,7 @@ internal class TimelineStage {
       GalleryTheme(ThemeSettings(if (dark) ThemeMode.Dark else ThemeMode.Light)) {
         Box(Modifier.requiredSize(size).background(MaterialTheme.colorScheme.surface).testTag("window")) {
           state = rememberTimelineState()
-          Timeline(
+          if (isShown) Timeline(
             state, snapshot, fake.pictures, list, Modifier.fillMaxSize().testTag("grid"), room, options, facts, selection, selected, uploads, null, listener, lane = lane,
           )
         }

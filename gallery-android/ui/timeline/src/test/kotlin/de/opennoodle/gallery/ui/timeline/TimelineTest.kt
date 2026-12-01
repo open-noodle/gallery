@@ -140,6 +140,21 @@ class TimelineTest {
     assertEquals(y, view.rectOf(was.model.snapshot!!.key(2500))!!.top, 2f)
   }
 
+  @Test fun `a grid that went and comes again is where it was`() {
+    stage.snapshot = photos(5000)
+    compose.setContent { stage.Show() }
+    compose.waitForIdle()
+    compose.runOnIdle { view.jumpTo(2500) }
+    compose.waitForIdle()
+    val row = view.model.snapshot!!.key(2500)
+    val y = view.rectOf(row)!!.top
+    stage.isShown = false
+    compose.waitForIdle()
+    stage.isShown = true
+    compose.waitForIdle()
+    assertEquals(y, view.rectOf(row)?.top ?: -1f, 2f)
+  }
+
   @Test fun `another list starts at the top`() {
     stage.snapshot = photos(5000)
     compose.setContent { stage.Show() }

@@ -133,8 +133,8 @@ class MarksTest {
     album("camera", camera = true)
     val video = file("clip", "camera", type = "video")
     val gif = file("moving", "camera", style = "imageAnimated")
+    file("secret", "camera", type = "video")
     asset("secret", visibility = "locked")
-    file("secret", "camera")
     val found = db.read { tileMarks(listOf(RowKey(0, video), RowKey(0, gif)), session.account) }
     assertEquals(listOf(video, gif), found.map { it.row.low })
     assertEquals(listOf(false, true), found.map { it.isAnimated })
