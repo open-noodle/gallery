@@ -6,6 +6,7 @@
   import { handleError } from '#lib/utils/handle-error.ts';
   import { searchNameLocal } from '#lib/utils/person.ts';
   import { type PersonResponseDto } from '@immich/sdk';
+  import { onDestroy } from 'svelte';
   import { t } from 'svelte-i18n';
 
   let searchedPeople: PersonResponseDto[] = [];
@@ -34,6 +35,7 @@
     }
     showLoadingSpinner = false;
   };
+  onDestroy(cancelPreviousRequest);
 
   interface Props {
     searchName: string;

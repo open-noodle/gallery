@@ -36,7 +36,8 @@ it.
   owner-only search (`PersonRepository.getByName`).
 - `PeopleSearch.svelte` calls `searchPersonAfterPause` instead of `searchPerson` and `isPeopleSearchComplete` instead of
   the 100-row rule. `cancelPreviousRequest` also hides the spinner, because an aborted call no longer reaches its
-  `finally` (needed when the field is cleared while a search runs).
+  `finally` (needed when the field is cleared while a search runs). `onDestroy(cancelPreviousRequest)` cancels a waiting
+  or running search when the field closes, so no request goes out after the field is gone.
 - `findPeopleNamed(name)` is the rename lookup. A failure is logged with `console.error` and returns no candidates, so
   the rename continues without a merge offer.
 - The person page keeps the name field open while the lookup runs: `isRenaming` shows the Done button as loading and

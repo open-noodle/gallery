@@ -74,4 +74,14 @@ describe('PeopleSearch (Gallery request handling)', () => {
 
     expect(sdkMock.searchPerson).toHaveBeenCalledTimes(1);
   });
+
+  it('sends nothing when the field closes during the pause', async () => {
+    const rendered = await renderSearch();
+
+    await userEvent.type(page.getByPlaceholder('name_or_nickname'), 'ann');
+    await rendered.unmount();
+    await pause();
+
+    expect(sdkMock.searchPerson).not.toHaveBeenCalled();
+  });
 });
