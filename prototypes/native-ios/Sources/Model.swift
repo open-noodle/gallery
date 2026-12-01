@@ -27,6 +27,8 @@ struct Toast: Identifiable {
   var live: Set<Int> = [2]
   var focus = UnitPoint.center
   @ObservationIgnored var top = 0
+  /// The scrubber of Months or Years is held.
+  @ObservationIgnored var scrubbing = false
   var titleMonth = -1
   /// The day at the top, when days are labels and there is no heading to read it from.
   var titleDay: String?
@@ -93,13 +95,16 @@ struct Toast: Identifiable {
     }
     titleAt = now
     // While scrubbing the drop rolls; the title just follows.
-    if view?.scrubbing == true { titleMonth = m } else { withAnimation(Policy.move(Motion.snappy)) { titleMonth = m } }
+    if view?.scrubbing == true || scrubbing { titleMonth = m } else { withAnimation(Policy.move(Motion.snappy)) { titleMonth = m } }
   }
 
   func go(_ to: Int, at: UnitPoint = .center) {
     if to == mode || lib.size == 0 { return }
     focus = at
-    if to == 2 { view?.jump(top) }
+    if to == 2 {
+      view?.jump(top)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [self] in if mode == 2 { view?.claim() } }
+    }
     if live.contains(to) { jumps += 1 } else { live.insert(to) }
     let from = mode
     withAnimation(Policy.move(Motion.snappy)) { mode = to }

@@ -25,6 +25,7 @@ stack as theirs, and screens that do not depend on what sits under them.
 | Opening and closing a photo is as energetic as today's app, memories too | Today: gentle spring squeezed into 300 ms, there in 82 ms, 7.6% over. Now a real spring of 1100 / .635, there in 88 ms |
 | Zooming in All must not jump around | Two grids blending, dates over photos and gaps opening were distracting. Owner likes the calmer zooming below |
 | The furthest out, a gap between years and no label | A year label was hard to see and turned up in the middle of the screen |
+| The scrubber is on Months and Years too | The same one; the drop shows month and year, or the year alone |
 | Long-press selects photos | Over the iOS preview with a menu, so it stays as in today's app |
 
 The timeline decisions from the Android report apply unchanged.
@@ -75,6 +76,8 @@ Panel, "Dates and zooming": headings as before, **labels when dense** (default),
   The outgoing one has an opaque background, so there is no double exposure.
 - 64 px squares of photos seen lately are kept in memory (64 MB), and the next denser level is prepared while nothing moves and the
   current one is complete. Without that, a short dissolve uncovers colour blocks.
+- Photos do not slide sideways (owner). The pinched photo has another column at every density, so it is not followed: the cell under the
+  fingers is a cell of both grids, every cell lies on a cell, and only its photo fades to another, over 260 ms.
 - Both ends of the list stay pinned, so nothing snaps back after a pinch.
 
 Left: the densest level on an iPad is about 2,000 photos, so part of the screen is still colours for around half a second. An on-disk cache

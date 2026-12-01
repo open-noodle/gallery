@@ -310,7 +310,7 @@ final class LevelLayer: Still {
   }
 }
 
-final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
+final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate, ScrubOwner {
   let scroll = UIScrollView()
   private let canvas = CALayer()
   private let canvasView = UIView()
@@ -419,12 +419,10 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     link = l
     wake()
     // The system's tab bar folds with the content scroll view of the page it shows.
-    var r: UIResponder? = self
-    while let n = r?.next {
-      (n as? UIViewController)?.setContentScrollView(scroll, for: .bottom)
-      r = n
-    }
+    claim()
   }
+
+  func claim() { if window != nil { ScrubberView.follow(scroll, from: self) } }
 
   private final class Proxy {
     weak var v: TimelineView?
@@ -732,8 +730,20 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
       // Two layouts, both scaled so the pinched photo has the same size and place in each, cross-faded.
       let a = Int(zoom.rounded(.down)).clamped(0, last), b = min(last, a + 1), f = zoom - Double(a)
       let la = layout(a), lb = layout(b), pitch = pitchAt(zoom)
-      let ax = la.left(anchor) + la.cell / 2, bx = lb.left(anchor) + lb.cell / 2
-      let px = ax + (bx - ax) * f
+      // The pinched photo has another column at every density; following it would slide everything sideways. Instead
+      // the cell under the fingers is a cell of both grids, so every cell lies on a cell and only fades to another photo.
+      var ca = 0.0, cb = 0.0, px = 0.0
+      if calm {
+        ca = (fingerX / la.pitch).rounded(.down)
+        let phase = fingerX / la.pitch - ca, n = (fingerX / lb.pitch).rounded(.down)
+        cb = [n - 1, n, n + 1].filter { $0 >= 0 }.min { abs(fingerX / lb.pitch - $0 - phase) < abs(fingerX / lb.pitch - $1 - phase) }!
+        px = ca * la.pitch + (cb * lb.pitch - ca * la.pitch) * f
+      } else {
+        let ax = la.left(anchor) + la.cell / 2, bx = lb.left(anchor) + lb.cell / 2
+        ca = ax / la.pitch
+        cb = bx / lb.pitch
+        px = ax + (bx - ax) * f
+      }
       let sa = pitch / la.pitch, sb = pitch / lb.pitch
       // Neither end of the list comes away from the edge of the screen, so nothing has to snap back afterwards.
       func pin(_ g: GridLayout, _ s: Double) -> Double {
@@ -756,7 +766,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         x.zPosition = 0
         x.opacity = 1
         x.pinching(true, calm: calm)
-        x.place(px - bx * sb, anchorY - (lb.top(anchor) + lb.cell / 2) * sb + shiftB, sb, h, w, fast: false)
+        x.place(px - cb * pitch, anchorY - (lb.top(anchor) + lb.cell / 2) * sb + shiftB, sb, h, w, fast: false)
         want += x.wantPages
       }
       let x = levelLayer(a)
@@ -772,7 +782,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
         if blend != want {
           waited += dt
           if blend != 0 && blend != 1 || waited > 0.45 || (want == 1 ? levels[b]?.ready ?? true : x.ready) {
-            let d = dt / (Policy.reduced ? 0.02 : 0.15)
+            let d = dt / (Policy.reduced ? 0.02 : 0.26)
             blend = want > blend ? min(want, blend + d) : max(want, blend - d)
           }
         } else { waited = 0 }
@@ -780,7 +790,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
       let q = calm ? blend : f
       x.opacity = Float(1 - q * q * (3 - 2 * q))
       x.pinching(true, calm: calm)
-      x.place(px - ax * sa, anchorY - (la.top(anchor) + la.cell / 2) * sa + shiftA, sa, h, w, fast: false)
+      x.place(px - ca * pitch, anchorY - (la.top(anchor) + la.cell / 2) * sa + shiftA, sa, h, w, fast: false)
       want += x.wantPages
       visible = want.count
     }
@@ -816,6 +826,28 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
   func scrub(to f: Double) {
     scroll.setContentOffset(CGPoint(x: 0, y: f * maxScroll(settled)), animated: false)
+  }
+
+  var grabbable: Bool { chosen.isEmpty }
+
+  var mark: ScrubMark {
+    let m = monthAtTop
+    return ScrubMark(key: m, group: m / 12, main: Day.months[m % 12], sub: "\(m / 12)")
+  }
+
+  func items(_ a: Double, _ b: Double) -> Range<Int> {
+    let g = layout(settled), i = g.at(0, g.height * a)
+    return i..<max(i, g.at(bounds.width - 1, g.height * b)) + 1
+  }
+
+  func yearStarts() -> [(Int, Double)] {
+    let g = layout(settled), room = max(1, g.height - bounds.height)
+    var out: [(Int, Double)] = []
+    for i in g.flow ? g.marks : g.starts {
+      let y = Int(lib!.month[i]) / 12
+      if out.last?.0 != y { out.append((y, (g.flow ? g.top(i) : g.top(i) - g.header) / room)) }
+    }
+    return out
   }
 
   var monthAtTop: Int { Int(lib!.month[layout(settled).at(rtl ? bounds.width - 1 : 0, offset + head + 20)]) }
@@ -862,6 +894,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
   private var anchor = 0
   private var anchorY = 0.0
+  private var fingerX = 0.0
   private var cellWant = 0.0
   private var zoomSpring = Spring1(Motion.density, 2)
 
@@ -894,6 +927,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     if !zooming {
       let g = layout(settled)
       anchor = g.at(p.x, offset + p.y)
+      fingerX = Double(p.x)
       anchorY = g.top(anchor) - offset - slip + g.cell / 2
       slip = 0
       zooming = true
@@ -991,8 +1025,8 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
       covering -= 1
       let o = x.opacity
       x.opacity = 0
-      x.add(fadeIn(from: o, 0.15), forKey: "out")
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { x.clear() }
+      x.add(fadeIn(from: o, 0.24), forKey: "out")
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { x.clear() }
     }
   }
 

@@ -174,6 +174,65 @@ struct CardSlot: Identifiable {
   let id: Int, kind: Kind, rect: CGRect, period: Period
 }
 
+/// The cards as something to scrub.
+private final class CardOwner: ScrubOwner {
+  var head = 100.0, rtl = false, look = Look()
+  var lib: Library?
+  var slots: [CardSlot] = []
+  var height = 1.0, viewport = 1.0, y = 0.0
+  var yearly = false
+  var go: (Double) -> Void = { _ in }
+  weak var view: ScrubberView?
+
+  private var room: Double { max(1, height - viewport) }
+  var scrollable: Bool { lib != nil && height > viewport * 1.6 }
+  var grabbable: Bool { true }
+  var fraction: Double { (y / room).clamped(0, 1) }
+
+  var mark: ScrubMark {
+    let p = (slots.first { $0.kind == .card && $0.rect.midY > y + head } ?? slots.last { $0.kind == .card })?.period
+    let m = p?.month ?? 0
+    return yearly ? ScrubMark(key: m / 12, group: m / 12, main: "\(m / 12)", sub: "") : ScrubMark(key: m, group: m / 12, main: Day.months[m % 12], sub: "\(m / 12)")
+  }
+
+  func scrub(to f: Double) {
+    y = f * room
+    go(y)
+  }
+
+  func wake() { view?.wake() }
+
+  func items(_ a: Double, _ b: Double) -> Range<Int> {
+    let at = height * a, c = slots.first { $0.kind == .card && $0.rect.maxY > at } ?? slots.last { $0.kind == .card }!
+    let h = max(1, Double(c.rect.height)), f = ((at - c.rect.minY) / h).clamped(0, 0.999)
+    let i = c.period.start + Int(f * Double(c.period.count))
+    return i..<min(lib!.size, max(i + 1, i + Int((b - a) * height / h * Double(c.period.count))))
+  }
+
+  func yearStarts() -> [(Int, Double)] {
+    var out: [(Int, Double)] = []
+    for c in slots where out.last?.0 != c.period.year { out.append((c.period.year, (c.rect.minY - head) / room)) }
+    return out
+  }
+}
+
+private struct CardScrubber: UIViewRepresentable {
+  let owner: CardOwner
+  func makeUIView(context: Context) -> ScrubberView {
+    let v = ScrubberView()
+    v.scrubber.owner = owner
+    owner.view = v
+    return v
+  }
+
+  func updateUIView(_ v: ScrubberView, context: Context) {
+    owner.look.resolve(v.traitCollection, tint: UIColor(Color.accentColor))
+    owner.rtl = Proto.shared.rtl
+    owner.view = v
+    v.scrubber.reset()
+  }
+}
+
 /// Cards at positions worked out beforehand. A lazy grid guesses the height of what it has not built, opens in the wrong
 /// place and corrects itself on screen; here there is nothing to guess.
 private struct CardScroll<V: View>: View {
@@ -185,6 +244,7 @@ private struct CardScroll<V: View>: View {
   @State private var view: CGFloat
   @State private var byHand = false
   @State private var pinching = false
+  @State private var owner = CardOwner()
 
   init(
     s: SurfaceState, mode: Int, slots: [CardSlot], height: CGFloat, head: CGFloat, viewport: CGFloat, cols: Int, most: Int,
@@ -215,8 +275,21 @@ private struct CardScroll<V: View>: View {
     return (top - head).clamped(0, max(0, height - viewport))
   }
 
+  private func claim() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { if s.mode == mode { owner.view?.claim() } } }
+
+  private func setUp() {
+    owner.head = Double(head)
+    owner.slots = slots
+    owner.height = Double(height)
+    owner.viewport = Double(view)
+    owner.lib = s.lib
+    owner.yearly = mode == 0
+    owner.go = { pos.scrollTo(y: CGFloat($0)) }
+  }
+
   var body: some View {
     let lo = y - view * 0.7, hi = y + view * 1.7
+    let _ = setUp()
     ScrollView {
       ZStack(alignment: .topLeading) {
         Color.clear.frame(height: height)
@@ -229,6 +302,17 @@ private struct CardScroll<V: View>: View {
     }
     .scrollPosition($pos)
     .scrollDisabled(pinching)
+    .scrollIndicators(.hidden)
+    .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, at in
+      let scrubbing = owner.view?.scrubber.active == true
+      if !scrubbing { owner.y = Double(at) }
+      if byHand || scrubbing {
+        owner.view?.scrubber.moved()
+        owner.wake()
+      }
+      s.scrubbing = scrubbing
+    }
+    .overlay { CardScrubber(owner: owner) }
     .onScrollGeometryChange(for: CGSize.self) { CGSize(width: ($0.contentOffset.y / 60).rounded() * 60, height: $0.containerSize.height) } action: { _, v in
       y = v.width
       view = max(400, v.height)
@@ -236,12 +320,16 @@ private struct CardScroll<V: View>: View {
     }
     // Only a finger moves the place the three views share; opening a view never does.
     .onScrollPhaseChange { _, p in byHand = p == .tracking || p == .interacting || p == .decelerating }
-    .onAppear { s.hold = nil }
+    .onAppear {
+      s.hold = nil
+      claim()
+    }
+    .onChange(of: s.mode) { if s.mode == mode { claim() } }
     .onChange(of: s.jumps) { pos.scrollTo(y: CardScroll.offset(slots, s.top, head, height, view)) }
   }
 
   private func track(_ at: CGFloat) {
-    guard byHand, s.mode == mode, let c = slots.first(where: { $0.kind == .card && $0.rect.midY > at + head }), !c.period.contains(s.top) else { return }
+    guard byHand || owner.view?.scrubber.active == true, s.mode == mode, let c = slots.first(where: { $0.kind == .card && $0.rect.midY > at + head }), !c.period.contains(s.top) else { return }
     s.top = c.period.start
     s.setTitle(force: false)
   }

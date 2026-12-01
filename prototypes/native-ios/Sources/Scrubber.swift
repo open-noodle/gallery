@@ -1,9 +1,32 @@
 import UIKit
 
+/// What the drop says at one place: a month and its year, or a year alone.
+struct ScrubMark: Equatable {
+  let key: Int, group: Int, main: String, sub: String
+}
+
+/// Something that scrolls through time: the grid, or the cards of Months and Years.
+protocol ScrubOwner: AnyObject {
+  var head: Double { get }
+  var rtl: Bool { get }
+  var look: Look { get }
+  var lib: Library? { get }
+  var scrollable: Bool { get }
+  var grabbable: Bool { get }
+  var fraction: Double { get }
+  var mark: ScrubMark { get }
+  func scrub(to f: Double)
+  func wake()
+  /// The items around a place in the whole height, 0 to 1.
+  func items(_ a: Double, _ b: Double) -> Range<Int>
+  /// Where each year starts, 0 to 1.
+  func yearStarts() -> [(Int, Double)]
+}
+
 /// The library as a ribbon of its own colours. At rest a sliver of glass on the edge. Held, it swells into a lens over the
 /// ribbon and the month pulls out of it like a drop, trails the finger, and melts back on release.
 final class Scrubber: UIView, UIGestureRecognizerDelegate {
-  weak var owner: TimelineView?
+  weak var owner: (any ScrubOwner)?
   private let ribbon = CALayer()
   private let scrim = CAGradientLayer()
   private var bars: [CALayer] = []
@@ -27,7 +50,8 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
   private var built = false
   private var shown = Spring1(Motion.snappy), grab = Spring1(Scrubber.pull), trail = Spring1(Scrubber.drag), pop = Spring1(Motion.bouncy)
   private var lastMove = 0.0
-  private var month = 0, shownMonth = -1
+  private var spot = ScrubMark(key: 0, group: 0, main: "", sub: "")
+  private var seen: ScrubMark?
   private var rolledAt = 0.0
   private var grabAt = 0.0
   private var tinted = -1
@@ -77,7 +101,7 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
   private func x(_ fromEdge: Double) -> Double { rtl ? fromEdge : Double(bounds.width) - fromEdge }
 
   override func point(inside p: CGPoint, with event: UIEvent?) -> Bool {
-    active || (shown.value > 0.3 && (owner?.chosen.isEmpty ?? false) && (rtl ? p.x < 44 : p.x > bounds.width - 44) && abs(p.y - handleY) < 40)
+    active || (shown.value > 0.3 && (owner?.grabbable ?? false) && (rtl ? p.x < 44 : p.x > bounds.width - 44) && abs(p.y - handleY) < 40)
   }
 
   func moved() { lastMove = CACurrentMediaTime() }
@@ -91,21 +115,21 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
       active = true
       grabAt = handleY - y // keep the handle where it was grabbed
       build()
-      month = o.monthAtTop
+      spot = o.mark
       roll(force: true)
       trail.snap(handleY)
       Haptics.dragStart()
       o.wake()
     case .changed:
       o.scrub(to: ((y + grabAt - top) / (bottom - top)).clamped(0, 1))
-      let m = o.monthAtTop
-      if m != month {
-        if m / 12 != month / 12 {
+      let m = o.mark
+      if m != spot {
+        if m.group != spot.group {
           // A new year kicks the drop.
           pop.speed += 5
           Haptics.tick()
         } else { Haptics.fastTick() }
-        month = m
+        spot = m
         roll(force: false)
       }
       o.wake()
@@ -117,18 +141,18 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
     }
   }
 
-  /// The month rolls in the direction of travel, at most ten times a second.
+  /// The text rolls in the direction of travel, at most ten times a second.
   private func roll(force: Bool) {
-    let now = CACurrentMediaTime()
-    if !force && now - rolledAt < 0.1 {
-      DispatchQueue.main.asyncAfter(deadline: .now() + 0.11) { [weak self] in if let self, active, shownMonth != month { roll(force: false) } }
+    let t = CACurrentMediaTime()
+    if !force && t - rolledAt < 0.1 {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.11) { [weak self] in if let self, active, seen != spot { roll(force: false) } }
       return
     }
-    if shownMonth == month { return }
-    let older = month < shownMonth, newYear = month / 12 != shownMonth / 12
-    rolledAt = now
-    shownMonth = month
-    func set(_ l: UILabel, _ t: String, _ move: Bool) {
+    if seen == spot && !force { return }
+    let older = spot.key < (seen?.key ?? spot.key), changed = spot.sub != seen?.sub
+    rolledAt = t
+    seen = spot
+    func set(_ l: UILabel, _ text: String, _ move: Bool) {
       if move && !force && !Policy.reduced {
         let a = CATransition()
         a.type = .push
@@ -137,25 +161,23 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
         a.timingFunction = CAMediaTimingFunction(name: .easeOut)
         l.layer.add(a, forKey: "roll")
       }
-      l.text = t
+      l.text = text
     }
-    set(monthLabel, Day.months[month % 12], true)
-    set(yearLabel, "\(month / 12)", newYear)
+    set(monthLabel, spot.main, true)
+    set(yearLabel, spot.sub, changed)
   }
 
   private func build() {
     guard let o = owner, let lib = o.lib, !built, lib.size > 0 else { return }
     built = true
-    let g = o.layout(o.settled)
     ribbon.sublayers?.forEach { $0.removeFromSuperlayer() }
     bars = []
     colors = []
     swell = Array(repeating: Spring1(Scrubber.wake), count: count)
     for k in 0..<count {
-      let y0 = g.height * Double(k) / Double(count)
-      let a = g.at(0, y0), b = max(a, g.at(bounds.width - 1, y0 + g.height / Double(count)))
-      var best = lib.color[a], score: Float = -1
-      for i in stride(from: a, through: b, by: max(1, (b - a) / 24)) {
+      let r = o.items(Double(k) / Double(count), Double(k + 1) / Double(count))
+      var best = lib.color[r.lowerBound], score: Float = -1
+      for i in stride(from: r.lowerBound, to: r.upperBound, by: max(1, r.count / 24)) {
         let c = HSV(lib.color[i])
         let s = c.s * 0.8 + c.v * 0.2
         if s > score {
@@ -173,13 +195,9 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
       colors.append(c.ui)
     }
     years = []
-    var prev = Int32.min, prevY = -1e9
-    let firsts = g.flow ? g.marks : g.starts
-    for i in firsts {
-      let yr = lib.month[i] / 12
-      if yr == prev { continue }
-      prev = yr
-      let y = top + (bottom - top) * ((g.flow ? g.top(i) : g.top(i) - g.header) / max(1, g.height - Double(bounds.height))).clamped(0, 1)
+    var prevY = -1e9
+    for (yr, f) in o.yearStarts() {
+      let y = top + (bottom - top) * f.clamped(0, 1)
       if y - prevY < 26 { continue }
       prevY = y
       let t = CATextLayer()
@@ -276,7 +294,8 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
       yearLabel.textColor = o.look.ink.withAlphaComponent(0.65)
       monthLabel.sizeToFit()
       yearLabel.sizeToFit()
-      let text = Double(monthLabel.bounds.width + 7 + yearLabel.bounds.width)
+      let space: CGFloat = spot.sub.isEmpty ? 0 : 7
+      let text = Double(monthLabel.bounds.width + space + yearLabel.bounds.width)
       let full = text + 44
       dropWidth += (full - dropWidth) * (1 - pow(0.7, dt * 60))
       if abs(full - dropWidth) > 0.5 { moving = true }
@@ -289,8 +308,8 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
       let start = (Double(drop.bounds.width) - text) / 2, mid = Double(drop.bounds.height) / 2
       let mw = Double(monthLabel.bounds.width), yw = Double(yearLabel.bounds.width)
       line.frame = CGRect(x: start, y: mid - 14, width: text, height: 28)
-      monthLabel.center = CGPoint(x: rtl ? yw + 7 + mw / 2 : mw / 2, y: 14)
-      yearLabel.center = CGPoint(x: rtl ? yw / 2 : mw + 7 + yw / 2, y: 14)
+      monthLabel.center = CGPoint(x: rtl ? yw + Double(space) + mw / 2 : mw / 2, y: 14)
+      yearLabel.center = CGPoint(x: rtl ? yw / 2 : mw + Double(space) + yw / 2, y: 14)
       let a = ((solid - 0.35) / 0.4).clamped(0, 1)
       monthLabel.alpha = a
       yearLabel.alpha = a
@@ -302,4 +321,84 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
   }
 
   private var dropWidth = 120.0
+}
+
+/// The scrubber over a SwiftUI scroll view, with a clock of its own.
+final class ScrubberView: UIView {
+  let scrubber = Scrubber()
+  private var link: CADisplayLink?
+  private var last = 0.0
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    addSubview(scrubber)
+  }
+
+  required init?(coder: NSCoder) { fatalError() }
+
+  private final class Proxy {
+    weak var v: ScrubberView?
+    init(_ v: ScrubberView) { self.v = v }
+    @objc func tick(_ l: CADisplayLink) { v?.tick(l) }
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    link?.invalidate()
+    link = nil
+    guard window != nil else { return }
+    let l = CADisplayLink(target: Proxy(self), selector: #selector(Proxy.tick(_:)))
+    l.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
+    l.add(to: .main, forMode: .common)
+    l.isPaused = true
+    link = l
+  }
+
+  func wake() { link?.isPaused = false }
+
+  /// The system's tab bar folds with the scroll view this lies over.
+  func claim() {
+    guard window != nil else { return }
+    var v: UIView? = superview
+    while let x = v {
+      if let s = ScrubberView.find(x, 3) {
+        ScrubberView.follow(s, from: self)
+        return
+      }
+      v = x.superview
+    }
+  }
+
+  private static func find(_ v: UIView, _ depth: Int) -> UIScrollView? {
+    for c in v.subviews {
+      if let s = c as? UIScrollView, !(s.superview is TimelineView), s.bounds.height > 300 { return s }
+      if depth > 0, !(c is TimelineView), let s = find(c, depth - 1) { return s }
+    }
+    return nil
+  }
+
+  static func follow(_ s: UIScrollView, from v: UIView) {
+    var r: UIResponder? = v
+    while let n = r?.next {
+      (n as? UIViewController)?.setContentScrollView(s, for: .bottom)
+      r = n
+    }
+  }
+
+  private func tick(_ l: CADisplayLink) {
+    let dt = min(0.05, max(0.004, l.timestamp - last))
+    last = l.timestamp
+    if !scrubber.step(dt) { l.isPaused = true }
+  }
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    if scrubber.frame != bounds {
+      scrubber.frame = bounds
+      scrubber.reset()
+    }
+  }
+
+  /// Only the handle takes touches; everything else belongs to the list underneath.
+  override func point(inside p: CGPoint, with e: UIEvent?) -> Bool { scrubber.point(inside: p, with: e) }
 }
