@@ -60,8 +60,11 @@ class MapOnDeviceTest {
     server.dispatcher = object : Dispatcher() {
       override fun dispatch(request: RecordedRequest): MockResponse = when (request.url.encodedPath) {
         "/style.json" -> MockResponse.Builder().addHeader("Content-Type", "application/json").body(
-          """{"version":8,"sources":{"s":{"type":"geojson","data":{"type":"FeatureCollection","features":[]},"attribution":"<a href=\"https://example.org/\">Example</a>"}},""" +
-            """"layers":[{"id":"g","type":"background","paint":{"background-color":"#00c800"}},{"id":"c","source":"s","type":"circle"}]}""",
+          """{"version":8,"sources":{"s":{"type":"vector","url":"${server.url("/tiles.json")}"}},"layers":[""" +
+            """{"id":"g","type":"background","paint":{"background-color":"#00c800"}},{"id":"c","source":"s","source-layer":"x","type":"circle"}]}""",
+        ).build()
+        "/tiles.json" -> MockResponse.Builder().addHeader("Content-Type", "application/json").body(
+          """{"tilejson":"2.0.0","tiles":["${server.url("/")}t/{z}/{x}/{y}.pbf"],"minzoom":0,"maxzoom":14,"attribution":"<a href=\"https://example.org/\">Example</a>"}""",
         ).build()
         else -> MockResponse.Builder().code(404).build()
       }
@@ -190,8 +193,9 @@ class MapOnDeviceTest {
     set { state.zoomBy(-2.0) }
     wait("out") { state.position!!.zoom < zoom - 1.9 }
     set { state.moveTo(MapPosition(GeoPoint(0.0, 0.0), 0.0)) }
-    wait("the world") { state.position!!.zoom < .01 }
-    assertTrue("${state.visible}", GeoPoint(0.0, 179.0) in state.visible!! && GeoPoint(0.0, -179.0) in state.visible!!)
+    // As far as the map fills the window.
+    wait("the world") { state.position!!.zoom < 1.2 }
+    assertTrue("${state.visible}", GeoPoint(80.0, 0.0) in state.visible!! && GeoPoint(-80.0, 0.0) in state.visible!!)
   }
 
   @Test
