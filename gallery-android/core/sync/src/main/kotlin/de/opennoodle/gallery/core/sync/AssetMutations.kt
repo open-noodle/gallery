@@ -324,9 +324,8 @@ class AssetMutations(
     }
   }.await()
 
-  private fun changedAt(answer: String): Long = runCatching {
-    ((Json.parseToJsonElement(answer) as JsonObject)["profileChangedAt"] as? JsonPrimitive)?.content?.let(::parseTime)
-  }.getOrNull() ?: now()
+  private fun changedAt(answer: String): Long =
+    (SyncServer.parse(answer)?.get("profileChangedAt") as? JsonPrimitive)?.content?.let(::parseTime) ?: now()
 
   private companion object {
     /** The server takes a thousand favorites at once; and what is confirmed shows step by step. */

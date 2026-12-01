@@ -2,11 +2,11 @@ package de.opennoodle.gallery.core.sync
 
 import de.opennoodle.gallery.core.http.ApiRequest
 import de.opennoodle.gallery.core.http.HttpTransport
+import de.opennoodle.gallery.core.http.ServerJson
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
+import de.opennoodle.gallery.core.model.ServerText
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -83,11 +83,7 @@ internal class MutationServer(private val transport: HttpTransport, private val 
 
   private suspend fun json(method: String, path: List<String>, vararg body: Pair<String, JsonElement>): JsonElement? {
     val text = transport.execute(ApiRequest(method, path, body = if (body.isEmpty()) null else JsonObject(body.toMap()).toString()))
-    return try {
-      Json.parseToJsonElement(text)
-    } catch (_: SerializationException) {
-      null
-    }
+    return ServerJson.parseOrNull(text)
   }
 
   /** One answer per photo. What is already as asked is no failure. */
@@ -99,7 +95,7 @@ internal class MutationServer(private val transport: HttpTransport, private val 
         "duplicate" -> Unit
         "not_found" -> Unit
         "no_permission" -> put(asset, AppError.Forbidden)
-        else -> put(asset, AppError.Validation(reason))
+        else -> put(asset, AppError.Validation(ServerText.lines(reason)))
       }
     }
   }

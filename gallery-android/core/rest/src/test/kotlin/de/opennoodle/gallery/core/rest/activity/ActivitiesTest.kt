@@ -150,6 +150,17 @@ class ActivitiesTest {
   }
 
   @Test
+  fun `what others write cannot pass for the app's own words`() = answering({
+    200 to """[${row("one", comment = "a\\u202Eb\\u0007\\n\\n\\n\\nc" + "x".repeat(9_000), user = "B\\u2066en\\n")}]"""
+  }) { activities ->
+    activities.of(uuid("album")).refresh()
+    val one = activities.of(uuid("album")).state.value.value!!.single()
+    assertEquals("ab\n\n c", one.text.take(6))
+    assertEquals(2_000, one.text.length)
+    assertEquals("Ben", one.user!!.name)
+  }
+
+  @Test
   fun `nothing is sent by nobody`() = answering({ 201 to row("new") }) { activities ->
     sessions.signOut()
     assertEquals(AppError.Unauthorized, activities.comment(uuid("album"), null, "x").await())

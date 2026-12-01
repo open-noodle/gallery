@@ -194,7 +194,7 @@ private fun LinkCard(
         Thumbnail(link.thumbnail, pictures, RoundedCornerShape(18.dp), Modifier.width(84.dp).height(100.dp))
         Column(Modifier.weight(1f).padding(start = 14.dp, top = 2.dp), Arrangement.spacedBy(4.dp)) {
           Text(titleOf(link), color = colors.primary, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-          if (link.options.description.isNotEmpty()) Text(link.options.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+          if (link.description.isNotEmpty()) Text(link.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
           ExpiryLine(link)
           FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (link.options.allowUpload) Chip(tr(S.upload))

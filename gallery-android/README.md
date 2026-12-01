@@ -67,6 +67,12 @@ git add bench/results/slice-N               # CI checks them: tools/compare.py c
 - **Strings**: `tr(S.some_key)`. `S` is generated from the merged and branded `i18n/`, so a missing key does not compile.
   New strings go in `i18n/gallery/` (see `AGENTS.md`, i18n), never in `res/values`.
 
+## What a server sends
+
+Not trusted, whoever it is. `HttpTransport`, `Discovery` and `fetchMedia` bound the size of an answer (`Most`) and the depth of its
+JSON (`ServerJson`); whoever reads a body another way does the same. Text of a server's goes to a screen, a notification or a log
+through `ServerText`. Saved state holds no secret (`SignIn.withoutPassword`). Attacks: the tests named `Hostile…`.
+
 ## Database
 
 `core:db` is SQL over the bundled SQLite (why: [`specs/research/2026-12-01-native-android-database-spike.md`](../specs/research/2026-12-01-native-android-database-spike.md)).

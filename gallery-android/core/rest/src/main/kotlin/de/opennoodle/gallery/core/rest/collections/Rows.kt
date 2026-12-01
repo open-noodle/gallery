@@ -8,6 +8,7 @@ import de.opennoodle.gallery.core.api.ServerUser
 import de.opennoodle.gallery.core.api.SpaceActivity
 import de.opennoodle.gallery.core.api.SpacePerson
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.rest.bool
 import de.opennoodle.gallery.core.rest.id
 import de.opennoodle.gallery.core.rest.int
@@ -65,7 +66,7 @@ internal fun link(json: JsonObject): AlbumLink? {
 
 internal fun user(json: JsonObject): ServerUser? {
   return ServerUser(
-    json.id("id") ?: return null, json.text("name").orEmpty(), json.text("email").orEmpty(), json.text("avatarColor"), !json.text("profileImagePath").isNullOrEmpty(),
+    json.id("id") ?: return null, ServerText.line(json.text("name")), ServerText.line(json.text("email")), json.text("avatarColor"), !json.text("profileImagePath").isNullOrEmpty(),
     json.time("profileChangedAt") ?: 0,
   )
 }

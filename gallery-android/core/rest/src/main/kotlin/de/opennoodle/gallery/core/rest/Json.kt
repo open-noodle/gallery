@@ -2,11 +2,10 @@ package de.opennoodle.gallery.core.rest
 
 import de.opennoodle.gallery.core.http.ApiRequest
 import de.opennoodle.gallery.core.http.HttpTransport
+import de.opennoodle.gallery.core.http.ServerJson
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
-import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -23,14 +22,8 @@ import java.time.ZoneOffset
 // Answers read by hand, for what older servers leave out: a field that is not there, or is something else, is null.
 
 /** Null for an answer that is none. */
-internal suspend fun HttpTransport.json(method: String, path: List<String>, body: JsonObject? = null, query: List<Pair<String, Any?>> = emptyList()): JsonElement? {
-  val text = execute(ApiRequest(method, path, query, body?.toString()))
-  return try {
-    Json.parseToJsonElement(text)
-  } catch (_: SerializationException) {
-    null
-  }
-}
+internal suspend fun HttpTransport.json(method: String, path: List<String>, body: JsonObject? = null, query: List<Pair<String, Any?>> = emptyList()): JsonElement? =
+  ServerJson.parseOrNull(execute(ApiRequest(method, path, query, body?.toString())))
 
 /** What is no answer of this server's is as good as none. */
 internal suspend fun HttpTransport.rows(path: List<String>, query: List<Pair<String, Any?>> = emptyList()): List<JsonObject> =

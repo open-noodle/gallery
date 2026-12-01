@@ -114,6 +114,28 @@ class ServerFactsTest {
   }
 
   @Test
+  fun `each server is compared with its own kind`() {
+    val app = AppVersions(ServerVersion(5, 11, 1), ServerVersion(3, 4, 2))
+    for (server in listOf("gallery-5.11.1", "gallery-5.2.0", "immich-3.4.2")) {
+      assertEquals(server, server.startsWith("immich"), facts(server).isStockImmich)
+      assertNull(server, VersionMismatch.of(facts(server), app))
+    }
+    val stock = facts("immich-3.4.2")
+    val gallery = facts("gallery-5.11.1")
+    fun warning(facts: ServerFacts, version: ServerVersion) = VersionMismatch.of(facts.copy(version = version), app)
+    assertNull(warning(stock, ServerVersion(2, 7, 5)))
+    assertEquals(VersionMismatch.ServerTooOld, warning(stock, ServerVersion(1, 144, 0)))
+    assertEquals(VersionMismatch.AppTooOld, warning(stock, ServerVersion(4, 0, 0)))
+    assertNull(warning(gallery, ServerVersion(5, 0, 0)))
+    assertEquals(VersionMismatch.AppTooOld, warning(gallery, ServerVersion(6, 0, 0)))
+    // Gallery 4 has neither its marks nor what Immich has had since 3.0.
+    assertNull(warning(ServerFacts(features = ServerFeatures(passwordLogin = true)), ServerVersion(4, 53, 0)))
+    assertNull("what kind it is, is not known", VersionMismatch.of(ServerFacts(ServerVersion(3, 4, 2)), app))
+    // Not branded, as from a source tree.
+    assertEquals(VersionMismatch.ServerTooOld, warning(gallery, ServerVersion(3, 4, 2)))
+  }
+
+  @Test
   fun `versions are read and compared as the Flutter app does`() {
     assertEquals(ServerVersion(1, 2, 3), ServerVersion.parse("1.2.3"))
     for (text in listOf("v1.2.3", "V1.2.3", "1.2.3-debug", "1.2.3+build.5", "1.2.3-rc4")) {

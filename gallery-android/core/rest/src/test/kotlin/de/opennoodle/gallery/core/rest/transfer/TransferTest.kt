@@ -269,6 +269,32 @@ class TransferTest {
     for (name in listOf("", "/", "//\\", ".", "..", "  ")) assertNull(name, fileName(name))
   }
 
+  @Test
+  fun `nor is what the server calls it, anywhere it is shown`() {
+    assertEquals("photogpj.exe", fileName("photo\u202Egpj.exe"))
+    assertEquals("a b.jpg", fileName("a\n\u0000\u200Bb.jpg"))
+    val long = fileName("ü".repeat(5_000) + ".jpeg")!!
+    assertTrue(long, long.endsWith(".jpeg") && long.toByteArray().size <= 240)
+    assertTrue(fileName("x".repeat(5_000) + "." + "y".repeat(5_000))!!.toByteArray().size <= 240)
+    original("a")
+    runBlocking { Downloads(scope, session.let { sessions }, connection, phone, phone, tasks).start(listOf(photo("a", "Al\u202E\n\n${"x".repeat(5_000)}.jpg"))).await() }
+    val title = shown().first().label
+    assertTrue(title, title.length <= 200 && title.none { it.isISOControl() || it == '\u202E' })
+    assertEquals(1, phone.files.size)
+  }
+
+  @Test
+  fun `what another host answers is neither the server's word nor a reason to give up`() {
+    val bucket = MockWebServer().apply { start() }
+    for (code in listOf(401, 403, 404)) {
+      bucket.enqueue(json("""{"message":"x"}""", code))
+      before = { if (it.url.encodedPath.endsWith("/original")) MockResponse.Builder().code(302).addHeader("Location", "${bucket.url("/x")}").build() else null }
+      val result = runBlocking { downloads.start(listOf(photo("a"))).await() }
+      assertEquals(mapOf(id("a") to AppError.Unreachable), result.failed)
+    }
+    bucket.close()
+  }
+
   // Shares
 
   private val outgoing by lazy { folder.root.resolve("outgoing") }

@@ -11,6 +11,7 @@ import de.opennoodle.gallery.core.http.HttpTransport
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.collections.user
@@ -146,7 +147,7 @@ class LiveActivities(
         else -> return null
       }
       return Activity(
-        json.id("id") ?: return null, album, json.id("assetId"), type, json.text("comment").orEmpty(), json.time("createdAt") ?: 0,
+        json.id("id") ?: return null, album, json.id("assetId"), type, ServerText.page(json.text("comment")), json.time("createdAt") ?: 0,
         (json["user"] as? JsonObject)?.let(::user),
       )
     }

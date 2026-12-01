@@ -13,6 +13,7 @@ import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.bool
@@ -87,12 +88,15 @@ data class SharedLink(
   fun isExpired(now: Long): Boolean = options.expiresAt?.let { it <= now } ?: false
 
   fun address(server: String, externalDomain: String?): String = linkAddress(key, options.slug, server, externalDomain)
+
+  /** As a screen shows it. [LinkOptions.description] is what is edited. */
+  val description: String get() = ServerText.line(options.description)
 }
 
 /** [externalDomain] is what the server's administrator has set for links. */
 fun linkAddress(key: String, slug: String?, server: String, externalDomain: String?): String {
   val base = (externalDomain?.ifBlank { null } ?: server).trimEnd('/')
-  return if (slug.isNullOrEmpty()) "$base/share/$key" else "$base/s/$slug"
+  return ServerText.line(if (slug.isNullOrEmpty()) "$base/share/$key" else "$base/s/$slug")
 }
 
 class LinkResult(val error: AppError? = null, val link: SharedLink? = null) {
@@ -232,7 +236,7 @@ class LiveSharedLinks(
       val isOfAlbum = json.text("type") == "ALBUM"
       val assets = json.rows("assets")
       return SharedLink(
-        json.id("id") ?: return null, json.text("key") ?: return null, isOfAlbum, album?.text("albumName"),
+        json.id("id") ?: return null, json.text("key") ?: return null, isOfAlbum, album?.text("albumName")?.let(ServerText::line),
         if (isOfAlbum) album?.int("assetCount") else (json["assets"] as? JsonArray)?.size,
         if (isOfAlbum) album?.id("albumThumbnailAssetId") else assets.firstOrNull()?.id("id"),
         LinkOptions(

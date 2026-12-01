@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.rest.connect
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.http.ServerAddress
 import de.opennoodle.gallery.core.http.forDisplay
+import de.opennoodle.gallery.core.http.inAscii
 import de.opennoodle.gallery.core.model.AppError
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
@@ -148,9 +149,17 @@ interface SignIn {
     /** [address] as it may be shown and saved, by the parser that decides where it goes. Empty for what is no address (yet). */
     fun withoutPassword(address: String): String {
       val url = ServerAddress.parse(address)?.url ?: return ""
-      if (url.username.isEmpty() && url.password.isEmpty()) return address
+      val isBare = url.username.isEmpty() && url.password.isEmpty()
+      // "name:1234#word@host": what the parser took for a port may be a password with a "#", "/" or "?" in it.
+      if (isBare && '@' in address && portlike.containsMatchIn(address)) return ""
+      if (isBare && address.none { it == '?' || it == '#' }) return address
       return url.newBuilder().username("").password("").build().toString().removeSuffix("/")
     }
+
+    /** [address] as a question names it, so that no letter in it is taken for another. Empty for what is no address. */
+    fun inAscii(address: String): String = ServerAddress.parse(address)?.url?.inAscii().orEmpty()
+
+    private val portlike = Regex("""^\s*([A-Za-z]+://)?[^/?#@\\]*:\d""")
 
     const val DEMO = "https://demo.opennoodle.de"
 
