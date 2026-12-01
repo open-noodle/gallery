@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
+import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 import kotlin.math.ceil
 import kotlin.math.max
@@ -58,7 +59,7 @@ internal fun Bitmap.forWidget(box: WidgetBox): ByteArray {
   val plan = PicturePlan.of(PixelSize(width, height), box)
   val left = ((width - plan.keep.width) / 2.0).roundToInt()
   val top = ((height - plan.keep.height) / 2.0).roundToInt()
-  val out = Bitmap.createBitmap(plan.size.width, plan.size.height, Bitmap.Config.ARGB_8888)
+  val out = createBitmap(plan.size.width, plan.size.height)
   Canvas(out).drawBitmap(
     this, Rect(left, top, left + plan.keep.width, top + plan.keep.height), Rect(0, 0, out.width, out.height),
     Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG),

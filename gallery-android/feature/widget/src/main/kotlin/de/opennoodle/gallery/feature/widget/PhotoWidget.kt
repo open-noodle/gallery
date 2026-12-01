@@ -56,7 +56,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.LocalDate
@@ -89,10 +88,10 @@ sealed class PhotoWidget(val kind: WidgetKind) : GlanceAppWidget() {
       }
       val views = remember { combine(widgets.session, widgets.store.state) { session, all -> widgetView(session, all[widgetId] ?: StoredWidget()) }.distinctUntilChanged() }
       val view by views.collectAsState(widgets.view(widgetId))
-      val theme by remember { widgets.theme.map { it.preset }.distinctUntilChanged() }.collectAsState(widgets.theme.value.preset)
+      val theme by widgets.theme.collectAsState()
       // The one before stays until the next is read.
       val bitmap by produceState(first, view) { value = view.picture(widgets.store) }
-      val colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) GlanceTheme.colors else remember(theme) { widgetColors(theme) }
+      val colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) GlanceTheme.colors else remember(theme.preset) { widgetColors(theme.preset) }
       WidgetContent(view, bitmap, widgets.strings(), colors, actionStartActivity(intent(widgets, view)))
     }
   }

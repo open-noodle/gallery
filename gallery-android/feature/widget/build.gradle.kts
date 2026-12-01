@@ -13,6 +13,7 @@ dependencies {
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
   implementation(libs.activity.compose)
+  implementation(libs.androidx.core)
   implementation(libs.coroutines.android)
   implementation(libs.glance.appwidget)
   implementation(libs.glance.material3)
