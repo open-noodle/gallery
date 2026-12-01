@@ -71,11 +71,14 @@ class ScannerTest {
     }
     assertEquals(3, scan().skipped)
     assertEquals(listOf("good.jpg"), names())
+    // None of this moves a generation.
     phone.offload(cloud, false)
+    assertEquals(2, scan().skipped)
+    assertEquals(listOf("cloud.jpg", "good.jpg"), names())
+    restart()
     phone.row = honest
-    phone.add("new.jpg")
     assertEquals(0, scan().skipped)
-    assertEquals(listOf("blank.jpg", "cloud.jpg", "good.jpg", "new.jpg", "rooted.jpg"), names())
+    assertEquals(listOf("blank.jpg", "cloud.jpg", "good.jpg", "rooted.jpg"), names())
   }
 
   // Changes
@@ -263,6 +266,36 @@ class ScannerTest {
     // The three that were left, then the one that changed.
     assertEquals(listOf(3, 4), progress.map { it.second })
     assertEquals(null, store.pass(PRIMARY))
+  }
+
+  @Test
+  fun `a pass that is interrupted twice still finds what changed before the second time`() = rig {
+    for (i in 1..9) phone.add("$i.jpg")
+    for (i in 1..2) {
+      mortal.dieAt = 1
+      scan()
+      restart()
+      phone.edit(phone.files[8], "edited $i")
+      phone.edit(phone.files[0], "also edited $i")
+    }
+    scanned()
+    assertEquals("edited 2".length.toLong(), row("9.jpg").size)
+    assertEquals("also edited 2".length.toLong(), row("1.jpg").size)
+  }
+
+  @Test
+  fun `what changes while an interrupted pass goes on is found, however often it is interrupted`() = rig {
+    for (i in 1..9) phone.add("$i.jpg")
+    mortal.dieAt = 1
+    scan()
+    restart()
+    // Behind what was read, and then a page more is read before the next interruption.
+    phone.edit(phone.files[8], "edited")
+    mortal.dieAt = 1
+    scan()
+    restart()
+    scanned()
+    assertEquals("edited".length.toLong(), row("9.jpg").size)
   }
 
   @Test

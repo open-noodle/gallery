@@ -9,6 +9,8 @@ dependencies {
 }
 
 tasks.test {
+  // More of RandomTest, or one of its sequences again: -Psequences=… -Pseed=…
+  for (name in listOf("sequences", "seed")) providers.gradleProperty(name).orNull?.let { systemProperty("gallery.$name", it) }
   if (providers.gradleProperty("benchmark").isPresent) {
     systemProperty("gallery.benchmark", "true")
     outputs.upToDateWhen { false }

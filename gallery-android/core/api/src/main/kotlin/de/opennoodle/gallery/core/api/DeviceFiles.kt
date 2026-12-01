@@ -119,7 +119,7 @@ interface OriginalFile : AutoCloseable {
 class OriginalsNotAllowedException(cause: Throwable? = null) : Exception(cause)
 
 /** The one way to read a file that is hashed or uploaded: the two must see the same bytes. */
-interface DeviceOriginals {
+fun interface DeviceOriginals {
   /**
    * @throws OriginalsNotAllowedException without the permission to read photos with their location
    * @throws java.io.FileNotFoundException when there is no such file

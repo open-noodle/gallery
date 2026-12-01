@@ -171,7 +171,8 @@ class Phone : MediaSource, DeviceOriginals {
 
   override suspend fun head(volume: String): Checkpoint {
     reading()
-    val store = volumes[volume]?.takeIf { it.mounted } ?: throw MediaReadException("no volume $volume")
+    // Answers for a card that is out, too.
+    val store = volumes[volume] ?: throw MediaReadException("no volume $volume")
     return Checkpoint(store.version, store.generation)
   }
 

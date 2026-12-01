@@ -76,8 +76,9 @@ class DeviceScanner(
     val head = source.head(volume)
     val done = store.checkpoint(volume)?.takeIf { it.version == head.version && it.generation in 0..head.generation }
     val partial = access.media == MediaAccess.Partial
-    // That a file can be read again moves no generation.
-    if (done == head && !partial && store.known(volume, head.version).unavailable.isEmpty()) return
+    // That the bytes of a file are there again moves no generation. Whether any are missing is only known once this process has
+    // looked.
+    if (done == head && !partial && skipped[volume] == 0) return
 
     var seen = 0
     suspend fun read(next: (Long) -> RowQuery, from: Long, pass: Checkpoint?) {
