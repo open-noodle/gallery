@@ -11,9 +11,13 @@ import de.opennoodle.gallery.app.platform.ClientCertificates
 import de.opennoodle.gallery.app.platform.DeviceZone
 import de.opennoodle.gallery.app.platform.KeystoreCipher
 import de.opennoodle.gallery.app.platform.LanguageSetting
+import de.opennoodle.gallery.app.platform.PictureFile
+import de.opennoodle.gallery.app.platform.SettingsFile
+import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.app.platform.StoredImageSettings
 import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AppLog
+import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.api.ClientCertificate
 import de.opennoodle.gallery.core.api.ConnectionSettings
 import de.opennoodle.gallery.core.api.CustomHeader
@@ -23,6 +27,7 @@ import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SyncStatusPort
+import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.DatabaseServerCache
@@ -45,6 +50,9 @@ import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.StoredNetwork
 import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.http.origin
+import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.rest.account.Account
+import de.opennoodle.gallery.core.rest.account.LiveAccount
 import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.media.AndroidMediaEvents
 import de.opennoodle.gallery.core.media.AndroidMediaSource
@@ -60,6 +68,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,7 +79,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Wires everything by hand. The only place that sees implementations. */
-class AppGraph(private val app: Application) {
+class AppGraph(val app: Application) {
   val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private val redactor = Redactor()
   private val logDisk = Dispatchers.IO.limitedParallelism(1)
@@ -90,6 +99,10 @@ class AppGraph(private val app: Application) {
 
   /** Ready once the database is open and the stored session is read; no network is involved. The activity keeps the splash screen until then. */
   val core: Deferred<AppCore> = startup.result
+
+  /** Null until it is ready. */
+  @OptIn(ExperimentalCoroutinesApi::class)
+  fun coreNow(): AppCore? = if (core.isCompleted && !core.isCancelled) core.getCompleted() else null
 }
 
 /** What needs the disk or the Keystore to come up. */
@@ -126,13 +139,20 @@ class AppCore(
   }
   private val serverCache = DatabaseServerCache(database)
   private val clearCookies = SessionEndHook { _, _ -> cookies.clear() }
+  private val pictures = app.noBackupFilesDir.resolve("pictures")
+  private val clearPicture = SessionEndHook { account, reason -> if (AccountData.Caches in reason.clears) picture(account).clear() }
+
+  private fun picture(account: AccountKey) = PictureFile(pictures.resolve(account.local))
+
+  val appSettings: AppSettingsPort =
+    SettingsFile(app.noBackupFilesDir.resolve("settings.json"), Dispatchers.IO.limitedParallelism(1).asExecutor(), problem("app settings"))
 
   /** A session whose end was cut short ends before there are any. */
   @Volatile private var shownImages: Images? = null
   private val clearImages = SessionEndHook { account, reason -> shownImages?.sessionEnd?.onEnd(account, reason) ?: Images.wipe(app, reason) }
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearSyncedData(database, serverCache), clearImages)) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearSyncedData(database, serverCache), clearPicture, clearImages)) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   init {
@@ -152,7 +172,11 @@ class AppCore(
   val sync: SyncStatusPort = SyncCoordinator(
     scope, sessions, connection, database, serverCache, foreground.state, zone.state,
     { level, text, error -> log.write(level, "sync", text, error) },
+    onRelease = facts::released,
   ) { facts.refresh() }
+  val account: Account = LiveAccount(
+    scope, sessions, connection.link, connection::transport, { session, path, query -> connection.picture(session, path, query, MAX_PICTURE) }, serverCache, ::picture,
+  )
   val signIn: SignIn = ServerSignIn(
     scope, sessions, store, base, stored, network, redactor, cookies,
     SealedFile(folder.resolve("oauth"), cipher, ServerSignIn.PendingOAuth.serializer(), problem("oauth")),
@@ -210,5 +234,10 @@ class AppCore(
   private fun reconnect() {
     tls.reload()
     base.connectionPool.evictAll()
+  }
+
+  private companion object {
+    /** The server makes them smaller than this. */
+    const val MAX_PICTURE = 4_000_000
   }
 }

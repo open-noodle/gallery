@@ -26,7 +26,7 @@ import de.opennoodle.gallery.ui.design.strings.tr
 
 /** The app's own log, newest first, with no token or address in it. Null [lines] while it is read. */
 @Composable
-fun LogsScreen(lines: List<String>?, onShare: () -> Unit, onClear: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun LogsScreen(lines: List<String>?, onShare: () -> Unit, onClear: () -> Unit, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
   Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
     Column(Modifier.safeDrawingPadding()) {
       PageBar(tr(S.logs), onBack)

@@ -34,6 +34,13 @@ data class Policy(val spaceRole: SpaceRole? = null, val readOnly: Boolean = fals
   val canEditSpace: Boolean get() = !readOnly && (spaceRole == SpaceRole.Editor || spaceRole == SpaceRole.Owner)
   val canManageSpace: Boolean get() = !readOnly && spaceRole == SpaceRole.Owner
 
+  // Read-only mode, for handing the phone to somebody: photos can be looked at and nothing else.
+  val canSelect: Boolean get() = !readOnly
+  val canAct: Boolean get() = !readOnly
+  val canSearch: Boolean get() = !readOnly
+
+  fun canOpen(tab: Tab): Boolean = !readOnly || tab == Tab.Photos
+
   companion object {
     val Denied = Policy()
   }

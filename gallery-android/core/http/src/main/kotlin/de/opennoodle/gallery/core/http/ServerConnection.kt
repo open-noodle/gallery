@@ -137,6 +137,20 @@ class ServerConnection(
   fun media(session: Session, path: List<String>, query: List<Pair<String, String>> = emptyList()): Request.Builder =
     request(session, path, query).tag(Media::class.java, Media)
 
+  /** A small picture that is kept outside the image pipeline. Larger ones than [limit] are refused. */
+  suspend fun picture(session: Session, path: List<String>, query: List<Pair<String, String>>, limit: Int): ByteArray = failing({ !network.isConnected() }) {
+    client.newCall(media(session, path, query).build()).read {
+      when {
+        code !in 200..299 -> throw ServerUnavailable(HttpTransport.errorFor(code, ""), "no picture")
+        isPage() || body.contentLength() > limit -> throw ServerUnavailable(AppError.Unreachable, "not a picture")
+        else -> body.source().let { source ->
+          if (source.request(limit + 1L)) throw ServerUnavailable(AppError.Unreachable, "too large a picture")
+          source.readByteArray()
+        }
+      }
+    }
+  }
+
   /** The only way to open a socket: it needs the credentials on its handshake and has no network interceptors to guard them. */
   fun openSocket(session: Session, path: List<String>, query: List<Pair<String, String>>, listener: WebSocketListener): WebSocket {
     val pin = Places.Pin()
