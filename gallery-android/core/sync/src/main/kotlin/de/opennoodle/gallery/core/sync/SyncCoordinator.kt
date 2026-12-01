@@ -9,17 +9,20 @@ import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SyncStatus
 import de.opennoodle.gallery.core.api.SyncStatusPort
+import de.opennoodle.gallery.core.api.SyncedCounts
 import de.opennoodle.gallery.core.api.UserPreferences
 import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.db.COMPLETED_AT
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.HELD
 import de.opennoodle.gallery.core.db.PREFERENCES
+import de.opennoodle.gallery.core.db.SYNCED_COUNTS
 import de.opennoodle.gallery.core.db.completedAt
 import de.opennoodle.gallery.core.db.heldTypes
 import de.opennoodle.gallery.core.db.preferences
 import de.opennoodle.gallery.core.db.refreshDays
 import de.opennoodle.gallery.core.db.startSession
+import de.opennoodle.gallery.core.db.storedCounts
 import de.opennoodle.gallery.core.db.wipeRemote
 import de.opennoodle.gallery.core.http.ServerConnection
 import de.opennoodle.gallery.core.http.ServerUnavailable
@@ -119,6 +122,11 @@ class SyncCoordinator(
   @OptIn(ExperimentalCoroutinesApi::class)
   override val preferences: Flow<UserPreferences?> = session.flatMapLatest { session ->
     if (session == null) flowOf(null) else db.observe(PREFERENCES) { preferences(session.account.userId) }.map { it?.let(::readPreferences) }
+  }.distinctUntilChanged()
+
+  @OptIn(ExperimentalCoroutinesApi::class)
+  override val counts: Flow<SyncedCounts?> = session.flatMapLatest { session ->
+    if (session == null) flowOf(null) else db.observe(SYNCED_COUNTS) { storedCounts() }.map { (photos, albums, memories) -> SyncedCounts(photos, albums, memories) }
   }.distinctUntilChanged()
 
   private class Task(val session: Session, val job: Deferred<Boolean>)

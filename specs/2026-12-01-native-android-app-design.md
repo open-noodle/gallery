@@ -247,6 +247,7 @@ No automatic foreground service. Every job stop reason is stored and shown where
 ### 4.6 Network and secrets
 
 - OkHttp from `HttpClientManager.kt`: cookies, headers, mTLS, basic auth, punycode, `/.well-known/immich`. Video (media3) and images use the same client. Cleartext and user-installed certificates stay allowed, with a warning before credentials go over HTTP. http→https only to the same address. Errors and redirects are not cached. Validating another server never repoints the live client.
+- **Addresses (29b).** The name of the Wi-Fi only orders what is tried; anybody can give theirs the same. A plain http address is used on a network where this account's server answered there before, and is otherwise sent nothing until the user checks it on that network. An address that was typed and never answered is asked by itself over https only. Last comes the address of the sign-in, which turning switching off returns to; today the app stays where it is. Where no Wi-Fi name was set none matches (today "none" matches "none"). Consent is both disclosures, as today, asked when switching is turned on and not at every visit.
 - **What comes from outside has a size, a depth and a form.** Answers about one thing are at most 1 MB unpacked, lists 128 MB or an eighth of the heap, pictures a quarter of it, socket messages 1 MB, lines of the sync stream 16 MB; JSON is at most 64 deep (ART's stack ends at about 200). A line deeper than that is held back like any that cannot be read. Server text goes to a screen or a notification through `ServerText`. A token or cookie that could reach past itself is not used. What another host answers after a redirect says nothing about the server or the session. Questions name hosts in ASCII; elsewhere a host is shown in its own script only where no other can be taken for it.
 - `x-gallery-app` on every request and the socket; device model and type headers as today.
 - **Older servers:** the same gates as the Flutter app; no hard floor. If a server rejects the stream, say it is too old for sync and keep cached browsing. Features not yet loaded are not "unsupported".
@@ -893,7 +894,7 @@ E, T, K, G and A apply only to owned photos in a mixed selection; F to any remot
 | Notifications (10) | Permission, system settings |
 | Preferences (12, 16) | Theme (system); primary color (indigo, 10 presets); system color (off); colorful (on); Spaces in dock (on); haptics (on); share quality (original) |
 | Photo grid (13, 14) | Storage indicator (on); smooth scrubbing (off); space icons (on); tiles per row 2–6 (4) and group by (day): D6 |
-| Sync status (29) | Counts; sync local, sync remote, hash; clear file cache; reset database (signs out first) |
+| Sync status (29) | Counts; sync local, sync remote, hash; clear file cache; reset database (signs out first, then clears the app's data as a start that fails offers, so it also works on a broken database) |
 | What's new (29) | Page and one-time dialog, not after a fresh sign-in |
 | Remembered elsewhere | Album sort and view, people sort and filter, space sorts, map options, library view, search prefs, cleanup prefs |
 

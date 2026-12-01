@@ -36,6 +36,7 @@ object Licenses {
 
   /** Said by the parent of their POM, which is not resolved. */
   private val inherited = mapOf(
+    "com.google.guava:guava" to ("The Apache Software License, Version 2.0" to "http://www.apache.org/licenses/LICENSE-2.0.txt"),
     "com.google.guava:listenablefuture" to ("The Apache Software License, Version 2.0" to "http://www.apache.org/licenses/LICENSE-2.0.txt"),
   )
 

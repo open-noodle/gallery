@@ -62,7 +62,6 @@ import de.opennoodle.gallery.feature.settings.HeadersScreen
 import de.opennoodle.gallery.feature.settings.LanguageScreen
 import de.opennoodle.gallery.feature.settings.License
 import de.opennoodle.gallery.feature.settings.LicensesScreen
-import de.opennoodle.gallery.feature.settings.LogsScreen
 import de.opennoodle.gallery.feature.settings.PreferencesScreen
 import de.opennoodle.gallery.feature.settings.SettingsScreen
 import de.opennoodle.gallery.feature.shell.AccountMark
@@ -164,6 +163,7 @@ private fun SignedIn(
     )
   }
   LaunchedEffect(core) { core.linkPhotos.keepOnly(navigation) }
+  (core.sessions.state.collectAsStateWithLifecycle().value as? SessionState.Active)?.let { News(core, it.session, navigation, settings, capabilities) }
   val sheet = remember(core, activity) { AccountSheetModel(graph, core, model, activity, toggleReadOnly) }
   if (account) {
     LaunchedEffect(core) { core.account.refresh() }
@@ -285,8 +285,9 @@ private fun Destination(
   when (val route = shown.page.route) {
     Route.Settings -> SettingsScreen(
       leave, { to -> model.navigate { it.openSection(to, beside) } }, beside = beside, section = shown.section?.route,
+      signedIn = core.sessions.state.collectAsStateWithLifecycle().value is SessionState.Active,
     ) { Section(it, null, graph, core, model, connect, settings, activity) }
-    Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs ->
+    Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew ->
       Section(route, leave, graph, core, model, connect, settings, activity)
     is Route.HeaderSettings -> {
       val headers by core.settings.headers.collectAsStateWithLifecycle()
@@ -311,6 +312,7 @@ private fun Destination(
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave)
     }
     Route.Memories, is Route.Memory -> MemoryDestination(route, core, leave)
+    is Route.Troubleshoot -> if (settings.readOnly) LaunchedEffect(id) { leave() } else Troubleshoot(core, route.row, leave)
     // Destinations arrive with their slices.
     Route.Connect, is Route.Asset, is Route.Album, is Route.Space ->
       LaunchedEffect(id) { leave() }
@@ -345,7 +347,6 @@ private fun Section(
   settings: AppSettings,
   activity: Activity,
 ) {
-  val scope = rememberCoroutineScope()
   when (route) {
     Route.PreferenceSettings -> {
       val facts by core.facts.state.collectAsStateWithLifecycle()
@@ -353,21 +354,7 @@ private fun Section(
     }
     Route.LanguageSettings -> LanguageScreen(graph.strings.shipped, graph.language.current(), { graph.language.choose(it, activity) }, onBack)
     Route.AdvancedSettings -> Advanced(graph, core, model, connect, settings, activity, onBack)
-    Route.Logs -> {
-      var lines by remember { mutableStateOf<List<String>?>(null) }
-      LaunchedEffect(Unit) { lines = core.appLog.read(LOG_LINES) }
-      LogsScreen(
-        lines,
-        onShare = { scope.launch { shareLog(activity) { core.appLog.export(it) } } },
-        onClear = {
-          scope.launch {
-            core.appLog.clear()
-            lines = core.appLog.read(LOG_LINES)
-          }
-        },
-        onBack = onBack,
-      )
-    }
+    Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, Route.Logs -> SettingsSection(route, onBack, graph, core, model, activity)
     Route.DeviceIndex -> Device(graph, core, activity, onBack)
     else -> Unit
   }
@@ -382,6 +369,10 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
   val link by core.connection.link.collectAsStateWithLifecycle()
   // What headers and certificate are for: the server in use, or the one about to be.
   val server = link?.address ?: SignIn.withoutPassword(connect.state.collectAsStateWithLifecycle().value.address)
+  val cache = remember(core, activity) { ImageCache(graph.scope, core, activity) }
+  val preferRemote by core.imageSettings.preferRemote.collectAsStateWithLifecycle()
+  val thumbnails by core.imageSettings.thumbnailBytes.collectAsStateWithLifecycle()
+  val previews by core.imageSettings.previewBytes.collectAsStateWithLifecycle()
   val actions = remember(core) {
     object : AdvancedActions {
       override fun setLevel(level: LogLevel) {
@@ -413,6 +404,17 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
       }
 
       override fun setReadOnly(on: Boolean) = setReadOnly(core, model, on)
+      override fun setTroubleshooting(on: Boolean) = core.appSettings.change { it.copy(troubleshooting = on) }
+      override fun setPreferRemote(on: Boolean) {
+        graph.scope.launch { core.imageSettings.setPreferRemote(on) }
+      }
+
+      override fun setCache(thumbnails: Long, previews: Long) {
+        graph.scope.launch { core.imageSettings.setCacheBytes(thumbnails, previews) }
+      }
+
+      override fun clearImageCache() = cache.clear()
+      override fun sizeOf(bytes: Long) = ImageCache.sizeOf(bytes)
 
       override fun removeCertificate() {
         graph.scope.launch {
@@ -422,7 +424,12 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
       }
     }
   }
-  AdvancedScreen(AdvancedState(level, server, headers, certificate, message, settings.readOnly), actions, onBack)
+  AdvancedScreen(
+    AdvancedState(
+      level, server, headers, certificate, message, settings.readOnly, settings.troubleshooting, preferRemote, cache.state.copy(thumbnails = thumbnails, previews = previews),
+    ),
+    actions, onBack,
+  )
 }
 
 @Composable
@@ -479,5 +486,4 @@ suspend fun shareLog(activity: Activity, export: suspend (OutputStream) -> Unit)
   activity.startActivity(Intent.createChooser(send, null))
 }
 
-private const val LOG_LINES = 2_000
 private const val MAX_CERTIFICATE = 1_000_000

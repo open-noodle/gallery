@@ -14,8 +14,8 @@ mobile/test/data/store/passkey_store_test.dart,dffbf6523fc6,service,5,na,Not car
 mobile/test/data/store/person_store_test.dart,08b8dbd7bc63,database,22,ported,,"kotlin_test: DatabasePeopleTest, PeopleTest. The strip itself is 23"
 mobile/test/data/store/util/cache_test.dart,7ebc23611444,pure,6,na,Dart cache of server lists over Riverpod scopes; ServerList (spec 4.2) comes with its first list,
 mobile/test/domain/models/base_asset_test.dart,552f94c21a81,pure,13,changed,"A photo is its row (RowKey, AssetRef), kept from the device file to the server photo; a file that turns out to be a photo already here is followed by its successor","IdentityTest, IdsTest, TimelinePositionTest, DatabaseTimelinesTest"
-mobile/test/domain/models/config/app_config_test.dart,9e1a88d1154f,pure,29,todo,,
-mobile/test/domain/models/feature_message_gallery_test.dart,3e83c98c209d,pure,29,todo,,
+mobile/test/domain/models/config/app_config_test.dart,9e1a88d1154f,pure,29,ported,,see cases; the sorts of spaces and space albums went to 18 and 19
+mobile/test/domain/models/feature_message_gallery_test.dart,3e83c98c209d,pure,29,ported,,kotlin_test: WhatsNewTest
 mobile/test/domain/models/memory_model_test.dart,83ea5fc2f969,pure,25,ported,,MemoriesTest; the kind is kept by name and not by an index
 mobile/test/domain/models/people_sort_test.dart,80b152315ee2,pure,22,ported,,kotlin_test: PeopleModelTest. Kept in AppSettings
 mobile/test/domain/models/timeline_grouping_model_test.dart,b5ad8fb2dd60,pure,14,na,No Group by setting: day headings are a choice of the display options and tiles per row seeds the density (5.1),
@@ -69,7 +69,7 @@ mobile/test/gallery/cleanup/rewind_page_test.dart,4fce77fbe538,widget,39,todo,,
 mobile/test/gallery/dock/gallery_dock_test.dart,3ea4f459b965,widget,12,ported,,"kotlin_test: DockGeometryTest, DockFoldTest, ShellTest"
 mobile/test/gallery/gallery_app_header_test.dart,49031de6b58f,pure,5,ported,,kotlin_test: HttpTransportTest
 mobile/test/gallery/library_view_test.dart,e5c4a7a3683d,database,14,todo,,
-mobile/test/gallery/location_disclosure_test.dart,a493dc47fe4c,widget,29,todo,,
+mobile/test/gallery/location_disclosure_test.dart,a493dc47fe4c,widget,29,ported,,kotlin_test: NetworkingTest (the map asks in 24)
 mobile/test/gallery/long_snackbar_test.dart,f40c0a91b054,widget,16,todo,,The message host comes with undo and toasts
 mobile/test/gallery/motion/pressable_test.dart,7b57d450d89b,widget,12,ported,,kotlin_test: PressTest
 mobile/test/gallery/motion/removal_and_celebrate_test.dart,7474d2e8a59f,widget,16,todo,,Removals and the heart belong to the actions
@@ -82,8 +82,8 @@ mobile/test/gallery/native_fixtures/collection_sort_fixture_test.dart,94a1bf5605
 mobile/test/gallery/native_fixtures/scroll_drain_fixture_test.dart,bcc45ebc0326,pure,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/sync/sync_fixture_test.dart,b9ad4d103681,pure,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/sync/sync_mutation_test.dart,2fa37b2a0d7e,pure,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
-mobile/test/gallery/networking/external_endpoints_test.dart,17c754d97b66,pure,29,todo,,
-mobile/test/gallery/networking/external_network_preference_test.dart,97f4d5e29f17,database,29,todo,,
+mobile/test/gallery/networking/external_endpoints_test.dart,17c754d97b66,pure,29,changed,"A host without a scheme is taken as https, as at sign-in; an address without a host is refused",kotlin_test: AddressSwitcherTest
+mobile/test/gallery/networking/external_network_preference_test.dart,97f4d5e29f17,database,29,changed,"An address is edited in a dialog and its state is the port's, not the row's; headers belong to their address and are not resent","kotlin_test: AddressSwitcherTest, NetworkingTest"
 mobile/test/gallery/passkeys_test.dart,63b560cf005a,pure,5,na,Not carried: passkeys,
 mobile/test/gallery/remove_from_spaces_action_test.dart,37675504ff36,widget,18,todo,,
 mobile/test/gallery/search/filters_sheet_e2e_test.dart,812d0c3df9ff,widget,21,todo,,
@@ -150,7 +150,7 @@ mobile/test/medium/repositories/partner_repository_test.dart,3a37681516db,databa
 mobile/test/medium/repositories/people_repository_test.dart,33950ecc402c,database,22,ported,,kotlin_test: DatabasePeopleTest
 mobile/test/medium/repositories/remote_album_repository_test.dart,b49855f83879,database,17,changed,dates are those of photos the album shows; albums without photos are last in both directions,"kotlin_test: DatabaseCollectionsTest, AlbumListsTest, CollectionPatchTest"
 mobile/test/medium/repositories/remote_asset_repository_test.dart,f3723dcf16bf,database,16,changed,See the cases,"kotlin_test: PatchTest; stack children 15, opened files 31, search 21"
-mobile/test/medium/repositories/settings_repository_test.dart,3ae53483735f,database,29,todo,,
+mobile/test/medium/repositories/settings_repository_test.dart,3ae53483735f,database,29,changed,"Settings are one JSON file and the sealed connection settings: no rows to clear, refresh or watch","kotlin_test: SettingsFileTest, AddressSwitcherTest"
 mobile/test/medium/repositories/shared_space_repository_test.dart,a2565d38d978,database,18,ported,,kotlin_test: DatabaseCollectionsTest
 mobile/test/medium/repositories/space_album_repository_test.dart,8da09d3aa202,database,19,ported,,"kotlin_test: DatabaseCollectionsTest, CollectionPatchTest"
 mobile/test/medium/repositories/sync_stream_folder_test.dart,39015ca2e9ff,database,6,ported,,see cases
@@ -185,7 +185,7 @@ mobile/test/pages/spaces/spaces_i18n_keys_test.dart,7a4c31475ab4,pure,18,todo,,
 mobile/test/platform/background_worker_native_files_test.dart,7d7b63b21b1b,pure,2,na,Flutter platform channel and Pigeon files,
 mobile/test/policy/app_title_branding_test.dart,f213b6f8d394,pure,12,na,Reads Dart sources for MaterialApp titles; the native name is one string resource,
 mobile/test/policy/favorite_overlay_policy_test.dart,7a01dda7d303,pure,16,ported,,kotlin_test: MutationConformanceTest
-mobile/test/policy/location_disclosure_copy_test.dart,876b27d067d5,pure,29,todo,,
+mobile/test/policy/location_disclosure_copy_test.dart,876b27d067d5,pure,29,ported,,kotlin_test: DisclosureCopyTest
 mobile/test/presentation/actions/remove_from_album_nudge_test.dart,0b8a5022b158,database,17,changed,"every confirmed change asks for a sync, linked or not, so no surface can forget it","kotlin_test: CollectionsTest, MutationConformance"
 mobile/test/presentation/memory/memory_title_test.dart,76b54d29dbbf,pure,25,ported,,MemoryWordsTest
 mobile/test/presentation/pages/cleanup_preview_page_test.dart,efdfc214e4cd,widget,39,todo,,
@@ -343,7 +343,7 @@ mobile/test/unit/presentation/memory_bottom_info_test.dart,8136ee9cd1b8,widget,2
 mobile/test/unit/presentation/memory_list_page_test.dart,fcc1fd41af00,widget,25,ported,,"MemoryListTest, MemoryWordsTest"
 mobile/test/unit/presentation/memory_title_test.dart,1d5cf2059b10,widget,25,ported,,MemoryWordsTest
 mobile/test/unit/presentation/partner_page_test.dart,8949ee78b193,widget,27,ported,,kotlin_test: PartnersTest
-mobile/test/unit/repositories/settings_repository_test.dart,7edb0bb5d435,pure,29,todo,,
+mobile/test/unit/repositories/settings_repository_test.dart,7edb0bb5d435,pure,29,changed,No codec per key: the whole of the settings is serialized,kotlin_test: SettingsFileTest
 mobile/test/unit/services/asset_service_test.dart,16f137e00320,database,16,todo,,"date and time are 23, stacking an edited upload is 8"
 mobile/test/unit/services/gallery_permission_service_test.dart,3074e906ae5c,service,18,todo,,
 mobile/test/unit/services/hash_service_test.dart,ce446868be23,service,7,ported,,kotlin_test: HasherTest
@@ -373,8 +373,8 @@ mobile/test/widgets/common/immich_sliver_app_bar_logo_test.dart,46fcd3a7bd70,dat
 mobile/test/widgets/common/location_picker_test.dart,ba2fa78a2c3b,widget,24,todo,,
 mobile/test/widgets/map_utils_location_permission_test.dart,d58bd23bd45e,widget,24,todo,,
 mobile/test/widgets/memory/memory_card_widget_test.dart,d23094b40d36,widget,25,changed,There is no autoplay setting to ignore: a film of a memory always plays,MemoryPlayerTest
-mobile/test/widgets/settings/asset_list_group_settings_test.dart,9a3dd5d0b301,database,29,todo,,
+mobile/test/widgets/settings/asset_list_group_settings_test.dart,9a3dd5d0b301,database,29,changed,"No group-by setting: Years, Months and All are the timeline's levels, and day headings a switch of the photo grid (D6, slices 13 and 14)",
 mobile/test/widgets/settings/beta_sync_settings/sync_status_and_actions_test.dart,88cd1b74546f,database,6,changed,"The reset of everything is offered where a start fails, and clears the app; counts per table are not shown",kotlin_test: StartupTest
 mobile/test/widgets/settings/nav_setting_test.dart,599f1241f15d,database,12,ported,,"kotlin_test: ScreensTest, SettingsFileTest"
-mobile/test/widgets/settings/networking_settings_test.dart,e376735a73d6,database,29,todo,,
+mobile/test/widgets/settings/networking_settings_test.dart,e376735a73d6,database,29,changed,"Asked when switching is turned on or from the notice that says it is inactive, not at every visit",kotlin_test: NetworkingTest
 mobile/test/widgets/spaces/space_card_test.dart,0ec83efd3f75,widget,18,todo,,
