@@ -93,20 +93,20 @@ struct SearchListsTests {
   }
 
   static let months = options { part in
-    part.months = [(2024, 6, 2), (2024, 7, 3), (2023, 6, 1), (2021, 6, 4), (2019, 6, 9), (1999, 6, 0), (1998, 3, 7)]
+    part.months = [(2019, 6, 9), (2025, 6, 0), (2024, 6, 2), (2024, 7, 3), (2024, 1, 6), (2021, 6, 4), (2023, 6, 1), (2005, 3, 8), (1998, 3, 7)]
       .map { SearchMonth(year: $0.0, month: $0.1, count: $0.2) }
   }
 
   @Test func digitsAreYears() {
-    #expect(matcher.match("20", Self.months).dates == [.date(.year(2024), count: 5), .date(.year(2023), count: 1), .date(.year(2021), count: 4)])
+    #expect(matcher.match("20", Self.months).dates == [.date(.year(2025), count: 0), .date(.year(2024), count: 11), .date(.year(2023), count: 1)])
     #expect(matcher.match("1998", Self.months).dates == [.date(.year(1998), count: 7)] && matcher.match("2022", Self.months).dates.isEmpty)
     #expect(matcher.match("20245", Self.months).dates.isEmpty && matcher.match("٢٠", Self.months).dates.isEmpty)
   }
 
   @Test func decadesHaveFourDigitsOrTwo() {
-    for typed in ["2020s", "20s", "2020S"] { #expect(matcher.match(typed, Self.months).dates == [.date(.decade(2020), count: 10)], "\(typed)") }
+    for typed in ["2020s", "20s", "2020S"] { #expect(matcher.match(typed, Self.months).dates == [.date(.decade(2020), count: 16)], "\(typed)") }
     #expect(matcher.match("10s", Self.months).dates == [.date(.decade(2010), count: 9)] && matcher.match("1990s", Self.months).dates == [.date(.decade(1990), count: 7)])
-    for typed in ["1980s", "2021s", "120s", "s", "0s", "+20s"] { #expect(matcher.match(typed, Self.months).dates.isEmpty, "\(typed)") }
+    for typed in ["1980s", "2021s", "120s", "s", "0s", "+20s", "+0s", "-0s"] { #expect(matcher.match(typed, Self.months).dates.isEmpty, "\(typed)") }
   }
 
   @Test func monthsAreNamesOfTwoLettersInEitherLanguage() {
@@ -116,7 +116,7 @@ struct SearchListsTests {
     #expect(matcher.match("jun", Self.months).dates == june && matcher.match("JUNE", Self.months).dates == june)
     #expect(matcher.match("j", Self.months).dates.isEmpty && matcher.match("jun2", Self.months).dates.isEmpty)
     let german = SuggestionMatcher(monthNames: ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"])
-    for typed in ["mär", "mar", "march"] { #expect(german.match(typed, Self.months).dates == [.date(.month(year: 1998, month: 3), count: 7)], "\(typed)") }
+    for typed in ["mär", "mar", "march"] { #expect(german.match(typed, Self.months).dates.last == .date(.month(year: 1998, month: 3), count: 7), "\(typed)") }
   }
 
   @Test func onlyTheListsAPrefixNeedsAreWaitedFor() {
@@ -128,6 +128,8 @@ struct SearchListsTests {
     failed.fail([.people])
     #expect(matcher.match("@", failed).hasFailed && !matcher.match("@", failed).isLoading && !matcher.match("#", failed).hasFailed)
     #expect(matcher.match("x", failed).hasFailed && matcher.match("x", failed).isLoading)
+    let noMonths = Self.options { $0.people = []; $0.tags = []; $0.countries = [] }
+    #expect(matcher.match("x", noMonths).isLoading && !matcher.match("@", noMonths).isLoading)
     #expect(!matcher.match("@", .unsupported).isLoading && !matcher.match("@", .unsupported).hasFailed)
   }
 
@@ -394,6 +396,11 @@ struct SearchListsTests {
     #expect(people(nil).matches == [] && !people(nil).showsType)
   }
 
+  @Test func equalNamesStayInTheServersOrder() {
+    let list = [Self.person("Ana", token: "1"), Self.person("ANÁ", token: "2"), Self.person("Aa", token: "3"), Self.person("", token: "4"), Self.person("", token: "5")]
+    #expect(people(list, prefs: SearchSheetPrefs(peopleSort: "name")).matches.map(\.person.filterId) == ["3", "1", "2", "4", "5"])
+  }
+
   @Test func recentAreThoseTheFiltersLeave() {
     let list = [Self.person("Anna", profile: "1"), Self.person("Ben", token: "space-person:2"), Self.person("Cleo", token: "3")]
     #expect(people(list, recent: ["3", "9", "2", "1"]).recent.map(\.person.name) == ["Cleo", "Ben", "Anna"])
@@ -413,6 +420,7 @@ struct SearchListsTests {
     let onlyPeople = [Self.person("Anna", pet: false)]
     #expect(!people(onlyPeople).showsType && people(onlyPeople, prefs: SearchSheetPrefs(peopleType: "pets")).showsType)
     #expect(named("pets", [Self.person("Anna")]) == ["Anna"])
+    #expect(!people([Self.person("Anna")], prefs: SearchSheetPrefs(peopleType: "pets")).showsType)
   }
 
   static let countries = [

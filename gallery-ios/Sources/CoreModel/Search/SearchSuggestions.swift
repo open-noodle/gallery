@@ -90,7 +90,7 @@ public struct SuggestionMatcher: Sendable {
       let count = years.reduce(0) { $0 + ((decade..<decade + 10).contains($1.key) ? $1.value : 0) }
       return count == 0 ? [] : [.date(.decade(decade), count: count)]
     }
-    if (1...4).contains(query.utf16.count), query.utf8.allSatisfy({ (0x30...0x39).contains($0) }) {
+    if query.utf8.allSatisfy({ (0x30...0x39).contains($0) }) {
       return years.keys.filter { String($0).hasPrefix(query) }.sorted(by: >).prefix(Self.groupLimit)
         .map { .date(.year($0), count: years[$0] ?? 0) }
     }

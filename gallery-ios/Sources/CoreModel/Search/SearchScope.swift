@@ -235,7 +235,7 @@ extension SearchParams {
     case let .text(text): query = text
     case let .similar(id): queryAssetId = "\(id)"
     }
-    if scope.leavesOpen(.archived), filters.archivedOnly {
+    if filters.archivedOnly {
       // Shared spaces, partners and the library view exist only on the timeline.
       visibility = .archive
       withSharedSpaces = nil
