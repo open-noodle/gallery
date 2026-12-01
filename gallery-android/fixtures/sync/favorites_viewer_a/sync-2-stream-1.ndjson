@@ -1,0 +1,2 @@
+{"type":"AssetFavoriteDeleteV1","data":{"assetId":"asset-1"},"ack":"AssetFavoriteDeleteV1|1"}
+{"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|2"}
