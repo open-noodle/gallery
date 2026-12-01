@@ -20,7 +20,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -103,7 +102,7 @@ class RealServersTest(private val variant: String, private val address: String) 
       assertNull(account.setPicture(jpeg))
       assertEquals("Bob", account.facts.value.user?.name)
       assertTrue(account.facts.value.usage!!.total.isNotEmpty())
-      assertNotNull(ImageIO.read(account.picture.value!!.inputStream()))
+      assertEquals("as the server keeps them", "WEBP", account.picture.value!!.decodeToString(8, 12))
       assertTrue(account.setPicture("no picture".encodeToByteArray()) != null)
     }
   }
