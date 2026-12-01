@@ -78,10 +78,10 @@ from
 where
   (
     "showAt" is null
-    or "showAt" <= $3
+    or "showAt" <= $2
   )
   and "deletedAt" is null
-  and "ownerId" = $4
+  and "ownerId" = $3
 order by
   "showAt" desc nulls last,
   "memoryAt" desc
