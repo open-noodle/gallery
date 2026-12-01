@@ -433,6 +433,16 @@ class CardsViewTest {
     assertTrue(view.isComplete)
   }
 
+  @Test fun `a list that changes after the pictures were let go draws none of them`() {
+    make()
+    frames(40)
+    assertTrue(view.isComplete)
+    fake.tiles.tiles.clear()
+    view.submit(OverviewIndex.of(months(2025, 2012)))
+    frames(40)
+    assertTrue(view.isComplete)
+  }
+
   @Test fun `out of sight nothing is held`() {
     make()
     assertTrue(view.painter.held > 0)

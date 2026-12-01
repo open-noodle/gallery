@@ -89,6 +89,7 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
     /** The GPU has this one: it was drawn. */
     var uploaded: Bitmap? = null
     private var isBackEmpty = false
+    private var isStale = true
 
     fun place(position: Int, left: Float, top: Float, w: Float, h: Float, zoom: Float = 1f) {
       this.position = position
@@ -109,27 +110,31 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
       front.scaleX = zoom
       front.scaleY = zoom
       front.translationY = 0f
-      recordBack(tile != null && alpha >= 1f)
-      recordFront()
+      // Not recorded here: what it last showed may be another row's, or let go. [update] asks, before anything is drawn.
+      isStale = true
     }
 
     /** Which photo this is the snapshot says, so what was shown for another row is gone here. True while it fades. */
     fun update(now: Long): Boolean {
-      val covers = covers ?: return false
       val index = scroll.index ?: return false
-      val best = covers.best(index.snapshot, position)
+      val best = covers?.best(index.snapshot, position)
+      val wasStale = isStale
+      isStale = false
       if (best == null || best.tier == TileTier.Blur) {
-        if (best !== blur || tile != null) {
+        if (best !== blur || tile != null || wasStale) {
           blur = best
           tile = null
           recordBack()
           recordFront()
         }
-      } else if (best !== tile) {
+      } else if (best !== tile || wasStale) {
         // A sharper one of what is there already takes its place; the first one fades in where its absence was seen.
-        fades = tile == null && wasDrawn
-        bornAt = now
+        if (best !== tile) {
+          fades = tile == null && wasDrawn
+          bornAt = now
+        }
         tile = best
+        blur = null
         recordFront()
       }
       alpha = if (tile == null || !fades) 1f else eased((now - bornAt) / Duration.Base.millis.toFloat())
@@ -137,7 +142,7 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
       if (alpha >= 1f) fades = false
       // Nothing is drawn that the photo covers.
       val covered = tile != null && alpha >= 1f
-      if (covered != isBackEmpty) recordBack(covered)
+      if (covered != isBackEmpty || wasStale) recordBack(covered)
       wasDrawn = true
       return fades
     }
