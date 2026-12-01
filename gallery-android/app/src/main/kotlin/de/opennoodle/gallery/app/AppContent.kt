@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.LogLevel
+import de.opennoodle.gallery.core.media.mediaPermissions
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.feature.connect.ConnectActions
@@ -38,19 +39,22 @@ import de.opennoodle.gallery.feature.settings.AdvancedActions
 import de.opennoodle.gallery.feature.settings.AdvancedScreen
 import de.opennoodle.gallery.feature.settings.AdvancedState
 import de.opennoodle.gallery.feature.settings.CertificateMessage
+import de.opennoodle.gallery.feature.settings.DeviceIndexScreen
+import de.opennoodle.gallery.feature.settings.DeviceIndexState
 import de.opennoodle.gallery.feature.settings.HeadersScreen
 import de.opennoodle.gallery.feature.settings.LanguageScreen
 import de.opennoodle.gallery.feature.settings.LogsScreen
 import de.opennoodle.gallery.feature.settings.SettingsScreen
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The first screen, which the session decides, and the pages above it. The shell of slice 12 takes over from here. */
 @Composable
@@ -153,6 +157,7 @@ private fun Page(page: Route, graph: AppGraph, core: AppCore, model: MainViewMod
         onBack = { back() },
       )
     }
+    Route.DeviceIndex -> Device(graph, core, model)
     // Destinations arrive with their slices.
     else -> LaunchedEffect(page) { back() }
   }
@@ -204,6 +209,21 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
     }
   }
   AdvancedScreen(AdvancedState(level, server, headers, certificate, message), actions, { model.pop() })
+}
+
+@Composable
+private fun Device(graph: AppGraph, core: AppCore, model: MainViewModel) {
+  val state by produceState<DeviceIndexState?>(null, core) {
+    val port = core.device
+    val account = (core.sessions.state.value as? SessionState.Active)?.session?.account
+    combine(port.index, port.hashing, port.albums(account), ::DeviceIndexState).collect { value = it }
+  }
+  DeviceIndexScreen(
+    state, mediaPermissions(),
+    onRefresh = { graph.scope.launch { core.device.refresh() } },
+    onRetry = { graph.scope.launch { core.device.retryFailed() } },
+    onBack = { model.pop() },
+  )
 }
 
 private fun InputStream.readAtMost(limit: Int): ByteArray {

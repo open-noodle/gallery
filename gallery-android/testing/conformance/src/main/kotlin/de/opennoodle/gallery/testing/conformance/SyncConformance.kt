@@ -226,6 +226,65 @@ abstract class SyncConformance {
     assertEquals(JsonObject(emptyMap()), core.tables())
   }
 
+  // What cannot be read
+
+  private fun Scene.unreadable(type: String) = model.put(type, data("id" to "not an id"))
+
+  @Test
+  fun `what cannot be read is said, stays on the server, and nothing it may have brought is taken away`() = scene {
+    mine("kept", "gone")
+    model.put("PersonV1", data("id" to id("person"), "ownerId" to id("viewer"), "name" to "Ann"))
+    signIn()
+    assertTrue(core.sync.sync())
+    assertEquals(emptySet<String>(), status().held)
+    goneForGood("gone")
+    goneForGood("person")
+    unreadable("AssetV2")
+    model.pendingReset = true
+    assertTrue("a whole stream", core.sync.sync())
+    until("said") { status().held == setOf("AssetV2") }
+    assertTrue(status().holdsBackup)
+    assertNotNull(status().completedAt)
+    assertNull(status().error)
+    assertEquals(listOf("gone", "kept"), names())
+    assertEquals(emptyList<JsonObject>(), rows("person"))
+    assertNull(model.checkpoints["SyncCompleteV1"])
+    // Still known after a restart without the server.
+    restart()
+    until("remembered") { status().held == setOf("AssetV2") && status().holdsBackup }
+    // A version, or a server, that can.
+    model.remove("gone", data()) { _, data -> "not an id" in "$data" }
+    model.forgetDeletions()
+    assertTrue(core.sync.sync())
+    assertEquals(listOf("kept"), names())
+    until("nothing held") { status().held.isEmpty() && !status().holdsBackup }
+  }
+
+  @Test
+  fun `a memory that cannot be read does not hold the backup`() = scene {
+    mine("a")
+    unreadable("MemoryV2")
+    signIn()
+    assertTrue(core.sync.sync())
+    until("said") { status().held == setOf("MemoryV2") }
+    assertFalse(status().holdsBackup)
+    core.session.signOut()
+    until("nothing of another account's") { status().held.isEmpty() }
+  }
+
+  /** The server asks for a reset where an acknowledged end of a sync is too old; here it always is. */
+  @Test
+  fun `what is held makes no resets without end`() = scene {
+    mine("a")
+    signIn()
+    core.sync.sync()
+    unreadable("MemoryV2")
+    model.endsAreTooOld = true
+    repeat(5) { assertTrue(core.sync.sync()) }
+    assertEquals(1, model.streamed.count { stream -> "SyncResetV1" in stream.first() })
+    assertEquals(listOf("a"), names())
+  }
+
   // One at a time
 
   @Test

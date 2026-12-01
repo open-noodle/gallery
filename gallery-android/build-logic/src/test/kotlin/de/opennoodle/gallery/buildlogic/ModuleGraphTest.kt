@@ -107,6 +107,18 @@ class ModuleGraphTest {
   }
 
   @Test
+  fun `the device index is tested against the real database, which nothing that ships sees`() {
+    for ((module, other) in listOf(":core:device" to ":core:db", ":core:media" to ":core:db", ":core:media" to ":core:device")) {
+      for (configuration in listOf("testImplementation", "androidTestImplementation")) {
+        assertEquals(emptyList<String>(), ModuleGraph.check(module, listOf(Edge(other, configuration))))
+      }
+      assertEquals(1, ModuleGraph.check(module, listOf(Edge(other, "implementation"))).size)
+    }
+    assertEquals(1, ModuleGraph.check(":core:rest", listOf(Edge(":core:db", "testImplementation"))).size)
+    assertTrue(":core:device" in ModuleGraph.plainModules)
+  }
+
+  @Test
   fun `the conformance suite knows a core by its ports only, and is seen only from tests`() {
     assertEquals(emptyList<String>(), problems(":testing:conformance", ":core:api"))
     for (hidden in listOf(":core:sync", ":core:db", ":core:http")) assertEquals(hidden, 1, problems(":testing:conformance", hidden).size)

@@ -99,13 +99,13 @@ private const val UNREACHED = "owner_id <> ?1 " +
   "AND NOT EXISTS (SELECT 1 FROM shared_space_album_asset l WHERE l.asset_id = a.id)"
 
 /**
- * Removes up to [limit] rows that a resync did not bring and returns how many; 0 when none is left. In steps, so that the
+ * Removes up to [limit] rows that a resync did not bring, except of [keep], and returns how many; 0 when none is left. In steps, so that the
  * writer is not held for the seconds a whole library takes: [completeSync] comes after the last one.
  */
-fun Transaction.sweep(limit: Int): Int {
+fun Transaction.sweep(limit: Int, keep: Set<RemoteTable> = emptySet()): Int {
   if (long("SELECT resetting FROM sync_state") == 0L) return 0
   var left = limit
-  for (table in RemoteTable.entries) {
+  for (table in RemoteTable.entries - keep) {
     val before = long("SELECT total_changes()")
     val key = table.key.joinToString()
     execute("DELETE FROM ${table.table} WHERE ($key) IN (SELECT $key FROM ${table.table} WHERE mark < $MARK LIMIT ?1)", left)

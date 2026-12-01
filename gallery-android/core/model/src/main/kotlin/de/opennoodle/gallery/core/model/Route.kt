@@ -23,6 +23,10 @@ sealed interface Route {
   @Serializable
   data object Logs : Route
 
+  /** What the app knows of this phone's photos, as it is, until slice 10 says it in words. */
+  @Serializable
+  data object DeviceIndex : Route
+
   /** [album] carries the likes and comments of an album link. */
   @Serializable
   data class Asset(val id: RemoteId, val album: RemoteId? = null) : Route

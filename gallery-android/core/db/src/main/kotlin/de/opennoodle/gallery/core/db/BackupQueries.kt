@@ -10,7 +10,7 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
 
 /**
- * The plan, derived (4.5): files of selected albums that the server has in no form, newest first. A trashed, archived or
+ * The plan, derived (4.5): files of selected albums that can be read and that the server has in no form, newest first. A trashed, archived or
  * locked copy is a copy. [hashedOnly] leaves out what still has to be hashed.
  */
 fun Sql.backupWork(session: Session, after: BackupCursor? = null, limit: Int, hashedOnly: Boolean = true): BackupWork {
@@ -42,10 +42,13 @@ fun Sql.backupSummary(session: Session): BackupSummary {
 private fun Sql.account(session: Session) =
   long("SELECT id FROM account WHERE user_id = ?1 AND local = ?2", session.account.userId, session.account.local)
 
-/** A MediaStore row is in one bucket, so a file is in scope when its album is. An excluded album is simply not selected. */
+/**
+ * A MediaStore row is in one bucket, so a file is in scope when its album is. An excluded album is simply not selected, and one
+ * on a card that is out waits for it.
+ */
 private const val SELECTED = """(
     SELECT a.album_key FROM device_album a JOIN device_album_choice c ON c.volume = a.volume AND c.bucket_id = a.bucket_id
-    WHERE c.account = ?2 AND c.selection = 'selected'
+    WHERE c.account = ?2 AND c.selection = 'selected' AND a.volume NOT IN (SELECT volume FROM device_missing_volume)
   )"""
 
 /** The server sent a list and this is not on it. No list means everything is accepted. */
@@ -60,7 +63,7 @@ internal const val WORK = """
   FROM device_asset d
   WHERE (d.created_at, d.row_key) < (?3, ?4)
   AND +d.album_key IN $SELECTED
-  AND d.state <> 'unreadable'
+  AND d.state <> 'unreadable' AND d.available = 1
   AND (d.checksum IS NOT NULL OR NOT ?6)
   AND NOT EXISTS (
     SELECT 1 FROM remote_asset r
@@ -79,7 +82,7 @@ internal const val COUNTS = """
       WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.mark = $MARK
     ) AS server
     FROM device_asset d
-    WHERE d.album_key IN $SELECTED
+    WHERE d.album_key IN $SELECTED AND d.available = 1
   )
   SELECT count(*),
     count(*) FILTER (WHERE server = 2),
