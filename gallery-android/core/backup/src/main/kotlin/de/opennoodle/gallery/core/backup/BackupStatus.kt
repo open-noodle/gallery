@@ -34,8 +34,8 @@ data class BackupTotals(
 /**
  * [reason] is in the way of all; where it is null, [photos] or [videos] may have one of their own (mobile data). [totals] is null
  * while nothing is known. [onlyPicked]: Android shows us only some of the photos, so "all" is never true. [checkedAt] is the end
- * of the last complete sync, [backedUpAt] when something was last uploaded or nothing was left to upload. [running]: the uploader
- * is at work, if only to find out what there is. [leftForNow]: it ended by itself, with nothing that can go now.
+ * of the last complete sync, [verifiedAt] when every photo was asked about. [running]: the uploader is at work, if only to find out
+ * what there is. [leftForNow]: it ended by itself, with nothing that can go now.
  */
 data class BackupStatus(
   val reason: GlobalReason?,
@@ -49,7 +49,6 @@ data class BackupStatus(
   val enabled: Boolean = false,
   val running: Boolean = false,
   val leftForNow: Boolean = false,
-  val backedUpAt: Long? = null,
   val verifiedAt: Long? = null,
 )
 
@@ -57,11 +56,10 @@ internal suspend fun backupStatus(
   session: Session?, gate: GateFacts, facts: BackupFacts, journal: Journal, synced: SyncStatus, access: DeviceAccess, uploading: List<UploadingFile>,
   now: Long, running: Boolean, stop: Stop?,
 ): BackupStatus {
-  val times = session?.let { journal.timesNow(it.account) } ?: BackupTimes()
   val (photos, videos) = DeviceFileType.entries.map { globalReason(gate, UploadKind.Automatic, it) }
   return BackupStatus(
     photos?.takeIf { videos != null }, photos, videos, session?.let { backupTotals(it, facts, journal, now) }, access.media == MediaAccess.Partial, uploading,
-    synced.completedAt, synced.held, gate.enabled, running, stop == Stop.Done, times.backedUpAt, times.verifiedAt,
+    synced.completedAt, synced.held, gate.enabled, running, stop == Stop.Done, session?.let { journal.verifiedAt(it.account) },
   )
 }
 

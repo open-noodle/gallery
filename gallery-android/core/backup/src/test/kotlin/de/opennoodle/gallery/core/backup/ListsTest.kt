@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.first
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -184,38 +183,6 @@ class ListsTest : BackupTest() {
     conditions.network.value = NetworkKind.None
     run()
     assertFalse(status().leftForNow)
-  }
-
-  @Test
-  fun `backup worked when something was uploaded or nothing was left`() = app {
-    phone.add("a.jpg")
-    setUp(me)
-    syncs()
-    run()
-    assertNull("nothing was there to back up", status().backedUpAt)
-    refuse("a.jpg")
-    backUp()
-    assertNull("it failed", status().backedUpAt)
-    cloud.before = { null }
-    install.clock += 1
-    engine.retryFailed()
-    run()
-    val uploaded = assertNotNull(status().backedUpAt).let { status().backedUpAt!! }
-    install.clock += 1
-    run()
-    assertEquals(uploaded + 1, status().backedUpAt)
-    // One photo that cannot go is no reason to say that backup does not work, one that could go is.
-    phone.add("b.jpg")
-    refuse("b.jpg")
-    install.clock += 1
-    backUp()
-    assertEquals(uploaded + 2, status().backedUpAt)
-    phone.add("clip.mp4")
-    turn(true, NetworkRules(photosOnMobileData = true))
-    conditions.network.value = NetworkKind.Metered
-    install.clock += 1
-    backUp()
-    assertEquals(uploaded + 2, status().backedUpAt)
   }
 
   @Test

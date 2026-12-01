@@ -21,9 +21,6 @@ import kotlin.coroutines.CoroutineContext
 /** What the user chose about backup, for one account. */
 data class BackupSettings(val enabled: Boolean = false, val rules: NetworkRules = NetworkRules())
 
-/** [verifiedAt]: every photo was asked about. [backedUpAt]: something was uploaded, or nothing was left to upload. */
-data class BackupTimes(val verifiedAt: Long? = null, val backedUpAt: Long? = null)
-
 enum class Relation { Same, Other, Unknown }
 
 /** See the table. [absentAt] is the end of the first complete sync after [syncedAt] that did not bring [id]. */
@@ -111,17 +108,10 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     )
   }
 
-  fun times(account: AccountKey): Flow<BackupTimes> = db.version.map { timesNow(account) }.distinctUntilChanged()
-
-  suspend fun timesNow(account: AccountKey): BackupTimes = db.read {
-    single("SELECT verified_at, backed_up_at FROM account WHERE user_id = ?1 AND local = ?2", account.userId, account.local) {
-      BackupTimes(it.longOrNull(0), it.longOrNull(1))
-    } ?: BackupTimes()
-  }
+  /** When every photo was asked about. */
+  suspend fun verifiedAt(account: AccountKey): Long? = db.read { single("SELECT verified_at FROM account WHERE id = ?1", known(account)) { it.longOrNull(0) } }
 
   suspend fun verified(account: AccountKey, now: Long) = write("verified") { execute("UPDATE account SET verified_at = ?2 WHERE id = ?1", account(account), now) }
-
-  suspend fun backedUp(account: AccountKey, now: Long) = write("backed up") { execute("UPDATE account SET backed_up_at = ?2 WHERE id = ?1", account(account), now) }
 
   /** What every upload of this installation names as its device. */
   suspend fun deviceId(): String = write("device id") {

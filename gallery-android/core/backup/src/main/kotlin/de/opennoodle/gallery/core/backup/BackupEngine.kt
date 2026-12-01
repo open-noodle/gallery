@@ -182,7 +182,7 @@ class BackupEngine(
     next.job = scope.launch(start = CoroutineStart.LAZY) {
       previous?.join()
       busyNow.value = true
-      val result = runCatching { Run(session, next).run().also { remember(session, it) } }
+      val result = runCatching { Run(session, next).run() }
       busyNow.value = false
       val waiting = synchronized(lock) {
         next.ended = true
@@ -199,17 +199,6 @@ class BackupEngine(
       }
     }
     return next
-  }
-
-  /** That backup works is known from what it did, or from there being nothing to do. */
-  private suspend fun remember(session: Session, result: RunResult) {
-    if (active != session || result.uploaded == 0 && result.stop != Stop.Done) return
-    // One that fails again and again is said elsewhere, unless there is nothing else.
-    val done = result.uploaded > 0 || backupTotals(session, facts, journal, clock())?.let {
-      val failing = it.failing.values.sum()
-      it.waiting + it.confirming == failing && failing + it.unreadable < it.total
-    } == true
-    if (done) journal.backedUp(session.account, clock())
   }
 
   private fun monotonic() = System.nanoTime() / 1_000_000
