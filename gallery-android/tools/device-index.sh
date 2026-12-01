@@ -82,7 +82,9 @@ if wants death; then
   phase reboot
   provider=$(adb shell pm list packages | tr -d '\r' | sed -n 's/^package:\(com\.\(google\.\)\{0,1\}android\.providers\.media\.module\)$/\1/p')
   adb shell pm clear "$provider" >/dev/null
-  # Permissions of this app are not the provider's. The store is filled again by its own scan of the disk.
+  # Android 11 may not mount the volume again by itself. Then its own scan of the disk fills the store.
+  adb reboot
+  rebooted
   adb shell content call --uri content://media --method scan_volume --arg external_primary >/dev/null
   phase rebuilt
 fi

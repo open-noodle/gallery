@@ -49,9 +49,9 @@ class Device(val dir: File = File(InstrumentationRegistry.getInstrumentation().t
     store = DeviceStore(db) { ZoneId.systemDefault() }
   }
 
-  /** Where the shell of every version of Android can read. */
+  /** Where the shell of every version of Android can read. Not there while the media provider starts again. */
   @Suppress("DEPRECATION")
-  val shared: File = context.externalMediaDirs.first()
+  val shared: File by lazy { context.externalMediaDirs.first() }
 
   fun shell(command: String): String =
     ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes().decodeToString().trim() }

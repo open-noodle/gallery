@@ -177,7 +177,7 @@ class Phases {
   fun death6Rebuilt() = phase("rebuilt") {
     val before = rows()
     val version = store.checkpoint(PRIMARY)!!.version
-    until("the store has everything again", 300_000) { source.ids(PRIMARY).size == count }
+    until("the store has everything again", 300_000) { runCatching { source.ids(PRIMARY).size }.getOrNull() == count }
     assertNotEquals(version, source.head(PRIMARY).version)
     // An id of before is another file now, or none. It is never read as the one it was.
     for (row in before.take(50)) {
