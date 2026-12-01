@@ -72,6 +72,11 @@ class ServerListTest {
         Page(answer())
       }
 
+    fun visited() = lists.get("members", setOf("members"), ListSerializer(String.serializer()), eachVisit = true) {
+      reads++
+      Page(answer())
+    }
+
     fun signIn(account: AccountKey = alice, generation: Long = 1) {
       sessions.current.value = SessionState.Active(Session(account, generation))
       scope.runCurrent()
@@ -124,6 +129,28 @@ class ServerListTest {
     assertEquals("members is looked at, spaces is not", 5, reads)
     look(shown)
     assertEquals(6, reads)
+  }
+
+  @Test
+  fun `one that others change is read with each visit, and is there meanwhile`() = test {
+    signIn()
+    val list = visited()
+    val first = look(list)
+    val second = look(list)
+    assertEquals("while somebody looks it is one visit", 1, reads)
+    first.cancel()
+    second.cancel()
+    scope.runCurrent()
+    assertEquals(1, reads)
+    val gate = CompletableDeferred<List<String>>()
+    answer = { gate.await() }
+    look(list)
+    assertEquals(2, reads)
+    assertEquals(listOf("a"), list.state.value.value)
+    assertTrue(list.state.value.isRefreshing)
+    gate.complete(listOf("b"))
+    scope.runCurrent()
+    assertEquals(listOf("b"), list.state.value.value)
   }
 
   @Test

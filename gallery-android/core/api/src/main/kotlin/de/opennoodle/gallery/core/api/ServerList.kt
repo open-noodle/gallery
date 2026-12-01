@@ -100,7 +100,8 @@ class ServerLists(
 
   /**
    * The list of this [key], made when it is first asked for. [read] brings all of it, or its first page; [more] the whole of what
-   * was there and the next page. One whose server has no such thing ([isSupported]) is never asked for.
+   * was there and the next page. One whose server has no such thing ([isSupported]) is never asked for. [eachVisit]: it is read
+   * whenever somebody comes to look, because what it says can change without the app knowing.
    */
   @Suppress("UNCHECKED_CAST")
   fun <T : Any> get(
@@ -109,8 +110,9 @@ class ServerLists(
     form: KSerializer<T>,
     isSupported: () -> Boolean = { true },
     more: (suspend (Session, T) -> Page<T>)? = null,
+    eachVisit: Boolean = false,
     read: suspend (Session) -> Page<T>,
-  ): ServerList<T> = synchronized(lists) { lists.getOrPut(key) { Live(key, topics, form, isSupported, more, read) } } as ServerList<T>
+  ): ServerList<T> = synchronized(lists) { lists.getOrPut(key) { Live(key, topics, form, isSupported, more, eachVisit, read) } } as ServerList<T>
 
   /** What they show may have changed on the server. A read that is under way is done again: it may be from before. */
   fun invalidate(vararg topics: String) = invalidate(topics.toSet())
@@ -128,6 +130,7 @@ class ServerLists(
     private val form: KSerializer<T>,
     private val isSupported: () -> Boolean,
     private val more: (suspend (Session, T) -> Page<T>)?,
+    private val eachVisit: Boolean,
     private val read: suspend (Session) -> Page<T>,
   ) : ServerList<T> {
     private val current = MutableStateFlow(ServerListState<T>())
@@ -143,7 +146,7 @@ class ServerLists(
     private var remembered: AccountKey? = null
 
     init {
-      scope.launch { current.subscriptionCount.map { it > 0 }.distinctUntilChanged().collect { if (it) look() } }
+      scope.launch { current.subscriptionCount.map { it > 0 }.distinctUntilChanged().collect { if (it && eachVisit) invalidate() else if (it) look() } }
     }
 
     fun forget() {

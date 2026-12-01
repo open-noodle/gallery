@@ -41,12 +41,12 @@ class LiveCollectionLists(
   }
 
   override fun space(id: RemoteId): ServerList<ServerSpace> =
-    lists.get("space:$id", setOf(CollectionTopics.space(id)), ServerSpace.serializer(), ::hasSpaces) { session ->
+    lists.get("space:$id", setOf(CollectionTopics.space(id)), ServerSpace.serializer(), ::hasSpaces, eachVisit = true) { session ->
       Page(space(session.json(listOf("shared-spaces", "$id")) as? JsonObject ?: unreadable()) ?: unreadable())
     }
 
   override fun members(space: RemoteId): ServerList<List<ServerMember>> =
-    lists.get("members:$space", setOf(CollectionTopics.members(space)), ListSerializer(ServerMember.serializer()), ::hasSpaces) { session ->
+    lists.get("members:$space", setOf(CollectionTopics.members(space)), ListSerializer(ServerMember.serializer()), ::hasSpaces, eachVisit = true) { session ->
       Page(session.rows(listOf("shared-spaces", "$space", "members")).mapNotNull(::member))
     }
 
@@ -54,7 +54,7 @@ class LiveCollectionLists(
     suspend fun page(session: Session, offset: Int): List<JsonObject> =
       session.rows(listOf("shared-spaces", "$space", "activities"), listOf("limit" to ACTIVITIES, "offset" to offset))
     return lists.get(
-      "activity:$space", setOf(CollectionTopics.activity(space)), ListSerializer(SpaceActivity.serializer()), ::hasSpaces,
+      "activity:$space", setOf(CollectionTopics.activity(space)), ListSerializer(SpaceActivity.serializer()), ::hasSpaces, eachVisit = true,
       more = { session, before ->
         val rows = page(session, before.size)
         // What happened meanwhile pushed some of it down, so it comes again.
@@ -94,12 +94,13 @@ class LiveCollectionLists(
 
   override fun albumLinks(album: RemoteId): ServerList<List<AlbumLink>> = lists.get(
     "links:$album", setOf(CollectionTopics.albumLinks(album)), ListSerializer(AlbumLink.serializer()), { Capability.SpaceAlbums in capabilities() },
+    eachVisit = true,
   ) { session ->
     val links = (session.json(listOf("albums", "$album")) as? JsonObject ?: unreadable())["sharedSpaceLinks"] as? JsonArray
     Page(links.orEmpty().filterIsInstance<JsonObject>().mapNotNull(::link))
   }
 
-  override val users: ServerList<List<ServerUser>> = lists.get("users", setOf(CollectionTopics.USERS), ListSerializer(ServerUser.serializer())) { session ->
+  override val users: ServerList<List<ServerUser>> = lists.get("users", setOf(CollectionTopics.USERS), ListSerializer(ServerUser.serializer()), eachVisit = true) { session ->
     Page(session.rows(listOf("users")).mapNotNull(::user).filter { it.id != session.account.userId })
   }
 
