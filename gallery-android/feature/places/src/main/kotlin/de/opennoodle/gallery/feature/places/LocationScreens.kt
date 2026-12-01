@@ -212,7 +212,7 @@ fun LocationPicker(pick: Pick, kit: MapKit, server: MapServer, onChosen: (GeoPoi
   val scope = rememberCoroutineScope()
   val haptics = LocalHaptics.current
   val unknown = tr(S.map_cannot_get_user_location)
-  val locating = rememberLocating(kit.whereabouts, kit.wasAsked(), kit.onAsked) { at ->
+  val locating = rememberLocating(kit.whereabouts, kit.wasAsked, kit.onAsked) { at ->
     if (at == null) scope.launch { messages.showSnackbar(unknown) }
     else {
       chosen = at

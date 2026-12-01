@@ -146,7 +146,7 @@ fun MapScreen(
     snapshotFlow { map.visible?.let { it to (map.position?.zoom ?: 0.0) } }.filterNotNull().collect { (bounds, zoom) -> told.shows(bounds, zoom) }
   }
   val unknown = tr(S.map_cannot_get_user_location)
-  val locating = rememberLocating(kit.whereabouts, kit.wasAsked(), kit.onAsked) { found ->
+  val locating = rememberLocating(kit.whereabouts, kit.wasAsked, kit.onAsked) { found ->
     here = found ?: here
     if (found == null) scope.launch { messages.showSnackbar(unknown) } else map.moveTo(MapPosition(found, AT_ZOOM))
   }

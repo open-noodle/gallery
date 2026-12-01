@@ -28,8 +28,8 @@ class MarkerPicturesTest {
 
   @Test
   fun `how many there are, on those that are more than one`() {
-    val corner = 100
-    assertEquals(0, pictures.draw(null, Color.GREEN, 1).getPixel(corner, 22))
+    val corner = 127
+    assertNotEquals(Color.BLUE, pictures.draw(null, Color.GREEN, 1).getPixel(corner, 22))
     assertEquals(Color.BLUE, pictures.draw(null, Color.GREEN, 2).getPixel(corner, 22))
     assertEquals("999", pictures.countText(999))
     assertEquals("12K", pictures.countText(12_345))

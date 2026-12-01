@@ -14,9 +14,9 @@ behind `MapEngine` in `ui:map`**, which is the only module that sees it.
 
 | Checked | Result |
 | --- | --- |
-| License | BSD-2-Clause, geojson and turf MIT/BSD; all on the licenses page. The map's own credits (OpenStreetMap, OpenMapTiles) come from the tiles' attribution and are always shown |
+| License | BSD-2-Clause; its geojson and turf Apache 2.0; all on the licenses page. The map's own credits (OpenStreetMap, OpenMapTiles) come from the tiles' attribution and are always shown |
 | 16 KB pages | Segments of `libmaplibre.so` are aligned to 0x4000; `nativeAlignmentCheckRelease` covers it |
-| Size | Per processor about 4.4 MB compressed. 32-bit x86 is no longer shipped (nothing of Android 11 or later runs it; the Flutter app has none either). The measured release: `gallery-android/bench/apk-size.tsv` |
+| Size | `libmaplibre.so` is 11.1 MB on arm64, 4.4 MB compressed. The release for all processors grows from 11.3 to about 42 MB, because libraries lie in it uncompressed; a store or a split per processor sends about a third. 32-bit x86 is no longer shipped (nothing of Android 11 or later runs it; the Flutter app has none either). Measured: `gallery-android/bench/apk-size.tsv` |
 | R8 | Works in full mode with the library's own rules, checked in the release build on a device |
 | Permissions it would add | `ACCESS_WIFI_STATE` is removed. Location is ours: the app asks for it itself, on a tap, and reads it with Android's `LocationManager` |
 | Network | Its HTTP goes through a client of ours (`tileClient`): no cookies, no token, no headers of the session, no certificate, 16 MB for an answer. The address of the style and of what it names is the server's choice, so a server can make the phone ask other hosts, as on the web |

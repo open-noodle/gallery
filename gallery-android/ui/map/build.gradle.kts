@@ -16,4 +16,8 @@ dependencies {
   testImplementation(libs.coroutines.test)
   testImplementation(libs.mockwebserver)
   testImplementation(project(":bench:pure"))
+  androidTestImplementation(libs.activity.compose)
+  androidTestImplementation(libs.androidx.junit)
+  androidTestImplementation(libs.mockwebserver)
+  androidTestImplementation(libs.test.runner)
 }

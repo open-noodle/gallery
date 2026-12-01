@@ -112,12 +112,12 @@ class Locating(private val whereabouts: Whereabouts, private val wasAsked: () ->
 
 /** [onAsked] is kept by the app, see [locateStep]. [onFound] with null: it could not be told. */
 @Composable
-fun rememberLocating(whereabouts: Whereabouts, wasAsked: Boolean, onAsked: () -> Unit, onFound: (GeoPoint?) -> Unit): Locating {
+fun rememberLocating(whereabouts: Whereabouts, wasAsked: () -> Boolean, onAsked: () -> Unit, onFound: (GeoPoint?) -> Unit): Locating {
   val context = LocalContext.current
   val asked by rememberUpdatedState(wasAsked)
   val found by rememberUpdatedState(onFound)
   val locating = remember(whereabouts, context) {
-    Locating(whereabouts, { asked }) { context.activity()?.let { activity -> AndroidWhereabouts.PERMISSIONS.any(activity::shouldShowRequestPermissionRationale) } ?: false }
+    Locating(whereabouts, { asked() }) { context.activity()?.let { activity -> AndroidWhereabouts.PERMISSIONS.any(activity::shouldShowRequestPermissionRationale) } ?: false }
   }
   // A question that was open when the window turned is open again.
   var open by rememberSaveable { mutableStateOf(LocateStep.Nothing) }

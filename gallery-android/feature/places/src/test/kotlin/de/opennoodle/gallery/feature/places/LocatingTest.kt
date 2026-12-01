@@ -3,9 +3,7 @@ package de.opennoodle.gallery.feature.places
 import android.Manifest
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -28,14 +26,14 @@ class LocatingTest {
   @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
   private val whereabouts = FakeWhereabouts()
-  private var wasAsked by mutableStateOf(false)
+  private var wasAsked = false
   private val found = ArrayList<GeoPoint?>()
   private var asked = 0
   private lateinit var locating: Locating
 
-  @androidx.compose.runtime.Composable
+  @Composable
   private fun Content() = Window {
-    locating = rememberLocating(whereabouts, wasAsked, { asked++; wasAsked = true }) { found += it }
+    locating = rememberLocating(whereabouts, { wasAsked }, { asked++; wasAsked = true }) { found += it }
   }
 
   private fun begin() {
@@ -92,6 +90,9 @@ class LocatingTest {
     val asking = shadowOf(compose.activity).lastRequestedPermission
     assertEquals(setOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION), asking.requestedPermissions.toSet())
     assertEquals(emptyList<GeoPoint?>(), found)
+    // It was asked a moment ago, and Android will not ask again.
+    compose.runOnIdle { locating.begin() }
+    assertEquals(LocateStep.ExplainAndOpenSettings, compose.runOnIdle { locating.step })
   }
 
   @Test

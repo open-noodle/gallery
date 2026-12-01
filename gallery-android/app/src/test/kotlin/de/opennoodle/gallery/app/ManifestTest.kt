@@ -71,6 +71,13 @@ class ManifestTest {
   }
 
   @Test
+  fun `the location is asked for in front only, and nothing more comes with the map`() {
+    val declared = xml("AndroidManifest.xml").getElementsByTagName("uses-permission").elements().associate { it.getAttribute("android:name").substringAfterLast('.') to it.getAttribute("tools:node") }
+    assertEquals(setOf("ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"), declared.keys.filter { "LOCATION" in it && "MEDIA" !in it }.toSet())
+    assertEquals("remove", declared["ACCESS_WIFI_STATE"])
+  }
+
+  @Test
   fun `WorkManager is made when a widget wants it, not at every start`() {
     val startup = application.getElementsByTagName("meta-data").elements().single { it.getAttribute("android:name") == "androidx.work.WorkManagerInitializer" }
     assertEquals("remove", startup.getAttribute("tools:node"))
