@@ -181,8 +181,8 @@ class BackupScreensTest {
   private companion object {
     const val APP = "de.opennoodle.gallery.preview"
     const val ACTIVITY = "$APP/de.opennoodle.gallery.app.MainActivity"
-    const val FRONT = 2383
-    const val SERVER = 2283
+    const val FRONT = 24_800
+    const val SERVER = 24_811
     const val TIMEOUT = 15_000L
     const val FOLDER = "/sdcard/Pictures/gna-s10"
     /** What the media store makes of the folder's path. */

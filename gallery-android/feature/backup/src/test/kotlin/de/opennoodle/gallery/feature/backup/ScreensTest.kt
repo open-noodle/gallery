@@ -1,6 +1,6 @@
 package de.opennoodle.gallery.feature.backup
 
-import android.view.HapticFeedbackConstants
+import de.opennoodle.gallery.ui.motion.Haptic
 import android.view.View
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -160,7 +160,7 @@ class ScreensTest {
       compose.runOnIdle { state = StatusState(States.getValue(name).first) }
       compose.waitForIdle()
     }
-    assertEquals(HapticFeedbackConstants.CONFIRM, view.lastHaptic)
+    assertEquals(Haptic.Confirm.constant(), view.lastHaptic)
   }
 
   @Test
@@ -502,7 +502,7 @@ class ScreensTest {
       ),
     )
     compose.waitForIdle()
-    assertEquals(HapticFeedbackConstants.CONFIRM, view.lastHaptic)
+    assertEquals(Haptic.Confirm.constant(), view.lastHaptic)
     assertEquals("3 of 36 photos are on your server", node("result").fetchSemanticsNode().config[SemanticsProperties.ContentDescription].single())
     node("resynced").assertExists()
     for (group in VerifyGroup.entries) node("result:$group").performScrollTo().performClick()
