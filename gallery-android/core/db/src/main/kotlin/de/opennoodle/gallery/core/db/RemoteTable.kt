@@ -184,6 +184,7 @@ private val PATCHED = setOf(
   RemoteTable.RemoteAlbumUser, RemoteTable.SharedSpace, RemoteTable.SharedSpaceMember, RemoteTable.SharedSpaceAsset, RemoteTable.SharedSpaceAlbum,
   RemoteTable.SharedSpaceAlbumAsset, RemoteTable.SharedSpaceAlbumLink, RemoteTable.SharedSpaceAlbumFolder, RemoteTable.SharedSpaceAlbumHidden,
   RemoteTable.Partner,
+  RemoteTable.Person,
 )
 
 internal fun tableOf(name: String): RemoteTable = RemoteTable.entries.first { it.table == name }

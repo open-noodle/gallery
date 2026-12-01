@@ -17,6 +17,8 @@ import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.Partners
 import de.opennoodle.gallery.core.api.PendingUpload
+import de.opennoodle.gallery.core.api.Person
+import de.opennoodle.gallery.core.api.PersonEdit
 import de.opennoodle.gallery.core.api.RemovableSpace
 import de.opennoodle.gallery.core.api.ServerLists
 import de.opennoodle.gallery.core.api.SessionPort
@@ -51,6 +53,7 @@ import de.opennoodle.gallery.core.db.patchMemberRole
 import de.opennoodle.gallery.core.db.patchPartnerAdded
 import de.opennoodle.gallery.core.db.patchPartnerRemoved
 import de.opennoodle.gallery.core.db.patchPartnerShown
+import de.opennoodle.gallery.core.db.patchPerson
 import de.opennoodle.gallery.core.db.patchRemovedFromSpace
 import de.opennoodle.gallery.core.db.patchShownInSpace
 import de.opennoodle.gallery.core.db.patchShownInTimeline
@@ -81,7 +84,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
 /**
- * Albums and spaces: read from the database, changed on the server, and then in the database so that a sync under way cannot take
+ * Albums, spaces and people: read from the database, changed on the server, and then in the database so that a sync under way cannot take
  * it back (`CollectionPatches.kt`). [scope] is the app's, so leaving a screen ends nothing.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -141,6 +144,17 @@ class Collections(
   override suspend fun spaceOf(asset: RemoteId): RemoteId? = accountNow()?.let { read.spaceOf(it, asset) }
 
   override val partners: Flow<Partners> = ofAccount(Partners.None) { read.partners(it) }
+
+  override val people = People(scope, account, read, lists, registry, sync, ::peopleOn)
+
+  private suspend fun peopleOn(asset: RemoteId, owner: RemoteId?): List<Person> {
+    val session = (sessions.state.value as? SessionState.Active)?.session ?: return emptyList()
+    if (owner == session.account.userId) return read.peopleOn(session.account, asset)
+    var found = emptyList<Person>()
+    // Beside the photo, so it is left out rather than said to have failed.
+    Changing(session).peopleOn(asset) { found = it }?.let { log(LogLevel.Info, "people on a photo: $it", null) }
+    return found
+  }
 
   override fun pendingUploads(target: CollectionTarget): Flow<List<PendingUpload>> = uploads.pending(target)
 
@@ -260,6 +274,7 @@ class Collections(
         patchFolderMoved(change.folder, change.parent, now())
       }
       is CollectionChange.DeleteFolder -> done({ server.deleteFolder(change.space, change.folder) }) { patchFolderDeleted(change.space, change.folder, now()) }
+      is CollectionChange.EditPerson -> editPerson(change)
       is CollectionChange.MoveSpaceAlbum -> done({ server.moveAlbum(change.space, change.album, change.folder) }) {
         patchAlbumMoved(change.space, change.album, change.folder, now())
       }
@@ -285,6 +300,21 @@ class Collections(
       }
       return CollectionResult(error ?: AppError.Unsupported.takeIf { !isDated })
     }
+
+    private suspend fun editPerson(change: CollectionChange.EditPerson): CollectionResult {
+      val name = change.name?.trim()
+      val space = change.person.space
+      val error = attempt({
+        if (space == null) server.editPerson(change.person.id, name, change.birthDate) else server.editSpacePerson(space, change.person.id, name, change.birthDate)
+      }) {
+        // One of a space has no row here.
+        if (space == null) patchPerson(change.person.id, name, change.birthDate?.toEpochDay()?.times(DAY), now())
+      }
+      if (error == null) people.edited(change.person, PersonEdit(now(), name, change.birthDate))
+      return CollectionResult(error)
+    }
+
+    suspend fun peopleOn(asset: RemoteId, found: (List<Person>) -> Unit): AppError? = attempt({ server.peopleOn(asset) }) { found(it) }
 
     private suspend fun createAlbum(change: CollectionChange.CreateAlbum): CollectionResult {
       var created: RemoteId? = null
@@ -480,6 +510,7 @@ class Collections(
 
   private companion object {
     const val STEP = 500
+    const val DAY = 86_400_000L
     val NOTHING = CollectionServer.Added(emptyList(), emptyList(), emptyMap())
 
     /** The next one may go well. */
@@ -520,6 +551,7 @@ class Collections(
       is CollectionChange.RenameFolder -> setOf(space)
       is CollectionChange.MoveFolder -> setOf(space)
       is CollectionChange.DeleteFolder -> setOf(space)
+      is CollectionChange.EditPerson -> setOf(person.id)
       is CollectionChange.MoveSpaceAlbum -> setOf(space, album)
       is CollectionChange.AddPartner -> setOf(user)
       is CollectionChange.RemovePartner -> setOf(user)

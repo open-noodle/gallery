@@ -27,11 +27,9 @@ import de.opennoodle.gallery.core.image.ImageSubject
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.LinkSource
 import de.opennoodle.gallery.core.model.Navigation
-import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.RowKey
-import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.links.LinkDraft
 import de.opennoodle.gallery.core.rest.links.SharedLink
 import de.opennoodle.gallery.feature.sharing.SharingPictures
@@ -45,8 +43,6 @@ import de.opennoodle.gallery.feature.sharing.partners.PartnerScreen
 import de.opennoodle.gallery.feature.sharing.partners.PartnersScreen
 import de.opennoodle.gallery.feature.sharing.partners.PlainTimeline
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
@@ -101,14 +97,6 @@ class AppSharingPictures(private val loader: ImageLoader<android.graphics.Bitmap
   }
 }
 
-/** What albums, spaces, links and partners depend on besides the role. */
-fun AppCore.collectionContext(): Flow<CollectionContext> = combine(
-  sessions.state, facts.state.map { it.capabilities() }.distinctUntilChanged(), connection.link.map { it?.isAvailable ?: false }.distinctUntilChanged(),
-  appSettings.state.map { it.readOnly }.distinctUntilChanged(),
-) { session, capabilities, online, readOnly ->
-  CollectionContext((session as? SessionState.Active)?.session?.account?.userId, capabilities, Policy(readOnly = readOnly), online)
-}
-
 private class AppLinkOutlet(private val core: AppCore, private val activity: Activity) : LinkOutlet {
   override fun addressOf(link: SharedLink): String? {
     val server = core.connection.link.value?.address ?: return null
@@ -130,7 +118,9 @@ private class AppLinkOutlet(private val core: AppCore, private val activity: Act
 /** Slices 26 to 28. */
 @Composable
 fun SharingDestination(route: Route, core: AppCore, model: MainViewModel, activity: Activity, leave: () -> Unit) {
-  val context by remember(core) { core.collectionContext() }.collectAsStateWithLifecycle(CollectionContext(null))
+  // Until it is known who may what, nothing is said: a page would go because nobody may do anything.
+  val known by core.collectionContext.collectAsStateWithLifecycle(null as CollectionContext?)
+  val context = known ?: return
   val outlet = remember(core, activity) { AppLinkOutlet(core, activity) }
   val pictures = core.sharingPictures
   fun open(to: Route) = model.navigate { it.push(to) }

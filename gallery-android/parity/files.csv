@@ -11,13 +11,13 @@ mobile/test/constants/app_store_links_test.dart,c163aa945eaf,pure,12,changed,"Pr
 mobile/test/data/server/passkey_test.dart,cb1d4a81f48a,pure,5,na,Not carried: passkeys,
 mobile/test/data/store/activity_store_test.dart,ce3914016c3d,service,28,changed,A failed fetch says so and keeps what was known instead of showing nothing,kotlin_test: ActivitiesTest
 mobile/test/data/store/passkey_store_test.dart,dffbf6523fc6,service,5,na,Not carried: passkeys,
-mobile/test/data/store/person_store_test.dart,08b8dbd7bc63,database,22,todo,,
+mobile/test/data/store/person_store_test.dart,08b8dbd7bc63,database,22,ported,,"kotlin_test: DatabasePeopleTest, PeopleTest. The strip itself is 23"
 mobile/test/data/store/util/cache_test.dart,7ebc23611444,pure,6,na,Dart cache of server lists over Riverpod scopes; ServerList (spec 4.2) comes with its first list,
 mobile/test/domain/models/base_asset_test.dart,552f94c21a81,pure,13,changed,"A photo is its row (RowKey, AssetRef), kept from the device file to the server photo; a file that turns out to be a photo already here is followed by its successor","IdentityTest, IdsTest, TimelinePositionTest, DatabaseTimelinesTest"
 mobile/test/domain/models/config/app_config_test.dart,9e1a88d1154f,pure,29,todo,,
 mobile/test/domain/models/feature_message_gallery_test.dart,3e83c98c209d,pure,29,todo,,
 mobile/test/domain/models/memory_model_test.dart,83ea5fc2f969,pure,25,todo,,
-mobile/test/domain/models/people_sort_test.dart,80b152315ee2,pure,22,todo,,
+mobile/test/domain/models/people_sort_test.dart,80b152315ee2,pure,22,ported,,kotlin_test: PeopleModelTest. Kept in AppSettings
 mobile/test/domain/models/timeline_grouping_model_test.dart,b5ad8fb2dd60,pure,14,todo,,
 mobile/test/domain/models/timeline_grouping_test.dart,519d1282e0a8,pure,14,todo,,
 mobile/test/domain/models/timeline_temporal_scope_test.dart,ed5456d20f31,pure,13,na,"No timeline is narrowed to a year or month here: Years and Months are densities of the one index (4.3), and a card scrolls",
@@ -28,7 +28,7 @@ mobile/test/domain/services/background_worker_service_test.dart,49105b849593,dat
 mobile/test/domain/services/local_sync_service_test.dart,ce85e49779c6,database,7,ported,,kotlin_test: MediaRowsTest; the trash cases are slice 33
 mobile/test/domain/services/log_service_test.dart,b3f0ee1a5086,database,5,changed,"Two bounded files instead of a table with a row limit; lines are written in order by one worker instead of in batches by a timer; addresses become one <address> label instead of named endpoints, and stay hidden after sign-out","kotlin_test: RedactionTest, CredentialsTest"
 mobile/test/domain/services/memory_service_test.dart,19d32bc32663,service,25,todo,,
-mobile/test/domain/services/people_service_test.dart,8a17095840b8,service,22,todo,,
+mobile/test/domain/services/people_service_test.dart,8a17095840b8,service,22,ported,,"kotlin_test: PeopleTest. Photos of a space person that cannot be asked for are said to be so, not shown as none"
 mobile/test/domain/services/remote_album_service_test.dart,674e1c00ba9f,service,17,ported,,"kotlin_test: DatabaseCollectionsTest, CollectionContractTest"
 mobile/test/domain/services/space_sync_remote_album_service_test.dart,26c9e2eda907,service,18,changed,"every confirmed change asks for a sync, linked or not","kotlin_test: CollectionsTest, MutationConformance"
 mobile/test/domain/services/store_service_test.dart,a593f4292454,service,6,na,Dart key-value store: Flutter preference store internals,
@@ -119,7 +119,7 @@ mobile/test/gallery/spatial/spatial_scene_widgets_test.dart,9e997466e19b,widget,
 mobile/test/gallery/spatial/tilt_test.dart,b0848666d2d9,pure,38,todo,,
 mobile/test/gallery/stacks/album_stack_collapse_test.dart,00500dfd5c4e,database,13,ported,,"ScopeTimelineTest, ScopeOracleTest; without the temporal scope, which is not here"
 mobile/test/gallery/utils/geo_uri_test.dart,cf0a2ca4564f,pure,24,todo,,
-mobile/test/gallery/utils/person_thumbnail_url_test.dart,ce8687458ae6,database,22,todo,,endpoints and filter ids: ImageRequestTest; which profile a suggestion shows is 22
+mobile/test/gallery/utils/person_thumbnail_url_test.dart,ce8687458ae6,database,22,ported,,"kotlin_test: ImageRequestTest, PeopleTest"
 mobile/test/gallery/utils/retired_store_keys_test.dart,e460ce067cf7,database,6,na,Dart StoreKey id migration: Flutter preference store internals,
 mobile/test/gallery/video/data_saver_video_test.dart,8927cee1eec6,database,15,todo,,
 mobile/test/gallery/video/data_saver_video_viewer_test.dart,87acc56b85e6,widget,15,todo,,
@@ -131,7 +131,7 @@ mobile/test/infrastructure/loaders/remote_image_request_test.dart,dc51d62d2609,p
 mobile/test/infrastructure/repositories/local_album_repository_test.dart,91e7cb760eea,database,7,ported,,"kotlin_test: DeviceStoreTest, ScannerTest"
 mobile/test/infrastructure/repositories/map_repository_test.dart,2f0ed6c2f4d8,database,24,todo,,
 mobile/test/infrastructure/repositories/merged_asset_drift_test.dart,d8ef62105793,database,13,ported,,MainTimelineTest (6a)
-mobile/test/infrastructure/repositories/people_repository_test.dart,57ee130f0cbf,database,22,todo,,
+mobile/test/infrastructure/repositories/people_repository_test.dart,57ee130f0cbf,database,22,changed,"Without the server the order counts photos, not faces, as the server's list does, so that people keep their places",kotlin_test: DatabasePeopleTest
 mobile/test/infrastructure/repositories/search_api_repository_test.dart,f8fadbd93f51,service,21,todo,,
 mobile/test/infrastructure/repositories/shared_space_repository_test.dart,2225ed15b77f,database,18,changed,months and years derive from the snapshot,"kotlin_test: ScopeTimelineTest, ScopeOracleTest, DatabaseTimelinesTest"
 mobile/test/infrastructure/repositories/shared_space_scale_test.dart,5248e38c025d,database,18,ported,,kotlin_test: SyncScaleTest
@@ -147,7 +147,7 @@ mobile/test/medium/repositories/local_album_repository_test.dart,1f0657f922cb,da
 mobile/test/medium/repositories/local_asset_repository_test.dart,91a0f3246a10,database,7,ported,,"kotlin_test: IdentityTest, BackupTest, MainTimelineTest; getPreviousRemoteId is slice 8, getRemovalCandidates slice 33"
 mobile/test/medium/repositories/memory_repository_test.dart,f673c33da74f,database,25,todo,,
 mobile/test/medium/repositories/partner_repository_test.dart,3a37681516db,database,27,ported,,"kotlin_test: DatabaseCollectionsTest, CollectionPatchTest"
-mobile/test/medium/repositories/people_repository_test.dart,33950ecc402c,database,22,todo,,
+mobile/test/medium/repositories/people_repository_test.dart,33950ecc402c,database,22,ported,,kotlin_test: DatabasePeopleTest
 mobile/test/medium/repositories/remote_album_repository_test.dart,b49855f83879,database,17,changed,dates are those of photos the album shows; albums without photos are last in both directions,"kotlin_test: DatabaseCollectionsTest, AlbumListsTest, CollectionPatchTest"
 mobile/test/medium/repositories/remote_asset_repository_test.dart,f3723dcf16bf,database,16,changed,See the cases,"kotlin_test: PatchTest; stack children 15, opened files 31, search 21"
 mobile/test/medium/repositories/settings_repository_test.dart,3ae53483735f,database,29,todo,,
@@ -159,7 +159,7 @@ mobile/test/medium/repositories/trashed_local_asset_repository_test.dart,e0aa52a
 mobile/test/medium/services/partner_service_test.dart,2b3748f36c24,database,27,ported,,"kotlin_test: PartnerContractTest, SharingPolicyTest"
 mobile/test/medium/utils/datetime_clamp_type_test.dart,d1ff75cb2723,database,6,ported,,"kotlin_test: ValuesTest, SyncEntityTest"
 mobile/test/medium/utils/migrate_cloud_ids_test.dart,7f2fe3d0794f,database,7,na,iCloud ids: iOS only,
-mobile/test/models/photos_filter/filter_person_model_test.dart,995309bb956e,pure,22,todo,,
+mobile/test/models/photos_filter/filter_person_model_test.dart,995309bb956e,pure,22,ported,,kotlin_test: PeopleTest. PersonRef and its filterId; the picker is 21
 mobile/test/models/search/search_filter_empty_test.dart,de2e377e388a,pure,21,todo,,
 mobile/test/models/search/search_filter_equality_test.dart,07ebab9cac63,pure,21,todo,,
 mobile/test/models/search/search_filter_sort_test.dart,9c330cba9af7,pure,21,todo,,
@@ -199,7 +199,7 @@ mobile/test/presentation/pages/dev/timeline_filter_grouping_integration_test.dar
 mobile/test/presentation/pages/drift_album_options_page_test.dart,015ccc4312c1,database,17,todo,,
 mobile/test/presentation/pages/drift_asset_selection_timeline_page_test.dart,6a578ed85e13,database,13,todo,,
 mobile/test/presentation/pages/drift_favorite_page_test.dart,05c1e3d10a60,database,20,todo,,
-mobile/test/presentation/pages/drift_people_collection_test.dart,68950f162b0b,database,22,todo,,
+mobile/test/presentation/pages/drift_people_collection_test.dart,68950f162b0b,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest"
 mobile/test/presentation/pages/drift_remote_album_page_test.dart,6ee9700abeeb,database,17,todo,,
 mobile/test/presentation/pages/library_page_test.dart,34bbb251145c,widget,20,todo,,
 mobile/test/presentation/pages/slideshow_page_test.dart,f712b8ab3bd7,widget,37,todo,,
@@ -210,14 +210,14 @@ mobile/test/presentation/pages/space_b6_mutations_test.dart,d6e42a44db86,databas
 mobile/test/presentation/pages/space_detail_top_sliver_test.dart,c42eed2dc8ae,database,18,todo,,
 mobile/test/presentation/pages/space_link_album_page_test.dart,df69dbf8c284,widget,19,todo,,
 mobile/test/presentation/pages/space_members_page_test.dart,8a8d909fe582,widget,18,todo,,
-mobile/test/presentation/pages/space_people_page_test.dart,d390e7f03a3e,database,22,todo,,
+mobile/test/presentation/pages/space_people_page_test.dart,d390e7f03a3e,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest, PeopleContractTest"
 mobile/test/presentation/pages/spaces_page_test.dart,f6e7d59a9ddb,database,18,todo,,
 mobile/test/presentation/pages/timeline_route_adoption_test.dart,c513c9eb85e4,database,13,todo,,
 mobile/test/presentation/widgets/asset_viewer/asset_page_controls_test.dart,a5b7d0cf5376,widget,15,todo,,
 mobile/test/presentation/widgets/asset_viewer/asset_page_zoom_reset_test.dart,bf4860bcd9de,widget,15,todo,,
 mobile/test/presentation/widgets/asset_viewer/asset_viewer_system_ui_test.dart,d15edd7cafc9,widget,15,todo,,
 mobile/test/presentation/widgets/asset_viewer/bottom_bar_test.dart,f713789cf0ef,widget,15,todo,,
-mobile/test/presentation/widgets/asset_viewer/people_details_widget_test.dart,a6f65ff8264e,database,22,todo,,
+mobile/test/presentation/widgets/asset_viewer/people_details_widget_test.dart,a6f65ff8264e,database,22,ported,,"kotlin_test: PeopleTest (who is on a photo and by which profile), PeopleScreenTest (its picture). The strip is 23"
 mobile/test/presentation/widgets/asset_viewer/video_viewer_test.dart,5682098632c8,widget,15,todo,,
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart,dd6d5c8f5341,widget,16,fixture,,kotlin_test: ActionFixtureTest; the picker itself 18
 mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dart,44722f95f135,widget,24,todo,,
@@ -230,11 +230,11 @@ mobile/test/presentation/widgets/images/image_provider_test.dart,f984c707134a,wi
 mobile/test/presentation/widgets/images/local_image_provider_test.dart,ad61a7fef70d,pure,15,todo,,
 mobile/test/presentation/widgets/images/progressive_image_test.dart,8ae51ea6a5ed,widget,15,todo,,
 mobile/test/presentation/widgets/map/map_state_provider_test.dart,53e04f70cb10,service,24,todo,,
-mobile/test/presentation/widgets/people/people_filter_button_test.dart,c0b787522850,database,22,todo,,
-mobile/test/presentation/widgets/people/people_grid_test.dart,111d8df02235,database,22,todo,,
-mobile/test/presentation/widgets/people/people_sort_button_test.dart,a8479975defd,database,22,todo,,
-mobile/test/presentation/widgets/people/person_edit_birthday_modal_test.dart,d17cb6f1a951,pure,22,todo,,
-mobile/test/presentation/widgets/people/person_edit_modals_refresh_test.dart,8395a7244d99,widget,22,todo,,
+mobile/test/presentation/widgets/people/people_filter_button_test.dart,c0b787522850,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest, LiveCollectionListsTest"
+mobile/test/presentation/widgets/people/people_grid_test.dart,111d8df02235,database,22,changed,A name of nothing but spaces is no name: it is asked for like a missing one,"kotlin_test: PeopleScreenTest, PeopleTest"
+mobile/test/presentation/widgets/people/people_sort_button_test.dart,a8479975defd,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest"
+mobile/test/presentation/widgets/people/person_edit_birthday_modal_test.dart,d17cb6f1a951,pure,22,na,"The order of day, month and year of a wheel: the platform's calendar has none",
+mobile/test/presentation/widgets/people/person_edit_modals_refresh_test.dart,8395a7244d99,widget,22,ported,,"kotlin_test: PeopleTest, PeopleScreenTest, PersonScreenTest"
 mobile/test/presentation/widgets/remote_album/album_option_widget_test.dart,a29affb58e66,widget,17,todo,,
 mobile/test/presentation/widgets/search/quick_date_picker_test.dart,02e9f53ed94a,widget,21,todo,,
 mobile/test/presentation/widgets/slideshow/slideshow_controller_test.dart,7dd0fb54891e,widget,37,todo,,
@@ -281,13 +281,13 @@ mobile/test/providers/gallery_nav/gallery_search_action_test.dart,64036764cf4a,p
 mobile/test/providers/gallery_nav/gallery_tab_enum_test.dart,03bf517ed685,pure,12,ported,,kotlin_test: TabTest
 mobile/test/providers/infrastructure/asset_provider_test.dart,692f3c15219d,service,24,todo,,the places list
 mobile/test/providers/infrastructure/collection_dispatch_test.dart,5f8e3ac155bd,service,17,changed,"photos only on the phone are handed to the uploader with their destination and added after, also with the app closed; the rest is added at once","kotlin_test: CollectionsTest, UploadsIntoCollectionsTest"
-mobile/test/providers/infrastructure/invalidate_server_people_lists_test.dart,061979a488ea,widget,22,todo,,
+mobile/test/providers/infrastructure/invalidate_server_people_lists_test.dart,061979a488ea,widget,22,ported,,kotlin_test: PeopleTest. The registry is ServerLists with CollectionTopics.PEOPLE
 mobile/test/providers/infrastructure/memory_provider_test.dart,61c6203996af,database,25,todo,,
-mobile/test/providers/infrastructure/people_provider_stream_test.dart,307e4596a12e,database,22,todo,,
-mobile/test/providers/infrastructure/person_timeline_provider_test.dart,62ddfe18a723,service,22,todo,,
+mobile/test/providers/infrastructure/people_provider_stream_test.dart,307e4596a12e,database,22,ported,,"kotlin_test: DatabasePeopleTest, PeopleModelTest"
+mobile/test/providers/infrastructure/person_timeline_provider_test.dart,62ddfe18a723,service,22,ported,,"kotlin_test: PeopleTest, PeopleModelTest"
 mobile/test/providers/infrastructure/space_album_actions_test.dart,f76ba88df02f,service,19,changed,of several albums one that is refused takes no other with it,"kotlin_test: CollectionsTest, CollectionContractTest"
 mobile/test/providers/infrastructure/space_editable_provider_test.dart,1d8a39cbc042,service,18,ported,,kotlin_test: CollectionPolicyTest
-mobile/test/providers/infrastructure/space_people_provider_test.dart,d8625928f4d2,service,22,todo,,
+mobile/test/providers/infrastructure/space_people_provider_test.dart,d8625928f4d2,service,22,ported,,"kotlin_test: PeopleTest, PeopleModelTest, LiveCollectionListsTest"
 mobile/test/providers/shared_space_provider_test.dart,26c6a093d19d,service,18,ported,,kotlin_test: ServerListTest
 mobile/test/providers/sync_status_provider_test.dart,b026d08dd621,pure,6,changed,No content counter: the database says what changed (CoreDatabase.observe),kotlin_test: ChangesTest
 mobile/test/providers/timeline/highlighted_asset_test.dart,79cc78a59601,pure,13,todo,,
@@ -305,7 +305,7 @@ mobile/test/repositories/asset_api_repository_test.dart,2eea785914dc,service,16,
 mobile/test/repositories/asset_media_repository_test.dart,cf50f3ca7c56,database,16,ported,,kotlin_test: TransferTest
 mobile/test/repositories/auth_api_repository_test.dart,3c7df9cae664,service,5,ported,,kotlin_test: SignInTest
 mobile/test/repositories/memory_api_repository_test.dart,b687f0c6672e,service,25,todo,,
-mobile/test/repositories/person_api_repository_test.dart,4b5e4866c51a,service,22,todo,,
+mobile/test/repositories/person_api_repository_test.dart,4b5e4866c51a,service,22,ported,,"kotlin_test: LiveCollectionListsTest, PeopleTest, PeopleContractTest"
 mobile/test/repositories/upload_repository_test.dart,ec70745263a0,database,8,ported,,see cases
 mobile/test/routing/router_test.dart,6ff3b83ea415,database,2,na,auto_route router: Flutter navigation internals,
 mobile/test/services/action.service_test.dart,37b5e9b95054,database,16,ported,,kotlin_test: MutationConformanceTest
@@ -361,10 +361,10 @@ mobile/test/utils/fallback_localizations_test.dart,f46ca9d2cc44,widget,2,todo,,
 mobile/test/utils/image_url_builder_test.dart,7a9c097065ce,database,13,ported,,ImageRequestTest
 mobile/test/utils/memory_card_text_test.dart,ba2313dc48d5,pure,25,todo,,
 mobile/test/utils/migration_test.dart,9e9321752fc7,database,6,na,Migrates old Flutter preference values,
-mobile/test/utils/people_sort_test.dart,a3ca3f3f2e55,pure,22,todo,,
+mobile/test/utils/people_sort_test.dart,a3ca3f3f2e55,pure,22,ported,,kotlin_test: PeopleTest
 mobile/test/utils/selection_targets_test.dart,c883dd157341,pure,16,ported,,kotlin_test: EligibilityTest
 mobile/test/utils/space_album_folders_test.dart,ad9a1ac22e63,pure,19,changed,"a folder in a circle is at the top only, for counts and contents too",kotlin_test: SpaceFoldersTest
-mobile/test/utils/space_face_recognition_test.dart,a1d83a4220ec,pure,22,todo,,
+mobile/test/utils/space_face_recognition_test.dart,a1d83a4220ec,pure,22,ported,,kotlin_test: CollectionPolicyTest
 mobile/test/utils/space_link_album_candidates_test.dart,23323447ab2a,pure,19,ported,,kotlin_test: CollectionPolicyTest
 mobile/test/utils/space_permissions_test.dart,c70cfa9d06fe,pure,18,ported,,"kotlin_test: CollectionPolicyTest, DatabaseCollectionsTest"
 mobile/test/utils_legacy/action_button_utils_test.dart,e9aeab601867,pure,16,fixture,,kotlin_test: ViewerFixtureTest

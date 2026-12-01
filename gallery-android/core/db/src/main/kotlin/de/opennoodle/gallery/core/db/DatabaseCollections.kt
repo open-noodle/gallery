@@ -8,6 +8,8 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.CollectionUser
 import de.opennoodle.gallery.core.api.Partner
 import de.opennoodle.gallery.core.api.Partners
+import de.opennoodle.gallery.core.api.Person
+import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.RemovableSpace
 import de.opennoodle.gallery.core.api.Space
 import de.opennoodle.gallery.core.api.SpaceAlbum
@@ -19,17 +21,19 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AlbumRole
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.SpaceRole
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
+import java.time.LocalDate
 import kotlin.time.Duration
 import kotlin.time.TimeMark
 
 /**
- * Albums and spaces as they were synced. Every read is one snapshot, and is done again when something it reads changed: at once
+ * Albums, spaces and people as they were synced. Every read is one snapshot, and is done again when something it reads changed: at once
  * for what the user did, and otherwise no sooner than [Pace] says, so that a sync cannot keep a core busy with it.
  *
  * A photo counts, and stands for a collection, where that collection's page shows it: never a locked one or one in the trash.
@@ -81,6 +85,33 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
   /** Whether [album] is an album of the viewer's, of a space, or both: what changes in it changes there. */
   suspend fun spacesOf(album: RemoteId): List<RemoteId> =
     db.read { query("SELECT space_id FROM shared_space_album_link WHERE album_id = ?1", album) { it.id(0) } }
+
+  // People
+
+  /**
+   * The viewer's own, without the hidden ones: those with a name, and those on [minimumFaces] faces. Only faces on photos of the
+   * timeline count.
+   */
+  fun people(account: AccountKey, minimumFaces: Int): Flow<List<Person>> = observe(listOf(PEOPLE, HOLDS)) {
+    if (!holds(account)) emptyList() else query(PEOPLE, account.userId, minimumFaces) { it.person(photos = it.int(5)) }
+  }
+
+  /** Hidden or not. Null for one that is not the viewer's, or not here. */
+  fun person(account: AccountKey, id: RemoteId): Flow<Person?> = observe(listOf(PERSON, HOLDS)) {
+    if (!holds(account)) null else single(PERSON, account.userId, id) { it.person(photos = null) }
+  }
+
+  /** Once each, however many of their faces are on it. */
+  suspend fun peopleOn(account: AccountKey, asset: RemoteId): List<Person> =
+    db.read { if (!holds(account)) emptyList() else query(PEOPLE_ON, account.userId, asset) { it.person(photos = null) } }
+
+  /** The last commit, and whether what came after [version] may have changed a list of people. */
+  fun peopleChangedSince(version: Long?): Pair<Long, Boolean> =
+    db.version.value.let { now -> now to (version == null || db.changesSince(version).touch(PEOPLE_TABLES)) }
+
+  private fun Row.person(photos: Int?) = Person(
+    PersonRef(id(0)), ServerText.line(text(1)), longOrNull(2)?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY)) }, long(3), photos, boolean(4),
+  )
 
   private fun <T> observe(statements: List<String>, query: suspend Sql.() -> T): Flow<T> = reading(statements, query).map { it.second }
 
@@ -332,6 +363,24 @@ private const val PARTNERS = """
 SELECT p.shared_by_id = ?1, p.in_timeline, $USER FROM partner p
 JOIN user u ON u.id = CASE WHEN p.shared_by_id = ?1 THEN p.shared_with_id ELSE p.shared_by_id END
 WHERE ?1 IN (p.shared_by_id, p.shared_with_id) AND u.id <> ?1"""
+
+private const val PERSON_COLUMNS = "p.id, p.name, p.birth_date, p.updated_at, p.is_favorite"
+
+private const val PEOPLE = """
+SELECT $PERSON_COLUMNS, count(DISTINCT f.asset_id)
+FROM person p CROSS JOIN asset_face f ON f.person_id = p.id CROSS JOIN remote_asset r ON r.id = f.asset_id
+WHERE p.owner_id = ?1 AND p.is_hidden = 0 AND f.is_visible = 1 AND f.deleted_at IS NULL AND r.deleted_at IS NULL AND r.visibility = 'timeline'
+GROUP BY p.id HAVING count(*) >= ?2 OR trim(p.name) <> ''"""
+
+private const val PERSON = "SELECT $PERSON_COLUMNS FROM person p WHERE p.owner_id = ?1 AND p.id = ?2"
+
+private const val PEOPLE_ON = """
+SELECT $PERSON_COLUMNS FROM person p WHERE p.owner_id = ?1 AND p.is_hidden = 0
+AND p.id IN (SELECT f.person_id FROM asset_face f WHERE f.asset_id = ?2 AND f.is_visible = 1 AND f.deleted_at IS NULL)
+ORDER BY p.name = '', p.name COLLATE NOCASE, p.id"""
+
+/** Of the viewer's own people, their faces, and which spaces' people they see. */
+private val PEOPLE_TABLES = setOf("person", "asset_face", "shared_space", "shared_space_member")
 
 private const val FOLDERS = "SELECT id, parent_id, name FROM shared_space_album_folder WHERE space_id = ?1 ORDER BY name COLLATE NOCASE, id"
 

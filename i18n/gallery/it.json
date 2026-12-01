@@ -1182,6 +1182,12 @@
   "open_in_google_maps": "Apri in Google Maps",
   "partner_gone": "Queste foto non sono più condivise con te",
   "partner_timeline_failed": "Impossibile modificare l'impostazione della cronologia",
+  "people_need_server": "Appariranno qui non appena il server risponde.",
+  "people_offline_own": "Offline · solo le tue persone",
+  "people_offline_since": "Offline · aggiornato al {date}",
+  "people_offline_unfiltered": "Offline · le tue persone, senza filtro",
+  "people_server_unreachable": "Il server non è raggiungibile",
+  "person_photos_missing": "Impossibile caricare le foto",
   "person_picker_photo_count": {
     "one": "{count} foto",
     "other": "{count} foto"
@@ -1679,6 +1685,12 @@
   "view_person": "Visualizza persona",
   "view_space": "Vedi lo Space",
   "view_tag": "Visualizza tag",
+  "widget_album_empty_hint": "Se la tua scelta non contiene foto, il widget mostra una qualsiasi delle tue.",
+  "widget_random_description": "Una foto dalla tua libreria, dai preferiti o da un album.",
+  "widget_random_title": "Foto casuale",
+  "widget_show_album_name": "Mostra il nome dell'album",
+  "widget_sign_in": "Accedi per vedere qui le tue foto",
+  "widget_unreachable": "Il server non è raggiungibile",
   "workflow_close_summary": "Chiudi il sommario",
   "workflow_space_album_choose_space_first": "Scegli prima uno Space",
   "workflow_space_unavailable": "Space non disponibile"

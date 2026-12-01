@@ -6,6 +6,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
+import kotlin.io.path.createTempDirectory
 
 class TranslationsTest {
   @Test
@@ -46,5 +47,35 @@ class TranslationsTest {
       assertTrue(line, line in source)
     }
     assertThrows(IllegalArgumentException::class.java) { Translations.keysSource("p", listOf("a.b", "a_b")) }
+  }
+
+  @Test
+  fun `what the system shows is a resource in every locale, in English where it has no translation`() {
+    val folder = createTempDirectory().toFile()
+    try {
+      val branded = folder.resolve("branded").apply { mkdirs() }
+      val tags = List(50) { "x$it" }
+      branded.resolve("en.json").writeText("""{"a": "It's \"a\" & <3", "b.c": "@b", "d": "no"}""".replace("<3", "more"))
+      branded.resolve("pt_BR.json").writeText("""{"a": "O a"}""")
+      for (tag in tags) branded.resolve("$tag.json").writeText("{}")
+      val dart = folder.resolve("locales.dart")
+      dart.writeText("locales = {\n'': Locale('en'),\n'': Locale('pt', 'BR'),\n" + tags.joinToString("") { "'': Locale('$it'),\n" } + "};")
+      fun compile(vararg keys: String) =
+        Translations.compile(branded, dart, folder.resolve("assets"), folder.resolve("res"), folder.resolve("kotlin"), "p", keys.toList())
+      compile("a", "b.c")
+      val english = folder.resolve("res/values/system_strings.xml").readText()
+      assertTrue(english, """<string name="a">It\'s \"a\" &amp; more</string>""" in english)
+      assertTrue(english, """<string name="b_c">\@b</string>""" in english)
+      assertTrue(english, "\"d\"" !in english)
+      val other = folder.resolve("res/values-b+pt+BR/system_strings.xml").readText()
+      assertTrue(other, """<string name="a">O a</string>""" in other)
+      assertTrue("in English", """<string name="b_c">\@b</string>""" in other)
+      assertThrows(IllegalArgumentException::class.java) { compile("e") }
+      compile()
+      assertEquals(listOf("xml"), folder.resolve("res").list()!!.toList())
+      assertThrows(IllegalArgumentException::class.java) { Translations.resources(mapOf("a" to "{count} photos")) }
+    } finally {
+      folder.deleteRecursively()
+    }
   }
 }

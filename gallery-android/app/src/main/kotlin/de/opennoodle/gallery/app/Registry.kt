@@ -27,6 +27,7 @@ object Registry {
     Route.Settings, Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
     is Route.HeaderSettings -> true
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> true
-    Route.Connect, is Route.Asset, is Route.Album, is Route.Space, is Route.Person, is Route.Memory -> false
+    Route.People, is Route.SpacePeople, is Route.Person -> true
+    Route.Connect, is Route.Asset, is Route.Album, is Route.Space, is Route.Memory -> false
   }
 }

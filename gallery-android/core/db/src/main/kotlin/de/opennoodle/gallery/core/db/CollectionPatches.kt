@@ -237,3 +237,11 @@ internal fun rowHeld(text: String): Array<Any?> = text.split(' ').map { part ->
     else -> error("no value: ${part[0]}")
   }
 }.toTypedArray()
+
+// People
+
+/** [birthDate] is midnight UTC of the day. */
+fun Transaction.patchPerson(person: RemoteId, name: String?, birthDate: Long?, at: Long) = patchFields(
+  RemoteTable.Person, at, listOf(person),
+  *listOfNotNull(name?.let { "name" to it }, birthDate?.let { "birth_date" to clampTime(it) }).toTypedArray(),
+)
