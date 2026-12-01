@@ -122,6 +122,17 @@ class LockedTest(private val variant: String, private val server: Int) {
   /** Of the window that is in front. */
   private val isSecure: Boolean get() = shell("dumpsys window windows").split("Window #").any { "MainActivity" in it.lineSequence().first() && Regex("fl=[^\\n]*\\bSECURE\\b").containsMatchIn(it) }
 
+  /** The photo is the only thing this red. */
+  private fun reds(): Int {
+    val shot = instrumentation.uiAutomation.takeScreenshot() ?: return 0
+    var found = 0
+    for (y in 0 until shot.height step 8) for (x in 0 until shot.width step 8) {
+      val pixel = shot.getPixel(x, y)
+      if (pixel shr 16 and 255 > 235 && pixel shr 8 and 255 < 25 && pixel and 255 < 25) found++
+    }
+    return found
+  }
+
   /** How much of the screen has any color, in percent. */
   private fun colored(): Int {
     val shot = instrumentation.uiAutomation.takeScreenshot() ?: return 0
@@ -259,6 +270,24 @@ class LockedTest(private val variant: String, private val server: Int) {
     tag("empty")
     val seen = JSONObject(http("GET", "/assets/$photo", ""))
     assertEquals("timeline", seen.getString("visibility"))
+  }
+
+  @Test
+  fun sharedItIsInNoPreview() {
+    openLibrary()
+    keys("111111")
+    keys("111111")
+    tag("tile").click()
+    tap("action:Share")
+    assertTrue("the list of apps", device.wait(Until.hasObject(By.pkg(Regex("android|com.android.intentresolver").toPattern())), TIMEOUT))
+    Thread.sleep(4_000)
+    assertEquals("the photo is not in it", 0, reds())
+    device.pressBack()
+    tag("grid")
+    shell("am force-stop $APP")
+    launch()
+    tag("signed-in")
+    Thread.sleep(2_000)
   }
 
   @Test

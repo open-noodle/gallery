@@ -691,19 +691,19 @@ mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction
 mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > shows a confirmation snackbar on success,a6ba2bd88588,1,16,todo,,the message comes with the bar
 mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > skips assets already in the target state,33ee7d0ec57b,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/favorite_action_test.dart > FavoriteAction > unfavorite the eligible assets,e973ac491539,1,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > clears the selection once the update succeeds,53d8c0552e73,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > does nothing when the warning is cancelled,cf78ef1d3c0c,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > ignores assets owned by someone else,51e3c0172441,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > is hidden when none of the selected assets are owned,0644a831584b,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > leaves the local copies alone when unlocking,87ab48af5dc5,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > locks only the owned assets not already locked,c540012991ab,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > locks remote-only assets without a warning,9b56c0b2a664,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > locks the eligible owned assets,e9f2529f0353,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > offers an undo that locks the unlocked assets again,d51aff136fb6,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > offers no undo for locking,ac82db66d04a,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > prioritizes lock when mixed state,82a94a0d41d3,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > removes the local copies of the assets it locks,bdc08df50161,1,30,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > unlocks the eligible owned assets,2dfa6a51f586,1,30,todo,,
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > clears the selection once the update succeeds,53d8c0552e73,1,30,ported,,kotlin_test: LockedModelTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > does nothing when the warning is cancelled,cf78ef1d3c0c,1,30,ported,,kotlin_test: LockedScreenTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > ignores assets owned by someone else,51e3c0172441,1,30,ported,,kotlin_test: LockingTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > is hidden when none of the selected assets are owned,0644a831584b,1,30,ported,,"kotlin_test: LockingTest, EligibilityTest"
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > leaves the local copies alone when unlocking,87ab48af5dc5,1,30,ported,,kotlin_test: LockingTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > locks only the owned assets not already locked,c540012991ab,1,30,ported,,kotlin_test: LockingTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > locks remote-only assets without a warning,9b56c0b2a664,1,30,ported,,"kotlin_test: LockingTest, LockedScreenTest"
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > locks the eligible owned assets,e9f2529f0353,1,30,ported,,kotlin_test: LockingTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > offers an undo that locks the unlocked assets again,d51aff136fb6,1,30,ported,,"kotlin_test: LockedScreenTest, LockedModelTest"
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > offers no undo for locking,ac82db66d04a,1,30,ported,,kotlin_test: LockedScreenTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > prioritizes lock when mixed state,82a94a0d41d3,1,30,ported,,kotlin_test: LockingTest
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > removes the local copies of the assets it locks,bdc08df50161,1,30,changed,no device file is deleted before slice 11: the question says that the copy stays,"kotlin_test: LockingTest, LockedScreenTest"
+mobile/test/unit/presentation/actions/lock_action_test.dart > LockAction > unlocks the eligible owned assets,2dfa6a51f586,1,30,ported,,kotlin_test: LockingTest
 "mobile/test/unit/presentation/actions/open_in_browser_action_test.dart > OpenInBrowserAction > always renders, since the kebab menu decides whether to offer it",5dcd7b9b0178,1,16,ported,,"kotlin_test: EligibilityTest, ViewerFixtureTest"
 mobile/test/unit/presentation/actions/open_in_browser_action_test.dart > webPathFor > opens ${origin.name} on ${expected.isEmpty ? 'the main timeline' : expected},32c7f209f68a,1,16,ported,,"kotlin_test: EligibilityTest, ViewerFixtureTest"
 mobile/test/unit/presentation/actions/partner_action_test.dart > PartnerAddAction > creates a partner for the selected candidate,8a938f5a2faf,1,27,ported,,kotlin_test: PartnersTest

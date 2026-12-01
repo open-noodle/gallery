@@ -328,7 +328,7 @@ mobile/test/unit/presentation/actions/delete_action_test.dart,31fa632f90e8,widge
 mobile/test/unit/presentation/actions/download_tag_action_test.dart,5680b3ff38ec,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest, TransferTest; removing a tag from its chip 23"
 mobile/test/unit/presentation/actions/edit_action_test.dart,150055a598b2,widget,34,todo,,
 mobile/test/unit/presentation/actions/favorite_action_test.dart,d2c2c9824825,widget,16,todo,,
-mobile/test/unit/presentation/actions/lock_action_test.dart,2c4e9a508571,widget,30,todo,,
+mobile/test/unit/presentation/actions/lock_action_test.dart,2c4e9a508571,widget,30,ported,,see cases
 mobile/test/unit/presentation/actions/open_in_browser_action_test.dart,c546b59638ae,widget,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/presentation/actions/partner_action_test.dart,666ed713a497,widget,27,ported,,see cases
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart,7f77abe4a895,widget,18,todo,,
