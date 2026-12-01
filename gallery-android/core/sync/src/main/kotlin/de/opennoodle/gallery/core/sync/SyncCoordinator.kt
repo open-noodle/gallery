@@ -129,7 +129,7 @@ class SyncCoordinator(
         if (session != null) db.observe(COMPLETED_AT) { completedAt(session) }.collect { at -> current.update { it.copy(completedAt = at) } }
       }
     }
-    val reachable = connection.link.map { it?.state == ServerState.Reachable }.distinctUntilChanged()
+    val reachable = connection.link.map { it != null && it.state == ServerState.Reachable && it.isAvailable }.distinctUntilChanged()
     scope.launch {
       var inFront = false
       combine(session, foreground, reachable, ::Triple).distinctUntilChanged().collectLatest { (session, up, reachable) ->
