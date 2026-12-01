@@ -75,7 +75,7 @@ the profile of it, which only the server knows. The two have ids, pictures and e
 `peopleList` decides what a page shows of the server's last list, the viewer's own people and the filter. Every list of people has
 the topic `CollectionTopics.PEOPLE`: a new one joins it, and `people.again()` reads those that somebody looks at.
 
-`feature:people` has the pages. `PeopleShelf` is for the Library: the app passes it in as a slot, with `rememberPeople(core, null)`, and
+`feature:people` has the pages. `PeopleShelf` is for the Library: the app passes it in as a slot, with `rememberPeopleShelf`, and
 calls `again()` when the tab is tapped. `PersonGrid` is where a person's photos are drawn: `PlainGrid` until the timeline's grid is there.
 The space page opens `Route.SpacePeople` where `SpaceOperation.ViewPeople` allows it.
 

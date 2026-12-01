@@ -20,6 +20,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.app.platform.profilePhoto
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.LogLevel
+import de.opennoodle.gallery.core.api.PeopleQuery
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.media.mediaPermissions
 import de.opennoodle.gallery.core.model.Capability
@@ -296,11 +297,18 @@ private fun Destination(
   }
 }
 
-/** Of everybody, or of one space: for their page, and for the Library's shelf of them (slice 20). */
+/** Of everybody, or of one space. */
 @Composable
 fun rememberPeople(core: AppCore, space: RemoteId?): PeopleModel {
   val scope = rememberCoroutineScope()
   return remember(core, space) { PeopleModel(scope, core.collections, core.appSettings, core.collectionContext, space) }
+}
+
+/** For the Library's `PeopleShelf` (slice 20): everybody, those on most photos first. */
+@Composable
+fun rememberPeopleShelf(core: AppCore): PeopleModel {
+  val scope = rememberCoroutineScope()
+  return remember(core) { PeopleModel(scope, core.collections, core.appSettings, core.collectionContext, fixed = PeopleQuery()) }
 }
 
 private val OWN_LICENSE = listOf(License("Gallery", BuildConfig.VERSION_NAME, "GNU Affero General Public License v3.0", "https://github.com/open-noodle/gallery/blob/main/LICENSE"))

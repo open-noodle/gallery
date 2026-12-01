@@ -422,8 +422,8 @@ object CollectionTopics {
     is CollectionChange.RemoveSpaceMember -> membership(change.space)
     is CollectionChange.SetSpaceRole -> membership(change.space)
     is CollectionChange.SetMemberPermission -> setOf(SPACES, space(change.space))
-    is CollectionChange.LinkAlbums -> photosOf(change.space) + change.albums.map(::albumLinks)
-    is CollectionChange.UnlinkAlbum -> photosOf(change.space) + albumLinks(change.album)
+    is CollectionChange.LinkAlbums -> linking(change.space) + change.albums.map(::albumLinks)
+    is CollectionChange.UnlinkAlbum -> linking(change.space) + albumLinks(change.album)
     is CollectionChange.CreateSpaceAlbum -> setOf(SPACES, space(change.space), activity(change.space))
     is CollectionChange.ShowAlbumInSpace -> setOf(SPACES, space(change.space), albumLinks(change.album))
     is CollectionChange.EditPerson -> setOfNotNull(PEOPLE, change.person.space?.let(::activity))
@@ -434,6 +434,8 @@ object CollectionTopics {
 
   /** Photos came or went. */
   fun photosOf(space: RemoteId) = setOf(SPACES, space(space), members(space), activity(space), people(space), EVERYBODY)
+
+  private fun linking(space: RemoteId) = setOf(SPACES, space(space), activity(space), people(space), EVERYBODY)
 
   private fun membership(space: RemoteId) = setOf(SPACES, space(space), members(space), activity(space))
 }

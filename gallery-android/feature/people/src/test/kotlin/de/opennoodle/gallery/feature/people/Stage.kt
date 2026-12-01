@@ -77,6 +77,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onStart
 import java.util.UUID
 
 val Phone = DpSize(412.dp, 915.dp)
@@ -154,7 +155,10 @@ class FakePeople : PeopleCollection {
     return lists.map { it[query] ?: PeopleList() }
   }
 
-  override fun person(ref: PersonRef) = details
+  var personAsked = 0
+
+  /** How often it is read, not called. */
+  override fun person(ref: PersonRef): Flow<PersonDetails> = details.onStart { personAsked++ }
   override fun photos(ref: PersonRef): Flow<PersonPhotos> {
     photosOf = ref
     return shown

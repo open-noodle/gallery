@@ -63,7 +63,7 @@ class EditRules(private val context: CollectionContext, private val spaces: Map<
 class PeopleState(
   val list: PeopleList = PeopleList(),
   val query: PeopleQuery = PeopleQuery(),
-  val rules: EditRules = EditRules(CollectionContext(null, isOnline = false)),
+  val rules: EditRules = EditRules(CollectionContext(null)),
 ) {
   /** Only a Gallery server knows pets: with one choice there is nothing to choose. */
   val canFilter: Boolean get() = rules.hasSpaces
@@ -79,7 +79,10 @@ class PeopleEdits(private val collections: CollectionsPort) {
   suspend fun birthday(person: PersonRef, day: LocalDate): AppError? = collections.start(CollectionChange.EditPerson(person, birthDate = day)).await().error
 }
 
-/** A page of people: everybody, or with [space] those of it. Asks for nothing while nobody collects [state]. */
+/**
+ * A page of people: everybody, or with [space] those of it. Asks for nothing while nobody collects [state]. [fixed] is for a shelf
+ * of them, which the choices of the page do not change.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PeopleModel(
   scope: CoroutineScope,
@@ -87,10 +90,12 @@ class PeopleModel(
   private val settings: AppSettingsPort,
   context: Flow<CollectionContext>,
   val space: RemoteId? = null,
+  private val fixed: PeopleQuery? = null,
 ) {
   val edits = PeopleEdits(collections)
 
   private val query: Flow<PeopleQuery> = combine(settings.state, context) { chosen, context ->
+    if (fixed != null) return@combine fixed
     // What was chosen on another server must not reach one that has no pets.
     PeopleQuery(chosen.peopleSort, if (Capability.SharedSpaces in context.capabilities) chosen.peopleFilter else PeopleFilter.All)
   }.distinctUntilChanged()
@@ -117,7 +122,7 @@ class PeopleModel(
 class PersonState(
   val details: PersonDetails = PersonDetails(),
   val photos: PhotosState = PhotosState.Loading,
-  val rules: EditRules = EditRules(CollectionContext(null, isOnline = false)),
+  val rules: EditRules = EditRules(CollectionContext(null)),
 ) {
   val person: Person? get() = details.person
 
@@ -147,7 +152,7 @@ class PersonModel(
 ) {
   val edits = PeopleEdits(collections)
   private val source = MutableStateFlow<TimelineSource?>(null)
-  private val details = collections.people.person(ref)
+  private val details = collections.people.person(ref).shareIn(scope, SharingStarted.WhileSubscribed(), replay = 1)
 
   private val photos: Flow<PhotosState> = details.map { it.person?.ref }.distinctUntilChanged().flatMapLatest { person ->
     if (person == null) flowOf(PhotosState.Loading) else shown(person)

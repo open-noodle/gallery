@@ -115,6 +115,14 @@ class PersonScreenTest {
   }
 
   @Test
+  fun `before anything is known nothing is said of the server`() {
+    state = PersonState()
+    compose.setContent { Window { PersonScreen(state, DrawnFaces(), grid, actions, today = today) } }
+    gone("offline")
+    gone("person-more")
+  }
+
+  @Test
   fun `the name moves into the bar when the header has gone`() {
     show(ann, PhotosState.Photos(snapshot(400), "ann"))
     compose.onAllNodesWithText("Ann").assertCountEquals(1)
@@ -229,7 +237,8 @@ class PersonScreenTest {
   @Test
   @Config(qualifiers = "w915dp-h412dp-land-mdpi")
   fun `in a low window the birthday is typed, and can be saved there`() {
-    show(ben)
+    state = state(ben)
+    compose.setContent { Window(PhoneLying) { PersonScreen(state, DrawnFaces(), grid, actions, today = today) } }
     compose.onNodeWithTag("header-birthday").performClick()
     compose.onNode(hasSetTextAction()).assertIsDisplayed()
     compose.onNodeWithTag("save").assertIsDisplayed().performClick()

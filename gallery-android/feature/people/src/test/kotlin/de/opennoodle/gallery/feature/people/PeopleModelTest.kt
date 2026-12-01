@@ -74,6 +74,21 @@ class PeopleModelTest {
   }
 
   @Test
+  fun `a shelf is not changed by what is chosen on the page`() = test {
+    settings.state.value = AppSettings(peopleSort = PeopleSort.Name, peopleFilter = PeopleFilter.Pets)
+    val shelf = PeopleModel(backgroundScope, collections, settings, contexts, fixed = PeopleQuery())
+    backgroundScope.launch { shelf.state.collect { } }
+    assertEquals(listOf(PeopleQuery() to null), collections.people.asked)
+  }
+
+  @Test
+  fun `who it is and their spaces are asked for once`() = test {
+    collections.people.details.value = PersonDetails(person("Ben", space = "space"))
+    person()
+    assertEquals(1, collections.people.personAsked)
+  }
+
+  @Test
   fun `spaces are read only where somebody is of one, and their roles decide`() = test {
     collections.people.lists.value = mapOf(PeopleQuery() to people(person("Ann")))
     val model = model()

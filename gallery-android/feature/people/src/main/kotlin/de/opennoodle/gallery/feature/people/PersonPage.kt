@@ -121,8 +121,8 @@ fun PersonScreen(state: PersonState, faces: FacePictures, grid: PersonGrid, acti
       Content(state, faces, grid, actions, today, { isHeaderGone = it }) { open = it }
     }
   }
-  if (person != null && access == CollectionAccess.Hidden && open != Open.Nothing) open = Open.Nothing
-  if (person != null) when (open) {
+  // Nothing stays open for somebody who may not any more.
+  if (person != null) when (if (access == CollectionAccess.Hidden) Open.Nothing else open) {
     Open.Nothing -> Unit
     Open.Options -> OptionsSheet(
       person.birthDate != null, access == CollectionAccess.Allowed, { open = Open.Name }, { open = Open.Birthday }, { open = Open.Nothing },
