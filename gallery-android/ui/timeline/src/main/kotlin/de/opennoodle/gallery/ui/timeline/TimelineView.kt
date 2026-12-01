@@ -20,6 +20,8 @@ import android.widget.OverScroller
 import androidx.core.view.ViewCompat
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.TimelineAnchor
+import de.opennoodle.gallery.core.api.anchorAt
+import de.opennoodle.gallery.core.api.positionOf
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -264,6 +266,9 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     private set
   private var waiting: Pair<IndexSnapshot, TimelineAnchor?>? = null
 
+  /** What came while two fingers held a photo. */
+  private var pending: IndexSnapshot? = null
+
   /** Where it was when the list went, as when it is read anew. */
   private var left: TimelineAnchor? = null
 
@@ -278,6 +283,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     val before = model.snapshot
     if (snapshot === before && snapshot != null) return
     isLoading = snapshot == null
+    pending = null
     if (model.hasPhotos && (snapshot == null || snapshot.size == 0)) left = model.anchor()
     if (afresh) left = null
     if (snapshot == null || before == null || afresh || before.size == 0) {
@@ -292,6 +298,11 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
       if (wave && snapshot != null && snapshot.size > 0) painter.wave(clock())
       return
     }
+    // Nobody's fingers are on a photo that moves: the list changes when they have let go.
+    if (model.isZooming || mode == Mode.Pinch) {
+      pending = snapshot
+      return
+    }
     if (snapshot.hasSamePlaces(before)) {
       model.retile(snapshot)
       pictures?.let {
@@ -301,9 +312,17 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
       nodes.contentChanged()
     } else {
       painter.remember(clock())
+      // A fling goes on as fast as it was, from where the same photos are now.
+      val speed = if (scroller.isFinished) 0f else scroller.currVelocity * if (scroller.finalY >= scroller.currY) 1 else -1
       scroller.abortAnimation()
-      if (mode == Mode.Press || mode == Mode.Select) pressed(-1)
+      if (mode == Mode.Press) pressed(-1)
+      val anchor = if (mode == Mode.Select && selectFrom in 0 until before.size) before.anchorAt(selectFrom, 0) else null
       model.swap(snapshot)
+      if (anchor != null && snapshot.size > 0) {
+        selectFrom = snapshot.positionOf(anchor, before)
+        selectTo = -1
+      }
+      if (speed != 0f && abs(speed) > config.scaledMinimumFlingVelocity) fling(speed)
       painter.startReflow()
       scrubber.reset()
       restedAt = Double.NaN
@@ -442,6 +461,14 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     if (throwAfter != 0f && abs(throwAfter) > config.scaledMinimumFlingVelocity) fling(throwAfter)
     throwAfter = 0f
     nodes.changed()
+    applyPending()
+  }
+
+  private fun applyPending() {
+    val next = pending ?: return
+    if (model.isZooming || mode == Mode.Pinch) return
+    pending = null
+    submit(next)
   }
 
   // ---- scrolling
@@ -861,6 +888,7 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     mode = Mode.None
     tracker?.recycle()
     tracker = null
+    applyPending()
     postInvalidateOnAnimation()
   }
 

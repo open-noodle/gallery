@@ -21,6 +21,14 @@ class GridLayoutTest {
     assertArrayEquals(intArrayOf(0, 4), periodStarts(list, Period.Year))
   }
 
+  @Test fun `the calendar is everybody's`() {
+    for (day in -800_000..800_000 step 7) {
+      val date = LocalDate.ofEpochDay(day.toLong())
+      assertEquals("$date", date.year, periodOf(day, Period.Year))
+      assertEquals("$date", date.year * 12 + date.monthValue - 1, periodOf(day, Period.Month))
+    }
+  }
+
   @Test fun `days before 1970 and month borders are periods of their own`() {
     val old = listOf("1970-01-01", "1969-12-31", "1969-12-01", "1969-11-30").map(::day)
     assertArrayEquals(intArrayOf(0, 1, 3), periodStarts(snapshotOf(LongArray(4) { it.toLong() }) { old[it] }, Period.Month))

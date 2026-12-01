@@ -328,6 +328,56 @@ class TimelineViewTest {
     assertTrue(row in selection.keys)
   }
 
+  @Test fun `a list that changes under two fingers waits until they have let go`() {
+    val list = photos(20_000)
+    show(list)
+    view.jumpTo(5000)
+    frames(2)
+    two(MotionEvent.ACTION_DOWN, 500f to 900f, 500f to 900f)
+    two(MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 500f to 700f, 500f to 1700f)
+    for (k in 1..20) {
+      frames()
+      two(MotionEvent.ACTION_MOVE, 500f to 700f + k * 7, 500f to 1700f - k * 7)
+      if (k == 10) view.submit(plus(list, 900_001))
+    }
+    assertTrue(view.model.isZooming)
+    assertEquals(20_000, view.model.size)
+    two(MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), 500f to 840f, 500f to 1560f)
+    touch(MotionEvent.ACTION_UP, 500f, 840f)
+    frames(120)
+    assertFalse(view.model.isZooming)
+    assertEquals(20_001, view.model.size)
+  }
+
+  @Test fun `a fling goes on when the list changes under it`() {
+    val list = photos(20_000)
+    show(list)
+    drag(1800f, 600f, 3)
+    touch(MotionEvent.ACTION_UP, 400f, 600f)
+    frames(3)
+    assertFalse(view.isResting)
+    view.submit(plus(list, 900_001))
+    assertFalse("it stopped", view.isResting)
+    val at = view.model.scroll
+    frames(5)
+    assertTrue(view.model.scroll > at + 50)
+  }
+
+  @Test fun `a drag that selects goes on from its photo when the list changes under it`() {
+    val list = photos(20_000)
+    show(list)
+    view.jumpTo(5000)
+    frames(2)
+    val (x, y) = middle(5012)
+    touch(MotionEvent.ACTION_DOWN, x, y)
+    hold()
+    view.submit(plus(list, 900_001, 900_002))
+    frames(2)
+    middle(5012 + 2 + 3).let { touch(MotionEvent.ACTION_MOVE, it.first, it.second) }
+    assertEquals((5012..5015).map { list.key(it) }.toSet(), selection.keys.toSet())
+    touch(MotionEvent.ACTION_UP, x, y)
+  }
+
   @Test fun `an unchanged order is only drawn anew`() {
     val list = photos(2000)
     show(list)

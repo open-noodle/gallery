@@ -1,7 +1,6 @@
 package de.opennoodle.gallery.ui.timeline
 
 import de.opennoodle.gallery.core.api.IndexSnapshot
-import java.time.LocalDate
 import kotlin.math.max
 
 enum class Period { Day, Month, Year }
@@ -37,8 +36,16 @@ fun periodStarts(snapshot: IndexSnapshot, period: Period): IntArray {
 /** The day itself, the month as months since year 0, or the year. */
 fun periodOf(day: Int, period: Period): Int {
   if (period == Period.Day) return day
-  val date = LocalDate.ofEpochDay(day.toLong())
-  return if (period == Period.Year) date.year else date.year * 12 + date.monthValue - 1
+  // The calendar in whole numbers (eras of 400 years, years from March): a library has ten thousand days, and no object for each.
+  val z = day + 719_468L
+  val era = Math.floorDiv(z, 146_097L)
+  val dayOfEra = z - era * 146_097
+  val yearOfEra = (dayOfEra - dayOfEra / 1_460 + dayOfEra / 36_524 - dayOfEra / 146_096) / 365
+  val dayOfYear = dayOfEra - (365 * yearOfEra + yearOfEra / 4 - yearOfEra / 100)
+  val fromMarch = (5 * dayOfYear + 2) / 153
+  val month = (if (fromMarch < 10) fromMarch + 2 else fromMarch - 10).toInt()
+  val year = (yearOfEra + era * 400 + if (month < 2) 1 else 0).toInt()
+  return if (period == Period.Year) year else year * 12 + month
 }
 
 /**
