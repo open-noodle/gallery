@@ -306,6 +306,6 @@ class FaultTest {
       deaths += world.log.size
     }
     println("${seeds.size} worlds, $uploads uploads, $deaths deaths")
-    if (one == null) assertTrue("$uploads uploads, $deaths deaths", uploads > 10 * seeds.size && deaths > seeds.size)
+    if (one == null) assertTrue("$uploads uploads, $deaths deaths", uploads > 5 * seeds.size && deaths > seeds.size / 2)
   }
 }

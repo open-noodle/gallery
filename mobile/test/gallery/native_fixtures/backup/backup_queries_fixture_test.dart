@@ -41,15 +41,20 @@ void main() {
     final counts = await record(() => sut.getAllCounts('USER'));
     final tables = <String, Object?>{
       for (final table in _tables)
-        table: (await db
-                .customSelect('SELECT sql FROM sqlite_master WHERE name = ?', variables: [Variable.withString(table)])
-                .getSingle())
-            .data['sql'],
+        table:
+            (await db
+                    .customSelect(
+                      'SELECT sql FROM sqlite_master WHERE name = ?',
+                      variables: [Variable.withString(table)],
+                    )
+                    .getSingle())
+                .data['sql'],
     };
     await db.close();
 
     expectFixture('backup/flutter_queries.json', {
       'format': fixtureFormat,
+      'suite': 'backup-queries',
       'source': 'mobile/lib/infrastructure/repositories/backup.repository.dart',
       'tables': tables,
       'getCandidates': candidates,
