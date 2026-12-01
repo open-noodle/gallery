@@ -1,0 +1,305 @@
+import Foundation
+
+// Where a search looks (21.6) and what it asks the server for. A scope is fixed by its screen and never a removable chip.
+//
+// - Shared spaces, partners and visibility belong to the scope. A server rejects a space or an album together with shared
+//   spaces, and shared spaces or partners without a visibility, unless the request is for favorites on a server that says so.
+// - An album is asked for by its id alone, in a space too.
+// - Space people are bare ids of their own kind. A personal person is a bare id without shared spaces, which would widen it
+//   to every face of that identity.
+
+/// Which photos the Photos tab shows.
+public enum LibraryView: String, CaseIterable, Sendable { case both, personal, spaces }
+
+/// What a screen may fix, or a filter cover.
+public enum SearchSection: String, CaseIterable, Sendable {
+  case people, when, places, tags, favorites, mediaType, rating, camera, albums, text, archived, untagged
+}
+
+public enum SearchScope: Hashable, Sendable {
+  /// My photos, my timeline partners' and the spaces shown in the timeline.
+  case photos(LibraryView = .both)
+  case album(RemoteId)
+  /// The album only, never its space too. Archived photos linked into it stay in, as its page shows them.
+  case spaceAlbum(RemoteId)
+  case space(RemoteId)
+  case person(RemoteId)
+  case spacePerson(space: RemoteId, person: RemoteId)
+  /// A city, within Photos.
+  case place(String)
+  case favorites
+  case archive(owner: RemoteId)
+  case videos
+  case recentlyAdded(owner: RemoteId)
+  case recentlyTaken(owner: RemoteId)
+
+  public var fixedSections: Set<SearchSection> {
+    switch self {
+    case .album, .spaceAlbum: [.albums]
+    case .place: [.places]
+    case .favorites: [.favorites]
+    case .archive: [.archived]
+    case .videos: [.mediaType]
+    case .photos, .space, .person, .spacePerson, .recentlyAdded, .recentlyTaken: []
+    }
+  }
+
+  func leavesOpen(_ section: SearchSection) -> Bool { !fixedSections.contains(section) }
+
+  /// Selected people go out as space people.
+  var usesSpacePeople: Bool {
+    switch self {
+    case .space, .spacePerson: true
+    default: false
+    }
+  }
+
+  /// A person page's person: always selected, not removable. Its value is the one the options carry for that person.
+  public func fixedPerson(named name: String?) -> SearchPerson? {
+    switch self {
+    case let .person(id):
+      SearchPerson(filterId: "\(id)", name: name ?? "", profile: PersonProfile(id: "\(id)", kind: .person))
+    case let .spacePerson(space, id):
+      SearchPerson(filterId: "\(id)", name: name ?? "", profile: PersonProfile(id: "\(id)", kind: .spacePerson, space: "\(space)"))
+    default: nil
+    }
+  }
+
+  /// Recently added is browsed by when photos were uploaded.
+  public var isByUploadDate: Bool { if case .recentlyAdded = self { true } else { false } }
+
+  /// The scope's own part of a request.
+  func params(isQuery: Bool, favoritesAcrossSpaces: Bool) -> SearchParams {
+    var p = SearchParams()
+    func sharedTimeline() {
+      p.visibility = .timeline
+      p.withSharedSpaces = true
+      // Smart search always searches timeline partners and takes no word for it.
+      p.withPartners = isQuery ? nil : true
+    }
+    switch self {
+    case let .photos(view):
+      sharedTimeline()
+      // A text or similar-photo search spans every photo.
+      p.libraryView = isQuery || view == .both ? nil : view
+    case let .album(id), let .spaceAlbum(id): p.albumId = "\(id)"
+    case let .space(id): p.spaceId = "\(id)"
+    case let .person(id): p.personIds = ["\(id)"]
+    case let .spacePerson(space, person):
+      p.spaceId = "\(space)"
+      p.spacePersonIds = ["\(person)"]
+    case let .place(city):
+      sharedTimeline()
+      p.city = city
+    case .favorites:
+      // What the page shows: my favorites, in the archive too, and those of mine that partners and spaces share. An older
+      // server rejects the latter without a visibility, so it gets my own only.
+      p.isFavorite = true
+      if favoritesAcrossSpaces {
+        p.withSharedSpaces = true
+        p.withPartners = isQuery ? nil : true
+      }
+    case let .archive(owner):
+      p.visibility = .archive
+      p.ownerId = "\(owner)"
+    case .videos:
+      sharedTimeline()
+      p.type = .video
+    case let .recentlyAdded(owner): p.ownerId = "\(owner)"
+    case let .recentlyTaken(owner):
+      p.visibility = .timeline
+      p.ownerId = "\(owner)"
+    }
+    return p
+  }
+}
+
+public enum SearchVisibility: String, Sendable { case timeline, archive }
+
+/// Scope and filters of one request, in no endpoint's own words. A nil field is never sent.
+public struct SearchParams: Hashable, Sendable {
+  public var personIds: [String]?
+  public var spacePersonIds: [String]?
+  public var tagIds: [String]?
+  /// Assets without tags, which only a body can say.
+  public var untagged = false
+  public var country: String?
+  public var state: String?
+  public var city: String?
+  public var make: String?
+  public var model: String?
+  public var minRating: Int?
+  public var type: SearchMediaType?
+  public var isFavorite: Bool?
+  public var isInAlbum: Bool?
+  public var isNotInAlbum: Bool?
+  public var visibility: SearchVisibility?
+  public var ocr: String?
+  public var description: String?
+  public var originalFileName: String?
+  /// As this server reads them.
+  public var takenAfter: String?
+  public var takenBefore: String?
+  public var ownerId: String?
+  public var albumId: String?
+  public var spaceId: String?
+  public var withSharedSpaces: Bool?
+  public var withPartners: Bool?
+  public var libraryView: LibraryView?
+  public var query: String?
+  public var queryAssetId: String?
+
+  public init() {}
+
+  /// Parameters stock Immich knows. It would drop the others in silence, and a filter that narrows nothing is worse than none.
+  func upstreamOnly() -> SearchParams {
+    var p = self
+    p.personIds = personIds.map { $0.filter { !$0.utf8.contains(0x3A) } }
+    p.spacePersonIds = nil
+    p.isInAlbum = nil
+    p.ownerId = nil
+    p.spaceId = nil
+    p.withSharedSpaces = nil
+    p.withPartners = nil
+    p.libraryView = nil
+    return p
+  }
+}
+
+/// What a server can do for search.
+public struct SearchServer: Hashable, Sendable {
+  /// Not stock Immich, which has no options and no fork filters on the timeline.
+  public let isGallery: Bool
+  /// `POST /search/options`. An older Gallery server has suggestion lists instead.
+  public let hasOptions: Bool
+  /// Taken dates are wall-clock days with an end that is left out.
+  public let localTakenRange: Bool
+  /// Favorites may include partners and spaces.
+  public let favoritesAcrossSpaces: Bool
+
+  public init(isGallery: Bool, hasOptions: Bool, localTakenRange: Bool, favoritesAcrossSpaces: Bool = false) {
+    self.isGallery = isGallery
+    self.hasOptions = isGallery && hasOptions
+    self.localTakenRange = localTakenRange
+    self.favoritesAcrossSpaces = isGallery && favoritesAcrossSpaces
+  }
+
+  public static let stock = SearchServer(isGallery: false, hasOptions: false, localTakenRange: false)
+}
+
+/// Today, and the zone it is today in.
+public struct SearchClock: Hashable, Sendable {
+  public let today: CalendarDay
+  public let zone: TimeZone
+  public init(today: CalendarDay, zone: TimeZone) {
+    self.today = today
+    self.zone = zone
+  }
+
+  public init(now: Date, zone: TimeZone) { self.init(today: CalendarDay(now, in: zone), zone: zone) }
+}
+
+extension SearchParams {
+  /// A filter the scope fixes is ignored: the scope always wins.
+  public init(_ scope: SearchScope, _ state: SearchState, on server: SearchServer, clock: SearchClock) {
+    let filters = state.filters, isQuery = state.isQueryMode
+    self = scope.params(isQuery: isQuery, favoritesAcrossSpaces: server.favoritesAcrossSpaces)
+    let mine = (scope.usesSpacePeople ? spacePersonIds : personIds) ?? []
+    let people = mine + filters.people.map(\.filterId).filter { !mine.contains($0) }
+    if !people.isEmpty { if scope.usesSpacePeople { spacePersonIds = people } else { personIds = people } }
+    tagIds = filters.tags.isEmpty ? nil : filters.tags.map(\.id)
+    untagged = filters.untagged
+    if scope.leavesOpen(.places) {
+      country = filters.place?.country
+      self.state = filters.place?.state
+      city = filters.place?.city
+    }
+    make = filters.camera?.make
+    model = filters.camera?.model
+    minRating = filters.minRating
+    if scope.leavesOpen(.mediaType), filters.mediaType != .all { type = filters.mediaType }
+    if scope.leavesOpen(.favorites), filters.favoritesOnly { isFavorite = true }
+    if scope.leavesOpen(.albums) {
+      isInAlbum = filters.album == .inAlbum ? true : nil
+      isNotInAlbum = filters.album == .notInAlbum ? true : nil
+    }
+    ocr = nonBlank(filters.text.ocr)
+    // Smart search filters by neither, so the options drop them too: the counts must describe the results beside them.
+    description = isQuery ? nil : nonBlank(filters.text.description)
+    originalFileName = isQuery ? nil : nonBlank(filters.text.fileName)
+    if let days = filters.date?.days(today: clock.today) {
+      (takenAfter, takenBefore) = days.taken(localTakenRange: server.localTakenRange, zone: clock.zone)
+    }
+    switch state.query {
+    case .none: break
+    case let .text(text): query = text
+    case let .similar(id): queryAssetId = "\(id)"
+    }
+    if scope.leavesOpen(.archived), filters.archivedOnly {
+      // Shared spaces, partners and the library view exist only on the timeline.
+      visibility = .archive
+      withSharedSpaces = nil
+      withPartners = nil
+      libraryView = nil
+    }
+  }
+}
+
+extension SearchDays {
+  /// A server with `localTakenRange` compares wall-clock time and leaves the end out: midnight of the first day and of the
+  /// day after the last. Any other compares instants and includes the end: this device's start of the first day and last
+  /// millisecond of the last.
+  func taken(localTakenRange: Bool, zone: TimeZone) -> (after: String?, before: String?) {
+    if localTakenRange { return (first.map { "\($0.iso)T00:00:00.000Z" }, last.map { "\($0.adding(1).iso)T00:00:00.000Z" }) }
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = zone
+    func wire(_ day: CalendarDay, _ h: Int, _ m: Int, _ s: Int, _ ms: Int) -> String? {
+      let parts = DateComponents(year: day.year, month: day.month, day: day.day, hour: h, minute: m, second: s)
+      guard let date = calendar.date(from: parts) else { return nil }
+      let seconds = Int(date.timeIntervalSince1970.rounded()), of = ((seconds % 86_400) + 86_400) % 86_400
+      let utc = CalendarDay(number: (seconds - of) / 86_400)
+      let clock = [of / 3600, of / 60 % 60, of % 60].map { CalendarDay.pad($0, 2) }.joined(separator: ":")
+      return "\(utc.iso)T\(clock).\(CalendarDay.pad(ms, 3))Z"
+    }
+    return (first.flatMap { wire($0, 0, 0, 0, 0) }, last.flatMap { wire($0, 23, 59, 59, 999) })
+  }
+}
+
+// MARK: Which requests a state takes
+
+public enum SearchSource: Hashable, Sendable {
+  /// Month buckets, then each month as the grid reaches it. The total is their sum.
+  case timeline
+  /// Pages of smart search.
+  case smart
+  /// Pages of metadata search: untagged, which the timeline cannot say, and everything on stock Immich.
+  case metadata
+}
+
+public struct SearchPlan: Hashable, Sendable {
+  public enum Options: Hashable, Sendable {
+    /// Availability, then every list on its own.
+    case dimensions
+    /// An older server's lists without counts, then the months from the timeline and each country's cities.
+    case suggestions
+    case none
+  }
+
+  public let params: SearchParams
+  public let sort: SearchSort
+  public let isByUploadDate: Bool
+  public let source: SearchSource
+  public let options: Options
+  /// Stock Immich has no options to take a total from, so it is asked for.
+  public let asksForTotal: Bool
+
+  public init(_ scope: SearchScope, _ state: SearchState, on server: SearchServer, clock: SearchClock) {
+    let params = SearchParams(scope, state, on: server, clock: clock)
+    self.params = server.isGallery ? params : params.upstreamOnly()
+    sort = state.sort
+    isByUploadDate = scope.isByUploadDate
+    source = state.isQueryMode ? .smart : !server.isGallery || params.untagged ? .metadata : .timeline
+    options = !server.isGallery ? .none : server.hasOptions ? .dimensions : .suggestions
+    asksForTotal = source == .metadata && !server.isGallery
+  }
+}

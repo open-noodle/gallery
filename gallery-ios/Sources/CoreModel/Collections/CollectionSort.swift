@@ -120,13 +120,6 @@ public struct SpaceItem: Sendable {
   var activity: Date { lastActivityAt ?? updatedAt ?? createdAt }
 }
 
-/// Swift compares strings by canonical equivalence, where "é" written in two ways is equal. Dart compares UTF-16 units,
-/// and the order must be the same in every app.
-func utf16Order(_ a: String, _ b: String) -> Int {
-  for (x, y) in zip(a.utf16, b.utf16) where x != y { return x < y ? -1 : 1 }
-  return a.utf16.count - b.utf16.count
-}
-
 private func byName(_ a: String, _ b: String) -> Int { utf16Order(a.lowercased(), b.lowercased()) }
 
 private func compare<T: Comparable>(_ a: T, _ b: T) -> Int { a < b ? -1 : a > b ? 1 : 0 }
@@ -136,23 +129,10 @@ private func compareKnown(_ a: Date?, _ b: Date?) -> Int {
   return compare(a, b)
 }
 
-/// Dart's `String.trim`: Unicode White_Space plus the byte order mark.
-private func dartTrim(_ text: String) -> String {
-  func isSpace(_ c: Unicode.Scalar) -> Bool { c.properties.isWhitespace || c.value == 0xFEFF }
-  var s = text.unicodeScalars[...]
-  while let c = s.first, isSpace(c) { s.removeFirst() }
-  while let c = s.last, isSpace(c) { s.removeLast() }
-  return String(s)
-}
-
 /// Case-insensitive, trimmed, literal substring of UTF-16 units; no diacritic folding. An absent field never matches.
 private func matches(_ fields: [String?], _ query: String) -> Bool {
   let q = Array(dartTrim(query).lowercased().utf16)
-  if q.isEmpty { return true }
-  return fields.contains { field in
-    guard let text = field.map({ Array($0.lowercased().utf16) }), text.count >= q.count else { return false }
-    return (0...(text.count - q.count)).contains { text[$0..<($0 + q.count)].elementsEqual(q) }
-  }
+  return q.isEmpty || fields.contains { $0.map { Array($0.lowercased().utf16).containsRun(q) } ?? false }
 }
 
 /// Albums with no photo dates sort last in both directions. Nil defers to the caller: both missing is a tie, both present
