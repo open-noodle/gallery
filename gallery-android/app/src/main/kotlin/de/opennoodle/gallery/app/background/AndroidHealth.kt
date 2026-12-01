@@ -1,6 +1,5 @@
 package de.opennoodle.gallery.app.background
 
-import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.NotificationManager
@@ -38,7 +37,7 @@ class AndroidHealth(private val context: Context, private val localNetworkAllowe
   @Volatile private var mayExplain = false
 
   fun shownBy(activity: Activity) {
-    mayExplain = Build.VERSION.SDK_INT >= 33 && activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+    mayExplain = Build.VERSION.SDK_INT >= 33 && activity.shouldShowRequestPermissionRationale(NOTIFICATIONS)
     refresh()
   }
 
@@ -53,13 +52,16 @@ class AndroidHealth(private val context: Context, private val localNetworkAllowe
   )
 
   private fun notifications(): NotificationAccess {
-    val granted = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    val granted = Build.VERSION.SDK_INT < 33 || context.checkSelfPermission(NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
     val enabled = context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
     return notificationAccess(Build.VERSION.SDK_INT, enabled, granted, flags.getBoolean(ASKED, false), mayExplain)
   }
 
   companion object {
     private const val ASKED = "notifications asked"
+
+    /** Asked for from Android 13 on. */
+    const val NOTIFICATIONS = "android.permission.POST_NOTIFICATIONS"
 
     /** Not in the SDK this compiles against. */
     const val LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK"

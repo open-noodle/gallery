@@ -28,7 +28,7 @@ class BackgroundDeathTest {
   /** Null: undisturbed. Returns the steps there were until it was done. */
   private fun world(at: Int?, way: Way): List<String> = runBlocking(Dispatchers.Default) {
     val install = Install(synchronized(folder) { folder.newFolder() })
-    val android = install.android
+    val system = install.system
     Cloud().start().use { cloud ->
       val me = cloud.user("me")
       val what = "$way at step $at"
@@ -37,13 +37,17 @@ class BackgroundDeathTest {
         app.setUp(me)
         app.backUp()
         app.begin()
-        until(what) { android.jobs.keys.containsAll(TRIGGERS) && app.journal.watch().armedAt != null }
+        until(what) { system.jobs.keys.containsAll(TRIGGERS) && app.journal.watch().armedAt != null }
+        until(what) {
+          system.tick()
+          RunKind.Upload !in system.jobs.keys && app.background.running.value.isEmpty()
+        }
         delay(300)
         install.crash()
       }
-      android.killed()
+      system.killed()
       repeat(5) { install.phone.add("$it.jpg") }
-      android.photo()
+      system.photo()
       val number = AtomicInteger()
       val steps = ArrayList<String>()
       val limits = UploadLimits(parallel = 3, check = 5, page = 5)
@@ -55,7 +59,7 @@ class BackgroundDeathTest {
           app.begin()
           val end = System.nanoTime() + 8_000_000_000
           while (!app.isDead && System.nanoTime() < end && !(cloud.of(me).size == 6 && app.background.running.value.isEmpty())) {
-            android.tick()
+            system.tick()
             delay(10)
           }
           if (at == null) delay(300)
@@ -66,27 +70,27 @@ class BackgroundDeathTest {
         if (!app.isDead) install.crash()
       }
       when (way) {
-        Way.Killed -> android.killed()
-        Way.Rebooted -> android.reboot()
-        Way.ForceStopped -> android.forceStop()
+        Way.Killed -> system.killed()
+        Way.Rebooted -> system.reboot()
+        Way.ForceStopped -> system.forceStop()
       }
       install.clock += 3_600_000
       App(install, cloud.address, limits = limits).use { app ->
         app.begin()
         // Whatever wakes it: after a force stop that is the user.
         if (way != Way.Killed) app.background.wokenUp()
-        android.period()
+        system.period()
         until("$what: all there") {
-          android.tick()
+          system.tick()
           cloud.of(me).size == 6 && app.status().totals?.let { it.waiting + it.confirming } == 0
         }
         until("$what: at rest") {
-          android.tick()
+          system.tick()
           install.clock += 60_000
           app.background.running.value.isEmpty() && app.journal.runs(app.account, 100).none { it.end == null }
         }
-        assertEquals(what, setOf<Any>(), TRIGGERS - android.jobs.keys)
-        assertNotNull(what, android.alarmAt)
+        assertEquals(what, setOf<Any>(), TRIGGERS - system.jobs.keys)
+        assertNotNull(what, system.alarmAt)
         assertEquals("$what: each once", 6, cloud.events.count { it is Cloud.Event.Uploaded && it.created })
         val asked = HashMap<String, Boolean>()
         for (event in cloud.events) when (event) {

@@ -88,6 +88,7 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
 
   fun user(name: String) = users.getOrPut(name) { User(name) }
 
+  @Synchronized
   fun of(user: User) = assets.values.filter { it.owner == user.id }
 
   fun used(user: User) = of(user).sumOf { it.bytes.size.toLong() }
@@ -282,7 +283,8 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
 
     fun bytes(hex: String) = ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
-    fun error(code: Int, message: String) = json(data("message" to message), code)
+    /** Numbered, as the server does and no proxy. */
+    fun error(code: Int, message: String) = json(data("message" to message), code).newBuilder().addHeader("X-Correlation-ID", "x").build()
 
     private fun ok(vararg values: Pair<String, Any?>) = json(data(*values))
 

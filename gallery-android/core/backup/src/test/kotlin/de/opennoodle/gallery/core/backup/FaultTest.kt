@@ -221,19 +221,19 @@ class FaultTest {
 
   /** As Android runs it: nobody calls the uploader but the app itself. */
   private suspend fun World.unseen(app: App) {
-    val android = install.android
+    val system = install.system
     app.begin(visible = chance(40))
     repeat(5 + random.nextInt(25)) {
-      android.tick()
+      system.tick()
       delay(10)
       if (chance(15)) when (random.nextInt(9)) {
         0 -> happensToPhone()
         1 -> happensToServer()
-        2 -> android.photo()
+        2 -> system.photo()
         3 -> app.network(NetworkKind.entries.any())
-        4 -> android.stop(RunKind.entries.any(), random.nextInt(16))
+        4 -> system.stop(RunKind.entries.any(), random.nextInt(16))
         5 -> app.show(chance(50))
-        6 -> android.period()
+        6 -> system.period()
         7 -> if (app.signedIn()) app.background.backUpNow()
         8 -> if (app.signedIn()) app.background.pause(if (chance(50)) install.clock + random.nextLong(7_200_000) else null)
       }
@@ -287,10 +287,10 @@ class FaultTest {
       }
       if (!app.isDead) install.crash()
       when (random.nextInt(6)) {
-        0 -> install.android.reboot()
-        1 -> install.android.forceStop()
-        2 -> install.android.taskManager()
-        else -> install.android.killed()
+        0 -> install.system.reboot()
+        1 -> install.system.forceStop()
+        2 -> install.system.taskManager()
+        else -> install.system.killed()
       }
     }
     calm()

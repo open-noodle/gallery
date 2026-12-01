@@ -7,10 +7,10 @@ class HealthTest {
   @Test
   fun `the standby buckets as Android numbers them`() {
     assertEquals(
-      listOf(StandbyBucket.Active, StandbyBucket.Active, StandbyBucket.WorkingSet, StandbyBucket.Frequent, StandbyBucket.Rare, StandbyBucket.Restricted),
-      listOf(5, 10, 20, 30, 40, 45).map(StandbyBucket::of),
+      listOf(StandbyBucket.Active, StandbyBucket.Active, StandbyBucket.WorkingSet, StandbyBucket.Frequent, StandbyBucket.Rare, StandbyBucket.Restricted, StandbyBucket.Never),
+      listOf(5, 10, 20, 30, 40, 45, 50).map(StandbyBucket::of),
     )
-    assertEquals(listOf(StandbyBucket.Unknown, StandbyBucket.Unknown), listOf(0, 50).map(StandbyBucket::of))
+    assertEquals(listOf(StandbyBucket.Unknown, StandbyBucket.Unknown), listOf(0, 60).map(StandbyBucket::of))
   }
 
   /** Every combination. */

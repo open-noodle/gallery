@@ -232,7 +232,8 @@ def reboot(b):
     d.home()
     # Android writes down with a delay that a stopped app was opened again.
     time.sleep(20)
-    d.adb("reboot")
+    # As the power menu does it: Android 11 forgets how the app was used in a reboot it is not told of.
+    d.sh("svc power reboot")
     time.sleep(15)
     d.adb("wait-for-device", timeout=300)
     d.until("the boot", lambda: "1" in d.sh("getprop sys.boot_completed"), 300)
@@ -283,13 +284,13 @@ def big(b):
     d.open()
     time.sleep(3)
     d.control("set", on=False)
-    names = b.photos(120)
+    names = b.photos(60, b.factory.base("jpg", "4000x3000"))
     d.control("set", on=True)
     d.until("a transfer", lambda: any(k in d.report()["running"] for k in ("Transfer", "Service")), 60, 0.5)
     d.until("some", lambda: len(b.uploaded(names)) >= 5, 120, 0.5)
+    time.sleep(3)
     shown = notification(b)
     d.home()
-    time.sleep(1)
     # The process dies in the middle, and Android begins the job again.
     at = len(b.uploaded(names))
     d.sh(f"run-as {d.package} kill -9 {d.pid()}")
@@ -297,7 +298,7 @@ def big(b):
     died = [r for r in b.runs() if r["why"] == "Died"]
     if not died:
         raise Failure("no run that died")
-    return f"killed after {at} of 120, not opened again, all in {took:.0f} s; {shown}; {died[0]['kind']} died: {died[0]['detail']}"
+    return f"killed after {at} of {len(names)}, not opened again, all in {took:.0f} s; {shown}; {died[0]['kind']} died: {died[0]['detail']}"
 
 
 def metered(b):

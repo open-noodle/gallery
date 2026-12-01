@@ -26,7 +26,7 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 | `tools/device-index.sh` | the device index on the emulator `ANDROID_SERIAL` names: the real media store, permissions taken away, deaths, a reboot, a rebuilt store; `numbers 20000` for timings. Empties its camera folder |
 | `tools/device-backup.sh` | backup on the emulator `ANDROID_SERIAL` names: the real media store, edits, a kill in the middle of an upload. `GNA_VARIANT` is the server |
 | `./gradlew :core:backup:test --tests '*FaultTest*' -Pruns=1000` | more random worlds of failures; `-Pseed=…` is one of them again, `-Pfirst=…` where they begin |
-| `./gradlew :core:backup:test --tests '*FaultMatrixTest*' -Pfault="a reboot"` | one named fault at every moment; without `-Pfault` all of them |
+| `./gradlew :core:backup:test --tests '*FaultMatrixTest*' -Pfault="a reboot"` | one named fault at every moment of a backup; without `-Pfault` all of them, at two moments each, with `-Pruns` at every one |
 | `tools/device-background.py emulator-5720 [step …]` | background backup on an emulator of one's own (Android 11, 14, 16): app closed, left, reboot, doze, networks, charger, force stop, hibernation. On a phone only what changes nothing |
 | `tools/offline-day.py emulator-5720` | the offline day of spec 4.12 |
 | `tools/overnight.sh prepare\|status\|collect\|clean` | a night on battery on a real phone (`docs/overnight.md`) |

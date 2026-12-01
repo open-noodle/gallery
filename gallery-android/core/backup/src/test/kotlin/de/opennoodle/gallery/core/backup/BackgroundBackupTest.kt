@@ -21,11 +21,11 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /** What runs while no screen of the app is up, over an Android with its habits. */
 class BackgroundBackupTest : BackupTest() {
-  private val android get() = install.android
+  private val system get() = install.system
 
   /** Android looks whether something can begin, until [condition]. */
   private suspend fun ticking(what: String, condition: suspend () -> Boolean) = until(what) {
-    android.tick()
+    system.tick()
     condition()
   }
 
@@ -37,22 +37,22 @@ class BackgroundBackupTest : BackupTest() {
 
   private suspend fun App.runs() = journal.runs(account, 50)
 
-  private fun kinds() = android.jobs.keys.toSet()
+  private fun kinds() = system.jobs.keys.toSet()
 
   @Test
   fun `a photo taken with the app closed is uploaded by what watches for it, which is there again afterwards`() = app {
     setUp(me)
     begin()
     until("armed") { RunKind.NewPhotos in kinds() }
-    val first = android.jobs.getValue(RunKind.NewPhotos)
+    val first = system.jobs.getValue(RunKind.NewPhotos)
     phone.add("a.jpg")
-    android.photo()
+    system.photo()
     ticking("uploaded") { names() == listOf("a.jpg") }
     settled()
-    assertNotNull(android.jobs[RunKind.NewPhotos])
-    assertTrue("put again", android.jobs.getValue(RunKind.NewPhotos) !== first)
+    assertNotNull(system.jobs[RunKind.NewPhotos])
+    assertTrue("put again", system.jobs.getValue(RunKind.NewPhotos) !== first)
     phone.add("b.jpg")
-    android.photo()
+    system.photo()
     ticking("the next one") { names().size == 2 }
     assertEquals(setOf(RunKind.Upload), runs().map { it.kind }.toSet())
     until("ended") { runs().all { it.end?.why == RunEnded.Done } }
@@ -82,13 +82,13 @@ class BackgroundBackupTest : BackupTest() {
       assertTrue("nothing is on its way after ${names().size} of which $before before", gap < 20)
     }
     settled()
-    assertEquals(1, android.begun.count { it == RunKind.Upload })
+    assertEquals(1, system.begun.count { it == RunKind.Upload })
     assertEquals(30, uploads().count { it.created })
   }
 
   private suspend fun App.idle() {
     until("idle") {
-      android.tick()
+      system.tick()
       engine.stopped.value == Stop.Done && RunKind.Upload !in kinds() && background.running.value.isEmpty()
     }
     settled()
@@ -147,7 +147,7 @@ class BackgroundBackupTest : BackupTest() {
     show(false)
     delay(300)
     assertEquals(emptyMap<Source, UploadingFile>(), engine.uploading.value)
-    assertNotNull("but it is there and may begin", android.jobs[RunKind.Upload])
+    assertNotNull("but it is there and may begin", system.jobs[RunKind.Upload])
     ticking("the rest") { names().size == 30 }
   }
 
@@ -157,17 +157,17 @@ class BackgroundBackupTest : BackupTest() {
     setUp(me)
     begin()
     until("armed") { RunKind.Periodic in kinds() }
-    until("the alarm") { android.alarmAt != null }
+    until("the alarm") { system.alarmAt != null }
     cloud.before = {
       if (it.isUpload()) Thread.sleep(200)
       null
     }
     ticking("it runs") { engine.uploading.value.isNotEmpty() }
     sessions.signOut()
-    until("gone") { kinds().isEmpty() && background.running.value.isEmpty() && android.alarmAt == null }
-    android.tick()
+    until("gone") { kinds().isEmpty() && background.running.value.isEmpty() && system.alarmAt == null }
+    system.tick()
     delay(200)
-    assertEquals(0, android.begun.count { it == RunKind.Periodic && it in background.running.value })
+    assertEquals(0, system.begun.count { it == RunKind.Periodic && it in background.running.value })
     assertNull(journal.watch().armedAt)
   }
 
@@ -179,7 +179,7 @@ class BackgroundBackupTest : BackupTest() {
     cloud.store(me, "other".toByteArray())
     begin()
     until("armed") { kinds() == setOf(RunKind.Periodic, RunKind.Charging) }
-    android.period()
+    system.period()
     ticking("it ran") { runs().firstOrNull()?.end?.why == RunEnded.Done }
     assertNotNull(facts.find(key(phone.files.single()))?.sha1)
     assertNotNull(sync.status.value.completedAt)
@@ -190,17 +190,17 @@ class BackgroundBackupTest : BackupTest() {
   fun `a choice takes effect at once`() = app {
     setUp(me)
     begin()
-    until("armed") { android.jobs[RunKind.NewPhotos]?.spec?.photos?.delayMillis == 30_000L }
+    until("armed") { system.jobs[RunKind.NewPhotos]?.spec?.photos?.delayMillis == 30_000L }
     journal.choose(account, BackupSettings(true, delaySeconds = 600))
-    until("the delay") { android.jobs[RunKind.NewPhotos]?.spec?.photos?.delayMillis == 600_000L }
-    val periodic = android.jobs.getValue(RunKind.Periodic)
+    until("the delay") { system.jobs[RunKind.NewPhotos]?.spec?.photos?.delayMillis == 600_000L }
+    val periodic = system.jobs.getValue(RunKind.Periodic)
     phone.add("a.jpg")
     network(NetworkKind.Metered)
-    android.photo()
-    ticking("waits for an unmetered network") { android.jobs[RunKind.Upload]?.spec?.network == NetworkNeed.Unmetered }
+    system.photo()
+    ticking("waits for an unmetered network") { system.jobs[RunKind.Upload]?.spec?.network == NetworkNeed.Unmetered }
     journal.choose(account, BackupSettings(true, NetworkRules(photosOnMobileData = true)))
     ticking("uploaded") { names().size == 1 }
-    assertTrue("its period was not begun anew", android.jobs.getValue(RunKind.Periodic) === periodic)
+    assertTrue("its period was not begun anew", system.jobs.getValue(RunKind.Periodic) === periodic)
     turn(false)
     until("off") { RunKind.NewPhotos !in kinds() && RunKind.Upload !in kinds() }
   }
@@ -218,12 +218,12 @@ class BackgroundBackupTest : BackupTest() {
     }
     ticking("some") { names().size in 2..7 }
     network(NetworkKind.None)
-    android.tick()
+    system.tick()
     settled()
     val there = names().size
     assertTrue("$there", there < 10)
     assertTrue(runs().any { it.end == RunEnd(RunEnded.Stopped, "${Android.CONNECTIVITY}") })
-    assertNotNull(android.jobs[RunKind.Upload])
+    assertNotNull(system.jobs[RunKind.Upload])
     network(NetworkKind.Unmetered)
     install.clock += 60_000
     ticking("the rest") { names().size == 10 }
@@ -239,9 +239,9 @@ class BackgroundBackupTest : BackupTest() {
     index()
     syncs()
     begin()
-    ticking("it waits") { android.jobs[RunKind.Upload]?.spec?.charging == true }
+    ticking("it waits") { system.jobs[RunKind.Upload]?.spec?.charging == true }
     delay(300)
-    android.tick()
+    system.tick()
     delay(300)
     assertEquals(emptyList<String>(), names())
     assertEquals(GlobalReason.NotCharging, status().reason)
@@ -276,17 +276,17 @@ class BackgroundBackupTest : BackupTest() {
     begin(visible = true)
     until("armed") { RunKind.Periodic in kinds() }
     assertEquals(BackgroundBackup.Begun.Transfer, background.backUpNow())
-    assertNotNull(android.jobs[RunKind.Transfer])
+    assertNotNull(system.jobs[RunKind.Transfer])
     ticking("uploaded") { names().size == 1 }
     settled()
-    assertNull(android.jobs[RunKind.Transfer])
-    android.refuseTransfers = true
+    assertNull(system.jobs[RunKind.Transfer])
+    system.refuseTransfers = true
     assertEquals(BackgroundBackup.Begun.Job, background.backUpNow())
-    android.refuseAll = true
-    until("the job ran") { android.tick(); RunKind.Upload !in kinds() && background.running.value.isEmpty() }
+    system.refuseAll = true
+    until("the job ran") { system.tick(); RunKind.Upload !in kinds() && background.running.value.isEmpty() }
     assertEquals(BackgroundBackup.Begun.Nothing, background.backUpNow())
-    android.refuseAll = false
-    android.refuseTransfers = false
+    system.refuseAll = false
+    system.refuseTransfers = false
     show(false)
     assertEquals("not while the app is hidden", BackgroundBackup.Begun.Job, background.backUpNow())
   }
@@ -316,7 +316,7 @@ class BackgroundBackupTest : BackupTest() {
 
   @Test
   fun `before Android 14 what is asked for now is a service`() = app {
-    android.sdk = 33
+    system.sdk = 33
     phone.add("a.jpg")
     setUp(me)
     show(true)
@@ -324,7 +324,7 @@ class BackgroundBackupTest : BackupTest() {
     until("armed") { RunKind.Periodic in kinds() }
     assertEquals(BackgroundBackup.Begun.Transfer, background.backUpNow())
     until("uploaded") { names().size == 1 }
-    until("the service is gone") { !android.service }
+    until("the service is gone") { !system.service }
     assertEquals(RunKind.Service, runs().last().kind)
   }
 
@@ -372,10 +372,10 @@ class BackgroundBackupTest : BackupTest() {
     scan()
     hash()
     delay(300)
-    val puts = android.puts.count { it.kind == RunKind.Transfer }
+    val puts = system.puts.count { it.kind == RunKind.Transfer }
     turn(true)
     ticking("it too") { names().size == 26 }
-    assertEquals(puts, android.puts.count { it.kind == RunKind.Transfer })
+    assertEquals(puts, system.puts.count { it.kind == RunKind.Transfer })
   }
 
   @Test
@@ -388,15 +388,15 @@ class BackgroundBackupTest : BackupTest() {
     begin()
     until("armed") { RunKind.Upload in kinds() }
     background.pause(install.clock + 3_600_000)
-    until("put off") { android.jobs[RunKind.Upload]?.spec?.at == install.clock + 3_600_000 || android.jobs[RunKind.Upload] == null }
-    android.tick()
+    until("put off") { system.jobs[RunKind.Upload]?.spec?.at == install.clock + 3_600_000 || system.jobs[RunKind.Upload] == null }
+    system.tick()
     settled()
     assertEquals(emptyList<String>(), names())
     assertEquals(GlobalReason.Paused, status().reason)
     engine.request(listOf(key(phone.files.last())))
     ticking("the one asked for") { names() == listOf("private.jpg") }
     settled()
-    until("the rest is put off") { (android.jobs[RunKind.Upload]?.spec?.at ?: 0) >= install.clock + 3_600_000 }
+    until("the rest is put off") { (system.jobs[RunKind.Upload]?.spec?.at ?: 0) >= install.clock + 3_600_000 }
     install.clock += 3_600_001
     ticking("the rest") { names().size == 4 }
     background.pause(install.clock + 30 * 24 * 3_600_000L)
@@ -417,10 +417,10 @@ class BackgroundBackupTest : BackupTest() {
         app.syncs()
         app.begin()
         until("armed") { RunKind.NewPhotos in kinds() }
-        until("it has looked") { android.tick(); RunKind.Upload !in kinds() && app.background.running.value.isEmpty() }
+        until("it has looked") { system.tick(); RunKind.Upload !in kinds() && app.background.running.value.isEmpty() }
         phone(install).onHashed = { Thread.sleep(150) }
         phone(install).add("a.jpg")
-        android.photo()
+        system.photo()
         ticking("uploaded") { names() == listOf("a.jpg") }
       }
     }
@@ -467,18 +467,18 @@ class BackgroundBackupTest : BackupTest() {
       setUp(me)
       syncs()
       begin()
-      until("armed") { RunKind.NewPhotos in kinds() && android.alarmAt != null }
-      until("it has looked") { android.tick(); RunKind.Upload !in kinds() && background.running.value.isEmpty() }
+      until("armed") { RunKind.NewPhotos in kinds() && system.alarmAt != null }
+      until("it has looked") { system.tick(); RunKind.Upload !in kinds() && background.running.value.isEmpty() }
     }
-    android.reboot()
+    system.reboot()
     phone(install).add("meanwhile.jpg")
     assertEquals(setOf(RunKind.Periodic, RunKind.Charging), kinds())
-    assertNull(android.alarmAt)
+    assertNull(system.alarmAt)
     app {
       begin()
       background.wokenUp()
       assertTrue(RunKind.NewPhotos in kinds())
-      assertNotNull(android.alarmAt)
+      assertNotNull(system.alarmAt)
       assertNull("a reboot is no interruption", background.report().interruption)
       ticking("what nobody was told of") { names() == listOf("meanwhile.jpg") }
     }
@@ -492,7 +492,7 @@ class BackgroundBackupTest : BackupTest() {
       until("armed") { RunKind.NewPhotos in kinds() && journal.watch().armedAt != null }
     }
     install.clock += 1_000
-    android.forceStop()
+    system.forceStop()
     val at = install.clock
     phone(install).add("missed.jpg")
     install.clock += 5 * 24 * 3_600_000L
@@ -520,9 +520,9 @@ class BackgroundBackupTest : BackupTest() {
       background.backUpNow()
     }
     install.clock += 1_000
-    android.taskManager()
+    system.taskManager()
     phone(install).add("later.jpg")
-    android.photo()
+    system.photo()
     app {
       begin()
       ticking("uploaded all the same") { names() == listOf("later.jpg") }
@@ -543,7 +543,7 @@ class BackgroundBackupTest : BackupTest() {
       }
       begin()
       ticking("it runs") { engine.uploading.value.isNotEmpty() }
-      install.android.exits += Exit(install.clock + 10, ExitReason.LowMemory, "lmk")
+      install.system.exits += Exit(install.clock + 10, ExitReason.LowMemory, "lmk")
       install.crash()
     }
     cloud.before = { null }
@@ -570,9 +570,9 @@ class BackgroundBackupTest : BackupTest() {
     repeat(5) { round ->
       ticking("run $round") { runs().count { it.kind == RunKind.Upload && it.end?.why == RunEnded.Blocked } > round }
       settled()
-      until("next") { android.jobs[RunKind.Upload]?.isRunning == false }
-      waits += (android.jobs.getValue(RunKind.Upload).spec.at - install.clock) / 60_000
-      install.clock = android.jobs.getValue(RunKind.Upload).spec.at
+      until("next") { system.jobs[RunKind.Upload]?.isRunning == false }
+      waits += (system.jobs.getValue(RunKind.Upload).spec.at - install.clock) / 60_000
+      install.clock = system.jobs.getValue(RunKind.Upload).spec.at
     }
     assertEquals(listOf(1L, 5, 15, 60, 60), waits)
     cloud.before = { null }
@@ -592,11 +592,11 @@ class BackgroundBackupTest : BackupTest() {
     }
     begin()
     ticking("it runs") { engine.uploading.value.isNotEmpty() }
-    android.stop(RunKind.Upload, Android.QUOTA)
+    system.stop(RunKind.Upload, Android.QUOTA)
     hold.countDown()
     until("ended") { runs().first().end != null }
     assertEquals(RunEnd(RunEnded.Stopped, "10"), runs().first().end)
-    assertNotNull("it comes again", android.jobs[RunKind.Upload])
+    assertNotNull("it comes again", system.jobs[RunKind.Upload])
     install.clock += 31_000
     ticking("the rest") { names().size == 6 }
     assertFalse("11 gives none", background.stopped(RunKind.Transfer, null))
@@ -608,10 +608,10 @@ class BackgroundBackupTest : BackupTest() {
     begin()
     until("armed") { RunKind.NewPhotos in kinds() }
     repeat(5) {
-      android.photo()
-      ticking("it ran") { android.begun.count { kind -> kind == RunKind.NewPhotos } > it }
+      system.photo()
+      ticking("it ran") { system.begun.count { kind -> kind == RunKind.NewPhotos } > it }
       settled()
-      assertNotNull(android.jobs[RunKind.NewPhotos])
+      assertNotNull(system.jobs[RunKind.NewPhotos])
     }
     assertTrue(runs().none { it.end?.why == RunEnded.Stopped })
   }
@@ -621,12 +621,12 @@ class BackgroundBackupTest : BackupTest() {
     phone.add("a.jpg")
     setUp(me)
     begin()
-    until("armed") { android.alarmAt != null }
-    val before = android.alarmAt!!
+    until("armed") { system.alarmAt != null }
+    val before = system.alarmAt!!
     install.clock += 10 * 3_600_000
     ticking("uploaded") { names().size == 1 }
-    ticking("good") { install.clock += 120_000; android.period(); journal.goodAt(account) != null }
-    until("the alarm") { android.alarmAt!! > before }
+    ticking("good") { install.clock += 120_000; system.period(); journal.goodAt(account) != null }
+    until("the alarm") { system.alarmAt!! > before }
     assertEquals(journal.goodAt(account), background.report().goodAt)
   }
 
@@ -641,8 +641,8 @@ class BackgroundBackupTest : BackupTest() {
         told = since to reason
       }
     }
-    val background = BackgroundBackup(scope, engine, sessions, device, sync, conditions, android, notifier, clock = { install.clock })
-    android.app = background
+    val background = BackgroundBackup(scope, engine, sessions, device, sync, conditions, system, notifier, clock = { install.clock })
+    system.app = background
     network(NetworkKind.None)
     conditions.foreground.value = false
     background.start()
@@ -653,10 +653,10 @@ class BackgroundBackupTest : BackupTest() {
     install.clock += 73 * 3_600_000L
     background.alarm()
     assertEquals(since to GlobalReason.Offline, told)
-    assertTrue(android.alarmAt!! > install.clock)
+    assertTrue(system.alarmAt!! > install.clock)
     turn(false)
     told = null
-    until("off") { android.alarmAt == null }
+    until("off") { system.alarmAt == null }
     background.alarm()
     assertNull(told)
   }
@@ -669,29 +669,29 @@ class BackgroundBackupTest : BackupTest() {
       syncs()
       begin()
       until("armed") { RunKind.NewPhotos in kinds() }
-      until("it has looked") { android.tick(); RunKind.Upload !in kinds() && background.running.value.isEmpty() }
+      until("it has looked") { system.tick(); RunKind.Upload !in kinds() && background.running.value.isEmpty() }
     }
-    android.network = NetworkKind.Metered
+    system.network = NetworkKind.Metered
     phone(install).add("a.jpg")
-    android.photo()
+    system.photo()
     app {
       begin()
-      ticking("it waits") { android.jobs[RunKind.Upload]?.spec?.network == NetworkNeed.Unmetered && background.running.value.isEmpty() }
+      ticking("it waits") { system.jobs[RunKind.Upload]?.spec?.network == NetworkNeed.Unmetered && background.running.value.isEmpty() }
       journal.choose(account, BackupSettings(true, delaySeconds = 5))
       delay(300)
       background.wokenUp()
-      assertNotNull(android.jobs[RunKind.Upload])
+      assertNotNull(system.jobs[RunKind.Upload])
     }
     app {
       begin()
       background.wokenUp()
       delay(300)
-      assertNotNull("in the next process too", android.jobs[RunKind.Upload])
+      assertNotNull("in the next process too", system.jobs[RunKind.Upload])
       assertEquals(0, status().totals!!.waiting)
       network(NetworkKind.Unmetered)
       ticking("uploaded") { names() == listOf("a.jpg") }
       settled()
-      assertNull("and is gone when it has looked", android.jobs[RunKind.Upload])
+      assertNull("and is gone when it has looked", system.jobs[RunKind.Upload])
     }
   }
 
@@ -704,8 +704,8 @@ class BackgroundBackupTest : BackupTest() {
     until("armed") { RunKind.NewPhotos in kinds() }
     signIn(you)
     until("yours") { journal.settings(account).first().enabled.not() && kinds() == setOf(RunKind.Periodic, RunKind.Charging) }
-    android.photo()
-    android.tick()
+    system.photo()
+    system.tick()
     settled()
     assertEquals(emptyList<String>(), names(me) + names(you))
   }
