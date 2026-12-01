@@ -77,6 +77,7 @@ mobile/test/gallery/motion/spring_and_hero_test.dart,fe7bf1a24a52,widget,15,todo
 mobile/test/gallery/motion/timeline_skeleton_test.dart,3a028e996e6e,widget,13,todo,,The wave over the first photos
 mobile/test/gallery/native_fixtures/actions/action_matrix_fixture_test.dart,17b0a1f38b73,database,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/actions/viewer_eligibility_fixture_test.dart,d6df74aa350d,pure,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
+mobile/test/gallery/native_fixtures/backup/backup_queries_fixture_test.dart,240f116e65e1,database,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/collection_sort_fixture_test.dart,94a1bf56054e,pure,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/scroll_drain_fixture_test.dart,bcc45ebc0326,pure,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/sync/sync_fixture_test.dart,b9ad4d103681,pure,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
@@ -141,7 +142,7 @@ mobile/test/infrastructure/repositories/timeline_temporal_scope_repository_test.
 mobile/test/infrastructure/repositories/timeline_year_grouping_test.dart,bf49063c0f66,database,14,todo,,
 mobile/test/infrastructure/repositories/viewer_visibility_test.dart,a5e68f3841e2,database,15,todo,,
 mobile/test/medium/providers/view_in_timeline_destination_test.dart,71cbf96b8ed2,database,15,todo,,
-mobile/test/medium/repositories/backup_repository_test.dart,cfa3aec55a00,database,8,todo,,
+mobile/test/medium/repositories/backup_repository_test.dart,cfa3aec55a00,database,8,ported,,see cases
 mobile/test/medium/repositories/local_album_repository_test.dart,1f0657f922cb,database,7,ported,,kotlin_test: DeviceRowsTest
 mobile/test/medium/repositories/local_asset_repository_test.dart,91a0f3246a10,database,7,ported,,"kotlin_test: IdentityTest, BackupTest, MainTimelineTest; getPreviousRemoteId is slice 8, getRemovalCandidates slice 33"
 mobile/test/medium/repositories/memory_repository_test.dart,f673c33da74f,database,25,todo,,
@@ -305,14 +306,14 @@ mobile/test/repositories/asset_media_repository_test.dart,cf50f3ca7c56,database,
 mobile/test/repositories/auth_api_repository_test.dart,3c7df9cae664,service,5,ported,,kotlin_test: SignInTest
 mobile/test/repositories/memory_api_repository_test.dart,b687f0c6672e,service,25,todo,,
 mobile/test/repositories/person_api_repository_test.dart,4b5e4866c51a,service,22,todo,,
-mobile/test/repositories/upload_repository_test.dart,ec70745263a0,database,8,todo,,
+mobile/test/repositories/upload_repository_test.dart,ec70745263a0,database,8,ported,,see cases
 mobile/test/routing/router_test.dart,6ff3b83ea415,database,2,na,auto_route router: Flutter navigation internals,
 mobile/test/services/action.service_test.dart,37b5e9b95054,database,16,todo,,
 mobile/test/services/auth.service_test.dart,945ea2e9c639,database,5,ported,,"kotlin_test: SignInTest, DiscoveryTest; endpoint switching is slice 29, in cases.csv"
-mobile/test/services/background_upload.service_test.dart,0a56154d5b5c,database,8,todo,,
+mobile/test/services/background_upload.service_test.dart,0a56154d5b5c,database,8,ported,,see cases
 mobile/test/services/cleanup.service_test.dart,15184fdebdf0,service,39,todo,,
 mobile/test/services/deep_link_service_test.dart,855c73c50472,service,31,todo,,
-mobile/test/services/foreground_upload.service_test.dart,a0209bc36368,database,8,todo,,
+mobile/test/services/foreground_upload.service_test.dart,a0209bc36368,database,8,ported,,see cases
 mobile/test/services/immich_logger.service_test.dart,25ce67f18001,widget,6,changed,"The startup failure and the log of an earlier process are shared as in Flutter, but server addresses are redacted in this log too",kotlin_test: StartupTest
 mobile/test/services/local_files_manager.service_test.dart,62fd608b12dc,pure,33,na,Not carried: the unused LocalFilesManagerPlugin,
 mobile/test/services/oauth_service_test.dart,46d1ff9ac671,pure,5,ported,,kotlin_test: SignInTest

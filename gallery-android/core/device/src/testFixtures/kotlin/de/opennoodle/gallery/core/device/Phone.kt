@@ -35,7 +35,11 @@ class Phone : MediaSource, DeviceOriginals {
     var onDisk = true
     var picked = false
     var size: Long? = null
-    val storeSize get() = size ?: content.length.toLong()
+
+    /** Instead of [content], where the bytes have to be a real photo's. */
+    var bytes: ByteArray? = null
+    val data get() = bytes ?: content.toByteArray()
+    val storeSize get() = size ?: data.size.toLong()
     val path get() = "/$volume/$folder$name"
   }
 
@@ -85,9 +89,15 @@ class Phone : MediaSource, DeviceOriginals {
   /** In the same second as whatever happened last to it. With the same size nothing on the row shows it. */
   fun editWithinSecond(file: File, content: String) = write(file, content)
 
-  private fun write(file: File, content: String) {
-    val shows = content.length != file.content.length || file.second != now
+  fun edit(file: File, bytes: ByteArray) {
+    now++
+    write(file, file.content, bytes)
+  }
+
+  private fun write(file: File, content: String, bytes: ByteArray? = null) {
+    val shows = (bytes?.size ?: content.length) != file.data.size || file.second != now
     file.content = content
+    file.bytes = bytes
     file.second = now
     file.nanos = ticks++
     if (shows) touch(file) else of(file).generation++
@@ -224,11 +234,11 @@ class Phone : MediaSource, DeviceOriginals {
     if (file == null || !file.onDisk) throw FileNotFoundException(key.toString())
     val fault = faults[file.name]?.invoke(file)
     return object : OriginalFile {
-      override val input = fault ?: object : java.io.ByteArrayInputStream(file.content.toByteArray()) {
+      override val input = fault ?: object : java.io.ByteArrayInputStream(file.data) {
         override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it < 0) onHashed(file) }
       }
 
-      override fun stat() = FileStat(file.content.length.toLong(), file.second * 1_000_000_000 + file.nanos, file.nanos)
+      override fun stat() = FileStat(file.data.size.toLong(), file.second * 1_000_000_000 + file.nanos, file.nanos)
 
       override fun close() = input.close()
     }
