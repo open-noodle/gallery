@@ -11,19 +11,8 @@ extension Sql {
     guard try isComplete(session) else { return .checking }
     let items = try query(
       workStatement, session.account.userId, accountId(session.account), after?.createdAt ?? .max, after?.row ?? .max, limit,
-      hashedOnly
-    ) { row in
-      BackupItem(
-        row: RowKey(low: row.long(0)), device: DeviceKey(row.text(1)),
-        task: row.idOrNil(2).map { .attachVideo(to: $0) } ?? .upload, name: row.text(3), sha1: row.blobOrNil(4),
-        pairedSha1: row.blobOrNil(5), previousSha1: row.blobOrNil(6),
-        version: DeviceVersion(
-          adjustedAt: row.longOrNil(7), createdAt: row.long(8), width: row.longOrNil(9).map(Int.init),
-          height: row.longOrNil(10).map(Int.init), resourceName: row.text(11)
-        ),
-        isLivePhoto: row.bool(12), inCloud: row.bool(13)
-      )
-    }
+      hashedOnly, row: backupItem
+    )
     let last = items.count == limit ? items.last : nil
     return .page(items, next: last.map { BackupCursor(createdAt: $0.version.createdAt, row: $0.row.low) })
   }
@@ -46,6 +35,29 @@ extension Sql {
     }
     return .known(counts ?? BackupCounts())
   }
+}
+
+/// Of `device_asset d`. `task` is the server row to attach a video to, or NULL.
+func backupItemOf(_ task: String) -> String {
+  """
+  d.row_key, d.id, \(task), d.name, d.checksum, d.paired_checksum, d.previous_checksum,
+    d.adjusted_at, d.created_at, d.width, d.height, d.resource_name, d.playback_style = 'livePhoto', d.in_cloud, d.type, d.inherited
+  """
+}
+
+let backupItemColumns: Int32 = 16
+
+func backupItem(_ row: Row) -> BackupItem {
+  BackupItem(
+    row: RowKey(low: row.long(0)), device: DeviceKey(row.text(1)),
+    task: row.idOrNil(2).map { .attachVideo(to: $0) } ?? .upload, name: row.text(3), sha1: row.blobOrNil(4),
+    pairedSha1: row.blobOrNil(5), previousSha1: row.blobOrNil(6),
+    version: DeviceVersion(
+      adjustedAt: row.longOrNil(7), createdAt: row.long(8), width: row.longOrNil(9).map(Int.init),
+      height: row.longOrNil(10).map(Int.init), resourceName: row.text(11)
+    ),
+    isLivePhoto: row.bool(12), inCloud: row.bool(13), type: DeviceAssetType(rawValue: row.text(14)) ?? .image, isInherited: row.bool(15)
+  )
 }
 
 /// In an album the account (?2) selected, and in none it excluded. Recents holds every photo that is not shared. Asked per photo,
@@ -74,7 +86,7 @@ private func scope(_ isIn: (String) -> String) -> String {
 }
 
 /// The server sent a list and this is not on it. No list means everything is accepted.
-private let unsupported = """
+let unsupported = """
   (
     EXISTS (SELECT 1 FROM server_media_type WHERE account = ?2)
     AND NOT EXISTS (SELECT 1 FROM server_media_type t WHERE t.account = ?2 AND t.extension = d.extension)
@@ -82,26 +94,30 @@ private let unsupported = """
   """
 
 /// The viewer's rows with the photo's bytes. A stale one is none.
-private let onServer = "remote_asset r WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.mark = \(mark)"
+let onServer = "remote_asset r WHERE r.checksum = d.checksum AND r.owner_id = ?1 AND r.mark = \(mark)"
 
 /// The untrashed server row of a Live Photo that has no video, when no other row of it has one.
-private let withoutVideo = """
+let withoutVideo = """
   CASE WHEN d.playback_style = 'livePhoto'
     AND NOT EXISTS (SELECT 1 FROM \(onServer) AND r.deleted_at IS NULL AND r.live_photo_video_id IS NOT NULL)
   THEN (SELECT min(r.id) FROM \(onServer) AND r.deleted_at IS NULL) END
   """
 
-// Photos on the server come only as Live Photos without a video, so the rest is decided from the index.
-let workStatement = """
-  SELECT d.row_key, d.id, \(withoutVideo), d.name, d.checksum, d.paired_checksum, d.previous_checksum,
-    d.adjusted_at, d.created_at, d.width, d.height, d.resource_name, d.playback_style = 'livePhoto', d.in_cloud
-  FROM device_asset d
-  WHERE (d.created_at, d.row_key) < (?3, ?4)
-  AND d.available = 1 AND d.state <> 'unreadable'
-  AND (d.checksum IS NOT NULL OR NOT ?6)
+/// Whether a photo is work at all.
+let isWorkCondition = """
+  d.available = 1 AND d.state <> 'unreadable'
   AND (NOT EXISTS (SELECT 1 FROM \(onServer)) OR \(withoutVideo) IS NOT NULL)
   AND \(selectedForBackup)
   AND NOT \(unsupported)
+  """
+
+// Photos on the server come only as Live Photos without a video, so the rest is decided from the index.
+let workStatement = """
+  SELECT \(backupItemOf(withoutVideo))
+  FROM device_asset d
+  WHERE (d.created_at, d.row_key) < (?3, ?4)
+  AND (d.checksum IS NOT NULL OR NOT ?6)
+  AND \(isWorkCondition)
   ORDER BY d.created_at DESC, d.row_key DESC
   LIMIT ?5
   """
