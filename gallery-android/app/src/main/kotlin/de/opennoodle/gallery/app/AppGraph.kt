@@ -138,7 +138,7 @@ class AppGraph(val app: Application) {
     try {
       AppCore(
         app, CoroutineScope(attempt.scope.coroutineContext + Dispatchers.Default), attempt::ifItFails, log, logDisk, redactor, network, foreground, conditions,
-        notifications, ::stringsNow,
+        ::stringsNow, notifications,
       )
     } catch (e: Exception) {
       log.write(LogLevel.Error, "start", "failed", e)
@@ -169,8 +169,8 @@ class AppCore(
   private val network: NetworkState,
   foreground: AppForeground,
   conditions: AndroidBackupConditions,
-  notifications: BackupNotifications,
   strings: () -> Strings,
+  notifications: BackupNotifications,
 ) {
   private val cipher = KeystoreCipher("gallery.secrets")
   private val folder = app.noBackupFilesDir.resolve("connection")

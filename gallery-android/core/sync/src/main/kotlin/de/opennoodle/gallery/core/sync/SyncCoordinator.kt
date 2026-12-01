@@ -158,7 +158,13 @@ class SyncCoordinator(
     }
   }
 
-  override suspend fun sync(): Boolean = start()?.await() ?: false
+  override suspend fun sync(): Boolean = try {
+    start()?.await() ?: false
+  } catch (_: CancellationException) {
+    // It was stopped, and whoever waits for it was not.
+    currentCoroutineContext().ensureActive()
+    false
+  }
 
   override fun request() {
     // One that does not fit any more is one of many that do.

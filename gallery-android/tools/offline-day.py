@@ -102,7 +102,8 @@ def main():
             raise Failure(f"says {report['reason']}")
         d.home()
         say("reboot")
-        d.adb("reboot")
+        # As the power menu does it: Android 11 forgets how the app was used in a reboot it is not told of.
+        d.sh("svc power reboot")
         time.sleep(15)
         d.adb("wait-for-device", timeout=300)
         d.until("the boot", lambda: "1" in d.sh("getprop sys.boot_completed"), 300)

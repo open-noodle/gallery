@@ -57,7 +57,7 @@ class Install(val root: File) {
   val phone = Phone()
   var stored = StoredSession()
   @Volatile var clock = 1_767_225_600_000L
-  val android = Android { clock }
+  val system = Android { clock }
   private var generation = 0
   var folder = File(root, "0").apply { mkdirs() }
     private set
@@ -159,11 +159,11 @@ class App(
 
   /** What runs without a screen, begun as the app begins it. Off unless a test wants it. */
   val background by lazy {
-    val android = install.android
-    conditions.network.value = android.network
-    conditions.foreground.value = android.visible
+    val system = install.system
+    conditions.network.value = system.network
+    conditions.foreground.value = system.visible
     BackgroundBackup(
-      scope, engine, sessions, device, sync, conditions, android, clock = { install.clock },
+      scope, engine, sessions, device, sync, conditions, system, clock = { install.clock },
       pause = { millis ->
         install.clock += millis
         delay(20)
@@ -175,31 +175,31 @@ class App(
 
   /** The process of the app is there; [visible] is its screen. */
   fun begin(visible: Boolean = false) {
-    install.android.visible = visible
-    install.android.app = background
+    install.system.visible = visible
+    install.system.app = background
     device.start()
     ForegroundBackup(scope, engine, sessions, facts, conditions.foreground) { install.clock }.start()
     background.start()
   }
 
   fun show(visible: Boolean) {
-    install.android.visible = visible
+    install.system.visible = visible
     signals.foreground.value = visible
     conditions.foreground.value = visible
   }
 
   fun network(kind: NetworkKind) {
-    install.android.network = kind
+    install.system.network = kind
     conditions.network.value = kind
   }
 
   fun charging(on: Boolean) {
-    install.android.charging = on
+    install.system.charging = on
     conditions.charging.value = on
   }
 
   fun batteryLow(on: Boolean) {
-    install.android.batteryLow = on
+    install.system.batteryLow = on
     conditions.batteryLow.value = on
   }
 
@@ -264,7 +264,7 @@ class App(
   suspend fun status() = engine.status()
 
   override fun close() {
-    if (backgroundIsOn) install.android.killed()
+    if (backgroundIsOn) install.system.killed()
     scope.cancel()
     runBlocking {
       journal.close()

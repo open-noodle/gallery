@@ -638,7 +638,7 @@ On `main`: 372 test files, about 3,170 cases (v4.0 has slightly more). Dart cann
 | Main-thread stalls | 0 |
 | Allocations in our drawing code | 0 per frame |
 | Peak memory in front | 600 MB phone, 800 MB tablet |
-| Memory while uploading in the background | 200 MB, revised after measuring; also under the Android 17 memory limiter |
+| Memory while uploading in the background | 200 MB; also under the Android 17 memory limiter. Slice 9, 25 photos of 6 MB, app hidden, PSS, debug build: phone (A52, Android 14) 142 MB, emulators 94 MB (36) and 66 MB (30) |
 | Index: full build at 200,000, incremental patch | 400 ms off the main thread, 16 ms. Confirmed on the A52 in slice 6a (380 and 5 ms) |
 | Years and Months | no worse than `6-months-density`, then improve |
 | Cold start to first photos | from a Flutter baseline measured in slice 13; offline the same within 10% |

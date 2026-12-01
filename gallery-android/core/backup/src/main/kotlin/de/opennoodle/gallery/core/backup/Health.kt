@@ -4,7 +4,10 @@ import kotlinx.coroutines.flow.StateFlow
 
 /** How Android rates an app by how it is used: the less, the less it may run unseen. */
 enum class StandbyBucket {
-  Active, WorkingSet, Frequent, Rare, Restricted, Unknown,
+  Active, WorkingSet, Frequent, Rare, Restricted,
+
+  /** Not opened since it was installed: no job runs. */
+  Never, Unknown,
   ;
 
   companion object {
@@ -15,6 +18,7 @@ enum class StandbyBucket {
       value <= 30 -> Frequent
       value <= 40 -> Rare
       value <= 45 -> Restricted
+      value <= 50 -> Never
       else -> Unknown
     }
   }

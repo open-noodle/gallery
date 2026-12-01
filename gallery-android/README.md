@@ -26,7 +26,7 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 | `tools/device-index.sh` | the device index on the emulator `ANDROID_SERIAL` names: the real media store, permissions taken away, deaths, a reboot, a rebuilt store; `numbers 20000` for timings. Empties its camera folder |
 | `tools/device-backup.sh` | backup on the emulator `ANDROID_SERIAL` names: the real media store, edits, a kill in the middle of an upload. `GNA_VARIANT` is the server |
 | `./gradlew :core:backup:test --tests '*FaultTest*' -Pruns=1000` | more random worlds of failures; `-Pseed=…` is one of them again, `-Pfirst=…` where they begin |
-| `./gradlew :core:backup:test --tests '*FaultMatrixTest*' -Pfault="a reboot"` | one named fault at every moment; without `-Pfault` all of them |
+| `./gradlew :core:backup:test --tests '*FaultMatrixTest*' -Pfault="a reboot"` | one named fault at every moment of a backup; without `-Pfault` all of them, at two moments each, with `-Pruns` at every one |
 | `tools/device-background.py emulator-5720 [step …]` | background backup on an emulator of one's own (Android 11, 14, 16): app closed, left, reboot, doze, networks, charger, force stop, hibernation. On a phone only what changes nothing |
 | `tools/offline-day.py emulator-5720` | the offline day of spec 4.12 |
 | `tools/overnight.sh prepare\|status\|collect\|clean` | a night on battery on a real phone (`docs/overnight.md`) |
@@ -134,7 +134,7 @@ has no transfers, and its network constraint wants the internet.
 
 **Play.** No service in the foreground from Android 14 on (the component is switched off there, `FOREGROUND_SERVICE` ends with 33 and there is
 no `FOREGROUND_SERVICE_DATA_SYNC`), so there is nothing to declare for it. Transfers begin only by the user's doing: "Back up now", or
-turning backup on. Automatic backup uses regular jobs. Not asked for: exact alarms, wake locks, exemption from battery optimization
+turning backup on. Automatic backup uses regular jobs. Not asked for: exact alarms, wake locks of our own, exemption from battery optimization
 (its state is only read; the app's settings may link to Android's page). `RUN_USER_INITIATED_JOBS`, `RECEIVE_BOOT_COMPLETED` and
 `POST_NOTIFICATIONS` need no declaration; photos and videos do ("core functionality: backup").
 

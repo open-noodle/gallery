@@ -11,10 +11,12 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import mockwebserver3.MockResponse
 import mockwebserver3.RecordedRequest
 import mockwebserver3.SocketEffect
@@ -101,7 +103,7 @@ class FaultMatrixTest {
     Fault("the network costs") { app.network(NetworkKind.Metered) },
     Fault("sleep: the network is there and not for us, and the job is stopped") {
       app.network(NetworkKind.None)
-      app.install.android.stop(RunKind.Upload, 4)
+      app.install.system.stop(RunKind.Upload, 4)
     },
     Fault("the clock a year on") { install.clock += 365L * 86_400_000 },
     Fault("the clock a year back") { install.clock -= 365L * 86_400_000 },
@@ -127,18 +129,18 @@ class FaultMatrixTest {
     },
     Fault("the quota is used up", ends = { me.quota = null }) { me.quota = cloud.used(me) },
     Fault("the process ends") { app.die("the matrix") },
-    Fault("the job is stopped") { app.install.android.stop(RunKind.Upload, Android.QUOTA) },
+    Fault("the job is stopped") { app.install.system.stop(RunKind.Upload, Android.QUOTA) },
     Fault("stop in the Task Manager") {
       app.die("the task manager")
-      install.android.taskManager()
+      install.system.taskManager()
     },
     Fault("force stop") {
       app.die("force stop")
-      install.android.forceStop()
+      install.system.forceStop()
     },
     Fault("a reboot") {
       app.die("a reboot")
-      install.android.reboot()
+      install.system.reboot()
     },
   )
 
@@ -191,7 +193,7 @@ class FaultMatrixTest {
       // It is over, and time passes.
       cloud.before = { null }
       cloud.after = { _, answer -> answer }
-      world.install.android.network = NetworkKind.Unmetered
+      world.install.system.network = NetworkKind.Unmetered
       for (round in 0 until 5) {
         world.install.clock += Backoff.LONGEST
         App(world.install, cloud.address, limits = limits).use { app ->
@@ -202,7 +204,8 @@ class FaultMatrixTest {
           choose(app)
           app.index()
           withTimeout(20_000) {
-            app.run()
+            // That the server ended the session is found out beside the answer that says so.
+            if (app.run().stop == Stop.SessionOver) withTimeoutOrNull(3_000) { app.sessions.state.first { it !is SessionState.Active } }
             app.engine.verify()
             app.run()
           }
@@ -224,7 +227,7 @@ class FaultMatrixTest {
     var quiet = 0
     var before: Any? = null
     while (quiet < 12 && !isDead) {
-      install.android.tick()
+      install.system.tick()
       delay(25)
       val now = engine.uploading.value.size to background.running.value
       if (now == before && now.first == 0 && now.second.isEmpty()) quiet++ else quiet = 0
@@ -261,7 +264,11 @@ class FaultMatrixTest {
   @Test
   fun `every fault at every moment, and every photo arrives once`() = runBlocking(Dispatchers.Default) {
     val only = System.getProperty("gallery.fault")
-    val cells = faults.filter { only == null || it.name == only }.flatMap { fault -> Moment.entries.map { fault to it } }
+    // Each fault at two moments; all of them each night (-Pruns) and when one is asked for.
+    val all = only != null || System.getProperty("gallery.runs") != null
+    val cells = faults.withIndex().filter { only == null || it.value.name == only }.flatMap { (i, fault) ->
+      Moment.entries.filter { all || it.ordinal % 3 == i % 3 }.map { fault to it }
+    }
     val permits = Semaphore(8)
     val failed = ConcurrentLinkedQueue<Throwable>()
     val reached = coroutineScope {

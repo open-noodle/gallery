@@ -1,6 +1,5 @@
 package de.opennoodle.gallery.app
 
-import android.Manifest
 import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
@@ -430,7 +429,7 @@ private fun Device(graph: AppGraph, core: AppCore, activity: Activity, onBack: (
     onRetry = { graph.scope.launch { core.device.retryFailed() } },
     onBackUpNow = { graph.scope.launch { core.background.backUpNow() } },
     onNotifications = {
-      if (core.health.state.value.notifications == NotificationAccess.CanAsk) ask.launch(Manifest.permission.POST_NOTIFICATIONS) else activity.openNotificationSettings()
+      if (core.health.state.value.notifications == NotificationAccess.CanAsk) ask.launch(AndroidHealth.NOTIFICATIONS) else activity.openNotificationSettings()
     },
     onBack = onBack,
   )
