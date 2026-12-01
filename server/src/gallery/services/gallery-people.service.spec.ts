@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException } from '@nes
 import { writeFile } from 'node:fs/promises';
 import { JobName, UserMetadataKey } from 'src/enum.js';
 import { GalleryPeopleService } from 'src/gallery/services/gallery-people.service.js';
+import type { Bitmap } from 'src/types.js';
 import { ImmichStreamResponse } from 'src/utils/file.js';
 import { CROSS_OWNER_MERGE_ERROR_CODE } from 'src/utils/merge-policy.js';
 import { AssetFaceFactory } from 'test/factories/asset-face.factory.js';

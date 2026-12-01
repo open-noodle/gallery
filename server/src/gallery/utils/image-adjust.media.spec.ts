@@ -16,16 +16,17 @@ const solidPng = ([r, g, b, alpha = 255]: number[], width = 10, height = 10) => 
   return PNG.sync.write(png);
 };
 
+const expectPixel = ({ data }: { data: Buffer }, expected: number[]) => {
+  for (const [i, value] of expected.entries()) {
+    expect(Math.abs(data[i] - value)).toBeLessThanOrEqual(1);
+  }
+};
+
 describe('MediaRepository (image adjust)', () => {
   let sut: MediaRepository;
 
   const decode = (png: Buffer, profile: Colorspace = Colorspace.Srgb) =>
     sut.decodeImage(png, { profile, strict: true });
-  const expectPixel = ({ data }: { data: Buffer }, expected: number[]) => {
-    for (const [i, value] of expected.entries()) {
-      expect(Math.abs(data[i] - value)).toBeLessThanOrEqual(1);
-    }
-  };
 
   beforeEach(() => {
     // eslint-disable-next-line no-sparse-arrays
