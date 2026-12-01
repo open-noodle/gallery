@@ -518,8 +518,7 @@ let schema1 = """
   CREATE INDEX device_asset_checksum ON device_asset (checksum, row_key, is_shared) WHERE checksum IS NOT NULL;
   -- Newest first, the order photos are uploaded in.
   CREATE INDEX device_asset_backup ON device_asset (
-    created_at DESC, row_key DESC, is_shared, available, checksum, state, extension, playback_style, in_cloud, paired_checksum,
-    inherited
+    created_at DESC, row_key DESC, is_shared, available, checksum, state, extension, playback_style, in_cloud, inherited
   );
   -- The hash queue, newest first, and what is hashed again when it costs nothing.
   CREATE INDEX device_asset_state ON device_asset (state, created_at DESC);

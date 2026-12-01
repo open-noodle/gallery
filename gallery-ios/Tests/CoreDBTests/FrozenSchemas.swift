@@ -7,7 +7,7 @@ let frozenSchemas: [Int: String] = [
     index asset_ocr_asset: CREATE INDEX asset_ocr_asset ON asset_ocr (asset_id)
     index device_album_asset_row: CREATE INDEX device_album_asset_row ON device_album_asset (row_key)
     index device_album_link_album: CREATE INDEX device_album_link_album ON device_album_link (remote_album_id)
-    index device_asset_backup: CREATE INDEX device_asset_backup ON device_asset ( created_at DESC, row_key DESC, is_shared, available, checksum, state, extension, playback_style, in_cloud, paired_checksum, inherited )
+    index device_asset_backup: CREATE INDEX device_asset_backup ON device_asset ( created_at DESC, row_key DESC, is_shared, available, checksum, state, extension, playback_style, in_cloud, inherited )
     index device_asset_checksum: CREATE INDEX device_asset_checksum ON device_asset (checksum, row_key, is_shared) WHERE checksum IS NOT NULL
     index device_asset_cloud_id: CREATE INDEX device_asset_cloud_id ON device_asset (cloud_id) WHERE cloud_id IS NOT NULL
     index device_asset_inherited: CREATE INDEX device_asset_inherited ON device_asset (created_at DESC) WHERE inherited = 1

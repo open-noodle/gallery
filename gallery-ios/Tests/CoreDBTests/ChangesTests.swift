@@ -257,7 +257,7 @@ struct ChangesTests {
       let counts = try await w.db.read { sql in
         let before = try sql.long("SELECT count(*) FROM remote_asset")
         finish.signal()
-        while w.db.version == version { usleep(1000) }
+        for _ in 0..<5_000 where w.db.version == version { usleep(1000) }
         return [before, try sql.long("SELECT count(*) FROM remote_asset")]
       }
       #expect(counts == [1, 1])
@@ -306,7 +306,7 @@ struct ChangesTests {
             group.addTask {
               try await w.db.read { _ in
                 if met.withLock({ $0 += 1; return $0 }) == 3 { for _ in 0..<3 { barrier.signal() } }
-                barrier.wait()
+                _ = barrier.wait(timeout: .now() + 5)
               }
             }
           }

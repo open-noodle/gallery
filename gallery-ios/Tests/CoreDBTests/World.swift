@@ -220,8 +220,38 @@ final class World: Sendable {
   func rowKey(_ asset: String) async throws -> Int64 { try await long("SELECT row_key FROM remote_asset WHERE id = ?1", id(asset)) }
 }
 
+/// Each world has a dozen files open, and a process on iOS may have 256.
+private actor Gate {
+  static let shared = Gate()
+  private var free = 12
+  private var waiting: [CheckedContinuation<Void, Never>] = []
+
+  func enter() async {
+    if free > 0 {
+      free -= 1
+    } else {
+      await withCheckedContinuation { waiting.append($0) }
+    }
+  }
+
+  func leave() {
+    if waiting.isEmpty { free += 1 } else { waiting.removeFirst().resume() }
+  }
+}
+
 /// One test against a fresh file: WAL and the readers are the real ones. Commits are not flushed, because there are thousands.
 func world(durability: CoreDatabase.Durability = .none, _ body: (World) async throws -> Void) async throws {
+  await Gate.shared.enter()
+  do {
+    try await inWorld(durability, body)
+  } catch {
+    await Gate.shared.leave()
+    throw error
+  }
+  await Gate.shared.leave()
+}
+
+private func inWorld(_ durability: CoreDatabase.Durability, _ body: (World) async throws -> Void) async throws {
   let folder = FileManager.default.temporaryDirectory.appendingPathComponent("core-db-\(UUID().uuidString)")
   try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
   defer { try? FileManager.default.removeItem(at: folder) }
