@@ -465,7 +465,7 @@ private fun More(state: StatusState, actions: StatusActions) {
 
 /** "Camera and 2 more, 12,480 photos". */
 @Composable
-internal fun albumsLine(situation: Situation): String {
+fun albumsLine(situation: Situation): String {
   val chosen = situation.chosen
   if (chosen.isEmpty()) return tr(S.backup_nothing_chosen)
   val first = chosen.first().title()

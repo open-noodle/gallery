@@ -7,6 +7,7 @@ import android.os.Build
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.app.background.AndroidHealth
 import de.opennoodle.gallery.app.background.AndroidJobs
+import de.opennoodle.gallery.app.background.BackupNotices
 import de.opennoodle.gallery.app.background.BackupNotifications
 import de.opennoodle.gallery.app.platform.AndroidBackupConditions
 import de.opennoodle.gallery.app.platform.AndroidNetworkState
@@ -42,6 +43,7 @@ import de.opennoodle.gallery.core.backup.BackupNotifier
 import de.opennoodle.gallery.core.backup.ForegroundBackup
 import de.opennoodle.gallery.core.backup.GlobalReason
 import de.opennoodle.gallery.core.backup.Journal
+import de.opennoodle.gallery.core.backup.NetworkKind
 import de.opennoodle.gallery.core.backup.endBackup
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.DatabaseBackupFacts
@@ -120,7 +122,7 @@ class AppGraph(val app: Application) {
 
   val startup = Startup(CoroutineScope(scope.coroutineContext + Dispatchers.IO)) { attempt ->
     try {
-      AppCore(app, CoroutineScope(attempt.scope.coroutineContext + Dispatchers.Default), attempt::ifItFails, log, logDisk, redactor, network, foreground, conditions, notifications)
+      AppCore(app, CoroutineScope(attempt.scope.coroutineContext + Dispatchers.Default), attempt::ifItFails, log, logDisk, redactor, network, foreground, conditions, notifications, strings)
     } catch (e: Exception) {
       log.write(LogLevel.Error, "start", "failed", e)
       throw e
@@ -148,6 +150,7 @@ class AppCore(
   foreground: AppForeground,
   conditions: AndroidBackupConditions,
   notifications: BackupNotifications,
+  strings: StringsLoader,
 ) {
   private val cipher = KeystoreCipher("gallery.secrets")
   private val folder = app.noBackupFilesDir.resolve("connection")
@@ -267,17 +270,24 @@ class AppCore(
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
   val selections = SelectionFiles(app.noBackupFilesDir.resolve("selections"))
 
+  val networkKind: StateFlow<NetworkKind> = conditions.network
   val health = AndroidHealth(app, conditions.localNetworkAllowed)
   val background = BackgroundBackup(
     scope, backup, sessions, device, sync, conditions, AndroidJobs(app) { text, error -> log.write(LogLevel.Warning, "background", text, error) },
     object : BackupNotifier {
-      // Its notice is slice 10's.
-      override fun onStale(since: Long, reason: GlobalReason?) = log.write(LogLevel.Warning, "background", "nothing whole since $since: $reason")
+      override fun onStale(since: Long, reason: GlobalReason?) {
+        log.write(LogLevel.Warning, "background", "nothing whole since $since: $reason")
+        scope.launch(Dispatchers.IO) { notices.stale() }
+      }
     },
     log = { text, error -> log.write(LogLevel.Warning, "background", text, error) },
   ).also { it.start() }
 
+  val screens = BackupScreens(scope, sessions, backup, background, device, sync, connection.link)
+  private val notices: BackupNotices = BackupNotices(app, strings, backup, screens, appSettings.state, foreground.state)
+
   init {
+    scope.launch(Dispatchers.IO) { notices.follow(this@AppCore.scope, tasks, background) }
     val chosen = sessions.state.flatMapLatest { state -> (state as? SessionState.Active)?.let { backup.settings(it.session.account) } ?: flowOf(null) }
     scope.launch(Dispatchers.IO) {
       notifications.channels()

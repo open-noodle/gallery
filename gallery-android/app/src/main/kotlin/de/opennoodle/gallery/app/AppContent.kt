@@ -4,7 +4,13 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -15,11 +21,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.app.platform.profilePhoto
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.LogLevel
+import de.opennoodle.gallery.core.backup.NetworkKind
 import de.opennoodle.gallery.core.media.mediaPermissions
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.Navigation
@@ -33,6 +41,8 @@ import de.opennoodle.gallery.feature.connect.ConnectActions
 import de.opennoodle.gallery.feature.connect.ConnectFrame
 import de.opennoodle.gallery.feature.connect.ConnectModel
 import de.opennoodle.gallery.feature.connect.ConnectScreen
+import de.opennoodle.gallery.feature.backup.LocalDevicePictures
+import de.opennoodle.gallery.feature.connect.Question
 import de.opennoodle.gallery.feature.connect.Step
 import de.opennoodle.gallery.feature.settings.AdvancedActions
 import de.opennoodle.gallery.feature.settings.AdvancedScreen
@@ -62,6 +72,8 @@ import de.opennoodle.gallery.feature.shell.account.AccountState
 import de.opennoodle.gallery.ui.design.components.rememberAvatar
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
+import de.opennoodle.gallery.ui.motion.Duration
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -87,7 +99,7 @@ fun AppContent(
   val session = (main.session as? SessionState.Active)?.session
   val page: DrawPage = { shown, beside -> Destination(shown, beside, graph, core, model, connect, settings, activity) }
   if (session == null) {
-    Pages(main.navigation, model::navigate, page, modifier) { Connect(main, connect, model) }
+    Pages(main.navigation, model::navigate, page, modifier) { Connect(main, connect, model, core) }
   } else {
     key(session) { SignedIn(graph, core, model, main.navigation, settings, page, activity, modifier) }
   }
@@ -111,6 +123,7 @@ private fun SignedIn(
   val known by core.account.facts.collectAsStateWithLifecycle()
   val file by core.account.picture.collectAsStateWithLifecycle()
   var account by rememberSaveable { mutableStateOf(false) }
+  val backup = rememberBackupSlot(core) { model.navigate { it.push(Route.Backup) } }
   val picture = rememberAvatar(file)
   val user = core.sessions.secret?.user
   val name = known.user?.name?.ifEmpty { null } ?: user?.name.orEmpty()
@@ -129,26 +142,40 @@ private fun SignedIn(
       override fun toggleReadOnly() = toggleReadOnly()
     }
   }
-  Shell(
+  val pictures = remember(core) { devicePictures(core) }
+  if (!settings.introduced) {
+    CompositionLocalProvider(LocalDevicePictures provides pictures) { Arrival(modifier) { Introduction(graph, core, model, activity) } }
+    return
+  }
+  CompositionLocalProvider(LocalDevicePictures provides pictures) { Arrival(modifier) { Shell(
     ShellState(
       navigation, capabilities, policy, settings.spacesInDock, Connection.of(link), syncing,
-      AccountMark(name, color, picture, backup = null, hasNotice = notice != null),
+      AccountMark(name, color, picture, backup, hasNotice = notice != null),
     ),
-    content, actions, modifier,
-  )
+    content, actions,
+  ) } }
   val sheet = remember(core, activity) { AccountSheetModel(graph, core, model, activity, toggleReadOnly) }
   if (account) {
     LaunchedEffect(core) { core.account.refresh() }
     AccountSheet(
       AccountState(
         name, known.user?.email?.ifEmpty { null } ?: user?.email.orEmpty(), color, picture, policy, link, known.usage,
-        "${BuildConfig.VERSION_NAME} build.${BuildConfig.VERSION_CODE}", facts.version?.toString(), facts.latest?.toString(), notice,
+        "${BuildConfig.VERSION_NAME} build.${BuildConfig.VERSION_CODE}", facts.version?.toString(), facts.latest?.toString(), notice, backup,
         pictureBusy = sheet.pictureBusy, pictureFailed = sheet.pictureFailed, approving = sheet.approving,
         signingOut = sheet.signingOut, signOutFailed = sheet.signOutFailed,
       ),
       sheet, onClose = { account = false },
     )
   }
+}
+
+/** The form gives way to what follows: once, after a sign-in, and not when the app starts (6.3). */
+@Composable
+private fun Arrival(modifier: Modifier, content: @Composable () -> Unit) {
+  val policy = LocalMotionPolicy.current
+  val shown = remember { Animatable(0f) }
+  LaunchedEffect(Unit) { policy.fading { shown.animateTo(1f, policy.fade(Duration.Slow)) } }
+  Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).graphicsLayer { alpha = shown.value }) { content() }
 }
 
 private fun setReadOnly(core: AppCore, model: MainViewModel, on: Boolean) {
@@ -214,9 +241,10 @@ private class AccountSheetModel(
 private val APP_VERSION = checkNotNull(ServerVersion.parse(BuildConfig.GALLERY_VERSION))
 
 @Composable
-private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel) {
+private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel, core: AppCore) {
+  val offline by remember(core) { core.networkKind.map { it == NetworkKind.None } }.collectAsStateWithLifecycle(false)
   val state by connect.state.collectAsStateWithLifecycle()
-  OnBack(BackLayer.Page, state.step != Step.Address) { connect.back() }
+  OnBack(BackLayer.Page, state.step != Step.Address || state.question is Question.PlainHttp) { connect.back() }
   val actions = remember(connect, model) {
     object : ConnectActions {
       override fun setAddress(text: String) = connect.setAddress(text)
@@ -236,7 +264,7 @@ private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel
     }
   }
   val name = androidx.compose.ui.res.stringResource(R.string.app_name)
-  ConnectScreen(ConnectFrame(name, BuildConfig.VERSION_NAME, main.pending, main.session is SessionState.Expired), state, actions)
+  ConnectScreen(ConnectFrame(name, BuildConfig.VERSION_NAME, main.pending, main.session is SessionState.Expired, offline), state, actions)
 }
 
 /** A page of the stack. Each slice adds its own, here and in [Registry.canOpen]. */
@@ -256,8 +284,9 @@ private fun Destination(
   when (val route = shown.page.route) {
     Route.Settings -> SettingsScreen(
       leave, { to -> model.navigate { it.openSection(to, beside) } }, beside = beside, section = shown.section?.route,
+      signedIn = core.sessions.state.collectAsStateWithLifecycle().value is SessionState.Active,
     ) { Section(it, null, graph, core, model, connect, settings, activity) }
-    Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs ->
+    Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.BackupOptions, Route.NotificationSettings ->
       Section(route, leave, graph, core, model, connect, settings, activity)
     is Route.HeaderSettings -> {
       val headers by core.settings.headers.collectAsStateWithLifecycle()
@@ -269,6 +298,8 @@ private fun Destination(
       }
       LicensesScreen(licenses, activity::view, leave)
     }
+    Route.Backup, Route.BackupAlbums, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked, is Route.DeviceAlbum ->
+      BackupDestination(route, leave, graph, core, model, activity)
     // Destinations arrive with their slices.
     Route.Connect, is Route.Asset, is Route.Album, is Route.AlbumActivity, is Route.Space, is Route.Person, is Route.Memory ->
       LaunchedEffect(id) { leave() }
@@ -313,6 +344,7 @@ private fun Section(
       )
     }
     Route.DeviceIndex -> Device(graph, core, onBack)
+    Route.BackupOptions, Route.NotificationSettings -> BackupSettingsSection(route, onBack, graph, core, model, settings, activity)
     else -> Unit
   }
 }

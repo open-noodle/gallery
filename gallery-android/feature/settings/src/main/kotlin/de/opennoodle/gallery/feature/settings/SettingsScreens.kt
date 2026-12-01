@@ -52,6 +52,7 @@ import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.ui.design.components.FormPage
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.PageBar
+import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.strings.AppLocale
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
@@ -62,6 +63,8 @@ import de.opennoodle.gallery.ui.motion.LocalHaptics
 /** A part of the settings. Each slice adds its own page, with what it needs. */
 private enum class Section(val route: Route, val title: StringKey, val subtitle: StringKey?, val tag: String, val icon: ImageVector) {
   Preferences(Route.PreferenceSettings, S.preferences_settings_title, S.preferences_settings_subtitle, "preferences", Icons.Palette),
+  Backup(Route.BackupOptions, S.backup, S.backup_settings_subtitle, "backup", StatusIcons.CloudUpload),
+  Notifications(Route.NotificationSettings, S.notifications, null, "notifications", StatusIcons.Notifications),
   Language(Route.LanguageSettings, S.language, S.setting_languages_subtitle, "language", Icons.Language),
   Advanced(Route.AdvancedSettings, S.advanced, S.advanced_settings_tile_subtitle, "advanced", Icons.Wrench),
   Device(Route.DeviceIndex, S.on_this_device, null, "device-index", Icons.Photos),
@@ -79,19 +82,22 @@ fun SettingsScreen(
   modifier: Modifier = Modifier,
   beside: Boolean = false,
   section: Route? = null,
+  signedIn: Boolean = true,
   detail: @Composable (Route) -> Unit = { },
 ) {
+  // Whose backup there would be is not known before.
+  val sections = Section.entries.filter { signedIn || it != Section.Backup }
   if (!beside) {
     FormPage(modifier, tr(S.settings), onBack) {
-      Column { for (one in Section.entries) Entry(one, null) { onOpen(one.route) } }
+      Column { for (one in sections) Entry(one, null) { onOpen(one.route) } }
     }
     return
   }
-  val shown = section ?: Section.entries.first().route
+  val shown = section ?: sections.first().route
   Row(modifier.fillMaxSize()) {
     Box(Modifier.width(LIST_WIDTH).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.End))) {
       FormPage(Modifier, tr(S.settings), onBack) {
-        Column(Modifier.selectableGroup()) { for (one in Section.entries) Entry(one, one.route == shown) { onOpen(one.route) } }
+        Column(Modifier.selectableGroup()) { for (one in sections) Entry(one, one.route == shown) { onOpen(one.route) } }
       }
     }
     VerticalDivider()

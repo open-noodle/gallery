@@ -128,7 +128,7 @@ class ScreensTest {
 
   @Test
   fun `backing up against the rules is only offered where it can be`() {
-    status("unmetered")
+    status("battery")
     node("remedy:BackUpNow").assertIsDisplayed()
     compose.runOnIdle { state = state.copy(canBackUpNow = false) }
     compose.waitForIdle()

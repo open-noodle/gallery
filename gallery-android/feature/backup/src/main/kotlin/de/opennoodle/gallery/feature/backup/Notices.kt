@@ -28,7 +28,30 @@ sealed interface BackupNotice {
 }
 
 /** [notice] as it was last told, and for how many photos. */
-data class Told(val notice: BackupNotice? = null)
+data class Told(val notice: BackupNotice? = null) {
+  fun encode(): String? = when (notice) {
+    null -> null
+    is BackupNotice.Failed -> "failed ${notice.count} ${notice.safe}"
+    is BackupNotice.Blocked -> "blocked ${notice.case.name}"
+    is BackupNotice.Stale -> "stale ${notice.since} ${notice.waiting}"
+  }
+
+  companion object {
+    /** What another version wrote is nothing told. */
+    fun decode(text: String?): Told {
+      val parts = text.orEmpty().split(' ')
+      fun number(at: Int) = parts.getOrNull(at)?.toLongOrNull()
+      return Told(
+        when (parts.first()) {
+          "failed" -> number(1)?.let { count -> number(2)?.let { BackupNotice.Failed(count.toInt(), it.toInt()) } }
+          "blocked" -> Case.entries.firstOrNull { it.name == parts.getOrNull(1) }?.let(BackupNotice::Blocked)
+          "stale" -> number(1)?.let { since -> number(2)?.let { BackupNotice.Stale(since, it.toInt()) } }
+          else -> null
+        },
+      )
+    }
+  }
+}
 
 /**
  * What to say now, or null to say nothing new. Once for each thing: more photos that fail are news, and fewer are not. Nothing is

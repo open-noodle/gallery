@@ -75,7 +75,7 @@ enum class Case(val tone: Tone) {
 }
 
 /** What the user can do about it, as the one button under the sentence. */
-enum class Remedy { TurnOn, ChooseAlbums, SeeFailed, SeeAttention, SeeTrash, TryNow, BackUpNow, Resume }
+enum class Remedy { TurnOn, ChooseAlbums, Options, SeeFailed, SeeAttention, SeeTrash, TryNow, BackUpNow, Resume }
 
 /**
  * [count] is how many the sentence is about, [safe] how many are backed up. [since] is a moment the sentence names. [cause] is
@@ -148,7 +148,7 @@ fun say(s: Situation): Said {
   val blocked = if (open <= 0) null else when (reason) {
     GlobalReason.ServerTrouble -> said(Case.ServerTrouble, open, remedy = Remedy.TryNow)
     GlobalReason.QuotaFull -> said(Case.QuotaFull, open)
-    GlobalReason.NoUnmeteredNetwork -> said(Case.Unmetered, open, remedy = Remedy.BackUpNow)
+    GlobalReason.NoUnmeteredNetwork -> said(Case.Unmetered, open, remedy = Remedy.Options)
     GlobalReason.BatteryLow -> said(Case.Battery, open, remedy = Remedy.BackUpNow)
     GlobalReason.NotCharging -> said(Case.Charger, open, remedy = Remedy.BackUpNow)
     GlobalReason.Paused -> said(Case.Paused, open, s.background.pausedUntil, Remedy.Resume)
@@ -159,7 +159,7 @@ fun say(s: Situation): Said {
   if (status.uploading.isNotEmpty()) return said(Case.Uploading, waiting)
   val partWaits = GlobalReason.NoUnmeteredNetwork in setOf(status.videos, status.photos)
   if (ready > 0) return when {
-    partWaits && status.leftForNow && !status.running -> stale(s, said(Case.PartUnmetered, ready, remedy = Remedy.BackUpNow))
+    partWaits && status.leftForNow && !status.running -> stale(s, said(Case.PartUnmetered, ready, remedy = Remedy.Options))
     status.running -> said(Case.Uploading, waiting)
     else -> stale(s, said(Case.Queued, open))
   }

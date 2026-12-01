@@ -1,0 +1,490 @@
+package de.opennoodle.gallery.app
+
+import android.Manifest
+import android.app.Activity
+import android.os.Build
+import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.app.platform.SettingsLinks
+import de.opennoodle.gallery.app.platform.openSettings
+import de.opennoodle.gallery.core.api.AlbumSelection
+import de.opennoodle.gallery.core.api.AppSettings
+import de.opennoodle.gallery.core.api.BackupCursor
+import de.opennoodle.gallery.core.api.DeviceAlbum
+import de.opennoodle.gallery.core.api.DeviceAlbumId
+import de.opennoodle.gallery.core.api.MediaAccess
+import de.opennoodle.gallery.core.api.Mutation
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.backup.BackupGroup
+import de.opennoodle.gallery.core.backup.BackupPhoto
+import de.opennoodle.gallery.core.backup.BackupPhotos
+import de.opennoodle.gallery.core.backup.BackupSettings
+import de.opennoodle.gallery.core.backup.NotificationAccess
+import de.opennoodle.gallery.core.backup.VerifyGroup
+import de.opennoodle.gallery.core.image.ImageError
+import de.opennoodle.gallery.core.image.ImagePurpose
+import de.opennoodle.gallery.core.image.ImageRequest
+import de.opennoodle.gallery.core.image.ImageSubject
+import de.opennoodle.gallery.core.media.mediaPermissions
+import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.AssetRef
+import de.opennoodle.gallery.core.model.DeviceKey
+import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.feature.backup.AlbumActions
+import de.opennoodle.gallery.feature.backup.AlbumPhotosScreen
+import de.opennoodle.gallery.feature.backup.AlbumsScreen
+import de.opennoodle.gallery.feature.backup.AlbumsState
+import de.opennoodle.gallery.feature.backup.BackgroundRules
+import de.opennoodle.gallery.feature.backup.BackupOptions
+import de.opennoodle.gallery.feature.backup.BackupPart
+import de.opennoodle.gallery.feature.backup.BackupScreen
+import de.opennoodle.gallery.feature.backup.CheckedScreen
+import de.opennoodle.gallery.feature.backup.DevicePictures
+import de.opennoodle.gallery.feature.backup.Fix
+import de.opennoodle.gallery.feature.backup.IntroActions
+import de.opennoodle.gallery.feature.backup.IntroScreen
+import de.opennoodle.gallery.feature.backup.IntroState
+import de.opennoodle.gallery.feature.backup.Mark
+import de.opennoodle.gallery.feature.backup.Moments
+import de.opennoodle.gallery.feature.backup.NoticeChannel
+import de.opennoodle.gallery.feature.backup.NotificationsScreen
+import de.opennoodle.gallery.feature.backup.OptionsActions
+import de.opennoodle.gallery.feature.backup.OptionsScreen
+import de.opennoodle.gallery.feature.backup.PhotoActions
+import de.opennoodle.gallery.feature.backup.PhotosScreen
+import de.opennoodle.gallery.feature.backup.PhotosState
+import de.opennoodle.gallery.feature.backup.Problem
+import de.opennoodle.gallery.feature.backup.Remedy
+import de.opennoodle.gallery.feature.backup.Situation
+import de.opennoodle.gallery.feature.backup.StatusActions
+import de.opennoodle.gallery.feature.backup.StatusState
+import de.opennoodle.gallery.feature.backup.VerifyActions
+import de.opennoodle.gallery.feature.backup.VerifyPage
+import de.opennoodle.gallery.feature.backup.VerifyScreen
+import de.opennoodle.gallery.feature.backup.VerifyState
+import de.opennoodle.gallery.feature.backup.albumsLine
+import de.opennoodle.gallery.feature.backup.mark
+import de.opennoodle.gallery.feature.backup.say
+import de.opennoodle.gallery.feature.backup.sentence
+import de.opennoodle.gallery.feature.backup.suggestion
+import de.opennoodle.gallery.feature.shell.BackupBadge
+import de.opennoodle.gallery.feature.shell.BackupSlot
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import kotlinx.coroutines.launch
+
+/** Pictures of files that may be in no timeline. */
+fun devicePictures(core: AppCore) = DevicePictures { picture, side ->
+  try {
+    val subject = ImageSubject.Photo(AssetRef(RowKey(-1, picture.key.id), device = picture.key), version = 0, isVideo = picture.isVideo)
+    core.images.loader.load(ImageRequest(subject, ImagePurpose.Cell, side.coerceAtLeast(1))).picture.asImageBitmap()
+  } catch (_: ImageError) {
+    null
+  }
+}
+
+/** What the shell shows of backup. Null while nothing is known. */
+@Composable
+fun rememberBackupSlot(core: AppCore, open: () -> Unit): BackupSlot? {
+  val strings = LocalStrings.current
+  val context = androidx.compose.ui.platform.LocalContext.current
+  val situation by core.screens.situation.collectAsStateWithLifecycle()
+  val said = remember(situation) { say(situation) }
+  val badge = when (val mark = mark(said)) {
+    null -> null
+    Mark.Off -> BackupBadge.Off
+    is Mark.Working -> BackupBadge.Working(mark.progress)
+    Mark.Waiting -> BackupBadge.Waiting
+    Mark.Attention -> BackupBadge.Attention
+    Mark.Failing -> BackupBadge.Failing
+    Mark.Done -> BackupBadge.Done
+  }
+  val sentence = remember(said, strings, situation.now) { strings.sentence(said, Moments(strings, android.text.format.DateFormat.is24HourFormat(context)), situation.now) }
+  val current by rememberUpdatedState(open)
+  return remember(badge, sentence) { badge?.let { BackupSlot(it, sentence) { current() } } }
+}
+
+/** Asks Android. Where it does not ask any more, it answers at once, and only its settings help. */
+class Permissions(val photos: () -> Unit, val location: (() -> Unit) -> Unit, val notifications: (() -> Unit) -> Unit)
+
+@Composable
+fun rememberPermissions(core: AppCore, activity: Activity, onAsked: () -> Unit = {}): Permissions {
+  val scope = rememberCoroutineScope()
+  var then by remember { mutableStateOf<() -> Unit>({ }) }
+  var began by remember { mutableStateOf(0L) }
+  val photos = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { answers ->
+    val refused = answers.isNotEmpty() && answers.filterKeys { it != Manifest.permission.ACCESS_MEDIA_LOCATION }.values.none { it }
+    if (refused && answeredByItself(began, activity, mediaPermissions().first())) activity.openSettings(SettingsLinks.app(activity.packageName))
+    onAsked()
+    scope.launch { core.device.refresh() }
+  }
+  val location = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+    if (!granted && answeredByItself(began, activity, Manifest.permission.ACCESS_MEDIA_LOCATION)) activity.openSettings(SettingsLinks.app(activity.packageName))
+    scope.launch { core.device.refresh() }
+    then()
+  }
+  val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    core.health.notificationsAsked()
+    core.health.shownBy(activity)
+    then()
+  }
+  return remember(core, activity) {
+    Permissions(
+      photos = {
+        began = SystemClock.elapsedRealtime()
+        photos.launch(mediaPermissions().toTypedArray())
+      },
+      location = { next ->
+        then = next
+        began = SystemClock.elapsedRealtime()
+        location.launch(Manifest.permission.ACCESS_MEDIA_LOCATION)
+      },
+      notifications = { next ->
+        then = next
+        core.health.shownBy(activity)
+        if (Build.VERSION.SDK_INT >= 33 && core.health.state.value.notifications == NotificationAccess.CanAsk) {
+          notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+          activity.openSettings(SettingsLinks.notifications(activity.packageName))
+          next()
+        }
+      },
+    )
+  }
+}
+
+/** Sooner than anybody reads a question: there was none. */
+private fun answeredByItself(began: Long, activity: Activity, permission: String) =
+  SystemClock.elapsedRealtime() - began < 400 && !activity.shouldShowRequestPermissionRationale(permission)
+
+private fun AppCore.account(): AccountKey? = (sessions.state.value as? SessionState.Active)?.session?.account
+
+/** Everything the pages of backup do. Its work outlives them. */
+private class BackupWork(private val graph: AppGraph, private val core: AppCore, private val model: MainViewModel, private val activity: Activity, private val permissions: Permissions) {
+  fun open(route: Route) = model.navigate { it.push(route) }
+
+  fun settings(change: (BackupSettings) -> BackupSettings) {
+    graph.scope.launch {
+      val account = core.account() ?: return@launch
+      core.screens.settings.value?.let { core.backup.choose(account, change(it)) }
+    }
+  }
+
+  fun choose(choices: Map<DeviceAlbumId, AlbumSelection>) {
+    graph.scope.launch { core.account()?.let { core.device.choose(it, choices) } }
+  }
+
+  fun tryNow() {
+    graph.scope.launch {
+      core.device.refresh()
+      core.connection.check()
+      core.backup.retryFailed()
+    }
+  }
+
+  fun remedy(remedy: Remedy) {
+    when (remedy) {
+      Remedy.TurnOn -> settings { it.copy(enabled = true, pausedUntil = null) }
+      Remedy.ChooseAlbums -> open(Route.BackupAlbums)
+      Remedy.Options -> open(Route.BackupOptions)
+      Remedy.SeeFailed -> open(Route.BackupPhotos(BackupGroup.Failed.name))
+      Remedy.SeeAttention -> open(Route.BackupPhotos(BackupGroup.NeedsAttention.name))
+      Remedy.SeeTrash -> open(Route.BackupPhotos(BackupGroup.InServerTrash.name))
+      Remedy.TryNow -> tryNow()
+      Remedy.BackUpNow -> graph.scope.launch { core.background.backUpNow() }
+      Remedy.Resume -> graph.scope.launch { core.background.pause(null) }
+    }
+  }
+
+  fun fix(problem: Problem) {
+    when (problem.fix) {
+      Fix.None -> Unit
+      Fix.SignIn -> model.navigate { it.copy(pages = emptyList()) }
+      Fix.Photos -> permissions.photos()
+      Fix.Location -> permissions.location { }
+      Fix.Notifications -> permissions.notifications { }
+      Fix.AppSettings -> activity.openSettings(SettingsLinks.app(activity.packageName))
+      Fix.BatterySettings -> activity.openSettings(SettingsLinks.battery())
+      Fix.HibernationSettings -> @Suppress("DEPRECATION") activity.startActivityForResult(SettingsLinks.hibernation(activity), 0)
+      Fix.StorageSettings -> activity.openSettings(SettingsLinks.storage())
+      Fix.ApproveNetwork -> graph.scope.launch {
+        val session = (core.sessions.state.value as? SessionState.Active)?.session
+        val shown = core.connection.link.value?.unverifiedNetwork
+        if (session != null && shown != null) core.connection.approveNetwork(session, shown)
+      }
+      Fix.TryNow -> tryNow()
+      Fix.Update -> activity.view(de.opennoodle.gallery.feature.shell.account.AccountLink.Releases.url)
+      Fix.ServerStorage -> core.connection.link.value?.let { activity.view(it.address.trimEnd('/') + "/user-settings") }
+      Fix.Understood -> graph.scope.launch { core.background.interruptionSeen() }
+    }
+  }
+}
+
+@Composable
+private fun rememberWork(graph: AppGraph, core: AppCore, model: MainViewModel, activity: Activity): BackupWork {
+  val permissions = rememberPermissions(core, activity)
+  return remember(graph, core, model, activity, permissions) { BackupWork(graph, core, model, activity, permissions) }
+}
+
+/** Not while something is on its way: whoever watches wants to see it (appendix A). */
+@Composable
+private fun KeepScreenOn(on: Boolean) {
+  val view = LocalView.current
+  DisposableEffect(view, on) {
+    view.keepScreenOn = on
+    onDispose { view.keepScreenOn = false }
+  }
+}
+
+/** The pages of backup. */
+@Composable
+fun BackupDestination(route: Route, leave: () -> Unit, graph: AppGraph, core: AppCore, model: MainViewModel, activity: Activity) {
+  val situation by core.screens.situation.collectAsStateWithLifecycle()
+  val work = rememberWork(graph, core, model, activity)
+  when (route) {
+    Route.Backup -> {
+      val health by core.health.state.collectAsStateWithLifecycle()
+      val speed by core.screens.speed.collectAsStateWithLifecycle(null)
+      KeepScreenOn(situation.status?.uploading?.isNotEmpty() == true)
+      val actions = remember(work, leave) {
+        object : StatusActions {
+          override fun open(part: BackupPart) = work.open(
+            when (part) {
+              BackupPart.Albums -> Route.BackupAlbums
+              BackupPart.Options -> Route.BackupOptions
+              BackupPart.Verify -> Route.BackupVerify
+              is BackupPart.Photos -> Route.BackupPhotos(part.group.name)
+              is BackupPart.Checked -> Route.BackupChecked(part.group.name)
+            },
+          )
+
+          override fun remedy(remedy: Remedy) = work.remedy(remedy)
+          override fun fix(problem: Problem) = work.fix(problem)
+          override fun back() = leave()
+        }
+      }
+      BackupScreen(StatusState(situation, remember(health) { health.facts() }, speed, canBackUpNow = true), actions)
+    }
+    Route.BackupAlbums -> Albums(situation, work, leave)
+    Route.BackupVerify -> Verify(core, situation, work, graph, leave)
+    is Route.BackupPhotos -> {
+      val group = BackupGroup.entries.firstOrNull { it.name == route.group }
+      if (group == null) LaunchedEffect(Unit) { leave() } else Photos(group, situation, graph, core, leave)
+    }
+    is Route.BackupChecked -> {
+      val group = VerifyGroup.entries.firstOrNull { it.name == route.group }
+      val verified by core.screens.verify.state.collectAsStateWithLifecycle()
+      val files = (verified as? VerifyState.Done)?.result?.files?.get(group)
+      // The result went with the process.
+      if (group == null || files == null) LaunchedEffect(Unit) { leave() } else Checked(group, files, situation, graph, core, leave)
+    }
+    is Route.DeviceAlbum -> {
+      val album = situation.albums?.firstOrNull { it.id == DeviceAlbumId(route.volume, route.bucketId) }
+      val source = remember(core, route) { core.timelines.open(TimelineScope.DeviceAlbum(route.volume, route.bucketId)) }
+      DisposableEffect(source) { onDispose { source?.close() } }
+      if (source != null) AlbumPhotosScreen(album, source, leave) else LaunchedEffect(Unit) { leave() }
+    }
+    else -> LaunchedEffect(Unit) { leave() }
+  }
+}
+
+@Composable
+private fun Albums(situation: Situation, work: BackupWork, leave: () -> Unit) {
+  val off = situation.status?.enabled == false
+  val actions = remember(work, leave, off) {
+    object : AlbumActions {
+      override fun choose(choices: Map<DeviceAlbumId, AlbumSelection>) = work.choose(choices)
+      override fun view(album: DeviceAlbum) = work.open(Route.DeviceAlbum(album.id.volume, album.id.bucketId))
+      override fun done() {
+        if (off) work.remedy(Remedy.TurnOn)
+        leave()
+      }
+
+      override fun back() = leave()
+    }
+  }
+  Suggested(situation.albums, off && situation.status?.totals?.total.let { it == null || it == 0 }, work::choose)
+  AlbumsScreen(AlbumsState(situation.albums, turnsOn = off, onlyPicked = situation.status?.onlyPicked == true), actions)
+}
+
+/** The camera, once, for somebody who has chosen nothing yet. */
+@Composable
+private fun Suggested(albums: List<DeviceAlbum>?, first: Boolean, choose: (Map<DeviceAlbumId, AlbumSelection>) -> Unit) {
+  var done by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(albums != null, first) {
+    if (done || albums == null) return@LaunchedEffect
+    done = true
+    if (first) suggestion(albums).takeIf { it.isNotEmpty() }?.let(choose)
+  }
+}
+
+@Composable
+private fun Verify(core: AppCore, situation: Situation, work: BackupWork, graph: AppGraph, leave: () -> Unit) {
+  val state by core.screens.verify.state.collectAsStateWithLifecycle()
+  KeepScreenOn(state is VerifyState.Running)
+  val actions = remember(core, work, leave) {
+    object : VerifyActions {
+      override fun start() = core.screens.verify.start()
+      override fun open(group: VerifyGroup) = work.open(Route.BackupChecked(group.name))
+      override fun upload(files: List<DeviceKey>) {
+        graph.scope.launch { core.backup.request(files) }
+      }
+
+      override fun back() = leave()
+    }
+  }
+  val totals = situation.status?.totals
+  VerifyScreen(
+    VerifyPage(state, (totals?.total ?: 0) + (totals?.notSupported ?: 0) + (totals?.leftOut ?: 0), situation.link?.isAvailable == false, situation.now, situation.status?.verifiedAt), actions,
+  )
+}
+
+@Composable
+private fun rememberPhotoActions(group: BackupGroup?, graph: AppGraph, core: AppCore, leave: () -> Unit, busy: (Set<Any>, Boolean) -> Unit): PhotoActions {
+  val mark by rememberUpdatedState(busy)
+  return remember(group, core, leave) {
+    object : PhotoActions {
+      override suspend fun load(after: BackupCursor?) = if (group == null) BackupPhotos(emptyList(), null) else core.backup.photos(group, after, PAGE)
+      override fun retry(photos: List<BackupPhoto>) {
+        val rows = photos.map { it.item.row }.toSet()
+        mark(rows, true)
+        graph.scope.launch { core.backup.retry(photos.map { it.item.device }) }
+      }
+
+      override fun leaveOut(photo: BackupPhoto) {
+        graph.scope.launch { core.backup.leaveOut(listOf(photo.item)) }
+      }
+
+      override fun restore(photo: BackupPhoto) {
+        val remote = photo.remote ?: return
+        mark(setOf(photo.item.row), true)
+        graph.scope.launch {
+          core.mutations.start(Mutation.Restore(listOf(remote))).await()
+          core.sync.sync()
+          mark(setOf(photo.item.row), false)
+        }
+      }
+
+      override fun back() = leave()
+    }
+  }
+}
+
+private const val PAGE = 60
+
+@Composable
+private fun Photos(group: BackupGroup, situation: Situation, graph: AppGraph, core: AppCore, leave: () -> Unit) {
+  var busy by remember { mutableStateOf(emptySet<Any>()) }
+  val actions = rememberPhotoActions(group, graph, core, leave) { rows, on -> busy = if (on) busy + rows else busy - rows }
+  val totals = situation.status?.totals
+  // What was tried again is in another list by then, or came back.
+  LaunchedEffect(totals, situation.status?.running) { if (situation.status?.running == false && group == BackupGroup.Failed) busy = emptySet() }
+  val lead = if (group == BackupGroup.Waiting) {
+    val strings = LocalStrings.current
+    val said = say(situation)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    strings.sentence(said, Moments(strings, android.text.format.DateFormat.is24HourFormat(context)), situation.now)
+  } else {
+    null
+  }
+  PhotosScreen(PhotosState(group, totals, situation.albums.orEmpty(), situation.now, situation.link?.isAvailable == false, lead, busy), actions)
+}
+
+@Composable
+private fun Checked(group: VerifyGroup, files: List<DeviceKey>, situation: Situation, graph: AppGraph, core: AppCore, leave: () -> Unit) {
+  val actions = rememberPhotoActions(null, graph, core, leave) { _, _ -> }
+  CheckedScreen(
+    group, files, PhotosState(BackupGroup.Confirming, files, situation.albums.orEmpty(), situation.now, situation.link?.isAvailable == false),
+    { keys -> BackupPhotos(core.backup.items(keys).map { BackupPhoto(it, null) }, null) }, actions,
+  )
+}
+
+/** Sections of the settings. */
+@Composable
+fun BackupSettingsSection(route: Route, onBack: (() -> Unit)?, graph: AppGraph, core: AppCore, model: MainViewModel, settings: AppSettings, activity: Activity) {
+  val work = rememberWork(graph, core, model, activity)
+  val chosen by core.screens.settings.collectAsStateWithLifecycle()
+  val health by core.health.state.collectAsStateWithLifecycle()
+  val notifications = health.notifications == NotificationAccess.Granted
+  val permissions = rememberPermissions(core, activity)
+  val actions = remember(work, onBack) {
+    object : OptionsActions {
+      override fun setEnabled(on: Boolean) = work.settings { it.copy(enabled = on) }
+      override fun setPhotosOnMobileData(on: Boolean) = work.settings { it.copy(rules = it.rules.copy(photosOnMobileData = on)) }
+      override fun setVideosOnMobileData(on: Boolean) = work.settings { it.copy(rules = it.rules.copy(videosOnMobileData = on)) }
+      override fun setChargingOnly(on: Boolean) = work.settings { it.copy(chargingOnly = on) }
+      override fun setDelay(seconds: Int) = work.settings { it.copy(delaySeconds = seconds) }
+      override fun setStaleNotice(on: Boolean) = core.appSettings.change { it.copy(staleNotice = on) }
+      override fun openAlbums() = work.open(Route.BackupAlbums)
+      override fun allowNotifications() = permissions.notifications { }
+      override fun openChannel(channel: NoticeChannel) = activity.openSettings(SettingsLinks.channel(activity.packageName, channel))
+      override fun back() {
+        onBack?.invoke()
+      }
+    }
+  }
+  if (route == Route.NotificationSettings) {
+    NotificationsScreen(settings.staleNotice, notifications, actions, hasBack = onBack != null)
+    return
+  }
+  val situation by core.screens.situation.collectAsStateWithLifecycle()
+  OptionsScreen(
+    chosen?.let {
+      BackupOptions(
+        it.enabled, it.rules.photosOnMobileData, it.rules.videosOnMobileData, BackgroundRules(it.chargingOnly, it.delaySeconds, BackupSettings.DELAYS), albumsLine(situation),
+        settings.staleNotice, notifications,
+      )
+    },
+    actions, hasBack = onBack != null,
+  )
+}
+
+/** After the first sign-in on this phone. Behind it the library is already on its way. */
+@Composable
+fun Introduction(graph: AppGraph, core: AppCore, model: MainViewModel, activity: Activity) {
+  val situation by core.screens.situation.collectAsStateWithLifecycle()
+  val access by core.device.access.collectAsStateWithLifecycle()
+  val health by core.health.state.collectAsStateWithLifecycle()
+  val sync by core.sync.status.collectAsStateWithLifecycle()
+  var asked by rememberSaveable { mutableStateOf(false) }
+  val permissions = rememberPermissions(core, activity) { asked = true }
+  val work = remember(graph, core, model, activity, permissions) { BackupWork(graph, core, model, activity, permissions) }
+  val actions = remember(work) {
+    object : IntroActions {
+      override fun askPhotos() = permissions.photos()
+      override fun askNotifications(then: () -> Unit) = permissions.notifications(then)
+      override fun askLocation(then: () -> Unit) = permissions.location(then)
+      override fun suggest() {
+        work.choose(suggestion(core.screens.situation.value.albums.orEmpty()).ifEmpty { return })
+      }
+
+      override fun finish(backup: Boolean) {
+        if (backup) work.remedy(Remedy.TurnOn)
+        core.appSettings.change { it.copy(introduced = true) }
+      }
+
+      override fun choose(choices: Map<DeviceAlbumId, AlbumSelection>) = work.choose(choices)
+      override fun view(album: DeviceAlbum) = Unit
+      override fun done() = Unit
+      override fun back() = Unit
+    }
+  }
+  IntroScreen(
+    IntroState(access, health.notifications == NotificationAccess.Granted, situation.albums, asked || access.media != MediaAccess.None, arriving = sync.completedAt == null), actions,
+  )
+}

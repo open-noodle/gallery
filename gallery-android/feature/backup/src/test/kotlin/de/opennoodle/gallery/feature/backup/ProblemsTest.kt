@@ -126,6 +126,14 @@ class ProblemsTest {
   }
 
   @Test
+  fun `what was told is remembered across processes, and what cannot be read is nothing`() {
+    for (notice in listOf(null, BackupNotice.Failed(3, 10), BackupNotice.Blocked(Case.QuotaFull), BackupNotice.Stale(NOW, 5))) {
+      assertEquals(Told(notice), Told.decode(Told(notice).encode()))
+    }
+    for (text in listOf("", "failed", "failed x 1", "blocked Nothing", "stale 1", "of later")) assertEquals(text, Told(), Told.decode(text))
+  }
+
+  @Test
   fun `the stale alarm looks again before it tells, and tells once`() {
     fun stale(since: Long, waiting: Int = 5, wanted: Boolean = true, told: Told = Told(), reason: GlobalReason? = GlobalReason.NoUnmeteredNetwork) =
       staleNotice(situation(totals(ready = waiting), reason, goodAt = since), told, wanted)

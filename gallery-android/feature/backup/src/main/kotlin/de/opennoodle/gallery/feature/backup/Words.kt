@@ -71,7 +71,7 @@ fun Strings.sentence(said: Said, moments: Moments, now: Long): String = when (sa
   Case.IndexFailed -> get(S.backup_say_index_failed)
   Case.ServerTrouble -> get(S.backup_say_trouble)
   Case.QuotaFull -> count(S.backup_say_quota, said.count)
-  Case.Paused -> get(S.backup_say_paused, "time" to moments.time(said.since ?: now))
+  Case.Paused -> get(S.backup_paused_until, "time" to moments.time(said.since ?: now))
   Case.Unmetered, Case.PartUnmetered -> count(S.backup_say_unmetered, said.count)
   Case.Charger -> count(S.backup_say_charger, said.count)
   Case.Battery -> count(S.backup_say_battery, said.count)
@@ -147,6 +147,7 @@ internal val Remedy.label: StringKey
   get() = when (this) {
     Remedy.TurnOn -> S.backup_turn_on
     Remedy.ChooseAlbums -> S.backup_choose
+    Remedy.Options -> S.backup_options
     Remedy.SeeFailed -> S.backup_see_why
     Remedy.SeeAttention, Remedy.SeeTrash -> S.backup_look
     Remedy.TryNow -> S.backup_try_now

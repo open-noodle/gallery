@@ -24,10 +24,13 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import de.opennoodle.gallery.app.background.BackupNotices
 import de.opennoodle.gallery.app.platform.LanguageSetting
 import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.LogLevel
+import de.opennoodle.gallery.core.backup.BackupGroup
+import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.rest.connect.ServerVersion
 import de.opennoodle.gallery.feature.connect.ConnectModel
 import de.opennoodle.gallery.feature.connect.OAuthBrowser
@@ -128,6 +131,8 @@ class MainActivity : ComponentActivity() {
     when (intent.action) {
       Intent.ACTION_VIEW -> intent.dataString?.let(model::open)
       OAuthCallbackActivity.ACTION -> answered(intent.dataString)
+      BackupNotices.SHOW -> model.open(Route.Backup)
+      BackupNotices.SHOW_FAILED -> model.open(Route.BackupPhotos(BackupGroup.Failed.name))
     }
   }
 
