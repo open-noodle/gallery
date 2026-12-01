@@ -200,7 +200,7 @@ private fun Status(state: StatusState, said: Said, actions: StatusActions) {
 
 private val FINISHES = setOf(Case.Uploading, Case.Preparing, Case.Confirming, Case.Queued)
 
-internal val Said.sign: ImageVector
+val Said.sign: ImageVector
   get() = when (case) {
     Case.Loading, Case.Looking, Case.Checking -> StatusIcons.CloudSync
     Case.SignedOut, Case.SessionEnded -> StatusIcons.PersonOff

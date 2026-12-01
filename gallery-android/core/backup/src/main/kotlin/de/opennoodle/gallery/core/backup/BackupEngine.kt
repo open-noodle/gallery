@@ -54,6 +54,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -792,8 +793,12 @@ class BackupEngine(
     Verifier(sessions, facts, sync, gates, journal, clock, log, ::server).verify(onProgress)
 
   /** Computed anew whenever something it is about changes, at most four times a second. */
-  val status: Flow<BackupStatus> = combine(gates.facts, facts.changes, journal.changes, running, busyNow) { _, _, _, _, _ -> }.conflate().map {
-    status().also { delay(250) }
+  val status: Flow<BackupStatus> = statuses(250)
+
+  /** The same, with a rest of [millis] in between: in a large library the totals are work. */
+  fun statuses(millis: Long): Flow<BackupStatus> = combine(gates.facts, facts.changes, journal.changes, running, busyNow) { _, _, _, _, _ -> }.conflate().transform {
+    emit(status())
+    delay(millis)
   }.distinctUntilChanged()
 
   suspend fun status(): BackupStatus = backupStatus(active, gates.now(), facts, journal, sync.status.value, device.access.value, running.value.values.toList(), clock(), busyNow.value, lastStop.value)

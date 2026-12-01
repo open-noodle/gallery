@@ -82,10 +82,14 @@ import de.opennoodle.gallery.feature.backup.mark
 import de.opennoodle.gallery.feature.backup.openSettings
 import de.opennoodle.gallery.feature.backup.say
 import de.opennoodle.gallery.feature.backup.sentence
+import de.opennoodle.gallery.feature.backup.sign
 import de.opennoodle.gallery.feature.backup.suggestion
 import de.opennoodle.gallery.feature.shell.BackupBadge
 import de.opennoodle.gallery.feature.shell.BackupSlot
+import de.opennoodle.gallery.feature.shell.account.AccountRow
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.tr
 import kotlinx.coroutines.launch
 
 /** Pictures of files that may be in no timeline. */
@@ -117,6 +121,14 @@ fun rememberBackupSlot(core: AppCore, open: () -> Unit): BackupSlot? {
   val sentence = remember(said, strings, situation.now) { strings.sentence(said, Moments(strings, android.text.format.DateFormat.is24HourFormat(context)), situation.now) }
   val current by rememberUpdatedState(open)
   return remember(badge, sentence) { badge?.let { BackupSlot(it, sentence) { current() } } }
+}
+
+/** The same in the account sheet, with the sign of the page it leads to: no check while anything is on its way. */
+@Composable
+fun rememberBackupRow(core: AppCore, slot: BackupSlot?): AccountRow? {
+  val situation by core.screens.situation.collectAsStateWithLifecycle()
+  val sign = remember(situation) { say(situation).sign }
+  return slot?.let { AccountRow(sign, tr(S.backup), "backup", it.sentence, it.onOpen) }
 }
 
 /** Asks Android. Where it does not ask any more, it answers at once, and only its settings help. */

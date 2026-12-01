@@ -71,7 +71,6 @@ import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Notice
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.Problem
-import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.strings.S
@@ -298,8 +297,7 @@ private val BackupSlot.icon: ImageVector
     BackupBadge.Off -> Icons.CloudOff
     BackupBadge.Waiting -> Icons.Clock
     BackupBadge.Attention, BackupBadge.Failing -> Icons.Important
-    is BackupBadge.Working -> StatusIcons.CloudUpload
-    BackupBadge.Done -> Icons.Check
+    BackupBadge.Done, is BackupBadge.Working -> Icons.Check
   }
 
 @Composable

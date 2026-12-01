@@ -124,6 +124,7 @@ private fun SignedIn(
   val file by core.account.picture.collectAsStateWithLifecycle()
   var account by rememberSaveable { mutableStateOf(false) }
   val backup = rememberBackupSlot(core) { model.navigate { it.push(Route.Backup) } }
+  val backupRow = rememberBackupRow(core, backup)
   val picture = rememberAvatar(file)
   val user = core.sessions.secret?.user
   val name = known.user?.name?.ifEmpty { null } ?: user?.name.orEmpty()
@@ -160,7 +161,7 @@ private fun SignedIn(
     AccountSheet(
       AccountState(
         name, known.user?.email?.ifEmpty { null } ?: user?.email.orEmpty(), color, picture, policy, link, known.usage,
-        "${BuildConfig.VERSION_NAME} build.${BuildConfig.VERSION_CODE}", facts.version?.toString(), facts.latest?.toString(), notice, backup,
+        "${BuildConfig.VERSION_NAME} build.${BuildConfig.VERSION_CODE}", facts.version?.toString(), facts.latest?.toString(), notice, rows = listOfNotNull(backupRow),
         pictureBusy = sheet.pictureBusy, pictureFailed = sheet.pictureFailed, approving = sheet.approving,
         signingOut = sheet.signingOut, signOutFailed = sheet.signOutFailed,
       ),

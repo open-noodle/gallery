@@ -9,8 +9,8 @@ import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
@@ -57,7 +57,7 @@ class BackupScreensTest {
 
   private fun find(selector: BySelector, timeout: Long = TIMEOUT): UiObject2 {
     val found = device.wait(Until.findObject(selector), timeout)
-    assertNotNull("$selector, but ${device.findObjects(By.res(Pattern.compile("(case|intro|verify):.*"))).map { it.resourceName }}", found)
+    if (found == null) fail("$selector, but ${device.findObjects(By.res(Pattern.compile("(case|intro|verify):.*"))).mapNotNull { runCatching { it.resourceName }.getOrNull() }}")
     return found
   }
 
@@ -124,6 +124,13 @@ class BackupScreensTest {
     tap("albums-done")
     tag("signed-in")
     openBackup()
+    // An emulator may be on a network that costs: the sentence says so, and the option helps.
+    if (find(By.res(Pattern.compile("case:(Unmetered|Done)")), 60_000).resourceName == "case:Unmetered") {
+      assertEquals("1 photo is waiting for an unmetered network", sentence())
+      tap("remedy:Options")
+      tap("mobile-photos")
+      device.pressBack()
+    }
     tag("case:Done", 90_000)
     assertEquals("Your photo is backed up", sentence())
 

@@ -72,7 +72,7 @@ class BackupScreens(
   }
 
   private val situations: Flow<Situation> = combine(
-    combine(engine.status, albums, device.index, device.hashing) { status, albums, index, hashing -> Situation.Unknown.copy(status = status, albums = albums, index = index, hashing = hashing) },
+    combine(engine.statuses(REST), albums, device.index, device.hashing) { status, albums, index, hashing -> Situation.Unknown.copy(status = status, albums = albums, index = index, hashing = hashing) },
     combine(link, sync.status, unseen) { link, sync, unseen -> Triple(link, sync, unseen) },
     ticks,
   ) { known, (link, sync, unseen), _ -> known.copy(link = link, sync = sync, background = unseen, now = clock()) }.conflate()
@@ -97,6 +97,9 @@ class BackupScreens(
   private companion object {
     const val STAY = 5_000L
     const val TICK = 30_000L
+
+    /** Of the numbers on the screen and in the header. What moves between two of them follows with a spring. */
+    const val REST = 1_000L
   }
 }
 
