@@ -17,6 +17,7 @@ import de.opennoodle.gallery.core.model.DeviceKey
 import java.io.FileNotFoundException
 import java.io.IOException
 import java.io.InputStream
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * A phone with the media store's habits as they were measured (specs/research/2026-12-01-native-android-background-spike.md, 7):
@@ -70,6 +71,7 @@ class Phone : MediaSource, DeviceOriginals {
 
   // What happens to it
 
+  @Synchronized
   fun add(name: String, folder: String = CAMERA, content: String = "bytes of $name", volume: String = PRIMARY): File {
     val store = volume(volume)
     val file = File(store.nextId++, volume, folder, name, content, now, ticks++, ++store.generation)
@@ -77,6 +79,7 @@ class Phone : MediaSource, DeviceOriginals {
     return file
   }
 
+  @Synchronized
   private fun touch(file: File) {
     file.generation = ++of(file).generation
   }
@@ -128,6 +131,7 @@ class Phone : MediaSource, DeviceOriginals {
     touch(file)
   }
 
+  @Synchronized
   fun delete(file: File) {
     of(file).files -= file
     of(file).generation++
@@ -162,15 +166,15 @@ class Phone : MediaSource, DeviceOriginals {
 
   // Reading it
 
-  var reads = 0
-    private set
+  private val readsSoFar = AtomicInteger()
+  val reads get() = readsSoFar.get()
 
   /** Runs before the read with this number (from 0); throw to fail it. */
   var onRead: (Int) -> Unit = {}
   var largest = 0
     private set
 
-  private fun reading() = onRead(reads++)
+  private fun reading() = onRead(readsSoFar.getAndIncrement())
 
   override fun access() = DeviceAccess(media, location)
 
@@ -183,13 +187,13 @@ class Phone : MediaSource, DeviceOriginals {
     reading()
     // Answers for a card that is out, too.
     val store = volumes[volume] ?: throw MediaReadException("no volume $volume")
-    return Checkpoint(store.version, store.generation)
+    return synchronized(this) { Checkpoint(store.version, store.generation) }
   }
 
   override suspend fun rows(volume: String, query: RowQuery): List<MediaRow> {
     reading()
     if (volumes[volume]?.mounted != true) throw MediaReadException("no volume $volume")
-    val rows = visible(volume).sortedByDescending { it.id }
+    val rows = synchronized(this) { visible(volume) }.sortedByDescending { it.id }
     val found = when (query) {
       is RowQuery.Before -> rows.filter { it.id < query.id }.take(query.limit)
       is RowQuery.ChangedSince -> rows.filter { it.id < query.before && it.generation > query.generation }.take(query.limit)
@@ -218,8 +222,8 @@ class Phone : MediaSource, DeviceOriginals {
 
   // Opening its files
 
-  var opened = 0
-    private set
+  private val openedSoFar = AtomicInteger()
+  val opened get() = openedSoFar.get()
 
   /** What opening or reading a file does instead. */
   val faults = java.util.concurrent.ConcurrentHashMap<String, (File) -> InputStream?>()
@@ -228,7 +232,7 @@ class Phone : MediaSource, DeviceOriginals {
   var onHashed: (File) -> Unit = {}
 
   override fun open(key: DeviceKey, type: DeviceFileType): OriginalFile {
-    opened++
+    openedSoFar.incrementAndGet()
     if (!location || media == MediaAccess.None) throw OriginalsNotAllowedException()
     val file = visible(key.volume).firstOrNull { it.id == key.id && volumes.getValue(key.volume).version == key.storeVersion }
     if (file == null || !file.onDisk) throw FileNotFoundException(key.toString())

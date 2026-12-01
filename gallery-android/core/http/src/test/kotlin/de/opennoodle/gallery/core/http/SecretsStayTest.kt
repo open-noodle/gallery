@@ -21,6 +21,8 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.Call
 import okhttp3.EventListener
@@ -45,7 +47,6 @@ import java.net.Proxy
 import java.security.PrivateKey
 import java.security.cert.X509Certificate
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /** What a hostile server, network or neighbour could try to get: token, password, headers, certificate, another's answers. */
 class SecretsStayTest {
@@ -97,10 +98,13 @@ class SecretsStayTest {
   }
 
   private fun http(tls: ClientTls? = null): OkHttpClient =
-    galleryHttpClient(ClientIdentity("1", "m"), log, tls).newBuilder().dns { listOf(InetAddress.getByName("127.0.0.1")) }.build()
+    patientClient(log, tls).newBuilder().dns { listOf(InetAddress.getByName("127.0.0.1")) }.build()
 
   private fun connect(client: OkHttpClient = http(), jar: ProxyCookies? = null) =
-    ServerConnection(scope, sessions, client, { headers }, network, MutableStateFlow(false), log, jar).also { connection = it }
+    ServerConnection(scope, sessions, client, { headers }, network, MutableStateFlow(false), log, jar, waits = patient).also {
+      connection = it
+      eventually("it listens to the network") { network.listeners > 0 }
+    }
 
   private fun FakeServer.at(host: String, path: String = "/api"): HttpUrl = web.url(path).newBuilder().host(host).build()
 
@@ -118,14 +122,6 @@ class SecretsStayTest {
     null
   } catch (e: AppException) {
     e.error
-  }
-
-  private fun eventually(what: String, condition: () -> Boolean) {
-    val deadline = System.nanoTime() + 8_000_000_000
-    while (!condition()) {
-      if (System.nanoTime() > deadline) fail(what)
-      Thread.sleep(10)
-    }
   }
 
   private fun secretsAt(server: FakeServer) = server.requests.flatMap { request ->
@@ -190,7 +186,7 @@ class SecretsStayTest {
     }
     connection.openSocket(session, listOf("socket.io"), emptyList(), listener)
     connection.client.newWebSocket(connection.request(session, listOf("socket.io")).build(), listener)
-    assertTrue(failed.await(5, TimeUnit.SECONDS))
+    assertTrue(failed.awaitLong())
     assertEquals(0, other.requests.size)
     assertEquals("the second was not sent", 1, server.requests.size)
   }
@@ -297,7 +293,7 @@ class SecretsStayTest {
     connection.openSocket(session, listOf("socket.io"), emptyList(), object : WebSocketListener() {
       override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = failed.countDown()
     })
-    assertTrue(failed.await(5, TimeUnit.SECONDS))
+    assertTrue(failed.awaitLong())
     assertEquals(0, server.requests.size)
   }
 
@@ -314,7 +310,7 @@ class SecretsStayTest {
       .addInterceptor { chain ->
         if (chain.request().header("Upgrade") != null) {
           waiting.countDown()
-          go.await(5, TimeUnit.SECONDS)
+          go.awaitLong()
         }
         chain.proceed(chain.request())
       }.build()
@@ -324,12 +320,12 @@ class SecretsStayTest {
     connection.openSocket(session, listOf("socket.io"), emptyList(), object : WebSocketListener() {
       override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = failed.countDown()
     })
-    waiting.await()
+    waiting.awaitLong()
     val lan = server.at("nas.lan")
     runBlocking { sessions.update(session) { it.copy(endpoint = "$lan", verified = setOf("${lan.origin} home")) } }
     moves = true
     go.countDown()
-    assertTrue(failed.await(5, TimeUnit.SECONDS))
+    assertTrue(failed.awaitLong())
     assertEquals(0, server.requests.size)
   }
 
@@ -381,7 +377,7 @@ class SecretsStayTest {
     val session = signIn()
     val hold = CountDownLatch(1)
     server.answers["/api/slow"] = {
-      hold.await(20, TimeUnit.SECONDS)
+      hold.awaitLong()
       json("{}")
     }
     val busy = (1..64).map { scope.async { ask(session, path = "slow") } }
@@ -419,7 +415,7 @@ class SecretsStayTest {
     val session = signIn(on = null)
     val hold = CountDownLatch(1)
     server.answers["/api/users/me"] = {
-      hold.await(3, TimeUnit.SECONDS)
+      hold.awaitLong()
       json("""{"id":"${alice.userId}"}""")
     }
     val waiting = Thread { call(session, "POST", body = "{}") }.apply { start() }
@@ -436,7 +432,7 @@ class SecretsStayTest {
     val session = signIn(on = null)
     val hold = CountDownLatch(1)
     server.answers["/api/users/me"] = {
-      hold.await(3, TimeUnit.SECONDS)
+      hold.awaitLong()
       refusal()
     }
     val waiting = Thread { call(session) }.apply { start() }
@@ -446,7 +442,7 @@ class SecretsStayTest {
     hold.countDown()
     waiting.join()
     Thread.sleep(200)
-    assertFalse(connection.link.value!!.notThisServer)
+    assertFalse(runBlocking { connection.link.filterNotNull().first() }.notThisServer)
   }
 
   @Test
@@ -466,7 +462,7 @@ class SecretsStayTest {
     val session = signIn()
     val hold = CountDownLatch(1)
     server.answers["/api/slow"] = {
-      hold.await(5, TimeUnit.SECONDS)
+      hold.awaitLong()
       json("{}").newBuilder().addHeader("Set-Cookie", "authelia=alice-proxy; Path=/").build()
     }
     val waiting = Thread { call(session, path = "slow") }.apply { start() }

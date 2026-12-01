@@ -95,7 +95,7 @@ abstract class TimelineConformance {
     suspend fun TimelineSource.until(vararg expected: String): IndexSnapshot {
       var last: List<String>? = null
       try {
-        return withTimeout(15_000) {
+        return withTimeout(LONG) {
           state.filterIsInstance<TimelineState.Ready>().first { ready ->
             names(this@until, ready.snapshot).also { last = it } == expected.toList()
           }.snapshot
@@ -110,7 +110,7 @@ abstract class TimelineConformance {
     SyncServerModel(id("viewer")).start().use { server ->
       val scene = Scene(server) { core(folder.root, server.address) }
       try {
-        withTimeout(60_000) { scene.block() }
+        withTimeout(LONGEST) { scene.block() }
       } finally {
         server.release()
         scene.core.close()

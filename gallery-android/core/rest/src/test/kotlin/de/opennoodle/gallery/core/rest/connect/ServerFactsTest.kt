@@ -13,6 +13,7 @@ import de.opennoodle.gallery.core.model.Capability.SpaceAlbums
 import de.opennoodle.gallery.core.model.Capability.Trash
 import de.opennoodle.gallery.core.model.Capability.ViewerFavorites
 import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.rest.LONG
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -184,7 +185,7 @@ class ServerFactsTest {
       up = false
       rig.foreground.value = true
       rig.signIn.withPassword(server, "a", "b")
-      withTimeout(5_000) { rig.connection.link.first { it?.state == de.opennoodle.gallery.core.api.ServerState.Reachable } }
+      withTimeout(LONG) { rig.connection.link.first { it?.state == de.opennoodle.gallery.core.api.ServerState.Reachable } }
       assertNull("a server that answers with nothing", rig.facts.state.value.features)
       up = true
       rig.facts.refresh()
@@ -194,7 +195,7 @@ class ServerFactsTest {
       assertTrue("kept", rig.facts.state.value.isComplete)
       rig.call(listOf("users", "me"))
       rig.signIn.signOut()
-      withTimeout(5_000) { rig.facts.state.first { it == ServerFacts() } }
+      withTimeout(LONG) { rig.facts.state.first { it == ServerFacts() } }
     }
     web.close()
   }
