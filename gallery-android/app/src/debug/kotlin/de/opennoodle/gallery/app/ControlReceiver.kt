@@ -9,6 +9,7 @@ import de.opennoodle.gallery.core.backup.BackupSettings
 import de.opennoodle.gallery.core.backup.VerifyOutcome
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.connect.FindResult
+import de.opennoodle.gallery.core.rest.connect.SignInResult
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
@@ -53,7 +54,7 @@ class ControlReceiver : BroadcastReceiver() {
       "signin" -> {
         val found = core.signIn.find(text("server"))
         val server = (found as? FindResult.Found)?.server ?: error("$found")
-        put("signin", core.signIn.withPassword(server, text("email"), text("password")).javaClass.simpleName)
+        put("signin", if (core.signIn.withPassword(server, text("email"), text("password")) == SignInResult.SignedIn) "SignedIn" else "refused")
       }
       "folder" -> {
         core.device.refresh()
