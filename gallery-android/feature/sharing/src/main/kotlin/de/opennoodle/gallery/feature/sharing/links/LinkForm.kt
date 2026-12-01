@@ -165,14 +165,14 @@ private fun ExpiryChoice(expiresAt: Long?, enabled: Boolean, onChange: (Long?) -
   var preset by rememberSaveable { mutableStateOf(if (expiresAt == null) ExpiryPreset.Never else null) }
   var picking by rememberSaveable { mutableStateOf(false) }
   Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    Column(Modifier.semantics(mergeDescendants = true) { }) {
+    Column {
       Text(tr(S.expire_after), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
       Text(
         if (expiresAt == null) tr(S.shared_link_expires_never) else dayAndTime(expiresAt, locale), Modifier.testTag("expires"),
         color = if (expiresAt != null && expiresAt <= clock()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
       )
     }
-    FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(0.dp)) {
+    FlowRow(Modifier.selectableGroup(), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
       for (one in ExpiryPreset.entries) {
         FilterChip(
           preset == one,

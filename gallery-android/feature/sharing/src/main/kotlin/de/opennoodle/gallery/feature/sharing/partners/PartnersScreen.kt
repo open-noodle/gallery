@@ -126,7 +126,7 @@ fun PartnersScreen(collections: CollectionsPort, context: CollectionContext, pic
             Group {
               for (partner in shown.sharedBy) PartnerRow(
                 partner, pictures, Modifier.clickable(role = Role.Button) { onOpen(partner.user.id) }.testTag("by:${partner.user.id}"), tr(S.partner_list_user_photos, "user" to partner.user.name),
-                if (partner.inTimeline) tr(S.show_in_timeline) else null,
+                null,
               ) { Icon(Icons.Forward, null, Modifier.padding(12.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
           }
@@ -162,8 +162,8 @@ private fun PartnerRow(partner: Partner, pictures: SharingPictures, modifier: Mo
   Row(modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
     UserPicture(partner.user, pictures)
     Column(Modifier.weight(1f).semantics(mergeDescendants = true) { }) {
-      Text(title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-      if (!sub.isNullOrEmpty()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      Text(title, style = MaterialTheme.typography.bodyLarge)
+      if (!sub.isNullOrEmpty()) Text(sub, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     trailing()
   }

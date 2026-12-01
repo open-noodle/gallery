@@ -146,7 +146,8 @@ fun NewLinkScreen(
         options = it
         error = null
       }
-      Trouble(online, error, S.shared_link_create_error)
+      Trouble(error, S.shared_link_create_error)
+      if (!online) NeedsServer()
       MainButton(tr(S.create_link), {
         busy = true
         error = null
@@ -191,10 +192,12 @@ private fun Disclosure(text: String) {
 }
 
 @Composable
-private fun Trouble(online: Boolean, error: AppError?, failed: StringKey) {
+private fun Trouble(error: AppError?, failed: StringKey) {
   if (error != null && !isSlugTaken(error)) Problem(if (error.isServerAway) tr(S.sharing_needs_server) else tr(failed))
-  if (!online) Notice(tr(S.sharing_changes_need_server), Modifier.testTag("needs-server"), warning = false)
 }
+
+@Composable
+private fun NeedsServer() = Notice(tr(S.sharing_changes_need_server), Modifier.testTag("needs-server"), warning = false)
 
 /** One that has been deleted says so. */
 @Composable
@@ -257,7 +260,9 @@ private fun EditLink(
   FormColumn {
     Column {
       Text(titleOf(link), Modifier.semantics { heading() }, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleLarge)
-      Text(tr(if (link.isOfAlbum) S.public_album else S.shared_link_individual_shared), color = MaterialTheme.colorScheme.onSurfaceVariant)
+      val photos = link.photos
+      if (link.isOfAlbum) Text(tr(S.public_album), color = MaterialTheme.colorScheme.onSurfaceVariant)
+      else if (photos != null) Text(tr(S.items_count, "count" to photos), color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     outlet.addressOf(link)?.let { address ->
       AddressCard(address, {
@@ -266,11 +271,12 @@ private fun EditLink(
       }, { outlet.share(address) })
     }
     HorizontalDivider()
+    if (!online) NeedsServer()
     LinkForm(options, !busy && online, isSlugTaken(error)) {
       options = it
       error = null
     }
-    Trouble(online, error, failed)
+    Trouble(error, failed)
     MainButton(
       tr(S.shared_link_edit_submit_button), { run(S.errors_failed_to_edit_shared_link) { links.edit(link.copy(options = from), options.trimmed()).await() } },
       Modifier.testTag("save"), online, busy,

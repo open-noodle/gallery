@@ -35,6 +35,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,11 +58,13 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -144,7 +147,7 @@ fun ActivityScreen(
   }
   val access = album?.let { activityAccess(it, context) } ?: CollectionAccess.Hidden
   SharingPage(
-    album?.name ?: tr(S.activity), onBack, modifier, line = name ?: if (asset != null) tr(S.activity) else null, messages = messages,
+    album?.name ?: tr(S.activity), onBack, modifier, line = name ?: if (asset != null) tr(S.activity) else null,
     actions = {
       if (album != null && access != CollectionAccess.Hidden) {
         val liked = shown?.likeOf(context.viewer, asset)
@@ -174,6 +177,8 @@ fun ActivityScreen(
             if (content.value.isEmpty()) Note(SharingIcons.Chat, tr(S.activity_empty), tr(S.activity_empty_description), "empty")
             else Conversation(content.value, asset == null, context.viewer, pictures, hooks.openPhoto, { album != null && mayRemoveActivity(it.user?.id, album, context) }) { removing = "${it.id}" }
         }
+        // Above the box: what was refused is there to be sent again.
+        SnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
       }
       if (album != null && access != CollectionAccess.Hidden) CommentBox(access, album) { text -> activities.comment(albumId, asset, text).await().also { if (it != null) fail(S.errors_unable_to_add_comment) } == null }
     }
@@ -255,6 +260,7 @@ private fun Bubble(one: Activity, ofAlbum: Boolean, isOwn: Boolean, pictures: Sh
   val liked = tr(S.user_liked, "user" to who, "type" to if (one.asset != null) "image" else "other")
   val said = if (one.type == ActivityType.Like) "$liked, $time" else "$who: ${one.text}, $time"
   val delete = tr(S.delete)
+  val view = tr(S.view)
   BoxWithConstraints(
     Modifier.fillMaxWidth().background(colors.surface).testTag("activity:${one.id}")
       .then(
@@ -269,7 +275,7 @@ private fun Bubble(one: Activity, ofAlbum: Boolean, isOwn: Boolean, pictures: Sh
         if (onRemove != null) onClick(null, null)
         customActions = listOfNotNull(
           onRemove?.let { remove -> CustomAccessibilityAction(delete) { remove(); true } },
-          photo?.let { id -> openPhoto?.let { open -> CustomAccessibilityAction(liked) { open(id); true } } },
+          photo?.let { id -> openPhoto?.let { open -> CustomAccessibilityAction(view) { open(id); true } } },
         )
       },
   ) {
@@ -284,7 +290,8 @@ private fun Bubble(one: Activity, ofAlbum: Boolean, isOwn: Boolean, pictures: Sh
         if (photo != null) Box {
           Thumbnail(
             photo, pictures, RoundedCornerShape(16.dp),
-            Modifier.size(132.dp).testTag("photo:${one.id}").then(if (openPhoto != null) Modifier.clickable { openPhoto(photo) } else Modifier),
+            // A screen reader has it as an action of the whole.
+            Modifier.size(132.dp).clearAndSetSemantics { testTag = "photo:${one.id}" }.then(if (openPhoto != null) Modifier.clickable { openPhoto(photo) } else Modifier),
           )
           if (one.type == ActivityType.Like) LikeMark(Modifier.align(Alignment.BottomEnd).padding(6.dp))
         } else if (one.type == ActivityType.Like) {
@@ -293,11 +300,14 @@ private fun Bubble(one: Activity, ofAlbum: Boolean, isOwn: Boolean, pictures: Sh
         if (one.text.isNotEmpty()) Surface(
           Modifier.widthIn(max = most), RoundedCornerShape(20.dp), if (isOwn) colors.primaryContainer else colors.surfaceContainerHigh,
         ) { Text(one.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge) }
-        Text("$who • $time", Modifier.widthIn(max = most), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        Text("${apart(who)} • ${apart(time)}", Modifier.widthIn(max = most), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
       }
     }
   }
 }
+
+/** Whatever the direction of [text], it does not mix with what it stands beside. */
+private fun apart(text: String) = "\u2068$text\u2069"
 
 @Composable
 private fun LikeMark(modifier: Modifier = Modifier) {
