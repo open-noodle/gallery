@@ -27,6 +27,8 @@ class Photos {
 
   fun color(i: Int) = colors[kind(i)]
 
+  fun jpeg(i: Int) = jpegs[kind(i)]
+
   /** At least [side] pixels on the short edge, if the photo has them. */
   fun decode(i: Int, side: Int, hardware: Boolean): Bitmap =
     ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(jpegs[kind(i)]))) { d, info, _ ->

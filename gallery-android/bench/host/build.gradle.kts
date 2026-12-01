@@ -36,10 +36,13 @@ kotlin {
 
 dependencies {
   implementation(project(":bench:probe"))
+  implementation(project(":core:api"))
+  implementation(project(":core:image"))
   implementation(project(":core:model"))
   implementation(project(":feature:shell"))
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
+  implementation(project(":ui:timeline"))
   implementation(libs.activity.compose)
   implementation(libs.androidx.core)
   testImplementation(libs.junit)

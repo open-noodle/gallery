@@ -147,6 +147,13 @@ tiles changed, at once for a write marked `urgent`. A screen collects snapshots 
 into pages keyed by the photos on them, `Tiles` holds one picture per photo. All of it is JVM code over a bitmap type; only
 `BitmapGraphics`, `AndroidDecode` and `AndroidDeviceImages` know Android. The system decodes: no JPEG XL, and AVIF from Android 12.
 
+`ui:timeline`'s `overview` shows Years and Months of any snapshot, and any page with photos by day can have them:
+`TimelineLayers` lays them over the grid, which it finds again through `AllPhotos`; `OverviewState` is the page's
+`GroupingControl` and keeps the photo the three share, which only the user moves; `rememberOverviewIndex` derives months, years and
+covers off the main thread; `rememberOverviewTitle` is the header, `libraryViewGroup` and `stepColumns` are menu entries. Cards are
+layers (`RenderNode`) at places worked out beforehand: nothing is composed, measured or drawn anew while they move. What D6
+leaves open is `OverviewFlags`. `scrub.Scrubber` is the scrubber of all three: what scrolls is a `Scrubbed`.
+
 | | |
 | --- | --- |
 | `./gradlew :core:image:connectedDebugAndroidTest` | formats, pages and the media store on the connected emulator |
