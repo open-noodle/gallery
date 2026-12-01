@@ -133,6 +133,32 @@ class PhotosTest {
     tag("dock")
   }
 
+  /** Megabytes, by what Android itself counts. */
+  private fun pss(): Int =
+    Regex("TOTAL(?: PSS)?:?\\s+(\\d+)").find(shell("dumpsys meminfo $APP"))!!.groupValues[1].toInt() / 1024
+
+  @Test
+  fun itTakesLittleInTheBackgroundAndIsThereAgain() {
+    val first = photos().map { it.contentDescription }
+    repeat(3) {
+      grid().fling(androidx.test.uiautomator.Direction.DOWN)
+      device.waitForIdle()
+    }
+    Thread.sleep(2_000)
+    val front = pss()
+    device.pressHome()
+    device.wait(Until.gone(By.pkg(APP)), TIMEOUT)
+    Thread.sleep(8_000)
+    val back = pss()
+    android.util.Log.i("GalleryPhotos", "$front MB in front, $back MB in the background")
+    assertTrue("$back MB in the background", back <= 200)
+    shell("am send-trim-memory $APP COMPLETE")
+    launch()
+    assertTrue(photos().isNotEmpty())
+    tag("tab:Photos").click()
+    assertTrue(device.wait(Until.hasObject(By.desc(first.first())), TIMEOUT))
+  }
+
   private companion object {
     const val APP = "de.opennoodle.gallery.preview"
     const val ACTIVITY = "$APP/de.opennoodle.gallery.app.MainActivity"

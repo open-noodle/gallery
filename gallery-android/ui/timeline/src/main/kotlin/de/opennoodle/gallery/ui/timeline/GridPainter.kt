@@ -1434,8 +1434,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     private const val FAST = 5f
 
     /** Finished pictures a frame takes at most. */
-    private const val TAKEN_PER_FRAME = 8
-    private const val PAGES_PER_FRAME = 2
+    private const val TAKEN_PER_FRAME = 4
+    private const val PAGES_PER_FRAME = 1
     private const val PRESS_DELAY = 70
     const val SELECT_MS = 420L
     private const val DONE_MS = 1400f
