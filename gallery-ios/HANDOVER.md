@@ -11,7 +11,7 @@ Implement all slices. A slice, or part of one, that absolutely needs the owner's
 ```bash
 cd gallery-ios
 node tools/openapi.mjs && node tools/strings.mjs   # generated sources, not in git
-swift test                                   # core, fixtures, module graph; on the Mac
+swift test --manifest-cache none             # core, fixtures, module graph; on the Mac
 tools/build.sh [GalleryPreview] [Extensions]  # generates, then builds for the simulator
 ```
 
@@ -23,7 +23,8 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | --- | --- |
 | 2 skeleton | Code complete: package, module graph and source rules as tests, app and three extension targets (not embedded until their slice), shared types, API client (`tools/openapi.mjs`), strings (`tools/strings.mjs`), motion tokens, log with redaction, privacy manifest, CI workflow (**never run**) |
 | 4 fixtures, ledger | Code complete, merged 2026-12-01. Action rules (857 + 17,920 + 41 cases), search state (552 contracts) and cleanup sessions (76) in `CoreModel` and `CoreREST`; ledger in `parity/`; `FixtureCoverageTests` fails on anything new in the shared fixtures. Also done early: 16.2, 16.9, 16.10, the logic of 21 and 39, people sort, folders, stack rule, memory titles (facts and key, not words) |
-| 3, 5, 6a, 13 (grid) | With agents, on `feat/native-ios-s13`, `-s5`, `-s6a` |
+| 6a database | Code complete, merged 2026-12-01 (236 tests, numbers in `specs/research/2026-12-01-native-ios-database-spike.md`, none from a device) |
+| 3, 5, 13 (grid), 6b to 6d, 7 | With agents, on `feat/native-ios-s13`, `-s5`, `-s6`, `-s7` |
 
 ## Working in parallel
 
@@ -41,6 +42,11 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 | Pushing, merging | Never without asking |
 
 ## Surprises
+
+- **SwiftPM caches the manifest.** A new `Tests/<X>Tests` folder is not seen and `swift test` passes without running it. Always `--manifest-cache none`, and check that the suite appears.
+- `fullfsync` is on: `synchronous=FULL` alone stays in an Apple drive's cache. A commit costs about 4 ms.
+- Foundation's calendar is Julian before 1582, Dart's is not: do not parse server times with `ISO8601FormatStyle`.
+- Test and build timing on the Mac is worthless while agents and the Android session build (load 50).
 
 - **`DeletePlan` and `LockPlan` list device photos. Nothing may act on them before slice 11:** 16 puts one switch, off and not in the app's settings, between those plans and PhotoKit, with a test that no path around it exists.
 - Download is offered as Flutter does (also with a device copy) and acts only on photos without one (16.6).

@@ -1,8 +1,5 @@
 import CoreModel
 
-/// Which photos the main timeline shows: everything, what is in no space, or what came through spaces.
-public enum LibraryView: CaseIterable, Sendable { case both, personal, spaces }
-
 /// A space's color, by the server's name for it. The raw value is in `TileFlags`.
 public enum SpaceColor: UInt32, CaseIterable, Sendable {
   case primary = 1, pink, red, yellow, blue, green, purple, orange, gray, amber

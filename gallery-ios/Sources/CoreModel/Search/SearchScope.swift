@@ -8,7 +8,7 @@ import Foundation
 // - Space people are bare ids of their own kind. A personal person is a bare id without shared spaces, which would widen it
 //   to every face of that identity.
 
-/// Which photos the Photos tab shows.
+/// Which photos the Photos tab shows: everything, what is in no space, or what came through spaces.
 public enum LibraryView: String, CaseIterable, Sendable { case both, personal, spaces }
 
 /// What a screen may fix, or a filter cover.
