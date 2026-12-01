@@ -143,6 +143,7 @@ public struct ServerFacts: Hashable, Codable, Sendable {
     if features.map == true { available.insert(.map) }
     if features.smartSearch == true { available.insert(.smartSearch) }
     if features.syncRequestTypes != nil { available.insert(.declaredSyncTypes) }
+    if version >= ServerVersion(2, 6, 2) { available.insert(.albumEditors) }
     if syncs("SharedSpacesV1") { available.insert(.sharedSpaces) }
     if syncs("SharedSpaceAlbumsV1") { available.insert(.spaceAlbums) }
     return Capabilities(available, loaded: true)

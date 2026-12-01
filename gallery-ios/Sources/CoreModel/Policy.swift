@@ -1,6 +1,8 @@
 /// What a server can do. Later slices add theirs; a name the server does not declare is simply not here.
 public enum Capability: CaseIterable, Sendable {
   case sharedSpaces, spaceAlbums, trash, smartSearch, map, memories, declaredSyncTypes
+  /// Editors of an album may change its name, description and date.
+  case albumEditors
 }
 
 /// Absent means "no" and "not known yet" alike, so a control is hidden until the server says otherwise. `loaded` tells the

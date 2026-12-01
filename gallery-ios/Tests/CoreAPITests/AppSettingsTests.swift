@@ -27,6 +27,9 @@ struct AppSettingsTests {
       $0.preferRemote = true
       $0.storageIndicator = false
       $0.spaceBadges = false
+      $0.albumSort = .title
+      $0.albumSortReverse = true
+      $0.albumGrid = false
     }
     let made = settings.value
     #expect(AppSettingsPort(store).value == made)

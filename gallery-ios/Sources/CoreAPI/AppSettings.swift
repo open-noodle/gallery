@@ -29,13 +29,18 @@ public struct AppSettings: Hashable, Sendable {
   public var storageIndicator = true
   public var spaceBadges = true
 
+  public var albumSort = AlbumSortMode.mostRecent
+  public var albumSortReverse = false
+  /// Cards; a list otherwise.
+  public var albumGrid = true
+
   public init() {}
 }
 
 extension AppSettings: Codable {
   private enum Keys: String, CodingKey {
     case theme, accent, colorful, haptics, spacesInBar, readOnly, libraryView, dayHeadings, density, preferRemote
-    case storageIndicator, spaceBadges
+    case storageIndicator, spaceBadges, albumSort, albumSortReverse, albumGrid
   }
 
   public init(from decoder: any Decoder) throws {
@@ -54,6 +59,9 @@ extension AppSettings: Codable {
     preferRemote = read(.preferRemote, standard.preferRemote)
     storageIndicator = read(.storageIndicator, standard.storageIndicator)
     spaceBadges = read(.spaceBadges, standard.spaceBadges)
+    albumSort = AlbumSortMode(rawValue: read(.albumSort, "")) ?? standard.albumSort
+    albumSortReverse = read(.albumSortReverse, standard.albumSortReverse)
+    albumGrid = read(.albumGrid, standard.albumGrid)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -70,6 +78,9 @@ extension AppSettings: Codable {
     try box.encode(preferRemote, forKey: .preferRemote)
     try box.encode(storageIndicator, forKey: .storageIndicator)
     try box.encode(spaceBadges, forKey: .spaceBadges)
+    try box.encode(albumSort.rawValue, forKey: .albumSort)
+    try box.encode(albumSortReverse, forKey: .albumSortReverse)
+    try box.encode(albumGrid, forKey: .albumGrid)
   }
 }
 

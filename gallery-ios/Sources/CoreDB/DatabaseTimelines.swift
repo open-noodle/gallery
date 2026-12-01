@@ -144,7 +144,7 @@ public final class DatabaseTimelines: TimelinePort {
 }
 
 /// Runs `body` for each account in turn. The one before has ended when the next begins.
-private func followAccounts(_ session: LiveValue<SessionState>, _ body: @escaping @Sendable (AccountKey?) async -> Void) async {
+func followAccounts(_ session: LiveValue<SessionState>, _ body: @escaping @Sendable (AccountKey?) async -> Void) async {
   var running: (account: AccountKey?, task: Task<Void, Never>)?
   for await state in session.values() {
     let account: AccountKey? = switch state {
