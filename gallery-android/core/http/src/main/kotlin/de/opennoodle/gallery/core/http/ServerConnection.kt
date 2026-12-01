@@ -282,6 +282,8 @@ class ServerConnection(
         chain.proceed(request)
       } catch (e: Refused) {
         throw e.unavailable
+      } catch (e: RequestWithdrawn) {
+        throw e
       } catch (e: IOException) {
         if (chain.call().isCanceled() && !gaveUp) throw e
         reachability.failed()
