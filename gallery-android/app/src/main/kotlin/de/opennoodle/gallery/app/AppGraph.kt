@@ -2,8 +2,10 @@ package de.opennoodle.gallery.app
 
 import android.app.Application
 import android.content.ComponentCallbacks2
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
+import androidx.core.net.toUri
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.app.platform.AndroidBackupConditions
 import de.opennoodle.gallery.app.platform.AndroidNetworkState
@@ -21,6 +23,7 @@ import de.opennoodle.gallery.core.api.AppLog
 import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.api.AssetMutationsPort
 import de.opennoodle.gallery.core.api.ClientCertificate
+import de.opennoodle.gallery.core.api.CollectionContext
 import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.ConnectionSettings
 import de.opennoodle.gallery.core.api.CustomHeader
@@ -64,6 +67,8 @@ import de.opennoodle.gallery.core.http.StoredNetwork
 import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.http.origin
 import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.rest.ApiCaller
 import de.opennoodle.gallery.core.rest.account.Account
 import de.opennoodle.gallery.core.rest.account.LiveAccount
 import de.opennoodle.gallery.core.image.Images
@@ -82,6 +87,13 @@ import de.opennoodle.gallery.core.sync.AssetMutations
 import de.opennoodle.gallery.core.sync.Collections
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
+import de.opennoodle.gallery.feature.people.LoadedFaces
+import de.opennoodle.gallery.feature.settings.themeSettings
+import de.opennoodle.gallery.feature.widget.LiveWidgetServer
+import de.opennoodle.gallery.feature.widget.WidgetStore
+import de.opennoodle.gallery.feature.widget.Widgets
+import de.opennoodle.gallery.feature.widget.sessionEnd
+import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -90,8 +102,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -113,7 +127,10 @@ class AppGraph(val app: Application) {
 
   val startup = Startup(CoroutineScope(scope.coroutineContext + Dispatchers.IO)) { attempt ->
     try {
-      AppCore(app, CoroutineScope(attempt.scope.coroutineContext + Dispatchers.Default), attempt::ifItFails, log, logDisk, redactor, network, foreground, conditions)
+      AppCore(
+        app, CoroutineScope(attempt.scope.coroutineContext + Dispatchers.Default), attempt::ifItFails, log, logDisk, redactor, network, foreground, conditions,
+        ::stringsNow,
+      )
     } catch (e: Exception) {
       log.write(LogLevel.Error, "start", "failed", e)
       throw e
@@ -122,6 +139,9 @@ class AppGraph(val app: Application) {
 
   /** Ready once the database is open and the stored session is read; no network is involved. The activity keeps the splash screen until then. */
   val core: Deferred<AppCore> = startup.result
+
+  /** Where there is no screen: in the language the app has now. */
+  fun stringsNow(): Strings = strings.load(LanguageSetting.wrap(app).resources.configuration)
 
   /** Null until it is ready. */
   @OptIn(ExperimentalCoroutinesApi::class)
@@ -139,6 +159,7 @@ class AppCore(
   private val network: NetworkState,
   foreground: AppForeground,
   conditions: BackupConditions,
+  strings: () -> Strings,
 ) {
   private val cipher = KeystoreCipher("gallery.secrets")
   private val folder = app.noBackupFilesDir.resolve("connection")
@@ -175,12 +196,22 @@ class AppCore(
   val appSettings: AppSettingsPort =
     SettingsFile(app.noBackupFilesDir.resolve("settings.json"), Dispatchers.IO.limitedParallelism(1).asExecutor(), problem("app settings"))
 
+  private val shownInWidgets = WidgetStore(app.noBackupFilesDir.resolve("widgets"), onProblem = problem("widgets"))
+  private val clearWidgets = shownInWidgets.sessionEnd { scope.launch { Widgets.redraw(app, ::widgetProblem) } }
+
+  private fun widgetProblem(e: Throwable) = log.write(LogLevel.Error, "widget", "failed", e)
+
   /** A session whose end was cut short ends before there are any. */
   @Volatile private var shownImages: Images? = null
-  private val clearImages = SessionEndHook { account, reason -> shownImages?.sessionEnd?.onEnd(account, reason) ?: Images.wipe(app, reason) }
+  private val clearImages = SessionEndHook { account, reason ->
+    shownImages?.let { images ->
+      images.sessionEnd.onEnd(account, reason)
+      if (AccountData.Caches in reason.clears) faces.clear()
+    } ?: Images.wipe(app, reason)
+  }
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearSyncedData(database, serverCache), clearPicture, clearImages, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearSyncedData(database, serverCache), clearPicture, clearImages, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   init {
@@ -212,10 +243,16 @@ class AppCore(
     scope, database, sessions.state, zone.state, onFailure = { log.write(LogLevel.Error, "timeline", "cannot be read", it) },
   )
   val imageSettings: ImageSettings = StoredImageSettings(app)
-  val images = Images(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
+  /** Faces in memory; what is on the disk is [images]'. */
+  val faces: LoadedFaces by lazy { LoadedFaces(images.loader) }
+  val images: Images = Images(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
     shownImages = images
     app.registerComponentCallbacks(object : ComponentCallbacks2 {
-      override fun onTrimMemory(level: Int) = images.onTrimMemory(level)
+      override fun onTrimMemory(level: Int) {
+        images.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) faces.clear()
+      }
+
       override fun onConfigurationChanged(newConfig: Configuration) = Unit
       @Deprecated("What it stands for is part of onTrimMemory.")
       override fun onLowMemory() = Unit
@@ -262,9 +299,22 @@ class AppCore(
     scope, sessions, connection, database, LiveCollectionLists(serverLists, { facts.state.value.capabilities() }, connection::transport), serverLists, sync,
     UploadsIntoCollections(backup, backupFacts, sessions), log = { level, text, error -> log.write(level, "collections", text, error) },
   )
+  /** What decides who may do what with albums, spaces and people, besides the role. */
+  val collectionContext: Flow<CollectionContext> = combine(sessions.state, facts.state, appSettings.state, connection.link) { session, facts, settings, link ->
+    CollectionContext(
+      (session as? SessionState.Active)?.session?.account?.userId, facts.capabilities(), Policy(readOnly = settings.readOnly), link?.isAvailable == true,
+    )
+  }
   val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
   val selections = SelectionFiles(app.noBackupFilesDir.resolve("selections"))
+
+  val widgets = Widgets(
+    app, scope, sessions, timelines, collections, sync, connection.link, images, LiveWidgetServer { ApiCaller(connection.transport(it)) }, shownInWidgets, strings,
+    appSettings.state.map { it.themeSettings }.stateIn(scope, SharingStarted.Eagerly, appSettings.state.value.themeSettings),
+    { link -> Intent(app, MainActivity::class.java).apply { if (link != null) setAction(Intent.ACTION_VIEW).setData(link.toUri()) } },
+    { connection.check() }, ::widgetProblem,
+  ).also { it.start() }
 
   val settings = object : ConnectionSettings {
     override fun originOf(address: String) = ServerAddress.parse(address)?.url?.origin

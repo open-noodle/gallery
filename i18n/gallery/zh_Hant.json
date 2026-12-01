@@ -1191,6 +1191,12 @@
   "open_in_app_banner_title": "在 Immich 中開啟",
   "open_in_apple_maps": "在 Apple 地圖中開啟",
   "open_in_google_maps": "在 Google 地圖中開啟",
+  "people_need_server": "伺服器回應後會立即顯示在此處。",
+  "people_offline_own": "離線 · 僅顯示你自己的人物",
+  "people_offline_since": "離線 · 截至 {date}",
+  "people_offline_unfiltered": "離線 · 你自己的人物，未篩選",
+  "people_server_unreachable": "無法連線至伺服器",
+  "person_photos_missing": "無法載入相片",
   "person_picker_photo_count": {
     "one": "{count} 張相片",
     "other": "{count} 張相片"
@@ -1681,6 +1687,12 @@
   "view_person": "檢視人物",
   "view_space": "查看 Space",
   "view_tag": "檢視標籤",
+  "widget_album_empty_hint": "如果所選內容中沒有相片，小工具會顯示您的任意一張相片。",
+  "widget_random_description": "來自您的圖庫、收藏或某個相簿的一張相片。",
+  "widget_random_title": "隨機相片",
+  "widget_show_album_name": "顯示相簿名稱",
+  "widget_sign_in": "登入後即可在此查看您的相片",
+  "widget_unreachable": "無法連線至伺服器",
   "workflow_close_summary": "關閉摘要",
   "workflow_space_album_choose_space_first": "請先選擇 Space",
   "workflow_space_unavailable": "Space 無法使用"

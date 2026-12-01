@@ -3,11 +3,12 @@ package de.opennoodle.gallery.core.rest.collections
 import de.opennoodle.gallery.core.api.AlbumLink
 import de.opennoodle.gallery.core.api.ServerManagement
 import de.opennoodle.gallery.core.api.ServerMember
+import de.opennoodle.gallery.core.api.ServerPerson
 import de.opennoodle.gallery.core.api.ServerSpace
 import de.opennoodle.gallery.core.api.ServerUser
 import de.opennoodle.gallery.core.api.SpaceActivity
-import de.opennoodle.gallery.core.api.SpacePerson
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.ServerText
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -54,10 +55,15 @@ internal fun activity(json: JsonObject): SpaceActivity? {
   )
 }
 
-internal fun person(json: JsonObject, space: RemoteId): SpacePerson? {
-  return SpacePerson(
-    json.id("id") ?: return null, json.id("spaceId") ?: space, json.text("name").orEmpty(), json.int("assetCount") ?: 0, json.time("birthDate"),
-    json.time("updatedAt"), json.text("type") == "pet", json.bool("isFavorite") ?: false,
+/** Null for one that is hidden too. A list of everybody says in `primaryProfile` whose profile its id is. */
+internal fun person(json: JsonObject, space: RemoteId?): ServerPerson? {
+  if (json.bool("isHidden") == true) return null
+  val profile = json["primaryProfile"] as? JsonObject
+  return ServerPerson(
+    json.id("id") ?: return null,
+    space ?: if (profile?.text("type") == "space-person") profile.id("spaceId") else null,
+    ServerText.line(json.text("name")), json.int("assetCount") ?: json.int("numberOfAssets"), json.time("birthDate"), json.time("updatedAt"),
+    json.text("type") == "pet", json.bool("isFavorite") ?: false,
   )
 }
 

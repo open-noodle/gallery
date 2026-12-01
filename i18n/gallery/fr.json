@@ -1178,6 +1178,12 @@
   "open_in_app_banner_title": "Ouvrir dans Immich",
   "open_in_apple_maps": "Ouvrir dans Apple Plans",
   "open_in_google_maps": "Ouvrir dans Google Maps",
+  "people_need_server": "Le contenu apparaîtra ici dès que le serveur répondra.",
+  "people_offline_own": "Hors ligne · uniquement vos propres personnes",
+  "people_offline_since": "Hors ligne · état du {date}",
+  "people_offline_unfiltered": "Hors ligne · vos propres personnes, sans le filtre",
+  "people_server_unreachable": "Le serveur est injoignable",
+  "person_photos_missing": "Les photos n'ont pas pu être chargées",
   "person_picker_photo_count": {
     "one": "{count} photo",
     "other": "{count} photos"
@@ -1669,6 +1675,12 @@
   "view_person": "Voir la personne",
   "view_space": "Afficher l'espace",
   "view_tag": "Voir l'étiquette",
+  "widget_album_empty_hint": "Quand votre choix ne contient aucune photo, le widget affiche l'une de vos photos.",
+  "widget_random_description": "Une photo de votre bibliothèque, de vos favoris ou d'un album.",
+  "widget_random_title": "Photo aléatoire",
+  "widget_show_album_name": "Afficher le nom de l'album",
+  "widget_sign_in": "Connectez-vous pour voir vos photos ici",
+  "widget_unreachable": "Le serveur est injoignable",
   "workflow_close_summary": "Fermer le résumé",
   "workflow_space_album_choose_space_first": "Choisissez d'abord un espace",
   "workflow_space_unavailable": "Espace indisponible"

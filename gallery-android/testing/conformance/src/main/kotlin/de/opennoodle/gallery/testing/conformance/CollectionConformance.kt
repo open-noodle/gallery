@@ -6,16 +6,18 @@ import de.opennoodle.gallery.core.api.CollectionLists
 import de.opennoodle.gallery.core.api.CollectionTarget
 import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.PeopleFilter
+import de.opennoodle.gallery.core.api.PeopleQuery
+import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.ServerList
 import de.opennoodle.gallery.core.api.ServerListState
 import de.opennoodle.gallery.core.api.ServerMember
+import de.opennoodle.gallery.core.api.ServerPerson
 import de.opennoodle.gallery.core.api.ServerSpace
 import de.opennoodle.gallery.core.api.ServerUser
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.SpaceActivity
-import de.opennoodle.gallery.core.api.SpacePerson
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AlbumRole
@@ -75,7 +77,9 @@ class SaidLists : CollectionLists {
   override fun space(id: RemoteId): Said<ServerSpace> = of("space $id")
   override fun members(space: RemoteId): Said<List<ServerMember>> = of("members $space")
   override fun activity(space: RemoteId): Said<List<SpaceActivity>> = of("activity $space")
-  override fun people(space: RemoteId, filter: PeopleFilter): Said<List<SpacePerson>> = of("people $space $filter")
+  override fun people(space: RemoteId?, filter: PeopleFilter): Said<List<ServerPerson>> = of("people $space $filter")
+  override fun person(space: RemoteId, id: RemoteId): Said<ServerPerson> = of("person $space $id")
+  override fun photosOf(space: RemoteId, person: RemoteId): Said<List<RemoteId>> = of("photos $space $person")
   override fun albumLinks(album: RemoteId): Said<List<AlbumLink>> = of("links $album")
 }
 
@@ -114,6 +118,13 @@ abstract class CollectionConformance {
       model.put("AlbumV2", data("id" to id(name), "name" to title, "description" to "", "createdAt" to at, "updatedAt" to at, "isActivityEnabled" to true, "order" to "desc"))
       model.put("AlbumUserV1", data("albumId" to id(name), "userId" to id(owner), "role" to "owner"), "albumId", "userId")
       for (photo in photos) model.put("AlbumToAssetV1", data("albumId" to id(name), "assetId" to id(photo)), "albumId", "assetId")
+    }
+
+    fun person(name: String, title: String = name, hidden: Boolean = false, vararg on: String) {
+      model.put("PersonV1", data("id" to id(name), "createdAt" to at, "updatedAt" to at, "ownerId" to id("viewer"), "name" to title, "isHidden" to hidden, "isFavorite" to false))
+      for (photo in on) {
+        model.put("AssetFaceV1", data("id" to id("$name on $photo"), "assetId" to id(photo), "personId" to id(name), "sourceType" to "machine-learning", "isVisible" to true))
+      }
     }
 
     fun space(name: String, createdBy: String, role: String) {
@@ -254,6 +265,56 @@ abstract class CollectionConformance {
     collections.albums.until { it.size == 1 }
     core.session.signOut()
     collections.albums.until { it.isEmpty() }
+  }
+
+  @Test
+  fun `the viewer's own people are there without the server ever having listed them, and the hidden are not`() = scene {
+    for (name in listOf("a", "b", "c")) photoOf(name)
+    photoOf("secret", visibility = "locked")
+    person("ann", "Ann", false, "a")
+    person("often", "", false, "a", "b", "c")
+    person("seldom", "", false, "a", "b", "secret")
+    person("hidden", "Hidden", true, "a", "b", "c")
+    signIn()
+    assertTrue(core.sync.sync())
+    assertEquals(listOf("ann", "often").map(::ref), collections.people.list(PeopleQuery()).until { it.people.size == 2 }.people.map { it.ref.id })
+    lists.people(null).current.value = ServerListState(error = AppError.Unreachable)
+    assertEquals(2, collections.people.list(PeopleQuery(filter = PeopleFilter.Pets)).also { lists.people(null, PeopleFilter.Pets).current.value = ServerListState(error = AppError.Unreachable) }
+      .until { it.people.isNotEmpty() }.people.size)
+  }
+
+  @Test
+  fun `a new name shows at once, and a sync under way takes it not back`() = scene {
+    photoOf("a")
+    person("ann", "Ann", false, "a")
+    signIn()
+    core.sync.sync()
+    person("ann", "from before the change")
+    duringSync { assertTrue(collections.start(CollectionChange.EditPerson(PersonRef(ref("ann")), "Anna")).await().isSuccess) }
+    assertEquals("Anna", collections.people.person(PersonRef(ref("ann"))).first().person?.name)
+    person("ann", "theirs, later")
+    core.sync.sync()
+    collections.people.person(PersonRef(ref("ann"))).until { it.person?.name == "theirs, later" }
+  }
+
+  @Test
+  @Category(Fork::class)
+  fun `one of a space is changed there, and the viewer's own of the same id is not`() = scene {
+    photoOf("a")
+    person("ann", "Ann", false, "a")
+    space("space", "ben", "editor")
+    signIn()
+    core.sync.sync()
+    val calls = ArrayList<String>()
+    answer = { call ->
+      synchronized(calls) { calls += call }
+      json(JsonObject(emptyMap()))
+    }
+    lists.people(ref("space")).current.value = ServerListState(listOf(ServerPerson(ref("ann"), ref("space"), "Theirs")), 1)
+    assertTrue(collections.start(CollectionChange.EditPerson(PersonRef(ref("ann"), ref("space")), "Anna")).await().isSuccess)
+    assertEquals(listOf("PUT /shared-spaces/${ref("space")}/people/${ref("ann")}"), calls.filter { "people" in it })
+    assertEquals("Anna", collections.people.list(PeopleQuery(), ref("space")).first().people.single().name)
+    assertEquals("Ann", collections.people.person(PersonRef(ref("ann"))).first().person?.name)
   }
 
   @Test

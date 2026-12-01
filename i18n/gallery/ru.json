@@ -1178,6 +1178,12 @@
   "open_in_app_banner_title": "Открыть в Immich",
   "open_in_apple_maps": "Открыть в Apple Maps",
   "open_in_google_maps": "Открыть в Google Картах",
+  "people_need_server": "Они появятся здесь, как только сервер ответит.",
+  "people_offline_own": "Не в сети · только ваши люди",
+  "people_offline_since": "Не в сети · данные от {date}",
+  "people_offline_unfiltered": "Не в сети · ваши люди, без фильтра",
+  "people_server_unreachable": "Сервер недоступен",
+  "person_photos_missing": "Не удалось загрузить фото",
   "person_picker_photo_count": {
     "one": "{count} фото",
     "other": "{count} фото"
@@ -1668,6 +1674,12 @@
   "view_person": "Показать человека",
   "view_space": "Открыть Space",
   "view_tag": "Показать тег",
+  "widget_album_empty_hint": "Если в выбранном нет фото, виджет показывает любые из ваших.",
+  "widget_random_description": "Фото из вашей библиотеки, избранного или альбома.",
+  "widget_random_title": "Случайное фото",
+  "widget_show_album_name": "Показывать название альбома",
+  "widget_sign_in": "Войдите, чтобы видеть здесь свои фото",
+  "widget_unreachable": "Сервер недоступен",
   "workflow_close_summary": "Закрыть сводку",
   "workflow_space_album_choose_space_first": "Сначала выберите Space",
   "workflow_space_unavailable": "Space недоступен"

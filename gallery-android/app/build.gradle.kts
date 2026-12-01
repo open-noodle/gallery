@@ -155,8 +155,10 @@ dependencies {
   implementation(project(":core:rest"))
   implementation(project(":core:sync"))
   implementation(project(":feature:connect"))
+  implementation(project(":feature:people"))
   implementation(project(":feature:settings"))
   implementation(project(":feature:shell"))
+  implementation(project(":feature:widget"))
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
   implementation(project(":ui:timeline"))
@@ -167,6 +169,7 @@ dependencies {
   implementation(libs.profileinstaller)
   implementation(libs.serialization.json)
   implementation(libs.sqlite.bundled)
+  implementation(libs.work.runtime)
   baselineProfile(project(":bench"))
   debugImplementation(project(":bench:probe"))
   // benchmarkRelease is otherwise exactly what ships, so that startup is measured on what ships.

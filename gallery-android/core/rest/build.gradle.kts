@@ -22,8 +22,9 @@ dependencies {
   testImplementation(libs.mockwebserver)
 }
 
-// What real servers answered (tools/record_collections.py).
+// What real servers answered (tools/record_*.py).
 tasks.test {
   systemProperty("gallery.contracts", layout.settingsDirectory.dir("contracts").asFile.path)
   inputs.dir(layout.settingsDirectory.dir("contracts/collections"))
+  inputs.dir(layout.settingsDirectory.dir("contracts/people"))
 }
