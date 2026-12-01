@@ -23,6 +23,7 @@ Rules for anyone (person or agent) building slices of `specs/2026-12-01-native-a
 ## Devices and shared machine
 
 - Your own AVD only, named `gna_<slice>…`, at most two running, killed when done. Never touch other AVDs or emulators (`emulator-5560` is another project's). Emulators share one network daemon: no heavy emulator networking.
+- Waiting: never `until ! pgrep -f something` or `ps | grep something` in a loop: it finds its own command line and never ends. Run the job itself in the background and be notified, or wait on its PID. The machine is shared and often overloaded: timings on it prove nothing, use one emulator and one build at a time.
 - Physical devices (phone `R5CR910DN5F`, tablet `8dcc0b0fb8e7`): benchmarks and looks allowed any time. Take `mkdir <scratchpad>/lock-<serial>` first (wait while it exists, at most 25 minutes, `rmdir` after). Never press power, change settings, reboot, touch photos or other apps; never report numbers from a locked screen. Create device test files only under a folder of your own and delete them. On the tablet never uninstall a test package and use one fixed id per app (each new id asks the owner); on the phone uninstalling is fine.
 - Test servers: only `tools/testserver.sh` (unique project and ports). Never a real server.
 - Other agents run at the same time. Work in your own worktree. Do not edit another agent's files; if you must, say so in your report.
