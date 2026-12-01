@@ -21,6 +21,9 @@ object ModuleGraph {
     ":ui:design" to setOf(":ui:motion"),
     ":ui:timeline" to setOf(":core:api", ":core:image", ":ui:design", ":ui:motion"),
     ":bench" to setOf(":app"),
+    ":bench:probe" to emptySet(),
+    ":bench:host" to setOf(":bench:probe") + ui,
+    ":bench:pure" to emptySet(),
   )
   private val feature = setOf(":core:api", ":core:rest", ":core:image", ":core:backup") + ui
 
@@ -31,17 +34,16 @@ object ModuleGraph {
   val plainModules = setOf(":core:model", ":core:api", ":core:http", ":core:db", ":core:sync")
 
   fun check(module: String, edges: Collection<Edge>): List<String> {
-    // The profile plugin wires bench's generated profile into the app; nothing else in app may see bench.
     if (module == ":app") {
-      return edges.filter { it.to == ":bench" && it.configuration != "baselineProfile" }
-        .map { "$module must not depend on :bench (${it.configuration})" }
+      return edges.filter { isBench(it.to) && it.configuration !in benchInApp[it.to].orEmpty() && !isPureBenchmark(it) }
+        .map { "$module must not depend on ${it.to} (${it.configuration})" }
     }
     val mayUse = when {
       module in allowed -> allowed.getValue(module) + ":core:model"
       module.startsWith(":feature:") -> feature + featureExtras[module].orEmpty() + ":core:model"
       else -> return listOf("$module is not in ModuleGraph: add it with the modules it may see")
     }
-    return edges.filter { it.to != module }.flatMap { edge ->
+    return edges.filter { it.to != module && !isPureBenchmark(it) }.flatMap { edge ->
       buildList {
         if (edge.to !in mayUse) add("$module must not depend on ${edge.to} (${edge.configuration})")
         // An `api` edge hands a module to consumers that are not allowed to see it.
@@ -51,6 +53,17 @@ object ModuleGraph {
       }
     }.distinct()
   }
+
+  private fun isBench(module: String) = module == ":bench" || module.startsWith(":bench:")
+
+  /** The profile plugin wires bench's profile into the app. The harness is for builds nobody is given. */
+  private val benchInApp = mapOf(
+    ":bench" to setOf("baselineProfile"),
+    ":bench:probe" to setOf("debugImplementation", "benchmarkReleaseImplementation"),
+  )
+
+  /** Any module may time its pure code, in its own tests. */
+  private fun isPureBenchmark(edge: Edge) = edge.to == ":bench:pure" && edge.configuration == "testImplementation"
 
   data class Edge(val to: String, val configuration: String) : java.io.Serializable
 
