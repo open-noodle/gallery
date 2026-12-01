@@ -24,10 +24,11 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | 2 skeleton | Code complete: package, module graph and source rules as tests, app and three extension targets (not embedded until their slice), shared types, API client (`tools/openapi.mjs`), strings (`tools/strings.mjs`), motion tokens, log with redaction, privacy manifest, CI workflow (**never run**) |
 | 4 fixtures, ledger | Code complete, merged 2026-12-01. Action rules (857 + 17,920 + 41 cases), search state (552 contracts) and cleanup sessions (76) in `CoreModel` and `CoreREST`; ledger in `parity/`; `FixtureCoverageTests` fails on anything new in the shared fixtures. Also done early: 16.2, 16.9, 16.10, the logic of 21 and 39, people sort, folders, stack rule, memory titles (facts and key, not words) |
 | 6a database | Code complete, merged 2026-12-01 (236 tests, numbers in `specs/research/2026-12-01-native-ios-database-spike.md`, none from a device) |
-| 5 sign-in | Built, merged 2026-12-01 (343 tests on its branch, 12 cases against real servers). **First attack round done and merged:** 23 kinds of attack worked, 22 fixed with tests, 72 attack tests stay. **Second round open.** Open: language picker, links waiting for a sign-in, translated Info.plist texts; never run: certificate import in its screen, share sheet, startup failure's clear and retry |
+| 5 sign-in | Built, merged 2026-12-01 (343 tests on its branch, 12 cases against real servers). **First attack round done and merged:** 23 kinds of attack worked, 22 fixed. **Second round done and merged:** 33 more (sync and socket included), all fixed. A third, narrow one follows 8, over the upload transport; also open: the single-cookie limit has no test, why one fake-proxy test once got no answer. Open: language picker, links waiting for a sign-in, translated Info.plist texts; never run: certificate import in its screen, share sheet, startup failure's clear and retry |
 | 6b to 6d sync | Code complete, merged 2026-12-01: 21 of 21 shared scenarios, 29 of 29 conformance cases, 20 cases against three real servers, 108 simulated deaths. Not on a device or simulator |
 | 7 device index, hashing | Code complete, merged 2026-12-01 (90 + 28 tests on the Mac and simulators). **Not wired into the app:** `DeviceIndex(SystemPhotoLibrary(), SystemPhotoReader(), DeviceStore(db), session:, foreground:, conditions: HashRules().conditions, freeSpace:)`, then `start()`; 9 drives `HashRules` |
-| 3, 13 (grid), 8, attack 2 on 5 | With agents, on `feat/native-ios-s13`, `-s8`, `-s5-attack2` |
+| 3 benchmark, 13 grid | Merged 2026-12-01. The grid on moving snapshots equals the prototype at rest (0.1 to 0.4% of pixels; images in `/Users/pierre/dev/native-ios-side-by-side`, kept outside the repo). **Open:** `testScrubberHeld` fails (a fling counts as stopped when the scrubber is taken while the list changes; cause unknown), ten noise runs and the slowed build never run, two-finger guard only checkable on a device, Months needs more memory than the prototype (296 against 233 MB) |
+| 8, 12 to 14, 15 | With agents, on `feat/native-ios-s8`, `-s12`, `-s15` |
 
 ## Working in parallel
 
@@ -49,6 +50,11 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 | Pushing, merging | Never without asking |
 
 ## Surprises
+
+- **Keychain:** the token is in the app's own group, extensions cannot read it. 9c, 31 and 35 hand each extension only what it needs.
+- Hostile images: on Android a 100 MB interlaced PNG took 21 s to decode. Limit dimensions, bytes and time (13.8).
+- SwiftUI has a `TimelineView`, so the grid's class is `GridView`. `Bench` and `bench` are one folder on this disk.
+- Agents share the scratchpad: each uses a folder of its own.
 
 - `LiveValue`: cancelling a reader while the value changes could hang for ever (fixed, with a test). PhotoKit is not called inside a cancellation handler.
 - Xcode caches the package manifest too; `tools/build.sh` puts a hash of `modules.json` in the environment.
@@ -72,7 +78,8 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 - A locked keychain fails the start instead of ending the session: iOS may start the app before the first unlock.
 - Building without signing gives no entitlements; build ad hoc (`CODE_SIGN_IDENTITY=-`) to use the app on a simulator.
 - Without `CFBundleLocalizations` the system mirrors nothing.
-- Stock Immich 3.4.2 is warned about as too old, by Android's version rule, in both apps.
+- A stock server is compared with the Immich this app is based on (`ImmichVersion` in project.yml), a Gallery one with the Gallery version.
+- Immich 2 marks its errors with `x-immich-cid`, later ones with `X-Correlation-ID`.
 
 - **SwiftPM caches the manifest.** A new `Tests/<X>Tests` folder is not seen and `swift test` passes without running it. Always `--manifest-cache none`, and check that the suite appears.
 - `fullfsync` is on: `synchronous=FULL` alone stays in an Apple drive's cache. A commit costs about 4 ms.

@@ -114,7 +114,8 @@ private struct ReadyView: View {
   private func makeConnect() {
     guard connect == nil else { return }
     let kept = try? JSONDecoder().decode(ConnectModel.Saved.self, from: Data(saved.utf8))
-    let speaks = AppBase.info("GalleryVersion").flatMap { ServerVersion($0) } ?? ServerVersion(0, 0, 0)
+    func version(_ key: String) -> ServerVersion { AppBase.info(key).flatMap { ServerVersion($0) } ?? ServerVersion(0, 0, 0) }
+    let speaks = SpokenVersions(gallery: version("GalleryVersion"), immich: version("ImmichVersion"))
     connect = ConnectModel(core.signIn, speaks: speaks, saved: kept ?? .init()) { now in
       saved = (try? JSONEncoder().encode(now)).map { String(decoding: $0, as: UTF8.self) } ?? ""
     }

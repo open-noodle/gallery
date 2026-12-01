@@ -162,11 +162,27 @@ public struct ServerFacts: Hashable, Codable, Sendable {
   }
 }
 
+/// The Gallery version this app speaks, and the Immich one it is based on.
+public struct SpokenVersions: Hashable, Sendable {
+  public let gallery: ServerVersion
+  public let immich: ServerVersion
+
+  public init(gallery: ServerVersion, immich: ServerVersion) {
+    self.gallery = gallery
+    self.immich = immich
+  }
+}
+
 /// Warned about, never enforced (`version_compatibility.dart`).
 public enum VersionMismatch: Sendable {
   case appTooOld, serverTooOld
 
-  public init?(server: ServerVersion, app: ServerVersion) {
+  /// Gallery counts from 5 on, stock Immich is below and has its own numbers.
+  public init?(server: ServerVersion, speaks: SpokenVersions) {
+    self.init(server: server, app: server.major >= 5 ? speaks.gallery : speaks.immich)
+  }
+
+  init?(server: ServerVersion, app: ServerVersion) {
     if app.major < server.major { self = .appTooOld } else if app.major > server.major + 1 { self = .serverTooOld } else { return nil }
   }
 }

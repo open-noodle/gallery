@@ -127,7 +127,7 @@ final class ConnectModelTests {
   private var https: FoundServer { server() }
   private var http: FoundServer { server("http://nas.local", plain: true) }
 
-  private func model() -> ConnectModel { ConnectModel(fake, speaks: ServerVersion(5, 11, 1), saved: saved) { [unowned self] in saved = $0 } }
+  private func model() -> ConnectModel { ConnectModel(fake, speaks: SpokenVersions(gallery: ServerVersion(5, 11, 1), immich: ServerVersion(3, 4, 2)), saved: saved) { [unowned self] in saved = $0 } }
 
   /// Lets what was started run as far as it gets.
   private func settle(_ model: ConnectModel) async {
@@ -190,7 +190,7 @@ final class ConnectModelTests {
     #expect(!disabled.password && disabled.oauth == nil)
     #expect(try await login(atLogin(server(config: ServerConfig(loginPageMessage: "Welcome")))).message == "Welcome")
     #expect(try await login(atLogin(server(version: ServerVersion(6, 0, 0)))).mismatch == .appTooOld)
-    #expect(try await login(atLogin(server(version: ServerVersion(3, 4, 2)))).mismatch == .serverTooOld)
+    #expect(try await login(atLogin(server(version: ServerVersion(1, 140, 0)))).mismatch == .serverTooOld)
     #expect(try await login(atLogin(server(version: nil))).mismatch == nil)
   }
 

@@ -82,7 +82,7 @@ public final class ConnectModel {
   @ObservationIgnored private var saved: Saved
   @ObservationIgnored private let onSave: (Saved) -> Void
   @ObservationIgnored private let signIn: any SignIn
-  @ObservationIgnored private let speaks: ServerVersion
+  @ObservationIgnored private let speaks: SpokenVersions
   @ObservationIgnored private var server: FoundServer?
   @ObservationIgnored private var pending: PendingPassword?
   @ObservationIgnored private var account: PendingAccount?
@@ -91,8 +91,8 @@ public final class ConnectModel {
   @ObservationIgnored private var allowedPlain: (address: String, place: String)?
   @ObservationIgnored private var whenAllowed: (() -> Void)?
 
-  /// `speaks` is the Gallery version this app speaks, for the warning.
-  public init(_ signIn: any SignIn, speaks: ServerVersion, saved: Saved = Saved(), onSave: @escaping (Saved) -> Void = { _ in }) {
+  /// `speaks` is for the warning.
+  public init(_ signIn: any SignIn, speaks: SpokenVersions, saved: Saved = Saved(), onSave: @escaping (Saved) -> Void = { _ in }) {
     self.signIn = signIn
     self.speaks = speaks
     self.saved = saved
@@ -311,7 +311,7 @@ public final class ConnectModel {
       password: features?.passwordLogin ?? true,
       oauth: features?.oauth == true ? text(config?.shownOAuthButton) ?? "OAuth" : nil,
       message: text(config?.shownLoginMessage),
-      mismatch: server.facts.version.flatMap { VersionMismatch(server: $0, app: speaks) },
+      mismatch: server.facts.version.flatMap { VersionMismatch(server: $0, speaks: speaks) },
       unknown: features == nil
     )
   }
