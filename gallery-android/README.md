@@ -26,7 +26,7 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 | `tools/device-index.sh` | the device index on the emulator `ANDROID_SERIAL` names: the real media store, permissions taken away, deaths, a reboot, a rebuilt store; `numbers 20000` for timings. Empties its camera folder |
 | `tools/device-backup.sh` | backup on the emulator `ANDROID_SERIAL` names: the real media store, edits, a kill in the middle of an upload. `GNA_VARIANT` is the server |
 | `./gradlew :core:backup:test --tests '*FaultTest*' -Pruns=1000` | more random worlds of failures; `-Pseed=…` is one of them again |
-| `GNA_PORT_OFFSET=… tools/record_collections.py` | what the three test servers answer about albums and spaces: `fixtures/collections`, for the contract tests |
+| `GNA_PORT_OFFSET=… tools/record_collections.py` | what the three test servers answer about albums and spaces: `contracts/collections`, for the contract tests |
 | `./gradlew :core:device:test -Psequences=3000` | more random sequences of what can happen to a phone |
 | `./gradlew :core:device:test --tests '*BenchmarkTest*' -Pbenchmark` | a scan of 50,000 |
 | `tools/compare-flutter.sh export.sqlite` | checksums and album choices of the debug app on the connected phone against an exported Flutter database |

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Records what the servers of tools/testserver.sh answer to the requests of albums and spaces, for the contract tests of core:sync and
-core:rest: fixtures/collections/<server>/NNN-name.json, in the form of mobile/test/fixtures/search_contract.
+core:rest: contracts/collections/<server>/NNN-name.json, in the form of mobile/test/fixtures/search_contract.
 
   GNA_PORT_OFFSET=1700 tools/record_collections.py [gallery old immich]
 
@@ -20,7 +20,7 @@ import uuid
 import zlib
 
 PORTS = {"gallery": 24811, "old": 24812, "immich": 24813}
-ROOT = pathlib.Path(__file__).resolve().parent.parent / "fixtures" / "collections"
+ROOT = pathlib.Path(__file__).resolve().parent.parent / "contracts" / "collections"
 UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 

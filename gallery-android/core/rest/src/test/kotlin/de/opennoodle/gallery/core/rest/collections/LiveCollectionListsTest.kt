@@ -98,7 +98,7 @@ class LiveCollectionListsTest {
   })
 
   private class Recorded(val server: String) {
-    val folder = File(System.getProperty("gallery.fixtures"), "collections/$server")
+    val folder = File(System.getProperty("gallery.contracts"), "collections/$server")
     private val world = Json.parseToJsonElement(File(folder, "world.json").readText()).jsonObject.mapValues { RemoteId.parse(it.value.jsonPrimitive.content)!! }
     fun id(name: String) = world.getValue(name)
     val contract = ContractDispatcher(ContractFixtures.load(folder) { it != "world" }, once = false)

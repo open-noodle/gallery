@@ -93,7 +93,7 @@ class AlbumListsTest {
   @Test
   fun `the server's sentences about folders`() {
     fun problem(message: String?) = folderProblem(AppError.Validation(message))
-    // As recorded: fixtures/collections/gallery.
+    // As recorded: contracts/collections/gallery.
     assertEquals(FolderProblem.NameTaken, problem("A folder with that name already exists here"))
     assertEquals(FolderProblem.TooDeep, problem("Folder nesting is limited to 10 levels (this would be 11)"))
     assertEquals(FolderProblem.TooMany, problem("A space is limited to 500 folders"))

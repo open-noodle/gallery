@@ -24,6 +24,6 @@ dependencies {
 
 // What real servers answered (tools/record_collections.py).
 tasks.test {
-  systemProperty("gallery.fixtures", layout.settingsDirectory.dir("fixtures").asFile.path)
-  inputs.dir(layout.settingsDirectory.dir("fixtures/collections"))
+  systemProperty("gallery.contracts", layout.settingsDirectory.dir("contracts").asFile.path)
+  inputs.dir(layout.settingsDirectory.dir("contracts/collections"))
 }

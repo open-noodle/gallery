@@ -43,7 +43,7 @@ import java.time.Instant
 class CollectionContractTest(private val server: String) {
   @get:Rule val folder = TemporaryFolder()
 
-  private val fixtures = File(System.getProperty("gallery.fixtures"), "collections/$server")
+  private val fixtures = File(System.getProperty("gallery.contracts"), "collections/$server")
   private val world = Json.parseToJsonElement(File(fixtures, "world.json").readText()).jsonObject.mapValues { RemoteId.parse(it.value.jsonPrimitive.content)!! }
   private fun id(name: String) = world.getValue(name)
 
