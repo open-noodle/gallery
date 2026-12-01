@@ -1668,7 +1668,7 @@
   "view_person": "Показать человека",
   "view_space": "Открыть Space",
   "view_tag": "Показать тег",
-  "widget_album_empty_hint": "Пока в нём нет фото, виджет показывает любые из ваших.",
+  "widget_album_empty_hint": "Если в выбранном нет фото, виджет показывает любые из ваших.",
   "widget_random_description": "Фото из вашей библиотеки, избранного или альбома.",
   "widget_random_title": "Случайное фото",
   "widget_show_album_name": "Показывать название альбома",

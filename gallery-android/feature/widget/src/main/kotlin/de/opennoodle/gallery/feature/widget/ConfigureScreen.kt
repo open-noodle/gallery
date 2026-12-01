@@ -111,6 +111,10 @@ private fun Ready(albums: List<AlbumRow>, settings: WidgetSettings, onChange: (W
       Column {
         HorizontalDivider(Modifier.padding(vertical = 8.dp))
         ShowName(settings, onChange)
+        Text(
+          tr(S.widget_album_empty_hint), Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
+          style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
       }
     }
   }
@@ -144,10 +148,7 @@ private fun ShowName(settings: WidgetSettings, onChange: (WidgetSettings) -> Uni
     }.testTag("show-name").padding(horizontal = 24.dp, vertical = 8.dp),
     Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
   ) {
-    Column(Modifier.weight(1f)) {
-      Text(tr(S.widget_show_album_name), style = MaterialTheme.typography.bodyLarge)
-      Text(tr(S.widget_album_empty_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    Text(tr(S.widget_show_album_name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
     Switch(settings.showName, null, Modifier.clearAndSetSemantics { }, enabled = enabled)
   }
 }

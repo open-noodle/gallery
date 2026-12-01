@@ -18,9 +18,7 @@ import de.opennoodle.gallery.core.image.ImageRequest
 import de.opennoodle.gallery.core.image.ImageSubject
 import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.model.RemoteId
-import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
-import de.opennoodle.gallery.core.rest.ApiCaller
 import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.theme.ThemeSettings
 import kotlinx.coroutines.CancellationException
@@ -63,7 +61,7 @@ class Widgets(
   private val sync: SyncStatusPort,
   private val link: Flow<ServerLink?>,
   images: Images,
-  caller: (Session) -> ApiCaller,
+  server: WidgetServer,
   internal val store: WidgetStore,
   internal val strings: () -> Strings,
   internal val theme: StateFlow<ThemeSettings>,
@@ -78,7 +76,7 @@ class Widgets(
   internal val albums = collections.albums
 
   private val refresher = WidgetRefresher(
-    sessions, store, TimelinePhotos(timelines), LiveWidgetServer(caller),
+    sessions, store, TimelinePhotos(timelines), server,
     albumName = { id -> withTimeoutOrNull(5.seconds) { collections.album(id).first()?.album?.name } },
     picture = { photo, side -> images.loader.load(ImageRequest(ImageSubject.Photo.of(photo), ImagePurpose.Preview, side)).picture },
     problem = problem,

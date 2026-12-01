@@ -1670,7 +1670,7 @@
   "view_person": "Person anzeigen",
   "view_space": "Space anzeigen",
   "view_tag": "Tag anzeigen",
-  "widget_album_empty_hint": "Solange es keine Fotos enthält, zeigt das Widget irgendeines deiner Fotos.",
+  "widget_album_empty_hint": "Wenn deine Auswahl keine Fotos enthält, zeigt das Widget irgendeines deiner Fotos.",
   "widget_random_description": "Ein Foto aus deiner Bibliothek, deinen Favoriten oder einem Album.",
   "widget_random_title": "Zufälliges Foto",
   "widget_show_album_name": "Albumname anzeigen",

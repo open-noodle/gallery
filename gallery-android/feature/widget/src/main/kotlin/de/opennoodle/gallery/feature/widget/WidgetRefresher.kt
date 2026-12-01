@@ -33,7 +33,7 @@ interface WidgetServer {
   suspend fun mayShow(session: Session, asset: RemoteId): Boolean
 }
 
-internal class LiveWidgetServer(private val caller: (Session) -> ApiCaller) : WidgetServer {
+class LiveWidgetServer(private val caller: (Session) -> ApiCaller) : WidgetServer {
   override suspend fun memories(session: Session, day: LocalDate) = memoriesOn(caller(session), day)
   override suspend fun mayShow(session: Session, asset: RemoteId) = mayShow(caller(session), asset)
 }

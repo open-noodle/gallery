@@ -18,6 +18,7 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.AssetRef
+import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
@@ -39,7 +40,7 @@ internal val ben = AccountKey(id(1002), "ben")
 internal fun photo(
   n: Int, kind: AssetKind = AssetKind.Image, visibility: AssetVisibility? = AssetVisibility.Timeline, deletedAt: Long? = null, onServer: Boolean = true,
 ) = AssetDetails(
-  ref = AssetRef(RowKey(0, n.toLong()), if (onServer) id(n) else null, null), owner = anna.userId, kind = kind, name = "IMG_$n.jpg",
+  ref = AssetRef(RowKey(0, n.toLong()), if (onServer) id(n) else null, if (onServer) null else DeviceKey("external", "1", n.toLong())), owner = anna.userId, kind = kind, name = "IMG_$n.jpg",
   createdAt = 0, localDateTime = LocalDate.of(2020, 1, 1).plusDays(n - 1L).atTime(23, 30).toInstant(ZoneOffset.UTC).toEpochMilli(), width = 400, height = 300,
   durationMs = null, isFavorite = false, isEdited = false, motionVideo = null, isMotion = false, isAnimated = false, visibility = visibility,
   deletedAt = deletedAt, uploadedAt = null, stack = null, library = null, thumbHash = null, deviceVersion = null, orientation = 0,

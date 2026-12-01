@@ -1,0 +1,341 @@
+package de.opennoodle.gallery.feature.widget
+
+import android.app.Application
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.work.Configuration
+import androidx.work.ListenableWorker.Result
+import androidx.work.NetworkType
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.testing.SynchronousExecutor
+import androidx.work.testing.TestListenableWorkerBuilder
+import androidx.work.testing.WorkManagerTestInitHelper
+import de.opennoodle.gallery.core.api.Album
+import de.opennoodle.gallery.core.api.AlbumDetails
+import de.opennoodle.gallery.core.api.AlbumOrder
+import de.opennoodle.gallery.core.api.CollectionsPort
+import de.opennoodle.gallery.core.api.ImageSettings
+import de.opennoodle.gallery.core.api.ServerLink
+import de.opennoodle.gallery.core.api.ServerState
+import de.opennoodle.gallery.core.api.SessionEnd
+import de.opennoodle.gallery.core.api.SyncStatus
+import de.opennoodle.gallery.core.api.SyncStatusPort
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.image.Images
+import de.opennoodle.gallery.core.image.ServerImages
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.Session
+import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.memories.DayMemory
+import de.opennoodle.gallery.ui.design.strings.AppLocale
+import de.opennoodle.gallery.ui.design.strings.StringsLoader
+import de.opennoodle.gallery.ui.design.theme.ThemeSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.lang.reflect.Proxy
+import java.time.LocalDate
+import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.TimeUnit
+
+/** The application as widgets see it. */
+class TestHost : Application(), WidgetHost {
+  var widgets: Widgets? = null
+  override suspend fun widgets(): Widgets = checkNotNull(widgets) { "does not start" }
+  override fun strings() = StringsLoader(this).load(AppLocale.English)
+  override fun localized(base: Context) = base
+}
+
+/** Work, receivers and what the app tells its widgets. */
+@RunWith(AndroidJUnit4::class)
+@Config(application = TestHost::class)
+class WidgetWorkTest {
+  private val app: TestHost = ApplicationProvider.getApplicationContext()
+  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+  private val folder = File(app.noBackupFilesDir, "widgets")
+  private val store = WidgetStore(folder)
+  private val sessions = FakeSessions()
+  private val timelines = FakeTimelines()
+  private val sync = MutableStateFlow(SyncStatus())
+  private val link = MutableStateFlow<ServerLink?>(ServerLink("https://photos.example", ServerState.Reachable))
+  private val server = FakeServer().apply { memories = listOf(DayMemory(id(90), 2020, listOf(id(2)))) }
+  private val asked get() = server.asked
+  private var pictures: Boolean = true
+  private val reached = CopyOnWriteArrayList<Unit>()
+  private val manager = AppWidgetManager.getInstance(app)
+
+  private object Settings : ImageSettings {
+    override val preferRemote = MutableStateFlow(false)
+    override val thumbnailBytes = MutableStateFlow(ImageSettings.CACHE_BYTES)
+    override val previewBytes = MutableStateFlow(ImageSettings.CACHE_BYTES)
+    override suspend fun setPreferRemote(value: Boolean) = Unit
+    override suspend fun setCacheBytes(thumbnails: Long, previews: Long) = Unit
+  }
+
+  private val syncPort = object : SyncStatusPort {
+    override val status = sync
+    override val preferences = flowOf(null)
+    override val edited = flowOf<RemoteId>()
+    override suspend fun sync() = true
+    override fun request() = Unit
+    override suspend fun resync() = true
+  }
+
+  private fun album(n: Int, name: String) = Album(id(n), name, "", 0, 0, null, false, AlbumOrder.NewestFirst, 1, null, null, null, null, false)
+
+  private val collections = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(CollectionsPort::class.java)) { _, method, arguments ->
+    when (method.name) {
+      "getAlbums" -> flowOf(listOf(album(50, "Zug")))
+      "album" -> flowOf(AlbumDetails(album(50, "Zug"), emptyList()))
+      else -> error(method.name)
+    }
+  } as CollectionsPort
+
+  @Before
+  fun start() {
+    WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setExecutor(SynchronousExecutor()).build())
+    val png = ByteArrayOutputStream().also { bitmap(60, 40).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    val images = Images(app, scope, Settings, ServerImages { if (pictures) png else throw AppException(AppError.Offline) }, flowOf(null))
+    app.widgets = Widgets(
+      app, scope, sessions, timelines, collections, syncPort, link, images, server, store,
+      app::strings, MutableStateFlow(ThemeSettings()), { Intent("open").setPackage(app.packageName) }, { reached += Unit }, { throw AssertionError(it) },
+    )
+    timelines.put(TimelineScope.Main(), listOf(photo(1)))
+    timelines.put(TimelineScope.Favorites, listOf(photo(3)))
+    timelines.put(TimelineScope.RemoteAssets(listOf(id(2))), listOf(photo(2)))
+  }
+
+  @After
+  fun stop() {
+    scope.cancel()
+    folder.deleteRecursively()
+  }
+
+  private fun bind(kind: WidgetKind): Int {
+    val receiver = if (kind == WidgetKind.Random) RandomWidgetReceiver::class.java else MemoriesWidgetReceiver::class.java
+    val shadow = shadowOf(manager)
+    return shadow.createWidget(receiver, R.layout.widget_loading).also { id ->
+      shadow.addBoundWidget(id, AppWidgetProviderInfo().apply { provider = ComponentName(app, receiver) })
+    }
+  }
+
+  private fun run(id: Int, kind: WidgetKind): Result = runBlocking {
+    TestListenableWorkerBuilder<RefreshWorker>(app).setInputData(WidgetWork.data(id, kind, again = false)).build().doWork()
+  }
+
+  private fun work(name: String) = WorkManager.getInstance(app).getWorkInfosForUniqueWork(name).get()
+  private fun state(name: String) = work(name).singleOrNull()?.state
+
+  private fun eventually(what: String, check: () -> Boolean) {
+    val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20)
+    while (!check()) {
+      assertTrue(what, System.nanoTime() < until)
+      Thread.sleep(10)
+    }
+  }
+
+  @Test
+  fun `the work of a random widget shows a photo, after asking whether the server is there and whether it may`() {
+    val widget = bind(WidgetKind.Random)
+    assertEquals(Result.success(), run(widget, WidgetKind.Random))
+    assertEquals(id(1), store[widget].shown!!.asset)
+    assertEquals(listOf("photo 1"), asked)
+    assertEquals(1, reached.size)
+  }
+
+  @Test
+  fun `each widget has its own settings`() {
+    val (one, two) = bind(WidgetKind.Random) to bind(WidgetKind.Random)
+    blocking { app.widgets().set(two, WidgetSettings(PhotoChoice.Favorites, showName = true)) }
+    run(one, WidgetKind.Random)
+    run(two, WidgetKind.Random)
+    assertEquals(id(1) to null, store[one].shown!!.asset to store[one].shown!!.title)
+    assertEquals(id(3) to PhotoTitle.Favorites, store[two].shown!!.asset to store[two].shown!!.title)
+  }
+
+  @Test
+  fun `the work of a memories widget shows one of the day`() {
+    val widget = bind(WidgetKind.Memories)
+    run(widget, WidgetKind.Memories)
+    assertEquals(id(2) to id(90), store[widget].shown!!.asset to store[widget].shown!!.memory)
+    assertEquals("memories ${LocalDate.now()}", asked.first())
+  }
+
+  @Test
+  fun `a photo that the server has locked since is not shown, and the widget says nothing of it`() {
+    server.refused += id(1)
+    val widget = bind(WidgetKind.Random)
+    run(widget, WidgetKind.Random)
+    assertEquals(null to NoPhoto.Empty, store[widget].shown to store[widget].without)
+    assertEquals(listOf("widgets.json"), folder.list()!!.toList())
+  }
+
+  @Test
+  fun `an app that does not start, and work of a later version, fail quietly`() {
+    val widget = bind(WidgetKind.Random)
+    app.widgets = null
+    assertEquals(Result.success(), run(widget, WidgetKind.Random))
+    assertEquals(Result.failure(), blocking { TestListenableWorkerBuilder<RefreshWorker>(app).build().doWork() })
+  }
+
+  @Test
+  fun `a widget is scheduled when it is added, every 20 minutes, without the system's network and not on a low battery`() {
+    val widget = bind(WidgetKind.Random)
+    RandomWidgetReceiver().onUpdate(app, manager, intArrayOf(widget))
+    val info = work(WidgetWork.periodic(widget)).single()
+    assertEquals(WorkInfo.State.ENQUEUED, info.state)
+    assertEquals(TimeUnit.MINUTES.toMillis(20), info.periodicityInfo!!.repeatIntervalMillis)
+    assertEquals(NetworkType.NOT_REQUIRED, info.constraints.requiredNetworkType)
+    assertNull(info.constraints.requiredNetworkRequest)
+    assertTrue(info.constraints.requiresBatteryNotLow())
+    // After a start of the phone it is asked again, and goes on as it did.
+    RandomWidgetReceiver().onUpdate(app, manager, intArrayOf(widget))
+    assertEquals(info.id, work(WidgetWork.periodic(widget)).single().id)
+  }
+
+  @Test
+  fun `a resized widget is drawn anew once it rests`() {
+    val widget = bind(WidgetKind.Memories)
+    repeat(3) { MemoriesWidgetReceiver().onAppWidgetOptionsChanged(app, manager, widget, Bundle()) }
+    val info = work(WidgetWork.resized(widget)).single { it.state == WorkInfo.State.ENQUEUED }
+    assertEquals(1_000, info.initialDelayMillis)
+  }
+
+  @Test
+  fun `a widget that is taken away is asked for no more, and forgotten`() {
+    val widget = bind(WidgetKind.Random)
+    blocking { app.widgets().set(widget, WidgetSettings(PhotoChoice.Favorites)) }
+    RandomWidgetReceiver().onUpdate(app, manager, intArrayOf(widget))
+    run(widget, WidgetKind.Random)
+    assertNotNull(store[widget].shown)
+    val other = widget + 1
+    blocking { store.show(other, store[widget].shown!!, byteArrayOf(1)) }
+    RandomWidgetReceiver().onDeleted(app, intArrayOf(other))
+    run(other, WidgetKind.Random)
+    assertEquals(setOf(widget), store.state.value.keys)
+    assertEquals(WorkInfo.State.ENQUEUED, state(WidgetWork.periodic(widget)))
+  }
+
+  @Test
+  fun `work for a widget that is not there ends itself`() {
+    WidgetWork.schedule(app, 77, WidgetKind.Random)
+    assertEquals(Result.success(), run(77, WidgetKind.Random))
+    assertEquals(WorkInfo.State.CANCELLED, state(WidgetWork.periodic(77)))
+    assertEquals("nothing asked for it", emptyList<String>(), asked)
+  }
+
+  @Test
+  fun `what is set is kept, and shown at once`() {
+    val widget = bind(WidgetKind.Random)
+    blocking { app.widgets().set(widget, WidgetSettings(PhotoChoice.Favorites)) }
+    assertEquals(PhotoChoice.Favorites, store[widget].settingsOf(anna).choice)
+    assertTrue(work(WidgetWork.once(widget)).isNotEmpty() && work(WidgetWork.periodic(widget)).isNotEmpty())
+  }
+
+  @Test
+  fun `whoever is signed out sets nothing, and the widget is there`() {
+    sessions.state.value = SessionState.SignedOut
+    val widget = bind(WidgetKind.Random)
+    blocking { app.widgets().set(widget, WidgetSettings(PhotoChoice.Favorites)) }
+    assertEquals(emptyMap<Int, StoredWidget>(), store.state.value)
+    assertTrue(work(WidgetWork.periodic(widget)).isNotEmpty())
+  }
+
+  // While the app runs
+
+  private fun started(vararg ids: Int) {
+    blocking { app.widgets().start() }
+    ids.forEach { assertEquals(emptyList<WorkInfo>(), work(WidgetWork.once(it))) }
+  }
+
+  @Test
+  fun `a photo that may not be shown any more goes at once, and another follows`() {
+    val widget = bind(WidgetKind.Random)
+    run(widget, WidgetKind.Random)
+    val named = TimelineScope.RemoteAssets(listOf(id(1)))
+    timelines.put(named, listOf(photo(1)))
+    started(widget)
+    Thread.sleep(100)
+    assertNotNull(store[widget].shown)
+    timelines.put(named, emptyList())
+    eventually("gone") { store[widget].shown == null }
+    assertEquals(listOf("widgets.json"), folder.list()!!.filter { it != "widgets.json.new" })
+    eventually("another") { work(WidgetWork.once(widget)).isNotEmpty() }
+    eventually("not watched any more") { named in timelines.closed }
+  }
+
+  @Test
+  fun `somebody signs in`() {
+    sessions.state.value = SessionState.SignedOut
+    val widget = bind(WidgetKind.Random)
+    started(widget)
+    Thread.sleep(100)
+    sessions.state.value = SessionState.Active(Session(ben, 2))
+    eventually("asked for") { work(WidgetWork.once(widget)).isNotEmpty() }
+  }
+
+  @Test
+  fun `the first photos of an account, for a widget that has none`() {
+    val (with, without) = bind(WidgetKind.Random) to bind(WidgetKind.Random)
+    run(with, WidgetKind.Random)
+    started(with, without)
+    sync.value = SyncStatus(completedAt = 5)
+    eventually("asked for") { work(WidgetWork.once(without)).isNotEmpty() }
+    assertEquals(emptyList<WorkInfo>(), work(WidgetWork.once(with)))
+  }
+
+  @Test
+  fun `the server is back, for a widget that waits for it`() {
+    val (with, without) = bind(WidgetKind.Random) to bind(WidgetKind.Random)
+    run(with, WidgetKind.Random)
+    pictures = false
+    link.value = ServerLink("https://photos.example", ServerState.Unreachable)
+    timelines.put(TimelineScope.Main(), listOf(photo(4)))
+    run(without, WidgetKind.Random)
+    assertEquals(NoPhoto.Unreachable, store[without].without)
+    started(with, without)
+    Thread.sleep(100)
+    link.value = ServerLink("https://photos.example", ServerState.Reachable)
+    eventually("asked for") { work(WidgetWork.once(without)).isNotEmpty() }
+    assertEquals(emptyList<WorkInfo>(), work(WidgetWork.once(with)))
+  }
+
+  @Test
+  fun `nothing of the session is left on the phone after it`() {
+    val widget = bind(WidgetKind.Memories)
+    blocking { store.set(widget, anna, WidgetSettings(PhotoChoice.Album(id(50)))) }
+    run(widget, WidgetKind.Memories)
+    val secrets = listOf(id(2), id(90)).map { "$it" }
+    fun found() = app.dataDir.walkTopDown().filter { it.isFile && "pictures" !in it.path }.filter { file -> file.readBytes().decodeToString().let { text -> secrets.any { it in text } } }.toList()
+    assertEquals("only where it is said", listOf(File(folder, "widgets.json")), found())
+    blocking { store.sessionEnd { }.onEnd(anna, SessionEnd.Expired) }
+    assertEquals(emptyList<File>(), found())
+    assertFalse(folder.list()!!.any { it.endsWith(".jpg") })
+  }
+}

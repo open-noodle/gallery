@@ -20,6 +20,7 @@ import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
 import androidx.glance.Image
 import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import androidx.glance.action.Action
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.CircularProgressIndicator
@@ -139,7 +140,7 @@ private fun WidgetFrame(open: Action?, content: @Composable () -> Unit) {
 
 @Composable
 private fun Photo(photo: ShownPhoto, bitmap: Bitmap, strings: Strings) {
-  Image(ImageProvider(bitmap), photo.description(strings), GlanceModifier.fillMaxSize().systemCorners(), ContentScale.Crop)
+  Image(ImageProvider(bitmap), photo.description(strings), GlanceModifier.fillMaxSize().systemCorners().semantics { testTag = "photo" }, ContentScale.Crop)
   val title = photo.title?.text(strings) ?: return
   Box(GlanceModifier.fillMaxSize().padding(8.dp), Alignment.BottomStart) {
     Text(
@@ -152,11 +153,14 @@ private fun Photo(photo: ShownPhoto, bitmap: Bitmap, strings: Strings) {
 /** [reason] null: sign in. Without [strings] the app did not start. */
 @Composable
 private fun Message(strings: Strings?, reason: NoPhoto?) {
-  Column(GlanceModifier.fillMaxSize().padding(12.dp), Alignment.CenterVertically, Alignment.CenterHorizontally) {
-    if (reason == NoPhoto.Loading) CircularProgressIndicator(GlanceModifier.size(24.dp), GlanceTheme.colors.primary)
+  // In two cells by two there is room for the icon or for large type.
+  val large = LocalContext.current.resources.configuration.fontScale > 1.3f
+  Column(GlanceModifier.fillMaxSize().padding(if (large) 8.dp else 12.dp), Alignment.CenterVertically, Alignment.CenterHorizontally) {
+    if (large && strings != null) Unit
+    else if (reason == NoPhoto.Loading) CircularProgressIndicator(GlanceModifier.size(24.dp), GlanceTheme.colors.primary)
     else Image(ImageProvider(R.drawable.widget_photo), null, GlanceModifier.size(28.dp), colorFilter = ColorFilter.tint(GlanceTheme.colors.primary))
     if (strings == null) return@Column
-    Spacer(GlanceModifier.height(8.dp))
+    if (!large) Spacer(GlanceModifier.height(8.dp))
     Text(
       strings.get(
         when (reason) {
@@ -168,7 +172,7 @@ private fun Message(strings: Strings?, reason: NoPhoto?) {
         },
       ),
       GlanceModifier.semantics { testTag = "message" },
-      TextStyle(GlanceTheme.colors.onSurface, 13.sp, textAlign = TextAlign.Center), maxLines = 4,
+      TextStyle(GlanceTheme.colors.onSurface, if (large) 11.sp else 13.sp, textAlign = TextAlign.Center), maxLines = if (large) 3 else 4,
     )
   }
 }

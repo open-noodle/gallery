@@ -86,6 +86,7 @@ import de.opennoodle.gallery.core.sync.Collections
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
 import de.opennoodle.gallery.feature.settings.themeSettings
+import de.opennoodle.gallery.feature.widget.LiveWidgetServer
 import de.opennoodle.gallery.feature.widget.WidgetStore
 import de.opennoodle.gallery.feature.widget.Widgets
 import de.opennoodle.gallery.feature.widget.sessionEnd
@@ -290,7 +291,7 @@ class AppCore(
   val selections = SelectionFiles(app.noBackupFilesDir.resolve("selections"))
 
   val widgets = Widgets(
-    app, scope, sessions, timelines, collections, sync, connection.link, images, { ApiCaller(connection.transport(it)) }, shownInWidgets, strings,
+    app, scope, sessions, timelines, collections, sync, connection.link, images, LiveWidgetServer { ApiCaller(connection.transport(it)) }, shownInWidgets, strings,
     appSettings.state.map { it.themeSettings }.stateIn(scope, SharingStarted.Eagerly, appSettings.state.value.themeSettings),
     { link -> Intent(app, MainActivity::class.java).apply { if (link != null) setAction(Intent.ACTION_VIEW).setData(link.toUri()) } },
     { connection.check() }, ::widgetProblem,
