@@ -25,7 +25,7 @@ mobile/test/domain/models/timeline_zoom_anchor_test.dart,9dbf9037118d,pure,14,to
 mobile/test/domain/models/value_codec_test.dart,6ad7fac5127c,pure,6,na,Dart EnumCodec persistence: Flutter store internals,
 mobile/test/domain/repositories/sync_stream_repository_test.dart,5e1dffb66715,database,6,ported,,"swift_test: ChangesTests, RemovalTests, SyncConformanceTests, SyncCoordinatorTests, SyncDeathTests, SyncEngineTests, SyncFixtureTests, SyncStateTests, SyncStreamTests, SyncValuesTests"
 mobile/test/domain/services/background_worker_service_test.dart,49105b849593,database,9,todo,,
-mobile/test/domain/services/local_sync_service_test.dart,ce85e49779c6,database,7,todo,,
+mobile/test/domain/services/local_sync_service_test.dart,ce85e49779c6,database,7,ported,,"swift_test: ScannerTests, ResourcesTests; per case"
 mobile/test/domain/services/log_service_test.dart,b3f0ee1a5086,database,5,todo,,
 mobile/test/domain/services/memory_service_test.dart,19d32bc32663,service,25,todo,,
 mobile/test/domain/services/people_service_test.dart,8a17095840b8,service,22,todo,,
@@ -143,7 +143,7 @@ mobile/test/infrastructure/repositories/viewer_visibility_test.dart,a5e68f3841e2
 mobile/test/medium/providers/view_in_timeline_destination_test.dart,71cbf96b8ed2,database,15,todo,,
 mobile/test/medium/repositories/backup_repository_test.dart,cfa3aec55a00,database,8,todo,,
 mobile/test/medium/repositories/local_album_repository_test.dart,1f0657f922cb,database,17,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart,91a0f3246a10,database,7,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart,91a0f3246a10,database,7,ported,,"swift_test: DeviceRowsTests, IdentityTests, BackupTests; per case; removal candidates are 33, the previous remote id 8"
 mobile/test/medium/repositories/memory_repository_test.dart,f673c33da74f,database,25,todo,,
 mobile/test/medium/repositories/partner_repository_test.dart,3a37681516db,database,27,todo,,
 mobile/test/medium/repositories/people_repository_test.dart,33950ecc402c,database,22,todo,,
@@ -157,7 +157,7 @@ mobile/test/medium/repositories/timeline_repository_test.dart,e7a443508a5b,datab
 mobile/test/medium/repositories/trashed_local_asset_repository_test.dart,e0aa52a8a780,database,33,na,Device trash mirroring: Android only (spec 7),
 mobile/test/medium/services/partner_service_test.dart,2b3748f36c24,database,27,todo,,
 mobile/test/medium/utils/datetime_clamp_type_test.dart,d1ff75cb2723,database,6,ported,,"swift_test: ValuesTests, SyncEntityTests"
-mobile/test/medium/utils/migrate_cloud_ids_test.dart,7f2fe3d0794f,database,7,todo,,
+mobile/test/medium/utils/migrate_cloud_ids_test.dart,7f2fe3d0794f,database,7,ported,,"swift_test: CloudIdsTests; but for ""unsupported"", which iOS 26 never is"
 mobile/test/models/photos_filter/filter_person_model_test.dart,995309bb956e,pure,22,todo,,
 mobile/test/models/search/search_filter_empty_test.dart,de2e377e388a,pure,21,todo,,
 mobile/test/models/search/search_filter_equality_test.dart,07ebab9cac63,pure,21,todo,,
@@ -301,7 +301,7 @@ mobile/test/providers/view_intent/view_intent_pending_provider_test.dart,9e49943
 mobile/test/repositories/album_api_repository_test.dart,b2f6b2e5c2c6,service,17,todo,,
 mobile/test/repositories/api_repository_lazy_resolution_test.dart,5f76f9cd717e,service,5,todo,,
 mobile/test/repositories/asset_api_repository_test.dart,2eea785914dc,service,16,todo,,
-mobile/test/repositories/asset_media_repository_test.dart,cf50f3ca7c56,database,7,todo,,
+mobile/test/repositories/asset_media_repository_test.dart,cf50f3ca7c56,database,16,todo,,
 mobile/test/repositories/auth_api_repository_test.dart,3c7df9cae664,service,5,todo,,
 mobile/test/repositories/memory_api_repository_test.dart,b687f0c6672e,service,25,todo,,
 mobile/test/repositories/person_api_repository_test.dart,4b5e4866c51a,service,22,todo,,
@@ -345,7 +345,7 @@ mobile/test/unit/presentation/partner_page_test.dart,8949ee78b193,widget,27,todo
 mobile/test/unit/repositories/settings_repository_test.dart,7edb0bb5d435,pure,29,todo,,
 mobile/test/unit/services/asset_service_test.dart,16f137e00320,database,13,todo,,
 mobile/test/unit/services/gallery_permission_service_test.dart,3074e906ae5c,service,18,todo,,
-mobile/test/unit/services/hash_service_test.dart,ce446868be23,service,7,todo,,
+mobile/test/unit/services/hash_service_test.dart,ce446868be23,service,7,ported,,swift_test: HasherTests; per case
 mobile/test/unit/services/remote_album_service_test.dart,0278a51fff4d,service,17,todo,,
 mobile/test/unit/utils/asset_filter_test.dart,035768c28397,pure,13,todo,,
 mobile/test/unit/utils/editor_test.dart,003763f000de,pure,34,todo,,

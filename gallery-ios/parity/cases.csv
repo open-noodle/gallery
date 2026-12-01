@@ -113,15 +113,15 @@ mobile/test/domain/services/background_worker_service_test.dart > onIosUpload > 
 mobile/test/domain/services/background_worker_service_test.dart > onIosUpload > does not list a new batch when the run times out before the remote sync finished,c913c596b97b,1,9,todo,,
 mobile/test/domain/services/background_worker_service_test.dart > onIosUpload > lists a new batch only after the remote sync finished,340e761541d4,1,9,todo,,
 mobile/test/domain/services/background_worker_service_test.dart > onIosUpload > resumes pending uploads without waiting for the remote sync,f1b757516f4b,1,9,todo,,
-mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - PlatformAsset conversion > toLocalAsset uses correct updatedAt timestamp,260b169eebec,1,7,todo,,
-mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets behavior > does not attempt restore when repository has no assets to restore,5ddf8ebdc419,1,7,todo,,
-mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets behavior > does not move local assets when repository finds nothing to trash,6417dfca3b6e,1,7,todo,,
-"mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets behavior > processes trashed snapshot, restores assets, and trashes local files",4dd0a8038107,1,7,todo,,
-mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets behavior > records only local assets that were moved to device trash,50c7bdda9b71,1,7,todo,,
-mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets gating > invokes syncTrashedAssets when Android flag enabled and permission granted,8ea0a6b0eeae,1,7,todo,,
-mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets gating > skips syncTrashedAssets on non-Android platforms,1ffc44de241b,1,7,todo,,
-mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets gating > skips syncTrashedAssets when MANAGE_MEDIA permission absent,4c017c3bd8d7,1,7,todo,,
-mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets gating > skips syncTrashedAssets when store flag disabled,9e5b6a7cf55a,1,7,todo,,
+mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - PlatformAsset conversion > toLocalAsset uses correct updatedAt timestamp,260b169eebec,1,7,ported,,swift_test: ResourcesTests; milliseconds whose second is the one the Flutter app sends
+mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets behavior > does not attempt restore when repository has no assets to restore,5ddf8ebdc419,1,33,na,Device trash mirroring: Android only (spec 7),
+mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets behavior > does not move local assets when repository finds nothing to trash,6417dfca3b6e,1,33,na,Device trash mirroring: Android only (spec 7),
+"mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets behavior > processes trashed snapshot, restores assets, and trashes local files",4dd0a8038107,1,33,na,Device trash mirroring: Android only (spec 7),
+mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets behavior > records only local assets that were moved to device trash,50c7bdda9b71,1,33,na,Device trash mirroring: Android only (spec 7),
+mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets gating > invokes syncTrashedAssets when Android flag enabled and permission granted,8ea0a6b0eeae,1,33,na,Device trash mirroring: Android only (spec 7),
+mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets gating > skips syncTrashedAssets on non-Android platforms,1ffc44de241b,1,33,na,Device trash mirroring: Android only (spec 7),
+mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets gating > skips syncTrashedAssets when MANAGE_MEDIA permission absent,4c017c3bd8d7,1,33,na,Device trash mirroring: Android only (spec 7),
+mobile/test/domain/services/local_sync_service_test.dart > LocalSyncService - syncTrashedAssets gating > skips syncTrashedAssets when store flag disabled,9e5b6a7cf55a,1,33,na,Device trash mirroring: Android only (spec 7),
 mobile/test/domain/services/sync_linked_album_service_test.dart > builds on the root isolate without a cancellationProvider override,ceb2501d95a7,1,32,todo,,
 mobile/test/domain/services/sync_linked_album_service_test.dart > manageLinkedAlbums runs from the UI without a cancellation signal,626c3fdd07f5,1,32,todo,,
 mobile/test/domain/services/sync_stream_service_test.dart > SyncStreamService - Sync Migration > ensure that <2.5.0 migrations run,077f229f8ede,1,6,na,"Re-fetches what earlier Flutter versions stored wrongly. The native database starts from nothing, with its own session",
@@ -240,9 +240,9 @@ mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembe
 mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > block present: the server decision wins over the role,6947c3529ed5,1,18,todo,,
 mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > space not loaded: owner only,3721e3e5a4fa,1,18,todo,,
 mobile/test/infrastructure/repositories/local_album_repository_test.dart > getAll > sorts albums by backupSelection & isIosSharedAlbum,179e8a3e4b98,1,17,todo,,
-mobile/test/infrastructure/repositories/local_album_repository_test.dart > processDelta > keeps an asset moved to another album that still holds other assets,fe756c198f3e,1,17,todo,,
-mobile/test/infrastructure/repositories/local_album_repository_test.dart > processDelta > replaces album membership with exactly what the delta reports,9d90a301e7e6,1,17,todo,,
-mobile/test/infrastructure/repositories/local_album_repository_test.dart > watchAll > re-emits when an album loses its assets,23a6bde09978,1,17,todo,,
+mobile/test/infrastructure/repositories/local_album_repository_test.dart > processDelta > keeps an asset moved to another album that still holds other assets,fe756c198f3e,1,7,ported,,swift_test: ScannerTests; aPhotoIsInSeveralAlbums
+mobile/test/infrastructure/repositories/local_album_repository_test.dart > processDelta > replaces album membership with exactly what the delta reports,9d90a301e7e6,1,7,ported,,swift_test: ScannerTests; aPhotoIsInSeveralAlbums
+mobile/test/infrastructure/repositories/local_album_repository_test.dart > watchAll > re-emits when an album loses its assets,23a6bde09978,1,7,ported,,swift_test: DeviceIndexTests; albumsAreToldAgainWhenTheyLoseAPhoto
 mobile/test/infrastructure/repositories/sync_api_repository_test.dart > #1243: SharedSpaceStacksV1 > is requested only when the server declares it,893cd4577a69,1,6,ported,,"swift_test: SyncRequestsTests, SyncFixtureTests"
 mobile/test/infrastructure/repositories/sync_api_repository_test.dart > #1243: SharedSpaceStacksV1 > its lines parse into the stack payloads,c2b60916ebfa,1,6,fixture,,swift_test: SyncFixtureTests
 mobile/test/infrastructure/repositories/sync_api_repository_test.dart > #763: AssetFavoritesV1 is requested ONLY behind a server declaration > a declaring server INCLUDES AssetFavoritesV1 regardless of its reported version,47d276ea2d71,1,6,ported,,"swift_test: SyncRequestsTests, SyncFixtureTests"
@@ -371,46 +371,46 @@ mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > in
 mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > returns asset in selected album that is not backed up,5c43e5110f67,1,8,todo,,
 mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > returns assets ordered by createdAt descending,1d77fde9fe22,1,8,todo,,
 mobile/test/medium/repositories/backup_repository_test.dart > getCandidates > returns empty list when no selected albums exist,550a02ff4973,1,8,todo,,
-mobile/test/medium/repositories/local_album_repository_test.dart > upsert > ${platform.name}: $scenario,5e92284a3923,1,17,todo,,
-mobile/test/medium/repositories/local_album_repository_test.dart > upsert > android: previous follows the uploads across two edits,3c1938bffc40,1,17,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > get > allows the current user to have access to multiple remote rows for one checksum (#29973),0063a30b240c,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > get > allows the same checksum to exist for multiple owners (#29973),c5f11e26aa0e,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > get > attaches remoteId to local asset automatically in simple scenarios,4716571d1443,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > get > reports local-only when only a partner has a remote copy (#29973),ea7f08d47403,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getPreviousRemoteId > finds the owned remote asset that has the previous checksum,1964ec7e35eb,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > combines excludedAlbumIds with keepMediaType correctly,83f0b43b7594,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset not in any album when album is excluded,5f68a71f8b9f,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset that is in both excluded and non-excluded album,dd216ab87db1,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset that is in both regular and iOS shared album,9038cc1d3075,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset when both local and remote are favorites,c79d52a79c86,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset when only local is favorite,0311e658a08a,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset when only remote is favorite,ddfee9b6185d,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes assets in iOS shared albums,2fe108757faf,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes assets in user-excluded albums,361e63f46b1c,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes assets that are in any of multiple excluded albums,cfcb7b8d9c81,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes assets with null checksum (not backed up),f17cbcec0c1a,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > handles multiple assets with same checksum,f126d0102408,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > includes all assets when excludedAlbumIds is empty,b7deabedd8a4,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > includes asset when neither local nor remote is favorite,e90d428f28f0,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > includes assets at exact cutoff date,4376b59c09f3,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > includes assets not in any album,6450de3a2302,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > includes favorites when keepFavorites is false,7d9fea071c5d,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > keepMediaType photosOnly returns only videos for deletion,21b919e6a2e4,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > keepMediaType videosOnly returns only photos for deletion,a873d35428b7,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > returns both photos and videos with keepMediaType.all,fa3ecf5e3822,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > returns empty list when no assets match criteria,e78987905f52,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > returns only assets that match all criteria,2f5248f7b245,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when adjustment_time does not match,271540c34082,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when cloudId does not match iCloudId,b8753b4f6a18,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when createdAt does not match,d17e46bf16a8,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when iCloudId is null,a98f038d8e69,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when latitude does not match,05f437140fca,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when local asset already has checksum,8f19f38c8622,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when longitude does not match,bc24c1d0ac13,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when one has null and other has value,302b22790688,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > handles no matching assets gracefully,a3812d31d31c,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > handles partial null metadata fields matching correctly,f3c5c66c07b5,1,7,todo,,
-mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > updates local asset checksum when all metadata matches,83f0bb285db0,1,7,todo,,
+mobile/test/medium/repositories/local_album_repository_test.dart > upsert > ${platform.name}: $scenario,5e92284a3923,1,7,changed,"Not the modification time but the adjustment time, date, size and file tell versions apart, and a hash survives a favorite (4.2)","swift_test: DeviceRowsTests, ScannerTests"
+mobile/test/medium/repositories/local_album_repository_test.dart > upsert > android: previous follows the uploads across two edits,3c1938bffc40,1,7,ported,,swift_test: DeviceRowsTests; thePreviousHashFollowsTheUploadsAcrossTwoEdits
+mobile/test/medium/repositories/local_asset_repository_test.dart > get > allows the current user to have access to multiple remote rows for one checksum (#29973),0063a30b240c,1,7,ported,,swift_test: IdentityTests; onlyOneOfTwoServerCopiesContinuesADevicePhoto
+mobile/test/medium/repositories/local_asset_repository_test.dart > get > allows the same checksum to exist for multiple owners (#29973),c5f11e26aa0e,1,7,ported,,swift_test: IdentityTests; aPartnersIdenticalPhotoIsAnotherPhoto
+mobile/test/medium/repositories/local_asset_repository_test.dart > get > attaches remoteId to local asset automatically in simple scenarios,4716571d1443,1,7,ported,,swift_test: IdentityTests; aPhotoThatTurnsOutToBeOneTheServerAlreadyShowsJoinsThatRow
+mobile/test/medium/repositories/local_asset_repository_test.dart > get > reports local-only when only a partner has a remote copy (#29973),ea7f08d47403,1,7,ported,,swift_test: BackupTests; anotherUsersCopyDoesNotBackAPhotoUp
+mobile/test/medium/repositories/local_asset_repository_test.dart > getPreviousRemoteId > finds the owned remote asset that has the previous checksum,1964ec7e35eb,1,8,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > combines excludedAlbumIds with keepMediaType correctly,83f0b43b7594,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset not in any album when album is excluded,5f68a71f8b9f,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset that is in both excluded and non-excluded album,dd216ab87db1,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset that is in both regular and iOS shared album,9038cc1d3075,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset when both local and remote are favorites,c79d52a79c86,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset when only local is favorite,0311e658a08a,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes asset when only remote is favorite,ddfee9b6185d,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes assets in iOS shared albums,2fe108757faf,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes assets in user-excluded albums,361e63f46b1c,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes assets that are in any of multiple excluded albums,cfcb7b8d9c81,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > excludes assets with null checksum (not backed up),f17cbcec0c1a,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > handles multiple assets with same checksum,f126d0102408,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > includes all assets when excludedAlbumIds is empty,b7deabedd8a4,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > includes asset when neither local nor remote is favorite,e90d428f28f0,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > includes assets at exact cutoff date,4376b59c09f3,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > includes assets not in any album,6450de3a2302,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > includes favorites when keepFavorites is false,7d9fea071c5d,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > keepMediaType photosOnly returns only videos for deletion,21b919e6a2e4,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > keepMediaType videosOnly returns only photos for deletion,a873d35428b7,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > returns both photos and videos with keepMediaType.all,fa3ecf5e3822,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > returns empty list when no assets match criteria,e78987905f52,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > getRemovalCandidates > returns only assets that match all criteria,2f5248f7b245,1,33,todo,,
+mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when adjustment_time does not match,271540c34082,1,7,ported,,swift_test: DeviceRowsTests; onlyTheSameEditInstantAndPlaceOfTheSameICloudPhotoMatches
+mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when cloudId does not match iCloudId,b8753b4f6a18,1,7,ported,,swift_test: DeviceRowsTests; onlyTheSameEditInstantAndPlaceOfTheSameICloudPhotoMatches
+mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when createdAt does not match,d17e46bf16a8,1,7,ported,,swift_test: DeviceRowsTests; onlyTheSameEditInstantAndPlaceOfTheSameICloudPhotoMatches
+mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when iCloudId is null,a98f038d8e69,1,7,ported,,swift_test: DeviceRowsTests; onlyTheSameEditInstantAndPlaceOfTheSameICloudPhotoMatches
+mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when latitude does not match,05f437140fca,1,7,ported,,swift_test: DeviceRowsTests; onlyTheSameEditInstantAndPlaceOfTheSameICloudPhotoMatches
+mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when local asset already has checksum,8f19f38c8622,1,7,ported,,swift_test: DeviceRowsTests; aHashReadFromTheBytesIsNotReplacedAndReadingThemEndsTheInheritance
+mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when longitude does not match,bc24c1d0ac13,1,7,ported,,swift_test: DeviceRowsTests; onlyTheSameEditInstantAndPlaceOfTheSameICloudPhotoMatches
+mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > does not update when one has null and other has value,302b22790688,1,7,ported,,swift_test: DeviceRowsTests; onlyTheSameEditInstantAndPlaceOfTheSameICloudPhotoMatches
+mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > handles no matching assets gracefully,a3812d31d31c,1,7,ported,,swift_test: DeviceRowsTests; onlyTheSameEditInstantAndPlaceOfTheSameICloudPhotoMatches
+mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > handles partial null metadata fields matching correctly,f3c5c66c07b5,1,7,ported,,swift_test: DeviceRowsTests; onlyTheSameEditInstantAndPlaceOfTheSameICloudPhotoMatches
+mobile/test/medium/repositories/local_asset_repository_test.dart > reconcileHashesFromCloudId > updates local asset checksum when all metadata matches,83f0bb285db0,1,7,ported,,swift_test: DeviceRowsTests; aPhotoOfANewPhoneTakesTheServersChecksum
 "mobile/test/medium/repositories/sync_stream_folder_test.dart > SyncResetV1 > clears shared space album folders, which no cascade can reach with FKs off",20559a899f2b,1,6,changed,A reset keeps rows visible until the resync is complete; every remote table is swept,"swift_test: SyncStateTests, SyncFixtureTests"
 mobile/test/medium/repositories/sync_stream_folder_test.dart > SyncResetV1 > clears the space row alongside it,bdd9d48c2504,1,6,changed,A reset keeps rows visible until the resync is complete; every remote table is swept,"swift_test: SyncStateTests, SyncFixtureTests"
 mobile/test/medium/repositories/sync_stream_folder_test.dart > deleteSharedSpaceAlbumFoldersV1 > H-02: removes the named folder rows,cf6ce5b8d90c,1,6,fixture,,swift_test: SyncFixtureTests
@@ -690,14 +690,14 @@ mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissio
 mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > is permanently denied when only one of photos and videos is permanently denied,35b19de9799d,1,18,todo,,
 "mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > Gallery > stays limited when media location is granted, but photos or video is limited",5f5cabd5d8e3,1,18,todo,,
 mobile/test/unit/services/gallery_permission_service_test.dart > DevicePermissionService > does not ask for videos when photos was refused,fff6c37ab42a,1,18,todo,,
-mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > batches by size limit,dc1033280cbf,1,7,todo,,
-mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > handles failed hashes,083964a8da11,1,7,todo,,
-mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > handles mixed success and failure in batch,7fdab423d75a,1,7,todo,,
-mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > handles null hash results,f02e8e11b293,1,7,todo,,
-mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > processes assets when available,9bda2ac037d7,1,7,todo,,
-mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > skips albums with no assets to hash,c971d66ac895,1,7,todo,,
-mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > skips empty batches,111ec51e2663,1,7,todo,,
-mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > uses allowNetworkAccess based on album backup selection,1af2e64582b2,1,7,todo,,
+mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > batches by size limit,dc1033280cbf,1,7,ported,,swift_test: HasherTests; whatWasHashedIsStoredInBatches
+mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > handles failed hashes,083964a8da11,1,7,ported,,swift_test: HasherTests; oneThatCannotBeReadStopsNobody
+mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > handles mixed success and failure in batch,7fdab423d75a,1,7,ported,,swift_test: HasherTests; oneThatCannotBeReadStopsNobody
+mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > handles null hash results,f02e8e11b293,1,7,ported,,swift_test: HasherTests; oneThatCannotBeReadStopsNobody
+mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > processes assets when available,9bda2ac037d7,1,7,ported,,swift_test: HasherTests; everyPhotoThatShowsIsHashed
+mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > skips albums with no assets to hash,c971d66ac895,1,7,ported,,swift_test: HasherTests; everyPhotoThatShowsIsHashed
+mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > skips empty batches,111ec51e2663,1,7,ported,,swift_test: HasherTests; everyPhotoThatShowsIsHashed
+mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > uses allowNetworkAccess based on album backup selection,1af2e64582b2,1,7,changed,"A photo that is only in iCloud is fetched when the upload rules allow it, not whenever its album is selected (4.5)",swift_test: HasherTests; withLeaveTheyAreFetchedOneAtATime
 mobile/test/unit/utils/semver_test.dart > SemVer > Compares equal versions correctly,edcae4ef78b2,1,5,todo,,
 mobile/test/unit/utils/semver_test.dart > SemVer > Compares major version correctly,cf933ccbf606,1,5,todo,,
 mobile/test/unit/utils/semver_test.dart > SemVer > Compares minor version correctly,eb8fa85d65ff,1,5,todo,,

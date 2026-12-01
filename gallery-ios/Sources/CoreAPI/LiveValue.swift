@@ -14,6 +14,7 @@ public final class LiveValue<Value: Sendable & Equatable>: Sendable {
   package init(_ value: Value) { state = Mutex(State(value: value)) }
 
   public var value: Value { state.withLock { $0.value } }
+  var readers: Int { state.withLock { $0.streams.count } }
 
   /// The value now and each one after it; one that was replaced before it was read is left out.
   public func values() -> AsyncStream<Value> {
@@ -25,7 +26,11 @@ public final class LiveValue<Value: Sendable & Equatable>: Sendable {
         continuation.yield(state.value)
         return state.next
       }
-      continuation.onTermination = { [weak self] _ in _ = self?.state.withLock { $0.streams.removeValue(forKey: id) } }
+      // Later and elsewhere: whoever cancels a task holds a lock of it while this runs, and the same lock is needed to wake the
+      // task, which happens in ours. Taking ours here could wait for ever.
+      continuation.onTermination = { [weak self] _ in
+        Task.detached { _ = self?.state.withLock { $0.streams.removeValue(forKey: id) } }
+      }
     }
   }
 
