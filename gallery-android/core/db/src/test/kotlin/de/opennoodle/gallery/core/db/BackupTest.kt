@@ -5,6 +5,13 @@ import de.opennoodle.gallery.core.api.BackupCounts
 import de.opennoodle.gallery.core.api.BackupCursor
 import de.opennoodle.gallery.core.api.BackupSummary
 import de.opennoodle.gallery.core.api.BackupWork
+import de.opennoodle.gallery.core.api.DeviceAlbumId
+import de.opennoodle.gallery.core.api.DeviceFileType
+import de.opennoodle.gallery.core.api.FileHash
+import de.opennoodle.gallery.core.api.JournalMarks
+import de.opennoodle.gallery.core.api.ServerCopy
+import de.opennoodle.gallery.core.api.SyncedCopy
+import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.db.World.Companion.NOON
 import de.opennoodle.gallery.core.db.World.Companion.millis
 import de.opennoodle.gallery.core.model.Session
@@ -330,6 +337,125 @@ class BackupTest {
     }
   }
 
+  // What the uploader asks
+
+  @Test
+  fun `an item says all that is sent with it`() = synced {
+    album("selected", AlbumSelection.Selected)
+    val row = file("clip", "selected", type = "video", extension = ".mp4")
+    db.write { execute("UPDATE device_asset SET duration_ms = 1500, is_favorite = 1 WHERE row_key = ?1", row) }
+    val item = page().items.single()
+    assertEquals(listOf(DeviceFileType.Video, ".mp4", 1_500L, true), listOf(item.type, item.extension, item.durationMs, item.isFavorite))
+    assertEquals(DeviceAlbumId("external_primary", "selected"), item.album)
+  }
+
+  @Test
+  fun `any file that can be read is found, selected or not, and one whose card is out is not`() = synced {
+    album("unchosen")
+    val row = file("photo", "unchosen", checksum = null)
+    val key = DeviceKey("external_primary", "v1", 100)
+    assertEquals(row, db.read { backupItem(key) }!!.row.low)
+    assertNull(db.read { backupItem(key.copy(storeVersion = "v2")) })
+    db.write { execute("UPDATE device_asset SET available = 0") }
+    assertNull(db.read { backupItem(key) })
+    db.write { execute("UPDATE device_asset SET available = 1") }
+    db.write { execute("INSERT INTO device_missing_volume VALUES ('external_primary')") }
+    assertNull(db.read { backupItem(key) })
+  }
+
+  @Test
+  fun `the best copy of some bytes, the user's own alone`() = synced {
+    suspend fun copy(bytes: String) = db.read { syncedCopy(session, World.sha1(bytes)) }
+    assertEquals(SyncedCopy(ServerCopy.None), copy("x"))
+    asset("partner's", owner = "partner", checksum = "x")
+    assertEquals(SyncedCopy(ServerCopy.None), copy("x"))
+    asset("trashed", checksum = "x", deleted = true)
+    assertEquals(SyncedCopy(ServerCopy.Trashed, id("trashed")), copy("x"))
+    asset("locked", checksum = "x", visibility = "locked", library = "one")
+    assertEquals(SyncedCopy(ServerCopy.Locked, id("locked")), copy("x"))
+    asset("archived", checksum = "x", visibility = "archive", library = "two")
+    assertEquals(SyncedCopy(ServerCopy.Untrashed, id("archived")), copy("x"))
+    db.write { beginReset() }
+    assertEquals(SyncedCopy(ServerCopy.None), copy("x"))
+  }
+
+  @Test
+  fun `a synced asset by its id, whoever owns it, and not once it is stale`() = synced {
+    asset("theirs", owner = "partner", checksum = "x", deleted = true)
+    val found = db.read { syncedAsset(session, id("theirs")) }!!
+    assertEquals(listOf(id("partner"), true, false), listOf(found.owner, found.isTrashed, found.isLocked))
+    assertEquals(World.sha1("x").toList(), found.sha1.toList())
+    assertNull(db.read { syncedAsset(session, id("unknown")) })
+    db.write { execute("UPDATE sync_state SET mark = mark + 1, completed_mark = mark + 1") }
+    assertNull(db.read { syncedAsset(session, id("theirs")) })
+  }
+
+  @Test
+  fun `every selected file comes with what the server has of it`() = synced {
+    album("selected", AlbumSelection.Selected)
+    album("excluded", AlbumSelection.Excluded)
+    asset("backed up")
+    asset("trashed", deleted = true)
+    asset("locked", visibility = "locked")
+    for (name in listOf("backed up", "trashed", "locked")) file("$name on device", "selected", checksum = "bytes of $name")
+    file("new", "selected")
+    file("unhashed", "selected", checksum = null)
+    file("scan", "selected", extension = ".djvu")
+    val broken = file("broken", "selected", checksum = null)
+    db.write { execute("UPDATE device_asset SET state = 'unreadable' WHERE row_key = ?1", broken) }
+    file("in excluded", "excluded")
+    db.write { acceptTypes(session.account, setOf(".JPG")) }
+    suspend fun page(after: BackupCursor?, limit: Int) = db.read { selectedFiles(session, after, limit) }
+    val all = page(null, 100).associate { fileName(it.item.row.low) to Triple(it.copy, it.isSupported, it.hash) }
+    assertEquals(
+      mapOf(
+        "backed up on device" to Triple(ServerCopy.Untrashed, true, FileHash.Hashed),
+        "trashed on device" to Triple(ServerCopy.Trashed, true, FileHash.Hashed),
+        "locked on device" to Triple(ServerCopy.Locked, true, FileHash.Hashed),
+        "new" to Triple(ServerCopy.None, true, FileHash.Hashed),
+        "unhashed" to Triple(ServerCopy.None, true, FileHash.Pending),
+        "scan" to Triple(ServerCopy.None, false, FileHash.Hashed),
+        "broken" to Triple(ServerCopy.None, true, FileHash.Unreadable),
+      ),
+      all,
+    )
+    val first = page(null, 3)
+    val second = page(first.last().item.let { BackupCursor(it.createdAt, it.row.low) }, 100)
+    assertEquals(all.keys, (first + second).map { fileName(it.item.row.low) }.toSet())
+    assertEquals(7, first.size + second.size)
+    db.write { beginReset() }
+    assertEquals(0, page(null, 100).size)
+  }
+
+  @Test
+  fun `what waits can be asked about by bytes and by file`() = synced {
+    album("selected", AlbumSelection.Selected)
+    album("unchosen")
+    asset("remote", checksum = "same")
+    file("twin 1", "selected", checksum = "twin")
+    file("twin 2", "selected", checksum = "twin")
+    file("twin 3", "unchosen", checksum = "twin")
+    file("backed up", "selected", checksum = "same")
+    val marks = JournalMarks(listOf("twin", "same", "other").map(World::sha1), (100L..103L).map { DeviceKey("external_primary", "v1", it) })
+    val (counts, marked) = DatabaseBackupFacts(db).marked(session, marks)!!
+    assertEquals(BackupCounts(3, 1, 0, 2, 0, 0, 0), counts)
+    assertEquals(listOf(2, 0, 0), marked.bySha1)
+    assertEquals(listOf(true, true, false, false), marked.byFile)
+    db.write { beginReset() }
+    assertNull(DatabaseBackupFacts(db).marked(session, marks))
+  }
+
+  @Test
+  fun `a list of types that did not change changes nothing`() = synced {
+    db.write { acceptTypes(session.account, setOf(".jpg", ".MP4")) }
+    val version = db.version.value
+    db.write { acceptTypes(session.account, setOf(".mp4", ".jpg")) }
+    assertEquals(version, db.version.value)
+    db.write { acceptTypes(session.account.copy(local = "other"), setOf(".heic")) }
+    db.write { acceptTypes(session.account, null) }
+    assertEquals(listOf(".heic"), db.read { query("SELECT extension FROM server_media_type") { it.text(0) } })
+  }
+
   // Pages
 
   @Test
@@ -357,7 +483,7 @@ class BackupTest {
 
   @Test
   fun `work looks rows up, it scans no more than the device's own index`() = synced {
-    for ((sql, scans) in listOf(WORK to emptyList(), COUNTS to listOf("SCAN files"))) {
+    for ((sql, scans) in listOf(WORK to emptyList(), COUNTS to listOf("SCAN files"), SELECTED_FILES to emptyList())) {
       val plan = db.read { query("EXPLAIN QUERY PLAN $sql") { it.text(3) } }
       assertEquals(scans, plan.filter { it.startsWith("SCAN") } - "SCAN sync_state")
       assertEquals(plan.toString(), 0, plan.count { "TEMP B-TREE" in it })
