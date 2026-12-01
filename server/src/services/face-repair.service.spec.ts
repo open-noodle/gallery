@@ -50,10 +50,7 @@ describe(FaceRepairService.name, () => {
         localPath: '/preview.jpg',
         cleanup: vi.fn(),
       });
-      mocks.media.decodeImage.mockResolvedValue({
-        data: Buffer.from('img'),
-        info: { width: 100, height: 100, channels: 3, format: 'jpeg', size: 0, premultiplied: false },
-      } as any);
+      mocks.media.decodeImage.mockResolvedValue({ width: 100, height: 100, [Symbol.dispose]: () => {} } as any);
       mocks.media.generateThumbnail.mockImplementation(async (_input, _options, output) => {
         await writeFile(output, Buffer.from('crop'));
       });
@@ -76,10 +73,7 @@ describe(FaceRepairService.name, () => {
         localPath: '/preview.jpg',
         cleanup: vi.fn(),
       });
-      mocks.media.decodeImage.mockResolvedValue({
-        data: Buffer.from('img'),
-        info: { width: 100, height: 100, channels: 3, format: 'jpeg', size: 0, premultiplied: false },
-      } as any);
+      mocks.media.decodeImage.mockResolvedValue({ width: 100, height: 100, [Symbol.dispose]: () => {} } as any);
       mocks.media.generateThumbnail.mockImplementation(async (_input, _options, output) => {
         await writeFile(output, Buffer.from('crop'));
       });
