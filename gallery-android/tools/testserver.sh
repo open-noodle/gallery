@@ -9,7 +9,7 @@
 #   testserver.sh up|down|stop|start|status|reverse [variant …]   (all variants when none is named)
 #
 # "up" also creates the accounts below. "stop" and "start" take the server away and bring it back with its data. "reverse"
-# makes the same addresses work on the device $ANDROID_SERIAL names. "down" removes this script's projects and nothing else.
+# makes the same addresses work on the emulator $ANDROID_SERIAL names, and lets its Chrome skip the welcome screens. "down" removes this script's projects and nothing else.
 #
 set -euo pipefail
 
@@ -80,6 +80,8 @@ for variant in "$@"; do
       adb="${ANDROID_HOME:?}/platform-tools/adb"
       "$adb" -s "${ANDROID_SERIAL:?}" reverse "tcp:$port" "tcp:$port" >/dev/null
       "$adb" -s "$ANDROID_SERIAL" reverse "tcp:$idp" "tcp:$idp" >/dev/null
+      "$adb" -s "$ANDROID_SERIAL" shell "echo '_ --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
+      "$adb" -s "$ANDROID_SERIAL" shell am set-debug-app --persistent com.android.chrome
       ;;
     *) echo "usage: testserver.sh up|down|stop|start|status|reverse [gallery|old|immich …]" >&2; exit 1 ;;
   esac

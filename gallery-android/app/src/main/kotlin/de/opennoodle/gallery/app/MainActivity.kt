@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.app
 
-import de.opennoodle.gallery.core.api.LogLevel
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.view.ViewTreeObserver
@@ -9,37 +10,61 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import de.opennoodle.gallery.feature.connect.ConnectScreen
-import de.opennoodle.gallery.feature.connect.ConnectState
+import de.opennoodle.gallery.app.platform.LanguageSetting
+import de.opennoodle.gallery.core.api.LogLevel
+import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.connect.ServerVersion
+import de.opennoodle.gallery.feature.connect.ConnectModel
+import de.opennoodle.gallery.feature.connect.OAuthBrowser
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.ProvideMotionPolicy
 import de.opennoodle.gallery.ui.motion.rememberHaptics
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
   private val graph by lazy { (application as GalleryApp).graph }
   private val model: MainViewModel by viewModels {
     viewModelFactory {
       initializer {
-        MainViewModel(createSavedStateHandle(), graph.session) {
+        MainViewModel(createSavedStateHandle(), graph.scope.async { graph.core.await().sessions }) {
           graph.log.write(LogLevel.Info, "link", "a link nothing handles")
         }
       }
     }
   }
+  private val connect: ConnectModel by viewModels {
+    viewModelFactory {
+      initializer {
+        ConnectModel(
+          createSavedStateHandle(),
+          graph.scope.async { graph.core.await().signIn },
+          checkNotNull(ServerVersion.parse(BuildConfig.GALLERY_VERSION)),
+        )
+      }
+    }
+  }
+  private lateinit var browser: OAuthBrowser
+
+  override fun attachBaseContext(base: Context) = super.attachBaseContext(LanguageSetting.wrap(base))
 
   override fun onCreate(savedInstanceState: Bundle?) {
     enableEdgeToEdge()
     super.onCreate(savedInstanceState)
+    browser = OAuthBrowser(this, this, ComponentName(this, OAuthCallbackActivity::class.java), ::answered)
+    lifecycleScope.launch { connect.pages.collect { if (!browser.open(it)) connect.noBrowser() } }
     if (savedInstanceState == null) open(intent)
     keepSplashUntilReady()
     setContent {
@@ -48,11 +73,9 @@ class MainActivity : ComponentActivity() {
         ProvideMotionPolicy {
           CompositionLocalProvider(LocalHaptics provides rememberHaptics()) {
             GalleryTheme {
-              state?.let {
-                ConnectScreen(
-                  ConnectState(getString(R.string.app_name), BuildConfig.VERSION_NAME, pending = it.pending),
-                  Modifier.semantics { testTagsAsResourceId = true },
-                )
+              state?.let { main ->
+                LaunchedEffect(main.session is SessionState.Active) { if (main.session is SessionState.Active) browser.done() }
+                AppContent(graph, model, connect, main, this, Modifier.semantics { testTagsAsResourceId = true })
               }
             }
           }
@@ -67,7 +90,15 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun open(intent: Intent) {
-    if (intent.action == Intent.ACTION_VIEW) intent.dataString?.let(model::open)
+    when (intent.action) {
+      Intent.ACTION_VIEW -> intent.dataString?.let(model::open)
+      OAuthCallbackActivity.ACTION -> answered(intent.dataString)
+    }
+  }
+
+  private fun answered(callback: String?) {
+    browser.done()
+    connect.oauthAnswered(callback)
   }
 
   private fun keepSplashUntilReady() {

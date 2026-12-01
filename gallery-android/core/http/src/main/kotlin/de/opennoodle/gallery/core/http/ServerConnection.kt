@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import okhttp3.Call
@@ -99,6 +100,12 @@ class ServerConnection(
         current()
         if (foreground.value) reachability.check()
       }
+    }
+    // A session may have been ended on the server while no screen was up; nothing else may ask for a while.
+    scope.launch {
+      combine(foreground, reachability.state) { up, state -> up && state == ServerState.Reachable }
+        .distinctUntilChanged()
+        .collect { if (it) current()?.let(::confirm) }
     }
   }
 

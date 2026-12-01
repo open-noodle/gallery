@@ -1,0 +1,360 @@
+package de.opennoodle.gallery.feature.connect
+
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.rest.connect.FindResult
+import de.opennoodle.gallery.core.rest.connect.FoundServer
+import de.opennoodle.gallery.core.rest.connect.OAuthRequest
+import de.opennoodle.gallery.core.rest.connect.OAuthStart
+import de.opennoodle.gallery.core.rest.connect.PendingPassword
+import de.opennoodle.gallery.core.rest.connect.ServerVersion
+import de.opennoodle.gallery.core.rest.connect.SignIn
+import de.opennoodle.gallery.core.rest.connect.SignInResult
+import de.opennoodle.gallery.core.rest.connect.VersionMismatch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.Json
+
+/** What the user is asked before going on. */
+sealed interface Question {
+  /** Null when nothing was typed yet but an address. */
+  data class PlainHttp(val server: String) : Question
+
+  data class Redirect(val from: String, val to: String) : Question
+}
+
+sealed interface Problem {
+  data class Find(val reason: FindResult.Reason) : Problem
+  data object EmptyAddress : Problem
+
+  /** The server refused; [message] is its own wording. */
+  data class Refused(val message: String?) : Problem
+  data object Unreachable : Problem
+  data object WrongPassword : Problem
+  data object Demo : Problem
+  data object OAuthOff : Problem
+  data object OAuthUnreachable : Problem
+  data class OAuth(val message: String?) : Problem
+  data object NoBrowser : Problem
+  data object NotSaved : Problem
+  data class PasswordNotChanged(val message: String?) : Problem
+}
+
+enum class Busy { Find, Password, OAuth, Demo, ChangePassword }
+
+enum class InvalidEmail { LeadingSpace, TrailingSpace, NoEmail }
+
+sealed interface Step {
+  data object Address : Step
+
+  data class Login(
+    val address: String,
+    val password: Boolean,
+    /** The server's own wording for its button; null without OAuth. */
+    val oauth: String?,
+    val message: String?,
+    val mismatch: VersionMismatch?,
+    /** The server did not say how it signs in. */
+    val unknown: Boolean,
+  ) : Step
+
+  data class ChangePassword(val name: String) : Step
+}
+
+data class ConnectState(
+  val address: String,
+  val email: String,
+  val step: Step = Step.Address,
+  val busy: Busy? = null,
+  val problem: Problem? = null,
+  val question: Question? = null,
+  val passwordChanged: Boolean = false,
+)
+
+/** The sign-in form. Address, e-mail, step and a running OAuth attempt survive the process; passwords are never saved. */
+class ConnectModel(
+  private val saved: SavedStateHandle,
+  private val signIn: Deferred<SignIn>,
+  /** The Gallery version this app speaks, for the warning. */
+  private val speaks: ServerVersion,
+  scope: CoroutineScope? = null,
+) : ViewModel() {
+  private val scope = scope ?: viewModelScope
+  private var server: FoundServer? = saved.get<String>(SERVER)?.let { json.decodeFromString(it) }
+  private var oauth: OAuthRequest? = saved.get<String>(OAUTH)?.let { json.decodeFromString(it) }
+  private var pending: PendingPassword? = null
+  private var work: Job? = null
+  private var allowedPlain: String? = saved[PLAIN]
+  private var whenAllowed: (() -> Unit)? = null
+
+  private val current = MutableStateFlow(
+    ConnectState(saved[ADDRESS] ?: "", saved[EMAIL] ?: "", server?.let(::login) ?: Step.Address),
+  )
+  val state: StateFlow<ConnectState> = current.asStateFlow()
+
+  private val browser = Channel<String>(Channel.CONFLATED)
+
+  /** Pages to open for OAuth. */
+  val pages: Flow<String> = browser.receiveAsFlow()
+
+  init {
+    if (saved.get<String>(ADDRESS) == null) {
+      this.scope.launch {
+        val last = signIn.await().lastServer.value ?: return@launch
+        if (current.value.address.isEmpty()) setAddress(last)
+      }
+    }
+  }
+
+  fun setAddress(text: String) {
+    saved[ADDRESS] = text
+    current.update { it.copy(address = text, problem = null) }
+  }
+
+  fun setEmail(text: String) {
+    saved[EMAIL] = text
+    current.update { it.copy(email = text, problem = null) }
+  }
+
+  fun emailError(): InvalidEmail? = emailError(current.value.email)
+
+  fun find() {
+    val text = current.value.address
+    if (text.isBlank()) return problem(Problem.EmptyAddress)
+    start(Busy.Find) { signIn ->
+      if (!signIn.isAddress(text)) return@start problem(Problem.Find(FindResult.Reason.InvalidAddress))
+      if (signIn.exposesSecrets(text) && allowedPlain != text) return@start ask(Question.PlainHttp(text.substringAfterLast('@'))) {
+        allow(text)
+        find()
+      }
+      found(signIn.find(text))
+    }
+  }
+
+  fun password(password: String) {
+    val server = server ?: return
+    val email = current.value.email
+    if (emailError() != null) return
+    overHttp(server) {
+      start(Busy.Password) { it.withPassword(server, email, password).let { result -> finish(result, Problem.WrongPassword) } }
+    }
+  }
+
+  fun demo() = start(Busy.Demo) { signIn ->
+    val server = (signIn.findDemo() as? FindResult.Found)?.server ?: return@start problem(Problem.Demo)
+    when (val result = signIn.withDemo(server)) {
+      SignInResult.SignedIn -> reset()
+      else -> problem(Problem.Demo)
+    }
+  }
+
+  fun oauth() {
+    val server = server ?: return
+    overHttp(server) {
+      start(Busy.OAuth) { signIn ->
+        when (val start = signIn.startOAuth(server)) {
+          is OAuthStart.Ready -> {
+            remember(start.request)
+            browser.send(start.request.url)
+          }
+          OAuthStart.Disabled -> problem(Problem.OAuthOff)
+          is OAuthStart.Failed -> problem(if (start.error.isSilence) Problem.Unreachable else Problem.OAuthUnreachable)
+        }
+      }
+    }
+  }
+
+  /** [callback] is null when the browser was closed. The answer may still come, so the attempt is kept. */
+  fun oauthAnswered(callback: String?) {
+    if (callback == null) return
+    val request = oauth
+    val server = server
+    if (request == null || server == null) return
+    start(Busy.OAuth) { signIn ->
+      val result = signIn.finishOAuth(server, request, callback)
+      // An answer to something else does not use up the attempt.
+      if (result != SignInResult.Failed(AppError.Validation(null))) remember(null)
+      finish(result, Problem.OAuth(null))
+    }
+  }
+
+  fun noBrowser() {
+    remember(null)
+    problem(Problem.NoBrowser)
+  }
+
+  /** Reads how the server signs in, if that failed. */
+  fun retryOptions() {
+    val server = server ?: return
+    start(Busy.Find) { show(it.refresh(server)) }
+  }
+
+  fun changePassword(currentPassword: String, newPassword: String) {
+    val pending = pending ?: return
+    start(Busy.ChangePassword) { signIn ->
+      when (val error = signIn.changePassword(pending, currentPassword, newPassword)) {
+        null -> {
+          this.pending = null
+          current.update { it.copy(step = server?.let(::login) ?: Step.Address, passwordChanged = true) }
+        }
+        else -> problem(if (error.isSilence) Problem.Unreachable else Problem.PasswordNotChanged((error as? AppError.Validation)?.message))
+      }
+    }
+  }
+
+  /** False on the first step, where back leaves the app. */
+  fun back(): Boolean {
+    work?.cancel()
+    when (current.value.step) {
+      Step.Address -> return false
+      is Step.Login -> {
+        server = null
+        saved.remove<String>(SERVER)
+        remember(null)
+        current.update { it.copy(step = Step.Address, busy = null, problem = null, passwordChanged = false) }
+      }
+      is Step.ChangePassword -> {
+        pending?.let { given -> scope.launch { signIn.await().forget(given) } }
+        pending = null
+        current.update { it.copy(step = server?.let(::login) ?: Step.Address, busy = null, problem = null) }
+      }
+    }
+    return true
+  }
+
+  fun answer(yes: Boolean) {
+    val question = current.value.question ?: return
+    current.update { it.copy(question = null) }
+    val then = whenAllowed.also { whenAllowed = null }
+    if (!yes) return
+    when (question) {
+      is Question.PlainHttp -> then?.invoke()
+      is Question.Redirect -> {
+        setAddress(question.to)
+        find()
+      }
+    }
+  }
+
+  private fun overHttp(server: FoundServer, then: () -> Unit) {
+    if (!server.isPlainHttp || allowedPlain == server.address) return then()
+    ask(Question.PlainHttp(server.address)) {
+      allow(server.address)
+      then()
+    }
+  }
+
+  private fun allow(address: String) {
+    allowedPlain = address
+    saved[PLAIN] = address
+  }
+
+  private fun ask(question: Question, then: (() -> Unit)? = null) {
+    whenAllowed = then
+    current.update { it.copy(question = question) }
+  }
+
+  private fun found(result: FindResult) = when (result) {
+    is FindResult.Found -> show(result.server)
+    is FindResult.Redirects -> ask(Question.Redirect(result.from, result.to))
+    is FindResult.Failed -> problem(Problem.Find(result.reason))
+  }
+
+  private fun show(found: FoundServer) {
+    server = found
+    saved[SERVER] = json.encodeToString(FoundServer.serializer(), found)
+    current.update { it.copy(step = login(found), passwordChanged = false) }
+  }
+
+  private fun login(server: FoundServer): Step.Login {
+    val features = server.facts.features
+    val config = server.facts.config
+    return Step.Login(
+      address = server.address,
+      // Not read is not off: a password can always be tried.
+      password = features?.passwordLogin ?: true,
+      oauth = if (features?.oauth == true) config?.oauthButtonText?.ifEmpty { null } ?: "OAuth" else null,
+      message = config?.loginPageMessage?.ifBlank { null },
+      mismatch = server.facts.version?.let { VersionMismatch.of(it, speaks) },
+      unknown = features == null,
+    )
+  }
+
+  private fun finish(result: SignInResult, refused: Problem) {
+    when (result) {
+      SignInResult.SignedIn -> reset()
+      SignInResult.Cancelled -> Unit
+      is SignInResult.MustChangePassword -> {
+        pending = result.pending
+        current.update { it.copy(step = Step.ChangePassword(result.pending.name), passwordChanged = false) }
+      }
+      is SignInResult.Failed -> problem(
+        when (val error = result.error) {
+          AppError.Unauthorized -> refused
+          is AppError.Validation -> if (refused is Problem.OAuth) Problem.OAuth(error.message) else Problem.Refused(error.message)
+          is AppError.Bug -> Problem.NotSaved
+          else -> if (error.isSilence) Problem.Unreachable else refused
+        },
+      )
+    }
+  }
+
+  private val AppError.isSilence get() = this == AppError.Offline || this == AppError.Unreachable || this == AppError.LocalNetworkNotAllowed
+
+  /** Signed in: the next time this form is needed it starts over. */
+  private fun reset() {
+    server = null
+    pending = null
+    listOf(SERVER, OAUTH, EMAIL, ADDRESS, PLAIN).forEach { saved.remove<String>(it) }
+    oauth = null
+    current.value = ConnectState(current.value.address, "")
+  }
+
+  private fun remember(request: OAuthRequest?) {
+    oauth = request
+    if (request == null) saved.remove<String>(OAUTH) else saved[OAUTH] = json.encodeToString(OAuthRequest.serializer(), request)
+  }
+
+  private fun problem(problem: Problem) = current.update { it.copy(problem = problem) }
+
+  /** One thing at a time; a second tap does nothing. */
+  private fun start(busy: Busy, block: suspend (SignIn) -> Unit) {
+    if (current.value.busy != null) return
+    current.update { it.copy(busy = busy, problem = null) }
+    work = scope.launch {
+      try {
+        block(signIn.await())
+      } finally {
+        current.update { if (it.busy == busy) it.copy(busy = null) else it }
+      }
+    }
+  }
+
+  companion object {
+    private const val ADDRESS = "connect.address"
+    private const val EMAIL = "connect.email"
+    private const val SERVER = "connect.server"
+    private const val OAUTH = "connect.oauth"
+    private const val PLAIN = "connect.plain"
+    private val json = Json { ignoreUnknownKeys = true }
+
+    fun emailError(email: String): InvalidEmail? = when {
+      email.isEmpty() -> null
+      email.endsWith(' ') -> InvalidEmail.TrailingSpace
+      email.startsWith(' ') -> InvalidEmail.LeadingSpace
+      ' ' in email || '@' !in email -> InvalidEmail.NoEmail
+      else -> null
+    }
+  }
+}

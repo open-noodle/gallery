@@ -16,6 +16,10 @@ Needs JDK 21, Node and `jq` on the PATH (mise provides the first two), and an An
 | `./gradlew :app:generateReleaseBaselineProfile` | refresh the Baseline and Startup Profiles on a device |
 | `./gradlew :app:recordApkSize -Plabel=slice-N` | add the release size to `bench/apk-size.tsv` |
 
+| `tools/testserver.sh up` | throwaway servers: current Gallery, an older one, stock Immich, each with an identity provider |
+| `mise //gallery-android:e2e` | sign-in against those servers on the emulator `ANDROID_SERIAL` names |
+| `GNA_TESTSERVERS=1 ./gradlew :core:rest:test` | the same servers without a device |
+
 A release build is signed with `GALLERY_PREVIEW_KEYSTORE`, `GALLERY_PREVIEW_KEYSTORE_PASSWORD`, `GALLERY_PREVIEW_KEY_ALIAS`
 and `GALLERY_PREVIEW_KEY_PASSWORD`, or with the debug key when the first is unset.
 

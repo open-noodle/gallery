@@ -361,6 +361,33 @@ class ServerConnectionTest {
     eventually("expired") { sessions.state.value == SessionState.Expired(alice) }
   }
 
+  @Test
+  fun `a screen notices that the session was ended while none was up`() {
+    connect()
+    signIn()
+    foreground.value = true
+    eventually("asked") { "/api/users/me" in server.paths }
+    foreground.value = false
+    server.endNow()
+    Thread.sleep(200)
+    foreground.value = true
+    eventually("expired") { sessions.state.value == SessionState.Expired(alice) }
+  }
+
+  @Test
+  fun `a proxy's cookie and the token go together`() {
+    val jar = ProxyCookies(SealedFile(java.io.File(folder.root, "c"), MemoryCipher(), ProxyCookies.serializer) { throw it })
+    ServerConnection(scope, sessions, galleryHttpClient(ClientIdentity("1", "m"), log, jar), { headers }, network, foreground, log).also { connection = it }
+    signIn()
+    server.answers["/api/x"] = { json("{}").newBuilder().addHeader("Set-Cookie", "CF_Authorization=abc; Path=/").build() }
+    get()
+    get()
+    assertEquals(
+      "CF_Authorization=abc; immich_access_token=a-token; immich_auth_type=password; immich_is_authenticated=true",
+      server.requests.last().headers["Cookie"],
+    )
+  }
+
   // Reachability
 
   @Test
@@ -425,6 +452,21 @@ class ServerConnectionTest {
     assertTrue(runBlocking { connection.check() })
     assertNull(get())
     assertStaysSignedIn(session)
+  }
+
+  @Test
+  fun `a page is not an image either, and fails what comes after it`() {
+    connect()
+    val session = signIn()
+    server.answers["/api/assets/1/thumbnail"] = { page() }
+    try {
+      connection.client.newCall(connection.request(session, listOf("assets", "1", "thumbnail")).build()).execute().close()
+      fail("taken for an image")
+    } catch (e: ServerUnavailable) {
+      assertEquals(AppError.Unreachable, e.error)
+    }
+    assertEquals(AppError.Unreachable, get())
+    assertEquals(1, server.requests.size)
   }
 
   @Test

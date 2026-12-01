@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 
 /** A server that answered. Its endpoint may hold a proxy's password, so it never shows in text. */
 @Serializable
-class FoundServer internal constructor(internal val endpoint: String, val address: String, val isPlainHttp: Boolean, val facts: ServerFacts) {
+class FoundServer(internal val endpoint: String, val address: String, val isPlainHttp: Boolean, val facts: ServerFacts) {
   internal fun with(facts: ServerFacts) = FoundServer(endpoint, address, isPlainHttp, facts)
 
   override fun toString() = "FoundServer($facts)"
@@ -36,10 +36,10 @@ sealed interface SignInResult {
   data class Failed(val error: AppError) : SignInResult
 }
 
-class PendingPassword internal constructor(internal val server: FoundServer, internal val token: String, val name: String)
+class PendingPassword(internal val server: FoundServer, internal val token: String, val name: String)
 
 @Serializable
-class OAuthRequest internal constructor(val url: String, internal val state: String, internal val verifier: String)
+class OAuthRequest(val url: String, internal val state: String, internal val verifier: String)
 
 sealed interface OAuthStart {
   class Ready(val request: OAuthRequest) : OAuthStart

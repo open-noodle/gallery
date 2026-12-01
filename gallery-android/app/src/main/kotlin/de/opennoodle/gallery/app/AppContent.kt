@@ -1,0 +1,220 @@
+package de.opennoodle.gallery.app
+
+import android.app.Activity
+import android.content.ClipData
+import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.core.content.FileProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.core.api.LogLevel
+import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.feature.connect.ConnectActions
+import de.opennoodle.gallery.feature.connect.ConnectFrame
+import de.opennoodle.gallery.feature.connect.ConnectModel
+import de.opennoodle.gallery.feature.connect.ConnectScreen
+import de.opennoodle.gallery.feature.connect.ConnectedScreen
+import de.opennoodle.gallery.feature.connect.ConnectedState
+import de.opennoodle.gallery.feature.connect.Step
+import de.opennoodle.gallery.feature.settings.AdvancedActions
+import de.opennoodle.gallery.feature.settings.AdvancedScreen
+import de.opennoodle.gallery.feature.settings.AdvancedState
+import de.opennoodle.gallery.feature.settings.CertificateMessage
+import de.opennoodle.gallery.feature.settings.HeadersScreen
+import de.opennoodle.gallery.feature.settings.LanguageScreen
+import de.opennoodle.gallery.feature.settings.LogsScreen
+import de.opennoodle.gallery.feature.settings.SettingsScreen
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.Spring
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+/** The first screen, which the session decides, and the pages above it. The shell of slice 12 takes over from here. */
+@Composable
+fun AppContent(graph: AppGraph, model: MainViewModel, connect: ConnectModel, main: MainState, activity: Activity, modifier: Modifier = Modifier) {
+  val core by produceState<AppGraph.Core?>(null) { value = graph.core.await() }
+  val ready = core ?: return
+  val states = rememberSaveableStateHolder()
+  Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    val page = main.pages.lastOrNull()
+    if (page == null) {
+      if (main.session is SessionState.Active) Connected(graph, ready, model) else Connect(main, connect, model)
+    } else {
+      BackPage(page, model::pop) {
+        states.SaveableStateProvider("$page") { Page(page, graph, ready, model, activity) }
+      }
+    }
+  }
+}
+
+@Composable
+private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel) {
+  val state by connect.state.collectAsStateWithLifecycle()
+  BackHandler(state.step != Step.Address) { connect.back() }
+  val actions = remember(connect, model) {
+    object : ConnectActions {
+      override fun setAddress(text: String) = connect.setAddress(text)
+      override fun find() = connect.find()
+      override fun setEmail(text: String) = connect.setEmail(text)
+      override fun password(password: String) = connect.password(password)
+      override fun oauth() = connect.oauth()
+      override fun demo() = connect.demo()
+      override fun retryOptions() = connect.retryOptions()
+      override fun changePassword(current: String, new: String) = connect.changePassword(current, new)
+      override fun answer(yes: Boolean) = connect.answer(yes)
+      override fun back() {
+        connect.back()
+      }
+      override fun openSettings() = model.push(Route.Settings)
+    }
+  }
+  val name = androidx.compose.ui.res.stringResource(R.string.app_name)
+  ConnectScreen(ConnectFrame(name, BuildConfig.VERSION_NAME, main.pending, main.session is SessionState.Expired), state, actions)
+}
+
+@Composable
+private fun Connected(graph: AppGraph, core: AppGraph.Core, model: MainViewModel) {
+  val link by core.connection.link.collectAsStateWithLifecycle()
+  val facts by core.facts.state.collectAsStateWithLifecycle()
+  val name = androidx.compose.ui.res.stringResource(R.string.app_name)
+  ConnectedScreen(
+    ConnectedState(name, core.sessions.secret?.user, link, facts),
+    onSettings = { model.push(Route.Settings) },
+    onSignOut = { graph.scope.launch { core.signIn.signOut() } },
+  )
+}
+
+@Composable
+private fun Page(page: Route, graph: AppGraph, core: AppGraph.Core, model: MainViewModel, activity: Activity) {
+  val scope = rememberCoroutineScope()
+  val back = model::pop
+  when (page) {
+    Route.Settings -> SettingsScreen({ back() }, { model.push(it) })
+    Route.LanguageSettings -> LanguageScreen(graph.strings.shipped, graph.language.current(), { graph.language.choose(it, activity) }, { back() })
+    Route.AdvancedSettings -> Advanced(graph, core, model, activity)
+    Route.HeaderSettings -> {
+      val headers by core.settings.headers.collectAsStateWithLifecycle()
+      HeadersScreen(headers, { graph.scope.launch { core.settings.setHeaders(it) }; back() }, { back() })
+    }
+    Route.Logs -> {
+      var lines by remember { mutableStateOf<List<String>?>(null) }
+      LaunchedEffect(Unit) { lines = core.appLog.read(LOG_LINES) }
+      LogsScreen(
+        lines,
+        onShare = { scope.launch { share(core, activity) } },
+        onClear = {
+          scope.launch {
+            core.appLog.clear()
+            lines = core.appLog.read(LOG_LINES)
+          }
+        },
+        onBack = { back() },
+      )
+    }
+    // Destinations arrive with their slices.
+    else -> LaunchedEffect(page) { back() }
+  }
+}
+
+@Composable
+private fun Advanced(graph: AppGraph, core: AppGraph.Core, model: MainViewModel, activity: Activity) {
+  val level by core.appLog.level.collectAsStateWithLifecycle()
+  val headers by core.settings.headers.collectAsStateWithLifecycle()
+  val certificate by core.settings.certificate.collectAsStateWithLifecycle()
+  var message by remember { mutableStateOf<CertificateMessage?>(null) }
+  val actions = remember(core) {
+    object : AdvancedActions {
+      override fun setLevel(level: LogLevel) {
+        graph.scope.launch { core.appLog.setLevel(level) }
+      }
+
+      override fun openHeaders() = model.push(Route.HeaderSettings)
+
+      override fun importCertificate(file: android.net.Uri, password: String) {
+        graph.scope.launch {
+          val bytes = withContext(Dispatchers.IO) {
+            try {
+              activity.contentResolver.openInputStream(file)?.use { it.readNBytes(MAX_CERTIFICATE) }
+            } catch (_: IOException) {
+              null
+            }
+          }
+          val imported = bytes != null && core.settings.importCertificate(bytes, password)
+          message = if (imported) CertificateMessage.Imported else CertificateMessage.Invalid
+        }
+      }
+
+      override fun useInstalledCertificate(alias: String) {
+        graph.scope.launch { core.settings.useInstalledCertificate(alias) }
+      }
+
+      override fun removeCertificate() {
+        graph.scope.launch {
+          core.settings.removeCertificate()
+          message = CertificateMessage.Removed
+        }
+      }
+    }
+  }
+  AdvancedScreen(AdvancedState(level, headers, certificate, message), actions, { model.pop() })
+}
+
+private suspend fun share(core: AppGraph.Core, activity: Activity) {
+  val file = activity.cacheDir.resolve("shared/gallery-log.txt")
+  withContext(Dispatchers.IO) {
+    file.parentFile?.mkdirs()
+    file.outputStream().use { core.appLog.export(it) }
+  }
+  val uri = FileProvider.getUriForFile(activity, "${BuildConfig.APPLICATION_ID}.files", file)
+  val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+  send.clipData = ClipData.newRawUri(null, uri)
+  activity.startActivity(Intent.createChooser(send, null))
+}
+
+/** A page that follows the back gesture and leaves with it. */
+@Composable
+private fun BackPage(page: Route, onBack: () -> Unit, content: @Composable () -> Unit) {
+  val policy = LocalMotionPolicy.current
+  val progress = remember(page) { Animatable(0f) }
+  PredictiveBackHandler { events ->
+    try {
+      events.collect { if (!policy.reduced) progress.snapTo(it.progress) }
+      onBack()
+    } catch (e: CancellationException) {
+      progress.animateTo(0f, policy.movement(Spring.Recoil))
+      throw e
+    }
+  }
+  Box(
+    Modifier.fillMaxSize().graphicsLayer {
+      val scale = 1f - BACK_SHRINK * progress.value
+      scaleX = scale
+      scaleY = scale
+    },
+  ) { content() }
+}
+
+private const val BACK_SHRINK = .1f
+private const val LOG_LINES = 2_000
+private const val MAX_CERTIFICATE = 1_000_000

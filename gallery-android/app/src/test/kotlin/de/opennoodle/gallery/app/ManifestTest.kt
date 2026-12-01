@@ -50,7 +50,19 @@ class ManifestTest {
   }
 
   @Test
-  fun `the preview claims neither links nor the sign-in callback of the Flutter app`() {
-    assertEquals(0, xml("AndroidManifest.xml").getElementsByTagName("data").length)
+  fun `the preview claims no link, and the sign-in callback only while it waits for one, never the branded one`() {
+    val claims = application.getElementsByTagName("data").elements().map { it to (it.parentNode.parentNode as Element) }
+    val (data, activity) = claims.single()
+    assertEquals("app.immich", data.getAttribute("android:scheme"))
+    assertEquals(".OAuthCallbackActivity", activity.getAttribute("android:name"))
+    assertEquals("false", activity.getAttribute("android:enabled"))
+  }
+
+  @Test
+  fun `other apps get only what is handed to them`() {
+    val provider = application.getElementsByTagName("provider").elements().single()
+    assertEquals("false", provider.getAttribute("android:exported"))
+    val paths = xml("res/xml/shared_files.xml").childNodes.elements()
+    assertEquals(listOf("cache-path" to "shared/"), paths.map { it.tagName to it.getAttribute("path") })
   }
 }
