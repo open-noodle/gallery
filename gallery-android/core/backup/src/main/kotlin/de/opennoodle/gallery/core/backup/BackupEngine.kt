@@ -199,7 +199,7 @@ class BackupEngine(
   /** One after the other is over: an upload that ended, however it did. */
   private class Finished(val job: UploadJob, val end: End)
 
-  private enum class End { Uploaded, Failed, Trouble, Withdrawn, Quota, Unauthorized, NoServer, JournalBroken, SessionOver }
+  private enum class End { Uploaded, Failed, Outdated, Trouble, Withdrawn, Quota, Unauthorized, NoServer, JournalBroken, SessionOver }
 
   private inner class Run(private val session: Session, private val loop: Loop) {
     private val account = session.account
@@ -207,6 +207,7 @@ class BackupEngine(
     private var uploaded = 0
     private var failures = 0
     private var inARow = 0
+    private var outdated = 0
     private var stop: Stop? = null
     private var deviceId = ""
     private val finished = Channel<Finished>(Channel.UNLIMITED)
@@ -402,6 +403,7 @@ class BackupEngine(
         End.Uploaded -> {
           uploaded++
           inARow = 0
+          outdated = 0
           room = room?.left?.let { Room(it - done.job.version.size) } ?: room
           synchronized(lock) { holders.filter { it.loop === loop }.forEach { it.uploads++ } }
           notifier.onProgress(RunProgress(uploaded, running.value.values.toList()))
@@ -409,6 +411,11 @@ class BackupEngine(
         End.Failed -> {
           failures++
           inARow = 0
+        }
+        End.Outdated -> {
+          failures++
+          // A store that was rebuilt has none of the files that are indexed. Once: if it does not help, it is something else.
+          if (++outdated == OUTDATED) device.refresh()
         }
         End.Trouble -> {
           failures++
@@ -633,7 +640,7 @@ class BackupEngine(
       if (job.kind != UploadKind.Automatic && (why == GaveUp.Gone || why == GaveUp.Unreadable)) {
         manualFailed(journal.manualFailed(account, job.source, if (why == GaveUp.Gone) AttemptError.Gone else AttemptError.Unreadable, null))
       }
-      return End.Failed
+      return if (why == GaveUp.Unreadable) End.Failed else End.Outdated
     }
 
     private suspend fun refused(job: UploadJob, sent: Sent.Refused): End {
@@ -796,6 +803,7 @@ class BackupEngine(
     const val CONFIRM = 60_000L
 
     const val OUTLOOK = 20
+    const val OUTDATED = 5
     const val KEEP_ATTEMPTS = 30 * Backoff.LONGEST
 
     /** How many bytes are worth telling anybody. */

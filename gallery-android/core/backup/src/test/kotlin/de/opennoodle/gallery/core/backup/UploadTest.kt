@@ -580,6 +580,21 @@ class UploadTest : BackupTest() {
   }
 
   @Test
+  fun `a store that was rebuilt since it was indexed is looked at again, and not file by file`() = app {
+    repeat(40) { phone.add("$it.jpg") }
+    setUp(me)
+    index()
+    syncs()
+    phone.reset()
+    val result = run()
+    assertTrue("$result", result.failed < 12)
+    // Under their new ids they are what they were.
+    index()
+    run()
+    assertEquals(40, names().size)
+  }
+
+  @Test
   fun `a motion photo is one file`() = app {
     phone.add("motion.jpg", content = "photo and video")
     phone.row = { defaultRow(it).copy(style = de.opennoodle.gallery.core.api.PlaybackStyle.LivePhoto) }

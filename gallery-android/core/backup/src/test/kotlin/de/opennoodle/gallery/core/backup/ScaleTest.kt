@@ -46,12 +46,12 @@ class ScaleTest : BackupTest() {
   }
 
   @Test
-  fun `a plan of 100,000`() = app {
+  fun `a plan of 100,000`() = app(limit = 300_000) {
     setUp(me)
     syncs()
     val checksums = fill(100_000)
     val known = checksums.filterIndexed { i, _ -> i % 20 == 0 }.map { Accepted(Sha1(it), RemoteId(1, 1), Relation.Other, false, 0, 0, null) }
-    for (entry in known) journal.accept(account, entry, emptyList(), emptyList())
+    timed("written down", 120_000) { for (entry in known) journal.accept(account, entry, emptyList(), emptyList()) }
     val runtime = Runtime.getRuntime()
     System.gc()
     val before = runtime.totalMemory() - runtime.freeMemory()
@@ -73,8 +73,8 @@ class ScaleTest : BackupTest() {
     val status = timed("the totals", 10_000) { status() }
     assertEquals(listOf(100_000, 5_000, 95_000), status.totals!!.let { listOf(it.total, it.keptAsDuplicate, it.waiting) })
     timed("the first photos of a run", 10_000) {
-      onUploads { Cloud.error(500, "x") }
-      run()
+      cloud.before = { if (it.isCheck()) Cloud.error(500, "x") else null }
+      assertEquals(Stop.Blocked(GlobalReason.ServerUnreachable), run().stop)
     }
     println("peak ${peak / 1_000_000} MB")
   }

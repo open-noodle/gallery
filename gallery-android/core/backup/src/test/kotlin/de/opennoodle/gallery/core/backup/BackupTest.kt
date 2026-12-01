@@ -25,10 +25,10 @@ abstract class BackupTest {
   }
 
   /** A new process of the app each time; what is in memory of the last is gone. */
-  fun app(install: Install = this.install, killAt: (String) -> Boolean = { false }, parallel: Int = 1, stall: Long = 90_000, block: suspend App.() -> Unit) = runBlocking {
+  fun app(install: Install = this.install, killAt: (String) -> Boolean = { false }, parallel: Int = 1, stall: Long = 90_000, limit: Long = 60_000, block: suspend App.() -> Unit) = runBlocking {
     App(install, cloud.address, killAt, UploadLimits(parallel = parallel, check = 10, page = 25, stallMillis = stall)).use { app ->
       try {
-        withTimeout(60_000) { app.block() }
+        withTimeout(limit) { app.block() }
       } catch (e: Throwable) {
         println(app.logged.joinToString("\n"))
         println(cloud.requests)
