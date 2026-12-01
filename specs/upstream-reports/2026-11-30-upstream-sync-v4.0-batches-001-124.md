@@ -117,3 +117,48 @@ Backup `backup/rolling-v40-pre-172-1130`. The viewer's archive, delete, restore 
 - A description or rating edit now emits `AssetUpdate` with the server's answer, read without the Space being viewed. `canEdit`
   and `resolvedSpaceId` are resolved by the server for a non-owner; people can resolve to another Space of the viewer's.
 - **test.skip**: three cases on upstream's command palette.
+
+## Chunk 5: immich-33520 to immich-33643 (23 commits, up to `c670a053dfb`)
+
+Backup `backup/rolling-v40-pre-195`.
+
+- **Search response** (immich-33591): `SearchAssetResponseDto.total` stays (decided 2026-11-30), from a Gallery extension shape.
+- **Sync**: `PendingResetV1` is requested only from a server that declares it.
+- `SharedLinkCreateModal.spec.ts` is upstream's; Gallery's moved to `SharedLinkCreateModal.gallery.spec.ts`.
+
+## Chunk 6: immich-33598 to immich-33728 (30 commits, up to `24f34078cf6`)
+
+Backup `backup/rolling-v40-pre-224`.
+
+- **Server migration** `1795654396198-AssetOriginalPathByteOrder` (upstream): `asset.originalPath` becomes `COLLATE "C"` and its
+  index is rebuilt, which rewrites index data on a large library. The `originalPath` filter casts back to the default collation,
+  as upstream does, with Gallery's escaping.
+- **Library scan** (immich-33527): upstream's walkrs scan; Gallery still emits `LibraryAssetsCreate`.
+- **Bulk change date, description and location** are upstream's actions. The Space selection toolbar, which edits other members'
+  photos, keeps its own copies under `gallery/timeline/actions/`. Helpers upstream removed or unexported and Gallery uses moved
+  under `gallery/`, except `EditManager` and `EditAction`, which stay exported in upstream's file.
+- **Mobile scrubber**: upstream scrolls a segment to the top itself, so Gallery's top-sliver heights are gone.
+- **@immich/ui** 0.95.1: the patch applies unchanged and is renamed.
+
+## Chunk 7: immich-33735 to immich-33612 (24 commits, up to `669f0db8759`)
+
+Backup `backup/rolling-v40-pre-254`.
+
+- **sharp is gone** (immich-33735, immich-33757): the server decodes and encodes in a Rust addon linked to the base image's
+  libvips 8.19. Gallery's colour adjustment, cleanup and cover scoring, and video frame tiles moved to
+  `native/crates/native_core/src/gallery.rs` and its node binding. Upstream Rust changes: one `pub(crate)` and two `mod` lines.
+  - An adjusted photo's thumbnails are SDR even when the photo is HDR, and are adjusted from 8-bit pixels.
+  - Tiles for video detection are 4:4:4 JPEGs (4:2:0 before).
+  - Quality scoring keeps sharp's order of steps; HDR (PQ) previews are scored tone-mapped. `cleanup-analysis.pin.spec.ts`
+    pins a PNG decode only, not JPEG or WebP shrink-on-load.
+  - Building or running the server outside the base image needs libvips 8.19.
+- **Favorites** (immich-32019): the bulk action stays per user. `updateAssetFavoritesMutation` emits `AssetsUpdate`.
+- **Faces** (immich-33761): the viewer passes `assetFaces`; `faceManager` is gone.
+- **Search page**: archiving from the command palette now removes the photo when the page shows the timeline only.
+- **Space badges**: the `AlbumDelete` listener is removed. Nothing had emitted that event since immich-32668.
+- **Passkeys** (immich-33452, immich-33453): the app opens the server's web page and returns on `app.immich`, the scheme Gallery
+  registers beside its own.
+- **Docs lint** (immich-33700): turned off in `docs-build.yml`; Gallery's pages have 357 findings.
+- **Revert validation**: a PR's server is built as a whole image, because it can no longer be overlaid on another one.
+- **test.skip**: the three `/buy` license cases, the search page's rating filter. Two filtered-view expectations differ: archiving
+  from favorites or a tag removes the photo, because Gallery lists the timeline there.
