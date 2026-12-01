@@ -43,7 +43,7 @@ class ServerSignIn(
   private val settings: NetworkSettings,
   private val network: NetworkState,
   private val redactor: Redactor,
-  private val demoServer: String,
+  private val demoServer: String = SignIn.DEMO,
 ) : SignIn {
   private val client = base.newBuilder().callTimeout(Duration.ofSeconds(30)).build()
   private val discovery = Discovery(base) { headers() }

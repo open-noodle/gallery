@@ -4,6 +4,10 @@ import de.opennoodle.gallery.core.api.ClientCertificate
 import de.opennoodle.gallery.core.api.CustomHeader
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.http.FakeServer.Companion.json
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import okhttp3.Request
 import okhttp3.tls.HandshakeCertificates
@@ -154,6 +158,38 @@ class CredentialsTest {
     assertFalse("hush" in "$stored${stored.headers}" || "photos.test" in "$stored")
     cipher.lost = true
     assertEquals(StoredNetwork(), settings().state.value)
+  }
+
+  @Test
+  fun `the log's level is the stored one, and a change is kept and works at once`() = runBlocking {
+    val file = SealedFile(File(folder.root, "network"), cipher, StoredNetwork.serializer()) { }
+    val scope = CoroutineScope(Dispatchers.Default)
+    fun book(log: FileLog) = LogBook(log, NetworkSettings(file), scope, Dispatchers.Default)
+    val first = FileLog({ File(folder.root, "log") }, Redactor())
+    val book = book(first)
+    assertEquals(LogLevel.Info, first.level)
+    book.setLevel(LogLevel.Error)
+    assertEquals(LogLevel.Error, first.level)
+    val second = FileLog({ File(folder.root, "log") }, Redactor())
+    assertEquals(LogLevel.Error, book(second).level.value)
+    assertEquals(LogLevel.Error, second.level)
+    scope.cancel()
+  }
+
+  @Test
+  fun `what was logged is in what is read and exported, though the disk is slow`() = runBlocking {
+    val disk = Dispatchers.IO.limitedParallelism(1)
+    val log = FileLog({ Thread.sleep(200); File(folder.root, "log") }, Redactor(), executor = disk.asExecutor())
+    val scope = CoroutineScope(Dispatchers.Default)
+    val book = LogBook(log, NetworkSettings(SealedFile(File(folder.root, "network"), cipher, StoredNetwork.serializer()) { }), scope, disk) { listOf("about") }
+    log.write(LogLevel.Warning, "t", "just now")
+    assertTrue("just now" in book.read(10).single())
+    val out = java.io.ByteArrayOutputStream()
+    book.export(out)
+    assertEquals(listOf("about", "just now"), out.toString(Charsets.UTF_8).trim().lines().map { it.substringAfter("t: ") })
+    book.clear()
+    assertEquals(emptyList<String>(), book.read(10))
+    scope.cancel()
   }
 
   @Test

@@ -4,8 +4,12 @@ import de.opennoodle.gallery.core.api.CustomHeader
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.rest.api.TagsApi
+import de.opennoodle.gallery.core.rest.api.UsersApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -280,6 +284,35 @@ class SignInTest {
     for (secret in listOf("alice-token", "wrong", web.hostName, "u@test")) assertFalse("$secret in $text", secret in text)
   }
 
+  @Test
+  fun `calls made ready before sign-in go to the server of the moment`() = runBlocking {
+    val users = UsersApi(ApiCaller(rig().connection.transport))
+    val tags = TagsApi(ApiCaller(rig().connection.transport))
+    try {
+      tags.getAllTags()
+      throw AssertionError("signed out")
+    } catch (e: AppException) {
+      assertEquals(AppError.Unauthorized, e.error)
+    }
+    answers["/api/tags"] = { json("[]") }
+    password()
+    assertEquals(0, tags.getAllTags().size)
+    assertEquals(1, sent("/api/tags").size)
+    val other = MockWebServer().apply {
+      dispatcher = web.dispatcher
+      start()
+    }
+    val server = (rig().signIn.find("${other.url("/")}") as FindResult.Found).server
+    login(bob, "bob-token")
+    password(server)
+    requests.clear()
+    tags.getAllTags()
+    assertEquals(other.port, sent("/api/tags").single().url.port)
+    assertTrue("bob-token" in sent("/api/tags").single().headers["Cookie"].orEmpty())
+    assertEquals(other.port, runCatching { users.getMyUser() }.let { sent("/api/users/me").last().url.port })
+    other.close()
+  }
+
   // Forced password change: non-admins, password login, ends at sign-in
 
   private fun mustChange(more: String = ""): SignInResult {
@@ -342,7 +375,8 @@ class SignInTest {
     val server = (rig().signIn.findDemo() as FindResult.Found).server
     assertEquals(SignInResult.SignedIn, rig().signIn.withDemo(server))
     val request = sent("/api/auth/demo-login").single()
-    assertEquals(listOf("POST", null, 0L), listOf(request.method, request.headers["Authorization"], request.bodySize))
+    assertEquals(listOf("POST", null, null, 0L), listOf(request.method, request.headers["Authorization"], request.headers["Cookie"], request.bodySize))
+    assertEquals("https://demo.opennoodle.de", SignIn.DEMO)
     assertEquals("demo-token", rig().sessions.secret?.token)
   }
 

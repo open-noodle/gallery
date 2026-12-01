@@ -64,7 +64,7 @@ class ConnectModelTest {
     override suspend fun findDemo() = found.also { calls += "findDemo" }
     override suspend fun withPassword(server: FoundServer, email: String, password: String) =
       result.also { calls += "password ${server.address} $email $password"; onCall() }
-    override suspend fun withDemo(server: FoundServer) = result.also { calls += "demo" }
+    override suspend fun withDemo(server: FoundServer) = result.also { calls += "demo"; onCall() }
     override suspend fun startOAuth(server: FoundServer) = oauth.also { calls += "startOAuth"; onCall() }
     override suspend fun finishOAuth(server: FoundServer, request: OAuthRequest, callback: String) =
       result.also { calls += "finishOAuth ${server.address} ${request.url} $callback"; onCall() }
@@ -335,6 +335,21 @@ class ConnectModelTest {
     model.setAddress("x")
     model.demo()
     assertEquals(Problem.Demo, model.now.problem)
+  }
+
+  @Test
+  fun `the demo finishes while the form changes under it, and only once`() = runTest {
+    fake.found = FindResult.Found(https)
+    val answer = CompletableDeferred<Unit>()
+    fake.onCall = { answer.await() }
+    val model = model()
+    model.demo()
+    assertEquals(Busy.Demo, model.now.busy)
+    model.setAddress("typed meanwhile")
+    model.demo()
+    answer.complete(Unit)
+    assertEquals(listOf("findDemo", "demo"), fake.calls)
+    assertNull(model.now.busy)
   }
 
   // OAuth

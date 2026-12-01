@@ -85,6 +85,8 @@ interface SignIn {
   suspend fun signOut()
 
   companion object {
+    const val DEMO = "https://demo.opennoodle.de"
+
     /**
      * What every identity provider has registered. Branding also registers `de.opennoodle.gallery`, for the Flutter app
      * alone (`specs/2026-07-13-oauth-mobile-callback-dual-scheme.md`).
