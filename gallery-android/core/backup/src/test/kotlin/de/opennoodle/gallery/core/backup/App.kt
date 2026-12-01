@@ -36,6 +36,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -161,7 +162,12 @@ class App(
     conditions.network.value = android.network
     conditions.foreground.value = android.visible
     BackgroundBackup(
-      scope, engine, sessions, device, sync, conditions, android, clock = { install.clock }, steps = watch, log = { text, e -> logged += "$text ${e?.stackTraceToString() ?: ""}" },
+      scope, engine, sessions, device, sync, conditions, android, clock = { install.clock },
+      pause = { millis ->
+        install.clock += millis
+        delay(20)
+      },
+      steps = watch, log = { text, e -> logged += "$text ${e?.stackTraceToString() ?: ""}" },
     ).also { backgroundIsOn = true }
   }
   private var backgroundIsOn = false

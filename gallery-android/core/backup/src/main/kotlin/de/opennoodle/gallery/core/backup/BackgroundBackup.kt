@@ -94,6 +94,7 @@ class BackgroundBackup(
   private val jobs: BackgroundJobs,
   private val notifier: BackupNotifier = BackupNotifier.None,
   private val clock: () -> Long = System::currentTimeMillis,
+  private val pause: suspend (millis: Long) -> Unit = { delay(it) },
   private val steps: Steps = Steps { },
   private val log: (String, Throwable?) -> Unit = { _, _ -> },
 ) {
@@ -403,34 +404,39 @@ class BackgroundBackup(
 
   private suspend fun upload(reason: RunReason, session: Session, took: (RunResult) -> Unit) {
     var patience = if (reason == RunReason.Transfer) PATIENCE.size else 0
+    var retries = RETRIES
     while (active == session) {
       val result = engine.run(reason)
       took(result)
       val retryIn = result.nextAt?.let { it - clock() }
       val why = (result.stop as? Stop.Blocked)?.reason
-      if (result.uploaded > 0 && reason == RunReason.Transfer) patience = PATIENCE.size
+      if (result.uploaded > 0) {
+        if (reason == RunReason.Transfer) patience = PATIENCE.size
+        retries = RETRIES
+      }
       when {
-        result.stop == Stop.Done && !isHashed() -> untilChanged()
+        result.stop == Stop.Done && moreHashed() -> Unit
         // One long run instead of two: Android counts them.
-        result.stop == Stop.Done && retryIn != null && retryIn <= SOON -> delay(retryIn.coerceAtLeast(1_000))
-        why in TRANSIENT && patience > 0 -> delay(PATIENCE[PATIENCE.size - patience--])
+        result.stop == Stop.Done && retryIn != null && retryIn <= SOON && retries-- > 0 -> pause(retryIn.coerceAtLeast(1_000))
+        why in TRANSIENT && patience > 0 -> pause(PATIENCE[PATIENCE.size - patience--])
         else -> return
       }
     }
   }
 
-  private suspend fun isHashed(): Boolean {
-    val hashing = device.hashing.first()
-    return hashing.phase !in HASHING || hashing.counts.let { it.waiting + it.rechecking } == 0
-  }
-
+  /** What cannot be read is no reason to wait for. */
   private suspend fun hashed() = device.hashing.first { status -> status.phase !in HASHING || status.counts.let { it.waiting + it.rechecking } == 0 }
 
-  /** Until there may be more to upload. */
-  private suspend fun untilChanged() {
-    val before = device.hashing.first().counts.hashed
-    withTimeoutOrNull(10.seconds) { device.hashing.first { it.counts.hashed != before || it.phase !in HASHING } }
-    delay(250.milliseconds)
+  /** Waits while checksums are made. True: there is more to look at than before. */
+  private suspend fun moreHashed(): Boolean {
+    val before = device.hashing.first()
+    if (before.phase !in HASHING || before.counts.let { it.waiting + it.rechecking } == 0) return false
+    while (true) {
+      // It begins a moment after the scan has found something.
+      val now = withTimeoutOrNull(NOTHING_HASHED) { device.hashing.first { it.counts.hashed != before.counts.hashed || it.phase !in HASHING } }
+      if (now != null) return now.counts.hashed != before.counts.hashed
+      if (device.hashing.first().phase != HashPhase.Running) return false
+    }
   }
 
   /** All that is selected is backed up, as far as a complete sync can tell. */
@@ -480,6 +486,8 @@ class BackgroundBackup(
 
     /** So many photos make a backup a large one. */
     const val MANY = 20
+    const val RETRIES = 5
+    val NOTHING_HASHED = 2.seconds
     val PATIENCE = listOf(5_000L, 15_000, 30_000, 60_000, 120_000)
     val TRANSIENT = setOf(GlobalReason.ServerUnreachable, GlobalReason.ServerTrouble, GlobalReason.Checking)
     val HASHING = setOf(HashPhase.Running, HashPhase.UpToDate)
