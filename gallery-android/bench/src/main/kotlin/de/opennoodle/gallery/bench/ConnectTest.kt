@@ -8,6 +8,9 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.net.InetAddress
+import java.net.Socket
+import java.util.regex.Pattern
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -15,14 +18,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
-import java.net.InetAddress
-import java.net.Socket
-import java.util.regex.Pattern
 
 /**
  * The build that ships against real servers: `tools/testserver.sh up`, `tools/testserver.sh reverse`, then run with the
@@ -92,9 +93,20 @@ class ConnectTest(private val variant: String, private val version: String, priv
     tag("signed-in", timeout)
   }
 
+  /** Only into a field that has the focus: the keyboard moves it while it comes, and its own key acts on the one that has it. */
   private fun type(tag: String, text: String) {
-    tag(tag).click()
-    tag(tag).text = text
+    for (attempt in 1..4) {
+      try {
+        tap(tag)
+        if (device.wait(Until.hasObject(By.res(tag).focused(true)), 3_000) != true) continue
+        device.waitForIdle()
+        tag(tag).text = text
+        return
+      } catch (e: StaleObjectException) {
+        if (attempt == 4) throw e
+      }
+    }
+    fail("$tag does not take the focus")
   }
 
   /** Where it is once it has come to rest: cards and the keyboard move what is below them. */

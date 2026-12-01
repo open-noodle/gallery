@@ -95,9 +95,20 @@ class BackupScreensTest {
     tag(tag).click()
   }
 
+  /** Only into a field that has the focus: the keyboard moves it while it comes, and its own key acts on the one that has it. */
   private fun type(tag: String, text: String) {
-    tag(tag).click()
-    tag(tag).text = text
+    for (attempt in 1..4) {
+      try {
+        tap(tag)
+        if (device.wait(Until.hasObject(By.res(tag).focused(true)), 3_000) != true) continue
+        device.waitForIdle()
+        tag(tag).text = text
+        return
+      } catch (e: StaleObjectException) {
+        if (attempt == 4) throw e
+      }
+    }
+    fail("$tag does not take the focus")
   }
 
   private fun signIn() {
