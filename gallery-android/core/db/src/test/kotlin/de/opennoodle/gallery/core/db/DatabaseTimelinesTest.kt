@@ -192,14 +192,14 @@ class DatabaseTimelinesTest {
     val told = Channel<RowChange>(Channel.UNLIMITED)
     // Undispatched: it has seen the snapshot of now when the next line runs.
     val job = app.launch(start = CoroutineStart.UNDISPATCHED) { source.changes.collect { told.send(it) } }
-    world.asset("photo")
+    world.asset("photo of the server", checksum = "bytes of photo")
     // The server row took the file's key, so a name lookup finds the server's name.
-    val after = source.until("another", "photo")
+    val after = source.until("another", "photo of the server")
     assertEquals(before.key(1), after.key(1))
     assertEquals("nothing stands for itself", 0, after.successors.size)
     val merged = withTimeout(5_000) { told.receive() } as RowChange.Merged
     assertEquals(RowKey(0, file), merged.ref.row)
-    assertEquals(world.id("photo"), merged.ref.remote)
+    assertEquals(world.id("photo of the server"), merged.ref.remote)
     assertTrue(merged.ref.isMerged)
     world.db.write { execute("DELETE FROM device_asset WHERE row_key = ?1", other) }
     assertEquals(RowChange.Gone(RowKey(0, other)), withTimeout(5_000) { told.receive() })
