@@ -196,7 +196,7 @@ class BackgroundBackup(
     if (kind == RunKind.NewPhotos && running.stopped == null) turn.withLock { active?.let { Schedule.newPhotos(owner(it), chosen) }?.let { jobs.put(it) } }
     if (current && running.stopped == null) running.execution.finish(again)
     steps.at("$kind over")
-    if (kind != RunKind.NewPhotos || running.stopped != null) reconcile()
+    if (kind != RunKind.NewPhotos || running.stopped != null) reconcile(ended = kind.takeIf { running.stopped == null })
   }
 
   /** Android ends it. True: it should begin again when it can. Returns at once. */
@@ -302,13 +302,14 @@ class BackgroundBackup(
   }
 
   /** Tells Android what there should be, as everything is now. */
-  private suspend fun reconcile(photos: Boolean = false) = guarded("the jobs") {
+  private suspend fun reconcile(photos: Boolean = false, ended: RunKind? = null) = guarded("the jobs") {
     turn.withLock {
       val session = active
       val settings = session?.let { journal.settingsNow(it.account) } ?: BackupSettings()
       val running = synchronized(lock) { executing.keys.toSet() }
       // While nobody watched, photos may have been taken that nobody has looked at.
-      val scheduled = jobs.scheduled()
+      // Android lists one that has just ended for a moment. A periodic one is there for good.
+      val scheduled = jobs.scheduled().filter { it.kind != ended || ended == RunKind.Periodic || ended == RunKind.Charging }
       val unwatched = RunKind.NewPhotos !in running && scheduled.none { it.kind == RunKind.NewPhotos }
       val upload = session?.let {
         val outlook = outlook(it)
@@ -381,7 +382,9 @@ class BackgroundBackup(
   private suspend fun work(kind: RunKind, session: Session, took: (RunResult) -> Unit) {
     device.refresh()
     // Android keeps the network from an app that nobody sees until its job has begun, and says so a moment later.
-    withTimeoutOrNull(NETWORK) { conditions.network.first { it != NetworkKind.None } }
+    withTimeoutOrNull(A_MOMENT) { conditions.network.first { it != NetworkKind.None } }
+    // The same of the charger, where the job asked for one.
+    if ((kind == RunKind.Upload || kind == RunKind.Charging) && chosen.chargingOnly) withTimeoutOrNull(A_MOMENT) { conditions.charging.first { it } }
     if (!journal.settingsNow(session.account).enabled && manual() == 0) {
       sync.sync()
       withTimeoutOrNull(HASH_ONLY) { hashed() }
@@ -507,7 +510,7 @@ class BackgroundBackup(
     const val MANY = 20
     const val RETRIES = 5
     val RESCUE = 10.minutes.inWholeMilliseconds
-    val NETWORK = 3.seconds
+    val A_MOMENT = 3.seconds
     val NOTHING_HASHED = 2.seconds
     val PATIENCE = listOf(5_000L, 15_000, 30_000, 60_000, 120_000)
     val TRANSIENT = setOf(GlobalReason.ServerUnreachable, GlobalReason.ServerTrouble, GlobalReason.Checking)

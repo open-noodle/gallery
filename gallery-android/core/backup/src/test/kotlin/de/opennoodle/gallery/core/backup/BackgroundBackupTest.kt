@@ -33,6 +33,7 @@ class BackgroundBackupTest : BackupTest() {
     delay(700)
     until("nothing runs") { background.running.value.isEmpty() }
     delay(300)
+    system.sweep()
   }
 
   private suspend fun App.runs() = journal.runs(account, 50)
