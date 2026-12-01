@@ -7,25 +7,29 @@ import Photos
 import SwiftUI
 
 /// Something for the tests to run in: photos are only given to an app. With `-prompts` it also does what the system asks the
-/// person about, for PromptTests to answer.
+/// person about, for PromptTests to answer; with `-screen` it shows one of the slice's screens.
 @main
 struct HostApp: App {
   @State private var result = "waiting"
 
   var body: some Scene {
     WindowGroup {
-      Text(verbatim: result)
-        .accessibilityIdentifier("result")
-        .task {
-          guard ProcessInfo.processInfo.arguments.contains("-prompts") else { return }
-          result = "running"
-          do {
-            result = try await Prompts().run() ?? "passed"
-          } catch {
-            result = "\(error)"
-          }
-        }
+      if let screen = UserDefaults.standard.string(forKey: "screen") { Screens(screen: screen) } else { prompts }
     }
+  }
+
+  private var prompts: some View {
+    Text(verbatim: result)
+      .accessibilityIdentifier("result")
+      .task {
+        guard ProcessInfo.processInfo.arguments.contains("-prompts") else { return }
+        result = "running"
+        do {
+          result = try await Prompts().run() ?? "passed"
+        } catch {
+          result = "\(error)"
+        }
+      }
   }
 }
 

@@ -42,6 +42,9 @@ targets:
         # An app group is a keychain group too; the widgets and extensions read the token from it.
         KeychainGroup: $(GROUP_ID)
         NSLocalNetworkUsageDescription: Gallery connects to a photo server in your home network.
+        NSPhotoLibraryUsageDescription: Gallery shows the photos on this device and backs up the albums you choose.
+        # The app offers the picker itself, under limited access (7.1).
+        PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
         UILaunchScreen: {}
         CADisableMinimumFrameDurationOnPhone: true
         UIApplicationSupportsIndirectInputEvents: true
@@ -114,6 +117,7 @@ targets:
       - { package: GalleryKit, product: CoreDB }
       - { package: GalleryKit, product: CoreDevice }
       - { package: GalleryKit, product: GalleryPhotos }
+      - { package: GalleryKit, product: FeatureBackup }
       - { package: GalleryKit, product: GalleryStrings }
       - { package: GalleryKit, product: UIDesign }
     info:

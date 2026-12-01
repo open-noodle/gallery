@@ -245,6 +245,28 @@ struct DeviceIndexTests {
     }
   }
 
+  @Test func albumsAreToldAgainWhenTheyLoseAPhoto() async throws {
+    let album = Mutex("")
+    try await running { r in
+      let a = r.phone.add("a.jpg"), b = r.phone.add("b.jpg"), trip = r.phone.album("trip", [a, b])
+      album.withLock { $0 = trip }
+    } body: { w in
+      let trip = album.withLock { $0 }
+      try await w.eventually { w.index.index.value.phase == .upToDate }
+      let counts = LiveValue<[Int]>([])
+      let watching = Task {
+        for try await albums in w.index.albums(w.rig.account) {
+          if let count = albums.first(where: { $0.id == trip })?.count { counts.update { $0.append(count) } }
+        }
+      }
+      try await w.eventually { counts.value.last == 2 }
+      w.rig.phone.members(trip) { $0.removeLast() }
+      try await w.eventually { counts.value.last == 1 }
+      watching.cancel()
+      _ = await watching.result
+    }
+  }
+
   // iCloud ids
 
   @Test func iCloudIdsAreResolvedWithTheScanAndMissingOnesAskedAgain() async throws {

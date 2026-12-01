@@ -138,5 +138,12 @@ public struct HashConditions: Hashable, Sendable {
   var parallel: Int { isInFront ? 32 : 4 }
 }
 
+/// The conditions now, and who changes them.
+public final class HashRules: Sendable {
+  public let conditions = LiveValue(HashConditions())
+  public init() {}
+  public func set(_ conditions: HashConditions) { self.conditions.set(conditions) }
+}
+
 /// Bytes that are free on the device.
 public typealias FreeSpace = @Sendable () -> Int64

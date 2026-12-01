@@ -12,6 +12,9 @@ host=de.opennoodle.gallery.photo-tests
 node tools/openapi.mjs
 node tools/strings.mjs
 xcodegen -q
+# SwiftPM keeps what Package.swift said, whatever modules.json says since. What is in the environment is part of its key.
+GALLERY_GRAPH="$(cat modules.json | shasum | cut -c1-16)"
+export GALLERY_GRAPH
 mkdir -p build
 log=build/photo-library.log
 xcrun simctl boot "$sim" 2>/dev/null || true
