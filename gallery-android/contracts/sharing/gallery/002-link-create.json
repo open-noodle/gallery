@@ -1,0 +1,99 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/shared-links",
+    "body": {
+      "type": "INDIVIDUAL",
+      "assetIds": [
+        "00000000-0000-4000-8000-000000000004",
+        "00000000-0000-4000-8000-000000000005"
+      ],
+      "description": "Summer",
+      "password": "secret",
+      "slug": "00000000-0000-4000-8000-00000000000e",
+      "expiresAt": "2031-02-03T04:05:06Z",
+      "allowUpload": false,
+      "allowDownload": true,
+      "showMetadata": true
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "00000000-0000-4000-8000-00000000000c",
+      "description": "Summer",
+      "password": "secret",
+      "userId": "00000000-0000-4000-8000-000000000001",
+      "key": "1zvOAB3PO3MOszx42umhNRAEk6lambfWqxesCD-5BeoM3fQqOQqEiPLGO7kK1kPE-SE",
+      "type": "INDIVIDUAL",
+      "createdAt": "2026-12-01T19:28:47.035Z",
+      "expiresAt": "2031-02-03T04:05:06.000Z",
+      "assets": [
+        {
+          "id": "00000000-0000-4000-8000-000000000004",
+          "createdAt": "2026-12-01T19:28:38.892143+00:00",
+          "ownerId": "00000000-0000-4000-8000-000000000001",
+          "libraryId": null,
+          "type": "IMAGE",
+          "originalPath": "/data/upload/00000000-0000-4000-8000-000000000001/0b/6d/00000000-0000-4000-8000-000000000014.png",
+          "originalFileName": "p31.png",
+          "originalMimeType": "image/png",
+          "thumbhash": "oScGDwZ9GDuDqHYZWXx2d5m7cApZhoAN",
+          "fileCreatedAt": "2024-03-01T10:00:00+00:00",
+          "fileModifiedAt": "2024-03-01T10:00:00+00:00",
+          "localDateTime": "2024-03-01T10:00:00+00:00",
+          "updatedAt": "2026-12-01T19:28:38.933873+00:00",
+          "isFavorite": false,
+          "isArchived": false,
+          "isTrashed": false,
+          "visibility": "timeline",
+          "duration": null,
+          "livePhotoVideoId": null,
+          "people": [],
+          "checksum": "T7pVMAt4Gesu02WCC/OJ2Lss5ns=",
+          "isOffline": false,
+          "hasMetadata": true,
+          "duplicateId": null,
+          "resized": true,
+          "width": 8,
+          "height": 8,
+          "isEdited": false
+        },
+        {
+          "id": "00000000-0000-4000-8000-000000000005",
+          "createdAt": "2026-12-01T19:28:38.910828+00:00",
+          "ownerId": "00000000-0000-4000-8000-000000000001",
+          "libraryId": null,
+          "type": "IMAGE",
+          "originalPath": "/data/upload/00000000-0000-4000-8000-000000000001/75/ad/00000000-0000-4000-8000-000000000015.png",
+          "originalFileName": "p32.png",
+          "originalMimeType": "image/png",
+          "thumbhash": "FggGHwh4WJ2JZ3iMd/h4CXl0+oqHDvgI",
+          "fileCreatedAt": "2024-03-01T10:00:00+00:00",
+          "fileModifiedAt": "2024-03-01T10:00:00+00:00",
+          "localDateTime": "2024-03-01T10:00:00+00:00",
+          "updatedAt": "2026-12-01T19:28:38.968233+00:00",
+          "isFavorite": false,
+          "isArchived": false,
+          "isTrashed": false,
+          "visibility": "timeline",
+          "duration": null,
+          "livePhotoVideoId": null,
+          "people": [],
+          "checksum": "BLgXsozFkjSj/eOYfiG8ZXBJT/E=",
+          "isOffline": false,
+          "hasMetadata": true,
+          "duplicateId": null,
+          "resized": true,
+          "width": 8,
+          "height": 8,
+          "isEdited": false
+        }
+      ],
+      "allowUpload": false,
+      "allowDownload": true,
+      "showMetadata": true,
+      "slug": "00000000-0000-4000-8000-00000000000e"
+    }
+  }
+}

@@ -61,6 +61,12 @@ interface ServerList<T> {
 
   /** The next page, after what is here. Does nothing when there is none. */
   suspend fun loadMore(): AppError?
+
+  /**
+   * What the server has confirmed, shown before it is read again. Nothing to a list that was never read; a read that began before
+   * this shows nothing and is done again.
+   */
+  suspend fun patch(change: (T) -> T)
 }
 
 /** [hasMore]: there is another page after this. */
@@ -142,6 +148,7 @@ class ServerLists(
     /** Counts what may have changed it; what was read is of [seen]. */
     private var wanted = 1L
     private var seen = 0L
+    private var patches = 0L
     private var job: Job? = null
     private var waiting = ArrayList<CompletableDeferred<AppError?>>()
     private var remembered: AccountKey? = null
@@ -229,8 +236,26 @@ class ServerLists(
     }
 
     private suspend fun read(session: Session): AppError? {
+      val before = synchronized(lock) { patches }
       current.value = current.value.copy(isRefreshing = true)
-      return asking(session, { read.invoke(session) }) { page -> show(session, page) }
+      return asking(session, { read.invoke(session) }) { page -> if (synchronized(lock) { patches == before }) show(session, page) }
+    }
+
+    override suspend fun patch(change: (T) -> T) {
+      val session = session ?: return
+      if (synchronized(lock) { remembered != session.account }) remember(session.account)
+      val (value, at, more) = synchronized(lock) {
+        // Forgotten meanwhile: what is here is the next account's.
+        if (this@ServerLists.session?.account != session.account) return
+        patches++
+        wanted++
+        val state = current.value
+        val value = state.value?.let(change) ?: return@synchronized null
+        current.value = state.copy(value = value)
+        Triple(value, state.readAt, state.hasMore)
+      } ?: return look()
+      keep(session, value, at ?: now(), more)
+      look()
     }
 
     override suspend fun loadMore(): AppError? {
@@ -270,11 +295,13 @@ class ServerLists(
         if (this@ServerLists.session?.account != session.account) return
         current.value = ServerListState(page.value, at, isRefreshing = false, error = null, hasMore = page.hasMore)
       }
-      cache.write(
-        session.account, KEPT + key,
-        JsonObject(mapOf("at" to JsonPrimitive(at), "more" to JsonPrimitive(page.hasMore), "value" to json.encodeToJsonElement(form, page.value))).toString(),
-      )
+      keep(session, page.value, at, page.hasMore)
     }
+
+    private suspend fun keep(session: Session, value: T, at: Long, hasMore: Boolean) = cache.write(
+      session.account, KEPT + key,
+      JsonObject(mapOf("at" to JsonPrimitive(at), "more" to JsonPrimitive(hasMore), "value" to json.encodeToJsonElement(form, value))).toString(),
+    )
 
     private suspend fun drop(session: Session) {
       synchronized(lock) {

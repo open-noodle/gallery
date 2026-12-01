@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.StateFlow
 interface BackupConditions {
   val network: StateFlow<NetworkKind>
   val batteryLow: StateFlow<Boolean>
+  val charging: StateFlow<Boolean>
 
   /** A screen of the app is visible. */
   val foreground: StateFlow<Boolean>
@@ -14,11 +15,14 @@ interface BackupConditions {
   val localNetworkAllowed: StateFlow<Boolean>
 }
 
-/** For the notifications of slices 9 and 10. Called often, and not from the main thread. */
+/** Called often, and not from the main thread. */
 interface BackupNotifier {
   fun onProgress(progress: RunProgress) = Unit
 
   fun onStopped(result: RunResult) = Unit
+
+  /** Nothing has been fully backed up since then, for days. [reason] is what is in the way, if it is known. */
+  fun onStale(since: Long, reason: GlobalReason?) = Unit
 
   companion object {
     val None = object : BackupNotifier {}
@@ -69,7 +73,7 @@ sealed interface TileUpload {
   data object Failed : TileUpload
 }
 
-class UploadLimits(
+open class UploadLimits(
   /** How many at once. */
   val parallel: Int = 3,
   /** How many are asked about in one request. */
@@ -78,5 +82,7 @@ class UploadLimits(
   /** After so many failures of the server's in a row it is left alone. */
   val trouble: Int = 5,
   /** A file that gives no bytes for so long is given up. */
-  val stallMillis: Long = 90_000,
+  open val stallMillis: Long = 90_000,
+  /** What was just found out about the server shows a moment later, or is not waited for any longer. */
+  val settlesMillis: Long = 5_000,
 )

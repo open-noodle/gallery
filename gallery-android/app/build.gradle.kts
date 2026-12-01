@@ -54,6 +54,13 @@ android {
       signingConfig = signingConfigs.getByName("preview")
     }
   }
+  // A release that can be driven from the shell, for the soak and the overnight test: otherwise exactly what ships.
+  if (providers.gradleProperty("gallery.control").isPresent) {
+    sourceSets.getByName("release") {
+      kotlin.directories += "src/debug/kotlin"
+      manifest.srcFile("src/debug/AndroidManifest.xml")
+    }
+  }
   // The language can be changed inside the app; every one has to be there.
   bundle { language { enableSplit = false } }
   buildFeatures { buildConfig = true }
@@ -158,6 +165,7 @@ dependencies {
   implementation(project(":feature:people"))
   implementation(project(":feature:photos"))
   implementation(project(":feature:settings"))
+  implementation(project(":feature:sharing"))
   implementation(project(":feature:shell"))
   implementation(project(":feature:widget"))
   implementation(project(":ui:design"))

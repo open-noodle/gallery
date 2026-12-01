@@ -186,7 +186,10 @@ interface DeviceSignals {
   /** A screen came to the front again: from the background, or from a dialog of the system, where permissions change. */
   val resumes: Flow<Unit>
 
-  /** The media store or the mounted volumes changed. Watches while it is collected. */
+  /**
+   * The media store or the mounted volumes changed. Watches while it is collected, and says so first: whoever looks then misses
+   * nothing that happened before.
+   */
   val changes: Flow<Unit>
 
   val screenOn: StateFlow<Boolean>

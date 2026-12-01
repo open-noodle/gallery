@@ -27,6 +27,8 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SpaceRole
+import de.opennoodle.gallery.testing.conformance.LONG
+import de.opennoodle.gallery.testing.conformance.LONGEST
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.data
 import kotlinx.coroutines.async
@@ -110,7 +112,7 @@ class CollectionsTest {
   private fun world(uploads: CollectionUploads? = null, step: Int = 500, block: suspend World.() -> Unit) = runBlocking {
     SyncServerModel().start().use { model ->
       Rig(folder.newFolder(), model.address, RemoteId.parse(model.userId)!!).use { rig ->
-        withTimeout(60_000) { World(model, rig, uploads, step).block() }
+        withTimeout(LONGEST) { World(model, rig, uploads, step).block() }
       }
     }
   }
@@ -123,7 +125,7 @@ class CollectionsTest {
   fun `changes of one thing run in their order, of others beside them`() = world {
     val gate = CountDownLatch(1)
     answer = { call ->
-      if ("first" in call) gate.await(10, TimeUnit.SECONDS)
+      if ("first" in call) gate.await(LONG, TimeUnit.MILLISECONDS)
       SyncServerModel.json(JsonObject(emptyMap()))
     }
     val first = collections.start(CollectionChange.EditAlbum(id("album"), name = "first"))
@@ -141,7 +143,7 @@ class CollectionsTest {
   fun `a tap too many is one change, and to and fro are all of them`() = world {
     val gate = CountDownLatch(1)
     answer = {
-      gate.await(10, TimeUnit.SECONDS)
+      gate.await(LONG, TimeUnit.MILLISECONDS)
       SyncServerModel.json(JsonObject(emptyMap()))
     }
     val show = CollectionChange.ShowSpaceInTimeline(id("space"), true)
@@ -168,7 +170,7 @@ class CollectionsTest {
   fun `it goes on when whoever asked is gone`() = world {
     val gate = CountDownLatch(1)
     answer = {
-      gate.await(10, TimeUnit.SECONDS)
+      gate.await(LONG, TimeUnit.MILLISECONDS)
       SyncServerModel.json(JsonObject(emptyMap()))
     }
     val screen = rig.scope.async { collections.start(CollectionChange.EditAlbum(id("album"), name = "later")).await() }
@@ -471,12 +473,12 @@ class CollectionsTest {
     }
     val topics = listOf("spaces", "space", "members", "activity").map { if (it == "spaces") it else "$it:${id("space")}" } + "links:${id("album")}"
     val jobs = topics.map { topic -> list(topic).let { rig.scope.async { it.state.collect { } } } }
-    while (read.size < 5) delay(5)
+    while (synchronized(read) { read.size } < 5) delay(5)
     answer = { SyncServerModel.json(JsonObject(emptyMap())) }
     suspend fun reads(change: CollectionChange, vararg expected: Int) {
       synchronized(read) { read.clear() }
       start(change)
-      withTimeout(5_000) { while (synchronized(read) { topics.map { read[it] ?: 0 } } != expected.toList()) delay(5) }
+      withTimeout(LONG) { while (synchronized(read) { topics.map { read[it] ?: 0 } } != expected.toList()) delay(5) }
       delay(50)
       assertEquals("$change", expected.toList(), synchronized(read) { topics.map { read[it] ?: 0 } })
     }
@@ -553,7 +555,7 @@ class CollectionsTest {
   fun `an answer of a session that is over changes nothing`() = world {
     val gate = CountDownLatch(1)
     answer = {
-      gate.await(10, TimeUnit.SECONDS)
+      gate.await(LONG, TimeUnit.MILLISECONDS)
       SyncServerModel.json(JsonObject(emptyMap()))
     }
     val change = collections.start(CollectionChange.EditAlbum(id("album"), name = "late"))

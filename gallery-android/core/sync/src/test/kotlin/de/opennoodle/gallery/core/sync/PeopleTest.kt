@@ -24,20 +24,21 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.testing.conformance.LONGEST
 import de.opennoodle.gallery.testing.conformance.SaidLists
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.data
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.delay
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -96,7 +97,7 @@ class PeopleTest {
 
   private fun world(block: suspend World.() -> Unit) = runBlocking {
     SyncServerModel().start().use { model ->
-      Rig(folder.newFolder(), model.address, RemoteId.parse(model.userId)!!).use { rig -> withTimeout(60_000) { World(model, rig).block() } }
+      Rig(folder.newFolder(), model.address, RemoteId.parse(model.userId)!!).use { rig -> withTimeout(LONGEST) { World(model, rig).block() } }
     }
   }
 

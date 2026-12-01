@@ -64,9 +64,12 @@ private enum class Section(val route: Route, val title: StringKey, val subtitle:
   Preferences(Route.PreferenceSettings, S.preferences_settings_title, S.preferences_settings_subtitle, "preferences", Icons.Palette),
   PhotoGrid(Route.PhotoGridSettings, S.photo_grid, null, "photo-grid", Icons.Photos),
   Language(Route.LanguageSettings, S.language, S.setting_languages_subtitle, "language", Icons.Language),
+  Networking(Route.NetworkingSettings, S.networking_settings, S.networking_subtitle, "networking", SettingsIcons.Wifi),
   Advanced(Route.AdvancedSettings, S.advanced, S.advanced_settings_tile_subtitle, "advanced", Icons.Wrench),
+  Sync(Route.SyncStatus, S.sync_status, S.sync_status_subtitle, "sync-status", SettingsIcons.Sync),
   Device(Route.DeviceIndex, S.on_this_device, null, "device-index", Icons.Camera),
   Logs(Route.Logs, S.logs, null, "logs", Icons.Logs),
+  WhatsNew(Route.WhatsNew, S.whats_new, S.whats_new_settings_subtitle, "whats-new", SettingsIcons.News),
 }
 
 /**
@@ -80,19 +83,22 @@ fun SettingsScreen(
   modifier: Modifier = Modifier,
   beside: Boolean = false,
   section: Route? = null,
+  signedIn: Boolean = true,
   detail: @Composable (Route) -> Unit = { },
 ) {
+  // There is no server whose addresses these would be.
+  val sections = Section.entries.filter { signedIn || it != Section.Networking }
   if (!beside) {
     FormPage(modifier, tr(S.settings), onBack) {
-      Column { for (one in Section.entries) Entry(one, null) { onOpen(one.route) } }
+      Column { for (one in sections) Entry(one, null) { onOpen(one.route) } }
     }
     return
   }
-  val shown = section ?: Section.entries.first().route
+  val shown = section ?: sections.first().route
   Row(modifier.fillMaxSize()) {
     Box(Modifier.width(LIST_WIDTH).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.End))) {
       FormPage(Modifier, tr(S.settings), onBack) {
-        Column(Modifier.selectableGroup()) { for (one in Section.entries) Entry(one, one.route == shown) { onOpen(one.route) } }
+        Column(Modifier.selectableGroup()) { for (one in sections) Entry(one, one.route == shown) { onOpen(one.route) } }
       }
     }
     VerticalDivider()

@@ -1,0 +1,50 @@
+package de.opennoodle.gallery.ui.design.components
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.core.model.Route
+
+/** One row of Library's quiet group (5.3). [leading] is 40 dp at most. */
+class LibraryRow(val tag: String, val route: Route, val label: String, val leading: @Composable () -> Unit)
+
+/**
+ * What a slice adds to Library, registered with the app and drawn by whoever draws Library. Its rows come and go with what is known;
+ * those of features a server lacks are not among them.
+ */
+fun interface LibraryRows {
+  @Composable
+  fun rows(): List<LibraryRow>
+}
+
+@Composable
+fun LibraryRowItem(row: LibraryRow, onOpen: (Route) -> Unit, modifier: Modifier = Modifier) {
+  val source = remember { MutableInteractionSource() }
+  Row(
+    modifier.fillMaxWidth().focusRing(source, MaterialTheme.shapes.large).heightIn(min = 60.dp).testTag(row.tag)
+      .clickable(source, ripple(), role = Role.Button) { onOpen(row.route) }.padding(horizontal = 16.dp, vertical = 10.dp),
+    Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
+  ) {
+    Box(Modifier.size(40.dp), Alignment.Center) { row.leading() }
+    Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Icon(Icons.Forward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+}

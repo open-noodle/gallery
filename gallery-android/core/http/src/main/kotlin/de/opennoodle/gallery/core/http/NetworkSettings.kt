@@ -23,6 +23,8 @@ data class StoredNetwork(
   val headersByOrigin: Map<String, List<CustomHeader>> = emptyMap(),
   val certificate: ClientCertificate? = null,
   val logLevel: LogLevel = LogLevel.Info,
+  /** Belongs to the session, unlike the rest. */
+  val addresses: StoredAddresses = StoredAddresses(),
 ) {
   /** Only what the user set for this server, or for it before it moved to https. */
   fun headersFor(url: HttpUrl): List<CustomHeader> =

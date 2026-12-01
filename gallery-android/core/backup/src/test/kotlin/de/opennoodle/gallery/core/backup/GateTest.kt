@@ -22,6 +22,7 @@ class GateTest {
     GlobalReason.SignedOutByServer to { copy(signedIn = SignedIn.EndedByServer) },
     GlobalReason.SignedOut to { copy(signedIn = SignedIn.No) },
     GlobalReason.Off to { copy(enabled = false) },
+    GlobalReason.Paused to { copy(paused = true) },
     GlobalReason.NoPhotoAccess to { copy(access = DeviceAccess(MediaAccess.None, true)) },
     GlobalReason.NeedsLocation to { copy(access = access.copy(originals = false)) },
     GlobalReason.DeviceFull to { copy(journalWritable = false) },
@@ -36,6 +37,7 @@ class GateTest {
     GlobalReason.QuotaFull to { copy(quotaFull = true) },
     GlobalReason.NoUnmeteredNetwork to { copy(network = NetworkKind.Metered) },
     GlobalReason.BatteryLow to { copy(batteryLow = true) },
+    GlobalReason.NotCharging to { copy(notCharging = true) },
   )
 
   @Test
@@ -48,7 +50,10 @@ class GateTest {
 
   @Test
   fun `every reason, for each kind of upload`() {
-    val automaticOnly = setOf(GlobalReason.Off, GlobalReason.CannotReadServer, GlobalReason.Checking, GlobalReason.NoUnmeteredNetwork, GlobalReason.BatteryLow)
+    val automaticOnly = setOf(
+      GlobalReason.Off, GlobalReason.Paused, GlobalReason.CannotReadServer, GlobalReason.Checking, GlobalReason.NoUnmeteredNetwork, GlobalReason.BatteryLow,
+      GlobalReason.NotCharging,
+    )
     val libraryOnly = setOf(GlobalReason.NoPhotoAccess, GlobalReason.NeedsLocation)
     for ((reason, apply) in inOrder) for (kind in UploadKind.entries) {
       val expected = reason.takeUnless { reason in automaticOnly && kind != UploadKind.Automatic || reason in libraryOnly && kind == UploadKind.Shared }

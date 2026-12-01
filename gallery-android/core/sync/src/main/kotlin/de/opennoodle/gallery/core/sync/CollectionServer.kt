@@ -180,6 +180,22 @@ internal class CollectionServer(private val transport: HttpTransport) {
   suspend fun moveAlbum(space: RemoteId, album: RemoteId, folder: RemoteId?) =
     call("PUT", SPACES + listOf("$space", "albums", "$album", "folder"), "folderId" to (folder?.let { JsonPrimitive("$it") } ?: JsonNull))
 
+  // Partners
+
+  /** The viewer shares with [user]. */
+  suspend fun addPartner(user: RemoteId) = call("POST", PARTNERS, "sharedWithId" to JsonPrimitive("$user"))
+
+  /** A server that does not know of it any more says so with a 400 and these words. */
+  suspend fun removePartner(user: RemoteId) = try {
+    call("DELETE", PARTNERS + "$user")
+  } catch (e: AppException) {
+    if (e.error != AppError.Validation("Partner not found")) throw e
+    Unit
+  }
+
+  /** [user] shares with the viewer. */
+  suspend fun showPartner(user: RemoteId, show: Boolean) = call("PUT", PARTNERS + "$user", "inTimeline" to JsonPrimitive(show))
+
   // People
 
   /** The viewer's own. A day is sent as one, without a time that another zone could move. */
@@ -230,6 +246,7 @@ internal class CollectionServer(private val transport: HttpTransport) {
   companion object {
     private val ALBUMS = listOf("albums")
     private val SPACES = listOf("shared-spaces")
+    private val PARTNERS = listOf("partners")
     private const val DAY = 86_400_000L
     private fun folders(space: RemoteId) = SPACES + listOf("$space", "album-folders")
 

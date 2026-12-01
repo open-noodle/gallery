@@ -1,11 +1,20 @@
 package de.opennoodle.gallery.core.http
 
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.flow
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
+import okhttp3.OkHttpClient
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import java.lang.management.ManagementFactory
+import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
@@ -30,21 +39,62 @@ internal class MemoryCipher(var lost: Boolean = false) : SecretCipher {
 }
 
 internal class FakeNetwork(@Volatile var place: String? = "home") : NetworkState {
-  override val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+  private val moves = MutableSharedFlow<CountDownLatch>(extraBufferCapacity = 8)
+
+  /** Whoever collects it has made all of one change that there is to make when it takes the next. */
+  override val changes: Flow<Unit> = flow {
+    moves.collect { taken ->
+      emit(Unit)
+      taken.countDown()
+    }
+  }
+
+  val listeners get() = moves.subscriptionCount.value
+
   override fun isConnected() = place != null
   override fun fingerprint() = place
 
+  /** Returns when those who listen have taken it in. */
   fun moveTo(place: String?) {
     this.place = place
-    changes.tryEmit(Unit)
+    val taken = CountDownLatch(listeners)
+    moves.tryEmit(taken)
+    assertTrue("told of the move", taken.await(LONG, TimeUnit.MILLISECONDS))
   }
+}
+
+/** Longer than anything takes, however busy the machine is: to be at its end is to have failed. In milliseconds. */
+internal const val LONG = 120_000L
+
+/** For whatever is not about how long is waited. */
+internal val patient = ServerWaits(patience = LONG, probe = LONG, discovery = LONG)
+
+internal fun patientClient(log: FileLog, tls: ClientTls? = null): OkHttpClient = galleryHttpClient(ClientIdentity("1", "m"), log, tls).newBuilder()
+  .connectTimeout(Duration.ofMillis(LONG)).readTimeout(Duration.ofMillis(LONG)).writeTimeout(Duration.ofMillis(LONG)).build()
+
+internal fun eventually(what: String, condition: () -> Boolean) {
+  val deadline = System.nanoTime() + LONG * 1_000_000
+  while (!condition()) {
+    if (System.nanoTime() > deadline) fail(what)
+    Thread.sleep(10)
+  }
+}
+
+internal fun CountDownLatch.awaitLong(): Boolean = await(LONG, TimeUnit.MILLISECONDS)
+
+/** What this thread did, whoever else the machine worked for meanwhile. */
+internal inline fun cpuMillis(block: () -> Unit): Long {
+  val threads = ManagementFactory.getThreadMXBean()
+  val before = threads.currentThreadCpuTime
+  block()
+  return (threads.currentThreadCpuTime - before) / 1_000_000
 }
 
 /** As much of a server as signing in needs. [answers] decides by path, the rest is 404 in the server's form. */
 internal class FakeServer : Dispatcher() {
   val web = MockWebServer().also { it.dispatcher = this }
   val requests = CopyOnWriteArrayList<RecordedRequest>()
-  val answers = mutableMapOf<String, (RecordedRequest) -> MockResponse>()
+  val answers = ConcurrentHashMap<String, (RecordedRequest) -> MockResponse>()
 
   init {
     answers["/api/server/ping"] = { json("""{"res":"pong"}""") }
@@ -72,7 +122,7 @@ internal class FakeServer : Dispatcher() {
 
     fun redirect(to: String, code: Int = 308): MockResponse = MockResponse.Builder().code(code).addHeader("Location", to).build()
 
-    val silent: MockResponse = MockResponse.Builder().headersDelay(60, TimeUnit.SECONDS).build()
+    val silent: MockResponse = MockResponse.Builder().headersDelay(LONG, TimeUnit.MILLISECONDS).build()
 
     fun trickle(body: String): MockResponse =
       MockResponse.Builder().addHeader("Content-Type", "application/json").body(body).throttleBody(1, 1, TimeUnit.SECONDS).build()

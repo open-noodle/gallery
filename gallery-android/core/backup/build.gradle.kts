@@ -20,7 +20,7 @@ dependencies {
 
 tasks.test {
   // More worlds, deaths and random runs, or one of them again: -Pruns=… -Pseed=…
-  for (name in listOf("runs", "seed")) providers.gradleProperty(name).orNull?.let { systemProperty("gallery.$name", it) }
+  for (name in listOf("runs", "seed", "first", "fault")) providers.gradleProperty(name).orNull?.let { systemProperty("gallery.$name", it) }
   systemProperty("gallery.fixtures", layout.settingsDirectory.dir("fixtures").asFile.path)
   inputs.dir(layout.settingsDirectory.dir("fixtures"))
   maxHeapSize = "1g"

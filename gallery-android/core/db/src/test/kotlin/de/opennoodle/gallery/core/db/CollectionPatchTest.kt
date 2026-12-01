@@ -96,11 +96,15 @@ class CollectionPatchTest {
     link("a folder deleted", RemoteTable.SharedSpaceAlbumFolder, false, "f", line = { folderLine() }) { db.write { patchFolderDeleted(id("space"), id("f"), at) } },
     field("what was in a folder that is deleted", "f", "g", "h", RemoteTable.SharedSpaceAlbumLink, "folder_id", "space", "album", line = { linkLine(folder = it as String?) }) { db.write { patchFolderDeleted(id("space"), id("f"), at) } },
 
+    link("a partner", RemoteTable.Partner, true, "viewer", "new", line = { partnerLine("viewer", "new") }) { db.write { patchPartnerAdded(id("new"), id(viewer), at) } },
+    link("a partner removed", RemoteTable.Partner, false, "viewer", "ben", line = { partnerLine("viewer", "ben") }) { db.write { patchPartnerRemoved(id("ben"), id(viewer), at) } },
+    field("a partner in the timeline", 0L, 1L, 0L, RemoteTable.Partner, "in_timeline", "ben", "viewer", line = { partnerLine("ben", "viewer", it == 1L) }) { db.write { patchPartnerShown(id("ben"), id(viewer), true, at) } },
     field("the name of a person", "Ann", "mine", "theirs", RemoteTable.Person, "name", "ann", line = { personLine(it as String) }) { db.write { patchPerson(id("ann"), "mine", null, at) } },
     field("a name taken away", "Ann", "", "theirs", RemoteTable.Person, "name", "ann", line = { personLine(it as String) }) { db.write { patchPerson(id("ann"), "", null, at) } },
     field("a birthday", null, 864L, 432L, RemoteTable.Person, "birth_date", "ann", line = { personLine(birth = it as Long?) }) { db.write { patchPerson(id("ann"), null, 864, at) } },
   )
 
+  private suspend fun World.partnerLine(by: String, with: String, shown: Boolean = false) = db.write { upsert(RemoteTable.Partner, id(by), id(with), shown) }
   private suspend fun World.personLine(name: String = "Ann", birth: Long? = null) =
     db.write { upsert(RemoteTable.Person, id("ann"), 0L, 0L, id(viewer), name, null, false, false, null, birth) }
 
@@ -124,6 +128,8 @@ class CollectionPatchTest {
     folderLine()
     folder("g", "space")
     folder("h", "space")
+    partnerLine("viewer", "ben")
+    partnerLine("ben", "viewer")
     personLine()
     for (name in listOf("new", "other", "mine", "theirs")) id(name)
   }

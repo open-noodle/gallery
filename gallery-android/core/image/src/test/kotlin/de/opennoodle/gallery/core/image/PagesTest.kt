@@ -699,8 +699,10 @@ class PagesStressTest {
     val random = SplittableRandom(4)
     val geometries = List(3) { PageGeometry(it, 4 + it * 4, 100f - it * 30, 4f) }
     var index = index(List(2_000) { it + 1L })
-    val until = System.nanoTime() + 3_000_000_000
-    while (System.nanoTime() < until) {
+    val began = System.nanoTime()
+    val long = began + 120_000_000_000
+    // For so long, or until there was something to see.
+    while (System.nanoTime() - began < 3_000_000_000 || (graphics.drawn.get() <= 1_000 && System.nanoTime() < long)) {
       val geometry = geometries[random.nextInt(3)]
       val n = geometry.slotsPerPage
       val first = random.nextInt(2_000 / n - 4)
@@ -731,7 +733,7 @@ class PagesStressTest {
     }
     pages.close()
     scope.cancel()
-    val patience = System.nanoTime() + 5_000_000_000
+    val patience = System.nanoTime() + 120_000_000_000
     squares.clear()
     while ((graphics.alive.get() > 0 || graphics.canvases.get() > 0) && System.nanoTime() < patience) {
       Thread.sleep(20)

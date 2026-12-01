@@ -26,6 +26,20 @@ sealed interface Route {
   @Serializable
   data class HeaderSettings(val origin: String) : Route
 
+  /** Which address of the server is used where. */
+  @Serializable
+  data object NetworkingSettings : Route
+
+  @Serializable
+  data object SyncStatus : Route
+
+  @Serializable
+  data object WhatsNew : Route
+
+  /** What is stored of a photo, for whoever looks into a problem. */
+  @Serializable
+  data class Troubleshoot(val row: RowKey) : Route
+
   @Serializable
   data object Logs : Route
 
@@ -43,8 +57,9 @@ sealed interface Route {
   @Serializable
   data class Album(val id: RemoteId) : Route
 
+  /** Of one photo in it where there is an [asset]. */
   @Serializable
-  data class AlbumActivity(val album: RemoteId) : Route
+  data class AlbumActivity(val album: RemoteId, val asset: RemoteId? = null) : Route
 
   @Serializable
   data class Space(val id: RemoteId) : Route
@@ -64,8 +79,44 @@ sealed interface Route {
   @Serializable
   data class Memory(val id: RemoteId? = null) : Route
 
+  @Serializable
+  data object SharedLinks : Route
+
+  /** A link there is, to change it. */
+  @Serializable
+  data class SharedLink(val id: RemoteId) : Route
+
+  /** A link to make. */
+  @Serializable
+  data class NewLink(val of: LinkSource) : Route
+
+  /** Who may see the viewer's photos. */
+  @Serializable
+  data object Partners : Route
+
+  /** The photos of somebody who shares theirs with the viewer. */
+  @Serializable
+  data class Partner(val user: RemoteId) : Route
+
   companion object {
     /** Pages of the settings, which a wide window shows beside their list. */
-    val sections: Set<Route> = setOf(PreferenceSettings, PhotoGridSettings, LanguageSettings, AdvancedSettings, DeviceIndex, Logs)
+    val sections: Set<Route> = setOf(
+      PreferenceSettings, PhotoGridSettings, LanguageSettings, NetworkingSettings, AdvancedSettings, SyncStatus, DeviceIndex, Logs, WhatsNew,
+    )
   }
+}
+
+/**
+ * What a link is made of. [space]: it is made from there, so it covers what the space shows and not only the viewer's own.
+ */
+@Serializable
+sealed interface LinkSource {
+  val space: RemoteId?
+
+  /** The last [contributed] of them are other members'. Many lie in [file], and not in what the system keeps for a screen. */
+  @Serializable
+  data class Photos(val assets: List<RemoteId>, override val space: RemoteId? = null, val contributed: Int = 0, val file: String? = null) : LinkSource
+
+  @Serializable
+  data class Album(val album: RemoteId, override val space: RemoteId? = null) : LinkSource
 }
