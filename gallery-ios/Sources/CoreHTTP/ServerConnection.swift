@@ -178,13 +178,16 @@ public final class ServerConnection: ServerLinks, Sendable {
   /// The only way to open a socket.
   public func openSocket(_ session: Session, _ path: [String], query: [(String, [String])] = []) async throws -> EventSocket {
     let ready = try await prepare(session)
-    let socket = try wire.socket(Outgoing(url: ready.endpoint.appending(path, query: query).clean, headers: [], scope: ready.scope))
+    let outgoing = Outgoing(url: ready.endpoint.appending(path, query: query).clean, headers: [], scope: ready.scope)
+    let socket = try wire.socket(outgoing)
     do {
       try await socket.open()
+      if let objection = ready.scope.guardian.answered(outgoing.url) { throw objection }
     } catch is CancellationError {
       socket.close()
       throw CancellationError()
     } catch {
+      socket.close()
       throw places.unavailable("no socket")
     }
     return socket
@@ -222,9 +225,15 @@ public final class ServerConnection: ServerLinks, Sendable {
       url: ready.endpoint.appending(request.path, query: request.query).clean, method: request.method, body: body(request), scope: ready.scope
     )
     if request.body != nil { outgoing.headers.append(("Content-Type", "application/json")) }
-    if isMedia { outgoing.headers = headers }
-    var answer = try await proceed(outgoing, ready.active)
-    if isMedia { answer = try await follow(answer, outgoing, ready.endpoint) }
+    if isMedia { (outgoing.headers, outgoing.limit) = (headers, Outgoing.media) }
+    let answer = try await proceed(outgoing, ready.active)
+    if isMedia, answer.isRedirect {
+      reach?.answered()
+      // Whatever is said there is not the server's word about itself or the session.
+      let there = try await follow(answer, outgoing, ready.endpoint)
+      if there.isForeign { throw places.unavailable("a page where data belongs") }
+      return there
+    }
     return try judge(answer, ready.active)
   }
 
@@ -273,12 +282,13 @@ public final class ServerConnection: ServerLinks, Sendable {
   /// Fetches from where the server keeps it, without anything of the session, and never less protected than the server.
   private func follow(_ first: Answer, _ asked: Outgoing, _ endpoint: ServerURL) async throws -> Answer {
     var answer = first
-    var hops = 0
+    var hops = 0, from = endpoint
     while answer.isRedirect {
       hops += 1
-      guard let to = answer.redirect?.clean, !(endpoint.isHTTPS && !to.isHTTPS), hops <= Self.maxHops else { return answer }
+      guard let to = answer.redirect?.clean, to.isHTTPS || !from.isHTTPS, hops <= Self.maxHops else { return answer }
+      from = to
       let kept = asked.headers.filter { ["accept", "range", "if-range"].contains($0.0.lowercased()) }
-      answer = try await wire.send(Outgoing(url: to, headers: kept))
+      answer = try await wire.send(Outgoing(url: to, headers: kept, limit: Outgoing.media))
     }
     return answer
   }
@@ -379,8 +389,7 @@ public final class ServerConnection: ServerLinks, Sendable {
     do {
       let answer = try await ask(endpoint, scope, ["users", "me"], pinned: allowPrivate ? nil : places.pin(endpoint))
       if answer.code == 200, let id = answer.text("id") { return RemoteId(id) == active.session.account.userId ? .same : .other }
-      // A proxy's 401 has no message in the server's form.
-      return answer.code == 401 && answer.text("message") != nil ? .unauthorized : .unknown
+      return answer.isServersRefusal ? .unauthorized : .unknown
     } catch is ServerUnavailable {
       return .unknown
     }
@@ -453,7 +462,7 @@ public final class ServerConnection: ServerLinks, Sendable {
   }
 
   private func ask(_ endpoint: ServerURL, _ scope: RequestScope?, _ path: [String], pinned: IPAddress?) async throws -> Answer {
-    try await plain.send(Outgoing(url: endpoint.appending(path).clean, scope: scope, pinned: pinned, deadline: Reachability.probeTimeout))
+    try await plain.send(Outgoing(url: endpoint.appending(path).clean, scope: scope, pinned: pinned, deadline: Reachability.probeTimeout, limit: Outgoing.small))
   }
 
   // MARK: The user's word
@@ -544,7 +553,7 @@ func answering(isOffline: () -> Bool, _ send: () async throws -> Answer) async t
 
 extension AppError {
   init(code: Int, body: Data) {
-    let sent = ((try? JSONSerialization.jsonObject(with: body)) as? [String: Any])?["message"]
+    let sent = (parsedJSON(body) as? [String: Any])?["message"]
     let message = sent as? String ?? (sent as? [Any]).map { $0.compactMap { $0 as? String }.joined(separator: "\n") }
     switch code {
     case 401: self = .unauthorized
@@ -554,7 +563,7 @@ extension AppError {
     case 404, 410: self = .gone
     case 507: self = .quota
     case 400 where (message ?? "").hasPrefix("Quota "): self = .quota
-    case 400...499: self = .validation(message)
+    case 400...499: self = .validation(ServerText.lines(message))
     default: self = .unreachable
     }
   }

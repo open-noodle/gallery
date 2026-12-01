@@ -90,10 +90,7 @@ final class AppCore: Sendable {
     }
     if let secret = sessions.secret {
       redactor.remember(secret.token)
-      if let url = ServerURL(secret.endpoint) {
-        redactor.remember(url.host)
-        redactor.remember(url.password)
-      }
+      if let url = ServerURL(secret.endpoint) { redactor.remember(url) }
     }
     let identity = ClientIdentity(version: AppBase.version, deviceModel: AppBase.deviceModel)
     let wire = Wire(identity, log, certificates, base.network), other = wire.another()

@@ -26,7 +26,7 @@ package struct SignInTransport: HTTPTransport {
     let needsBody = ["POST", "PUT", "PATCH"].contains(request.method)
     var outgoing = Outgoing(
       url: endpoint.appending(request.path, query: request.query).clean, method: request.method,
-      body: request.body ?? (needsBody ? Data() : nil), scope: scope, deadline: deadline
+      body: request.body ?? (needsBody ? Data() : nil), scope: scope, deadline: deadline, limit: Outgoing.small
     )
     if request.body != nil { outgoing.headers.append(("Content-Type", "application/json")) }
     return try await answering(isOffline: { !network.isConnected }) { try await wire.send(outgoing) }

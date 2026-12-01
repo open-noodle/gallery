@@ -83,6 +83,11 @@ public struct PendingPassword: Sendable {
   }
 }
 
+extension PendingPassword: CustomStringConvertible, CustomReflectable {
+  public var description: String { "PendingPassword(\(server))" }
+  public var customMirror: Mirror { Mirror(self, children: ["server": server]) }
+}
+
 /// Signed in, and waiting to know whose data it is.
 public struct PendingAccount: Sendable {
   public let address: String
@@ -153,7 +158,9 @@ public enum SignInAddress {
   /// `address` as it may be shown and saved, by the parser that decides where it goes. Empty for what is no address (yet).
   public static func withoutPassword(_ address: String) -> String {
     guard let url = ServerAddress.parse(address)?.url else { return "" }
-    if url.clean == url { return address }
+    // "name:1234#word@host": the parser saw a port, and it may be a password with a "#", "/" or "?" in it.
+    if url.clean == url, address.contains("@"), address.contains(/^\s*([A-Za-z]+:\/\/)?[^\/?#@]*:\d/) { return "" }
+    if url.clean == url, !address.contains(where: { "?#".contains($0) }) { return address }
     let text = url.clean.text
     return text.hasSuffix("/") ? String(text.dropLast()) : text
   }

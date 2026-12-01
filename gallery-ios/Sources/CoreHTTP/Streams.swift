@@ -9,14 +9,13 @@ public final class BodyStream: Sendable {
   private struct State {
     weak var task: URLSessionTask?
     var waiting: CheckedContinuation<Data?, any Error>?
-    var pieces: [Data] = []
-    var count = 0
+    /// A copy: what arrives may keep a much larger buffer of the system's alive.
+    var kept = Data()
     var isHeld = false
     var end: Result<Data?, any Error>?
   }
 
   private static let most = 1 << 20
-  private static let enough = 1 << 18
   private let state = Mutex(State())
 
   /// Ends the request too.
@@ -30,9 +29,8 @@ public final class BodyStream: Sendable {
         state.waiting = nil
         return waiting
       }
-      state.pieces.append(data)
-      state.count += data.count
-      if state.count >= Self.most, !state.isHeld {
+      state.kept.append(data)
+      if state.kept.count >= Self.most, !state.isHeld {
         state.isHeld = true
         state.task?.suspend()
       }
@@ -57,17 +55,16 @@ public final class BodyStream: Sendable {
       try await withCheckedThrowingContinuation { caller in
         let now = state.withLock { state -> Result<Data?, any Error>? in
           if Task.isCancelled { return .failure(CancellationError()) }
-          guard let piece = state.pieces.first else {
+          if state.kept.isEmpty {
             if state.end == nil { state.waiting = caller }
             return state.end
           }
-          state.pieces.removeFirst()
-          state.count -= piece.count
-          if state.isHeld, state.count <= Self.enough {
+          defer { state.kept = Data() }
+          if state.isHeld {
             state.isHeld = false
             state.task?.resume()
           }
-          return .success(piece)
+          return .success(state.kept)
         }
         if let now { caller.resume(with: now) }
       }
@@ -105,9 +102,8 @@ extension Wire {
       body.cancel()
       throw objection
     }
-    scope?.cookies?.save(outgoing.url, response)
     log.write((200..<300).contains(response.statusCode) ? .debug : .warning, "http", "\(what) \(response.statusCode)", nil)
-    return (answer(Data(), response, outgoing), body)
+    return (answer(Data(), response, outgoing, scope), body)
   }
 }
 

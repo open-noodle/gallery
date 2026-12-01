@@ -22,7 +22,7 @@ public struct CleanupPrefs: Hashable, Sendable {
   public mutating func set(_ filters: CleanupFilters) { if filters.queue.hasFilters { changed[filters.queue] = filters } }
 
   public init(saved: String?) {
-    guard let json = saved.flatMap({ try? JSONSerialization.jsonObject(with: Data($0.utf8)) }) as? [String: Any] else { return }
+    guard let json = saved.flatMap({ parsedJSON(Data($0.utf8)) }) as? [String: Any] else { return }
     func flag(_ key: String) -> Bool { (json[key] as? NSNumber).map { $0 === kCFBooleanTrue } ?? false }
     deckMode = (json["deckMode"] as? String).flatMap(DeckMode.init) ?? .swipe
     overlaySeen = flag("overlaySeen")

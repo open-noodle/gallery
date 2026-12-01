@@ -182,6 +182,32 @@ struct SyncHeldTests {
     }
   }
 
+  /// What a resync brought before it broke off is not sent again, and what was held is not known to be gone: the sweep at the
+  /// end takes neither.
+  @Test func aResyncThatBrokeOffKeepsWhatIsNotSentAgainAndWhatWasHeld() async throws {
+    try await Self.scene { s in
+      let lines = Self.everything.split(separator: "\n").map { $0 + "\n" }
+      let users = lines.filter { $0.contains("\"type\":\"UserV1\"") }.joined()
+      try await s.sync(Self.everything + complete())
+      let before = try await s.counts()
+      let broken = try await s.sync(resetLine, users + Self.unreadable("AssetV2"))
+      #expect(broken == .incomplete)
+      #expect(try await s.counts() == before)
+      // The users were acknowledged and do not come again; the photos still cannot be read.
+      let held = try await s.sync(Self.unreadable("AssetV2") + complete())
+      #expect(held == .complete(held: ["AssetV2"]))
+      let kept = Self.aboutAssets.union([.user])
+      #expect(try await s.here() == before.filter { kept.contains($0.key) })
+      #expect(try await !s.planned())
+      // Once more, and nothing changes while it stays that way.
+      try await s.sync(Self.unreadable("AssetV2") + complete())
+      #expect(try await s.here() == before.filter { kept.contains($0.key) })
+      try await s.sync(complete())
+      #expect(try await Set(s.here().keys) == [.user])
+      #expect(try await s.planned())
+    }
+  }
+
   /// The list in the code is what the readers really do.
   @Test func aTypeBringsExactlyTheTablesItPutsRowsInto() async throws {
     let lines = Self.everything.split(separator: "\n").compactMap { try? J(parsing: String($0)) }

@@ -17,7 +17,7 @@ struct JSONObject: @unchecked Sendable {
 
   /// Nil for anything but an object.
   init?(parsing data: Data) {
-    guard let values = try? JSONSerialization.jsonObject(with: data) as? NSDictionary else { return nil }
+    guard let values = parsedJSON(data) as? NSDictionary else { return nil }
     self.values = values
   }
 

@@ -36,6 +36,8 @@ public final class ProxyCookies: Sendable {
   private let state = Mutex(State())
   static let name = "cookies"
   private static let limit = 100
+  /// Of one, as browsers have it, and of all. Servers refuse longer headers than that.
+  private static let largestOne = 4096, largest = 8192
 
   public convenience init(_ vault: any SecretVault, onProblem: @escaping @Sendable (any Error) -> Void = { _ in }) {
     self.init(SealedValue(vault, Self.name, onProblem: onProblem))
@@ -68,10 +70,16 @@ public final class ProxyCookies: Sendable {
     path == of || (path.hasPrefix(of) && (of.hasSuffix("/") || path.dropFirst(of.count).first == "/"))
   }
 
+  /// Nothing in it ends it and begins another, not even in quotes, and it fits.
+  private static func isOne(_ cookie: HTTPCookie) -> Bool {
+    let text = cookie.name + cookie.value
+    return text.utf8.count <= largestOne && text.utf8.allSatisfy { (0x20...0x7E).contains($0) && $0 != UInt8(ascii: ";") }
+  }
+
   private func save(_ number: Int, _ url: ServerURL, _ response: HTTPURLResponse) {
     guard let at = url.url, let set = response.value(forHTTPHeaderField: "Set-Cookie") else { return }
     let received = HTTPCookie.cookies(withResponseHeaderFields: ["Set-Cookie": set], for: at)
-      .filter { !$0.name.lowercased().hasPrefix("immich_") }
+      .filter { !$0.name.lowercased().hasPrefix("immich_") && Self.isOne($0) }
     guard !received.isEmpty else { return }
     state.withLock { state in
       guard number == state.number else { return }
@@ -82,6 +90,7 @@ public final class ProxyCookies: Sendable {
         Stored(origin: url.origin, name: $0.name, value: $0.value, path: $0.path, expiresAt: $0.expiresDate, secure: $0.isSecure)
       }
       cookies = cookies.suffix(Self.limit)
+      while cookies.reduce(0, { $0 + $1.name.utf8.count + $1.value.utf8.count }) > Self.largest { cookies.removeFirst() }
       guard cookies != state.cookies else { return }
       state.cookies = cookies
       // They are asked for again after the next start.

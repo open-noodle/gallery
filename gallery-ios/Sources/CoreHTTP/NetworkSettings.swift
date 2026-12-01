@@ -117,7 +117,10 @@ public final class ClientCertificates: ClientIdentities {
     var certificate: SecCertificate?
     SecIdentityCopyCertificate(opened.identity, &certificate)
     let name = certificate.flatMap { SecCertificateCopySubjectSummary($0) as String? } ?? ""
+    // Nobody's until it is all there: the other server's must not be shown this one.
+    try settings.update { $0.certificate = nil }
     try ready.withLock { ready in
+      ready = nil
       try item.write(Imported(pkcs12: pkcs12, password: password))
       ready = opened
     }

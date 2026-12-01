@@ -74,12 +74,12 @@ public final class ServerSignIn: SignIn {
 
   public func find(_ text: String) async throws -> FindResult {
     guard let address = ServerAddress.parse(text) else { return .failed(.invalidAddress) }
-    redactor.remember(address.url.host)
+    redactor.remember(address.url)
     switch try await discovery.resolve(address) {
     case let .found(endpoint): return .found(try await refresh(FoundServer(endpoint)))
     case let .elsewhere(to):
-      redactor.remember(to.host)
-      return .redirects(from: address.url.forDisplay, to: Self.elsewhere(to).forDisplay)
+      redactor.remember(to)
+      return .redirects(from: address.url.forDisplay, to: Self.elsewhere(to).inASCII)
     case .unreachable: return .failed(.unreachable)
     case .handshake: return .failed(.handshake)
     case .notAServer: return .failed(.notAServer)
@@ -110,9 +110,9 @@ public final class ServerSignIn: SignIn {
     try await attempt { [self] in
       let place = places.place()
       let answer: Login = try await call(server, place, ["auth", "login"], ["email": email, "password": password])
-      redactor.remember(answer.accessToken)
+      redactor.remember(answer.accessToken.text)
       if answer.shouldChangePassword == true, answer.isAdmin != true, server.facts.features?.passwordLogin != false {
-        return .mustChangePassword(PendingPassword(server, answer.accessToken, answer.name ?? "", place))
+        return .mustChangePassword(PendingPassword(server, answer.accessToken.text, ServerText.line(answer.name), place))
       }
       return try await complete(try url(server), place, answer)
     }
@@ -156,18 +156,25 @@ public final class ServerSignIn: SignIn {
     return pending
   }
 
+  /// False when it was taken already.
+  private func take(_ pending: PendingOAuth) -> Bool {
+    pendingOAuth.withLock { now in
+      guard now?.state == pending.state else { return false }
+      now = nil
+      return true
+    }
+  }
+
   public func cancelOAuth() { pendingOAuth.withLock { $0 = nil } }
 
   public func finishOAuth(_ callback: String) async throws -> SignInResult {
-    guard let pending = waiting else { return .notOurs }
     let url = Self.normalize(callback)
     let answer = url.hasPrefix("\(SignInAddress.callback)?") ? Self.query(url) : [:]
     // Anyone can send one. Whoever does not know the state changes nothing, least of all the attempt.
-    guard answer["state"] == [pending.state] else { return .notOurs }
-    cancelOAuth()
+    guard let pending = waiting, answer["state"] == [pending.state], take(pending) else { return .notOurs }
     return try await attempt { [self] in
       if answer["error"]?.first == "access_denied" { return .cancelled }
-      if let error = answer["error"] { return .failed(.validation((answer["error_description"] ?? error).first)) }
+      if let error = answer["error"] { return .failed(.validation(ServerText.lines((answer["error_description"] ?? error).first))) }
       answer["code"]?.forEach(redactor.remember)
       let body = ["url": url, "state": pending.state, "codeVerifier": pending.verifier]
       let request = ApiRequest(method: "POST", path: ["oauth", "callback"], body: try JSONEncoder().encode(body))
@@ -177,9 +184,9 @@ public final class ServerSignIn: SignIn {
   }
 
   private func complete(_ endpoint: ServerURL, _ place: String?, _ login: Login, after: Int64? = nil) async throws -> SignInResult {
-    redactor.remember(login.accessToken)
-    return try await orLogOut(endpoint, place, login.accessToken) { [self] in
-      let me: Me = try decode(try await transport(endpoint, place, login.accessToken).execute(ApiRequest(method: "GET", path: ["users", "me"])))
+    redactor.remember(login.accessToken.text)
+    return try await orLogOut(endpoint, place, login.accessToken.text) { [self] in
+      let me: Me = try decode(try await transport(endpoint, place, login.accessToken.text).execute(ApiRequest(method: "GET", path: ["users", "me"])))
       guard let id = RemoteId(me.id), id == RemoteId(login.userId) else { throw AppError.bug(SignInProblem.anotherUser) }
       // A private address says which server it is only on this network, if it still is this network.
       let key = isStill(endpoint, place) ? try await accountKey(endpoint, place) : nil
@@ -187,14 +194,14 @@ public final class ServerSignIn: SignIn {
       if let account = known.account { return try await activate(endpoint, place, login, me, account, key, after) }
       guard let last = known.last else { return try await activate(endpoint, place, login, me, store.newAccount(id), key, after) }
       return .sameServer(PendingAccount(
-        address: endpoint.forDisplay, user: me.name.flatMap { $0.isEmpty ? nil : $0 } ?? me.email ?? "",
+        address: endpoint.forDisplay, user: [me.name, me.email].map(ServerText.line).first { !$0.isEmpty } ?? "",
         complete: { [self] same in
-          try await orLogOut(endpoint, place, login.accessToken) { [self] in
+          try await orLogOut(endpoint, place, login.accessToken.text) { [self] in
             let still = isStill(endpoint, place) ? key : nil
             return try await activate(endpoint, place, login, me, same ? last : store.newAccount(id), still, after)
           }
         },
-        forget: { [self] in await logOut(endpoint, place, login.accessToken) }
+        forget: { [self] in await logOut(endpoint, place, login.accessToken.text) }
       ))
     }
   }
@@ -227,8 +234,8 @@ public final class ServerSignIn: SignIn {
     if let key { try store.link(account, key) }
     let entry = isStill(endpoint, place) ? places.entry(endpoint, place) : nil
     let secret = SessionSecret(
-      endpoint: endpoint.text, token: login.accessToken,
-      user: SignedInUser(name: me.name ?? "", email: me.email ?? "", isAdmin: me.isAdmin ?? false),
+      endpoint: endpoint.text, token: login.accessToken.text,
+      user: SignedInUser(name: ServerText.line(me.name), email: ServerText.line(me.email), isAdmin: me.isAdmin ?? false),
       origins: [endpoint.origin], verified: entry.map { [$0] } ?? []
     )
     _ = try await sessions.signIn(account, secret, after: after)
@@ -339,11 +346,20 @@ public final class ServerSignIn: SignIn {
   }
 
   private struct Login: Decodable {
-    let accessToken: String
+    let accessToken: Token
     let userId: String
     let name: String?
     let isAdmin: Bool?
     let shouldChangePassword: Bool?
+  }
+
+  /// It becomes a cookie, and nothing but its value.
+  private struct Token: Decodable {
+    let text: String
+    init(from decoder: any Decoder) throws {
+      text = try decoder.singleValueContainer().decode(String.self)
+      guard CookieText.isValue(text) else { throw SignInProblem.undecodable }
+    }
   }
 
   private struct Me: Decodable {

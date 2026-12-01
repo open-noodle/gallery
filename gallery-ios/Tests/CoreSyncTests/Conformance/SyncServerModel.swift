@@ -41,7 +41,7 @@ struct ModelAnswer: Sendable {
   /// Said to be, whatever comes; else the body is chunked.
   var length: Int?
   /// Before the headers.
-  var delay = Duration.zero
+  var before: @Sendable () async -> Void = {}
   /// Leaves the body without its end when it throws, and breaks the connection.
   var body: @Sendable (Sink) async throws -> Void
 
@@ -250,7 +250,7 @@ final class SyncServerModel: Sendable {
   private func forget(_ connection: NWConnection) { state.withLock { $0.connections.removeAll { $0 === connection } } }
 
   private static func write(_ answer: ModelAnswer, _ connection: NWConnection) async throws {
-    if answer.delay > .zero { try? await Task.sleep(for: answer.delay) }
+    await answer.before()
     var sink = Sink(connection: connection)
     sink.isChunked = answer.length == nil
     if answer.code == 204 { return try await sink.raw(Data("HTTP/1.1 204 X\r\n\r\n".utf8)) }

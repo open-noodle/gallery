@@ -40,12 +40,24 @@ package struct RequestScope: Sendable {
     var all = [String]()
     if let kept = cookies?.load(url), !kept.isEmpty { all.append(kept.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")) }
     if let own = sent.first(where: { $0.name.lowercased() == "cookie" }) { all.append(own.value) }
-    if let token { all.append("immich_access_token=\(token); immich_auth_type=password; immich_is_authenticated=true") }
+    if let token, CookieText.isValue(token) { all.append("immich_access_token=\(token); immich_auth_type=password; immich_is_authenticated=true") }
     if !all.isEmpty { request.setValue(all.joined(separator: "; "), forHTTPHeaderField: "Cookie") }
   }
 }
 
-struct Outgoing: Sendable {
+extension RequestScope: CustomStringConvertible, CustomReflectable {
+  package var description: String { "RequestScope(\(server))" }
+  package var customMirror: Mirror { Mirror(self, children: ["server": server]) }
+}
+
+/// A cookie's value (RFC 6265): nothing that ends it or begins another.
+package enum CookieText {
+  package static func isValue(_ text: String) -> Bool {
+    !text.isEmpty && text.utf8.allSatisfy { (0x21...0x7E).contains($0) && ![0x22, 0x2C, 0x3B, 0x5C].contains($0) }
+  }
+}
+
+struct Outgoing: Sendable, CustomReflectable {
   var url: ServerURL
   var method = "GET"
   var headers = [("Accept", "application/json")]
@@ -55,6 +67,13 @@ struct Outgoing: Sendable {
   var pinned: IPAddress?
   /// For the whole answer, in seconds.
   var deadline: Double?
+  /// Of the answer's body, as it is after decompression.
+  var limit = Outgoing.data
+
+  /// An answer of one thing, of many, and of one picture. Larger ones are nobody's.
+  static let small = 1_000_000, data = 128_000_000, media = 256_000_000
+
+  var customMirror: Mirror { Mirror(self, children: ["method": method, "url": url]) }
 }
 
 /// A whole answer.
@@ -71,8 +90,15 @@ public struct Answer: Sendable {
   var redirect: ServerURL? { isRedirect ? response.value(forHTTPHeaderField: "Location").flatMap(url.resolve) : nil }
 
   /// Nil for anything but a JSON object of the server's.
-  var json: [String: Any]? { isForeign ? nil : (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] }
+  var json: [String: Any]? { isForeign ? nil : parsedJSON(body) as? [String: Any] }
   func text(_ name: String) -> String? { json?[name] as? String }
+
+  /// A 401 of the server itself, which numbers what it answers: in a header, before 5.0 in the body. A gateway's in front of it
+  /// may be JSON with a message, too.
+  var isServersRefusal: Bool {
+    guard code == 401, let json, json["message"] is String else { return false }
+    return response.value(forHTTPHeaderField: "X-Correlation-ID") != nil || json["correlationId"] is String
+  }
 }
 
 /// The only place with a `URLSession`. It keeps no cookie, no password and no answer, follows no redirect, and shows the client
@@ -91,6 +117,15 @@ public final class Wire: Sendable {
   private let configure: @Sendable (URLSessionConfiguration) -> Void
   private let anchors: Anchors
   private let open: Mutex<Open>
+  private let family: Family
+
+  /// Every wire made from one another.
+  private final class Family: Sendable {
+    private struct Member { weak var wire: Wire? }
+    private let members = Mutex<[Member]>([])
+    func add(_ wire: Wire) { members.withLock { $0 = $0.filter { $0.wire != nil } + [Member(wire: wire)] } }
+    var all: [Wire] { members.withLock { $0 }.compactMap(\.wire) }
+  }
 
   struct Anchors: @unchecked Sendable {  // SecCertificate never changes.
     var certificates: [SecCertificate] = []
@@ -101,10 +136,16 @@ public final class Wire: Sendable {
   }
 
   /// `anchors` are trusted besides the system's.
-  init(
+  convenience init(
     _ identity: ClientIdentity, _ log: any AppLog, _ certificates: (any ClientIdentities)?, _ network: any NetworkState,
     anchors: Anchors, configure: @escaping @Sendable (URLSessionConfiguration) -> Void
+  ) { self.init(identity, log, certificates, network, anchors, configure, Family()) }
+
+  private init(
+    _ identity: ClientIdentity, _ log: any AppLog, _ certificates: (any ClientIdentities)?, _ network: any NetworkState,
+    _ anchors: Anchors, _ configure: @escaping @Sendable (URLSessionConfiguration) -> Void, _ family: Family
   ) {
+    self.family = family
     self.identity = identity
     self.log = log
     self.certificates = certificates
@@ -112,13 +153,14 @@ public final class Wire: Sendable {
     self.anchors = anchors
     self.configure = configure
     open = Mutex(Self.make(certificates, anchors, configure))
+    family.add(self)
     network.onChange { [weak self] in self?.renew(ending: \.isExposed) }
   }
 
   deinit { open.withLock { $0.session.invalidateAndCancel() } }
 
   /// One more of the same, with connections of its own.
-  public func another() -> Wire { Wire(identity, log, certificates, network, anchors: anchors, configure: configure) }
+  public func another() -> Wire { Wire(identity, log, certificates, network, anchors, configure, family) }
 
   private static func make(
     _ certificates: (any ClientIdentities)?, _ anchors: Anchors, _ configure: @Sendable (URLSessionConfiguration) -> Void
@@ -132,6 +174,8 @@ public final class Wire: Sendable {
     configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
     configuration.waitsForConnectivity = false
     configuration.httpMaximumConnectionsPerHost = 16
+    // The app allows plain http, which turns off the system's own minimum.
+    configuration.tlsMinimumSupportedProtocolVersion = .TLSv12
     configure(configuration)
     let flights = Flights(certificates, anchors)
     return Open(session: URLSession(configuration: configuration, delegate: flights, delegateQueue: nil), flights: flights)
@@ -144,8 +188,8 @@ public final class Wire: Sendable {
   func endAll() { renew { _ in true } }
 
   /// The process may be suspended now. What it would find broken when it goes on, perhaps on another network, must not be sent
-  /// again before anyone looked.
-  func endWhatIsSentAgain() { renew { $0.isExposed && $0.isSentAgain } }
+  /// again before anyone looked. Of every wire of the app, sign-in's too.
+  func endWhatIsSentAgain() { family.all.forEach { $0.renew { $0.isExposed && $0.isSentAgain } } }
 
   private func renew(ending ends: @Sendable (Flight) -> Bool) {
     let old = open.withLock { open in
@@ -218,8 +262,7 @@ public final class Wire: Sendable {
       throw failure(error, flight)
     }
     if let objection = scope?.guardian.answered(outgoing.url) { throw objection }
-    scope?.cookies?.save(outgoing.url, response)
-    return answer(data, response, outgoing)
+    return answer(data, response, outgoing, scope)
   }
 
   func launch(_ flight: Flight, _ outgoing: Outgoing, _ request: URLRequest, _ scope: RequestScope?) throws {
@@ -236,16 +279,18 @@ public final class Wire: Sendable {
     switch flight.ending {
     case .networkChanged: unavailable("the network changed")
     case .timedOut, .gaveUp: unavailable("no answer in time", .timedOut)
+    case .tooLarge: unavailable("too large an answer")
     case nil: unavailable("no answer", error.code, isHandshake: flight.isHandshake(error.code))
     }
   }
 
-  func answer(_ data: Data, _ response: HTTPURLResponse, _ outgoing: Outgoing) -> Answer {
+  func answer(_ data: Data, _ response: HTTPURLResponse, _ outgoing: Outgoing, _ scope: RequestScope?) -> Answer {
     let type = response.value(forHTTPHeaderField: "Content-Type")?.lowercased() ?? ""
     let came = response.url.flatMap { ServerURL($0.absoluteString) }
     var meant = outgoing.url.clean
     if let pinned = outgoing.pinned { meant.host = pinned.text }
     let isForeign = (type.hasPrefix("text/html") && response.statusCode != 413) || response.statusCode == 511 || came?.sameOrigin(meant) != true
+    if !isForeign { scope?.cookies?.save(outgoing.url, response) }
     return Answer(code: response.statusCode, body: data, url: outgoing.url, response: response, isForeign: isForeign)
   }
 
@@ -291,7 +336,7 @@ public final class EventSocket: Sendable {
 
 /// A request on its way.
 final class Flight: Sendable {
-  enum Ending { case networkChanged, timedOut, gaveUp }
+  enum Ending { case networkChanged, timedOut, gaveUp, tooLarge }
   private struct State {
     weak var task: URLSessionTask?
     var data = Data()
@@ -309,14 +354,17 @@ final class Flight: Sendable {
   private let body: BodyStream?
   /// Over plain http to another machine.
   let isExposed: Bool
-  /// `URLSession` sends these again by itself when their connection breaks, twice, on new connections (measured, macOS 26).
+  /// `URLSession` sends a GET again by itself when its connection breaks, twice, on new connections within milliseconds
+  /// (measured, macOS 26), and may do so with what can be repeated.
   let isSentAgain: Bool
+  private let limit: Int
   private let state = Mutex(State())
 
   init(_ outgoing: Outgoing, into body: BodyStream? = nil) {
     self.body = body
     isExposed = !outgoing.url.isHTTPS && !outgoing.url.isLoopback
     isSentAgain = outgoing.method != "POST" && outgoing.method != "PATCH"
+    limit = outgoing.limit
   }
 
   func watched(_ unwatch: @escaping @Sendable () -> Void) {
@@ -366,7 +414,18 @@ final class Flight: Sendable {
     if body != nil, let response = response as? HTTPURLResponse { later.finish(.success((Data(), response))) }
   }
 
-  func received(_ data: Data) { if let body { body.received(data) } else { state.withLock { $0.data.append(data) } } }
+  func received(_ data: Data) {
+    if let body { return body.received(data) }
+    let fits = state.withLock { state in
+      guard state.data.count + data.count <= limit else {
+        state.data = Data()
+        return false
+      }
+      if !state.ended { state.data.append(data) }
+      return true
+    }
+    if !fits { end(.tooLarge) }
+  }
 
   func finished(_ error: (any Error)?) {
     body?.finished(error)
@@ -380,6 +439,7 @@ final class Flight: Sendable {
     }
   }
 
+  /// There is an answer, without a body.
   func opened(_ response: HTTPURLResponse?) {
     later.finish(.success((Data(), response ?? HTTPURLResponse())))
   }
@@ -434,7 +494,13 @@ private final class Flights: NSObject, URLSessionDataDelegate, URLSessionWebSock
         completionHandler(.performDefaultHandling, nil)
       }
     default:
-      completionHandler(.performDefaultHandling, nil)
+      // Who asks for a password gets none: the system would look for one, such as a Kerberos ticket, and send the request
+      // again in any case. A proxy of the device's settings is the system's to answer.
+      guard !space.isProxy(), let refusal = challenge.failureResponse as? HTTPURLResponse else {
+        return completionHandler(.performDefaultHandling, nil)
+      }
+      if !(task is URLSessionWebSocketTask) { self[task]?.opened(refusal) }
+      completionHandler(.cancelAuthenticationChallenge, nil)
     }
   }
 

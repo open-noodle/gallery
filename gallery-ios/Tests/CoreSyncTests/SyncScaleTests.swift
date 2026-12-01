@@ -82,36 +82,44 @@ struct SyncScaleTests {
     return result == KERN_SUCCESS ? Int(info.ledger_phys_footprint_peak) : .max
   }
 
-  /// In a process of its own, because others run tests beside this one. With the server, and with a screen that keeps reading the
-  /// timeline.
+  /// The client alone, in a process of its own: the server's buffers are not its memory.
   @Test func fourHundredThousandLinesInLittleMemory() async throws {
-    await #expect(processExitsWith: .success) {
-      let sent = Shared(0)
-      try await SyncScaleTests.scene([
-        SyncScaleTests.lazily(
-          sent, (200_000, { SyncScaleTests.asset("AssetV2", $0, SyncScaleTests.viewer) }),
-          (200_000, { SyncScaleTests.exif("AssetExifV1", $0) }), SyncScaleTests.end
-        ),
-      ]) { rig in
-        let reads = Shared(0)
-        let reader = Task {
-          while !Task.isCancelled {
-            _ = try await SyncScaleTests.timeline(rig)
-            reads.change { $0 += 1 }
-            try await Task.sleep(for: .milliseconds(200))
-          }
-        }
-        let before = SyncScaleTests.peakMemory()
-        let result = try await rig.sync()
-        reader.cancel()
-        #expect(result == .complete(held: []))
-        #expect(try await SyncScaleTests.count(rig, "remote_asset") == 200_000)
-        #expect(try await SyncScaleTests.count(rig, "remote_exif") == 200_000)
-        #expect(try await SyncScaleTests.timeline(rig) == 200_000)
-        #expect(reads.value > 3)
-        let used = SyncScaleTests.peakMemory() - before
-        #expect(sent.value > 200_000_000 && used < 150 << 20, "\(sent.value >> 20) MB in \(used >> 20) MB")
+    let sent = Shared(0)
+    let server = try await SyncServerModel()
+    server.set { $0.types = allTypes }
+    server.script(Self.lazily(
+      sent, (200_000, { Self.asset("AssetV2", $0, Self.viewer) }), (200_000, { Self.exif("AssetExifV1", $0) }), Self.end
+    ))
+    let folder = Folder()
+    let (path, address) = (folder.url.path, server.address)
+    await #expect(processExitsWith: .success) { [path = path as String, address = address as String] in
+      let rig = try await Rig(URL(fileURLWithPath: path), address, steps: 2_000)
+      let before = SyncScaleTests.peakMemory()
+      let result = try await rig.sync()
+      let used = SyncScaleTests.peakMemory() - before
+      #expect(result == .complete(held: []))
+      #expect(try await SyncScaleTests.count(rig, "remote_asset") == 200_000)
+      #expect(try await SyncScaleTests.count(rig, "remote_exif") == 200_000)
+      #expect(try await SyncScaleTests.timeline(rig) == 200_000)
+      #expect(used < 120 << 20, "\(used >> 20) MB")
+      await rig.close()
+    }
+    #expect(sent.value > 200_000_000, "\(sent.value >> 20) MB")
+    server.stop()
+  }
+
+  /// Screens read while the first sync writes.
+  @Test func theTimelineStaysReadableDuringTheFirstSync() async throws {
+    let seen = Shared<Set<Int>>([])
+    let answer = Self.lazily(Shared(0), (40_000, { Self.asset("AssetV2", $0, Self.viewer) }), Self.end)
+    try await Self.scene([answer]) { rig in
+      // A step of the sync, a read, and so on, so that nothing depends on how fast either is.
+      rig.onStep.value = { step in
+        if step.hasPrefix("written"), let count = try? await Self.timeline(rig) { seen.change { $0.insert(count) } }
       }
+      let result = try await rig.sync()
+      #expect(result == .complete(held: []))
+      #expect(seen.value.contains(5_000) && seen.value.contains(40_000), "\(seen.value)")
     }
   }
 

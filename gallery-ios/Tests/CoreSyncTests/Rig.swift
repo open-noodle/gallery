@@ -64,6 +64,17 @@ final class KeptSession: SessionStore {
   func destroySecret(_: SessionEnd) async throws { kept.withLock { $0.secret = nil } }
 }
 
+/// Gives a busy machine time: whether a server answers within seconds is not what these tests are about.
+struct PatientTimers: Timers {
+  private let system = SystemTimers()
+  var now: Double { system.now }
+
+  func after(_ seconds: Double, _ action: @escaping @Sendable () -> Void) -> @Sendable () -> Void {
+    let patience = [Reachability.patience, Reachability.probeTimeout, Reachability.doubtAgain].contains(seconds)
+    return system.after(patience ? seconds * 20 : seconds, action)
+  }
+}
+
 /// A core over `folder`, as the app wires it up to the coordinator. A new one over the same folder is the process starting
 /// again; `stored` is what the session store would have kept.
 final class Rig: Sendable {
@@ -90,7 +101,8 @@ final class Rig: Sendable {
   /// Signs `user` in unless `stored` has a session, and nobody when there is neither.
   init(
     _ folder: URL, _ address: String, user: String? = uuid("viewer"), stored: StoredSession = StoredSession(),
-    store: KeptSession? = nil, durability: CoreDatabase.Durability = .none, faults: Faults = Faults(), limits: SyncServer.Limits = .init(), steps: Int = 3
+    store: KeptSession? = nil, durability: CoreDatabase.Durability = .none, faults: Faults = Faults(), limits: SyncServer.Limits = .init(), steps: Int = 3,
+    timers: any Timers = PatientTimers()
   ) async throws {
     self.folder = folder
     self.limits = limits
@@ -105,7 +117,9 @@ final class Rig: Sendable {
     ) { Issue.record($0) }
     log = FileLog(folder: folder.appendingPathComponent("log"), redactor: Redactor())
     wire = Wire(ClientIdentity(version: "5.12.0", deviceModel: "test"), log, nil, network, anchors: .init()) { _ in }
-    connection = ServerConnection(sessions, wire, network, foreground: foreground, log: log) { _ in [] }
+    connection = ServerConnection(
+      sessions, wire, network, foreground: foreground, log: log, resolve: systemResolve, timers: timers, headers: { _ in [] }
+    )
     engine = SyncEngine(
       db, now: { [now] in now.value }, zone: { .gmt }, steps: steps,
       faults: Faults(

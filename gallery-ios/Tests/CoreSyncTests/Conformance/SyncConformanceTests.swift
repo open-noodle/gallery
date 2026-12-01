@@ -49,7 +49,7 @@ struct SyncConformanceTests {
     @discardableResult
     func signIn(_ user: String = "viewer") async throws -> Session {
       let secret = SessionSecret(
-        endpoint: server.address, token: "token of \(user)", user: SignedInUser(name: user, email: "\(user)@test.local")
+        endpoint: server.address, token: "token-of-\(user)", user: SignedInUser(name: user, email: "\(user)@test.local")
       )
       return try await core.session.signIn(AccountKey(userId: remoteId(user), local: "here"), secret)
     }
@@ -520,7 +520,7 @@ struct SyncConformanceTests {
       try await s.connected()
       let handshake = try #require(s.server.asked("/api/socket.io/").first)
       #expect(handshake.header("x-gallery-app") != nil)
-      #expect(handshake.header("Cookie")?.contains("immich_access_token=token of viewer") == true)
+      #expect(handshake.header("Cookie")?.contains("immich_access_token=token-of-viewer") == true)
       #expect(handshake.query("EIO") == "4" && handshake.query("transport") == "websocket")
     }
   }

@@ -97,7 +97,7 @@ struct ServerEvents: Sendable {
   /// `["name", …]`, perhaps after the number of an acknowledgement nobody waits for.
   static func event(_ text: Substring) -> ServerEvent? {
     let array = text.drop { $0.isASCII && $0.isNumber }
-    guard let parts = (try? JSONSerialization.jsonObject(with: Data(array.utf8))) as? [Any], let name = parts.first as? String else {
+    guard let parts = parsedJSON(Data(array.utf8)) as? [Any], let name = parts.first as? String else {
       return nil
     }
     return ServerEvent(name: name, data: parts.count > 1 ? JSONObject(parts[1]) : nil)

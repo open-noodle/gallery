@@ -275,7 +275,7 @@ struct SyncCoordinatorTests {
       s.mine("a")
       try await s.signIn()
       #expect(await s.core.sync.sync())
-      let over = ModelAnswer.json(["message": "Invalid user token"], 401)
+      let over = ModelAnswer.json(["message": "Invalid user token", "correlationId": "x"], 401)
       s.server.script(over)
       // Of a proxy, or of the locked folder: this alone ends nothing.
       #expect(await !s.core.sync.sync())

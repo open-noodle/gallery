@@ -102,6 +102,12 @@ public struct ServerConfig: Hashable, Codable, Sendable {
   }
 }
 
+extension ServerConfig {
+  /// As screens may show them.
+  public var shownOAuthButton: String? { oauthButtonText.map { ServerText.line($0) } }
+  public var shownLoginMessage: String? { loginPageMessage.map { ServerText.clean($0, limit: 2000, keeps: 2) } }
+}
+
 extension KeyedDecodingContainer {
   func lenient<T: Decodable>(_ type: T.Type, _ key: Key) -> T? { (try? decodeIfPresent(type, forKey: key)) ?? nil }
 }

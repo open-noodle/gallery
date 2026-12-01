@@ -336,11 +336,21 @@ struct SyncStreamTests {
 
   /// Before the first line, too: there is no header of the answer yet.
   @Test func aServerThatThinksBeforeItsFirstLineIsWaitedFor() async throws {
-    try await reading(ModelAnswer(delay: .seconds(4)) { try await $0.write(complete()) }) { rig, server in
-      let runs = try await Self.runs(rig)
-      #expect(runs.map(Self.text) == ["SyncCompleteV1 x1 SyncCompleteV1|999"])
-      #expect(!server.asked("/api/server/ping").isEmpty)
+    // Says nothing until it was asked whether it is there.
+    let server = try await SyncServerModel()
+    let asked = Latch()
+    server.script(ModelAnswer(before: { await asked.wait(60) }) { try await $0.write(complete()) })
+    let folder = Folder()
+    let rig = try await Rig(folder.url, server.address, timers: SystemTimers())
+    let watch = Task {
+      while server.asked("/api/server/ping").isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+      asked.open()
     }
+    let runs = try await Self.runs(rig)
+    #expect(runs.map(Self.text) == ["SyncCompleteV1 x1 SyncCompleteV1|999"])
+    try await watch.value
+    await rig.close()
+    server.stop()
   }
 
   @Test func aServerThatIsGoneIsGivenUpOn() async throws {
