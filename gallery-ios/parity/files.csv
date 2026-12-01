@@ -100,7 +100,7 @@ mobile/test/gallery/search/search_core_contract_test.dart,5f0edd4dfe55,contract,
 mobile/test/gallery/search/search_motion_test.dart,54345b806b76,widget,21,todo,,
 mobile/test/gallery/search/search_options_loading_test.dart,7d758f39dba1,widget,21,todo,,screen; pending and failed lists are in SearchListsTests
 mobile/test/gallery/search/search_providers_test.dart,802af377e5d9,pure,21,todo,,"the loader itself; which requests a state takes is in SearchStateTests, the lists in SearchListsTests"
-mobile/test/gallery/search/search_scope_params_test.dart,ca9bf902cb9b,pure,21,ported,,"swift_test: SearchStateTests, SearchContractTests"
+mobile/test/gallery/search/search_scope_params_test.dart,ca9bf902cb9b,pure,21,ported,,"swift_test: SearchStateTests, SearchContractTests, SearchCallsTests"
 mobile/test/gallery/search/search_state_rules_test.dart,907db8527019,pure,21,ported,,swift_test: SearchStateTests
 mobile/test/gallery/search/search_suggestion_matcher_test.dart,5bf9c878e251,pure,21,ported,,swift_test: SearchListsTests
 mobile/test/gallery/search/switch_over_e2e_test.dart,955f2d921742,widget,21,todo,,screen; its requests and answers are in SearchContractTests

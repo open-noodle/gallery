@@ -56,7 +56,7 @@ public struct SpaceFolders: Sendable {
     self.byId = byId
     var children: [String: [String]] = [:]
     for folder in folders {
-      if let parent = folder.parent, parent != folder.id { children[parent, default: []].append(folder.id) }
+      if let parent = folder.parent { children[parent, default: []].append(folder.id) }
     }
     self.children = children
     // A member of a ring is a root, so that what hangs below it still nests normally.
@@ -108,7 +108,7 @@ public struct SpaceFolders: Sendable {
   }
 
   public func isDescendant(_ id: String, of ancestor: String) -> Bool {
-    id != ancestor && byId[ancestor] != nil && Self.chain(byId, from: id).dropFirst().contains { $0.id == ancestor }
+    byId[ancestor] != nil && Self.chain(byId, from: id).dropFirst().contains { $0.id == ancestor }
   }
 
   /// Albums by name or description, each with where it is. A blank query searches nothing.

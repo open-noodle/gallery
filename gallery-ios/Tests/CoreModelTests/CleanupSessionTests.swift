@@ -130,6 +130,18 @@ actor MemoryStore: CleanupStore {
   func save(_ key: String, _ data: Data?) { files[key] = data }
 }
 
+/// The first file takes its time.
+actor SlowStore: CleanupStore {
+  private(set) var files: [String: Data] = [:]
+  private var saves = 0
+  func load(_ key: String) -> Data? { files[key] }
+  func save(_ key: String, _ data: Data?) async {
+    saves += 1
+    if saves == 1 { try? await Task.sleep(for: .milliseconds(40)) }
+    files[key] = data
+  }
+}
+
 private func photos(_ ids: [String], kept: Set<String> = []) -> [CleanupAsset] {
   ids.map { CleanupAsset(id: $0, kept: kept.contains($0)) }
 }
@@ -369,10 +381,11 @@ private func until(_ done: @MainActor () -> Bool) async throws {
       return false
     }
     #expect(!asked && server.log.commits.count == 1)
+    #expect(s.state.years.map(\.assets.count) == [2, 2])
     s.mark("q2", .keep)
     let lookups = server.log.calls.count { $0 == "lookup" }
-    _ = await s.applyAndStop()
-    #expect(server.log.calls.count { $0 == "lookup" } == lookups)
+    let kept = await s.applyAndStop()
+    #expect(server.log.calls.count { $0 == "lookup" } == lookups && !kept.canUndoTrash)
   }
 
   // MARK: Saved marks
@@ -394,6 +407,18 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     #expect(other.state.marks.isEmpty && !other.state.restoredMarks)
     let otherDay = await open(.rewind(monthDay: 816))
     #expect(otherDay.state.marks.isEmpty)
+  }
+
+  @Test func theLastOfTwoWritesWins() async {
+    twoYears()
+    let slow = SlowStore()
+    let s = CleanupSession(.rewind(monthDay: 815), user: "u1", server: server, store: slow) { true }
+    await s.load()
+    s.mark("p1", .keep)
+    s.mark("p2", .keep)
+    await s.settled()
+    try? await Task.sleep(for: .milliseconds(80))
+    #expect(await slow.files["rewind-u1-815"].map { CleanupMarks(saved: $0).ids } == ["p1", "p2"])
   }
 
   @Test func marksOfPhotosThatAreGoneAreLeftOut() async {
@@ -476,6 +501,21 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     #expect(s.state.assets.count == 30 && s.state.pagingError == nil)
   }
 
+  @Test func theFirstPageIsAskedForOnce() async throws {
+    _ = queue(3)
+    server.change { $0.holdPage = 1 }
+    let s = CleanupSession(.queue(.blurry), user: "u1", server: server, store: store, pageSize: 20) { true }
+    let loading = Task { await s.load() }
+    try await until { server.log.pages.count == 1 }
+    let more = Task { await s.loadMore() }
+    try await Task.sleep(for: .milliseconds(20))
+    server.release()
+    await loading.value
+    await more.value
+    await s.settled()
+    #expect(server.log.pages.count == 1 && s.state.assets.count == 3)
+  }
+
   @Test func aFirstPageThatFailsIsTheFailure() async {
     _ = queue(3)
     server.change { $0.failPages = [1] }
@@ -539,12 +579,12 @@ private func until(_ done: @MainActor () -> Bool) async throws {
   }
 
   @Test func restoredPhotosStayBeforePagesThatCameSince() async throws {
-    let ids = queue(30)
+    let ids = queue(40)
     let s = await open(.queue(.blurry))
-    s.mark(Array(ids.prefix(12)), .trash)
-    await s.settled()
+    s.mark(Array(ids[2..<7]), .trash)
     let r = await s.applyAndStop()
-    server.change { $0.queue = [] }
+    await s.loadMore()
+    #expect(s.state.assets.count == 35)
     try await s.restore(r)
     #expect(s.state.assets.map(\.id) == ids)
   }
@@ -796,6 +836,20 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     #expect(!server.log.calls.contains { $0.hasPrefix("dismiss") } && r.progress == CleanupProgress(done: 1, total: 2))
   }
 
+  @Test func duplicatesComeBackOnlyFromTheServer() async throws {
+    let s = await open(.duplicates, [series("a", source: .duplicates)])
+    s.decide("a")
+    let r = await s.apply()
+    #expect(try await s.restore(r) == ["a1", "a3"])
+    #expect(s.state.series.isEmpty)
+  }
+
+  @Test func theSameSeriesTwiceIsOneCard() async {
+    let s = await open([series("a"), series("b"), series("a"), series("c")], pageSize: 2)
+    await s.loadMore()
+    #expect(s.state.series.map(\.id) == ["a", "b", "c"])
+  }
+
   @Test func aFailedStackLeavesWhatWasCommitted() async {
     server.change { $0.failStack = true }
     let s = await open([series("a"), series("b")])
@@ -815,7 +869,7 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     server.change { $0.lookupFails = false }
     var inner: CleanupApplied?
     let r = await s.apply { check in
-      inner = await s.apply()
+      inner = await s.apply { _ in true }
       return check.trashCount == 2 && check.inSpaces == 1
     }
     #expect(r.status == .applied && inner?.status == .cancelled && s.state.applying == nil)
@@ -867,6 +921,18 @@ private func until(_ done: @MainActor () -> Bool) async throws {
     #expect(gone.state.marks.instead.isEmpty && !gone.state.restoredMarks)
     await gone.settled()
     #expect(await store.files.isEmpty)
+  }
+
+  @Test func theLastOfTwoWritesWins() async {
+    server.change { $0.groups = [series("a"), series("b")] }
+    let slow = SlowStore()
+    let s = CleanupSeriesSession(.bursts, user: "u1", server: server, store: slow) { true }
+    await s.load()
+    s.decide("a")
+    s.decide("b")
+    await s.settled()
+    try? await Task.sleep(for: .milliseconds(80))
+    #expect(await slow.files["bursts-u1"].map { CleanupSeriesMarks(saved: $0).decidedIds } == ["a", "b"])
   }
 
   @Test func insteadAndStepsAreSavedToo() async throws {

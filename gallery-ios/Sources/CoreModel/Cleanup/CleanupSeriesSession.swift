@@ -73,7 +73,6 @@ public final class CleanupSeriesSession {
   private var page: Task<Void, Never>?
   private var saving: Task<Void, Never>?
   private var beforeApply: [CleanupSeries] = []
-  private var lastApplied: Set<String> = []
 
   public init(
     _ queue: CleanupQueue, user: String, server: any CleanupServer, store: any CleanupStore,
@@ -305,7 +304,6 @@ public final class CleanupSeriesSession {
     }
 
     beforeApply = before
-    lastApplied = done
     state.marks.settle(before.filter { done.contains($0.id) })
     state.series.removeAll { done.contains($0.id) }
     save()
@@ -320,9 +318,7 @@ public final class CleanupSeriesSession {
     let back = try await server.undoTrash(applied)
     guard !back.isEmpty, !state.isDuplicates else { return back }
     let known = Set(beforeApply.map(\.id))
-    state.series = beforeApply.compactMap { series in
-      find(series.id) ?? (lastApplied.contains(series.id) ? series.only(back) : nil)
-    } + state.series.filter { !known.contains($0.id) }
+    state.series = beforeApply.compactMap { find($0.id) ?? $0.only(back) } + state.series.filter { !known.contains($0.id) }
     return back
   }
 }

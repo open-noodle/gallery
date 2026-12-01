@@ -162,6 +162,16 @@ struct MemoryTitleTests {
       ) == .memory)
   }
 
+  @Test func aFlagIsNoYearAndThereAreTwelveMonths() {
+    #expect(
+      rule("month_recap", #"{"year": true, "month": 1}"#) == .memory
+        && rule("month_recap", #"{"year": 2025, "month": true}"#) == .memory)
+    #expect(
+      rule("month_recap", #"{"year": 2025, "month": 13}"#) == .memory
+        && rule("month_recap", #"{"year": 2025, "month": 0}"#) == .memory)
+    #expect(rule("month_recap", #"{"year": 1e300, "month": 1}"#) == .memory)
+  }
+
   @Test func theServersOwnTitleWins() {
     #expect(
       title(.rule, #"{"ruleId": "month_recap", "title": "September 2025", "context": {"year": 1, "month": 1}}"#)
@@ -264,6 +274,7 @@ struct SpaceFolderTests {
 
   @Test func whatHasNotComeYetIsAtTheTop() {
     let f = SpaceFolders([folder("a", "gone"), folder("b", "a")], [album("1", "gone"), album("2", "b")])
+    #expect(level(f, "gone") == [])
     #expect(level(f, nil) == ["a", "*1"] && level(f, "a") == ["b"] && f.summaries()["a"]?.albumCount == 1)
   }
 
@@ -286,6 +297,11 @@ struct SpaceFolderTests {
     let s = SpaceFolders(folders, albums).summaries()
     #expect(
       s["a"]?.albumCount == 6 && s["a"]?.previews.map(\.id) == ["2", "4", "5", "6"] && s["b"]?.previews.map(\.id) == ["2", "4"])
+  }
+
+  @Test func aTileCountsToTheBottom() {
+    let f = SpaceFolders([folder("a"), folder("b", "a"), folder("c", "b")], [album("1", "c"), album("2", "c"), album("3")])
+    #expect(["a", "b", "c"].map { f.summaries()[$0]?.albumCount } == [2, 2, 2])
   }
 
   @Test func searchSaysWhereAnAlbumIs() {

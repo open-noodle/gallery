@@ -203,6 +203,17 @@ struct SearchCallsTests {
     #expect(!none.hasPeople && !none.hasTags && !none.hasPlaces && !none.hasCameras && !none.hasRatings && !none.hasFavorites)
   }
 
+  @Test func aPageKnowsTheNext() async throws {
+    func next(_ value: String) async throws -> Int? {
+      let albums = #"{"count":0,"facets":[],"items":[],"total":0}"#
+      let page = #"{"albums":\#(albums),"assets":{"count":0,"facets":[],"items":[],"total":0,"nextPage":\#(value)}}"#
+      return try await SearchCalls(ApiCaller(Server(["search/smart": page]))).smart(SearchParams(), page: 1, sort: .newest).next
+    }
+    #expect(try await next(#""2""#) == 2)
+    #expect(try await next("null") == nil)
+    #expect(try await next(#""x""#) == nil)
+  }
+
   @Test func aStaleAnswerSaysSo() async throws {
     let people =
       #"[{"id":"x","filterId":"space-person:p","name":"P","count":3,"isSelected":true,"primaryProfile":{"id":"p","type":"space-person","spaceId":"s"}}]"#
