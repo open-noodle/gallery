@@ -148,6 +148,24 @@ class ListsTest : BackupTest() {
   }
 
   @Test
+  fun `trying everything again touches nothing that was left out`() = app {
+    phone.add("left.jpg")
+    phone.add("failed.jpg")
+    setUp(me)
+    refuse("left", "failed")
+    backUp()
+    engine.leaveOut(listOf(item("left.jpg")))
+    val keys = listOf("left.jpg", "failed.jpg").map { Source.Device(item(it).device) }
+    val (left, failed) = journal.attempts(account, keys).map { it!! }
+    assertTrue(left.ignored && left.tries > 0 && left.failedAt > 0)
+    engine.retryFailed()
+    val (leftNow, failedNow) = journal.attempts(account, keys).map { it!! }
+    assertEquals("as it was", left, leftNow)
+    assertEquals(listOf(0L, 0L, 0L), listOf(failedNow.tries.toLong(), failedNow.failedAt, failedNow.nextAt))
+    assertTrue(failed.tries > 0)
+  }
+
+  @Test
   fun `an edit of one that was left out fails like any other`() = app {
     val photo = phone.add("a.jpg")
     setUp(me)
