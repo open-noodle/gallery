@@ -57,6 +57,35 @@ class ModuleGraphTest {
   }
 
   @Test
+  fun `the fixture module is test support, seen only from test configurations and seeing only core model`() {
+    assertEquals(emptyList<String>(), problems(":testing:fixtures", ":core:model"))
+    for (hidden in listOf(":core:sync", ":core:http", ":ui:timeline", ":app")) {
+      assertEquals(hidden, 1, problems(":testing:fixtures", hidden).size)
+    }
+    for (module in listOf(":core:sync", ":core:http", ":ui:timeline", ":feature:connect", ":core:model")) {
+      assertEquals(module, emptyList<String>(), ModuleGraph.check(module, listOf(Edge(":testing:fixtures", "testImplementation"))))
+      assertEquals(
+        module,
+        listOf("$module must not depend on :testing:fixtures (implementation)"),
+        ModuleGraph.check(module, listOf(Edge(":testing:fixtures", "implementation"))),
+      )
+    }
+    assertEquals(
+      1,
+      ModuleGraph.check(":app", listOf(Edge(":testing:fixtures", "releaseImplementation"))).size,
+    )
+  }
+
+  @Test
+  fun `the fixture module holds no Android code`() {
+    assertEquals(
+      listOf(":testing:fixtures is a plain module and must not depend on androidx.core:core"),
+      ModuleGraph.checkPlainDependencies(":testing:fixtures", listOf("androidx.core:core"), emptyList()),
+    )
+    assertTrue(":testing:fixtures" in ModuleGraph.plainModules)
+  }
+
+  @Test
   fun `only core model may be re-exported`() {
     assertEquals(emptyList<String>(), ModuleGraph.check(":core:api", listOf(Edge(":core:model", "api"))))
     assertEquals(
