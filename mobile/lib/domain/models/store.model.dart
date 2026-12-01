@@ -31,6 +31,9 @@ enum StoreKey<T> {
   dataSaverVideoOnMobileData<bool>._(90009),
   // The timeline's space icons switch (lib/gallery/space_badge_setting.dart).
   showSpaceBadges<bool>._(90010),
+  // App lock's switch and timeout in seconds (lib/gallery/app_lock/app_lock.provider.dart).
+  appLockEnabled<bool>._(90011),
+  appLockTimeout<int>._(90012),
   manageLocalMediaAndroid<bool>._(137),
   // Read-only Mode settings
   readonlyModeEnabled<bool>._(138),

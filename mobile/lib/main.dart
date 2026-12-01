@@ -17,6 +17,7 @@ import 'package:immich_mobile/constants/locales.dart';
 import 'package:immich_mobile/data/store.dart';
 import 'package:immich_mobile/domain/services/background_worker.service.dart';
 import 'package:immich_mobile/extensions/build_context_extensions.dart';
+import 'package:immich_mobile/gallery/app_lock/app_lock_overlay.widget.dart';
 import 'package:immich_mobile/gallery/motion/hero_scope.dart';
 import 'package:immich_mobile/generated/codegen_loader.g.dart';
 import 'package:immich_mobile/generated/translations.g.dart';
@@ -300,7 +301,7 @@ class ImmichAppState extends ConsumerState<ImmichApp> with WidgetsBindingObserve
           ),
           child: ImmichThemeProvider(
             colorScheme: context.colorScheme,
-            child: GalleryHeroScope(child: child!),
+            child: AppLockOverlay(child: GalleryHeroScope(child: child!)),
           ),
         ),
         routerConfig: router.config(
