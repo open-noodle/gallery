@@ -1,0 +1,51 @@
+import de.opennoodle.gallery.buildlogic.BrandTranslations
+import de.opennoodle.gallery.buildlogic.CompileTranslations
+
+plugins {
+  id("gallery.android-library")
+  id("gallery.compose")
+}
+
+val repo = layout.settingsDirectory.dir("..")
+
+val brandTranslations = tasks.register<BrandTranslations>("brandTranslations") {
+  script = layout.settingsDirectory.file("tools/brand-i18n.sh")
+  sources.from(repo.dir("i18n").asFileTree.matching { exclude("gallery/merged/**", "**/node_modules/**") })
+  sources.from(repo.dir("branding/i18n"), repo.file("branding/config.json"), repo.file("branding/scripts/apply-branding.sh"))
+  output = layout.buildDirectory.dir("i18n/branded")
+}
+
+val compileTranslations = tasks.register<CompileTranslations>("compileTranslations") {
+  branded = brandTranslations.flatMap { it.output }
+  localesDart = repo.file("mobile/lib/constants/locales.dart")
+  packageName = "de.opennoodle.gallery.ui.design.strings"
+  assets = layout.buildDirectory.dir("i18n/assets")
+  resources = layout.buildDirectory.dir("i18n/res")
+  kotlin = layout.buildDirectory.dir("i18n/kotlin")
+}
+
+androidComponents.onVariants { variant ->
+  variant.sources.assets?.addGeneratedSourceDirectory(compileTranslations) { it.assets }
+  variant.sources.res?.addGeneratedSourceDirectory(compileTranslations) { it.resources }
+  variant.sources.kotlin?.addGeneratedSourceDirectory(compileTranslations) { it.kotlin }
+}
+
+tasks.withType<Test>().configureEach {
+  val branded = brandTranslations.flatMap { it.output }
+  inputs.files(compileTranslations, branded)
+  val strings = layout.buildDirectory.dir("i18n/assets/strings").get().asFile.path
+  val brandedPath = layout.buildDirectory.dir("i18n/branded").get().asFile.path
+  val overlay = repo.dir("i18n/gallery").asFile.path
+  systemProperty("gallery.strings", strings)
+  systemProperty("gallery.branded", brandedPath)
+  systemProperty("gallery.overlay", overlay)
+}
+
+dependencies {
+  implementation(project(":core:model"))
+  implementation(project(":ui:motion"))
+  api(libs.compose.material3)
+  testImplementation(libs.icu4j)
+  androidTestImplementation(libs.androidx.junit)
+  androidTestImplementation(libs.test.runner)
+}
