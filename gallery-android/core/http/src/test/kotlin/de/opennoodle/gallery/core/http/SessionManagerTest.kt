@@ -1,0 +1,229 @@
+package de.opennoodle.gallery.core.http
+
+import de.opennoodle.gallery.core.api.Outcome
+import de.opennoodle.gallery.core.api.SessionEnd
+import de.opennoodle.gallery.core.api.SessionEndHook
+import de.opennoodle.gallery.core.api.SessionStore
+import de.opennoodle.gallery.core.api.StoredSession
+import de.opennoodle.gallery.core.api.UnfinishedEnd
+import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.Session
+import de.opennoodle.gallery.core.model.SessionState
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class SessionManagerTest {
+  private val alice = AccountKey(RemoteId(0, 1), "a")
+  private val bob = AccountKey(RemoteId(0, 2), "b")
+  private val events = mutableListOf<String>()
+
+  private class MemoryStore(var value: StoredSession = StoredSession()) : SessionStore {
+    override suspend fun load() = value
+    override suspend fun save(stored: StoredSession) {
+      value = stored
+    }
+  }
+
+  private val store = MemoryStore()
+  private var hookError: Exception? = null
+  private val failures = mutableListOf<Throwable>()
+
+  private suspend fun TestScope.manager(
+    hooks: List<SessionEndHook> = listOf(
+      SessionEndHook { account, reason ->
+        events += "wipe ${account.local} $reason"
+        hookError?.let { throw it }
+      },
+      SessionEndHook { account, _ -> events += "second ${account.local}" },
+    ),
+  ) = SessionManager.restore(backgroundScope, store, hooks) { failures += it }
+
+  @Test
+  fun `signing in activates a session and every sign-in gets a higher generation`() = runTest {
+    val sessions = manager()
+    val first = sessions.signIn(alice)
+    assertEquals(SessionState.Active(first), sessions.state.value)
+    sessions.signOut()
+    assertEquals(SessionState.SignedOut, sessions.state.value)
+    assertEquals(first.generation + 1, sessions.signIn(alice).generation)
+  }
+
+  @Test
+  fun `a generation is not reused after the process restarts`() = runTest {
+    val first = manager().signIn(alice)
+    manager().also { assertEquals(SessionState.Active(first), it.state.value) }.signOut()
+    assertTrue(manager().signIn(alice).generation > first.generation)
+  }
+
+  @Test
+  fun `work of the current session is committed`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice)
+    assertEquals(Outcome.Committed, sessions.run(session, { 7 }) { events += "commit $it" })
+    assertEquals(listOf("commit 7"), events)
+  }
+
+  @Test
+  fun `work of an older generation never starts`() = runTest {
+    val sessions = manager()
+    val old = sessions.signIn(alice)
+    sessions.signIn(alice)
+    assertEquals(Outcome.Dropped, sessions.run(old, { events += "work" }) { events += "commit" })
+    assertEquals(emptyList<String>(), events)
+  }
+
+  @Test
+  fun `a result that arrives after sign-out is dropped, and wiping waits for the work to end`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice)
+    val answer = CompletableDeferred<Int>()
+    val request = async {
+      sessions.run(
+        session,
+        {
+          withContext(NonCancellable) { answer.await() }.also { events += "late answer" } // a call that cannot be cancelled
+        },
+      ) { events += "commit" }
+    }
+    runCurrent()
+    val signOut = launch { sessions.signOut() }
+    runCurrent()
+    assertEquals(SessionState.SignedOut, sessions.state.value)
+    assertEquals("not wiped while work runs", emptyList<String>(), events)
+    answer.complete(1)
+    signOut.join()
+    assertEquals(Outcome.Dropped, request.await())
+    assertEquals(listOf("late answer", "wipe a SignedOut", "second a"), events)
+  }
+
+  @Test
+  fun `a commit that has started finishes before the wipe`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice)
+    val disk = CompletableDeferred<Unit>()
+    val request = async { sessions.run(session, { 1 }) { disk.await(); events += "committed" } }
+    runCurrent()
+    val signOut = launch { sessions.signOut() }
+    runCurrent()
+    disk.complete(Unit)
+    signOut.join()
+    request.join()
+    assertEquals(listOf("committed", "wipe a SignedOut", "second a"), events)
+  }
+
+  @Test
+  fun `work can sign out its own session`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice)
+    assertEquals(Outcome.Dropped, sessions.run(session, { sessions.signOut() }) { events += "commit" })
+    runCurrent()
+    assertEquals(SessionState.SignedOut, sessions.state.value)
+    assertEquals(listOf("wipe a SignedOut", "second a"), events)
+  }
+
+  @Test
+  fun `a confirmed 401 expires the session and keeps its account`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice)
+    sessions.onUnauthorized(session, fromVerifiedServer = true)
+    assertEquals(SessionState.Expired(alice), sessions.state.value)
+    assertEquals(listOf("wipe a Expired", "second a"), events)
+    val again = sessions.signIn(alice)
+    assertEquals(alice, again.account)
+    assertEquals("signing in again wipes nothing", 2, events.size)
+  }
+
+  @Test
+  fun `a 401 from an unverified host changes nothing`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice)
+    sessions.onUnauthorized(session, fromVerifiedServer = false)
+    assertEquals(SessionState.Active(session), sessions.state.value)
+  }
+
+  @Test
+  fun `a late 401 for an old token never ends a newer session`() = runTest {
+    val sessions = manager()
+    val old = sessions.signIn(alice)
+    val new = sessions.signIn(alice)
+    assertNotEquals(old, new)
+    sessions.onUnauthorized(old, fromVerifiedServer = true)
+    assertEquals(SessionState.Active(new), sessions.state.value)
+  }
+
+  @Test
+  fun `another account replaces an active or an expired one, after clearing it`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice)
+    sessions.signIn(bob)
+    assertEquals(listOf("wipe a Replaced", "second a"), events)
+    events.clear()
+    sessions.onUnauthorized((sessions.state.value as SessionState.Active).session, fromVerifiedServer = true)
+    sessions.signIn(alice).also { assertTrue(it.generation > session.generation) }
+    assertEquals(listOf("wipe b Expired", "second b", "wipe b Replaced", "second b"), events)
+  }
+
+  @Test
+  fun `running work is cancelled`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice)
+    val request = async { sessions.run(session, { awaitCancellation() }) { events += "commit" } }
+    runCurrent()
+    sessions.signOut()
+    assertEquals(Outcome.Dropped, request.await())
+  }
+
+  @Test
+  fun `a failing hook does not stop the others, is reported, and blocks the next sign-in until it works`() = runTest {
+    val sessions = manager()
+    sessions.signIn(alice)
+    hookError = IllegalStateException("disk")
+    sessions.signOut()
+    assertEquals(listOf("wipe a SignedOut", "second a"), events)
+    assertEquals(1, failures.size)
+    try {
+      sessions.signIn(bob)
+      fail("signed in over uncleared data")
+    } catch (_: IllegalStateException) {
+    }
+    hookError = null
+    sessions.signIn(bob)
+    assertEquals("wipe a SignedOut", events[events.size - 2])
+  }
+
+  @Test
+  fun `a sign-out cut short by process death is finished at the next start`() = runTest {
+    store.value = StoredSession(SessionState.SignedOut, 4, UnfinishedEnd(alice, SessionEnd.SignedOut))
+    manager()
+    assertEquals(listOf("wipe a SignedOut", "second a"), events)
+    assertEquals(null, store.value.unfinished)
+  }
+
+  @Test
+  fun `a failure of the work reaches the caller while the session lives`() = runTest {
+    val sessions = manager()
+    val session: Session = sessions.signIn(alice)
+    try {
+      sessions.run(session, { throw IllegalArgumentException("broken") }) { }
+      fail("swallowed")
+    } catch (e: IllegalArgumentException) {
+      assertEquals("broken", e.message)
+    }
+    assertEquals("the session survives it", Outcome.Committed, sessions.run(session, { }) { })
+  }
+}
