@@ -258,7 +258,8 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
 
     val hasBars: Boolean get() = yearly && !sizes.isSmall(card.w)
 
-    fun fits(card: Card) = madeFor === scroll.index && madeWords === words && madeColors == colors && madeRtl == rtl &&
+    /** Made, and still there: the system throws away what a layer holds in the first frame it is not part of. */
+    fun fits(card: Card) = root.hasDisplayList() && madeFor === scroll.index && madeWords === words && madeColors == colors && madeRtl == rtl &&
       this.card.w == card.w && this.card.h == card.h
 
     fun make(card: Card) {
@@ -819,6 +820,18 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
   fun press(card: Card, down: Boolean) {
     if (policy.reduced && down) return
     face(card)?.press?.target = if (down) PRESSED else 1f
+  }
+
+  /** As the system does with layers that were not drawn. */
+  internal fun loseLayers() {
+    for (k in 0 until faces.size) faces.valueAt(k).root.discardDisplayList()
+  }
+
+  /** Every card on the screen has something to draw. */
+  internal fun isMade(): Boolean {
+    val places = scroll.places ?: return false
+    for (k in first..last) if (face(places.cards[k])?.root?.hasDisplayList() != true) return false
+    return last >= first
   }
 
   /** Every photo on the screen is as sharp as it gets. */

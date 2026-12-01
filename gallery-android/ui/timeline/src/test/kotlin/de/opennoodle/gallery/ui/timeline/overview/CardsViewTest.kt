@@ -443,6 +443,16 @@ class CardsViewTest {
     assertTrue(view.isComplete)
   }
 
+  @Test fun `layers the system threw away are made again before they are drawn`() {
+    make()
+    frames(40)
+    view.painter.loseLayers()
+    assertFalse(view.painter.isMade())
+    frame()
+    assertTrue(view.painter.isMade())
+    assertTrue("the pictures stay", view.isComplete)
+  }
+
   @Test fun `out of sight nothing is held`() {
     make()
     assertTrue(view.painter.held > 0)

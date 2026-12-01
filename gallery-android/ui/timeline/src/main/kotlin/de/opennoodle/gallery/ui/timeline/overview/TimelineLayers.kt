@@ -117,11 +117,11 @@ fun TimelineLayers(
   val isMoving by remember(state) { derivedStateOf { state.depth.value != state.depth.targetValue || state.depth.value != state.current.ordinal.toFloat() } }
   val isAllCovered by remember(state) { derivedStateOf { state.depth.value <= Grouping.Months.ordinal + UNSEEN } }
   Box(modifier) {
-    Layer(state, Grouping.All, policy, isMoving, !isAllCovered, "layer:All") { all(isAllCovered) }
+    Layer(state, Grouping.All, policy, isMoving, !isAllCovered) { all(isAllCovered) }
     for (grouping in listOf(Grouping.Months, Grouping.Years)) key(grouping) {
       val depth = grouping.ordinal
       val isSeen by remember(state) { derivedStateOf { abs(state.depth.value - depth) < 1 - UNSEEN || state.current == grouping } }
-      Layer(state, grouping, policy, isMoving, isSeen, "layer:$grouping") {
+      Layer(state, grouping, policy, isMoving, isSeen) {
         CardsLayer(
           state, grouping, index, if (grouping == Grouping.Years) years else months, shownList, room, flags, listener,
           isOpen = isShown && state.current == grouping, isSeen = isSeen, frameHook = frameHook,
@@ -132,7 +132,7 @@ fun TimelineLayers(
 }
 
 @Composable
-private fun Layer(state: OverviewState, grouping: Grouping, policy: MotionPolicy, isMoving: Boolean, isSeen: Boolean, tag: String, content: @Composable () -> Unit) {
+private fun Layer(state: OverviewState, grouping: Grouping, policy: MotionPolicy, isMoving: Boolean, isSeen: Boolean, content: @Composable () -> Unit) {
   val isCurrent = state.current == grouping
   Box(
     // Clipped outside the layer, so that swelling never reaches what is beside the page.
@@ -142,15 +142,17 @@ private fun Layer(state: OverviewState, grouping: Grouping, policy: MotionPolicy
         // While it fades it is drawn once, into a buffer, and then only moved.
         compositingStrategy = if (isMoving && alpha > 0f && alpha < 1f) CompositingStrategy.Offscreen else CompositingStrategy.Auto
       }
-      .testTag(tag)
-      // Nobody reads or touches what lies under another view, or what fades above it.
-      .then(if (isCurrent) Modifier else Modifier.clearAndSetSemantics { }.then(LetsThroughElement))
+      // Nobody touches what lies under another view, or what fades above it.
+      .then(if (isCurrent) Modifier else LetsThroughElement)
       // Measured also while it is not seen, so that it is there at once.
       .layout { measurable, constraints ->
         val content = measurable.measure(constraints)
         layout(content.width, content.height) { if (isSeen) content.place(0, 0) }
       },
-  ) { content() }
+  ) {
+    // Nor reads it. Not on the box: that would be something in front of the other views, and hide them from a screen reader.
+    Box(if (isCurrent) Modifier.fillMaxSize() else Modifier.fillMaxSize().clearAndSetSemantics { }) { content() }
+  }
 }
 
 /** A touch here is also one of what lies underneath: layers on the way out, or not there, are still in front. */

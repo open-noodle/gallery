@@ -3,6 +3,8 @@ package de.opennoodle.gallery.ui.timeline.overview
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -441,6 +443,17 @@ class TimelineLayersTest {
     compose.onNodeWithTag("all").assertDoesNotExist()
     compose.onNodeWithTag("months").assertExists()
     compose.onNodeWithTag("years").assertDoesNotExist()
+  }
+
+  @Test fun `nothing lies in front of what is shown for a screen reader to take instead`() {
+    show()
+    for (grouping in Grouping.entries) {
+      choose(grouping)
+      val there = compose.onNodeWithTag("window", useUnmergedTree = true).fetchSemanticsNode().children.filter { it.layoutInfo.isPlaced }
+      val tags = (there + there.flatMap { it.children }).mapNotNull { it.config.getOrNull(SemanticsProperties.TestTag) }
+      assertEquals("$grouping", 1, there.size)
+      assertEquals(listOf(if (grouping == Grouping.All) "all" else grouping.name.lowercase()), tags)
+    }
   }
 
   // ---- in the shell
