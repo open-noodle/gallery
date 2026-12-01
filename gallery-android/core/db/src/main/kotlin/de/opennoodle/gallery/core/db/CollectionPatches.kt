@@ -158,7 +158,7 @@ fun Transaction.patchLinked(space: RemoteId, album: RemoteId, folder: RemoteId?,
   if (known) return
   val row = single(
     "SELECT name, description, thumbnail_asset_id, created_at, updated_at, is_activity_enabled, asset_order FROM remote_album WHERE id = ?1", album,
-  ) { arrayOf(it.text(0), it.text(1).ifEmpty { null }, it.idOrNull(2), it.long(3), it.long(4), it.boolean(5), it.text(6)) } ?: return
+  ) { arrayOf(it.text(0), it.text(1), it.idOrNull(2), it.long(3), it.long(4), it.boolean(5), it.text(6)) } ?: return
   upsert(RemoteTable.SharedSpaceAlbum, album, *row)
   for (asset in query("SELECT asset_id FROM remote_album_asset WHERE album_id = ?1", album) { it.id(0) }) {
     patchAdded(RemoteTable.SharedSpaceAlbumAsset, at, album, asset)

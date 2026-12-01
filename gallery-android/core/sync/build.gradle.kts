@@ -6,6 +6,7 @@ dependencies {
   implementation(project(":core:http"))
   implementation(libs.serialization.json)
   testImplementation(project(":testing:conformance"))
+  testImplementation(project(":testing:fixtures"))
   testImplementation(testFixtures(project(":core:db")))
   testImplementation(libs.coroutines.test)
   testImplementation(libs.mockwebserver)
@@ -17,6 +18,7 @@ tasks.withType<Test>().configureEach {
   systemProperty("gallery.openapi", layout.settingsDirectory.file("../open-api/immich-openapi-specs.json").asFile.path)
   systemProperty("gallery.mobile", layout.settingsDirectory.dir("../mobile").asFile.path)
   inputs.dir(layout.settingsDirectory.dir("fixtures/sync"))
+  inputs.dir(layout.settingsDirectory.dir("fixtures/collections"))
   inputs.file(layout.settingsDirectory.file("../open-api/immich-openapi-specs.json"))
 }
 

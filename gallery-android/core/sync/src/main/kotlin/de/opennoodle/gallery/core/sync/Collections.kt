@@ -180,8 +180,8 @@ class Collections(
       val cause = (error as? AppError.Bug)?.cause
       log(if (cause != null) LogLevel.Error else LogLevel.Warning, "${change.javaClass.simpleName}: $error", cause)
     }
-    // Where some of it failed the rest was done.
-    if (result.isSuccess || result.created != null || result.done.isNotEmpty()) {
+    // Where some of it failed the rest was done; and where the server refused, what is here may be out of date.
+    if (result.isSuccess || result.created != null || result.done.isNotEmpty() || (result.failed.values + result.error).any(::isAboutOne)) {
       registry.invalidate(CollectionTopics.of(change))
       sync.request()
     }
@@ -194,13 +194,7 @@ class Collections(
 
     suspend fun change(change: CollectionChange): CollectionResult = when (change) {
       is CollectionChange.CreateAlbum -> createAlbum(change)
-      is CollectionChange.EditAlbum -> done({
-        server.editAlbum(change.album, change.name, change.description, change.createdAt, change.order, change.isActivityEnabled, change.cover)
-      }) {
-        patchAlbum(
-          change.album, change.name, change.description, change.createdAt, change.order?.let(CollectionServer::wire), change.isActivityEnabled, change.cover, now(),
-        )
-      }
+      is CollectionChange.EditAlbum -> editAlbum(change)
       is CollectionChange.DeleteAlbum -> gone({ server.deleteAlbum(change.album) }) { patchAlbumDeleted(change.album, now()) }
       is CollectionChange.LeaveAlbum -> gone({ server.removeAlbumUser(change.album, viewer) }) { patchAlbumLeft(change.album, now()) }
       is CollectionChange.AddAlbumUsers -> done({ server.addAlbumUsers(change.album, change.users) }) {
@@ -263,6 +257,21 @@ class Collections(
       is CollectionChange.MoveSpaceAlbum -> done({ server.moveAlbum(change.space, change.album, change.folder) }) {
         patchAlbumMoved(change.space, change.album, change.folder, now())
       }
+    }
+
+    private suspend fun editAlbum(change: CollectionChange.EditAlbum): CollectionResult {
+      val createdAt = change.createdAt
+      var isDated = true
+      val error = attempt({
+        server.editAlbum(change.album, change.name?.trim(), change.description?.trim(), createdAt, change.order, change.isActivityEnabled, change.cover)
+      }) { made ->
+        isDated = createdAt == null || made == null || made == createdAt
+        patchAlbum(
+          change.album, change.name?.trim(), change.description?.trim(), if (createdAt == null) null else made ?: createdAt, change.order?.let(CollectionServer::wire),
+          change.isActivityEnabled, change.cover, now(),
+        )
+      }
+      return CollectionResult(error ?: AppError.Unsupported.takeIf { !isDated })
     }
 
     private suspend fun createAlbum(change: CollectionChange.CreateAlbum): CollectionResult {
@@ -462,7 +471,7 @@ class Collections(
     val NOTHING = CollectionServer.Added(emptyList(), emptyList(), emptyMap())
 
     /** The next one may go well. */
-    fun isAboutOne(error: AppError) = error == AppError.Forbidden || error == AppError.Gone || error is AppError.Validation
+    fun isAboutOne(error: AppError?) = error == AppError.Forbidden || error == AppError.Gone || error is AppError.Validation
 
     val SessionState.account: AccountKey?
       get() = (this as? SessionState.Active)?.session?.account

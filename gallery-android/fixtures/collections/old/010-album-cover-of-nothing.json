@@ -1,0 +1,15 @@
+{
+  "request": {
+    "method": "PATCH",
+    "path": "/api/albums/00000000-0000-4000-8000-000000000009",
+    "body": {
+      "albumThumbnailAssetId": "00000000-0000-4000-8000-000000000007"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Invalid album thumbnail"
+    }
+  }
+}

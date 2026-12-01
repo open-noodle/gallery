@@ -338,7 +338,7 @@ class CollectionPatchTest {
     db.write { for (name in listOf("a", "b")) upsert(RemoteTable.RemoteAlbumAsset, id("album"), id(name)) }
     db.write { patchLinked(id("space"), id("album"), id("folder"), id(viewer), at) }
     assertEquals(listOf<Any?>("folder", 1L), row(RemoteTable.SharedSpaceAlbumLink, "folder_id, show_in_timeline", "space", "album"))
-    assertEquals(listOf<Any?>("Alps", null, "a"), row(RemoteTable.SharedSpaceAlbum, "name, description, thumbnail_asset_id", "album"))
+    assertEquals(listOf<Any?>("Alps", "", "a"), row(RemoteTable.SharedSpaceAlbum, "name, description, thumbnail_asset_id", "album"))
     assertEquals(listOf("a", "b"), shows(TimelineScope.Space(id("space"))).sorted())
     db.write { patchLinked(id("space"), id("album"), id("other folder"), id(viewer), at) }
     assertEquals("again: moved", listOf<Any?>("other folder"), row(RemoteTable.SharedSpaceAlbumLink, "folder_id", "space", "album"))

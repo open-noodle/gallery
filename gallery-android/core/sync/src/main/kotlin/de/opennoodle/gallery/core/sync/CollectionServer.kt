@@ -41,14 +41,18 @@ internal class CollectionServer(private val transport: HttpTransport) {
     )
   }
 
+  /**
+   * An empty description clears it: older servers refuse a null, and none refuses this. Returns when the album was made, as the
+   * server has it then: one that knows no such change takes it and leaves it out.
+   */
   suspend fun editAlbum(
     album: RemoteId, name: String?, description: String?, createdAt: Long?, order: AlbumOrder?, isActivityEnabled: Boolean?, cover: RemoteId?,
-  ) = call(
+  ): Long? = (json(
     "PATCH", ALBUMS + "$album", "albumName" to name?.let(::JsonPrimitive),
-    "description" to description?.let { if (it.isEmpty()) JsonNull else JsonPrimitive(it) },
+    "description" to description?.let(::JsonPrimitive),
     "createdAt" to createdAt?.let { JsonPrimitive("${Instant.ofEpochMilli(it)}") }, "order" to order?.let { JsonPrimitive(wire(it)) },
     "isActivityEnabled" to isActivityEnabled?.let(::JsonPrimitive), "albumThumbnailAssetId" to cover?.let { JsonPrimitive("$it") },
-  )
+  ) as? JsonObject)?.let { Payload(it).timeOrNull("createdAt") }
 
   suspend fun deleteAlbum(album: RemoteId) = call("DELETE", ALBUMS + "$album")
 
