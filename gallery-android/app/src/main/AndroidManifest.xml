@@ -11,6 +11,15 @@
   <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
   <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
 
+  <!--
+    The name of the Wi-Fi, for automatic URL switching, also without a screen: Android counts it as the precise location. Asked only
+    by whoever turns that on, after the app has said what it is for (NetworkingScreen).
+  -->
+  <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+  <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+  <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+
   <!-- The browser that signs in with an identity provider. -->
   <queries>
     <intent>

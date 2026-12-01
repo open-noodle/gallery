@@ -329,9 +329,9 @@ class AddressSwitcherTest {
     val answer = CountDownLatch(1)
     first.answers["/api/server/ping"] = { answer.await(5, TimeUnit.SECONDS); json("{}", 500) }
     val id = switcher.addExternal("${first.url}")!!
-    val removed = switcher.addExternal("${first.url}x")!!
+    val removed = switcher.addExternal("http://127.0.0.1:${first.web.port}")!!
     val checking = listOf(id, removed).map { launch(Dispatchers.Default) { switcher.check(it) } }
-    eventually("asked") { first.requests.size >= 2 }
+    eventually("asked") { first.paths.count { it == "/api/server/ping" } == 2 }
     assertTrue(switcher.changeExternal(id, "${second.url}"))
     assertEquals(AddressCheck.Unchecked, check(id))
     switcher.check(id)
@@ -342,6 +342,28 @@ class AddressSwitcherTest {
     assertEquals(mapOf<Int, AddressCheck>(id to AddressCheck.Works), switcher.checks.value)
     assertFalse("no address", switcher.changeExternal(id, "nonsense here"))
     assertFalse("gone", switcher.changeExternal(removed, "${second.url}"))
+  }
+
+  @Test
+  fun `of two checks the newer one counts`() = runBlocking {
+    start()
+    val answer = CountDownLatch(1)
+    val asked = AtomicInteger()
+    first.answers["/api/server/ping"] = {
+      if (asked.incrementAndGet() == 1) {
+        answer.await(5, TimeUnit.SECONDS)
+        json("{}", 500)
+      } else {
+        json("""{"res":"pong"}""")
+      }
+    }
+    val id = switcher.addExternal("${first.url}")!!
+    val older = launch(Dispatchers.Default) { switcher.check(id) }
+    eventually("asked") { asked.get() == 1 }
+    switcher.check(id)
+    answer.countDown()
+    older.join()
+    assertEquals(AddressCheck.Works, check(id))
   }
 
   // What may be sent where
@@ -452,6 +474,11 @@ class AddressSwitcherTest {
     assertEquals(0, second.secrets.size)
     switcher.check(id, AddressCheck.Redirect(first.url.inAscii(), lan.url.inAscii()))
     assertEquals("a question nobody asked", question, check(id))
+    switcher.changeExternal(id, "${lan.url}")
+    switcher.check(id, question)
+    assertEquals("an answer about what was there before", "${lan.url}".removeSuffix("/"), shown().external.single().address)
+    switcher.changeExternal(id, "${first.url}")
+    assertEquals(question, ask(id))
     switcher.check(id, question)
     assertEquals(AddressCheck.Works, check(id))
     assertEquals("${second.url}".removeSuffix("/"), shown().external.single().address)

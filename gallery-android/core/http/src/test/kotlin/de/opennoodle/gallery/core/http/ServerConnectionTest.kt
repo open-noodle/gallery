@@ -358,6 +358,7 @@ class ServerConnectionTest {
     assertEquals(setOf("/api/users/me"), other.paths.toSet())
     other.me("a-token", alice)
     assertTrue(connection.use(session, other.web.url("/api")))
+    eventually("the link names it") { connection.link.value?.address == "http://${other.web.hostName}:${other.web.port}" }
     other.requests.clear()
     assertNull(get())
     assertEquals(listOf("/api/x"), other.paths)
