@@ -25,6 +25,8 @@ final class Page {
   /// Cells whose picture is still being fetched, to be drawn when it is there.
   fileprivate var waiting = Set<Int>()
   fileprivate var retry: [Int] = []
+  /// Cells there was no picture for.
+  fileprivate var failed = Set<Int>()
   fileprivate var dirty = false
   fileprivate var publishing = false
   fileprivate var published = 0.0
@@ -92,6 +94,8 @@ final class Pages: @unchecked Sendable {
   private var paused = false
   private var open = true
   private var held = false
+  /// How often something was said to be ready.
+  private var signals = 0
   private var paper: UInt32 = 0xFFFFFF
   /// Main thread. Set before anything is wanted.
   var publish: (Page, IOSurface) -> Void = { _, _ in }
@@ -149,10 +153,24 @@ final class Pages: @unchecked Sendable {
 
   private func again(_ key: RowKey?) {
     locked {
+      signals += 1
       for p in wanted {
         let now = p.waiting.filter { key == nil || p.keys[$0] == key }
         p.waiting.subtract(now)
         p.retry += now
+        // Everything may work now. What a page was drawn in is gone when it was finished, so it starts again, from the pictures
+        // it has.
+        guard key == nil, !p.failed.isEmpty, !p.publishing, !p.dead else { continue }
+        if p.complete {
+          p.complete = false
+          p.based = false
+          p.next = 0
+          p.left = p.keys.count
+        } else {
+          p.left += p.failed.count
+          p.retry += p.failed
+        }
+        p.failed = []
       }
     }
   }
@@ -233,12 +251,16 @@ final class Pages: @unchecked Sendable {
       }
     case .cell(let p, let n):
       let key = p.keys[n], side = Int((p.cell * p.scale).rounded(.up))
+      lock.lock()
+      let before = signals
+      lock.unlock()
       let answer = source.square(key, side: side)
       lock.lock()
       let c = p.dead ? nil : p.soft
       if case .pending = answer, !p.dead {
         // Its place is kept: the page counts as drawn when every other cell is, and takes this one when it comes.
-        p.waiting.insert(n)
+        // Unless its word came while it was asked for.
+        if signals == before { p.waiting.insert(n) } else { p.retry.append(n) }
         lock.unlock()
         return
       }
@@ -248,7 +270,10 @@ final class Pages: @unchecked Sendable {
         smalls.keep(key, img)
         if let c { blit(img, c, p.rect(n), p) }
       }
+      var isMissing = false
+      if case .unavailable = answer { isMissing = true }
       locked {
+        if isMissing { p.failed.insert(n) }
         p.left -= 1
         p.dirty = true
       }

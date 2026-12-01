@@ -125,6 +125,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   deinit { pageStore.close() }
 
   private func listen() {
+    // Tiles ask with the next frame.
+    thumbs.onReady(self) { [weak self] _ in self?.wake() }
     thumbs.listen(self) { [weak self] key in
       guard let self else { return }
       for l in levels.values {
@@ -287,6 +289,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   public func show(_ new: TimelineIndex, _ t: Thumbs? = nil, at place: GridPlace? = nil, density level: Int? = nil) {
     if let t, t !== thumbs {
       thumbs.listen(self, nil)
+      thumbs.onReady(self, nil)
       thumbs = t
       listen()
     }
