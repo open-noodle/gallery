@@ -1,0 +1,30 @@
+package de.opennoodle.gallery.core.model
+
+import kotlinx.serialization.Serializable
+
+/** Destinations, saved as ids so a back stack survives process death. Later slices add theirs. */
+@Serializable
+sealed interface Route {
+  @Serializable
+  data object Connect : Route
+
+  /** [album] carries the likes and comments of an album link. */
+  @Serializable
+  data class Asset(val id: RemoteId, val album: RemoteId? = null) : Route
+
+  @Serializable
+  data class Album(val id: RemoteId) : Route
+
+  @Serializable
+  data class AlbumActivity(val album: RemoteId) : Route
+
+  @Serializable
+  data class Space(val id: RemoteId) : Route
+
+  @Serializable
+  data class Person(val id: RemoteId) : Route
+
+  /** Null [id] is today's lane. */
+  @Serializable
+  data class Memory(val id: RemoteId? = null) : Route
+}

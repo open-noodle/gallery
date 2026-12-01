@@ -1,0 +1,34 @@
+package de.opennoodle.gallery.core.model
+
+/** Every failure a screen or a backup reason can name. */
+sealed interface AppError {
+  /** No network at all. */
+  data object Offline : AppError
+
+  /** There is a network, but the server does not answer, or answers with a server error. */
+  data object Unreachable : AppError
+
+  /** Android 17 and later: the server is on the local network and the user denied access to it. */
+  data object LocalNetworkNotAllowed : AppError
+
+  data object Unauthorized : AppError
+
+  data object Forbidden : AppError
+
+  /** It existed and does not any more, or this user never could see it. */
+  data object Gone : AppError
+
+  /** The server is too old, or is stock Immich and this is a Gallery feature. */
+  data object Unsupported : AppError
+
+  data object Quota : AppError
+
+  /** The server rejected the request. [message] is the server's own wording, in its language. */
+  data class Validation(val message: String?) : AppError
+
+  /** Ours to fix. [cause] goes to the log, never to the screen. */
+  data class Bug(val cause: Throwable?) : AppError
+}
+
+class AppException(val error: AppError, cause: Throwable? = (error as? AppError.Bug)?.cause) :
+  Exception(error.toString(), cause)

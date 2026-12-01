@@ -1,0 +1,40 @@
+package de.opennoodle.gallery.core.model
+
+/** What a server can do. Later slices add theirs; a name the server does not declare is simply not here. */
+enum class Capability { SharedSpaces, SpaceAlbums, Trash, SmartSearch, Map, Memories, DeclaredSyncTypes }
+
+/**
+ * Absent means "no" and "not known yet" alike, so a control is hidden until the server says otherwise. [loaded] tells the
+ * two apart for screens that must not call a feature unsupported while it is still being read.
+ */
+data class Capabilities(private val available: Set<Capability> = emptySet(), val loaded: Boolean = false) {
+  operator fun contains(capability: Capability): Boolean = capability in available
+
+  companion object {
+    val Unknown = Capabilities()
+  }
+}
+
+enum class SpaceRole {
+  Viewer, Editor, Owner;
+
+  companion object {
+    /** Null, which no policy grants anything to, for a role this version does not know. */
+    fun of(wire: String?): SpaceRole? = when (wire) {
+      "viewer" -> Viewer
+      "editor" -> Editor
+      "owner" -> Owner
+      else -> null
+    }
+  }
+}
+
+/** What this viewer may do in one scope. The rules per action arrive with their slices (appendix B). */
+data class Policy(val spaceRole: SpaceRole? = null, val readOnly: Boolean = false) {
+  val canEditSpace: Boolean get() = !readOnly && (spaceRole == SpaceRole.Editor || spaceRole == SpaceRole.Owner)
+  val canManageSpace: Boolean get() = !readOnly && spaceRole == SpaceRole.Owner
+
+  companion object {
+    val Denied = Policy()
+  }
+}
