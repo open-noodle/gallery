@@ -136,10 +136,13 @@ def number(path):
 
 class Verdict:
     def __init__(self):
-        self.failures, self.notes, self.known = [], [], []
+        self.failures, self.warnings, self.notes, self.known = [], [], [], []
 
     def fail(self, device, scene, text):
         self.failures.append(f'FAIL {device:6} {scene:18} {text}')
+
+    def warn(self, device, scene, text):
+        self.warnings.append(f'WARN {device:6} {scene:18} {text}')
 
     def note(self, text):
         self.notes.append(text)
@@ -166,7 +169,7 @@ def judge(new, old, budgets, noise, verdict, classes=CLASSES):
     """Both are {class: Results}; `old` may lack a device."""
     for device in classes:
         if device in noise.get('preliminary', []):
-            verdict.note(f'{device}: its noise is preliminary (bench/README.md)')
+            verdict.note(f'{device}: its noise is preliminary, regressions only warn (bench/README.md)')
         if device not in new:
             verdict.fail(device, '', f'no results from a {device}')
             continue
@@ -222,7 +225,9 @@ def judge_scene(device, scene, metrics, n, o, budgets, noise, verdict):
             continue
         room = noise_of(noise, budgets, device, scene, metric)
         if value > old[metric] + room:
-            verdict.fail(device, scene, f'{metric} {value:.4g}{unit}, baseline {old[metric]:.4g} and noise {room:.3g}')
+            # What the noise is worth is not known yet there, so it can point at something and not decide.
+            say = verdict.warn if device in noise.get('preliminary', []) else verdict.fail
+            say(device, scene, f'{metric} {value:.4g}{unit}, baseline {old[metric]:.4g} and noise {room:.3g}')
 
 
 # ---- showing ----------------------------------------------------------------------------------------------------------
@@ -259,7 +264,7 @@ def show(verdict):
     print()
     for line in verdict.notes:
         print(f'note {line}')
-    for line in verdict.known + verdict.failures:
+    for line in verdict.known + verdict.warnings + verdict.failures:
         print(line)
     print('FAIL' if verdict.failures else 'PASS')
     return 1 if verdict.failures else 0

@@ -54,8 +54,14 @@ def thermal(text):
     m = re.search(r'Thermal Status: (\d+)', text)
     if not m:
         raise Unusable(f'cannot read the thermal status: {text.strip()[:80]!r}')
-    skin = re.search(r'mValue=([\d.]+), mType=3\b', text)
+    skin = re.search(r'mValue=([\d.]+), mType=3\b', temperatures(text))
     return int(m.group(1)), float(skin.group(1)) if skin else None
+
+
+def temperatures(text):
+    """As they are, where the device says so: what it remembers can be hours old."""
+    _, found, now = text.partition('Current temperatures from HAL:')
+    return now.partition('static thresholds')[0] if found else text
 
 
 def screen_problem(power, idle):
@@ -74,6 +80,28 @@ def meminfo(text):
         return None
     bitmaps = re.search(r'Bitmap \(nonmalloced\):\s+(?:\d+\s+)?(\d+)', text)
     return {'type': 'meminfo', 'pssMb': int(total.group(1)) // 1024, 'bitmapsMb': int(bitmaps.group(1)) // 1024 if bitmaps else 0}
+
+
+def conditions(device, at):
+    """What could make one session slower than another. Unknown is None. Read only: settings are the owner's."""
+    def number(text, pattern, scale=1.0):
+        found = re.findall(pattern, text)
+        return max(float(x) for x in found) * scale if found else None
+
+    battery, heat = device.shell('dumpsys', 'battery'), device.shell('dumpsys', 'thermalservice')
+    level = number(battery, r'\blevel: (\d+)')
+    hz = number(device.shell('dumpsys', 'display'), r'mActiveRenderFrameRate=([\d.]+)')
+    brightness = number(device.shell('settings', 'get', 'system', 'screen_brightness'), r'^\s*(\d+)')
+    auto = number(device.shell('settings', 'get', 'system', 'screen_brightness_mode'), r'^\s*(\d+)')
+    memory = number(device.shell('cat', '/proc/meminfo'), r'MemAvailable:\s+(\d+)', 1 / 1024)
+    whole = lambda x: None if x is None else int(x)
+    return {
+        'type': 'conditions', 'at': at, 'battery': whole(level), 'batteryC': number(battery, r'\btemperature: (\d+)', .1),
+        'status': whole(number(heat, r'Thermal Status: (\d+)')), 'skinC': number(temperatures(heat), r'mValue=([\d.]+), mType=3\b'),
+        'cpuC': number(temperatures(heat), r'mValue=([\d.]+), mType=0\b'), 'hz': None if hz is None else round(hz, 1),
+        'brightness': whole(brightness), 'brightnessAuto': None if auto is None else auto == 1,
+        'load': number(device.shell('cat', '/proc/loadavg'), r'^\s*([\d.]+)'), 'memAvailableMb': whole(memory),
+    }
 
 
 def records(lines, run):
@@ -201,10 +229,12 @@ def run_once(device, app, out, number, about, extras, only, run_id, sleep=time.s
             require_usable(device)
             skin = cool(device, sleep, now)
             extra.append({'type': 'thermal', 'status': 0, 'skin': skin, 'at': 'start'})
+            extra.append(conditions(device, 'start'))
             with device.log() as log:
                 launch(device, app, run_id, extras, only)
                 follow(device, app, log, lines, extra, run_id, sleep, now, timeout)
             require_usable(device)
+            extra.append(conditions(device, 'end'))
             bad = problems(records(lines, run_id))
             if bad:
                 raise Unusable('; '.join(bad))
