@@ -1,7 +1,7 @@
 # Native iOS app: design and slices
 
 **Date:** 2026-12-01
-**Status:** Draft for the owner. Open decisions are in section 12.
+**Status:** Draft for the owner. Decisions I1 to I6 are taken (section 12).
 **Input:** [`research/2026-12-01-native-ios-prototype.md`](./research/2026-12-01-native-ios-prototype.md), prototype code in `prototypes/native-ios/`.
 **Sister spec:** `2026-12-01-native-android-app-design.md`, read at `5e74d451acc` (branch `worktree-native-android-prototype`). Called **Android** below, with its section number. Slice numbers are the same in both.
 **Read against:** `main` at `e7b3b79b795`, `rebase/upstream-rolling-v4.0`, the iOS 27.2 SDK headers. Claims about today's app come from reading code, not running it. **[U]** marks what nobody has tried yet.
@@ -43,7 +43,7 @@ If both are silent, the Flutter app's behavior is the answer.
 | # | Finding | Effect |
 | --- | --- | --- |
 | 1 | iOS 26.1 added an extension (`com.apple.photos.background-upload`) through which **the system** uploads photo library files for an app, fetching them from iCloud when needed. Needs full library access. Jobs are limited and must be acknowledged; only headers of the answer can be read, from 26.4; iOS 27 can forbid expensive networks (SDK headers) | Could remove the largest weakness of backup on iOS |
-| 2 | A job sends one file to a `URLRequest` we give it. Nothing in the headers builds a form around it, and `POST /assets` only accepts a form | Using it needs a server endpoint. Slice 9c, decision I3 |
+| 2 | A job sends one file to a `URLRequest` we give it. Nothing in the headers builds a form around it, and `POST /assets` only accepts a form | Using it needs a server endpoint. Slice 9c, allowed by the owner (I3) |
 | 3 | iOS 26 added `BGContinuedProcessingTask`: started by the user in front, keeps running after leaving, with progress the system shows and the user can cancel. It can be expired under load or if it seems stalled | "Back up now" and the first backup |
 | 4 | Otherwise: refresh tasks of seconds, processing tasks when the system likes, and transfers handed to a background `URLSession`, which needs each body as a file on disk | 4.5 promises only this |
 | 5 | Today's app hashes the current resource and uploads a file obtained another way | One reader for both here (4.5) |
@@ -65,7 +65,7 @@ If both are silent, the Flutter app's behavior is the answer.
 
 | Option | Trade-off |
 | --- | --- |
-| **A. A Swift core behind Android's six ports (proposed, I1)** | Starts now; one language; debuggable. Sync rules exist a third time (Dart, Kotlin, Swift), kept equal by the shared fixtures |
+| **A. A Swift core behind Android's six ports (chosen by the owner, I1)** | Starts now; one language; debuggable. Sync rules exist a third time (Dart, Kotlin, Swift), kept equal by the shared fixtures |
 | B. Share the Kotlin core through Kotlin Multiplatform | The Kotlin core is being built right now, its database layer is AndroidX, and backup, photo library, images and network would be rewritten anyway |
 | C. Wait for Immich's Rust core | Nothing to use, no date |
 | D. Keep the Dart core, native screens over it | An engine in every background run, and the locks between the two that Android left behind |
@@ -80,7 +80,7 @@ If we switch to Immich's app or core later, database and sync move together; the
 
 | Option | Trade-off |
 | --- | --- |
-| **A. iOS 26.5 (proposed, I2)** | One design language, the folding bar, continued tasks and every upload-job call exist. An update away for every device that runs 26; devices stuck on 18 or older keep the Flutter app. The oldest simulator installed here is 26.5, so it is testable |
+| **A. iOS 26.5 (chosen by the owner, I2)** | One design language, the folding bar, continued tasks and every upload-job call exist. An update away for every device that runs 26; devices stuck on 18 or older keep the Flutter app. The oldest simulator installed here is 26.5, so it is testable |
 | B. iOS 18 | More devices; a second shell without the folding bar and glass, and no system uploads |
 | C. iOS 15, as today | Nobody left out; roughly a third design |
 
@@ -197,7 +197,7 @@ Swiping the app away ends background transfers and stops refresh until it is ope
 - VoiceOver: photos with label, state and actions, headings, scrubber as an adjustable, rotor for days and months; focus returns to the tile; every gesture has another way. Dynamic Type to the largest size, Bold Text, Increase Contrast, Reduce Transparency, Switch Control, Voice Control.
 - Right to left: grid, scrubber, gestures and flights mirror.
 - The bar, sheets, menus, search field and swipe-back are the system's. No blur of our own over the grid.
-- No third-party UI library. Allowed dependencies: GRDB, MapLibre (I4), and a small Socket.IO client or the protocol by hand (builder).
+- No third-party UI library. Allowed dependencies: GRDB, MapLibre, and a small Socket.IO client or the protocol by hand (builder).
 
 ### 4.9 Compatibility
 
@@ -220,7 +220,7 @@ Android 4.12 in full, including the surface table, "nothing is queued" and the p
 | Surface | Source |
 | --- | --- |
 | Timeline, zooming, dates, scrubber, title, Years, Months, viewer, memories, selection, Library, bar on iPhone and iPad | The prototype, approved by the owner on device |
-| Search | `2026-10-23-mobile-search-redesign-design.md`, with the system's search field and tab |
+| Search | What search looks like is being worked out for Android now; this app takes that result (owner, 2026-12-01), with the system's search field and tab. Until then `2026-10-23-mobile-search-redesign-design.md` says what it does |
 | Cleanup | `2026-10-29-mobile-library-cleanup-design.md` |
 | Motion | Android 6, with the prototype's numbers in `Motion.swift` where they differ. The pull-to-close, `flight` and memory motion are the owner's approved feel |
 | Dock settings | Spaces or Albums in the bar on iPhone; both on iPad |
@@ -360,7 +360,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | --- | --- |
 | 9a | Spike on the iPhone: leave mid-upload, continued task, refresh and processing timing, background session with client certificate, swipe away, low power, upload extension against a throwaway endpoint |
 | 9b | Refresh, processing, continued task and background session, wired to the journal; stop reasons stored |
-| 9c | Upload extension, **only if I3 is yes**: plan and outcome files, job limit, acknowledge, retry, cancel, expensive-network option, iCloud download jobs. Server: one additive Gallery endpoint taking a raw body, same guard and checksum rules, declared as a server feature; without it (older Gallery, stock Immich) the app uses 9b |
+| 9c | Upload extension, **if 9a shows it works (I3)**: plan and outcome files, job limit, acknowledge, retry, cancel, expensive-network option, iCloud download jobs. Server: one additive Gallery endpoint taking a raw body, same guard and checksum rules, declared as a server feature; without it (older Gallery, stock Immich) the app uses 9b |
 | 9.1 | Cellular rules per photo and video, checked while running |
 | 9.2 | Reboot, update, permission change, signed out, server unreachable |
 
@@ -500,7 +500,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 
 ### Stage 3: find and share
 
-**21. Search**
+**21. Search.** Its screens follow the Android search design once that exists. The source, results, scopes and contracts (21.4 to 21.8 without their screens) do not wait for it; if it is still missing when the session gets here, the other slices of this stage come first.
 
 | # | Feature |
 | --- | --- |
@@ -617,16 +617,16 @@ Search (21) and widgets (35) have no routes of their own.
 ### How the long session runs
 
 1. **Order** as listed. 9a needs the owner's iPhone for an hour; if it is not available, 9b is built on the documented behavior and marked [U], and the session goes on.
-2. **Nothing waits for the owner** except section 12's decisions, pushing, server changes and anything on the owner's devices. Where a choice is open, the recommendation here is built.
+2. **Nothing waits for the owner** except pushing, server changes and anything on the owner's devices. Where a choice is open, the recommendation here is built.
 3. **Device checks are collected**, not asked one by one: one list per milestone.
 4. One commit or more per feature group, citing numbers; local until the owner says otherwise. Slices that share no files may run in parallel worktrees: 17/18/20, 26/27/28, 34/35/36, 37/38/39.
 5. After each slice: tests, a simulator walk through its states with screenshots, ledger update, this file corrected where reality differed.
 6. A build goes to the owner's devices at each milestone and when a slice changes feel.
-7. Stop and ask only for: a server change, a loss-of-data risk not covered here, a feature that cannot be built as written.
+7. Stop and ask only for: a server change other than 9c's, a loss-of-data risk not covered here, a feature that cannot be built as written.
 
 **Cannot finish inside one session:** the two weeks of 11 and everything it gates; background timing over days; approval of feel; TestFlight review.
 
-**Needed from the owner before or during:** I1 to I6; app ids, app group and the upload extension registered for team signing (automatic signing does it when the account allows); a test account on a server reachable from the phone; the iPhone for 9a; an old iPhone to borrow.
+**Needed from the owner before or during:** app ids, app group and the upload extension registered for team signing (automatic signing does it when the account allows); a test account on a server reachable from the phone; the iPhone for 9a; an old iPhone to borrow.
 
 ## 11. Risks
 
@@ -641,16 +641,16 @@ Search (21) and widgets (35) have no routes of their own.
 | Undocumented keys rejected in review | One type, public fallback; they are in the store today |
 | The grid's accessibility and memory | 13.9, 13.8 and the budgets |
 
-## 12. Decisions needed
+## 12. Decisions
 
 | # | Question | Recommendation |
 | --- | --- | --- |
-| I1 | Core (3.1)? | Our own Swift core behind Android's ports |
-| I2 | Oldest iOS (3.3)? | 26.5 |
-| I3 | Allow one additive server endpoint so the system can upload while the app is closed (9c)? | Decide after 9a shows it works on your iPhone |
-| I4 | Map: MapLibre with the server's styles, as today, or Apple Maps as in the prototype? Apple Maps looks more native but ignores the server's map styles and asks Apple for tiles | MapLibre |
-| I5 | Branch from `feat/native-android` to share fixtures (3.5)? It then cannot land before that branch's groundwork does | Yes |
-| I6 | Screens without a prototype are built directly and shown at milestones (5)? | Yes |
+| I1 | Core (3.1)? | **Decided 2026-12-01:** our own Swift core behind Android's ports |
+| I2 | Oldest iOS (3.3)? | **Decided 2026-12-01:** 26.5 |
+| I3 | One additive server endpoint so the system can upload while the app is closed (9c)? | **Decided 2026-12-01:** yes, if 9a shows on the owner's iPhone that it is needed and works |
+| I4 | Map: MapLibre or Apple Maps? | **Decided 2026-12-01:** MapLibre with the server's styles |
+| I5 | Branch from `feat/native-android` (3.5)? | **Decided 2026-12-01:** yes |
+| I6 | Build screens without a prototype directly (5)? | **Decided 2026-12-01:** yes, shown at milestones |
 
 Inherited from Android and already decided: stale-backup notices (D4), Library (D5), photo flight (D9), short fades under reduced motion (D12 is still marked open there; the recommendation is used), no queued edits (D13), Recents always shows (D14).
 
