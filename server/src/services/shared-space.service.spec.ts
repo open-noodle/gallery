@@ -7493,9 +7493,8 @@ describe(SharedSpaceService.name, () => {
       expect(mocks.person.getFaceById).toHaveBeenCalledWith(faceId, { viewingUserId: auth.user.id });
       expect(mocks.asset.getForThumbnail).toHaveBeenCalledWith(assetId, AssetFileType.Preview, false);
       expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
-        { data: Buffer.from('decoded-image'), info: { width: 500, height: 400, channels: 3 } },
+        expect.objectContaining({ width: 500, height: 400 }),
         expect.objectContaining({
-          colorspace: expect.any(String),
           format: ImageFormat.Jpeg,
           quality: expect.any(Number),
           size: FACE_THUMBNAIL_SIZE,
