@@ -7430,10 +7430,7 @@ describe(SharedSpaceService.name, () => {
         thumbnailPath: '/personal.jpg',
       });
       vi.spyOn((sut as any).backendMedia, 'ensureLocalFile').mockResolvedValue({ localPath: '/preview.jpg', cleanup });
-      mocks.media.decodeImage.mockResolvedValue({
-        data: Buffer.from('decoded-image'),
-        info: { width: 250, height: 250, channels: 3 },
-      } as any);
+      mocks.media.decodeImage.mockResolvedValue({ width: 250, height: 250, [Symbol.dispose]: () => {} } as any);
       mocks.media.generateThumbnail.mockImplementation(async (_input, _options, output) => {
         await writeFile(output, Buffer.from('cropped-face'));
       });
@@ -7483,10 +7480,7 @@ describe(SharedSpaceService.name, () => {
         localPath: '/tmp/preview.jpg',
         cleanup,
       });
-      mocks.media.decodeImage.mockResolvedValue({
-        data: Buffer.from('decoded-image'),
-        info: { width: 500, height: 400, channels: 3 },
-      } as any);
+      mocks.media.decodeImage.mockResolvedValue({ width: 500, height: 400, [Symbol.dispose]: () => {} } as any);
       mocks.media.generateThumbnail.mockImplementation(async (_input, _options, output) => {
         await writeFile(output, Buffer.from('cropped-face'));
       });
@@ -7555,10 +7549,7 @@ describe(SharedSpaceService.name, () => {
         localPath: '/tmp/preview.jpg',
         cleanup,
       });
-      mocks.media.decodeImage.mockResolvedValue({
-        data: Buffer.from('decoded-image'),
-        info: { width: 640, height: 480, channels: 3 },
-      } as any);
+      mocks.media.decodeImage.mockResolvedValue({ width: 640, height: 480, [Symbol.dispose]: () => {} } as any);
       mocks.media.generateThumbnail.mockImplementation(async (_input, options, output) => {
         thumbnailOptions = options;
         await writeFile(output, Buffer.from('cropped-face'));
@@ -7633,10 +7624,7 @@ describe(SharedSpaceService.name, () => {
         localPath: '/tmp/thumbnail.jpg',
         cleanup,
       });
-      mocks.media.decodeImage.mockResolvedValue({
-        data: Buffer.from('decoded-image'),
-        info: { width: 250, height: 200, channels: 3 },
-      } as any);
+      mocks.media.decodeImage.mockResolvedValue({ width: 250, height: 200, [Symbol.dispose]: () => {} } as any);
       mocks.media.generateThumbnail.mockImplementation(async (_input, _options, output) => {
         await writeFile(output, Buffer.from('cropped-face'));
       });

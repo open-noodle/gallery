@@ -78,10 +78,7 @@ describe(VideoFaceService.name, () => {
       const ensureLocalFile = vi
         .spyOn((sut as any).backendMedia, 'ensureLocalFile')
         .mockResolvedValue({ localPath: sourcePath, cleanup: vi.fn() });
-      mocks.media.decodeImage.mockResolvedValue({
-        data: Buffer.from('decoded'),
-        info: { width: 1920, height: 1080, channels: 3 },
-      } as any);
+      mocks.media.decodeImage.mockResolvedValue({ width: 1920, height: 1080, [Symbol.dispose]: () => {} } as any);
       mocks.media.generateThumbnail.mockImplementation(async (_input, _options, output) => {
         await writeFile(output, Buffer.from('crop'));
       });
@@ -247,10 +244,7 @@ describe(VideoFaceService.name, () => {
         await writeFile(output, Buffer.from('frame'));
       });
       (sut as any).frames = { extractFrame };
-      mocks.media.decodeImage.mockResolvedValue({
-        data: Buffer.from('decoded'),
-        info: { width: 2560, height: 1440, channels: 3 },
-      } as any);
+      mocks.media.decodeImage.mockResolvedValue({ width: 2560, height: 1440, [Symbol.dispose]: () => {} } as any);
       mocks.media.generateThumbnail.mockImplementation(async (_input, _options, output) => {
         await writeFile(output, Buffer.from('crop'));
       });
