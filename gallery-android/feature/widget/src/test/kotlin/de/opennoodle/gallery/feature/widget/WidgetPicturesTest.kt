@@ -11,6 +11,7 @@ import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
 import android.os.Looper
+import android.view.LayoutInflater
 import android.view.View
 import android.widget.FrameLayout
 import androidx.compose.ui.unit.DpSize
@@ -45,7 +46,7 @@ class WidgetPicturesTest {
     Canvas(out).drawPaint(paint)
   }
 
-  @OptIn(ExperimentalGlanceRemoteViewsApi::class, ExperimentalRoborazziApi::class)
+  @OptIn(ExperimentalGlanceRemoteViewsApi::class)
   private fun picture(name: String, view: WidgetView, size: DpSize = DpSize(110.dp, 110.dp), dark: Boolean = false, language: String = "en", fontScale: Float = 1f) {
     RuntimeEnvironment.setQualifiers("+$language-${if (language == "ar") "ldrtl" else "ldltr"}-${if (dark) "night" else "notnight"}")
     RuntimeEnvironment.setFontScale(fontScale)
@@ -58,16 +59,31 @@ class WidgetPicturesTest {
     val views = runBlocking {
       GlanceRemoteViews().compose(context, size) { WidgetContent(view, bitmap, strings, widgetColors(ColorPreset.Indigo), actionStartActivity(Intent("open").setClassName("app", "Main"))) }.remoteViews
     }
-    val density = context.resources.displayMetrics.density
-    val frame = FrameLayout(context)
-    frame.layoutDirection = if (language == "ar") View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
-    val drawn = views.apply(context, frame)
+    draw(name, activity, size, language == "ar") { views.apply(context, it) }
+  }
+
+  @OptIn(ExperimentalRoborazziApi::class)
+  private fun draw(name: String, activity: Activity, size: DpSize, isRightToLeft: Boolean, inflate: (FrameLayout) -> View) {
+    val density = activity.resources.displayMetrics.density
+    val frame = FrameLayout(activity)
+    frame.layoutDirection = if (isRightToLeft) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+    val drawn = inflate(frame)
     frame.addView(drawn, FrameLayout.LayoutParams((size.width.value * density).toInt(), (size.height.value * density).toInt()))
     activity.setContentView(frame, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT))
     Shadows.shadowOf(Looper.getMainLooper()).idle()
     val compare = RoborazziOptions.CompareOptions(changeThreshold = .003f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))
     drawn.captureRoboImage("src/test/pictures/$name.png", RoborazziOptions(compareOptions = compare))
   }
+
+  /** What the launcher's list of widgets shows, before there is one. */
+  private fun fixed(name: String, layout: Int, size: DpSize = DpSize(110.dp, 110.dp)) {
+    val activity = Robolectric.buildActivity(Activity::class.java).apply { get().setTheme(android.R.style.Theme_Material_Light_NoActionBar) }.setup().get()
+    draw(name, activity, size, false) { LayoutInflater.from(activity).inflate(layout, it, false) }
+  }
+
+  @Test fun previewOfRandom() = fixed("preview-random", R.layout.widget_preview_random)
+  @Test fun previewOfMemories() = fixed("preview-memories", R.layout.widget_preview_memories)
+  @Test fun beforeTheFirstTime() = fixed("widget-loading", R.layout.widget_loading)
 
   private val years = WidgetView.Photo(photo.copy(title = PhotoTitle.YearsAgo(5), memory = id(9)))
   private val album = WidgetView.Photo(photo.copy(title = PhotoTitle.Album("Winter in the mountains, with everybody who came along")))
