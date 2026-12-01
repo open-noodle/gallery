@@ -375,6 +375,8 @@ class BackgroundBackup(
 
   private suspend fun work(kind: RunKind, session: Session, took: (RunResult) -> Unit) {
     device.refresh()
+    // Android keeps the network from an app that nobody sees until its job has begun, and says so a moment later.
+    withTimeoutOrNull(NETWORK) { conditions.network.first { it != NetworkKind.None } }
     if (!journal.settingsNow(session.account).enabled && manual() == 0) {
       sync.sync()
       withTimeoutOrNull(HASH_ONLY) { hashed() }
@@ -487,6 +489,7 @@ class BackgroundBackup(
     /** So many photos make a backup a large one. */
     const val MANY = 20
     const val RETRIES = 5
+    val NETWORK = 3.seconds
     val NOTHING_HASHED = 2.seconds
     val PATIENCE = listOf(5_000L, 15_000, 30_000, 60_000, 120_000)
     val TRANSIENT = setOf(GlobalReason.ServerUnreachable, GlobalReason.ServerTrouble, GlobalReason.Checking)
