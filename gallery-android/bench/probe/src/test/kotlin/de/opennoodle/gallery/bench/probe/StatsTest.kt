@@ -53,6 +53,7 @@ class StatsTest {
     stalls.observe(60) { "never" }
     stalls.observe(130) { "first" }
     stalls.observe(900) { "second" }
+    stalls.observe(200) { "third" }
     stalls.observe(0) { "never" }
     stalls.observe(125) { "other" }
     assertEquals(listOf(Stall(900, "first"), Stall(125, "other")), stalls.take())

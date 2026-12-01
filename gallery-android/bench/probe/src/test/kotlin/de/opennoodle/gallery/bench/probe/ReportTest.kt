@@ -32,9 +32,10 @@ class ReportTest {
 
   @Test
   fun `numbers that JSON cannot hold are written as zero`() {
-    report.record("x") { number("v", Float.NaN); number("w", 1f / 3) }
+    report.record("x") { number("v", Float.NaN); number("i", Float.POSITIVE_INFINITY); number("w", 1f / 3) }
     val o = Json.parseToJsonElement(lines.single().removePrefix(Report.PREFIX)).jsonObject
     assertEquals("0.0", o.getValue("v").jsonPrimitive.content)
+    assertEquals("0.0", o.getValue("i").jsonPrimitive.content)
     assertEquals("0.333", o.getValue("w").jsonPrimitive.content)
   }
 }

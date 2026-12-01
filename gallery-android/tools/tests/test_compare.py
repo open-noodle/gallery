@@ -206,7 +206,7 @@ class CheckTest(Base):
         samples.write(self.results, 'new', 'sm-a526u1', [bad] * 3)
         code, text = self.check('new')
         self.assertEqual(1, code)
-        self.assertRegex(text, r'FAIL.*screen full')
+        self.assertRegex(text, r'FAIL.*screen full.*gave up')
 
     def test_a_run_that_did_not_finish_is_not_compared(self):
         samples.both(self.results, 'new')

@@ -104,7 +104,7 @@ class GridView(context: Context, private val photos: Photos, private val days: I
     }
   }
 
-  val filled get() = pages.ready
+  val filled get() = if (paged(level)) pages.ready else (firstSeen..lastSeen).all { thumbs.best(it) != null }
 
   val handle = object : ScrubHandle {
     override val x get() = width - 18 * dp
