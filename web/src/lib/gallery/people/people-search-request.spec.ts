@@ -1,21 +1,21 @@
 import { sdkMock } from '#lib/gallery/__mocks__/sdk.mock.ts';
 import {
-  LatestPeopleSearch,
   findPeopleNamed,
   isPeopleSearchComplete,
   peopleSearchDebounceMs,
   peopleSearchServerLimit,
+  searchPersonAfterPause,
 } from '#lib/gallery/people/people-search-request.ts';
 import type { PersonResponseDto } from '@immich/sdk';
 
-const deferred = <T>() => {
-  let resolve!: (value: T) => void;
-  let reject!: (error: unknown) => void;
-  const promise = new Promise<T>((resolvePromise, rejectPromise) => {
-    resolve = resolvePromise;
-    reject = rejectPromise;
-  });
-  return { promise, resolve, reject };
+const person = (name: string) => ({ id: name, name }) as PersonResponseDto;
+
+// Resolves to 'settled' when the promise settled within a few ticks, 'pending' otherwise.
+const stateOf = async (promise: Promise<unknown>) => {
+  let state = 'pending';
+  void promise.then(() => (state = 'settled')).catch(() => (state = 'settled'));
+  await vi.advanceTimersByTimeAsync(0);
+  return state;
 };
 
 describe('people search completeness (#1366)', () => {
@@ -36,8 +36,9 @@ describe('people search completeness (#1366)', () => {
   });
 });
 
-describe(LatestPeopleSearch.name, () => {
+describe(searchPersonAfterPause.name, () => {
   beforeEach(() => {
+    vi.resetAllMocks();
     vi.useFakeTimers();
   });
 
@@ -45,75 +46,70 @@ describe(LatestPeopleSearch.name, () => {
     vi.useRealTimers();
   });
 
-  it('waits for the pause and sends only the last of quick calls', async () => {
-    const search = new LatestPeopleSearch();
-    const fetch = vi.fn((query: string) => Promise.resolve(query));
+  it('asks the server only after the pause', async () => {
+    sdkMock.searchPerson.mockResolvedValue([person('Ann')]);
+    const controller = new AbortController();
 
-    const first = search.run(() => fetch('a'));
-    await vi.advanceTimersByTimeAsync(100);
-    const second = search.run(() => fetch('an'));
-    await vi.advanceTimersByTimeAsync(100);
-    const third = search.run(() => fetch('ann'));
+    const result = searchPersonAfterPause({ name: 'ann', withSharedSpaces: true }, { signal: controller.signal });
+    await vi.advanceTimersByTimeAsync(peopleSearchDebounceMs - 1);
+    expect(sdkMock.searchPerson).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
 
-    expect(fetch).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(peopleSearchDebounceMs);
-
-    await expect(first).resolves.toBeUndefined();
-    await expect(second).resolves.toBeUndefined();
-    await expect(third).resolves.toEqual({ value: 'ann' });
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch).toHaveBeenCalledWith('ann');
+    await expect(result).resolves.toEqual([person('Ann')]);
+    expect(sdkMock.searchPerson).toHaveBeenCalledWith(
+      { name: 'ann', withSharedSpaces: true },
+      { signal: controller.signal },
+    );
   });
 
-  it('sends an immediate call without waiting', async () => {
-    const search = new LatestPeopleSearch();
-    const fetch = vi.fn(() => Promise.resolve('now'));
+  it('asks at once when immediate, and leaves withSharedSpaces out when it is off', async () => {
+    sdkMock.searchPerson.mockResolvedValue([]);
 
-    await expect(search.run(fetch, { immediate: true })).resolves.toEqual({ value: 'now' });
-    expect(fetch).toHaveBeenCalledTimes(1);
+    await expect(searchPersonAfterPause({ name: 'ann' }, { immediate: true })).resolves.toEqual([]);
+    expect(sdkMock.searchPerson).toHaveBeenCalledWith({ name: 'ann' }, { signal: undefined });
   });
 
-  it('drops a slow earlier response and aborts its request', async () => {
-    const search = new LatestPeopleSearch(0);
-    const slow = deferred<string>();
-    let slowSignal: AbortSignal | undefined;
+  it('never sends a call aborted during the pause, and never settles it', async () => {
+    const controller = new AbortController();
 
-    const first = search.run((signal) => {
-      slowSignal = signal;
-      return slow.promise;
-    });
-    await vi.advanceTimersByTimeAsync(0);
-    const second = search.run(() => Promise.resolve('new'));
+    const result = searchPersonAfterPause({ name: 'a' }, { signal: controller.signal });
+    controller.abort();
+    await vi.advanceTimersByTimeAsync(peopleSearchDebounceMs * 2);
 
-    expect(slowSignal?.aborted).toBe(true);
-    await expect(second).resolves.toEqual({ value: 'new' });
-    slow.resolve('old');
-    await expect(first).resolves.toBeUndefined();
+    expect(sdkMock.searchPerson).not.toHaveBeenCalled();
+    expect(await stateOf(result)).toBe('pending');
   });
 
-  it('swallows the abort error of a replaced request but rethrows the error of the latest one', async () => {
-    const search = new LatestPeopleSearch(0);
-    const replaced = deferred<string>();
+  it('never settles a replaced call whose response arrives late, so it cannot overwrite the newer result', async () => {
+    let answer!: (people: PersonResponseDto[]) => void;
+    sdkMock.searchPerson.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    const controller = new AbortController();
 
-    const first = search.run(() => replaced.promise);
-    await vi.advanceTimersByTimeAsync(0);
-    const second = search.run(() => Promise.reject(new Error('server down')));
+    const result = searchPersonAfterPause({ name: 'an' }, { signal: controller.signal, immediate: true });
+    controller.abort();
+    answer([person('Stale')]);
 
-    replaced.reject(new DOMException('aborted', 'AbortError'));
-    await expect(first).resolves.toBeUndefined();
-    await expect(second).rejects.toThrow('server down');
+    expect(await stateOf(result)).toBe('pending');
   });
 
-  it('cancel aborts a waiting call before it is sent', async () => {
-    const search = new LatestPeopleSearch();
-    const fetch = vi.fn(() => Promise.resolve('never'));
+  it('never settles a replaced call whose request fails with the abort', async () => {
+    let fail!: (error: unknown) => void;
+    sdkMock.searchPerson.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    const controller = new AbortController();
 
-    const pending = search.run(fetch);
-    search.cancel();
-    await vi.advanceTimersByTimeAsync(peopleSearchDebounceMs);
+    const result = searchPersonAfterPause({ name: 'an' }, { signal: controller.signal, immediate: true });
+    controller.abort();
+    fail(new DOMException('aborted', 'AbortError'));
 
-    await expect(pending).resolves.toBeUndefined();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(await stateOf(result)).toBe('pending');
+  });
+
+  it('passes the error of the latest call to the caller', async () => {
+    sdkMock.searchPerson.mockRejectedValue(new Error('server down'));
+
+    await expect(
+      searchPersonAfterPause({ name: 'ann' }, { signal: new AbortController().signal, immediate: true }),
+    ).rejects.toThrow('server down');
   });
 });
 
@@ -123,7 +119,7 @@ describe(findPeopleNamed.name, () => {
   });
 
   it('looks the name up across shared spaces, hidden people included', async () => {
-    const people = [{ id: 'p1', name: 'Ann' }] as PersonResponseDto[];
+    const people = [person('Ann')];
     sdkMock.searchPerson.mockResolvedValue(people);
 
     await expect(findPeopleNamed('Ann')).resolves.toBe(people);

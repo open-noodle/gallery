@@ -2,15 +2,16 @@
   import { initInput } from '#lib/actions/focus.ts';
   import { maximumLengthSearchPeople, timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
   import SearchBar from '#lib/elements/SearchBar.svelte';
-  import { LatestPeopleSearch, isPeopleSearchComplete } from '#lib/gallery/people/people-search-request.ts';
+  import { isPeopleSearchComplete, searchPersonAfterPause } from '#lib/gallery/people/people-search-request.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { searchNameLocal } from '#lib/utils/person.ts';
-  import { searchPerson, type PersonResponseDto } from '@immich/sdk';
+  import { type PersonResponseDto } from '@immich/sdk';
   import { t } from 'svelte-i18n';
 
   let searchedPeople: PersonResponseDto[] = [];
   let searchWord: string;
-  const requests = new LatestPeopleSearch();
+  let abortController: AbortController | null = null;
+  let timeout: NodeJS.Timeout | null = null;
 
   const search = () => {
     searchedPeopleLocal = searchNameLocal(searchName, searchedPeople, numberPeopleToSearch);
@@ -23,7 +24,14 @@
   };
 
   const cancelPreviousRequest = () => {
-    requests.cancel();
+    if (abortController) {
+      abortController.abort();
+      abortController = null;
+    }
+    if (timeout) {
+      clearTimeout(timeout);
+      timeout = null;
+    }
     showLoadingSpinner = false;
   };
 
@@ -75,27 +83,24 @@
       search();
       return;
     }
-    const query = searchName;
-    const timeout = setTimeout(() => (showLoadingSpinner = true), timeBeforeShowLoadingSpinner);
-    let isLatest = true;
+    cancelPreviousRequest();
+    abortController = new AbortController();
+    timeout = setTimeout(() => (showLoadingSpinner = true), timeBeforeShowLoadingSpinner);
     try {
-      const result = await requests.run(
-        (signal) => searchPerson({ name: query, ...(withSharedSpaces && { withSharedSpaces }) }, { signal }),
-        { immediate: force },
+      const data = await searchPersonAfterPause(
+        { name: searchName, withSharedSpaces },
+        { signal: abortController?.signal, immediate: force },
       );
-      isLatest = result !== undefined;
-      if (result) {
-        searchedPeople = result.value;
-        searchWord = query;
-      }
+      searchedPeople = data;
+      searchWord = searchName;
     } catch (error) {
       handleError(error, $t('errors.cant_search_people'));
     } finally {
       clearTimeout(timeout);
-      if (isLatest) {
-        showLoadingSpinner = false;
-        search();
-      }
+      timeout = null;
+      abortController = null;
+      showLoadingSpinner = false;
+      search();
     }
   }
 </script>

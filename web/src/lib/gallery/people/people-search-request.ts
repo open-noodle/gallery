@@ -22,57 +22,44 @@ export const isPeopleSearchComplete = (rowCount: number, withSharedSpaces: boole
   rowCount < peopleSearchServerLimit(withSharedSpaces);
 
 /**
-Keeps only the latest search alive. Each call waits for the pause (unless `immediate`), aborts the call before it, and
-owns its own controller, so a slow earlier request can neither overwrite a newer result nor clear the newer request's
-state when it settles.
+`searchPerson` for a search field. It waits `peopleSearchDebounceMs` (unless `immediate`), then asks the server.
+
+Once `signal` aborts, the returned promise never settles: a call that a newer keystroke replaced writes no stale
+result and runs none of the caller's `catch` or `finally`, which by then belong to the newer call. A caller that aborts
+without starting a new call clears its own spinner (`PeopleSearch.cancelPreviousRequest`).
 */
-export class LatestPeopleSearch {
-  private controller: AbortController | null = null;
-
-  constructor(private readonly delayMs = peopleSearchDebounceMs) {}
-
-  cancel() {
-    this.controller?.abort();
-    this.controller = null;
-  }
-
-  /** Resolves `{ value }` for the latest call, `undefined` for a call a newer one replaced. */
-  async run<T>(
-    fetch: (signal: AbortSignal) => Promise<T>,
-    options: { immediate?: boolean } = {},
-  ): Promise<{ value: T } | undefined> {
-    this.cancel();
-    const controller = new AbortController();
-    this.controller = controller;
-
-    try {
-      if (!options.immediate && this.delayMs > 0) {
-        await new Promise<void>((resolve) => {
-          const timer = setTimeout(resolve, this.delayMs);
-          controller.signal.addEventListener('abort', () => {
-            clearTimeout(timer);
-            resolve();
-          });
-        });
+export const searchPersonAfterPause = (
+  dto: { name: string; withSharedSpaces?: boolean },
+  options: { signal?: AbortSignal; immediate?: boolean },
+): Promise<PersonResponseDto[]> =>
+  new Promise((resolve, reject) => {
+    const { signal } = options;
+    const send = async () => {
+      if (signal?.aborted) {
+        return;
       }
-      if (controller.signal.aborted) {
-        return undefined;
+      try {
+        const people = await searchPerson(
+          { name: dto.name, ...(dto.withSharedSpaces && { withSharedSpaces: true }) },
+          { signal },
+        );
+        if (!signal?.aborted) {
+          resolve(people);
+        }
+      } catch (error) {
+        if (!signal?.aborted) {
+          reject(error);
+        }
       }
+    };
 
-      const value = await fetch(controller.signal);
-      return controller.signal.aborted ? undefined : { value };
-    } catch (error) {
-      if (controller.signal.aborted) {
-        return undefined;
-      }
-      throw error;
-    } finally {
-      if (this.controller === controller) {
-        this.controller = null;
-      }
+    if (options.immediate) {
+      void send();
+      return;
     }
-  }
-}
+    const timer = setTimeout(() => void send(), peopleSearchDebounceMs);
+    signal?.addEventListener('abort', () => clearTimeout(timer), { once: true });
+  });
 
 /**
 The people a rename may merge with. The lookup only offers a merge: when it fails, the rename must still be saved, so
