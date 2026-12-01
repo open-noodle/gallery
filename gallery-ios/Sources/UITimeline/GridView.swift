@@ -54,7 +54,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   let scrubber = Scrubber()
   public private(set) var index = TimelineIndex.empty
   public private(set) var thumbs: Thumbs
-  let pageStore: Pages
+  private(set) var pageStore: Pages
   var look = Look()
 
   public weak var details: (any TimelineDetails)?
@@ -143,10 +143,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     addSubview(scroll)
     addSubview(scrubber)
     scrubber.owner = self
-    pageStore.publish = { [weak self] p, s in
-      guard let self else { return }
-      for l in levels.values { if let x = l.owner(of: p) { return x.show(s, instant: zooming || covering > 0) } }
-    }
+    publish()
     listen()
     gestures()
     registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (v: GridView, _) in
@@ -164,6 +161,13 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   required init?(coder: NSCoder) { nil }
 
   deinit { pageStore.close() }
+
+  private func publish() {
+    pageStore.publish = { [weak self] p, s in
+      guard let self else { return }
+      for l in levels.values { if let x = l.owner(of: p) { return x.show(s, instant: zooming || covering > 0) } }
+    }
+  }
 
   private func listen() {
     // Tiles ask with the next frame.
@@ -334,6 +338,12 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       thumbs.listen(self, nil)
       thumbs.onReady(self, nil)
       thumbs = t
+      // Pages are drawn from them, too.
+      dropLevels()
+      pageStore.close()
+      pageStore = Pages(t)
+      pageStore.background(look.surfaceRGB)
+      publish()
       listen()
     }
     index = new
