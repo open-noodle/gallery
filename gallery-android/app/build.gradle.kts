@@ -21,8 +21,11 @@ android {
     applicationId = "de.opennoodle.gallery.preview"
     minSdk = 30
     targetSdk = 36
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     versionCode = env("GALLERY_ANDROID_VERSION_CODE").orElse("1").get().toInt()
     versionName = env("GALLERY_ANDROID_VERSION_NAME").orElse("0.1.0").get()
+    // Previews are numbered on their own; this is the Gallery release whose servers they are made for.
+    buildConfigField("String", "GALLERY_VERSION", "\"${env("GALLERY_VERSION").orElse("5.11.1").get()}\"")
   }
   // Previews have their own key. Without one in the environment the debug key signs, so a build always installs.
   signingConfigs {
@@ -47,6 +50,8 @@ android {
       signingConfig = signingConfigs.getByName("preview")
     }
   }
+  // The language can be changed inside the app; every one has to be there.
+  bundle { language { enableSplit = false } }
   buildFeatures { buildConfig = true }
   packaging { resources.excludes += setOf("META-INF/*.version", "DebugProbesKt.bin", "kotlin/**", "META-INF/*.kotlin_module") }
   lint {
@@ -120,6 +125,7 @@ dependencies {
   implementation(project(":core:rest"))
   implementation(project(":core:sync"))
   implementation(project(":feature:connect"))
+  implementation(project(":feature:settings"))
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
   implementation(project(":ui:timeline"))
@@ -138,4 +144,8 @@ dependencies {
   }
   testImplementation(libs.junit)
   testImplementation(libs.coroutines.test)
+  androidTestImplementation(libs.androidx.junit)
+  androidTestImplementation(libs.mockwebserver)
+  androidTestImplementation(libs.okhttp.tls)
+  androidTestImplementation(libs.test.runner)
 }

@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SessionPort
+import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SessionStore
 import de.opennoodle.gallery.core.api.StoredSession
 import de.opennoodle.gallery.core.api.UnfinishedEnd
@@ -46,11 +47,20 @@ class SessionManager private constructor(
   private class Live(val session: Session, val job: Job)
 
   @Volatile private var live: Live? = (stored.state as? SessionState.Active)?.let { newLive(it.session) }
+
+  /** The current session with its secret, replaced as one. */
+  internal class Current(val session: Session, val secret: SessionSecret)
+
+  @Volatile internal var active: Current? = currentOf(stored)
+    private set
   private val current = MutableStateFlow(stored.state)
+
+  /** The current session's; null while nobody is signed in. Not in the port: no screen sees a token. */
+  val secret: SessionSecret? get() = active?.secret
 
   override val state: StateFlow<SessionState> = current.asStateFlow()
 
-  override suspend fun signIn(account: AccountKey): Session = transition {
+  override suspend fun signIn(account: AccountKey, secret: SessionSecret): Session = transition {
     if (!finishEnd()) throw IllegalStateException("the previous account is not cleared yet")
     when (val now = current.value) {
       is SessionState.Active ->
@@ -62,8 +72,29 @@ class SessionManager private constructor(
     if (stored.unfinished != null) throw IllegalStateException("the previous account is not cleared yet")
     val session = Session(account, stored.lastGeneration + 1)
     live = newLive(session)
-    save(StoredSession(SessionState.Active(session), session.generation))
+    try {
+      save(StoredSession(SessionState.Active(session), session.generation, secret = secret))
+    } catch (e: Throwable) {
+      // A session that is gone after the next start must not look like one now.
+      withContext(NonCancellable) {
+        try {
+          save(StoredSession(lastGeneration = session.generation))
+        } catch (undo: Exception) {
+          e.addSuppressed(undo)
+        }
+        stopWork()
+      }
+      throw e
+    }
     session
+  }
+
+  /** Does nothing, and is false, once [session] is not the current one. */
+  suspend fun update(session: Session, change: (SessionSecret) -> SessionSecret): Boolean = transition {
+    val secret = stored.secret
+    if (!isCurrent(session) || secret == null) return@transition false
+    save(stored.copy(secret = change(secret)))
+    true
   }
 
   override suspend fun signOut(): Unit = transition {
@@ -117,7 +148,7 @@ class SessionManager private constructor(
     // Saved before anything is wiped: if the process dies now, the next start finishes it.
     // If it cannot be saved the work still stops, and the next sign-in finishes the rest.
     try {
-      save(stored.copy(state = next, unfinished = UnfinishedEnd(account, reason)))
+      save(stored.copy(state = next, unfinished = UnfinishedEnd(account, reason), secret = null))
     } finally {
       stopWork()
     }
@@ -142,8 +173,15 @@ class SessionManager private constructor(
     return failures.isEmpty()
   }
 
+  private fun currentOf(stored: StoredSession): Current? {
+    val session = (stored.state as? SessionState.Active)?.session
+    val secret = stored.secret
+    return if (session != null && secret != null) Current(session, secret) else null
+  }
+
   private suspend fun save(next: StoredSession) {
     stored = next
+    active = currentOf(next)
     current.value = next.state
     store.save(next)
   }

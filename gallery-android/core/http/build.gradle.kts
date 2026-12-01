@@ -10,4 +10,5 @@ dependencies {
   testImplementation(project(":bench:pure"))
   testImplementation(libs.coroutines.test)
   testImplementation(libs.mockwebserver)
+  testImplementation(libs.okhttp.tls)
 }

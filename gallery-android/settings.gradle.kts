@@ -19,8 +19,9 @@ rootProject.name = "gallery-android"
 
 // Every module is also listed in build-logic's ModuleGraph, with the modules it may see.
 include(":app")
-include(":core:model", ":core:api", ":core:http", ":core:rest", ":core:db", ":core:sync")
+include(":core:model", ":core:api", ":core:http", ":core:rest", ":core:db", ":core:db-bench", ":core:sync")
 include(":core:backup", ":core:media", ":core:image")
 include(":ui:design", ":ui:motion", ":ui:timeline")
-include(":feature:connect")
+include(":feature:connect", ":feature:settings")
+include(":testing:fixtures")
 include(":bench", ":bench:probe", ":bench:host", ":bench:pure")

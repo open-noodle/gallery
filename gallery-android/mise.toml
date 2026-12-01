@@ -38,3 +38,12 @@ run = "python3 tools/compare.py check"
 [tasks.startup]
 description = "Measure cold start of the release build on the connected device"
 run = "./gradlew :bench:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.bench.StartupBenchmark"
+
+[tasks.e2e]
+description = "Sign-in against real servers (tools/testserver.sh) on the emulator ANDROID_SERIAL names"
+run = [
+  "tools/testserver.sh up",
+  "tools/testserver.sh reverse",
+  "./gradlew :app:connectedDebugAndroidTest",
+  "./gradlew :bench:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.bench.ConnectTest -Pandroid.testInstrumentationRunnerArguments.servers=gallery,old,immich",
+]

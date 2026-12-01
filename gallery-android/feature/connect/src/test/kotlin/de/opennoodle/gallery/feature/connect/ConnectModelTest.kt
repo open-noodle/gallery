@@ -1,0 +1,409 @@
+package de.opennoodle.gallery.feature.connect
+
+import androidx.lifecycle.SavedStateHandle
+import de.opennoodle.gallery.core.api.SessionPort
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.rest.connect.FindResult
+import de.opennoodle.gallery.core.rest.connect.FoundServer
+import de.opennoodle.gallery.core.rest.connect.OAuthRequest
+import de.opennoodle.gallery.core.rest.connect.OAuthStart
+import de.opennoodle.gallery.core.rest.connect.PendingPassword
+import de.opennoodle.gallery.core.rest.connect.ServerConfig
+import de.opennoodle.gallery.core.rest.connect.ServerFacts
+import de.opennoodle.gallery.core.rest.connect.ServerFeatures
+import de.opennoodle.gallery.core.rest.connect.ServerVersion
+import de.opennoodle.gallery.core.rest.connect.SignIn
+import de.opennoodle.gallery.core.rest.connect.SignInResult
+import de.opennoodle.gallery.core.rest.connect.VersionMismatch
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** The flows of `login_form.dart`, `change_password_form.dart` and `demo_login_button.dart`. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class ConnectModelTest {
+  private val https = server()
+  private val http = server("http://nas.local", plain = true)
+
+  private fun server(
+    address: String = "https://photos.test",
+    plain: Boolean = false,
+    features: ServerFeatures? = ServerFeatures(passwordLogin = true, oauth = true),
+    config: ServerConfig? = ServerConfig(oauthButtonText = "Sign in with Test IdP"),
+    version: ServerVersion? = ServerVersion(5, 11, 1),
+  ) = FoundServer("$address/api", address, plain, ServerFacts(version, features, config))
+
+  private class Fake : SignIn {
+    val calls = mutableListOf<String>()
+    var found: FindResult = FindResult.Failed(FindResult.Reason.Unreachable)
+    var result: SignInResult = SignInResult.SignedIn
+    var oauth: OAuthStart = OAuthStart.Ready(OAuthRequest("https://idp.test/x", "state", "verifier"))
+    var changeError: AppError? = null
+    var secrets = false
+    var refreshed: FoundServer? = null
+    var onCall: suspend () -> Unit = {}
+
+    override val session: SessionPort get() = throw UnsupportedOperationException()
+    override val lastServer = MutableStateFlow<String?>(null)
+    override fun isAddress(text: String) = "ftp:" !in text
+    override fun exposesSecrets(text: String) = secrets && text.startsWith("http:")
+
+    override suspend fun find(text: String) = found.also { calls += "find $text"; onCall() }
+    override suspend fun refresh(server: FoundServer) = (refreshed ?: server).also { calls += "refresh"; onCall() }
+    override suspend fun findDemo() = found.also { calls += "findDemo" }
+    override suspend fun withPassword(server: FoundServer, email: String, password: String) =
+      result.also { calls += "password ${server.address} $email $password"; onCall() }
+    override suspend fun withDemo(server: FoundServer) = result.also { calls += "demo" }
+    override suspend fun startOAuth(server: FoundServer) = oauth.also { calls += "startOAuth"; onCall() }
+    override suspend fun finishOAuth(server: FoundServer, request: OAuthRequest, callback: String) =
+      result.also { calls += "finishOAuth ${server.address} ${request.url} $callback"; onCall() }
+    override suspend fun changePassword(pending: PendingPassword, current: String, new: String) =
+      changeError.also { calls += "change $current $new" }
+    override suspend fun forget(pending: PendingPassword) { calls += "forget" }
+    override suspend fun signOut() { calls += "signOut" }
+  }
+
+  private val fake = Fake()
+  private val saved = SavedStateHandle()
+
+  private fun TestScope.model(saved: SavedStateHandle = this@ConnectModelTest.saved) = ConnectModel(
+    saved, CompletableDeferred(fake), ServerVersion(5, 11, 1), CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
+  )
+
+  private fun TestScope.atLogin(server: FoundServer = https): ConnectModel {
+    fake.found = FindResult.Found(server)
+    return model().apply {
+      setAddress(server.address)
+      find()
+      fake.calls.clear()
+    }
+  }
+
+  private val ConnectModel.now get() = state.value
+  private val ConnectModel.login get() = state.value.step as Step.Login
+
+  @Test
+  fun `the form starts with the last server`() = runTest {
+    fake.lastServer.value = "https://photos.test"
+    assertEquals("https://photos.test", model().now.address)
+    val typed = SavedStateHandle(mapOf("connect.address" to ""))
+    assertEquals("but not over what the user cleared", "", model(typed).now.address)
+  }
+
+  @Test
+  fun `an empty or impossible address asks nobody`() = runTest {
+    val model = model()
+    model.find()
+    assertEquals(Problem.EmptyAddress, model.now.problem)
+    model.setAddress("ftp://x")
+    assertNull("typing clears it", model.now.problem)
+    model.find()
+    assertEquals(Problem.Find(FindResult.Reason.InvalidAddress), model.now.problem)
+    assertEquals(emptyList<String>(), fake.calls)
+  }
+
+  @Test
+  fun `each way of not finding a server is said`() = runTest {
+    val model = model()
+    model.setAddress("photos.test")
+    for (reason in FindResult.Reason.entries) {
+      fake.found = FindResult.Failed(reason)
+      model.find()
+      assertEquals(Problem.Find(reason), model.now.problem)
+      assertEquals(Step.Address, model.now.step)
+    }
+  }
+
+  @Test
+  fun `a found server offers what it has`() = runTest {
+    assertEquals(
+      Step.Login("https://photos.test", password = true, oauth = "Sign in with Test IdP", message = null, mismatch = null, unknown = false),
+      atLogin().login,
+    )
+    assertEquals(false, atLogin(server(features = ServerFeatures(passwordLogin = false, oauth = true))).login.password)
+    assertEquals("OAuth", atLogin(server(config = ServerConfig(oauthButtonText = ""))).login.oauth)
+    assertEquals("OAuth", atLogin(server(config = null)).login.oauth)
+    val disabled = atLogin(server(features = ServerFeatures(passwordLogin = false, oauth = false))).login
+    assertEquals(listOf(false, null), listOf(disabled.password, disabled.oauth))
+    assertEquals("Welcome", atLogin(server(config = ServerConfig(loginPageMessage = "Welcome"))).login.message)
+    assertEquals(VersionMismatch.AppTooOld, atLogin(server(version = ServerVersion(6, 0, 0))).login.mismatch)
+    assertEquals(VersionMismatch.ServerTooOld, atLogin(server(version = ServerVersion(3, 4, 2))).login.mismatch)
+    assertNull(atLogin(server(version = null)).login.mismatch)
+  }
+
+  @Test
+  fun `a server that did not say how it signs in still takes a password, and can be asked again`() = runTest {
+    val model = atLogin(server(features = null))
+    assertEquals(listOf(true, true, null), listOf(model.login.unknown, model.login.password, model.login.oauth))
+    fake.refreshed = https
+    model.retryOptions()
+    assertEquals(listOf(false, "Sign in with Test IdP"), listOf(model.login.unknown, model.login.oauth))
+  }
+
+  @Test
+  fun `a redirect elsewhere is followed only when the user agrees`() = runTest {
+    val model = model()
+    model.setAddress("photos.test")
+    fake.found = FindResult.Redirects("https://photos.test", "https://other.test")
+    model.find()
+    assertEquals(Question.Redirect("https://photos.test", "https://other.test"), model.now.question)
+    model.answer(false)
+    assertEquals(listOf("find photos.test"), fake.calls)
+    assertNull(model.now.question)
+    model.find()
+    fake.found = FindResult.Found(server("https://other.test"))
+    model.answer(true)
+    assertEquals("find https://other.test", fake.calls.last())
+    assertEquals("https://other.test", model.login.address)
+  }
+
+  @Test
+  fun `credentials go over plain http only after the warning, which is given once`() = runTest {
+    val model = atLogin(http)
+    model.setEmail("a@b")
+    model.password("pw")
+    assertEquals(Question.PlainHttp("http://nas.local"), model.now.question)
+    assertEquals(emptyList<String>(), fake.calls)
+    model.answer(false)
+    assertEquals(emptyList<String>(), fake.calls)
+    model.oauth()
+    assertEquals(Question.PlainHttp("http://nas.local"), model.now.question)
+    model.answer(false)
+    assertEquals(emptyList<String>(), fake.calls)
+    fake.result = SignInResult.Failed(AppError.Unauthorized)
+    model.password("pw")
+    model.answer(true)
+    assertEquals(listOf("password http://nas.local a@b pw"), fake.calls)
+    model.password("pw2")
+    assertNull(model.now.question)
+    assertEquals("password http://nas.local a@b pw2", fake.calls.last())
+  }
+
+  @Test
+  fun `https asks nothing`() = runTest {
+    val model = atLogin()
+    model.password("pw")
+    assertEquals(listOf("password https://photos.test  pw"), fake.calls)
+  }
+
+  @Test
+  fun `headers and proxy passwords are warned about before the first request`() = runTest {
+    fake.secrets = true
+    val model = model()
+    model.setAddress("http://u:pw@nas.local")
+    model.find()
+    assertEquals("without the password itself", Question.PlainHttp("nas.local"), model.now.question)
+    assertEquals(emptyList<String>(), fake.calls)
+    fake.found = FindResult.Found(http)
+    model.answer(true)
+    assertEquals(listOf("find http://u:pw@nas.local"), fake.calls)
+  }
+
+  @Test
+  fun `what went wrong with a password is said in its own words`() = runTest {
+    val model = atLogin()
+    for ((error, problem) in listOf(
+      AppError.Unauthorized to Problem.WrongPassword,
+      AppError.Validation("Too short") to Problem.Refused("Too short"),
+      AppError.Unreachable to Problem.Unreachable,
+      AppError.Offline to Problem.Unreachable,
+      AppError.Bug(null) to Problem.NotSaved,
+    )) {
+      fake.result = SignInResult.Failed(error)
+      model.password("pw")
+      assertEquals(problem, model.now.problem)
+      assertNull(model.now.busy)
+    }
+    model.setEmail("x")
+    assertNull(model.now.problem)
+  }
+
+  @Test
+  fun `an e-mail that is none is not sent`() = runTest {
+    for ((email, error) in listOf(
+      "" to null,
+      "a@b" to null,
+      "a@b " to InvalidEmail.TrailingSpace,
+      " a@b" to InvalidEmail.LeadingSpace,
+      "a b@c" to InvalidEmail.NoEmail,
+      "ab" to InvalidEmail.NoEmail,
+    )) assertEquals(email, error, ConnectModel.emailError(email))
+    val model = atLogin()
+    model.setEmail("ab")
+    model.password("pw")
+    assertEquals(emptyList<String>(), fake.calls)
+  }
+
+  @Test
+  fun `one thing at a time, and back ends it`() = runTest {
+    val model = atLogin()
+    var ended = false
+    fake.onCall = { try { awaitCancellation() } finally { ended = true } }
+    model.password("pw")
+    assertEquals(Busy.Password, model.now.busy)
+    model.password("pw")
+    model.oauth()
+    assertEquals(1, fake.calls.size)
+    assertTrue(model.back())
+    assertEquals(listOf(Step.Address, null), listOf(model.now.step, model.now.busy))
+    assertTrue("the request too", ended)
+    assertFalse("the first step leaves", model.back())
+  }
+
+  @Test
+  fun `signed in, the form forgets`() = runTest {
+    val model = atLogin()
+    model.setEmail("a@b")
+    model.password("pw")
+    assertEquals(ConnectState("https://photos.test", ""), model.now)
+    assertEquals(emptySet<String>(), saved.keys())
+  }
+
+  @Test
+  fun `the form survives the process, without a password`() = runTest {
+    atLogin(http).apply {
+      setEmail("a@b")
+      password("hunter2")
+      answer(true)
+    }
+    val kept = saved.keys().associateWith { saved.get<String>(it) }
+    val model = atLogin(http).apply { setEmail("a@b") }
+    assertFalse("$kept", "hunter2" in "$kept")
+    val again = model(SavedStateHandle(saved.keys().associateWith { saved.get<String>(it) }))
+    assertEquals(listOf(model.now.address, "a@b", model.now.step), listOf(again.now.address, again.now.email, again.now.step))
+    fake.calls.clear()
+    assertEquals("and asks nobody", emptyList<String>(), fake.calls)
+  }
+
+  // Forced password change
+
+  private fun TestScope.atChange(): ConnectModel = atLogin().apply {
+    fake.result = SignInResult.MustChangePassword(PendingPassword(https, "t", "Carol"))
+    password("pw")
+    fake.calls.clear()
+  }
+
+  @Test
+  fun `a password that must be changed is changed, and then the user signs in`() = runTest {
+    val model = atChange()
+    assertEquals(Step.ChangePassword("Carol"), model.now.step)
+    fake.changeError = AppError.Validation("Wrong password")
+    model.changePassword("x", "new")
+    assertEquals(Problem.PasswordNotChanged("Wrong password"), model.now.problem)
+    fake.changeError = AppError.Unreachable
+    model.changePassword("x", "new")
+    assertEquals(Problem.Unreachable, model.now.problem)
+    fake.changeError = null
+    model.changePassword("pw", "new")
+    assertEquals("change pw new", fake.calls.last())
+    assertTrue(model.now.step is Step.Login)
+    assertTrue(model.now.passwordChanged)
+  }
+
+  @Test
+  fun `leaving the change gives the token back`() = runTest {
+    val model = atChange()
+    assertTrue(model.back())
+    assertTrue(model.now.step is Step.Login)
+    assertEquals(listOf("forget"), fake.calls)
+  }
+
+  // Demo
+
+  @Test
+  fun `the demo signs in at once, or says it cannot`() = runTest {
+    fake.found = FindResult.Found(https)
+    val model = model()
+    model.demo()
+    assertEquals(listOf("findDemo", "demo"), fake.calls)
+    assertNull(model.now.problem)
+    fake.result = SignInResult.Failed(AppError.Forbidden)
+    model.demo()
+    assertEquals(Problem.Demo, model.now.problem)
+    fake.found = FindResult.Failed(FindResult.Reason.Unreachable)
+    model.setAddress("x")
+    model.demo()
+    assertEquals(Problem.Demo, model.now.problem)
+  }
+
+  // OAuth
+
+  @Test
+  fun `OAuth opens the provider's page and finishes with what comes back`() = runTest {
+    val model = atLogin()
+    model.oauth()
+    assertEquals("https://idp.test/x", model.pages.first())
+    assertNull("the form is free while the browser is open", model.now.busy)
+    model.oauthAnswered("app.immich:///oauth-callback?code=c&state=state")
+    assertEquals("finishOAuth https://photos.test https://idp.test/x app.immich:///oauth-callback?code=c&state=state", fake.calls.last())
+    assertEquals(Step.Address, model.now.step)
+  }
+
+  @Test
+  fun `closing the browser is no error, and a late answer still counts`() = runTest {
+    val model = atLogin()
+    model.oauth()
+    model.oauthAnswered(null)
+    assertNull(model.now.problem)
+    model.oauthAnswered("app.immich:///oauth-callback?code=c&state=state")
+    assertTrue(fake.calls.last().startsWith("finishOAuth"))
+  }
+
+  @Test
+  fun `an answer nobody waits for is ignored, and one that is not ours does not end the attempt`() = runTest {
+    val model = atLogin()
+    model.oauthAnswered("app.immich:///oauth-callback?code=c&state=x")
+    assertEquals(emptyList<String>(), fake.calls)
+    model.oauth()
+    fake.result = SignInResult.Failed(AppError.Validation(null))
+    model.oauthAnswered("app.immich:///oauth-callback?code=c&state=x")
+    assertEquals(Problem.OAuth(null), model.now.problem)
+    fake.result = SignInResult.SignedIn
+    model.oauthAnswered("app.immich:///oauth-callback?code=c&state=state")
+    assertEquals(Step.Address, model.now.step)
+  }
+
+  @Test
+  fun `an OAuth attempt survives the process`() = runTest {
+    atLogin().oauth()
+    val again = model(SavedStateHandle(saved.keys().associateWith { saved.get<String>(it) }))
+    again.oauthAnswered("app.immich:///oauth-callback?code=c&state=state")
+    assertTrue(fake.calls.last().startsWith("finishOAuth https://photos.test https://idp.test/x"))
+  }
+
+  @Test
+  fun `what went wrong with OAuth is said`() = runTest {
+    val model = atLogin()
+    for ((start, problem) in listOf(
+      OAuthStart.Disabled to Problem.OAuthOff,
+      OAuthStart.Failed(AppError.Unreachable) to Problem.Unreachable,
+      OAuthStart.Failed(AppError.Forbidden) to Problem.OAuthUnreachable,
+    )) {
+      fake.oauth = start
+      model.oauth()
+      assertEquals(problem, model.now.problem)
+    }
+    fake.oauth = OAuthStart.Ready(OAuthRequest("https://idp.test/x", "state", "verifier"))
+    model.oauth()
+    fake.result = SignInResult.Failed(AppError.Validation("Not today"))
+    model.oauthAnswered("app.immich:///oauth-callback?error=x&state=state")
+    assertEquals(Problem.OAuth("Not today"), model.now.problem)
+    model.oauth()
+    fake.result = SignInResult.Cancelled
+    model.oauthAnswered("app.immich:///oauth-callback?error=access_denied&state=state")
+    assertNull(model.now.problem)
+    model.noBrowser()
+    assertEquals(Problem.NoBrowser, model.now.problem)
+  }
+}

@@ -1,0 +1,322 @@
+{
+  "format": 1,
+  "suite": "sync",
+  "id": "backfill_and_sync_ack",
+  "description": "Backfill entity types and SyncAckV1 checkpoints: each run of one type is written, then acked with its last ack.",
+  "tags": [],
+  "server": {
+    "version": "5.12.0",
+    "syncRequestTypes": null
+  },
+  "currentUserId": "user-1",
+  "syncs": [
+    {
+      "streams": [
+        "sync-1-stream-1.ndjson"
+      ],
+      "tags": [],
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV1",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV1",
+              "MemoryToAssetsV1",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV2",
+              "AssetOcrV1",
+              "SharedSpacesV1",
+              "SharedSpaceMembersV1",
+              "SharedSpaceAssetsV1",
+              "SharedSpaceAssetExifsV1",
+              "SharedSpaceToAssetsV1",
+              "LibrariesV1",
+              "LibraryAssetsV1",
+              "LibraryAssetExifsV1",
+              "SharedSpaceLibrariesV1",
+              "SharedSpaceAlbumsV1",
+              "SharedSpaceAlbumLinksV1",
+              "SharedSpaceAlbumToAssetsV1",
+              "SharedSpaceAlbumAssetsV1",
+              "SharedSpaceAlbumAssetExifsV1",
+              "SharedSpaceAlbumHiddensV1"
+            ],
+            "acks": [
+              "AuthUserV2|1",
+              "UserV1|4",
+              "PartnerV1|5",
+              "PartnerAssetV2|7",
+              "SyncAckV1|8",
+              "PartnerAssetBackfillV2|9",
+              "PartnerAssetExifBackfillV1|10",
+              "PartnerStackBackfillV1|11",
+              "AlbumV2|12",
+              "AlbumUserV1|13",
+              "AlbumUserBackfillV1|14",
+              "AlbumAssetBackfillV2|15",
+              "AlbumToAssetBackfillV1|16",
+              "SyncAckV1|17",
+              "SyncCompleteV1|18"
+            ]
+          }
+        ],
+        "ackDeletes": [
+          "albumV1",
+          "assetExifV1",
+          "partnerAssetExifV1",
+          "albumAssetExifCreateV1",
+          "albumAssetExifUpdateV1",
+          "assetV1",
+          "partnerAssetV1",
+          "albumAssetCreateV1",
+          "albumAssetUpdateV1",
+          "assetV1",
+          "assetV2"
+        ],
+        "tables": {
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "Ünï Çödé 用户 🙂",
+                "email": "user.one+tag@example.com",
+                "is_admin": true,
+                "has_profile_image": false,
+                "profile_changed_at": 1775369228901,
+                "avatar_color": "amber",
+                "quota_size_in_bytes": 5368709120,
+                "quota_usage_in_bytes": 1073741825,
+                "pin_code": "$argon2id$v=19$m=1"
+              }
+            ]
+          },
+          "partner": {
+            "rows": [
+              {
+                "shared_by_id": "user-2",
+                "shared_with_id": "user-1",
+                "in_timeline": true
+              }
+            ]
+          },
+          "remote_album_asset": {
+            "rows": [
+              {
+                "asset_id": "asset-a1",
+                "album_id": "album-1"
+              }
+            ]
+          },
+          "remote_album": {
+            "rows": [
+              {
+                "id": "album-1",
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "thumbnail_asset_id": null,
+                "is_activity_enabled": true,
+                "order": "asc"
+              }
+            ]
+          },
+          "remote_album_user": {
+            "rows": [
+              {
+                "album_id": "album-1",
+                "user_id": "user-1",
+                "role": "owner"
+              },
+              {
+                "album_id": "album-1",
+                "user_id": "user-3",
+                "role": "viewer"
+              }
+            ]
+          },
+          "remote_asset": {
+            "rows": [
+              {
+                "name": "asset-a1.jpg",
+                "type": "image",
+                "created_at": 1831643719053,
+                "updated_at": 1847152519833,
+                "width": 1698,
+                "height": 1398,
+                "duration_ms": null,
+                "id": "asset-a1",
+                "checksum": "checksum-asset-a1",
+                "is_favorite": false,
+                "owner_id": "user-3",
+                "local_date_time": 1862747719613,
+                "group_date": "2029-01-10",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1878256519393,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-p0.jpg",
+                "type": "image",
+                "created_at": 1823122018324,
+                "updated_at": 1838630818104,
+                "width": 1165,
+                "height": 865,
+                "duration_ms": null,
+                "id": "asset-p0",
+                "checksum": "checksum-asset-p0",
+                "is_favorite": false,
+                "owner_id": "user-2",
+                "local_date_time": 1854226018884,
+                "group_date": "2028-10-03",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1869734818664,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-p1.jpg",
+                "type": "image",
+                "created_at": 1823320755437,
+                "updated_at": 1838915955217,
+                "width": 1166,
+                "height": 866,
+                "duration_ms": null,
+                "id": "asset-p1",
+                "checksum": "checksum-asset-p1",
+                "is_favorite": false,
+                "owner_id": "user-2",
+                "local_date_time": 1854424755997,
+                "group_date": "2028-10-06",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1870019955777,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              },
+              {
+                "name": "asset-p2.jpg",
+                "type": "image",
+                "created_at": 1823602352550,
+                "updated_at": 1839111152330,
+                "width": 1167,
+                "height": 867,
+                "duration_ms": null,
+                "id": "asset-p2",
+                "checksum": "checksum-asset-p2",
+                "is_favorite": false,
+                "owner_id": "user-2",
+                "local_date_time": 1854706352110,
+                "group_date": "2028-10-09",
+                "thumb_hash": null,
+                "deleted_at": null,
+                "uploaded_at": 1870215152890,
+                "live_photo_video_id": null,
+                "visibility": "timeline",
+                "stack_id": null,
+                "library_id": null,
+                "is_edited": true
+              }
+            ]
+          },
+          "remote_exif": {
+            "rows": [
+              {
+                "asset_id": "asset-p0",
+                "city": "Köln",
+                "state": "Nordrhein-Westfalen",
+                "country": "Deutschland",
+                "date_time_original": 1773531015000,
+                "description": "Sonnenuntergang 🌇",
+                "height": 3024,
+                "width": 4032,
+                "exposure_time": "1/250",
+                "f_number": 1.8,
+                "file_size": 5242881,
+                "focal_length": 24.5,
+                "latitude": -33.8688,
+                "longitude": 151.2093,
+                "iso": 400,
+                "make": "Acme",
+                "model": "Cam 1 Pro",
+                "lens": "Lens 24-70mm f/2.8",
+                "orientation": "6",
+                "time_zone": "Europe/Berlin",
+                "rating": 4,
+                "projection_type": "EQUIRECTANGULAR"
+              }
+            ]
+          },
+          "stack": {
+            "rows": [
+              {
+                "id": "stack-p1",
+                "created_at": 1780340473679,
+                "updated_at": 1780539270792,
+                "owner_id": "user-2",
+                "primary_asset_id": "asset-p0"
+              }
+            ]
+          },
+          "user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "User One",
+                "email": "user1@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-2",
+                "name": "مستخدم اثنان",
+                "email": "user.two@example.org",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              },
+              {
+                "id": "user-3",
+                "name": "User Three",
+                "email": "user3@example.com",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

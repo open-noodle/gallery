@@ -1,0 +1,88 @@
+{
+  "format": 1,
+  "suite": "sync",
+  "id": "request_types_stock_declared_empty",
+  "description": "A server that declares an empty syncRequestTypes: nothing fork-only is requested (absent is not empty).",
+  "tags": [
+    "request-types"
+  ],
+  "server": {
+    "version": "5.12.0",
+    "syncRequestTypes": []
+  },
+  "currentUserId": "user-1",
+  "syncs": [
+    {
+      "streams": [
+        "sync-1-stream-1.ndjson"
+      ],
+      "tags": [],
+      "expected": {
+        "returned": true,
+        "requests": [
+          {
+            "types": [
+              "AuthUsersV1",
+              "UsersV1",
+              "AssetsV2",
+              "AssetExifsV1",
+              "AssetEditsV1",
+              "AssetMetadataV1",
+              "PartnersV1",
+              "PartnerAssetsV2",
+              "PartnerAssetExifsV1",
+              "AlbumsV2",
+              "AlbumUsersV1",
+              "AlbumAssetsV2",
+              "AlbumAssetExifsV1",
+              "AlbumToAssetsV1",
+              "MemoriesV1",
+              "MemoryToAssetsV1",
+              "StacksV1",
+              "PartnerStacksV1",
+              "UserMetadataV1",
+              "PeopleV1",
+              "AssetFacesV2",
+              "AssetOcrV1"
+            ],
+            "acks": [
+              "AuthUserV2|1",
+              "SyncCompleteV1|2"
+            ]
+          }
+        ],
+        "ackDeletes": [
+          "albumV1",
+          "assetExifV1",
+          "partnerAssetExifV1",
+          "albumAssetExifCreateV1",
+          "albumAssetExifUpdateV1",
+          "assetV1",
+          "partnerAssetV1",
+          "albumAssetCreateV1",
+          "albumAssetUpdateV1",
+          "assetV1",
+          "assetV2"
+        ],
+        "tables": {
+          "auth_user": {
+            "rows": [
+              {
+                "id": "user-1",
+                "name": "Ünï Çödé 用户 🙂",
+                "email": "user.one+tag@example.com",
+                "is_admin": true,
+                "has_profile_image": false,
+                "profile_changed_at": 1775369228901,
+                "avatar_color": "amber",
+                "quota_size_in_bytes": 5368709120,
+                "quota_usage_in_bytes": 1073741825,
+                "pin_code": "$argon2id$v=19$m=1"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

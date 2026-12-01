@@ -87,6 +87,35 @@ class ModuleGraphTest {
   }
 
   @Test
+  fun `the fixture module is test support, seen only from test configurations and seeing only core model`() {
+    assertEquals(emptyList<String>(), problems(":testing:fixtures", ":core:model"))
+    for (hidden in listOf(":core:sync", ":core:http", ":ui:timeline", ":app")) {
+      assertEquals(hidden, 1, problems(":testing:fixtures", hidden).size)
+    }
+    for (module in listOf(":core:sync", ":core:http", ":ui:timeline", ":feature:connect", ":core:model")) {
+      assertEquals(module, emptyList<String>(), ModuleGraph.check(module, listOf(Edge(":testing:fixtures", "testImplementation"))))
+      assertEquals(
+        module,
+        listOf("$module must not depend on :testing:fixtures (implementation)"),
+        ModuleGraph.check(module, listOf(Edge(":testing:fixtures", "implementation"))),
+      )
+    }
+    assertEquals(
+      1,
+      ModuleGraph.check(":app", listOf(Edge(":testing:fixtures", "releaseImplementation"))).size,
+    )
+  }
+
+  @Test
+  fun `the fixture module holds no Android code`() {
+    assertEquals(
+      listOf(":testing:fixtures is a plain module and must not depend on androidx.core:core"),
+      ModuleGraph.checkPlainDependencies(":testing:fixtures", listOf("androidx.core:core"), emptyList()),
+    )
+    assertTrue(":testing:fixtures" in ModuleGraph.plainModules)
+  }
+
+  @Test
   fun `only core model may be re-exported`() {
     assertEquals(emptyList<String>(), ModuleGraph.check(":core:api", listOf(Edge(":core:model", "api"))))
     assertEquals(
@@ -113,5 +142,28 @@ class ModuleGraphTest {
       ),
       ModuleGraph.checkPlainDependencies(":core:http", listOf("androidx.core:core"), listOf("com.android.library")),
     )
+  }
+
+  @Test
+  fun `only core db may use SQLite's own library, and only that of AndroidX`() {
+    val sqlite = listOf("androidx.sqlite:sqlite", "androidx.sqlite:sqlite-bundled")
+    assertEquals(emptyList<String>(), ModuleGraph.checkPlainDependencies(":core:db", sqlite, emptyList()))
+    for (module in ModuleGraph.plainModules - ":core:db") {
+      assertEquals(module, sqlite.map { "$module is a plain module and must not depend on $it" },
+        ModuleGraph.checkPlainDependencies(module, sqlite, emptyList()))
+    }
+    for (other in listOf("androidx.sqlite:sqlite-framework", "androidx.sqlite:sqlite-ktx", "androidx.room3:room3-runtime", "androidx.core:core")) {
+      assertEquals(
+        listOf(":core:db is a plain module and must not depend on $other"),
+        ModuleGraph.checkPlainDependencies(":core:db", listOf(other), emptyList()),
+      )
+    }
+  }
+
+  @Test
+  fun `the sources of core db may name it too, and no other Android package`() {
+    val references = SourceScan.androidReferences("import androidx.sqlite.SQLiteDriver\nimport androidx.core.content.X\nimport android.os.Build")
+    assertEquals(listOf(2, 3), ModuleGraph.checkPlainReferences(":core:db", references).map { it.line })
+    assertEquals(listOf(1, 2, 3), ModuleGraph.checkPlainReferences(":core:http", references).map { it.line })
   }
 }

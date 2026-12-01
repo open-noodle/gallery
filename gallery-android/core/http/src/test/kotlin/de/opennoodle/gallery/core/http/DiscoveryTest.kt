@@ -1,0 +1,152 @@
+package de.opennoodle.gallery.core.http
+
+import de.opennoodle.gallery.core.api.CustomHeader
+import de.opennoodle.gallery.core.http.FakeServer.Companion.json
+import de.opennoodle.gallery.core.http.FakeServer.Companion.page
+import de.opennoodle.gallery.core.http.FakeServer.Companion.redirect
+import kotlinx.coroutines.runBlocking
+import okhttp3.HttpUrl
+import okhttp3.tls.HandshakeCertificates
+import okhttp3.tls.HeldCertificate
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** What `mobile/test/services/api.service_test.dart` (v4.0) and `auth.service_test.dart` (validateServerUrl) check, and more. */
+class DiscoveryTest {
+  @get:Rule val folder = TemporaryFolder()
+
+  private val server = FakeServer().start()
+  private val other = FakeServer().start()
+  private val client = galleryHttpClient(ClientIdentity("1", "m"), FileLog({ folder.root }, Redactor()))
+  private var headers = listOf<CustomHeader>()
+  private val discovery = Discovery(client) { headers }
+
+  @After
+  fun stop() {
+    server.web.close()
+    other.web.close()
+  }
+
+  private fun resolve(url: HttpUrl) = runBlocking { discovery.resolve(ServerAddress(url)) }
+
+  private fun FakeServer.url(path: String) = web.url(path)
+
+  @Test
+  fun `the api is found without a well-known file, with one, and when it was typed`() {
+    assertEquals(Discovered.Found(server.url("/api")), resolve(server.url("/")))
+    assertEquals(Discovered.Found(server.url("/api")), resolve(server.url("/api")))
+    server.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"/api"}}""") }
+    assertEquals(Discovered.Found(server.url("/api")), resolve(server.url("/")))
+  }
+
+  @Test
+  fun `a well-known file may name a path or another server, which is pinged, not the first`() {
+    server.answers.remove("/api/server/ping")
+    server.answers["/photos/api/server/ping"] = { json("""{"res":"pong"}""") }
+    server.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"/photos/api"}}""") }
+    assertEquals(Discovered.Found(server.url("/photos/api")), resolve(server.url("/")))
+    server.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"${other.url("/api")}"}}""") }
+    assertEquals(Discovered.Found(other.url("/api")), resolve(server.url("/")))
+    assertEquals(listOf("/api/server/ping"), other.paths)
+  }
+
+  @Test
+  fun `a proxy's password goes with the same host, and never to another`() {
+    server.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"/api"}}""") }
+    val found = resolve(server.url("/").newBuilder().username("me").password("pw").build()) as Discovered.Found
+    assertEquals(listOf("me", "pw"), listOf(found.endpoint.username, found.endpoint.password))
+    assertTrue(server.requests.all { it.headers["Authorization"] == "Basic bWU6cHc=" })
+    // MockWebServer answers on every loopback name.
+    val elsewhere = other.url("/api").newBuilder().host(if (server.web.hostName == "localhost") "127.0.0.1" else "localhost").build()
+    server.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"$elsewhere"}}""") }
+    val moved = resolve(server.url("/").newBuilder().username("me").password("pw").build()) as Discovered.Found
+    assertEquals("", moved.endpoint.username)
+    assertNull(other.requests.single().headers["Authorization"])
+  }
+
+  @Test
+  fun `custom headers are on every request of the search`() {
+    headers = listOf(CustomHeader("CF-Access-Client-Id", "abc"))
+    server.answers["/.well-known/immich"] = { json("""{"api":{"endpoint":"/api"}}""") }
+    resolve(server.url("/"))
+    assertEquals(listOf("abc", "abc"), server.requests.map { it.headers["CF-Access-Client-Id"] })
+  }
+
+  @Test
+  fun `http becomes https when the server sends to the same address over https`() {
+    val secure = FakeServer()
+    val held = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
+    val tls = HandshakeCertificates.Builder().heldCertificate(held).addTrustedCertificate(held.certificate).build()
+    secure.web.useHttps(tls.sslSocketFactory())
+    secure.start()
+    val trusting = client.newBuilder().sslSocketFactory(tls.sslSocketFactory(), tls.trustManager).build()
+    // Plain http on the port of the secure server is what a redirect on ports 80 and 443 looks like to the client.
+    val front = FakeServer().start()
+    front.answers["/.well-known/immich"] = { redirect("https://localhost:${front.web.port}/.well-known/immich") }
+    val toSecure = trusting.newBuilder().addInterceptor { chain ->
+      val url = chain.request().url
+      val target = if (url.isHttps) url.newBuilder().port(secure.web.port).build() else url
+      chain.proceed(chain.request().newBuilder().url(target).build())
+    }.build()
+    val found = runBlocking { Discovery(toSecure) { emptyList() }.resolve(ServerAddress.parse("http://localhost:${front.web.port}")!!) }
+    assertEquals(Discovered.Found(front.url("/api").newBuilder().scheme("https").host("localhost").build()), found)
+    assertEquals(listOf("/.well-known/immich", "/api/server/ping"), secure.paths)
+    front.web.close()
+    secure.web.close()
+  }
+
+  @Test
+  fun `a redirect to another server is reported, and nothing is sent there`() {
+    headers = listOf(CustomHeader("X-Secret", "s"))
+    server.answers["/.well-known/immich"] = { redirect("${other.url("/.well-known/immich")}") }
+    assertEquals(Discovered.Redirects(other.url("/.well-known/immich")), resolve(server.url("/")))
+    assertEquals(emptyList<String>(), other.paths)
+    server.answers.remove("/.well-known/immich")
+    server.answers["/api/server/ping"] = { redirect("${other.url("/login")}", 302) }
+    assertEquals(Discovered.Redirects(other.url("/login")), resolve(server.url("/")))
+    assertEquals(emptyList<String>(), other.paths)
+  }
+
+  @Test
+  fun `a captive portal's page is not a server, for either question`() {
+    server.answers["/.well-known/immich"] = { page() }
+    server.answers["/api/server/ping"] = { page() }
+    assertEquals(Discovered.NotAServer, resolve(server.url("/")))
+    server.answers["/api/server/ping"] = { json("""{"res":"hello"}""") }
+    assertEquals(Discovered.NotAServer, resolve(server.url("/")))
+    server.answers["/api/server/ping"] = { json("\"pong\"") }
+    assertEquals(Discovered.NotAServer, resolve(server.url("/")))
+  }
+
+  @Test
+  fun `a server that is down, or whose proxy says so, is unreachable`() {
+    server.answers["/api/server/ping"] = { json("{}", 502) }
+    assertEquals(Discovered.Unreachable, resolve(server.url("/")))
+    val gone = server.url("/")
+    server.web.close()
+    assertEquals(Discovered.Unreachable, resolve(gone))
+  }
+
+  @Test
+  fun `a certificate nobody vouches for is named as such`() {
+    val secure = FakeServer()
+    val held = HeldCertificate.Builder().addSubjectAlternativeName("localhost").build()
+    secure.web.useHttps(HandshakeCertificates.Builder().heldCertificate(held).build().sslSocketFactory())
+    secure.start()
+    assertEquals(Discovered.Handshake, resolve(secure.web.url("/")))
+    secure.web.close()
+  }
+
+  @Test
+  fun `a server that trickles is given up after five seconds`() {
+    server.answers["/.well-known/immich"] = { FakeServer.trickle("""{"api":{"endpoint":"/api"}}""") }
+    val start = System.nanoTime()
+    assertEquals(Discovered.Unreachable, resolve(server.url("/")))
+    assertTrue((System.nanoTime() - start) / 1_000_000 < 7_000)
+  }
+}

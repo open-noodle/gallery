@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.http
 
+import de.opennoodle.gallery.core.api.LogLevel
 import okhttp3.Interceptor
 import okhttp3.Response
 

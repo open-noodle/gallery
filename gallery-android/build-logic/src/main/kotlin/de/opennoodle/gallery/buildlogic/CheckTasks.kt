@@ -44,7 +44,7 @@ abstract class ModuleGraphCheck : DefaultTask() {
     if (module.get() in ModuleGraph.plainModules) {
       problems += ModuleGraph.checkPlainDependencies(module.get(), external.get(), androidPlugins.get())
       for (file in sources) {
-        problems += SourceScan.androidReferences(file.readText())
+        problems += ModuleGraph.checkPlainReferences(module.get(), SourceScan.androidReferences(file.readText()))
           .map { "${file.path}:${it.line}: ${it.text} in a plain module" }
       }
     }

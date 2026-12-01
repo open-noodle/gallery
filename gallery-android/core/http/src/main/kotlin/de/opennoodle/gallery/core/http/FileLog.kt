@@ -1,13 +1,12 @@
 package de.opennoodle.gallery.core.http
 
+import de.opennoodle.gallery.core.api.LogLevel
 import java.io.File
 import java.io.IOException
 import java.io.OutputStream
 import java.time.Clock
 import java.time.Instant
 import java.util.concurrent.Executor
-
-enum class LogLevel { Debug, Info, Warning, Error }
 
 /**
  * The app's own log: two files of at most [maxBytes] each, readable and exportable before sign-in. Every line is redacted
@@ -20,12 +19,15 @@ class FileLog(
   private val maxBytes: Long = 1_000_000,
   /** Where lines are written; the app's main thread must not touch the disk. */
   private val executor: Executor = Executor { it.run() },
+  /** Lines below it are not written. */
+  @Volatile var level: LogLevel = LogLevel.Debug,
 ) {
   private val folder by lazy(folder)
   private val current get() = File(folder, "gallery.log")
   private val previous get() = File(folder, "gallery.1.log")
 
   fun write(level: LogLevel, tag: String, message: String, error: Throwable? = null) {
+    if (level < this.level) return
     val time = clock.instant()
     executor.execute { append(time, level, tag, if (error == null) message else "$message\n${error.stackTraceToString().trimEnd()}") }
   }
@@ -53,6 +55,21 @@ class FileLog(
       if (file.exists()) file.forEachLine { writer.write(redactor.redact(it) + "\n") }
     }
     writer.flush()
+  }
+
+  /** The newest [limit] lines, oldest first. */
+  @Synchronized
+  fun tail(limit: Int): List<String> {
+    val lines = ArrayDeque<String>()
+    for (file in listOf(previous, current)) {
+      if (file.exists()) {
+        file.forEachLine {
+          lines += redactor.redact(it)
+          if (lines.size > limit) lines.removeFirst()
+        }
+      }
+    }
+    return lines
   }
 
   @Synchronized

@@ -1,0 +1,2 @@
+{"type":"AlbumToAssetDeleteV1","data":{"albumId":"album-1","assetId":"asset-album"},"ack":"AlbumToAssetDeleteV1|1"}
+{"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|2"}

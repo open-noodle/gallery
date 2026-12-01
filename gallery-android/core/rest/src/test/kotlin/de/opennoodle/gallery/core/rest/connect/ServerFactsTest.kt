@@ -1,0 +1,135 @@
+package de.opennoodle.gallery.core.rest.connect
+
+import de.opennoodle.gallery.core.http.ApiRequest
+import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.model.Capability.DeclaredSyncTypes
+import de.opennoodle.gallery.core.model.Capability.Map
+import de.opennoodle.gallery.core.model.Capability.Memories
+import de.opennoodle.gallery.core.model.Capability.SharedSpaces
+import de.opennoodle.gallery.core.model.Capability.SpaceAlbums
+import de.opennoodle.gallery.core.model.Capability.Trash
+import de.opennoodle.gallery.core.rest.ApiCaller
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+/** Spec 4.2 (Capabilities), 4.4 rule 4, 4.9, against what the three servers really answer (`tools/testserver.sh`). */
+class ServerFactsTest {
+  @get:Rule val folder = TemporaryFolder()
+
+  private fun facts(server: String) = ServerFacts(
+    ApiCaller.json.decodeFromString(recorded(server, "version")),
+    ApiCaller.json.decodeFromString(recorded(server, "features")),
+    ApiCaller.json.decodeFromString(recorded(server, "config")),
+  )
+
+  private fun recorded(server: String, what: String) = javaClass.getResource("/servers/$server/$what.json")!!.readText()
+
+  private fun can(server: String): Set<Capability> = facts(server).capabilities().let { all -> Capability.entries.filter { it in all }.toSet() }
+
+  @Test
+  fun `each server offers what it has`() {
+    assertEquals(setOf(Memories, Trash, Map, DeclaredSyncTypes, SharedSpaces, SpaceAlbums), can("gallery-5.11.1"))
+    assertEquals("by version where nothing is declared", setOf(Memories, Trash, Map, SharedSpaces, SpaceAlbums), can("gallery-5.2.0"))
+    assertEquals("no fork feature on stock Immich", setOf(Memories, Trash, Map), can("immich-3.4.2"))
+    for (server in listOf("gallery-5.11.1", "gallery-5.2.0", "immich-3.4.2")) {
+      assertTrue(server, facts(server).isComplete && facts(server).capabilities().loaded)
+      assertEquals(server, "Sign in with Test IdP", facts(server).config?.oauthButtonText)
+    }
+  }
+
+  @Test
+  fun `a declaration beats the version, both ways, and an empty one is one`() {
+    val features = ServerFeatures()
+    fun spaces(version: ServerVersion, types: Set<String>?) =
+      SharedSpaces in ServerFacts(version, features.copy(syncRequestTypes = types)).capabilities()
+    assertTrue("an unbranded server", spaces(ServerVersion(3, 4, 2), setOf("SharedSpacesV1")))
+    assertFalse(spaces(ServerVersion(6, 0, 0), emptySet()))
+    assertFalse("5.0.0 has none", spaces(ServerVersion(5, 0, 0), null))
+    assertTrue(spaces(ServerVersion(5, 0, 1), null))
+  }
+
+  @Test
+  fun `what could not be read is neither there nor known to be missing`() {
+    val known = facts("gallery-5.11.1")
+    for (partial in listOf(ServerFacts(), known.copy(features = null), known.copy(version = null))) {
+      assertFalse(partial.capabilities().loaded)
+      assertTrue(Capability.entries.none { it in partial.capabilities() })
+    }
+    assertEquals(known, known.updatedBy(ServerFacts()))
+    assertEquals(5, known.updatedBy(facts("gallery-5.2.0").copy(features = null)).version?.major)
+    assertEquals(known.features, known.updatedBy(facts("gallery-5.2.0").copy(features = null)).features)
+  }
+
+  @Test
+  fun `the version warning is the Flutter app's`() {
+    fun warning(server: String, app: String) = VersionMismatch.of(ServerVersion.parse(server)!!, ServerVersion.parse(app)!!)
+    assertEquals(VersionMismatch.AppTooOld, warning("2.0.0", "1.200.0"))
+    assertNull(warning("2.0.0", "2.0.0"))
+    assertNull("only the major counts", warning("2.1.0", "2.0.0"))
+    assertEquals(VersionMismatch.ServerTooOld, warning("1.200.0", "3.0.0"))
+    assertNull(warning("1.200.0", "2.0.0"))
+  }
+
+  @Test
+  fun `versions are read and compared as the Flutter app does`() {
+    assertEquals(ServerVersion(1, 2, 3), ServerVersion.parse("1.2.3"))
+    assertEquals(ServerVersion(5, 11, 0), ServerVersion.parse("5.11.0-rc.1"))
+    for (text in listOf("1.2", "a.b.c", "1.2.3.4", "")) assertNull(text, ServerVersion.parse(text))
+    assertTrue(ServerVersion(2, 0, 0) > ServerVersion(1, 9, 9))
+    assertTrue(ServerVersion(1, 3, 0) > ServerVersion(1, 2, 9))
+    assertTrue(ServerVersion(1, 2, 4) > ServerVersion(1, 2, 3))
+    assertEquals(0, ServerVersion(1, 2, 3).compareTo(ServerVersion(1, 2, 3)))
+  }
+
+  @Test
+  fun `the live facts follow the server as it comes, and the account as it goes`() = runBlocking {
+    val id = "0a000000-0000-4000-8000-000000000001"
+    var up = true
+    val web = MockWebServer()
+    web.dispatcher = object : Dispatcher() {
+      override fun dispatch(request: RecordedRequest): MockResponse {
+        val path = request.url.encodedPath
+        val body = when {
+          path.endsWith("/ping") -> """{"res":"pong"}"""
+          path.endsWith("/login") -> """{"accessToken":"t0ken","userId":"$id"}"""
+          path.endsWith("/me") -> """{"id":"$id"}"""
+          path.endsWith("/logout") -> "{}"
+          up && path.startsWith("/api/server/") -> recorded("gallery-5.11.1", path.substringAfterLast('/'))
+          else -> return MockResponse.Builder().code(404).addHeader("Content-Type", "application/json").body("{}").build()
+        }
+        return MockResponse.Builder().addHeader("Content-Type", "application/json").body(body).build()
+      }
+    }
+    web.start()
+    Rig(folder.root).use { rig ->
+      val server = (rig.signIn.find("${web.url("/")}") as FindResult.Found).server
+      up = false
+      rig.foreground.value = true
+      rig.signIn.withPassword(server, "a", "b")
+      withTimeout(5_000) { rig.connection.link.first { it?.state == de.opennoodle.gallery.core.api.ServerState.Reachable } }
+      assertNull("a server that answers with nothing", rig.facts.state.value.features)
+      up = true
+      rig.facts.refresh()
+      assertTrue(rig.facts.state.value.isComplete)
+      up = false
+      rig.facts.refresh()
+      assertTrue("kept", rig.facts.state.value.isComplete)
+      rig.connection.transport.execute(ApiRequest("GET", listOf("users", "me")))
+      rig.signIn.signOut()
+      withTimeout(5_000) { rig.facts.state.first { it == ServerFacts() } }
+    }
+    web.close()
+  }
+}

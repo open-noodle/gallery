@@ -1,0 +1,48 @@
+# Every Dart test is a row of gallery-android/parity (specs/2026-12-01-native-android-app-design.md, section 8). Separate
+# from gallery-android.yml so that a Dart-only change does not build the Android app.
+name: Gallery Android Ledger
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'gallery-android/**'
+      - 'mobile/test/**'
+      - 'mobile/integration_test/**'
+      - 'mobile/packages/ui/test/**'
+      - '.github/workflows/gallery-android-ledger.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  # Fast, Node only. `check` warns when the CSVs lag the Dart tests (a Dart-only PR never fails on it); the slice gate fails
+  # when a closed row claims a fixture that no Kotlin test class replays.
+  ledger:
+    name: Parity ledger
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Ledger generator tests
+        run: node --test gallery-android/parity/ledger.test.mjs
+
+      - name: Ledger check and slice 4 gate
+        run: |
+          node gallery-android/parity/ledger.mjs check
+          node gallery-android/parity/ledger.mjs check --slice 4

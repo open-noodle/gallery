@@ -13,6 +13,7 @@ object ModuleGraph {
     ":core:http" to setOf(":core:api"),
     ":core:rest" to setOf(":core:api", ":core:http"),
     ":core:db" to setOf(":core:api"),
+    ":core:db-bench" to setOf(":core:api", ":core:db"),
     ":core:sync" to setOf(":core:api", ":core:http", ":core:db"),
     ":core:media" to setOf(":core:api"),
     ":core:image" to setOf(":core:api", ":core:http"),
@@ -24,19 +25,24 @@ object ModuleGraph {
     ":bench:probe" to emptySet(),
     ":bench:host" to setOf(":bench:probe") + ui,
     ":bench:pure" to emptySet(),
+    // Test support. It runs the pilot fixtures against core:model; a later slice adds the module it runs.
+    ":testing:fixtures" to emptySet(),
   )
+  private const val TEST_SUPPORT = ":testing:fixtures"
   private val feature = setOf(":core:api", ":core:rest", ":core:image", ":core:backup") + ui
 
   /** Features that see more, each named in 4.1. */
   private val featureExtras = mapOf(":feature:viewer" to setOf(":core:http"))
 
   /** These hold no Android code, so a core can be swapped or tested on a JVM. */
-  val plainModules = setOf(":core:model", ":core:api", ":core:http", ":core:db", ":core:sync")
+  val plainModules = setOf(":core:model", ":core:api", ":core:http", ":core:db", ":core:sync", TEST_SUPPORT)
 
   fun check(module: String, edges: Collection<Edge>): List<String> {
     if (module == ":app") {
       return edges.filter { isBench(it.to) && it.configuration !in benchInApp[it.to].orEmpty() && !isPureBenchmark(it) }
-        .map { "$module must not depend on ${it.to} (${it.configuration})" }
+        .map { "$module must not depend on ${it.to} (${it.configuration})" } +
+        edges.filter { it.to == TEST_SUPPORT && !it.configuration.startsWith("test") }
+          .map { "$module must not depend on $TEST_SUPPORT (${it.configuration})" }
     }
     val mayUse = when {
       module in allowed -> allowed.getValue(module) + ":core:model"
@@ -45,7 +51,9 @@ object ModuleGraph {
     }
     return edges.filter { it.to != module && !isPureBenchmark(it) }.flatMap { edge ->
       buildList {
-        if (edge.to !in mayUse) add("$module must not depend on ${edge.to} (${edge.configuration})")
+        // Test support is for tests: any module may see it through a test configuration, none through shipped code.
+        val testOnly = edge.to == TEST_SUPPORT && edge.configuration.startsWith("test")
+        if (edge.to !in mayUse && !testOnly) add("$module must not depend on ${edge.to} (${edge.configuration})")
         // An `api` edge hands a module to consumers that are not allowed to see it.
         if (edge.configuration.endsWith("api", ignoreCase = true) && edge.to != ":core:model") {
           add("$module must not re-export ${edge.to} (${edge.configuration})")
@@ -67,11 +75,18 @@ object ModuleGraph {
 
   data class Edge(val to: String, val configuration: String) : java.io.Serializable
 
+  /** Multiplatform libraries that run on a plain JVM too, each for one module. Nothing else of their group comes with them. */
+  private val plainExtras = mapOf(":core:db" to setOf("androidx.sqlite:sqlite", "androidx.sqlite:sqlite-bundled"))
+
   private val androidGroups = listOf("androidx.", "com.android.", "com.google.android.")
 
   /** [external] holds `group:name` of every declared dependency of a plain module. */
   fun checkPlainDependencies(module: String, external: Collection<String>, pluginIds: Collection<String>): List<String> =
-    external.filter { dep -> androidGroups.any { dep.startsWith(it) } }
+    external.filter { dep -> dep !in plainExtras[module].orEmpty() && androidGroups.any { dep.startsWith(it) } }
       .map { "$module is a plain module and must not depend on $it" } +
       pluginIds.map { "$module is a plain module and must not apply $it" }
+
+  /** The same for the sources, as [SourceScan.androidReferences] finds them. */
+  fun checkPlainReferences(module: String, references: List<SourceScan.Hit>): List<SourceScan.Hit> =
+    references.filterNot { module == ":core:db" && it.text == "androidx.sqlite" }
 }
