@@ -63,7 +63,7 @@ class Transaction internal constructor(internal val sql: Sql) {
   }
 
   private companion object {
-    const val MAX_RETILED = 2_000
+    const val MAX_RETILED = 500
   }
 }
 

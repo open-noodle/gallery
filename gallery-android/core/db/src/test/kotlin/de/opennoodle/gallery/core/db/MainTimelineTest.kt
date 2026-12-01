@@ -329,12 +329,13 @@ class MainTimelineTest {
   fun `days are taken again when the zone changes, for photos that have only an instant`() = world {
     db.write { refreshDays(zone) }
     asset("instant", at = "2024-01-01T23:30:00Z", local = null)
-    asset("wall clock", at = "2024-01-01T23:30:00Z", local = "2024-01-01T23:30:00Z")
+    asset("wall clock", at = "2024-01-01T23:30:00Z", local = "2024-01-03T01:30:00Z")
     album("camera", camera = true)
     file("device", "camera", at = "2024-01-01T23:30:00Z")
-    assertEquals(mapOf("instant" to "2024-01-02", "device" to "2024-01-02", "wall clock" to "2024-01-01"), headed().toMap())
+    assertEquals(mapOf("instant" to "2024-01-02", "device" to "2024-01-02", "wall clock" to "2024-01-03"), headed().toMap())
     db.write { refreshDays(java.time.ZoneId.of("America/New_York")) }
-    assertEquals(mapOf("instant" to "2024-01-01", "device" to "2024-01-01", "wall clock" to "2024-01-01"), headed().toMap())
+    assertEquals(mapOf("instant" to "2024-01-01", "device" to "2024-01-01", "wall clock" to "2024-01-03"), headed().toMap())
+    assertEquals("America/New_York", db.read { single("SELECT zone FROM device_state") { it.text(0) } })
     val version = db.version.value
     db.write { refreshDays(java.time.ZoneId.of("America/New_York")) }
     assertEquals(version, db.version.value)

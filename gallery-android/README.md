@@ -14,6 +14,8 @@ Needs JDK 21, Node and `jq` on the PATH (mise provides the first two), and an An
 | `./gradlew check assembleDebug assembleRelease` | the full gate, what CI runs |
 | `mise //gallery-android:smoke` | smoke test on the connected device |
 | `./gradlew :app:generateReleaseBaselineProfile` | refresh the Baseline and Startup Profiles on a device |
+| `./gradlew :core:db:test --tests '*BenchmarkTest*' -Pbenchmark` | the database's numbers on this machine |
+| `./gradlew :core:db-bench:connectedReleaseAndroidTest` | the same on the connected device, in the log under `GalleryDb` |
 | `./gradlew :app:recordApkSize -Plabel=slice-N` | add the release size to `bench/apk-size.tsv` |
 
 A release build is signed with `GALLERY_PREVIEW_KEYSTORE`, `GALLERY_PREVIEW_KEYSTORE_PASSWORD`, `GALLERY_PREVIEW_KEY_ALIAS`
@@ -22,12 +24,18 @@ and `GALLERY_PREVIEW_KEY_PASSWORD`, or with the debug key when the first is unse
 ## Rules the build enforces
 
 - **Modules** (`moduleGraphCheck`): the edges of spec 4.1, listed in `build-logic`'s `ModuleGraph`. `core:model`, `core:api`,
-  `core:http`, `core:db` and `core:sync` hold no Android code.
+  `core:http`, `core:db` and `core:sync` hold no Android code; `core:db` may use `androidx.sqlite`, which is not Android's.
 - **Motion** (`motionCheck`): springs, durations and haptics come from `ui:motion`.
 - **Android 11** (`androidApiCheck`): the plain modules compile against a JDK; nothing they call may be missing on API 30.
 - **16 KB pages** (`nativeAlignmentCheckRelease`), Android lint and compiler warnings as errors.
 - **Strings**: `tr(S.some_key)`. `S` is generated from the merged and branded `i18n/`, so a missing key does not compile.
   New strings go in `i18n/gallery/` (see `AGENTS.md`, i18n), never in `res/values`.
+
+## Database
+
+`core:db` is SQL over the bundled SQLite (why: [`specs/research/2026-12-01-native-android-database-spike.md`](../specs/research/2026-12-01-native-android-database-spike.md)).
+A schema change is a new `schema/N.sql`, never an edit of one that shipped, plus its frozen copy in `src/test/resources`; the
+test prints it. A remote table is also an entry of `RemoteTable`.
 
 ## Generated, never committed
 
