@@ -3,7 +3,7 @@
 **Date:** 2026-12-01
 **Status:** Decisions I1 to I6 taken by the owner (section 12). A builder read it cold and its questions are answered in place; the feature list was audited against the Flutter code by someone else. Build starts when the owner says so.
 **Input:** [`research/2026-12-01-native-ios-prototype.md`](./research/2026-12-01-native-ios-prototype.md), prototype code in `prototypes/native-ios/`, `research/2026-12-01-native-apps-shared-findings.md` (branch `worktree-native-android-prototype`, the Android session's findings for both apps).
-**Sister spec:** `2026-12-01-native-android-app-design.md`, read at `5e74d451acc` plus one later line about search (branch `worktree-native-android-prototype`). Called **Android** below, with its section number. Slice numbers are the same in both.
+**Sister spec:** `2026-12-01-native-android-app-design.md`, read at `4d03c3ae07f` (branch `worktree-native-android-prototype`; the copy on `feat/native-android` is older). Called **Android** below, with its section number. Slice numbers are the same in both.
 **Read against:** `main` at `e7b3b79b795`, `rebase/upstream-rolling-v4.0`, the iOS 27.2 SDK headers. Claims about today's app come from reading code, not running it. **[U]** marks what nobody has tried yet.
 
 ## 1. What we are building and why
@@ -33,7 +33,8 @@ Goals and anti-goals are Android section 1, with VoiceOver for TalkBack. Two are
 | Kind of rule | Where it is |
 | --- | --- |
 | Features and their order | **Here, complete** (section 10). Each has a number |
-| Platform-independent rules: sync (4.4), "backed up" table (4.5), offline (4.12), motion principles, tokens and catalogue (6.1 to 6.3), action matrix (appendix B) | Android. One source, so the apps cannot drift. They bind this app unless a line here says otherwise |
+| How it looks, moves and feels where the prototype has it | **The prototype's code**, with section 5's variant table. It wins over Android 5 and 6 and over this text, except for the defects listed in section 5 |
+| Platform-independent rules: sync (4.4), backup (4.5, with the exceptions in our 4.5), network and secrets (4.6, with ours), offline (4.12), motion (6.1 to 6.8, and the proof in 6.10), appendix A row by row where not Android-only, with **each regression in its last paragraph a test in 7 to 9**, appendix B, appendix C | Android, at `4d03c3ae07f`, plus the device-index rules of `25728155c1d` (slice 7 branch). One source, so the apps cannot drift. They bind this app unless a line here says otherwise |
 | Anything iOS decides: structure, photo library, background, system UI | Here |
 
 If both are silent, the Flutter app's behavior is the answer. **Target:** Flutter and API as on `main` at `e7b3b79b795`, which is also where `feat/native-android` starts. When v4.0 lands, the branch takes it and the difference is closed as its own step; Milestone 3 re-diffs.
@@ -92,7 +93,7 @@ If we switch to Immich's app or core later, database and sync move together; the
 
 ### 3.5 Where the code lives
 
-Top-level `gallery-ios/`, listed in `docs/fork/ownership.yml`, on a branch `feat/native-ios` started from `feat/native-android`, because the fixtures and ledger are there. `gallery-android/` is read, and only its `fixtures/` may be extended, through the Dart exporters. The prototype stays in `prototypes/native-ios/` as the reference and is ported file by file, with tests.
+Top-level `gallery-ios/`, listed in `docs/fork/ownership.yml`, on a branch `feat/native-ios` started from `feat/native-android`, because the fixtures and ledger are there. **First step:** merge `worktree-native-ios-prototype` (prototype, this spec, reports) and the Android spec and shared findings at `5efe0ddc550` into it. `gallery-android/` is only read: iOS-only fixtures live in `gallery-ios/fixtures/`, because a new tag or suite in the shared ones fails Android's coverage test. The prototype stays in `prototypes/native-ios/` as the reference, stays installed as `de.opennoodle.gallery.proto`, and is ported file by file, with tests.
 
 ### 3.6 Local database
 
@@ -137,16 +138,16 @@ Android 4.4, all ten rules. The websocket lives while the app is in front. iOS a
 
 ### 4.5 Backup
 
-Principle, journal, plan, reasons, the **"what backed up means" table** and **Verify**: Android 4.5. Where they say MediaStore, this applies:
+Android 4.5 applies **whole**, including its "Hash and upload" list (re-read the version before sending, mismatch or 400 back to discovery with a cap, 200 and 201 both succeed, one job per version, backoff clamped, stop when the journal cannot be written, session generation on every upload, settings at once), except: `setRequireOriginal`, battery, `NetworkRequest`, the trigger table, and where it says MediaStore. There, this applies:
 
 **Device index**
 
 - Persistent change tokens give changes; a token that cannot be read, or anything less than full access, means a full pass. The token is stored after the rows.
 - Under limited access every return to the app compares the whole visible set, and the status says "only the photos you selected". The system's picker for more photos is one tap away.
-- An empty result after access was lost freezes the rows. Nothing is deleted or rehashed.
+- An empty result after access was lost freezes the rows. Nothing is deleted or rehashed. A row that cannot be reached is **unavailable**: kept with its checksum, not planned, not hashed, not counted.
 - Hidden photos stay out, as today. So does the recovered album. iCloud shared albums take part as today: indexed, marked as cloud, rechecked in full because change history omits them.
 - Membership is many-to-many: a photo can be in several albums, unlike on Android. Include and exclude resolve per photo as today.
-- An edit, or a revert, changes the current resource: new version, new hash, previous checksum kept for stacking.
+- An edit, or a revert, changes the current resource: new version, new hash. The previous checksum is the one the server may hold: an edit of an edit that was never uploaded does not replace it.
 
 **What may be freed, on iOS.** Besides Android's table: every part must be on the server. A Live Photo needs its video there with the same checksum. A photo with parts that are never uploaded (the unedited original behind an edit, the RAW beside a JPEG) is not offered by Free up space, which says how many it skipped and why. Photos only in iCloud are never offered: they take almost no space, and deleting one removes it from iCloud. An explicit delete (16d) is allowed and its text names what goes.
 
@@ -175,7 +176,7 @@ Swiping the app away ends background transfers and stops refresh until it is ope
 
 **The upload extension (9c).** It must handle photos the app has never seen, so it gets rules, not a list:
 
-- The app writes a **rules file**: account, server address, album choices, cellular switches, change token, versions the server already has or the app is sending. The extension asks the photo library what changed since, applies the rules, and creates jobs up to the limit.
+- The app writes a **rules file**, only after a complete sync in the session, and deletes it when backup is turned off, on sign-out, on a 401 and on a sync reset: account and session generation, server address, album choices, cellular switches, change token, versions the server already has or the app is sending. The extension asks the photo library what changed since, applies the rules, and creates jobs up to the limit.
 - A local file is hashed first and sent with its checksum. A file that is only in iCloud is sent without one; the endpoint computes it, applies the same duplicate and trash rules, and answers id, checksum and status in headers. This is the one exception to "always send the checksum". Such a photo stays "uploaded, confirming" until the app has hashed it and it matches.
 - A Live Photo is two jobs, video first; the photo's job is made when the video's is acknowledged.
 - One network option covers everything, so the stricter switch wins: if only photos may use cellular, the extension waits for Wi-Fi and the other paths send photos.
@@ -190,13 +191,14 @@ Swiping the app away ends background transfers and stops refresh until it is ope
 - `x-gallery-app` on every request and socket. Generated client; unknown fields and enum values decode. What older servers answer (login, user, config, features) uses tolerant models by hand, because generated ones fail on a missing required field.
 - **Sign-in rules, each a test** (the first Android version failed 18 of about 25 attacks): no redirect is followed with a body; origins (scheme, host, port) are compared, not hosts; custom headers and the certificate belong to an origin, and a server only typed in gets none; a 401 ends the session only if `GET /users/me` on this account's verified server also says 401 (the locked folder answers 401 too); plain `http` to a private address only on a network verified for this account, a new network asks once; a late `Set-Cookie` or a pending OAuth attempt never reaches the next user; sign-out survives a kill at every step; a known user at a new address is asked "Is this the same server?". Servers before immich-31276 need their web client's extra call after a password change.
 - Local network permission: its own reason in backup and sign-in, rechecked before background runs.
+- Android 4.6 applies otherwise: older-server gates, "this server is too old for sync" with cached browsing, features not loaded are not unsupported, https only to the same address, a valid https certificate counts as verified, punycode, device headers, a keychain failure signs out cleanly. Nothing secret in restored state or URLs.
 - Token in the keychain, not per biometry. Widgets and extensions read it through a shared access group.
 - Locked screens hide themselves in the app switcher and while inactive. iOS cannot block screenshots, so none is promised.
 
 ### 4.7 Images and video
 
 - The prototype's tiles, `IOSurface` pages, thumbhash and small-square cache; plus an on-disk cache of small decoded thumbnails (13.8).
-- Device copy preferred unless "Prefer remote images" is on; PhotoKit for device copies, never downloading from iCloud for the grid.
+- Device copy preferred unless "Prefer remote images" is on; PhotoKit for device copies, never downloading from iCloud for the grid. Elsewhere an iCloud-only photo uses the server's preview or original if it has one; else it is fetched from iCloud with progress (viewer, share, profile picture), and offline it shows its thumbnail with "in iCloud".
 - Formats with a fixture each: HEIC, JPEG XL, AVIF, WebP, GIF, RAW, panorama, Live Photo. What the system cannot decode falls back to the server's preview.
 - HDR photos and video in the viewer; the grid stays standard range. Audio session: playback when unmuted, silent switch respected otherwise; paused when hidden; screen on while playing.
 - A memory warning or going to the background releases all photo bitmaps.
@@ -208,6 +210,7 @@ Swiping the app away ends background transfers and stops refresh until it is ope
 - Every size: iPhone portrait and landscape, iPad in any window size, reserved regions, keyboard and pointer (hover, scroll wheel, arrow keys in the viewer, Escape, Cmd-A and Delete in selection).
 - VoiceOver: photos with label, state and actions, headings, scrubber as an adjustable, rotor for days and months; focus returns to the tile; every gesture has another way. Dynamic Type to the largest size, Bold Text, Increase Contrast, Reduce Transparency, Switch Control, Voice Control.
 - Right to left: grid, scrubber, gestures and flights mirror.
+- A tab appears when its slice does. Search stays hidden until 21.
 - The bar, sheets, menus, search field and swipe-back are the system's. No blur of our own over the grid.
 - No third-party UI library. Allowed dependencies: GRDB, MapLibre, and a small Socket.IO client or the protocol by hand (builder).
 
@@ -231,20 +234,39 @@ Android 4.12 in full, including the surface table, "nothing is queued" and the p
 
 | Surface | Source |
 | --- | --- |
-| Timeline, zooming, dates, scrubber, title, Years, Months, viewer, memories, selection, Library, bar on iPhone and iPad | The prototype, approved by the owner on device |
+| Timeline, zooming, dates, scrubber, title, Years, Months, viewer, memories, selection and its header and bar, flights, toast, Library, albums, spaces and people pages (hero header, cards, member circles, system zoom from the card), picker, Places, empty states, bar on iPhone and iPad | The prototype: `TimelineView`, `GridLayout`, `Tiles`, `Pages`, `Scrubber`, `Overview`, `Viewer`, `Memories`, `Selection`, `Model`, `Motion`, `Lists`, `LibraryTab`, `Shell`, `Fingers`, `Thumbs`. Approved by the owner on device |
 | Search | What search looks like is being worked out for Android now; this app takes that result (owner, 2026-12-01), with the system's search field and tab. What search does, with every filter and count, is `2026-10-23-mobile-search-redesign-design.md`: parity required, its look is not (owner) |
 | Cleanup | `2026-10-29-mobile-library-cleanup-design.md` |
 | Motion | Android 6, with the prototype's numbers in `Motion.swift` where they differ. The pull-to-close, `flight` and memory motion are the owner's approved feel |
 | Dock settings | Spaces or Albums in the bar on iPhone; both on iPad |
-| Sign-in, backup, spaces management, albums management, people, map, settings, shared links, editor | **No prototype.** Built directly from system components (lists, forms, sheets), keeping today's content and order; the owner sees them at the milestones |
+| Sign-in, backup, creating and editing albums and spaces, members, name and birthday forms, map options, settings, shared links, editor, cleanup | **No prototype.** Built directly from system components (lists, forms, sheets), keeping today's content and order; the owner sees them at the milestones |
+
+**Which variant of the prototype is the product**
+
+| Panel value | Product |
+| --- | --- |
+| Dates | Filled grid (2), with month chips, and **year chips without gaps** at the furthest level. "Day headings" in the display menu is variant 1: headings, gaps between years, no year label. Variant 0 is dropped |
+| Photo flight | Energetic (`landing` 0): 1100 / .635, kept from overshooting when it lands in a small tile |
+| Years on a wide iPad | Three columns; `alwaysDays` off |
+| Pinch in Months and Years | As the prototype's default (`pinchInForMore`); the owner tried it, an earlier remark on Android said the opposite, so it is on the milestone list |
+| Library | A with C's pinned row (`.both`), **with** the Favorites, Videos and Recently tiles of A, without Spaces and Albums shelves on iPad |
+| Panel, "hold title", fake states | Not in the product; debug builds keep a panel for states |
+| Map | MapLibre everywhere, the Library shelf and Places page too |
+| Tiles-per-row and smooth-scrubbing settings | Dropped: density persists, starting at the third level; the scrubber is continuous |
+
+**Where the prototype differs from Android, it stays:** the title rolls after 0.32 s of rest, never twice within a second, every 1.4 s in a long scroll, on `gentle`. In a memory, **sideways changes the photo, up and down changes the memory**; pulling down closes from the first memory and pulling up from the epilogue; photos slide on `shot`. The scrubber keeps its own springs (they become tokens). Flights and the heart start at the tap; a refusal brings the photos back with a message, and nothing claims success before the server does. Undo puts tiles back with a fade and pop. Our own glass: scrubber, iPad grouping pill, toast, selection header and bar, page title, viewer title and buttons, memory buttons; each is measured. Bar folding, tab switching, sheets, edge stretch and album or space opening are the system's, so Android's rows for them do not apply. Android's other [P] rows are built directly and shown at the milestone.
+
+**Numbers pinned by tests, from the sources:** densities 190, 132, 100, 60, 36, 22 pt, pages from the fourth; load gate 5 screens per second; rebase every 12,000 pt; next density prepared at rest; small squares 64 px, 64 MB; zoom fade at least 240 ms, waiting at most 0.5 s; selection long-press 0.38 s, press 0.07 s, edge scroll 110 pt at up to 1,500 pt/s; viewer closes at 12% or 900 pt/s, details at 35% or 600 pt/s on 56% of the height (a side panel in landscape), zoom to 5x, double-tap 2.5x or fill; toast 5 s with Undo, 2.5 s without; two-finger guard 0.3 s; hero 320 pt with 0.35 parallax; memory photo 5 s, video 3 to 15 s, no auto-advance under VoiceOver.
+
+**Also from the prototype:** re-tapping Photos goes to All first, then to the top; other tabs pop to their root. The lane hides when the view is narrowed. The grouping row hides in trash, locked and selection. The display menu exists without any space, because Day headings are in it. Select all has no limit in the product (5,000 in the prototype), nor has a memory (24). A memory ticks on a tap, not when it moves on by itself.
 
 Haptics: one class with named effects, obeying the app's switch and the system. Reduced motion: short fades, no movement (Android D12); finger tracking stays. Reduce Transparency: solid bars.
 
-**Prototype defects to fix while porting:** VoiceOver exists only for the large levels; catching a flight, interrupting the zoom transition, pinching together, the opening wave, video, motion photos and the stack strip were never seen working; the densest iPad level shows colors for about half a second; the title for a limited or empty library; long-press on a month chip.
+**Prototype defects to fix while porting:** VoiceOver exists only for the large levels; catching a flight, interrupting the zoom transition, pinching together, the opening wave, video, motion photos and the stack strip were never seen working; the densest iPad level shows colors for about half a second; the title for a limited or empty library; long-press on a month chip. Flights decode the whole photo on the main thread from a bundled file: visible tiles must keep a small uncropped image ready, and without one the square flies and cross-fades. `Thumbs.hold` is never set during flights. Landing in a tiny tile overshoots. Right to left: memory thirds and slides, the viewer's back button and the filmstrip. Reduced motion still scales on closing. The first-of-an-empty-collection crash.
 
 ## 6. Motion
 
-Android 6.1 to 6.8 apply. iOS specifics: Core Animation and our stepped springs, never SwiftUI layout per frame; a spring that can be touched keeps position and speed; `CADisplayLink` asks for 120 Hz only while something moves; glass only where the system or the scrubber uses it, and the scrubber's is measured. Each slice lists its catalogue rows, records them at full and quarter speed, interrupted and reduced, and the owner approves the feel on a device at the milestone.
+Android 6.1 to 6.8 apply. iOS specifics: Core Animation and our stepped springs, never SwiftUI layout per frame; a spring that can be touched keeps position and speed; `CADisplayLink` asks for 120 Hz only while something moves; glass only where the system or section 5 lists it, measured. Each slice lists its catalogue rows, records them at full and quarter speed, interrupted and reduced, and the owner approves the feel on a device at the milestone. Android 6.10 applies: paused-clock tests, interruption keeps value and speed, haptic once, cancel restores, rotation in mid-flight, source gone.
 
 ## 7. What differs from Android's parity list
 
@@ -266,7 +288,7 @@ Privacy rule (locked photos are matched but never displayed before 30) and "tras
 - Routes and ledger as Android section 8. `gallery-ios/parity/` has its own copy of the ledger tool and its own CSVs (Swift test names instead of Kotlin); the same JSON fixtures are replayed by Swift tests.
 - Core: `swift test`. Screens: XCUITest on iPhone and iPad simulators, driven by the prototype's scripted driver, with screenshots for states. Photo library tests use a simulator library filled by script.
 - A real server: `gallery-android/tools/testserver.sh` (current Gallery, old Gallery, stock Immich, mock OAuth) with seeded users, spaces and albums; end-to-end tests sign in against it, and against an older Gallery and stock Immich.
-- iOS-only behavior gets its own fixture tag. Every screen is swept in every state at 6,000 and 200,000 photos and with empty libraries, because taking the first of an empty collection was Android's known crash. An attacker reviews slice 5, a reviewer who has not seen the code reviews 7 to 9. Guards in backup and sync are mutation-checked once. Every upload phase has a kill test.
+- iOS-only fixtures are in `gallery-ios/fixtures/`; every field in them has its own value, and swapping any two of a kind must fail a test. Every screen is swept in every state at 6,000 and 200,000 photos and with empty libraries, because taking the first of an empty collection was Android's known crash. An attacker reviews slice 5, a reviewer who has not seen the code reviews 7 to 9. Guards in backup and sync are mutation-checked once. Every upload phase has a kill test.
 - **On a device only:** background runs, the upload extension, iCloud, cellular, Face ID, haptics, 120 Hz, thermal, VoiceOver by hand. Each has a row in `gallery-ios/device-checks.md` with who ran it, when and the result. A row nobody ran says so.
 
 ## 9. Performance gate
@@ -283,14 +305,20 @@ Privacy rule (locked photos are matched but never displayed before 30) and "tras
 | Cold start to first photos | Flutter's baseline measured in 13; offline the same within 10% |
 | A new device photo visible | 2 s |
 | While syncing, hashing and uploading | Same as idle |
+| Allocations per frame in our drawing | 0 |
+| Years and Months | No worse than the prototype, then 120 Hz |
+| 1,000 photos backed up; 50,000 scanned | Time, energy and memory recorded in 7 to 9, then a budget |
+| App size | Recorded from 2 |
+| Touch latency | High-speed camera once per milestone |
+| Method | Median of three, regression beyond measured noise fails; a run on a locked or covered screen is refused |
 
-Devices: iPad Air M4 (60 Hz), iPhone 17 Pro Max (120 Hz), and one old iPhone that runs iOS 26, to be borrowed. The prototype's benchmark becomes the harness: results committed per slice that touches drawing, images, database or background work; a deliberately slowed build must fail. On devices, hitches come from `xctrace` (it sees dropped frames the display link cannot) with real touches by hand; on simulators the display link is used and the result marked so. Code complete may rest on the simulator and the iPad; closed needs both iPhones. The densest level is also measured on a real library in 13.
+Devices: iPad Air M4 (60 Hz) and iPhone 17 Pro Max (120 Hz). There is no old iPhone (owner), so how it runs on one is **unknown**, and said so wherever speed is claimed. The prototype's benchmark becomes the harness: results committed per slice that touches drawing, images, database or background work; a deliberately slowed build must fail. On devices, hitches come from `xctrace` (it sees dropped frames the display link cannot) with real touches by hand; on simulators the display link is used and the result marked so. Code complete may rest on the simulator and the iPad; closed needs the iPhone. The densest level is also measured on a real library in 13.
 
 ## 10. Slices
 
 Every feature has a number; the ledger, commits and tests cite it. **e** marks a behavior that is easy to lose (Android appendix A names its source file).
 
-**Code complete** means: the features exist; states empty, loading, error, offline and permission exist; iPhone, iPad, landscape, dark, right-to-left and large type were looked at on a simulator; VoiceOver labels exist; its tests and ledger rows pass; its settings ship with it. **Closed** means its device checks were also run and the owner approved its feel. The long session produces code-complete slices; closing needs the owner.
+**Code complete** means: the features exist; states empty, loading, error, offline and permission exist; iPhone, iPad, landscape, dark, right-to-left and large type were looked at on a simulator; VoiceOver labels exist; its tests and ledger rows pass; its settings ship with it. It is restored after being killed in the background, and it was looked at in resized windows. **Closed** means its device checks were also run and the owner approved its feel. The long session produces code-complete slices; closing needs the owner.
 
 ### Stage 0: groundwork
 
@@ -352,6 +380,8 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 7.3 | Hashing with cancel and bounded parallelism (batches of 32 as today, fewer in background); runs with backup off (e) |
 | 7.4 | iCloud ids resolved, missing ones retried, hashes inherited and marked inherited |
 | 7.5 | Album choice: include, exclude, search, select all, deselect all, chips that remove, view an album's photos, "(iCloud Shared Album)"; kept by account. Recents cannot be excluded, and a message says so (e). Changing albums restarts hashing and a running backup; changing cellular rules restarts the backup (e) |
+| 7.7 | What PhotoKit reports for a same-second edit, a revert and a favorite is tested on a device and recorded; 4.2's version rule follows it |
+| 7.8 | Hashes and album choices compared with the Flutter app's on the owner's device. Flutter hides its database export in release builds, so this needs one small Flutter change, as on Android |
 | 7.6 | Device playback style, Live Photo, favorite, location, duration, dimensions recorded |
 
 **8. Upload engine**
@@ -364,6 +394,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 8.4 | Stacking an edited upload onto its original; never with itself |
 | 8.5 | Manual upload from selection and viewer, jumps the queue, ignores network rules; tile shows running and failed (e) |
 | 8.6 | Quota, unsupported types (no list means accept all; a changed list clears flags) (e), too large, unreadable |
+| 8.8 | A test for every row of both tables in Android 4.5 and of our 4.5; the plan equals Flutter's or each difference is explained |
 | 8.7 | Three uploads at once in front as today, one in background; newest first |
 
 **9. Background backup**
@@ -392,7 +423,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 10.10 | The screen stays on here and in Free up space while they work |
 | 10.11 | System notifications: grouped progress for manual uploads and backup, per file for downloads (16.6), as today; a running continued task shows the system's own |
 
-**11. Proof.** Seeded kills at every phase with injected faults in CI, random runs nightly, then two weeks on the owner's iPhone with Flutter's backup off and Verify clean, on a pinned build. **No build deletes a device photo before it passes:** 16d, the device half of 30.3 and 33 are built behind a switch that is off and cannot be turned on in the app.
+**11. Proof.** Seeded kills at every phase with injected faults in CI, random runs nightly, then two weeks on the owner's iPhone with Flutter's backup off and Verify clean, on a pinned build. A behavior change in sync, device index or upload restarts the two weeks. **No build deletes a device photo before it passes:** 16d, the device half of 30.3 and 33 are built behind a switch that is off and cannot be turned on in the app.
 
 ### Stage 2: daily driver
 
@@ -415,11 +446,11 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | # | Feature |
 | --- | --- |
 | 13.1 | Source, snapshots, incremental patches; own, partner, space (three paths) and device photos (e: fork queries) |
-| 13.2 | Six densities, pinch, filled grid, month chips, year gaps, rolling range title, day headings opt-in, density seeded from tiles per row |
+| 13.2 | Six densities, pinch, filled grid, month and year chips, rolling range title, day headings opt-in with year gaps; density persists |
 | 13.3 | Space hides; partner photos are never filtered by them (e); archive rules |
 | 13.4 | Stacks: own collapse in albums, others' do not (e); badge |
 | 13.5 | Badges: video and duration, Live Photo, GIF, favorite, storage state, stack, space badge (color only for exactly one space; can be hidden) (e), upload state |
-| 13.6 | Prefer remote images; storage indicator switch; smooth scrubbing switch |
+| 13.6 | Prefer remote images; storage indicator switch |
 | 13.7 | Empty states (no photos, no permission, all filtered), first-sync state, skeleton, wave |
 | 13.8 | Disk cache of small thumbnails; prefetch; memory pressure |
 | 13.9 | VoiceOver for every density |
@@ -446,15 +477,15 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 15.5 | Stack strip; filmstrip; preload |
 | 15.6 | Details by dragging up: date, place, camera, file, description (read here, edited in 23) |
 | 15.7 | Follows its photo when the list changes, closes when empty (e); zoom hides and restores controls (e) |
-| 15.8 | Bars: share, favorite, add, edit, delete, more; trash and locked variants (appendix B) |
-| 15.9 | Menu: info, like activity (28), share, share link (26), cast (37), set album cover, similar photos (21), profile picture, view in timeline, slideshow (37), download, upload, open in browser, unstack, archive, lock (30), remove from album, restore, delete on device, delete, troubleshoot (23) |
+| 15.8 | Bottom bar as the prototype: share, favorite, info, add, trash; title, back and menu on top. Add holds add to album or space, archive and lock; the menu holds the rest, edit first. Trash and locked variants (appendix B) |
+| 15.9 | Menu: info, like activity (28), share, share link (26), cast (37), set album cover, similar photos (21), profile picture, view in timeline, slideshow (37), download, upload, open in browser, unstack, remove from album, restore, delete on device, delete, troubleshoot (23) |
 
 **16. Actions**
 
 | # | Feature |
 | --- | --- |
 | 16.1 | Selection: long-press, drag, by heading or month chip, count, clear, survives updates; tells when photos vanished |
-| 16.2 | Eligibility as a pure function; Android appendix B as a fixture |
+| 16.2 | Eligibility as a pure function; Android appendix B as a fixture. The bar is the prototype's (Share, Favorite, Add to, Archive, Trash); everything else is in its More menu; select all |
 | 16.3 | Favorite through `PUT /assets/favorites` (e); archive; trash; restore; delete for good; stack; unstack; mixed selections act only on what is not yet so (e) |
 | 16.4 | Undo for archive, trash, restore, unlock; not favorite or delete (e) |
 | 16.5 | Share: quality on long-press, cancellable, leftovers removed at start (e) |
@@ -463,7 +494,7 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 16.8 | Add to album or space (17, 18), remove from spaces on Photos |
 | 16.9 | Videos, recently added and recently taken offer the Photos set without remove from spaces (no row in appendix B) |
 | 16.10 | Trash off on the server: the action is Delete and the Trash entry is hidden (e) |
-| 16d | Delete on device and everywhere: three ways; declining the system prompt cancels the server half (e); names iCloud. **Gated by 11** |
+| 16d | Delete on device and everywhere: three ways. "Remove device copy" needs the same live check and re-hash as 33.4, only "delete everywhere" does not; a selection whose owned photos are all trashed or locked deletes for good (e); declining the system prompt cancels the server half (e); names iCloud. **Gated by 11** |
 
 **17. Albums**
 
@@ -510,9 +541,11 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | # | Feature |
 | --- | --- |
 | 25.1 | Lane at the top of Photos, from the server with local fallback; date sent as a plain date (e); no gap when empty (e) |
-| 25.2 | Player: auto-advance (owner; not in today's app) with hold to pause, tap forward and back, hold, swipe between memories, drag down, progress, epilogue; video ignores the autoplay setting (e) |
+| 25.2 | Player: auto-advance (owner; not in today's app) with hold to pause, tap forward and back, sideways for photos, up and down for memories, pull to close, progress, epilogue; video ignores the autoplay setting (e) |
 | 25.3 | View in timeline (a space-only photo opens its space) (e) |
 | 25.4 | List with saved filter; generated memory types and their titles |
+
+**Feel check, after 13 to 15 and again after 16 and 25.** Not only at the milestone: the same driver script on the same fixture photos runs in the prototype and the app, and the frames are put side by side; the pinned numbers are tests; benchmark results are compared with `prototypes/native-ios/bench/1-ipad-air-m4.txt` (60 fps, no gap over 16.7 ms in all 26 scenes) and a worse result is a failure even inside the budgets of section 9. A device build goes to the owner, next to the prototype. The session goes on meanwhile and takes corrections as they come.
 
 **Milestone 1: the owner uses it every day**, after the offline day (Android 4.12) passes on both devices.
 
@@ -615,6 +648,15 @@ The 628 recorded search and cleanup contracts run here and in 39.
 
 **Milestone 3: parity.** No `todo` in the ledger; re-diffed against Flutter.
 
+**40. Text in photos with Apple's recognition** (owner, 2026-12-01: "we could consider"). Follows 15 and 23.
+
+| # | Feature |
+| --- | --- |
+| 40.1 | Live Text in the viewer on still photos: select, copy, look up, translate, share, call, open links and addresses. On the device, for any photo on screen, offline too |
+| 40.2 | Where the server has recognized text (23.4), both give one experience: Live Text for selecting, the server's boxes only where Apple's recognition is unavailable or finds nothing |
+| 40.3 | A button that appears only when there is text; a switch in viewer settings; never on locked photos' caches; not during flights or zoom |
+| 40.4 | **Proposed, not decided:** text of photos not yet on the server, found on the device. Search is server-only offline (D13), so this would be a new kind of search. Not built unless the owner asks |
+
 ### Coverage check
 
 Every page Flutter can route to, by slice. **Not carried:** LocalMediaSummary, RemoteMediaSummary (unreachable).
@@ -635,7 +677,7 @@ Search (21) and widgets (35) have no routes of their own.
 
 ### How the long session runs
 
-1. **Order** as listed. 9a needs the owner's iPhone for an hour; if it is not available, 9b is built on the documented behavior and marked [U], and the session goes on.
+1. **Order** as listed. 9a was run on the owner's iPad; what is left of it (cellular, iPhone, days) is marked [U], and the session goes on.
 2. **Nothing waits for the owner** except pushing, server changes and anything on the owner's devices. Where a choice is open, the recommendation here is built.
 3. **Device checks are collected**, not asked one by one: one list per milestone.
 4. One commit or more per feature group, citing numbers; local until the owner says otherwise. Slices that share no files may run in parallel worktrees: 17/18/20, 26/27/28, 34/35/36, 37/38/39.
@@ -645,7 +687,7 @@ Search (21) and widgets (35) have no routes of their own.
 
 **Cannot finish inside one session:** the two weeks of 11 and everything it gates; the offline day; background timing over days; approval of feel; TestFlight review.
 
-**Needed from the owner before or during:** app ids, app group and the upload extension registered for team signing (automatic signing does it when the account allows); a test account on a server reachable from the phone; the iPhone for 9a; an old iPhone to borrow.
+**Needed from the owner before or during:** app ids, app group and the upload extension registered for team signing (automatic signing does it when the account allows); the iPad (9a was run on it) and the iPhone when the owner has time.
 
 ## 11. Risks
 
