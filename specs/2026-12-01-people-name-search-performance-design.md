@@ -30,6 +30,10 @@ same time for a one-letter term, a full name and a term without any match (proto
 the time in `accessible_faces` and the aggregate over all its identities; the name filter then keeps a few hundred
 profiles.
 
+Face recognition in videos (#1261, #1283, #1310, #1315, #1325, off by default) makes this weigh more: one run on a
+library of about 95k assets with 779 videos left about 7,200 video faces, 87 % of them unassigned, and about 120 new
+persons (#1306), and naming, checking, merging and assigning each of them goes through this search.
+
 This is the case `specs/2026-05-01-global-face-identities-design.md` warns about ("avoid `COUNT(DISTINCT ...)` across an
 unbounded identity set in hot paths").
 
