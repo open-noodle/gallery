@@ -13,6 +13,7 @@ object ModuleGraph {
     ":core:http" to setOf(":core:api"),
     ":core:rest" to setOf(":core:api", ":core:http"),
     ":core:db" to setOf(":core:api"),
+    ":core:db-bench" to setOf(":core:api", ":core:db"),
     ":core:sync" to setOf(":core:api", ":core:http", ":core:db"),
     ":core:media" to setOf(":core:api"),
     ":core:image" to setOf(":core:api", ":core:http"),
@@ -61,11 +62,18 @@ object ModuleGraph {
 
   data class Edge(val to: String, val configuration: String) : java.io.Serializable
 
+  /** Multiplatform libraries that run on a plain JVM too, each for one module. Nothing else of their group comes with them. */
+  private val plainExtras = mapOf(":core:db" to setOf("androidx.sqlite:sqlite", "androidx.sqlite:sqlite-bundled"))
+
   private val androidGroups = listOf("androidx.", "com.android.", "com.google.android.")
 
   /** [external] holds `group:name` of every declared dependency of a plain module. */
   fun checkPlainDependencies(module: String, external: Collection<String>, pluginIds: Collection<String>): List<String> =
-    external.filter { dep -> androidGroups.any { dep.startsWith(it) } }
+    external.filter { dep -> dep !in plainExtras[module].orEmpty() && androidGroups.any { dep.startsWith(it) } }
       .map { "$module is a plain module and must not depend on $it" } +
       pluginIds.map { "$module is a plain module and must not apply $it" }
+
+  /** The same for the sources, as [SourceScan.androidReferences] finds them. */
+  fun checkPlainReferences(module: String, references: List<SourceScan.Hit>): List<SourceScan.Hit> =
+    references.filterNot { module == ":core:db" && it.text == "androidx.sqlite" }
 }
