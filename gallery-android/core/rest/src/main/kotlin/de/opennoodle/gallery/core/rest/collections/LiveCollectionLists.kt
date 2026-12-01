@@ -93,7 +93,7 @@ class LiveCollectionLists(
   }
 
   override fun albumLinks(album: RemoteId): ServerList<List<AlbumLink>> = lists.get(
-    "links:$album", setOf(CollectionTopics.albumLinks(album)), ListSerializer(AlbumLink.serializer()), { Capability.SpaceAlbums in capabilities() },
+    "links:$album", setOf(CollectionTopics.albumLinks(album)), ListSerializer(AlbumLink.serializer()), { has(Capability.SpaceAlbums) },
     eachVisit = true,
   ) { session ->
     val links = (session.json(listOf("albums", "$album")) as? JsonObject ?: unreadable())["sharedSpaceLinks"] as? JsonArray
@@ -104,7 +104,10 @@ class LiveCollectionLists(
     Page(session.rows(listOf("users")).mapNotNull(::user).filter { it.id != session.account.userId })
   }
 
-  private fun hasSpaces() = Capability.SharedSpaces in capabilities()
+  private fun hasSpaces() = has(Capability.SharedSpaces)
+
+  /** Null while the server has not been asked. */
+  private fun has(capability: Capability): Boolean? = capabilities().let { if (capability in it) true else if (it.loaded) false else null }
 
   private suspend fun Session.json(path: List<String>, query: List<Pair<String, Any?>> = emptyList()): JsonElement = try {
     Json.parseToJsonElement(transport(this).execute(ApiRequest("GET", path, query)))

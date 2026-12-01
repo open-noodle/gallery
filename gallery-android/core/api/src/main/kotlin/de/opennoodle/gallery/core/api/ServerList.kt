@@ -100,7 +100,8 @@ class ServerLists(
 
   /**
    * The list of this [key], made when it is first asked for. [read] brings all of it, or its first page; [more] the whole of what
-   * was there and the next page. One whose server has no such thing ([isSupported]) is never asked for. [eachVisit]: it is read
+   * was there and the next page. One whose server has no such thing ([isSupported]) is never asked for; null is not
+   * known yet, see [reconsider]. [eachVisit]: it is read
    * whenever somebody comes to look, because what it says can change without the app knowing.
    */
   @Suppress("UNCHECKED_CAST")
@@ -108,7 +109,7 @@ class ServerLists(
     key: String,
     topics: Set<String>,
     form: KSerializer<T>,
-    isSupported: () -> Boolean = { true },
+    isSupported: () -> Boolean? = { true },
     more: (suspend (Session, T) -> Page<T>)? = null,
     eachVisit: Boolean = false,
     read: suspend (Session) -> Page<T>,
@@ -128,7 +129,7 @@ class ServerLists(
     private val key: String,
     val topics: Set<String>,
     private val form: KSerializer<T>,
-    private val isSupported: () -> Boolean,
+    private val isSupported: () -> Boolean?,
     private val more: (suspend (Session, T) -> Page<T>)?,
     private val eachVisit: Boolean,
     private val read: suspend (Session) -> Page<T>,
@@ -206,8 +207,9 @@ class ServerLists(
         if (seen == wanted && waiting.isEmpty() && current.value.error == null) return true
         wanted
       }
+      val isSupported = isSupported() ?: return false.also { answer(AppError.Unreachable) }
       val error = when {
-        !isSupported() -> AppError.Unsupported
+        !isSupported -> AppError.Unsupported
         !isAvailable -> AppError.Unreachable
         else -> read(session)
       }
@@ -263,7 +265,11 @@ class ServerLists(
 
     private suspend fun show(session: Session, page: Page<T>) {
       val at = now()
-      current.value = ServerListState(page.value, at, isRefreshing = false, error = null, hasMore = page.hasMore)
+      synchronized(lock) {
+        // The session may be ending while this is written: what is here then is the next one's.
+        if (this@ServerLists.session?.account != session.account) return
+        current.value = ServerListState(page.value, at, isRefreshing = false, error = null, hasMore = page.hasMore)
+      }
       cache.write(
         session.account, KEPT + key,
         JsonObject(mapOf("at" to JsonPrimitive(at), "more" to JsonPrimitive(page.hasMore), "value" to json.encodeToJsonElement(form, page.value))).toString(),
@@ -271,7 +277,10 @@ class ServerLists(
     }
 
     private suspend fun drop(session: Session) {
-      current.value = ServerListState()
+      synchronized(lock) {
+        if (this@ServerLists.session?.account != session.account) return
+        current.value = ServerListState()
+      }
       cache.write(session.account, KEPT + key, "")
     }
 

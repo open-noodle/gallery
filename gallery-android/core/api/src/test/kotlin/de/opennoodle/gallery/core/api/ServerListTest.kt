@@ -7,9 +7,9 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.builtins.serializer
 import org.junit.Assert.assertEquals
@@ -28,7 +29,9 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ServerListTest {
-  private class Sessions(scope: CoroutineScope) : SessionPort {
+  private class Sessions : SessionPort {
+    /** Commits are not cancelled with whoever began them. */
+    var beforeCommit: suspend () -> Unit = { }
     val current = MutableStateFlow<SessionState>(SessionState.SignedOut)
     override val state: StateFlow<SessionState> = current
     override suspend fun signIn(account: AccountKey, secret: SessionSecret) = error("not here")
@@ -37,7 +40,10 @@ class ServerListTest {
     override suspend fun <T> run(session: Session, work: suspend () -> T, commit: suspend (T) -> Unit): Outcome {
       val result = work()
       if ((current.value as? SessionState.Active)?.session != session) return Outcome.Dropped
-      commit(result)
+      withContext(NonCancellable) {
+        beforeCommit()
+        commit(result)
+      }
       return Outcome.Committed
     }
   }
@@ -58,10 +64,10 @@ class ServerListTest {
   private val bob = AccountKey(RemoteId(2, 2), "b")
 
   private inner class World(val scope: TestScope, val cache: Cache = Cache()) {
-    val sessions = Sessions(scope)
+    val sessions = Sessions()
     val link = MutableStateFlow<ServerLink?>(ServerLink("https://x", ServerState.Reachable))
     var now = 1_000L
-    var supported = true
+    var supported: Boolean? = true
     var answer: suspend () -> List<String> = { listOf("a") }
     var reads = 0
     val lists = ServerLists(scope.backgroundScope, sessions, link, cache, now = { now })
@@ -300,6 +306,39 @@ class ServerListTest {
     scope.runCurrent()
     assertEquals(listOf("a"), list.state.value.value)
     assertNull(list.state.value.error)
+  }
+
+  @Test
+  fun `while nobody knows whether the server has it, nothing is said of it`() = test {
+    signIn()
+    supported = null
+    val list = list()
+    look(list)
+    assertEquals(0, reads)
+    assertNull(list.state.value.error)
+    assertFalse(list.state.value.isMissing)
+    assertEquals("asked all the same", AppError.Unreachable, list.refresh())
+    supported = true
+    lists.reconsider()
+    scope.runCurrent()
+    assertEquals(listOf("a"), list.state.value.value)
+  }
+
+  @Test
+  fun `an answer that is written while the session ends is not the next one's`() = test {
+    signIn()
+    val list = list()
+    look(list)
+    val gate = CompletableDeferred<Unit>()
+    sessions.beforeCommit = { gate.await() }
+    lists.invalidate("spaces")
+    scope.runCurrent()
+    answer = { fails(AppError.Unreachable) }
+    signIn(bob, 2)
+    assertNull(list.state.value.value)
+    gate.complete(Unit)
+    scope.runCurrent()
+    assertNull("alice's", list.state.value.value)
   }
 
   @Test
