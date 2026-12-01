@@ -64,7 +64,7 @@ internal class IndexFeed(private val db: CoreDatabase, private val query: IndexQ
           }
         }
         val start = pace.time.markNow()
-        val next = (if (patch) db.read { query.retiled(this, before, changes.retiled!!, now) }?.also { patches++ } else null)
+        val next = (if (patch) db.read { patched(before, changes, now) }?.also { patches++ } else null)
           ?: db.read { query.snapshot(this, now) }.also { builds++ }
         val end = pace.time.markNow() + maxOf(start.elapsedNow() * pace.rest, pace.least)
         if (patch) nextPatch = end else nextBuild = end
@@ -79,8 +79,14 @@ internal class IndexFeed(private val db: CoreDatabase, private val query: IndexQ
     }
   }
 
-  private fun canPatch(changes: Changes, tables: Set<String>) =
-    query.isPatchable && changes.retiled != null && changes.tables!!.all { it in ASSET_TABLES || it !in tables }
+  private fun canPatch(changes: Changes, tables: Set<String>) = changes.retiled != null && changes.tables!!.all { it in ASSET_TABLES || it !in tables } &&
+    (query.isPatchable || changes.retiled.isEmpty() && changes.left.isNotEmpty()) && (query.showsTimelineOnly || changes.left.isEmpty())
+
+  private fun Sql.patched(before: IndexSnapshot, changes: Changes, version: Long): IndexSnapshot? {
+    val retiled = changes.retiled!! - changes.left
+    val rest = if (changes.left.isEmpty()) before else before.without(version, changes.left)
+    return if (retiled.isEmpty() && rest !== before) rest else query.retiled(this, rest, retiled, version)
+  }
 
   private suspend fun waitFor(rest: Duration, sooner: () -> Boolean) {
     withTimeoutOrNull(rest) { combine(db.version, asked) { _, _ -> sooner() }.first { it } }

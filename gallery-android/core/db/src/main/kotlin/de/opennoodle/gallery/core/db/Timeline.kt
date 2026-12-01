@@ -25,6 +25,9 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
 
   override val isPatchable get() = true
 
+  // A trashed cover still hides its stack, and a server row its device copies, whatever its visibility.
+  override val showsTimelineOnly get() = true
+
   /** Both halves come in order, so they are merged as the larger one is read: nothing is sorted, no object is made per row. */
   override suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot {
     val viewer = (account?.userId ?: NOBODY).toBytes()

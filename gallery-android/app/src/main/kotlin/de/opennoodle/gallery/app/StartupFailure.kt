@@ -35,23 +35,54 @@ import de.opennoodle.gallery.ui.design.strings.tr
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.job
+import kotlinx.coroutines.withContext
 import java.io.OutputStream
 
+/**
+ * One try to come up. What it has opened before it fails is closed, the last first, and what it has started in [scope] has ended
+ * before the next one begins: two tries never have the database open at once.
+ */
+class Attempt(parent: CoroutineScope) {
+  val scope = CoroutineScope(parent.coroutineContext + SupervisorJob(parent.coroutineContext.job))
+  private val closers = ArrayDeque<suspend () -> Unit>()
+
+  fun ifItFails(close: suspend () -> Unit) {
+    closers.addFirst(close)
+  }
+
+  internal suspend fun undo(cause: Throwable) = withContext(NonCancellable) {
+    scope.coroutineContext.job.cancelAndJoin()
+    for (close in closers) {
+      try {
+        close()
+      } catch (e: Exception) {
+        cause.addSuppressed(e)
+      }
+    }
+  }
+}
+
 /** Comes up in the end: a start that fails waits to be [retry]ed, and what depends on it waits with it. */
-class Startup<T>(scope: CoroutineScope, private val start: () -> T) {
+class Startup<T>(scope: CoroutineScope, private val start: suspend (Attempt) -> T) {
   private val current = MutableStateFlow<Exception?>(null)
   val failure: StateFlow<Exception?> = current.asStateFlow()
   private var next = CompletableDeferred<Unit>()
 
   val result: Deferred<T> = scope.async {
     while (true) {
+      val attempt = Attempt(scope)
       try {
-        return@async start()
+        return@async start(attempt)
       } catch (e: Exception) {
+        attempt.undo(e)
         next = CompletableDeferred()
         current.value = e
         next.await()

@@ -31,6 +31,9 @@
     "mobile/test/gallery/spaces/space_member_permissions_test.dart",
     "mobile/test/gallery/remove_from_spaces_action_test.dart",
     "mobile/test/presentation/widgets/bottom_sheet/*",
+    "mobile/test/medium/repositories/remote_asset_repository_test.dart",
+    "mobile/test/unit/services/asset_service_test.dart",
+    "mobile/test/repositories/asset_media_repository_test.dart",
     "mobile/test/services/auth.service_test.dart",
     "mobile/test/unit/utils/semver_test.dart"
   ],

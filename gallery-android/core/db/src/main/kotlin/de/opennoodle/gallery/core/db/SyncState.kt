@@ -29,6 +29,7 @@ fun Transaction.wipeRemote() {
   for (table in RemoteTable.entries) execute("DELETE FROM ${table.table}")
   execute("DELETE FROM sync_ack")
   execute("DELETE FROM sync_held")
+  execute("DELETE FROM patch")
   execute("UPDATE sync_state SET account = NULL, generation = NULL, resetting = 0, completed_at = NULL, completed_mark = NULL")
 }
 
@@ -62,6 +63,7 @@ fun Transaction.completeSync(session: Session, now: Long, held: HeldBack = HeldB
   }
   val swept = long("SELECT total_changes()") - before
   val unsettled = resetting && held.keep.any { long("SELECT EXISTS (SELECT 1 FROM ${it.table} WHERE mark < $MARK)") != 0L }
+  settlePatches(now)
   execute("UPDATE sync_state SET resetting = ?1, completed_at = ?2, completed_mark = mark", unsettled, now)
   execute("DELETE FROM sync_held")
   for ((type, decides) in held.types) execute("INSERT INTO sync_held VALUES (?1, ?2)", type, decides)

@@ -29,9 +29,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import mockwebserver3.MockResponse
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okio.BufferedSink
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -681,6 +683,31 @@ class ServerConnectionTest {
     server.answers["/api/assets"] = { json("{}").newBuilder().headersDelay(6, TimeUnit.SECONDS).build() }
     val request = connection.request(session, listOf("assets")).post(ByteArray(200_000).toRequestBody()).build()
     connection.client.newCall(request).execute().use { assertEquals(200, it.code) }
+  }
+
+  @Test
+  fun `a body that gives up says nothing about the server, and is not sent again on another route`() {
+    connect()
+    val session = signIn()
+    assertNull(get())
+    val routes = connection.client.newBuilder().dns { listOf("127.0.0.1", "127.0.0.1").map(java.net.InetAddress::getByName) }.build()
+    var written = 0
+    val body = object : RequestBody() {
+      override fun contentType() = null
+      override fun contentLength() = 1_000_000L
+      override fun writeTo(sink: BufferedSink) {
+        written++
+        sink.write(ByteArray(500_000))
+        sink.flush()
+        throw RequestWithdrawn("changed")
+      }
+    }
+    val failure = runCatching { routes.newCall(connection.request(session, listOf("assets")).post(body).build()).execute() }.exceptionOrNull()
+    assertTrue("$failure", failure is RequestWithdrawn)
+    assertEquals(1, written)
+    assertEquals(ServerState.Reachable, connection.link.value?.state)
+    assertNull(get())
+    assertEquals(0, server.paths.count { it == "/api/assets" })
   }
 
   @Test
