@@ -316,7 +316,24 @@ class UploadTest : BackupTest() {
   }
 
   @Test
-  fun `nothing is planned before a complete sync, nor while the server's data cannot be read`() = app {
+  fun `nothing is planned while part of what the server says about the user's photos cannot be read`() = app {
+    phone.add("a.jpg")
+    phone.add("private.jpg", "Pictures/Private/")
+    setUp(me)
+    index()
+    // Assets of a later server.
+    val type = "AssetV9"
+    me.sync.put(type, de.opennoodle.gallery.testing.conformance.SyncServerModel.data("id" to me.id))
+    assertEquals(Stop.Blocked(GlobalReason.CannotReadServer), run().stop)
+    assertEquals(setOf(type), status().held)
+    assertNull(status().totals)
+    assertEquals(0, cloud.assets.size)
+    engine.request(listOf(key(phone.files.last())))
+    assertEquals("what the user asks for is asked about and goes", 1, run().uploaded)
+  }
+
+  @Test
+  fun `nothing is planned before a complete sync`() = app {
     phone.add("a.jpg")
     setUp(me)
     index()

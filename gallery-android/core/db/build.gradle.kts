@@ -9,6 +9,7 @@ dependencies {
   api(libs.sqlite)
   testFixturesImplementation(project(":core:api"))
   testFixturesImplementation(libs.sqlite.bundled)
+  testImplementation(project(":bench:pure"))
   testImplementation(libs.sqlite.bundled)
   testImplementation(libs.coroutines.test)
   testImplementation(libs.serialization.json)

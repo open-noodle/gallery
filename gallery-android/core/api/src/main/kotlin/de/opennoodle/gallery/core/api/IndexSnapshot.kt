@@ -1,9 +1,14 @@
 package de.opennoodle.gallery.core.api
 
 import de.opennoodle.gallery.core.model.RowKey
+import kotlinx.serialization.Serializable
 
 /** Which photos the main timeline shows: everything, what is in no space, or what came through spaces. */
+@Serializable
 enum class LibraryView { Both, Personal, Spaces }
+
+/** [days] of a snapshot fall, except in [OldestFirst]. In [LastAddedFirst] they are the days of the upload. */
+enum class TimelineOrder { NewestFirst, OldestFirst, LastAddedFirst }
 
 /** What a tile draws without asking for details. Stored in the database: a bit never changes its meaning. */
 object TileFlags {
@@ -14,6 +19,35 @@ object TileFlags {
   const val STACK = 16
   const val ON_SERVER = 32
   const val ON_DEVICE = 64
+}
+
+/**
+ * Rows that another row of the timeline stands for: device files whose photo, as their checksum tells, is already there.
+ * Pairs, in no order. A selection, an anchor or a viewer that holds such a row goes on with the other one.
+ */
+class RowSuccessors(private val from: LongArray, private val to: LongArray) {
+  val size: Int get() = from.size
+
+  /** A scan. */
+  fun of(key: RowKey): RowKey? {
+    if (key.high != 0L) return null
+    val i = from.indexOf(key.low)
+    return if (i < 0) null else RowKey(0, to[i])
+  }
+
+  /** One scan for all of [keys]. */
+  fun of(keys: Set<RowKey>): Map<RowKey, RowKey> {
+    val out = HashMap<RowKey, RowKey>()
+    if (keys.isNotEmpty()) for (i in from.indices) {
+      val key = RowKey(0, from[i])
+      if (key in keys) out.putIfAbsent(key, RowKey(0, to[i]))
+    }
+    return out
+  }
+
+  companion object {
+    val None = RowSuccessors(LongArray(0), LongArray(0))
+  }
 }
 
 /**
@@ -30,7 +64,12 @@ class IndexSnapshot(
   val colors: IntArray,
   val flags: IntArray,
   val sectionStarts: IntArray,
+  val order: TimelineOrder = TimelineOrder.NewestFirst,
+  val successors: RowSuccessors = RowSuccessors.None,
 ) {
+  /** All of [keyHigh] are 0: a row is [keyLow] alone. */
+  val hasSmallKeys: Boolean get() = keysHigh == null
+
   fun keyHigh(position: Int): Long = if (keysHigh == null) 0 else keysHigh[position]
   fun keyLow(position: Int): Long = keysLow[position]
   fun key(position: Int) = RowKey(keyHigh(position), keyLow(position))
@@ -38,8 +77,13 @@ class IndexSnapshot(
   /** The same photos in the same places with other tiles. The unchanged arrays are shared. */
   fun with(version: Long, colors: IntArray, flags: IntArray): IndexSnapshot {
     require(colors.size == size && flags.size == size)
-    return IndexSnapshot(version, size, keysHigh, keysLow, days, colors, flags, sectionStarts)
+    return IndexSnapshot(version, size, keysHigh, keysLow, days, colors, flags, sectionStarts, order, successors)
   }
+
+  /** The same photos in the same places with the same tiles: nothing to show anew. [version] and [successors] may differ. */
+  fun shows(other: IndexSnapshot): Boolean = size == other.size && order == other.order && keysLow.contentEquals(other.keysLow) &&
+    days.contentEquals(other.days) && colors.contentEquals(other.colors) && flags.contentEquals(other.flags) &&
+    (keysHigh contentEquals other.keysHigh || (0 until size).all { keyHigh(it) == other.keyHigh(it) })
 
   /** -1 when [key] is not here. A scan: for one anchor or the open photo, not for a selection. */
   fun positionOf(key: RowKey): Int {

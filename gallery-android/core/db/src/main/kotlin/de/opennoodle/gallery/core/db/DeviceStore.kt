@@ -33,7 +33,8 @@ class DeviceStore(private val db: CoreDatabase, private val zone: () -> ZoneId =
     }
   }
 
-  override suspend fun put(volume: String, version: String, files: List<DeviceFile>, pass: Pass?) = db.write {
+  // A few files outside a pass are a photo that was just taken or changed, and the user waits to see it.
+  override suspend fun put(volume: String, version: String, files: List<DeviceFile>, pass: Pass?) = db.write(urgent = pass == null && files.size <= JUST_TAKEN) {
     val zone = zone()
     val albums = HashMap<String, Long>()
     for ((bucket, inside) in files.groupBy { it.bucketId }) {
@@ -176,6 +177,9 @@ class DeviceStore(private val db: CoreDatabase, private val zone: () -> ZoneId =
   )
 
   internal companion object {
+    /** A burst, and not a folder that was copied. */
+    private const val JUST_TAKEN = 32
+
     private val PlaybackStyle.text: String get() = name.replaceFirstChar(Char::lowercase)
 
     private const val IDS = "SELECT media_id FROM device_asset WHERE volume = ?1 AND store_version = ?2 AND available = 1 ORDER BY media_id"

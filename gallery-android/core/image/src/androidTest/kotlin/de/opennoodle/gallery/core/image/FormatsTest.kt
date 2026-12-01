@@ -1,0 +1,137 @@
+package de.opennoodle.gallery.core.image
+
+import android.graphics.Bitmap
+import android.os.Build
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.ByteArrayOutputStream
+
+internal val assets = InstrumentationRegistry.getInstrumentation().context.assets
+
+internal fun fixture(name: String): ByteArray = assets.open(name).use { it.readBytes() }
+
+/** Red, green above blue, white: the corners of every fixture, seen upright. */
+internal fun assertQuad(bitmap: Bitmap, what: String) {
+  val corners = listOf(2 to 2, bitmap.width - 3 to 2, 2 to bitmap.height - 3, bitmap.width - 3 to bitmap.height - 3)
+  val expected = listOf(0xff0000, 0x00ff00, 0x0000ff, 0xffffff)
+  for ((i, corner) in corners.withIndex()) {
+    val pixel = bitmap.getPixel(corner.first, corner.second)
+    val off = listOf(16, 8, 0).maxOf { Math.abs((pixel shr it and 255) - (expected[i] shr it and 255)) }
+    assertTrue("$what, corner $i is ${Integer.toHexString(pixel)}", off < 40)
+  }
+}
+
+/** What this phone's system decodes, and what it does not: the list in AndroidDecode. */
+@RunWith(AndroidJUnit4::class)
+class FormatsTest {
+  /** [width] is the picture's own; all are three by two. */
+  private fun check(name: String, width: Int = 120) {
+    val whole = AndroidDecode.decode(fixture(name), 40, isSquare = false)
+    assertEquals(name, 60 to 40, whole.width to whole.height)
+    assertQuad(whole, name)
+    val square = AndroidDecode.decode(fixture(name), 40, isSquare = true)
+    assertEquals(name, 40 to 40, square.width to square.height)
+    assertQuad(square, "$name, the middle of it")
+    assertEquals("never larger than it is", width, AndroidDecode.decode(fixture(name), 4_000, isSquare = false).width)
+  }
+
+  private fun undecodable(name: String, format: String?) =
+    assertEquals(format, assertThrows(ImageError.Undecodable::class.java) { AndroidDecode.decode(fixture(name), 40, false) }.format)
+
+  @Test fun jpeg() = check("quad.jpg")
+  @Test fun jpegTurnedByItsExif() = check("turned.jpg")
+  @Test fun png() = check("quad.png")
+  @Test fun webp() = check("quad.webp")
+  @Test fun heic() = check("quad.heic")
+  @Test fun theFirstFrameOfAGif() = check("animated.gif")
+  @Test fun theFirstFrameOfAnAnimatedWebp() = check("animated.webp")
+
+  @Test
+  fun avifFromAndroid12() = if (Build.VERSION.SDK_INT >= 31) check("quad.avif") else undecodable("quad.avif", "image/avif")
+
+  @Test
+  fun jpegXlOnNoVersion() = undecodable("quad.jxl", "image/jxl")
+
+  @Test
+  fun aRawFilesPreviewIsTurnedByTheRawFile() = check("turned.dng", width = 960)
+
+  @Test
+  fun noPictureAtAll() {
+    assertNull(assertThrows(ImageError.Undecodable::class.java) { AndroidDecode.decode(ByteArray(100) { 3 }, 40, false) }.format)
+    val half = fixture("quad.png").let { it.copyOf(it.size / 2) }
+    assertThrows(ImageError.Undecodable::class.java) { AndroidDecode.decode(half, 40, false) }
+  }
+
+  @Test
+  fun aPanoramaFitsIntoATexture() {
+    val wide = Bitmap.createBitmap(12_000, 60, Bitmap.Config.ARGB_8888)
+    val png = ByteArrayOutputStream().also { wide.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+    assertEquals(8_192, AndroidDecode.decode(png, 60, isSquare = false).width)
+    val cell = AndroidDecode.decode(png, 60, isSquare = true)
+    assertEquals(60 to 60, cell.width to cell.height)
+  }
+}
+
+@RunWith(AndroidJUnit4::class)
+class BitmapGraphicsTest {
+  private val graphics = BitmapGraphics
+  private fun color(argb: Int, width: Int = 8, height: Int = 8) = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).apply { eraseColor(argb) }
+  private fun pixels(picture: Bitmap): Bitmap = picture.copy(Bitmap.Config.ARGB_8888, false)
+
+  @Test
+  fun aPageIsItsCells() {
+    val canvas = graphics.canvas(64, 32)
+    canvas.photo(0f, 0f, 30f, color(0xffff0000.toInt(), 40, 20))
+    canvas.fill(32f, 0f, 30f, 0xff00ff00.toInt())
+    val page = canvas.snapshot()!!
+    assertEquals(Bitmap.Config.HARDWARE, page.config)
+    val seen = pixels(page)
+    assertEquals(listOf(0xffff0000.toInt(), 0xff00ff00.toInt(), 0), listOf(seen.getPixel(15, 15), seen.getPixel(45, 15), seen.getPixel(31, 31)))
+    canvas.recycle()
+    assertEquals("a page outlives its canvas", 0xffff0000.toInt(), pixels(page).getPixel(15, 15))
+  }
+
+  @Test
+  fun manyThreadsDrawOnePage() {
+    val canvas = graphics.canvas(640, 640)
+    val picture = color(0xff123456.toInt())
+    List(8) { worker ->
+      Thread { for (i in 0 until 400 step 8) canvas.photo((i + worker) % 20 * 32f, (i + worker) / 20 * 32f, 32f, picture) }.apply { start() }
+    }.forEach { it.join() }
+    val seen = pixels(canvas.snapshot()!!)
+    for (i in 0 until 400) assertEquals("cell $i", 0xff123456.toInt(), seen.getPixel(i % 20 * 32 + 16, i / 20 * 32 + 16))
+  }
+
+  @Test
+  fun aSquareIsTheMiddleAtTwoBytesAPixel() {
+    val wide = color(0xff0000ff.toInt(), 300, 100)
+    for (x in 0 until 100) for (y in 0 until 100) wide.setPixel(x, y, 0xffff0000.toInt())
+    val square = graphics.square(wide, 64)
+    assertEquals(64 to 64, square.width to square.height)
+    assertEquals(64L * 64 * 2, graphics.bytes(square))
+    assertEquals(0xff0000ff.toInt(), square.getPixel(1, 32))
+    assertEquals("no larger than it is", 8, graphics.square(color(0), 64).width)
+  }
+
+  @Test
+  fun whatGoesToTheScreenIsTakenOver() {
+    val picture = color(0xff00ff00.toInt())
+    val screen = graphics.toScreen(picture)
+    assertTrue(picture.isRecycled)
+    assertEquals(Bitmap.Config.HARDWARE, screen.config)
+    assertEquals(8L * 8 * 4, graphics.bytes(screen))
+  }
+
+  @Test
+  fun aHashIsAPicture() {
+    val pixels = decodeThumbHash(Base64Text.decode("1QcSHQRnh493V4dIh4eXh1h4kJUI")!!, 16)!!
+    assertEquals(pixels.argb[0], graphics.hash(pixels).getPixel(0, 0))
+    assertEquals(0xffff0000.toInt(), graphics.tiny(intArrayOf(0xffff0000.toInt(), 0), 2, 1).getPixel(0, 0))
+  }
+}

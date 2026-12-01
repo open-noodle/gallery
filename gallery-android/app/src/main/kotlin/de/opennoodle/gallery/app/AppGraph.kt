@@ -1,6 +1,8 @@
 package de.opennoodle.gallery.app
 
 import android.app.Application
+import android.content.ComponentCallbacks2
+import android.content.res.Configuration
 import android.os.Build
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.app.platform.AndroidBackupConditions
@@ -10,6 +12,7 @@ import de.opennoodle.gallery.app.platform.ClientCertificates
 import de.opennoodle.gallery.app.platform.DeviceZone
 import de.opennoodle.gallery.app.platform.KeystoreCipher
 import de.opennoodle.gallery.app.platform.LanguageSetting
+import de.opennoodle.gallery.app.platform.StoredImageSettings
 import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AppLog
 import de.opennoodle.gallery.core.api.ClientCertificate
@@ -17,6 +20,7 @@ import de.opennoodle.gallery.core.api.ConnectionSettings
 import de.opennoodle.gallery.core.api.CustomHeader
 import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.DeviceSignals
+import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SyncStatusPort
@@ -26,9 +30,11 @@ import de.opennoodle.gallery.core.backup.BackupEngine
 import de.opennoodle.gallery.core.backup.ForegroundBackup
 import de.opennoodle.gallery.core.backup.Journal
 import de.opennoodle.gallery.core.backup.endBackup
+import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.DatabaseBackupFacts
 import de.opennoodle.gallery.core.db.DatabaseServerCache
+import de.opennoodle.gallery.core.db.DatabaseTimelines
 import de.opennoodle.gallery.core.db.DeviceStore
 import de.opennoodle.gallery.core.device.DeviceIndex
 import de.opennoodle.gallery.core.http.ClientIdentity
@@ -47,9 +53,11 @@ import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.StoredNetwork
 import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.http.origin
+import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.media.AndroidMediaEvents
 import de.opennoodle.gallery.core.media.AndroidMediaSource
 import de.opennoodle.gallery.core.media.AndroidOriginals
+import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
@@ -135,8 +143,12 @@ class AppCore(
   }.also { journal -> ifItFails { journal.close() } }
   private val clearCookies = SessionEndHook { _, _ -> cookies.clear() }
 
+  /** A session whose end was cut short ends before there are any. */
+  @Volatile private var shownImages: Images? = null
+  private val clearImages = SessionEndHook { account, reason -> shownImages?.sessionEnd?.onEnd(account, reason) ?: Images.wipe(app, reason) }
+
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearSyncedData(database, serverCache), endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearSyncedData(database, serverCache), clearImages, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   init {
@@ -162,6 +174,20 @@ class AppCore(
     SealedFile(folder.resolve("oauth"), cipher, ServerSignIn.PendingOAuth.serializer(), problem("oauth")),
   )
   val appLog: AppLog = LogBook(log, stored, scope, logDisk) { aboutDevice(app) }
+
+  val timelines: TimelinePort = DatabaseTimelines(
+    scope, database, sessions.state, zone.state, onFailure = { log.write(LogLevel.Error, "timeline", "cannot be read", it) },
+  )
+  val imageSettings: ImageSettings = StoredImageSettings(app)
+  val images = Images(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
+    shownImages = images
+    app.registerComponentCallbacks(object : ComponentCallbacks2 {
+      override fun onTrimMemory(level: Int) = images.onTrimMemory(level)
+      override fun onConfigurationChanged(newConfig: Configuration) = Unit
+      @Deprecated("What it stands for is part of onTrimMemory.")
+      override fun onLowMemory() = Unit
+    })
+  }
 
   /** Photos of this phone, with or without a server. */
   private val originals = AndroidOriginals(app)
