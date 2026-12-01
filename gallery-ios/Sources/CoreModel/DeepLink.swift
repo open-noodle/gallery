@@ -21,7 +21,9 @@ public enum DeepLinkParser {
   private static func route(_ link: String) -> Route? {
     // Without the flag, what is no link (a stray "|") is repaired, and a repaired link is not the one that was sent.
     guard let parts = URLComponents(string: link, encodingInvalidCharacters: false),
-          let scheme = parts.scheme?.lowercased(), schemes.contains(scheme) else { return nil }
+          let scheme = parts.scheme?.lowercased() else { return nil }
+    if scheme == "https" { return WebLink.route(host: parts.host ?? "", path: parts.path) }
+    guard schemes.contains(scheme) else { return nil }
     let query = query(parts.percentEncodedQuery)
     let id = query["id"].flatMap { RemoteId($0) }
     switch parts.host?.lowercased() {
