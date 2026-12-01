@@ -76,11 +76,13 @@ class SharingTest(private val variant: String, private val server: Int) {
   private fun tap(tag: String) = of(tag) { it.click() }
 
   private fun tapBelow(tag: String) {
-    // The form is longer than the window.
+    // The form is longer than the window. Only one that rests well inside it is under the finger.
     repeat(8) {
-      if (device.hasObject(By.res(tag))) return tap(tag)
-      device.swipe(device.displayWidth / 2, (device.displayHeight * .7).toInt(), device.displayWidth / 2, (device.displayHeight * .4).toInt(), 20)
+      val bounds = device.findObject(By.res(tag))?.visibleBounds
       device.waitForIdle()
+      Thread.sleep(500)
+      if (bounds != null && bounds.bottom < device.displayHeight * .95 && device.findObject(By.res(tag))?.visibleBounds == bounds) return tap(tag)
+      device.swipe(device.displayWidth / 2, (device.displayHeight * .7).toInt(), device.displayWidth / 2, (device.displayHeight * .4).toInt(), 20)
     }
     tap(tag)
   }
