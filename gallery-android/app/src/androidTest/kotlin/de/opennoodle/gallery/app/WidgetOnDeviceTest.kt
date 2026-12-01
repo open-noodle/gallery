@@ -290,6 +290,19 @@ class WidgetOnDeviceTest {
     assertNotNull(random)
   }
 
+  /** The app as it is shipped, installed beside this one: `-e widgetsOf de.opennoodle.gallery.preview`, where nobody is signed in. */
+  @Test
+  fun another_app_s_widgets_are_drawn_too() {
+    val app = InstrumentationRegistry.getArguments().getString("widgetsOf")
+    assumeTrue("no app named", app != null)
+    for (kind in listOf("Random", "Memories")) {
+      val widget = host.allocateAppWidgetId().also { ids += it }
+      assertTrue(manager.bindAppWidgetIdIfAllowed(widget, ComponentName(app!!, "de.opennoodle.gallery.feature.widget.${kind}WidgetReceiver"), sized(160)))
+      val view = onMain { host.createView(context, widget, manager.getAppWidgetInfo(widget)).also { layout(it, 160) } }
+      eventually("$kind: ${texts(view)}") { texts(view) == listOf("Sign in to see your photos here") }
+    }
+  }
+
   private companion object {
     const val TOKEN = "the-token-of-the-session"
     const val MEMORY = 2
