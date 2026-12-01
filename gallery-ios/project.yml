@@ -33,6 +33,7 @@ targets:
       - { package: GalleryKit, product: FeaturePhotos }
       - { package: GalleryKit, product: FeatureShell }
       - { package: GalleryKit, product: FeatureSettings }
+      - { package: GalleryKit, product: FeatureMemories }
       - { package: GalleryKit, product: GalleryStrings }
       - { package: GalleryKit, product: UIDesign }
       - { package: GalleryKit, product: UIMotion }
@@ -89,6 +90,7 @@ targets:
       - { package: GalleryKit, product: UIMotion }
       - { package: GalleryKit, product: UITimeline }
       - { package: GalleryKit, product: FeatureShell }
+      - { package: GalleryKit, product: FeatureMemories }
     info:
       path: Bench/App/Info.plist
       properties:
