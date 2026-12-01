@@ -71,7 +71,7 @@ describe('1782050000000-AddAlbumSoftDeleteSharedSpaceAlbumTrigger override parit
     expect(executedFunctionDdl).toBe(album_soft_delete_shared_space_album.expression);
 
     const overrideValue = JSON.parse(
-      functionOverrideInsert.match(/VALUES \('function_album_soft_delete_shared_space_album', '(.+)'::jsonb\)/s)![1],
+      /VALUES \('function_album_soft_delete_shared_space_album', '(.+)'::jsonb\)/s.exec(functionOverrideInsert)![1],
     ) as { type: string; name: string; sql: string };
     expect(overrideValue.sql).toBe(album_soft_delete_shared_space_album.expression);
   });
@@ -95,7 +95,7 @@ describe('1783700000000-FixSharedSpaceMemberJoinGrantCreateId override parity', 
 
     expect(executedFunctionDdl).toBe(shared_space_member_after_insert_album.expression);
 
-    const overrideValue = JSON.parse(functionOverrideUpdate.match(/SET "value" = '(.+)'::jsonb/s)![1]) as {
+    const overrideValue = JSON.parse(/SET "value" = '(.+)'::jsonb/s.exec(functionOverrideUpdate)![1]) as {
       type: string;
       name: string;
       sql: string;
@@ -116,7 +116,7 @@ const findSql = (label: string, predicate: (statement: string) => boolean): stri
 };
 
 const parseOverrideValue = (statement: string): { type: string; name: string; sql: string } =>
-  JSON.parse(statement.match(/'(\{.+\})'::jsonb/s)![1]) as { type: string; name: string; sql: string };
+  JSON.parse(/'(\{.+\})'::jsonb/s.exec(statement)![1]) as { type: string; name: string; sql: string };
 
 // This migration created album_space_asset_delete_audit (function + statement AFTER DELETE
 // trigger) but nothing was ever registered in gallery-functions.ts / on AlbumSpaceAssetTable, so every DB
@@ -384,7 +384,7 @@ describe('1798200000000-DropLibraryCreateId override parity', () => {
 
     expect(executedFunctionDdl).toBe(library_after_insert.expression);
 
-    const overrideValue = JSON.parse(functionOverrideUpdate.match(/SET "value" = '(.+)'::jsonb/s)![1]) as {
+    const overrideValue = JSON.parse(/SET "value" = '(.+)'::jsonb/s.exec(functionOverrideUpdate)![1]) as {
       type: string;
       name: string;
       sql: string;
