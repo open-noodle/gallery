@@ -50,7 +50,7 @@ If both are silent, the Flutter app's behavior is the answer. **Target:** Flutte
 | 3 | iOS 26 added `BGContinuedProcessingTask`: started by the user in front, keeps running after leaving, with progress the system shows and the user can cancel. It can be expired under load or if it seems stalled | "Back up now" and the first backup |
 | 4 | Otherwise: refresh tasks of seconds, processing tasks when the system likes, and transfers handed to a background `URLSession`, which needs each body as a file on disk | 4.5 promises only this |
 | 5 | Today's app hashes the current resource and uploads a file obtained another way | One reader for both here (4.5) |
-| 6 | Server rows carry the photo's iCloud id, so a new phone gets hashes without reading files (`reconcileHashesFromCloudId`) | Kept, but such a hash is **inherited**. It shows as backed up, as today, because the match needs the same iCloud photo, edit time, creation date and place. It is re-hashed when the file is local and the phone charges, counted apart by Verify, and never enough to free a device copy |
+| 6 | Server rows carry the photo's iCloud id, so a new phone gets hashes without reading files (`reconcileHashesFromCloudId`) | Kept, but such a hash is **inherited**. It shows as backed up, as today, because the match needs the same iCloud photo, edit time, creation date and place, to the second, which is all the other app stores. It is re-hashed when the file is local and the phone charges, counted apart by Verify, and never enough to free a device copy |
 | 7 | With iCloud Photos on, deleting a photo on the device deletes it from iCloud and the person's other devices | Every device-delete text says so (16d, 33) |
 | 8 | Local identifiers do not survive a move to another phone | Databases and token never leave the device in backups |
 | 9 | The system ends a suspended app that holds a lock on a file in a shared container | No SQLite in the app group (4.1) |
@@ -98,11 +98,11 @@ Top-level `gallery-ios/`, listed in `docs/fork/ownership.yml`, on a branch `feat
 
 ### 3.6 Local database
 
-Criteria as Android 3.5: the space timeline as SQL close to the original, partial indexes, `WITHOUT ROWID`, being told about every table a query reads, a 200,000-row index in budget, tests on the Mac. **A thin layer of our own, as Android built (about 400 lines), over one SQLite bundled for Mac, simulator and device.** GRDB learns of changes through SQLite's update hook, which is not called for `WITHOUT ROWID` tables (SDK header), and every link table is one; the system's SQLite differs between 26.5, 27.2 and the Mac, and query plans are pinned. Tables read come from `EXPLAIN`, a write counts if `total_changes()` moved; a test per table.
+Criteria as Android 3.5: the space timeline as SQL close to the original, partial indexes, `WITHOUT ROWID`, being told about every table a query reads, a 200,000-row index in budget, tests on the Mac. **A thin layer of our own, as Android built (about 400 lines), over one SQLite bundled for Mac, simulator and device.** GRDB learns of changes through SQLite's update hook, which is not called for `WITHOUT ROWID` tables (SDK header), and every link table is one; the system's SQLite differs between 26.5, 27.2 and the Mac, and query plans are pinned. `fullfsync` is on, because `synchronous=FULL` alone stays in an Apple drive's cache. Tables read come from `EXPLAIN`, a write counts if `total_changes()` moved; a test per table.
 
 Schema from Android's slices 6a and 6b: 16-byte ids, row identity and its sequence, marks instead of emptying tables, the timeline's legs as separate queries combined in code, Drift's own query as the oracle on random worlds. Remembered before freezing it: `TileFlags` needs bits for GIF and the space badge.
 
-**The device half is different here and is measured first in 6a.** Android has one album per file and its index relies on that. iOS has several albums per photo, and everything not excluded shows: a membership table, with "shows" and "selected" derived per account.
+**The device half is different here and is measured first in 6a.** Android has one album per file and its index relies on that. iOS has several albums per photo, and everything not excluded shows: a membership table without Recents (every photo that is not shared is in it), with "shows" and "selected" derived when read and nothing kept per account. Measured on a Mac and a simulator: `research/2026-12-01-native-ios-database-spike.md`.
 
 ## 4. Architecture
 
