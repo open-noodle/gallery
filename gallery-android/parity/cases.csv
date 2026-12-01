@@ -493,6 +493,21 @@ mobile/test/repositories/upload_repository_test.dart > a server error response i
 mobile/test/repositories/upload_repository_test.dart > resends once when the first send dies before a response,db17a73b50ca,1,8,todo,,
 mobile/test/services/action.service_test.dart > ActionService.updateRating > calls both repositories with null to clear rating,067df9fd3e0b,1,16,todo,,
 mobile/test/services/action.service_test.dart > ActionService.updateRating > calls both repositories with the given rating,b55143d8fdd4,1,16,todo,,
+mobile/test/services/auth.service_test.dart > demoLogin > Should delegate to auth API repository,01f964d42389,1,5,ported,,kotlin_test: SignInTest
+mobile/test/services/auth.service_test.dart > logout > Should clear local data even on server error,c3a6fcd05b9b,1,5,ported,,kotlin_test: SignInTest
+mobile/test/services/auth.service_test.dart > logout > Should logout user,da050b68cb37,1,5,ported,,kotlin_test: SignInTest
+mobile/test/services/auth.service_test.dart > setOpenApiServiceEndpoint > Should handle error when setting external connection,e131e36dcb92,1,29,todo,,Endpoint switching
+mobile/test/services/auth.service_test.dart > setOpenApiServiceEndpoint > Should handle error when setting local connection,d31fa40a1bf8,1,29,todo,,Endpoint switching
+mobile/test/services/auth.service_test.dart > setOpenApiServiceEndpoint > Should not read Wi-Fi name before automatic endpoint location disclosure consent,1828ef8e30c2,1,29,todo,,Endpoint switching
+mobile/test/services/auth.service_test.dart > setOpenApiServiceEndpoint > Should return null if auto endpoint switching is disabled,32d86b4043b1,1,29,todo,,Endpoint switching
+mobile/test/services/auth.service_test.dart > setOpenApiServiceEndpoint > Should set external endpoint if wifi name not matching,e12004e41022,1,29,todo,,Endpoint switching
+mobile/test/services/auth.service_test.dart > setOpenApiServiceEndpoint > Should set local connection if wifi name matches,3d2324d33281,1,29,todo,,Endpoint switching
+mobile/test/services/auth.service_test.dart > setOpenApiServiceEndpoint > Should set second external endpoint if the first throw ApiException,308d36fd9a81,1,29,todo,,Endpoint switching
+mobile/test/services/auth.service_test.dart > setOpenApiServiceEndpoint > Should set second external endpoint if the first throw any error,7982499f7e93,1,29,todo,,Endpoint switching
+mobile/test/services/auth.service_test.dart > validateServerUrl > Should resolve HTTP endpoint,cb3b71fffd4d,1,5,ported,,"kotlin_test: DiscoveryTest, SignInTest"
+mobile/test/services/auth.service_test.dart > validateServerUrl > Should resolve HTTPS endpoint,007b0b69edd7,1,5,ported,,"kotlin_test: DiscoveryTest, SignInTest"
+mobile/test/services/auth.service_test.dart > validateServerUrl > Should throw error on invalid URL,4b38aacaebcc,1,5,ported,,"kotlin_test: DiscoveryTest, SignInTest"
+mobile/test/services/auth.service_test.dart > validateServerUrl > Should throw error on unreachable server,45724cee45c0,1,5,ported,,"kotlin_test: DiscoveryTest, SignInTest"
 mobile/test/services/background_upload.service_test.dart > Server Info - cloudId and eTag metadata > should NOT include metadata on Android regardless of server version,b3455618608c,1,8,todo,,
 mobile/test/services/background_upload.service_test.dart > Server Info - cloudId and eTag metadata > should NOT include metadata when cloudId is null even on iOS with server 2.4+,c6b44cf93bc6,1,8,todo,,
 mobile/test/services/background_upload.service_test.dart > Server Info - cloudId and eTag metadata > should include cloudId and eTag metadata on iOS when server version is 2.4+,890327be8d8f,1,8,todo,,
@@ -683,6 +698,27 @@ mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > pr
 mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > skips albums with no assets to hash,c971d66ac895,1,7,todo,,
 mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > skips empty batches,111ec51e2663,1,7,todo,,
 mobile/test/unit/services/hash_service_test.dart > HashService > hashAssets > uses allowNetworkAccess based on album backup selection,1af2e64582b2,1,7,todo,,
+mobile/test/unit/utils/semver_test.dart > SemVer > Compares equal versions correctly,edcae4ef78b2,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Compares major version correctly,cf933ccbf606,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Compares minor version correctly,eb8fa85d65ff,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Compares patch version correctly,780c3b6779ec,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Equal prerelease versions compare as equal,b79625672326,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Final release outranks its prerelease of the same version,146d4394c08b,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Gives correct major difference type,913528d819fe,1,12,todo,,"Update notice, the only user of difference types"
+mobile/test/unit/utils/semver_test.dart > SemVer > Gives correct minor difference type,8245c7b42448,1,12,todo,,"Update notice, the only user of difference types"
+mobile/test/unit/utils/semver_test.dart > SemVer > Gives correct patch difference type,e1b0977b6eea,1,12,todo,,"Update notice, the only user of difference types"
+mobile/test/unit/utils/semver_test.dart > SemVer > Gives null difference type for equal versions,8e6878cb681c,1,12,todo,,"Update notice, the only user of difference types"
+mobile/test/unit/utils/semver_test.dart > SemVer > Higher major outranks a prerelease regardless of ordinal,7416f38c6ca0,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Invalid rc suffixes parse without error and have null prerelease,d846db3f598d,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Orders later prerelease above earlier prerelease,e9675bd362aa,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Parses prerelease ordinal from -rc strings,907abf95d48d,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Parses valid semantic version strings correctly,24f0737adcfe,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Parses versions with leading v correctly,ccbdcb540081,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Plain version string has null prerelease,991e8e2a3f16,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > Reports prerelease difference type,f66387455c04,1,12,todo,,"Update notice, the only user of difference types"
+mobile/test/unit/utils/semver_test.dart > SemVer > Throws FormatException for invalid version strings,c9797d44ab33,1,5,changed,Null instead of an exception,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > toString includes prerelease suffix when present,ecb64e27dee7,1,5,ported,,kotlin_test: ServerFactsTest
+mobile/test/unit/utils/semver_test.dart > SemVer > toString returns correct format,32476aaf2f1f,1,5,ported,,kotlin_test: ServerFactsTest
 mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > drops only the viewer-role albums and preserves order,8df21ec20586,1,17,todo,,
 mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > returns an empty list unchanged,e3931366ca18,1,17,todo,,
 mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > returns an empty list when every album is viewer-role,f851c69f57b2,1,17,todo,,

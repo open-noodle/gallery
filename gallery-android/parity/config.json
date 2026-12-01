@@ -30,7 +30,9 @@
     "mobile/test/utils/*permissions*_test.dart",
     "mobile/test/gallery/spaces/space_member_permissions_test.dart",
     "mobile/test/gallery/remove_from_spaces_action_test.dart",
-    "mobile/test/presentation/widgets/bottom_sheet/*"
+    "mobile/test/presentation/widgets/bottom_sheet/*",
+    "mobile/test/services/auth.service_test.dart",
+    "mobile/test/unit/utils/semver_test.dart"
   ],
   "collapseOverPerGroup": 150,
   "defaultClass": "pure",
