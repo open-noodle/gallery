@@ -85,7 +85,7 @@ struct Toast: Identifiable {
       return
     }
     let t = top.clamped(0, lib.size - 1), m = Int(lib.month[t])
-    let day = mode == 2 && view?.dayLabels == true ? Day.long(Int(lib.day[t])) : nil
+    let day = mode == 2 ? view?.dayRange : nil
     if day != titleDay { titleDay = day }
     if m == titleMonth { return }
     let now = CACurrentMediaTime()

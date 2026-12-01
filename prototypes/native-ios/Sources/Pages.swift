@@ -4,6 +4,8 @@ import UIKit
 /// A block of rows drawn into one surface. Dense levels show a handful of these instead of thousands of textures.
 final class Page {
   let g: GridLayout, first: Int, until: Int, scale: Double
+  /// Empty cells before the first photo.
+  let skip: Int
   let rows: Int, width: Int, height: Int // pixels
   private let stride: Int
 
@@ -18,14 +20,15 @@ final class Page {
   var dead = false
   var complete = false
 
-  init(_ g: GridLayout, _ first: Int, _ until: Int, _ scale: Double) {
+  init(_ g: GridLayout, _ first: Int, _ until: Int, _ scale: Double, skip: Int) {
+    self.skip = skip
     self.g = g
     self.first = first
     self.until = until
     self.scale = scale
     let n = until - first
     left = n
-    rows = (n + g.cols - 1) / g.cols
+    rows = (n + skip + g.cols - 1) / g.cols
     width = Int((Double(g.cols) * g.pitch * scale).rounded(.up))
     height = Int((Double(rows) * g.pitch * scale).rounded(.up))
     // Photos arrive scattered over the page, so a screen dissolves in rather than filling block by block.
@@ -42,8 +45,8 @@ final class Page {
     var px = [UInt32](repeating: 0, count: g.cols * rows)
     let empty = UInt32(0)
     for v in 0..<px.count {
-      let k = g.rtl ? v - v % g.cols + g.cols - 1 - v % g.cols : v
-      px[v] = first + k < until ? 0xFF00_0000 | g.lib.color[first + k] : empty
+      let k = (g.rtl ? v - v % g.cols + g.cols - 1 - v % g.cols : v) - skip
+      px[v] = k >= 0 && first + k < until ? 0xFF00_0000 | g.lib.color[first + k] : empty
     }
     let w = g.cols, h = rows
     return px.withUnsafeMutableBytes {
@@ -55,7 +58,7 @@ final class Page {
   }()
 
   func rect(_ i: Int) -> CGRect {
-    let k = i - first
+    let k = i - first + skip
     return CGRect(x: g.x(k % g.cols) * scale, y: Double(k / g.cols) * g.pitch * scale, width: g.cell * scale, height: g.cell * scale)
   }
 }

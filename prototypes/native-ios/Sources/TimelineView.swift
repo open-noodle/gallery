@@ -158,9 +158,9 @@ final class LevelLayer: Still {
         if level >= PAGED {
           let n = Pages.rowsPerPage(g)
           for b in (r0 / n)...(r1 / n) {
-            let f = start + b * n * g.cols
+            let f = max(start, start + b * n * g.cols - g.lead)
             keepP.insert(f)
-            let l = page(f, min(end, f + n * g.cols), top + Double(b * n) * g.pitch)
+            let l = page(f, min(end, start + (b + 1) * n * g.cols - g.lead), top + Double(b * n) * g.pitch, b == 0 ? g.lead : 0)
             wantPages.append(l.page)
             first = min(first, f)
             last = max(last, l.page.until - 1)
@@ -169,7 +169,7 @@ final class LevelLayer: Still {
           for row in r0...r1 {
             for col in colA...max(colA, colB) {
               // Past the edges the row simply continues, so a pinch never uncovers blank margins.
-              let i = start + row * g.cols + (g.rtl ? g.cols - 1 - col : col)
+              let i = start + row * g.cols + (g.rtl ? g.cols - 1 - col : col) - g.lead
               if i < start || i >= end { continue }
               let key = i * 4 + (col < 0 ? 1 : col >= g.cols ? 2 : 0)
               keepT.insert(key)
@@ -205,7 +205,7 @@ final class LevelLayer: Still {
       headPool.append(h)
       heads[k] = nil
     }
-    if g.flow { label(lo, hi) }
+    if g.flow && !(g.group == .day && view.dates == 2) { label(lo, hi) }
     // Pages just outside stay for a moment, so turning back costs nothing.
     if pages.count > keepP.count + 6 {
       let mid = (lo + hi) / 2 - base
@@ -226,10 +226,10 @@ final class LevelLayer: Still {
       let a = g.markOf(g.at(0, max(0, lo))), z = g.at(g.width - 1, max(0, hi))
       var k = a, lastRow = -1, end = 0.0
       while k < g.marks.count && g.marks[k] <= z {
-        let i = g.marks[k], row = i / g.cols
-        let column = g.group == .month
+        let i = g.marks[k], row = g.slot(i) / g.cols
+        let column = g.group != .day
         // Months that start in one row share its place on the edge; the rows below belong to the last of them.
-        if column && k + 1 < g.marks.count && g.marks[k + 1] / g.cols == row {
+        if column && k + 1 < g.marks.count && g.slot(g.marks[k + 1]) / g.cols == row {
           k += 1
           continue
         }
@@ -266,9 +266,9 @@ final class LevelLayer: Still {
     }
   }
 
-  func page(_ f: Int, _ until: Int, _ y: Double) -> PageLayer {
+  func page(_ f: Int, _ until: Int, _ y: Double, _ skip: Int) -> PageLayer {
     if let l = pages[f] { return l }
-    let l = PageLayer(Page(g, f, until, view.look.scale), gapMask: gapMask, scale: view.look.scale)
+    let l = PageLayer(Page(g, f, until, view.look.scale, skip: skip), gapMask: gapMask, scale: view.look.scale)
     l.position = CGPoint(x: 0, y: y - base)
     l.mark(view.chosen, hidden: view.absent, view.look)
     pageBox.addSublayer(l)
@@ -283,8 +283,8 @@ final class LevelLayer: Still {
       let s = g.sectionAt(y), n = Pages.rowsPerPage(g)
       let b = Int(max(0, y - g.tops[s] - g.header) / g.pitch) / n
       if b * n >= g.rows(s) { continue }
-      let f = g.starts[s] + b * n * g.cols
-      out.append(page(f, min(g.end(s), f + n * g.cols), g.tops[s] + g.header + Double(b * n) * g.pitch).page)
+      let f = max(g.starts[s], g.starts[s] + b * n * g.cols - g.lead)
+      out.append(page(f, min(g.end(s), g.starts[s] + (b + 1) * n * g.cols - g.lead), g.tops[s] + g.header + Double(b * n) * g.pitch, b == 0 ? g.lead : 0).page)
     }
     return out
   }
@@ -327,13 +327,18 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
   var badges = true
   var selectable = true
   var always = false
-  /// 0 headings, 1 labels when dense, 2 labels everywhere.
+  /// 0 headings, 1 labels when dense, 2 no headings at all.
   var dates = 1
   private var calm: Bool { dates > 0 }
-  func flows(_ l: Int) -> Bool { l < last && (dates == 2 || (dates == 1 && l >= 3)) }
+  func flows(_ l: Int) -> Bool { dates == 2 || (dates == 1 && l >= 3 && l < last) }
   /// The furthest out, years are blocks with a gap between them: a label would turn up anywhere.
-  func gaps(_ l: Int) -> Bool { calm && l == last }
-  var dayLabels: Bool { flows(settled) && settled < 3 }
+  func gaps(_ l: Int) -> Bool { dates == 1 && l == last }
+  /// The days on screen, where nothing in the grid says so.
+  var dayRange: String? {
+    guard dates == 2, mixed[settled] == .day, let lib, lib.size > 0, bounds.width > 0, topIndex >= 0, topIndex < lib.size else { return nil }
+    let z = layout(settled).at(rtl ? 0 : bounds.width - 1, offset + bounds.height - 130)
+    return Day.range(Int(lib.day[max(topIndex, z)]), Int(lib.day[topIndex]))
+  }
   var rtl = false
   var head: Double = 60 { didSet { if head != oldValue { relayout() } } }
   /// Scrolls with the photos, above the first section.
@@ -438,6 +443,8 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
   private let cells: [Double] = [190, 132, 100, 60, 36, 22]
   private let mixed: [Group] = [.day, .day, .day, .month, .month, .year]
   private var layouts: [GridLayout?] = Array(repeating: nil, count: 6)
+  private var leads = [Int](repeating: 0, count: 6)
+  private var cellCol = [Double](repeating: 0, count: 6)
   private var levels: [Int: LevelLayer] = [:]
   private let last = 5
   private(set) var settled = 2
@@ -452,7 +459,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     let group: Group = gaps(l) ? .year : always ? .day : mixed[l]
     let g = GridLayout(
       lib!, width: bounds.width, cols: max(2, Int((bounds.width / cells[l]).rounded())), gap: l >= 4 ? 1 : 2, group: group,
-      header: flows(l) ? 0 : gaps(l) ? 68 : group == .day ? 54 : group == .month ? 62 : 88, top: padTop, bottom: foot, rtl: rtl, flow: flows(l), gaps: gaps(l)
+      header: flows(l) ? 0 : gaps(l) ? 68 : group == .day ? 54 : group == .month ? 62 : 88, top: padTop, bottom: foot, rtl: rtl, flow: flows(l), gaps: gaps(l), lead: leads[l]
     )
     layouts[l] = g
     return g
@@ -471,6 +478,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
   func relayout() {
     guard let lib, bounds.width > 0 else { return }
+    leads = [Int](repeating: 0, count: 6)
     let keep = lib.size > 0 && offset > 30 && layouts[settled] != nil ? layout(settled).at(0, offset + bounds.height / 3) : -1
     layouts = Array(repeating: nil, count: 6)
     for l in levels.values { l.clear() }
@@ -663,12 +671,14 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
   /// Nothing moves: get ready for a pinch outwards, around the middle of the screen.
   private func rest() {
-    guard let lib, lib.size > 0, !zooming, abs(offset - restAt) < 1, settled < last, bounds.width > 0 else { return }
+    guard let lib, lib.size > 0, !zooming, abs(offset - restAt) < 1, bounds.width > 0 else { return }
+    if leads[settled] != 0 && offset + head < layout(settled).first + layout(settled).pitch { straighten() }
     // What is on screen comes first.
     if levels[settled]?.finished != true {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.rest() }
       return
     }
+    if settled == last { return }
     let mid = layout(settled).at(bounds.width / 2, offset + bounds.height * 0.45), g = layout(settled + 1)
     let n = Int(bounds.height / g.pitch + 2) * g.cols
     let a = max(0, mid - n / 2), b = min(lib.size, mid + n / 2)
@@ -730,13 +740,11 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
       // Two layouts, both scaled so the pinched photo has the same size and place in each, cross-faded.
       let a = Int(zoom.rounded(.down)).clamped(0, last), b = min(last, a + 1), f = zoom - Double(a)
       let la = layout(a), lb = layout(b), pitch = pitchAt(zoom)
-      // The pinched photo has another column at every density; following it would slide everything sideways. Instead
-      // the cell under the fingers is a cell of both grids, so every cell lies on a cell and only fades to another photo.
+      // Every cell of one grid lies on a cell of the other (align), so photos fade in place and nothing slides.
       var ca = 0.0, cb = 0.0, px = 0.0
       if calm {
-        ca = (fingerX / la.pitch).rounded(.down)
-        let phase = fingerX / la.pitch - ca, n = (fingerX / lb.pitch).rounded(.down)
-        cb = [n - 1, n, n + 1].filter { $0 >= 0 }.min { abs(fingerX / lb.pitch - $0 - phase) < abs(fingerX / lb.pitch - $1 - phase) }!
+        ca = cellCol[a]
+        cb = cellCol[b]
         px = ca * la.pitch + (cb * lb.pitch - ca * la.pitch) * f
       } else {
         let ax = la.left(anchor) + la.cell / 2, bx = lb.left(anchor) + lb.cell / 2
@@ -778,13 +786,13 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
           blend = f > 0.5 ? 1 : 0
           waited = 0
         }
-        let want: Double = f > 0.5 ? 1 : 0
+        // Follows the fingers, but never faster than a fade, and not before the other level has its pictures.
+        let t = ((f - 0.18) / 0.64).clamped(0, 1), want = t
         if blend != want {
-          waited += dt
-          if blend != 0 && blend != 1 || waited > 0.45 || (want == 1 ? levels[b]?.ready ?? true : x.ready) {
-            let d = dt / (Policy.reduced ? 0.02 : 0.26)
+          if (blend > 0.02 && blend < 0.98) || waited > 0.45 || (want > blend ? levels[b]?.ready ?? true : x.ready) {
+            let d = dt / (Policy.reduced ? 0.02 : 0.24)
             blend = want > blend ? min(want, blend + d) : max(want, blend - d)
-          }
+          } else { waited += dt }
         } else { waited = 0 }
       }
       let q = calm ? blend : f
@@ -920,6 +928,45 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     }
   }
 
+  /// Before a pinch: every other density is made to start where it must for the photo under the fingers to have the same
+  /// neighbours in the same cells. The row under the fingers then never changes; the other rows only fade.
+  private func align() {
+    let g = layout(settled), c = g.slot(anchor) % g.cols
+    let v = g.rtl ? g.cols - 1 - c : c
+    let phase = (fingerX / g.pitch - Double(v)).clamped(0, 1)
+    // With the top of the list on screen, a first row that starts half-way would be seen.
+    let top = offset + head < g.first + g.pitch
+    for l in 0...last {
+      if l == settled {
+        cellCol[l] = Double(v)
+        continue
+      }
+      let o = layout(l)
+      let n = Int((fingerX / o.pitch - phase).rounded()).clamped(0, o.cols - 1)
+      cellCol[l] = Double(n)
+      let want = top || !o.flow ? 0 : (((o.rtl ? o.cols - 1 - n : n) - anchor) % o.cols + o.cols) % o.cols
+      if o.lead != want {
+        leads[l] = want
+        layouts[l] = o.starting(at: want)
+        levels[l]?.clear()
+        levels[l] = nil
+      }
+    }
+  }
+
+  /// Back at the top of the list, the first row starts at the edge again. A fade, and only when nothing moves.
+  private func straighten() {
+    guard settled <= last, leads[settled] != 0, !zooming, let old = levels[settled] else { return }
+    leads[settled] = 0
+    layouts[settled] = layout(settled).starting(at: 0)
+    levels[settled] = nil
+    applySize()
+    old.zPosition = 3
+    covering += 1
+    render()
+    leave(old, for: settled, since: CACurrentMediaTime(), from: nil)
+  }
+
   private func beginZoom(_ p: CGPoint) {
     scroll.setContentOffset(scroll.contentOffset, animated: false)
     scroll.isScrollEnabled = false
@@ -931,6 +978,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
       anchorY = g.top(anchor) - offset - slip + g.cell / 2
       slip = 0
       zooming = true
+      if calm { align() }
     }
     zoomSpring.target = -1
     cellWant = pitchAt(zoom)

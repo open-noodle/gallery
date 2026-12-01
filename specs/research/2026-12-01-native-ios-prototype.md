@@ -65,19 +65,22 @@ opening wave, video and motion photos, stack strip, pinching together, reduced m
 
 ## Zooming in All
 
-Panel, "Dates and zooming": headings as before, **labels when dense** (default), labels everywhere. In the two label modes:
+Panel, "Dates and zooming": headings as before, **labels when dense** (default), no headings at all (the range of days under the title, chips for
+months and years). In the last two:
 
 - The two middle dense levels are one unbroken flow without headings or half-empty rows. Months are light chips in a
   column down the leading edge, at the row where each starts (owner, after a screenshot of another app); a long press on one selects
   the month (not tested).
 - The furthest level is a block per year with a gap and the year in it. The newest year has no heading, so nothing shifts on the way out.
 - Dates of either kind fade out when a pinch starts and return when it settles.
-- The two grids swap in a 150 ms dissolve past the middle, on its own clock, and only once the incoming one has pictures (at most 0.5 s).
+- The fade never runs faster than 240 ms and waits until the incoming grid has pictures (at most 0.5 s).
   The outgoing one has an opaque background, so there is no double exposure.
 - 64 px squares of photos seen lately are kept in memory (64 MB), and the next denser level is prepared while nothing moves and the
   current one is complete. Without that, a short dissolve uncovers colour blocks.
-- Photos do not slide sideways (owner). The pinched photo has another column at every density, so it is not followed: the cell under the
-  fingers is a cell of both grids, every cell lies on a cell, and only its photo fades to another, over 260 ms.
+- Photos do not slide sideways (owner; the model is Apple Photos, from a recording). Before a pinch every other unbroken density is made
+  to start part-way along its first row, so that the pinched photo and its neighbours sit in the same cells at both. That row never
+  changes; the others fade in place, following the fingers. The first row straightens once the top of the list is at rest on screen.
+  Day headings and year gaps restart their rows, so a step to or from them cannot do this.
 - Both ends of the list stay pinned, so nothing snaps back after a pinch.
 
 Left: the densest level on an iPad is about 2,000 photos, so part of the screen is still colours for around half a second. An on-disk cache

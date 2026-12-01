@@ -407,11 +407,11 @@ final class LabelLayer: Still {
     mark = k
     let i = g.marks[k], lib = g.lib, c = Day.civil(Int(lib.day[i]))
     anchorPoint = .zero
-    if g.group == .month {
+    if g.group != .day {
       // A light chip in a column down the edge: the month to read, the year to place it.
       let font = UIFont.systemFont(ofSize: 17, weight: .semibold)
-      let t = NSMutableAttributedString(string: Day.shortMonths[c.m - 1], attributes: [.font: font, .foregroundColor: UIColor(white: 0.06, alpha: 1)])
-      t.append(NSAttributedString(string: " \(c.y)", attributes: [.font: UIFont.systemFont(ofSize: 17, weight: .regular), .foregroundColor: UIColor(white: 0.42, alpha: 1)]))
+      let t = NSMutableAttributedString(string: g.group == .year ? "\(c.y)" : Day.shortMonths[c.m - 1], attributes: [.font: font, .foregroundColor: UIColor(white: 0.06, alpha: 1)])
+      if g.group == .month { t.append(NSAttributedString(string: " \(c.y)", attributes: [.font: UIFont.systemFont(ofSize: 17, weight: .regular), .foregroundColor: UIColor(white: 0.42, alpha: 1)])) }
       let ts = t.size()
       let size = CGSize(width: ceil(ts.width) + 18, height: 29)
       contents = Marks.image("month\(t.string)", size, look.scale) { _ in

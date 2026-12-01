@@ -42,7 +42,7 @@ struct PanelView: View {
           Picker("Dates and zooming", selection: $p.dates) {
             Text("Headings, as before").tag(0)
             Text("Labels when dense").tag(1)
-            Text("Labels everywhere").tag(2)
+            Text("No headings").tag(2)
           }
           Picker("D9. How a photo lands", selection: $p.landing) {
             Text("Energetic, like today").tag(0)

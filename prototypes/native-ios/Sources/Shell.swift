@@ -30,6 +30,8 @@ struct Root: View {
     .task {
       if UserDefaults.standard.bool(forKey: "zoomtest") {
         // Steps through the densities by itself, for recordings.
+        try? await Task.sleep(for: .seconds(1))
+        app.photos.view?.jump(UserDefaults.standard.integer(forKey: "zoomfrom"))
         for z in [1, 2, 3, 4, 5, 4, 3, 2] {
           try? await Task.sleep(for: .seconds(1.6))
           app.photos.view?.zoomTo(z)

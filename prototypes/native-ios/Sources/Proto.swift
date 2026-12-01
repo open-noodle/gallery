@@ -61,7 +61,7 @@ enum LibraryLook: Int, CaseIterable {
   var fps: Bool { get { flag("fps") } set { set("fps", newValue ? 1 : 0) } }
 
   // Open decisions shared with Android.
-  /// How All shows dates: headings as they were, labels on photos when dense, labels everywhere.
+  /// How All shows dates: headings as they were, labels on photos when dense, no headings at all.
   var dates: Int { get { get("dates", 1) } set { set("dates", newValue) } }
   var landing: Int { get { get("landing", 0) } set { set("landing", newValue) } } // energetic, between, soft
   var reducedKeepsFades: Bool { get { flag("d12", true) } set { set("d12", newValue ? 1 : 0) } }

@@ -54,6 +54,14 @@ enum Day {
     return "\(c.d) \(months[c.m - 1]) \(c.y)"
   }
 
+  static func range(_ a: Int, _ b: Int) -> String {
+    let x = civil(a), y = civil(b)
+    func m(_ k: Int) -> String { shortMonths[k - 1] }
+    if a == b { return "\(x.d) \(m(x.m)) \(x.y)" }
+    if x.y == y.y && x.m == y.m { return "\(x.d) – \(y.d) \(m(y.m)) \(y.y)" }
+    return x.y == y.y ? "\(x.d) \(m(x.m)) – \(y.d) \(m(y.m)) \(y.y)" : "\(x.d) \(m(x.m)) \(x.y) – \(y.d) \(m(y.m)) \(y.y)"
+  }
+
   static func month(_ m: Int) -> String { "\(months[m % 12]) \(m / 12)" }
 }
 
