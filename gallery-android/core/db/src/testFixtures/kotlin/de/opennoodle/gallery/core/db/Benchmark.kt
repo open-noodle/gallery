@@ -117,7 +117,10 @@ class Benchmark(private val driver: SQLiteDriver, private val dir: File, private
 
   private suspend fun reset(db: CoreDatabase) {
     measure("begin a reset", 1) { db.write { beginReset() } }
-    measure("sweep everything after a reset", 1) { db.write { completeSync(seed.session, 1).also { check(it > 400_000) } } }
+    db.write { for (table in RemoteTable.entries) execute("UPDATE ${table.table} SET mark = (SELECT mark FROM sync_state)") }
+    measure("sweep when everything came back", 1) { db.write { completeSync(seed.session, 1).also { check(it == 0) } } }
+    db.write { beginReset() }
+    measure("sweep when nothing came back", 1) { db.write { completeSync(seed.session, 1).also { check(it > 400_000) } } }
     measure("snapshot of the device alone", 3) { db.read { MainTimeline(seed.account).snapshot(this, 1) } }
   }
 

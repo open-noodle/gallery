@@ -34,8 +34,9 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
       var row = 0
       while (step()) {
         if (row++ and 0xfff == 0) coroutineContext.ensureActive()
-        val key = getLong(KEY)
-        if (!paths.shows(key, getLong(OWNER))) continue
+        val packed = getLong(KEY)
+        val key = packed shr OWNER_BITS
+        if (!paths.shows(key, packed and OWNER_MASK)) continue
         val tile = getLong(TILE)
         // The instant is only looked at where a device file could come in between.
         while (next < device.size && device.isBefore(next, key, tile) { getLong(CREATED) }) out.add(device.keys[next], device.tiles[next++])
@@ -53,7 +54,7 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
   fun retiled(sql: Sql, snapshot: IndexSnapshot, rows: Set<Long>, version: Long): IndexSnapshot? {
     val colors = snapshot.colors.copyOf()
     val flags = snapshot.flags.copyOf()
-    val wanted = LongSet(rows.size)
+    val wanted = RowSet()
     rows.forEach(wanted::add)
     for (position in 0 until snapshot.size) {
       val key = snapshot.keyLow(position)
@@ -71,7 +72,8 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     private const val KEY = 0
     private const val TILE = 1
     private const val CREATED = 2
-    private const val OWNER = 3
+    private const val OWNER_BITS = 2
+    private const val OWNER_MASK = 3L
     internal const val MINE = 0L
     internal const val PARTNERS = 1L
 
@@ -81,9 +83,12 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     /** Partners of the viewer (?1) who share into the timeline. */
     private const val OWNERS = "(SELECT shared_by_id FROM partner WHERE shared_with_id = ?1 AND in_timeline = 1)"
 
-    /** Nothing but the timeline is displayed: not locked, archived, hidden or trashed assets, on whatever path. */
+    /**
+     * The key and whose it is come as one number: a column costs a call into native code per row. Nothing but the timeline is
+     * displayed: not locked, archived, hidden or trashed assets, on whatever path.
+     */
     internal val REMOTE = """
-      SELECT r.row_key, r.tile, r.created_at, CASE WHEN r.owner_id = ?1 THEN 0 WHEN r.owner_id IN $OWNERS THEN 1 ELSE 2 END
+      SELECT (r.row_key << 2) | CASE WHEN r.owner_id = ?1 THEN 0 WHEN r.owner_id IN $OWNERS THEN 1 ELSE 2 END, r.tile, r.created_at
       FROM remote_asset r
       LEFT JOIN stack s ON s.id = r.stack_id
       WHERE r.deleted_at IS NULL AND r.visibility = 'timeline'
@@ -166,9 +171,9 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
 
   /** Which server rows show, as sets of row keys. */
   private class SpacePaths(sql: Sql, viewer: ByteArray, private val view: LibraryView) {
-    private val shown = LongSet(1024)
-    private val hidden = LongSet(1024)
-    private val any = LongSet(1024)
+    private val shown = RowSet()
+    private val hidden = RowSet()
+    private val any = RowSet()
 
     init {
       for (paths in listOf(DIRECT_PATHS, ALBUM_PATHS, LIBRARY_PATHS)) {
@@ -190,7 +195,7 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
 
   /** The device files that show, in order, and the server rows that some file is a copy of. */
   private class DeviceFiles(sql: Sql, viewer: ByteArray, account: AccountKey?, view: LibraryView) {
-    val copied = LongSet(1024)
+    val copied = RowSet()
     var size = 0
       private set
     var keys = LongArray(1024)
@@ -203,7 +208,7 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
       val id = account?.let { key ->
         sql.single("SELECT id FROM account WHERE user_id = ?1 AND local = ?2", key.userId, key.local) { it.long(0) }
       }
-      val covered = LongSet(1024)
+      val covered = RowSet()
       sql.use(COPIES, arrayOf(viewer, id)) {
         while (step()) {
           if (!isNull(1)) copied.add(getLong(1))
@@ -269,29 +274,20 @@ private class IndexBuilder(private val version: Long, expected: Int) {
   )
 }
 
-/** Open addressing over positive keys. Row keys start at 1. */
-internal class LongSet(expected: Int) {
-  private var table = LongArray(Integer.highestOneBit((expected + 8) * 2) * 2)
-  private var size = 0
+/** Row keys as bits. They come from one small sequence, so this is a few dozen kilobytes and stays in the cache. */
+internal class RowSet {
+  private var bits = LongArray(4096)
 
-  fun add(value: Long) {
-    if (size * 2 >= table.size) {
-      val old = table
-      table = LongArray(old.size * 2)
-      for (kept in old) if (kept != 0L) table[slot(kept)] = kept
-    }
-    val slot = slot(value)
-    if (table[slot] == 0L) size++
-    table[slot] = value
+  fun add(row: Long) {
+    val word = word(row)
+    if (word >= bits.size) bits = bits.copyOf(maxOf(word + 1, bits.size * 2))
+    bits[word] = bits[word] or (1L shl row.toInt())
   }
 
-  operator fun contains(value: Long): Boolean = table[slot(value)] != 0L
-
-  /** Where [value] is, or the empty place it belongs in. */
-  private fun slot(value: Long): Int {
-    val mask = table.size - 1
-    var i = (value * -0x61c8864680b583ebL ushr 32).toInt() and mask
-    while (table[i] != 0L && table[i] != value) i = (i + 1) and mask
-    return i
+  operator fun contains(row: Long): Boolean {
+    val word = word(row)
+    return word < bits.size && bits[word] and (1L shl row.toInt()) != 0L
   }
+
+  private fun word(row: Long) = Math.toIntExact(row shr 6)
 }
