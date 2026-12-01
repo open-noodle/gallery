@@ -104,6 +104,10 @@
       android:name=".platform.LockedShareProvider"
       android:authorities="${applicationId}.locked"
       android:exported="false"
-      android:grantUriPermissions="true" />
+      android:grantUriPermissions="true">
+      <meta-data
+        android:name="android.support.FILE_PROVIDER_PATHS"
+        android:resource="@xml/locked_files" />
+    </provider>
   </application>
 </manifest>

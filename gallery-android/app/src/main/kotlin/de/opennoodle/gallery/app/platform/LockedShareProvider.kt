@@ -13,14 +13,13 @@ import android.os.Process
 import android.provider.OpenableColumns
 import androidx.core.content.FileProvider
 import de.opennoodle.gallery.app.BuildConfig
-import de.opennoodle.gallery.app.R
 import java.io.FileNotFoundException
 
 /**
  * Locked photos for the one app they are shared with. The system's own list of apps, which would show them to whoever looks at the
  * screen, gets neither picture nor kind nor name.
  */
-class LockedShareProvider : FileProvider(R.xml.locked_files) {
+class LockedShareProvider : FileProvider() {
   private val isPreview: Boolean get() = Binder.getCallingUid().let { it != Process.myUid() && it in previewers(requireNotNull(context)) }
 
   override fun getType(uri: Uri): String? = if (isPreview) "application/octet-stream" else super.getType(uri)
