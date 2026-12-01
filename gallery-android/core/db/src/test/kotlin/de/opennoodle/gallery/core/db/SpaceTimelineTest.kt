@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.db
 
+import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.LibraryView
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue

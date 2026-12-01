@@ -150,8 +150,5 @@ interface AssetMutationsPort
 /** Albums, spaces, people. Slice 17. */
 interface CollectionsPort
 
-/** Device albums, rows and hashes. Slice 7. */
-interface DeviceCatalogPort
-
 /** Slice 6. */
 interface SyncStatusPort

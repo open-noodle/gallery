@@ -102,7 +102,7 @@ class IdentityTest {
     distinct()
     assertEquals(key, db.read { long("SELECT row_key FROM remote_asset") })
     assertNotEquals(key, edited)
-    db.write { setChecksum(edited, 2_000, millis(NOON), sha1("edited")) }
+    db.write { setChecksum(edited!!, 2_000, millis(NOON), sha1("edited")) }
     assertEquals(2, snapshot().size)
     distinct()
   }
