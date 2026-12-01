@@ -1,0 +1,115 @@
+package de.opennoodle.gallery.core.rest.connect
+
+import de.opennoodle.gallery.core.http.ApiRequest
+import de.opennoodle.gallery.core.http.HttpTransport
+import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.Capabilities
+import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.rest.ApiCaller
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
+
+@Serializable
+data class ServerVersion(val major: Int, val minor: Int, val patch: Int) : Comparable<ServerVersion> {
+  override fun compareTo(other: ServerVersion) = compareValuesBy(this, other, { it.major }, { it.minor }, { it.patch })
+  override fun toString() = "$major.$minor.$patch"
+
+  companion object {
+    fun parse(text: String): ServerVersion? {
+      val parts = text.substringBefore('-').substringBefore('+').split('.').map { it.toIntOrNull() ?: return null }
+      return if (parts.size == 3) ServerVersion(parts[0], parts[1], parts[2]) else null
+    }
+  }
+}
+
+/** Every field may be missing: older servers and stock Immich lack some. */
+@Serializable
+data class ServerFeatures(
+  val passwordLogin: Boolean? = null,
+  val oauth: Boolean? = null,
+  val trash: Boolean? = null,
+  val map: Boolean? = null,
+  val smartSearch: Boolean? = null,
+  val ocr: Boolean? = null,
+  /** Absent is not empty: a server that does not declare its types is asked by version (4.4, rule 4). */
+  val syncRequestTypes: Set<String>? = null,
+  val localTakenRange: Boolean? = null,
+  val searchOptions: Boolean? = null,
+  val spatialScene: Boolean? = null,
+  val dataSaverVideo: Boolean? = null,
+)
+
+@Serializable
+data class ServerConfig(
+  val oauthButtonText: String? = null,
+  val loginPageMessage: String? = null,
+  val trashDays: Int? = null,
+  val externalDomain: String? = null,
+  val mapDarkStyleUrl: String? = null,
+  val mapLightStyleUrl: String? = null,
+  val minFaces: Int? = null,
+)
+
+/** What a server says about itself. A part that could not be read is null, which is not the same as "no". */
+@Serializable
+data class ServerFacts(val version: ServerVersion? = null, val features: ServerFeatures? = null, val config: ServerConfig? = null) {
+  val isComplete: Boolean get() = version != null && features != null && config != null
+
+  /** Keeps what was known where [newer] could not be read. */
+  fun updatedBy(newer: ServerFacts) =
+    ServerFacts(newer.version ?: version, newer.features ?: features, newer.config ?: config)
+
+  fun capabilities(): Capabilities {
+    val features = features
+    val version = version
+    if (features == null || version == null) return Capabilities.Unknown
+    val declared = features.syncRequestTypes
+    // Fork servers count from 5.0; stock Immich is below. 5.0.0 itself has no spaces.
+    val gallery = version > ServerVersion(5, 0, 0)
+    fun syncs(type: String) = declared?.contains(type) ?: gallery
+    val available = buildSet {
+      add(Capability.Memories)
+      if (features.trash == true) add(Capability.Trash)
+      if (features.map == true) add(Capability.Map)
+      if (features.smartSearch == true) add(Capability.SmartSearch)
+      if (declared != null) add(Capability.DeclaredSyncTypes)
+      if (syncs("SharedSpacesV1")) add(Capability.SharedSpaces)
+      if (syncs("SharedSpaceAlbumsV1")) add(Capability.SpaceAlbums)
+    }
+    return Capabilities(available, loaded = true)
+  }
+
+  companion object {
+    /** Each part on its own: one that fails takes nothing with it. */
+    suspend fun load(transport: HttpTransport): ServerFacts = coroutineScope {
+      val version = async { transport.read("version", ServerVersion.serializer()) }
+      val features = async { transport.read("features", ServerFeatures.serializer()) }
+      val config = async { transport.read("config", ServerConfig.serializer()) }
+      ServerFacts(version.await(), features.await(), config.await())
+    }
+
+    private suspend fun <T> HttpTransport.read(what: String, form: DeserializationStrategy<T>): T? = try {
+      ApiCaller.json.decodeFromString(form, execute(ApiRequest("GET", listOf("server", what))))
+    } catch (_: AppException) {
+      null
+    } catch (_: SerializationException) {
+      null
+    }
+  }
+}
+
+/** Warned about, never enforced (`version_compatibility.dart`). */
+enum class VersionMismatch {
+  AppTooOld, ServerTooOld;
+
+  companion object {
+    fun of(server: ServerVersion, app: ServerVersion): VersionMismatch? = when {
+      app.major < server.major -> AppTooOld
+      app.major > server.major + 1 -> ServerTooOld
+      else -> null
+    }
+  }
+}

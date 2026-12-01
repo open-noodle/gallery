@@ -1,0 +1,218 @@
+package de.opennoodle.gallery.feature.settings
+
+import android.app.Activity
+import android.net.Uri
+import android.security.KeyChain
+import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.core.api.ClientCertificate
+import de.opennoodle.gallery.core.api.CustomHeader
+import de.opennoodle.gallery.core.api.LogLevel
+import de.opennoodle.gallery.ui.design.components.FormPage
+import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.MainButton
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.tr
+
+data class AdvancedState(
+  val level: LogLevel,
+  val headers: List<CustomHeader>,
+  val certificate: ClientCertificate?,
+  val message: CertificateMessage? = null,
+)
+
+enum class CertificateMessage { Imported, Invalid, Removed }
+
+interface AdvancedActions {
+  fun setLevel(level: LogLevel)
+  fun openHeaders()
+  fun importCertificate(file: Uri, password: String)
+  fun useInstalledCertificate(alias: String)
+  fun removeCertificate()
+}
+
+@Composable
+fun AdvancedScreen(state: AdvancedState, actions: AdvancedActions, onBack: () -> Unit, modifier: Modifier = Modifier) {
+  FormPage(modifier, tr(S.advanced), onBack) {
+    Text(
+      tr(S.advanced_settings_log_level_title, "level" to state.level.name),
+      Modifier.semantics { heading() },
+      style = MaterialTheme.typography.titleMedium,
+    )
+    Column(Modifier.selectableGroup()) {
+      for (level in LogLevel.entries) Choice(level.name, level == state.level, "level:$level") { actions.setLevel(level) }
+    }
+    Entry(
+      tr(S.advanced_settings_proxy_headers_title), "headers", tr(S.advanced_settings_proxy_headers_subtitle), actions::openHeaders,
+    )
+    Certificate(state, actions)
+  }
+}
+
+@Composable
+private fun Certificate(state: AdvancedState, actions: AdvancedActions) {
+  val activity: Activity? = LocalActivity.current
+  var file by rememberSaveable { mutableStateOf<Uri?>(null) }
+  val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file = it }
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(tr(S.client_cert_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    Text(tr(S.client_cert_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    state.certificate?.let { Text(it.name, Modifier.testTag("certificate"), style = MaterialTheme.typography.bodyLarge) }
+    OutlinedButton({ open.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("import")) {
+      Text(tr(S.client_cert_import))
+    }
+    OutlinedButton(
+      {
+        // Answers on a thread of its own, with null when the user cancels.
+        activity?.let { KeyChain.choosePrivateKeyAlias(it, { alias -> alias?.let(actions::useInstalledCertificate) }, null, null, null, null) }
+      },
+      Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("installed"),
+    ) { Text(tr(S.settings_certificate_installed)) }
+    OutlinedButton(
+      actions::removeCertificate,
+      Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("remove"),
+      enabled = state.certificate != null,
+    ) { Text(tr(S.remove)) }
+    state.message?.let {
+      val text = when (it) {
+        CertificateMessage.Imported -> tr(S.client_cert_import_success_msg)
+        CertificateMessage.Invalid -> tr(S.client_cert_invalid_msg)
+        CertificateMessage.Removed -> tr(S.client_cert_remove_msg)
+      }
+      Text(text, Modifier.testTag("message").semantics { liveRegion = LiveRegionMode.Polite })
+    }
+  }
+  file?.let { chosen ->
+    CertificatePassword(
+      onDone = {
+        file = null
+        actions.importCertificate(chosen, it)
+      },
+      onDismiss = { file = null },
+    )
+  }
+}
+
+@Composable
+private fun CertificatePassword(onDone: (String) -> Unit, onDismiss: () -> Unit) {
+  var password by remember { mutableStateOf("") }
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(tr(S.client_cert_password_title)) },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(tr(S.client_cert_password_message))
+        OutlinedTextField(
+          password, { password = it }, Modifier.testTag("certificate-password"),
+          label = { Text(tr(S.password)) },
+          singleLine = true,
+          visualTransformation = PasswordVisualTransformation(),
+          keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+        )
+      }
+    },
+    confirmButton = { TextButton({ onDone(password) }, Modifier.testTag("confirm")) { Text(tr(S.confirm)) } },
+    dismissButton = { TextButton(onDismiss) { Text(tr(S.cancel)) } },
+  )
+}
+
+/** Null when [header] can be sent. */
+enum class HeaderProblem { Empty, Invalid;
+
+  companion object {
+    private val name = Regex("[!#$%&'*+.^_`|~0-9A-Za-z-]+")
+
+    /** Both parts empty is a row not filled in, which is left out. */
+    fun of(header: CustomHeader): HeaderProblem? = when {
+      header.name.isBlank() && header.value.isBlank() -> null
+      header.name.isBlank() || header.value.isBlank() -> Empty
+      !name.matches(header.name.trim()) || header.value.trim().any { it !in ' '..'~' && it != '\t' } -> Invalid
+      else -> null
+    }
+
+    /** What is kept: trimmed, complete, the last of a repeated name. */
+    fun cleaned(headers: List<CustomHeader>): List<CustomHeader> =
+      headers.filter { it.name.isNotBlank() && it.value.isNotBlank() }
+        .map { CustomHeader(it.name.trim(), it.value.trim()) }
+        .associateBy { it.name.lowercase() }.values.toList()
+  }
+}
+
+@Composable
+fun HeadersScreen(headers: List<CustomHeader>, onSave: (List<CustomHeader>) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+  val rows = rememberSaveable(
+    saver = listSaver({ list -> list.flatMap { listOf(it.name, it.value) } }, { saved ->
+      mutableStateListOf<CustomHeader>().apply { addAll(saved.chunked(2).map { CustomHeader(it[0], it[1]) }) }
+    }),
+  ) { mutableStateListOf<CustomHeader>().apply { addAll(headers.ifEmpty { listOf(CustomHeader("", "")) }) } }
+  val problems = rows.map(HeaderProblem::of)
+  FormPage(modifier, tr(S.headers_settings_tile_title), onBack) {
+    rows.forEachIndexed { i, row ->
+      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+          HeaderField(row.name, tr(S.header_settings_header_name_input), "header-name:$i", null) { rows[i] = row.copy(name = it) }
+          val problem = when (problems[i]) {
+            HeaderProblem.Empty -> tr(S.header_settings_field_validator_msg)
+            HeaderProblem.Invalid -> tr(S.settings_header_invalid)
+            null -> null
+          }
+          HeaderField(row.value, tr(S.header_settings_header_value_input), "header-value:$i", problem) { rows[i] = row.copy(value = it) }
+        }
+        IconButton({ rows.removeAt(i) }, Modifier.testTag("header-remove:$i")) { Icon(Icons.Close, tr(S.remove)) }
+      }
+    }
+    OutlinedButton({ rows.add(CustomHeader("", "")) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("header-add")) {
+      Text(tr(S.header_settings_add_header_tip))
+    }
+    MainButton(tr(S.save), { onSave(HeaderProblem.cleaned(rows)) }, Modifier.testTag("header-save"), problems.all { it == null })
+  }
+}
+
+@Composable
+private fun HeaderField(value: String, label: String, tag: String, problem: String?, onChange: (String) -> Unit) {
+  OutlinedTextField(
+    value, onChange, Modifier.fillMaxWidth().testTag(tag),
+    label = { Text(label) },
+    isError = problem != null,
+    supportingText = problem?.let { { Text(it) } },
+    singleLine = true,
+    textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+    keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false),
+  )
+}

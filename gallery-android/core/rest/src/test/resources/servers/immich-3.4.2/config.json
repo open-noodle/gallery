@@ -1,0 +1,15 @@
+{
+  "loginPageMessage": "",
+  "trashDays": 30,
+  "userDeleteDelay": 7,
+  "oauthButtonText": "Sign in with Test IdP",
+  "oauthAccountManagementUrl": "",
+  "isInitialized": true,
+  "isOnboarded": false,
+  "externalDomain": "",
+  "publicUsers": true,
+  "mapDarkStyleUrl": "https://tiles.immich.cloud/v1/style/dark.json",
+  "mapLightStyleUrl": "https://tiles.immich.cloud/v1/style/light.json",
+  "maintenanceMode": false,
+  "minFaces": 3
+}

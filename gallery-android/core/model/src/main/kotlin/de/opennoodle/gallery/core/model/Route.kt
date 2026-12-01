@@ -8,6 +8,21 @@ sealed interface Route {
   @Serializable
   data object Connect : Route
 
+  @Serializable
+  data object Settings : Route
+
+  @Serializable
+  data object LanguageSettings : Route
+
+  @Serializable
+  data object AdvancedSettings : Route
+
+  @Serializable
+  data object HeaderSettings : Route
+
+  @Serializable
+  data object Logs : Route
+
   /** [album] carries the likes and comments of an album link. */
   @Serializable
   data class Asset(val id: RemoteId, val album: RemoteId? = null) : Route

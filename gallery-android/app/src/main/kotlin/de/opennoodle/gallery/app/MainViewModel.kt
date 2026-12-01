@@ -18,8 +18,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 
-/** [pending] waits for a session; [route] is where the app is. */
-data class MainState(val session: SessionState, val pending: Route?, val route: Route)
+/** [pending] waits for a session; [pages] lie above the first screen, which the session decides. */
+data class MainState(val session: SessionState, val pending: Route?, val pages: List<Route>)
 
 class MainViewModel(
   private val saved: SavedStateHandle,
@@ -27,13 +27,14 @@ class MainViewModel(
   private val onUnsupportedLink: () -> Unit,
 ) : ViewModel() {
   private val pending = saved.getStateFlow<String?>(PENDING, null)
+  private val pages = saved.getStateFlow(PAGES, "[]")
 
   /** Null until the stored session is read. */
   val state: StateFlow<MainState?> = flow {
     emitAll(
-      session.await().state.combine(pending) { session, pending ->
+      combine(session.await().state, pending, pages) { session, pending, pages ->
         val waiting = pending?.let { Json.decodeFromString<Route>(it) }
-        MainState(session, waiting.takeIf { session !is SessionState.Active }, Route.Connect)
+        MainState(session, waiting.takeIf { session !is SessionState.Active }, Json.decodeFromString(pages))
       },
     )
   }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -50,7 +51,16 @@ class MainViewModel(
     }
   }
 
+  fun push(page: Route) = change { if (it.lastOrNull() == page) it else it + page }
+
+  fun pop() = change { it.dropLast(1) }
+
+  private fun change(to: (List<Route>) -> List<Route>) {
+    saved[PAGES] = Json.encodeToString(to(Json.decodeFromString<List<Route>>(pages.value)))
+  }
+
   private companion object {
     const val PENDING = "pending"
+    const val PAGES = "pages"
   }
 }

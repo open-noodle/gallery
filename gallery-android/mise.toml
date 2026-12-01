@@ -26,3 +26,12 @@ run = [
 [tasks."smoke:managed"]
 description = "The smoke test on Android 11, 14 and 16 emulators that Gradle creates"
 run = "./gradlew :bench:allGroupBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.bench.SmokeTest"
+
+[tasks.e2e]
+description = "Sign-in against real servers (tools/testserver.sh) on the emulator ANDROID_SERIAL names"
+run = [
+  "tools/testserver.sh up",
+  "tools/testserver.sh reverse",
+  "./gradlew :app:connectedDebugAndroidTest",
+  "./gradlew :bench:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.bench.ConnectTest -Pandroid.testInstrumentationRunnerArguments.servers=gallery,old,immich",
+]
