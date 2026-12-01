@@ -11,6 +11,9 @@ sealed interface AppError {
   /** Android 17 and later: the server is on the local network and the user denied access to it. */
   data object LocalNetworkNotAllowed : AppError
 
+  /** The server's address is a private plain http one, and the user has not approved this network yet. */
+  data object UnverifiedNetwork : AppError
+
   data object Unauthorized : AppError
 
   data object Forbidden : AppError

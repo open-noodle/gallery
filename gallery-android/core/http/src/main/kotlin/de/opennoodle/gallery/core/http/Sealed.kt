@@ -49,6 +49,10 @@ class SealedFile<T>(
     null
   }
 
+  fun delete() {
+    file.delete()
+  }
+
   @Throws(IOException::class)
   fun write(value: T) = file.replaceWith(cipher.seal(storageJson.encodeToString(serializer, value).encodeToByteArray()))
 }

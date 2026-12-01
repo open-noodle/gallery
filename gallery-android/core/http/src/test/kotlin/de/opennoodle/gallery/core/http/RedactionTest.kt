@@ -81,6 +81,44 @@ class RedactionTest {
     )) assertEquals(text, redactor.redact(text))
   }
 
+  /** The rows of `log_service_test.dart`, "Log Service Redaction". */
+  @Test
+  fun `what the Flutter app hides is hidden, and the rest of the line stays`() {
+    val token = "Kq3Zr8WbN2xYp5aLm7cT9vQ4sD6fH1jE0gU2iO5wA8y"
+    val redactor = Redactor()
+    redactor.remember(token)
+    redactor.rememberHeader("X-Proxy-Key", "cf-secret-abcdef0123")
+    redactor.rememberHeader("X-Debug", "1")
+    redactor.remember("immich.example.com")
+    for ((line, hidden, kept) in listOf(
+      Triple("Resuming session at https://immich.example.com/api", listOf("example"), "Resuming session at "),
+      Triple("GET http://nas.lan:2283/api/server/ping", listOf("nas.lan", "2283"), "GET "),
+      Triple("GET http://192.168.1.5:2283/api/server/ping", listOf("192.168"), "GET "),
+      Triple("Received Authorization URL: https://auth.example.org/authorize", listOf("example"), "Received Authorization URL: "),
+      Triple("Causing statement: INSERT INTO \"store_entity\", parameters: 11, $token", listOf(token), "Causing statement: INSERT INTO \"store_entity\", parameters: 11, "),
+      Triple(
+        "Could not enqueue task DownloadTask{headers: {X-Proxy-Key: cf-secret-abcdef0123, X-Debug: 1}, retries: 1}",
+        listOf("cf-secret", "X-Debug: 1"), ", retries: 1}",
+      ),
+      Triple("X-Proxy-Key:\tcf-secret-abcdef0123", listOf("cf-secret"), "X-Proxy-Key:"),
+      Triple("Failed to connect to immich.example.com/[2001:db8::5]:443", listOf("example", "db8"), "Failed to connect to "),
+      Triple("Failed to connect to other.example.net/2001:db8::5:443", listOf("example", "db8"), "Failed to connect to "),
+      Triple(
+        "failed to connect to immich.example.com/2001:db8::5 (port 443) from /2001:db8:1234:5678:9abc:def0:1234:5678 (port 41234) after 30000ms",
+        listOf("example", "db8", "9abc"), "(port 41234) after 30000ms",
+      ),
+      Triple("Failed to connect to /[fe80::5%wlan0]:2283", listOf("fe80", "wlan0"), "Failed to connect to "),
+      Triple("uri=https://alice:secret@typo.example.org/api/users/me", listOf("alice", "secret", "example"), "uri="),
+    )) {
+      val out = redactor.redact(line)
+      for (secret in hidden) assertFalse("$line -> $out", secret in out)
+      assertTrue("$line -> $out", kept in out)
+    }
+    for (line in listOf("Uploaded 1 assets in 1.2s", "at 12:34:56", "0:00:01.500000", "deadbeef", "X-Debug-Level: 1")) {
+      assertEquals(line, redactor.redact(line))
+    }
+  }
+
   private fun log(redactor: Redactor = Redactor(), maxBytes: Long = 1_000_000) =
     FileLog({ folder.root }, redactor, Clock.fixed(Instant.parse("2026-12-01T10:00:00Z"), ZoneOffset.UTC), maxBytes)
 

@@ -5,7 +5,7 @@ import android.os.Build
 import de.opennoodle.gallery.app.platform.AndroidNetworkState
 import de.opennoodle.gallery.app.platform.AppForeground
 import de.opennoodle.gallery.app.platform.ClientCertificates
-import de.opennoodle.gallery.app.platform.DeviceLog
+import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.app.platform.KeystoreCipher
 import de.opennoodle.gallery.app.platform.LanguageSetting
 import de.opennoodle.gallery.core.api.AppLog
@@ -13,26 +13,28 @@ import de.opennoodle.gallery.core.api.ClientCertificate
 import de.opennoodle.gallery.core.api.ConnectionSettings
 import de.opennoodle.gallery.core.api.CustomHeader
 import de.opennoodle.gallery.core.api.LogLevel
-import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.http.ClientIdentity
 import de.opennoodle.gallery.core.http.ClientTls
 import de.opennoodle.gallery.core.http.FileLog
 import de.opennoodle.gallery.core.http.FileSessionStore
+import de.opennoodle.gallery.core.http.LogBook
 import de.opennoodle.gallery.core.http.NetworkSettings
 import de.opennoodle.gallery.core.http.NetworkState
 import de.opennoodle.gallery.core.http.ProxyCookies
 import de.opennoodle.gallery.core.http.Redactor
 import de.opennoodle.gallery.core.http.SealedFile
+import de.opennoodle.gallery.core.http.ServerAddress
 import de.opennoodle.gallery.core.http.ServerConnection
 import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.StoredNetwork
 import de.opennoodle.gallery.core.http.galleryHttpClient
-import de.opennoodle.gallery.core.rest.ApiCaller
+import de.opennoodle.gallery.core.http.origin
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -50,15 +52,15 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 class AppGraph(private val app: Application) {
   val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   private val redactor = Redactor()
-  private val logDisk = Dispatchers.IO.limitedParallelism(1).asExecutor()
-  val log = FileLog({ app.noBackupFilesDir.resolve("log") }, redactor, executor = logDisk, level = LogLevel.Info)
+  private val logDisk = Dispatchers.IO.limitedParallelism(1)
+  val log = FileLog({ app.noBackupFilesDir.resolve("log") }, redactor, executor = logDisk.asExecutor(), level = LogLevel.Info)
   val strings = StringsLoader(app)
   val language = LanguageSetting(app) { strings.shipped }
   private val foreground = AppForeground(app)
 
   /** Ready once the stored session is read; no network is involved. The activity keeps the splash screen until then. */
   val core: Deferred<AppCore> =
-    scope.async(Dispatchers.IO) { AppCore(app, scope, log, redactor, AndroidNetworkState(app), foreground.state) }
+    scope.async(Dispatchers.IO) { AppCore(app, scope, log, logDisk, redactor, AndroidNetworkState(app), foreground.state) }
 }
 
 /** What needs the disk or the Keystore to come up. */
@@ -66,6 +68,7 @@ class AppCore(
   private val app: Application,
   private val scope: CoroutineScope,
   private val log: FileLog,
+  logDisk: CoroutineDispatcher,
   private val redactor: Redactor,
   private val network: NetworkState,
   foreground: StateFlow<Boolean>,
@@ -76,7 +79,6 @@ class AppCore(
   private fun problem(what: String) = { e: Throwable -> log.write(LogLevel.Error, what, "cannot be read: ${e.javaClass.name}") }
 
   private val stored = NetworkSettings(SealedFile(folder.resolve("settings"), cipher, StoredNetwork.serializer(), problem("settings")))
-    .also { log.level = it.state.value.logLevel }
   private val cookieDisk = Dispatchers.IO.limitedParallelism(1)
   private val cookies = ProxyCookies(
     SealedFile(folder.resolve("cookies"), cipher, ProxyCookies.serializer, problem("cookies")),
@@ -84,9 +86,9 @@ class AppCore(
   )
   private val certificates = ClientCertificates(app, stored, ::reconnect)
   private val tls = ClientTls(certificates.source)
-  private val base = galleryHttpClient(ClientIdentity(BuildConfig.VERSION_NAME, Build.MODEL), log, cookies, tls)
+  private val base = galleryHttpClient(ClientIdentity(BuildConfig.VERSION_NAME, Build.MODEL), log, tls)
   private val store = FileSessionStore(folder.resolve("session"), cipher, log)
-  private val clearCookies = SessionEndHook { _, why -> if (why != SessionEnd.Replaced) cookies.clear() }
+  private val clearCookies = SessionEndHook { _, _ -> cookies.clear() }
 
   val sessions: SessionManager = runBlocking {
     SessionManager.restore(scope, store, listOf(clearCookies)) { log.write(LogLevel.Error, "session", "end hook", it) }
@@ -100,26 +102,33 @@ class AppCore(
         redactor.remember(it.password)
       }
     }
-    stored.state.value.headers.forEach { redactor.remember(it.value) }
+    stored.state.value.headersByOrigin.values.flatten().forEach { redactor.rememberHeader(it.name, it.value) }
   }
 
-  val connection = ServerConnection(scope, sessions, base, { stored.state.value.headers }, network, foreground, log)
-  val api = ApiCaller(connection.transport)
+  val connection =
+    ServerConnection(scope, sessions, base, { stored.state.value.headersFor(it) }, network, foreground, log, cookies, store::link)
   val facts = LiveServerFacts(scope, sessions, connection.link, connection::transport)
-  val signIn: SignIn = ServerSignIn(scope, sessions, store, base, stored, network, redactor, DEMO)
-  val appLog: AppLog = DeviceLog(app, log, stored, scope)
+  val signIn: SignIn = ServerSignIn(
+    scope, sessions, store, base, stored, network, redactor, cookies,
+    SealedFile(folder.resolve("oauth"), cipher, ServerSignIn.PendingOAuth.serializer(), problem("oauth")),
+  )
+  val appLog: AppLog = LogBook(log, stored, scope, logDisk) { aboutDevice(app) }
 
   val settings = object : ConnectionSettings {
-    override val headers: StateFlow<List<CustomHeader>> = part { it.headers }
+    override fun originOf(address: String) = ServerAddress.parse(address)?.url?.origin
+
+    override val headers: StateFlow<Map<String, List<CustomHeader>>> = part { it.headersByOrigin }
     override val certificate: StateFlow<ClientCertificate?> = part { it.certificate }
 
-    override suspend fun setHeaders(headers: List<CustomHeader>) {
-      headers.forEach { redactor.remember(it.value) }
-      stored.update { it.copy(headers = headers) }
+    override suspend fun setHeaders(origin: String, headers: List<CustomHeader>) {
+      headers.forEach { redactor.rememberHeader(it.name, it.value) }
+      stored.setHeaders(origin, headers)
     }
 
-    override suspend fun importCertificate(pkcs12: ByteArray, password: String) = certificates.import(pkcs12, password)
-    override suspend fun useInstalledCertificate(alias: String) = certificates.useInstalled(alias)
+    override suspend fun importCertificate(origin: String, pkcs12: ByteArray, password: String) =
+      certificates.import(origin, pkcs12, password)
+
+    override suspend fun useInstalledCertificate(origin: String, alias: String) = certificates.useInstalled(origin, alias)
     override suspend fun removeCertificate() = certificates.remove()
   }
 
@@ -129,9 +138,5 @@ class AppCore(
   private fun reconnect() {
     tls.reload()
     base.connectionPool.evictAll()
-  }
-
-  private companion object {
-    const val DEMO = "https://demo.opennoodle.de"
   }
 }

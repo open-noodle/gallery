@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.http
 
+import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionEndHook
@@ -8,15 +9,18 @@ import de.opennoodle.gallery.core.api.SessionStore
 import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.StoredSession
 import de.opennoodle.gallery.core.api.UnfinishedEnd
+import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -42,6 +46,15 @@ class SessionManagerTest {
     override suspend fun save(stored: StoredSession) {
       onSave()
       value = stored
+    }
+
+    var onDestroy: () -> Unit = {}
+
+    override suspend fun destroySecret(reason: SessionEnd) {
+      onDestroy()
+      val account = (value.state as? SessionState.Active)?.session?.account
+      val state = if (reason == SessionEnd.Expired && account != null) SessionState.Expired(account) else SessionState.SignedOut
+      value = value.copy(state = state, secret = null, unfinished = account?.let { UnfinishedEnd(it, reason) } ?: value.unfinished)
     }
   }
 
@@ -245,15 +258,172 @@ class SessionManagerTest {
     val request = async { sessions.run(session, { awaitCancellation() }) { events += "commit" } }
     runCurrent()
     store.onSave = { throw IllegalStateException("disk full") }
+    sessions.signOut()
+    assertEquals(Outcome.Dropped, request.await())
+    assertEquals(SessionState.SignedOut, sessions.state.value)
+    assertTrue("said", failures.any { it.message == "disk full" })
+    store.onSave = {}
+    assertEquals("wiped", listOf("wipe a SignedOut", "second a"), events)
+    sessions.signIn(bob, secret)
+  }
+
+  @Test
+  fun `a sign-out that cannot be saved is not undone by the next start`() = runTest {
+    val sessions = manager()
+    sessions.signIn(alice, secret)
+    store.onSave = { throw IllegalStateException("disk full") }
+    sessions.signOut()
+    store.onSave = {}
+    events.clear()
+    val again = manager()
+    assertEquals(SessionState.SignedOut, again.state.value)
+    assertEquals(null, again.active)
+    assertEquals(listOf("wipe a SignedOut", "second a"), events)
+  }
+
+  @Test
+  fun `a session without a secret that nothing explains was signed out`() = runTest {
+    manager().signIn(alice, secret)
+    store.value = store.value.copy(secret = null)
+    assertEquals(SessionState.SignedOut, manager().state.value)
+    assertEquals(listOf("wipe a SignedOut", "second a"), events)
+  }
+
+  @Test
+  fun `a failed sign-in of the account that was there leaves it to be cleared before anyone else`() = runTest {
+    for (expired in listOf(false, true)) {
+      store.value = StoredSession()
+      events.clear()
+      val sessions = manager()
+      val session = sessions.signIn(alice, secret)
+      if (expired) sessions.onUnauthorized(session, fromVerifiedServer = true)
+      store.onSave = { store.onSave = {}; throw IllegalStateException("no key") }
+      try {
+        sessions.signIn(alice, secret)
+        fail("hidden")
+      } catch (_: IllegalStateException) {
+      }
+      assertEquals("it waits", SessionState.Expired(alice), sessions.state.value)
+      assertEquals(SessionState.Expired(alice), manager().state.value)
+      assertTrue("$events", "wipe a Expired" in events)
+      sessions.signIn(bob, secret)
+      assertTrue("$events", "wipe a Replaced" in events)
+      assertTrue("a generation is never reused", sessions.generation > session.generation + 1)
+    }
+  }
+
+  @Test
+  fun `a cancelled sign-in of the account that was there leaves it waiting`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice, secret)
+    sessions.onUnauthorized(session, fromVerifiedServer = true)
+    val disk = CompletableDeferred<Unit>()
+    store.onSave = { disk.await() }
+    val attempt = launch { sessions.signIn(alice, secret) }
+    runCurrent()
+    attempt.cancelAndJoin()
+    disk.complete(Unit)
+    runCurrent()
+    assertEquals(SessionState.Expired(alice), sessions.state.value)
+    store.onSave = {}
+    val late = launch { sessions.signIn(alice, secret) }
+    store.onSave = { late.cancel(); store.onSave = {} }
+    runCurrent()
+    late.join()
+    runCurrent()
+    assertEquals(SessionState.Expired(alice), sessions.state.value)
+  }
+
+  @Test
+  fun `a sign-in that came too late does not replace a session`() = runTest {
+    val sessions = manager()
+    val before = sessions.generation
+    val session = sessions.signIn(bob, secret)
+    try {
+      sessions.signIn(alice, secret, after = before)
+      fail("replaced")
+    } catch (_: IllegalStateException) {
+    }
+    assertEquals(SessionState.Active(session), sessions.state.value)
+    assertEquals(emptyList<String>(), events)
+    sessions.signOut()
+    sessions.signIn(alice, secret, after = sessions.generation)
+  }
+
+  /** The contract every [SessionEndHook] keeps. */
+  @Test
+  fun `no end clears what the user chose, nor what belongs to the device`() {
+    val choices = setOf(AccountData.AlbumChoices, AccountData.DeviceAlbumLinks, AccountData.Journal)
+    val device = setOf(AccountData.Hashes, AccountData.ServerAddress, AccountData.Headers, AccountData.Certificate)
+    val always = setOf(
+      AccountData.Token, AccountData.Cookies, AccountData.RemoteTables, AccountData.Pin, AccountData.WidgetCredentials, AccountData.Caches,
+    )
+    val switches = setOf(AccountData.EndpointSwitching, AccountData.BackupSwitch)
+    assertEquals("all of them", AccountData.entries.toSet(), choices + device + always + switches)
+    assertEquals(always + switches, SessionEnd.SignedOut.clears)
+    assertEquals(always + switches, SessionEnd.Replaced.clears)
+    assertEquals("backup waits for the same account", always, SessionEnd.Expired.clears)
+  }
+
+  @Test
+  fun `a token that can neither be removed nor destroyed keeps the session, and says so`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice, secret)
+    store.onSave = { throw IllegalStateException("disk full") }
+    store.onDestroy = { throw IllegalStateException("read-only") }
     try {
       sessions.signOut()
       fail("hidden")
     } catch (_: IllegalStateException) {
     }
-    assertEquals(Outcome.Dropped, request.await())
+    assertEquals(SessionState.Active(session), sessions.state.value)
+    assertEquals(emptyList<String>(), events)
+    assertEquals("it goes on", Outcome.Committed, sessions.run(session, { }) { })
     store.onSave = {}
-    sessions.signIn(bob, secret)
-    assertEquals(listOf("wipe a SignedOut", "second a"), events)
+    sessions.signOut()
+    assertEquals(SessionState.SignedOut, sessions.state.value)
+  }
+
+  @Test
+  fun `a cancelled sign-in never signs in, however far it got`() = runTest {
+    val sessions = manager()
+    val disk = CompletableDeferred<Unit>()
+    store.onSave = { disk.await() }
+    val attempt = launch { sessions.signIn(alice, secret) }
+    runCurrent()
+    attempt.cancelAndJoin()
+    disk.complete(Unit)
+    runCurrent()
+    assertEquals(SessionState.SignedOut, sessions.state.value)
+    assertEquals(null, store.value.secret)
+    // Cancelled as the last step ran.
+    store.onSave = {}
+    val late = launch {
+      try {
+        sessions.signIn(alice, secret)
+        fail("a cancelled caller was told of a session")
+      } catch (e: CancellationException) {
+        throw e
+      }
+    }
+    store.onSave = { late.cancel(); store.onSave = {} }
+    runCurrent()
+    late.join()
+    assertEquals(SessionState.SignedOut, sessions.state.value)
+    assertEquals(null, store.value.secret)
+  }
+
+  @Test
+  fun `a key store that fails while something is kept ends the session, a full disk does not`() = runTest {
+    val sessions = manager()
+    val session = sessions.signIn(alice, secret)
+    store.onSave = { throw java.io.IOException("full") }
+    assertEquals(false, sessions.update(session) { it.copy(verified = setOf("x")) })
+    assertEquals(SessionState.Active(session), sessions.state.value)
+    store.onSave = { store.onSave = {}; throw java.security.KeyStoreException("gone") }
+    assertEquals(false, sessions.update(session) { it.copy(verified = setOf("x")) })
+    assertEquals(SessionState.Expired(alice), sessions.state.value)
+    assertEquals(listOf("wipe a Expired", "second a"), events)
   }
 
   @Test

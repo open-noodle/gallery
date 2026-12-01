@@ -30,7 +30,7 @@ class LiveServerFacts(
 
   init {
     scope.launch {
-      combine(sessions.state, link.map { it?.state == ServerState.Reachable }.distinctUntilChanged()) { state, reachable ->
+      combine(sessions.state, link.map { it != null && it.state == ServerState.Reachable && it.isAvailable }.distinctUntilChanged()) { state, reachable ->
         (state as? SessionState.Active)?.session to reachable
       }.distinctUntilChanged().collectLatest { (session, reachable) ->
         if (session?.account != of?.account) current.value = ServerFacts()
