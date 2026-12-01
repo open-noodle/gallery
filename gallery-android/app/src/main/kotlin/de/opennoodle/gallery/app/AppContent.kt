@@ -119,7 +119,7 @@ private fun SignedIn(
   val policy = Policy(readOnly = settings.readOnly)
   val capabilities = remember(facts) { facts.capabilities() }
   val notice = VersionNotice.of(facts, APP_VERSION, known.user?.isAdmin ?: user?.isAdmin ?: false)
-  val content = remember(page) { ShellContent(Registry.tabs(core), Registry.search(), page) }
+  val content = remember(page) { ShellContent(Registry.tabs { core }, Registry.search(), page) }
   val toggleReadOnly = remember(core, model) { { setReadOnly(core, model, !core.appSettings.state.value.readOnly) } }
   val actions = remember(model) {
     object : ShellActions {

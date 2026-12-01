@@ -13,7 +13,9 @@ import de.opennoodle.gallery.ui.design.shell.TabPage
  */
 object Registry {
   /** Slice 13: Photos. 17: Albums. 18: Spaces. 20: Library. Built once per session. */
-  fun tabs(core: AppCore): List<TabPage> = Tab.entries.map { tab -> if (tab == Tab.Photos) TabPage(tab) { PhotosTab(it, core.photos, core.photoPictures) } else skeletonPage(tab) }
+  fun tabs(core: () -> AppCore): List<TabPage> = Tab.entries.map { tab ->
+    if (tab == Tab.Photos) TabPage(tab) { PhotosTab(it, core().photos, core().photoPictures) } else skeletonPage(tab)
+  }
 
   /** Slice 21. Null: no search button. */
   fun search(): SearchPage? = null

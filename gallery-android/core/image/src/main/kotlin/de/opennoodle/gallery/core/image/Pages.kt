@@ -169,6 +169,9 @@ class Pages<B : Any>(
   /** There is a picture of it, if not yet taken. */
   fun isThere(page: Page<B>): Boolean = page.shown != null || synchronized(lock) { page.fresh != null }
 
+  /** [refresh] would take a new picture. */
+  fun isFresh(page: Page<B>): Boolean = synchronized(lock) { page.fresh != null }
+
   /** It fades, or is about to. */
   fun isArriving(page: Page<B>): Boolean = page.before != null || synchronized(lock) { page.fresh != null }
 
@@ -250,6 +253,7 @@ class Pages<B : Any>(
     for (picture in listOfNotNull(page.shown, page.before, page.fresh, page.tiny)) graphics.recycle(picture)
     page.shown = null
     page.before = null
+    page.drawn = null
     page.fresh = null
     releaseCanvas(page)
   }

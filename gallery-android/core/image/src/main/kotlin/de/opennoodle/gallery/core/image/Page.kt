@@ -100,6 +100,9 @@ class Page<B : Any> internal constructor(internal val content: PageContent, colo
     internal set
   var born = 0L
     internal set
+
+  /** The last of its pictures the screen has drawn: the GPU has that one. The screen's to say. */
+  var drawn: B? = null
   internal var lastWanted = 0L
 
   // Guarded by Pages.

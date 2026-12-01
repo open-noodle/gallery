@@ -5,11 +5,11 @@ import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.RenderNode
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.SparseArray
@@ -17,6 +17,7 @@ import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.image.Page
 import de.opennoodle.gallery.core.image.PageGeometry
 import de.opennoodle.gallery.core.image.Pages
+import de.opennoodle.gallery.core.image.Tile
 import de.opennoodle.gallery.core.image.TileTier
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.motion.Duration
@@ -63,6 +64,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       field = value
       dropGhosts()
       waveShader = null
+      checkMark = null
       pictures?.pages?.background = value.surface
     }
 
@@ -160,6 +162,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     isAnimating = false
     wanted.clear()
     restPages.clear()
+    toUpload.clear()
+    taken = 0
     firstSeen = Int.MAX_VALUE
     lastSeen = -1
     val moved = if (model.isZooming) 0f else (abs(model.scroll - drawnAt) / max(1, model.metrics.height) / (max(4, dt) / 1000f)).toFloat()
@@ -196,7 +200,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     pictures.pages.want(wanted, onScreen, isFast, pictures.budgets.pages(model.metrics.width, model.metrics.height, inUse = model.isZooming || isPreparing || model.settled >= Levels.PAGED))
     if (pictures.tiles.endFrame(TAKEN_PER_FRAME)) isAnimating = true
     planGhosts(now)
-    if (waveAt != 0L) isAnimating = true
+    if (waveAt != 0L || toUpload.isNotEmpty()) isAnimating = true
     if (isFast) isAnimating = true
   }
 
@@ -265,8 +269,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       }
       val exact = tiles.tile(snapshot, position, tier)
       val best = tiles.best(snapshot, position)
-      exact?.prepare()
-      best?.prepare()
+      exact?.let(::prepare)
+      best?.let(::prepare)
       if (!isFast && !hold) {
         tiles.request(snapshot, position, tier)
         if (best == null) tiles.request(snapshot, position, TileTier.Blur)
@@ -274,6 +278,19 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       if ((best == null || now - best.born < millis(Duration.Quick)) && canSeed(now)) planSeed(pictures.pages, snapshot, position)
       if (best != null && now - best.born < millis(Duration.Quick)) isAnimating = true
     }
+  }
+
+  private val scratch = RenderNode("prepare")
+
+  /** What drawing with a paint for the first time would make is made now. */
+  private fun touch(paint: Paint) {
+    val canvas = scratch.beginRecording(1, 1)
+    canvas.drawRect(0f, 0f, 1f, 1f, paint)
+    scratch.endRecording()
+  }
+
+  private fun prepare(tile: Tile<Bitmap>) {
+    if (tile.drawer == null) tile.drawer = TilePaint(tile.picture).also { touch(it.paint) }
   }
 
   private fun planPages(pages: Pages<Bitmap>, snapshot: IndexSnapshot, grid: DrawnGrid, section: Int, r0: Int, r1: Int, now: Long) {
@@ -284,7 +301,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       wanted += page
       if (grid.isMain && grid.scale == 1f && !model.isZooming) restPages += page
       // Under something that still covers it, a page is there at once instead of fading in.
-      if (grid.isMain && !model.isZooming && model.drawnCount > 1 && model.drawn[1].alpha > .95f) pages.warm(page, now) else pages.refresh(page, now)
+      val isCovered = grid.isMain && !model.isZooming && model.drawnCount > 1 && model.drawn[1].alpha > .95f
+      if (mayTake(pages, page)) if (isCovered) pages.warm(page, now) else pages.refresh(page, now)
       if (page.shown != null && now - page.born < Pages.FADE || pages.isArriving(page)) isAnimating = true
       if (grid.isMain) {
         val first = firstOf(grid.layout, geometry, section, block)
@@ -292,6 +310,31 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
         lastSeen = max(lastSeen, min(first + geometry.slotsPerPage, grid.layout.end(section)) - 1)
       }
     }
+  }
+
+  // The GPU gets a picture when it is first drawn, which takes it a millisecond or more. So a frame takes few new ones, and those
+  // of a level that is not seen yet are drawn once where nobody sees it, one a frame, before the level is.
+  private var taken = 0
+  private val toUpload = ArrayList<Page<Bitmap>>()
+
+  private fun mayTake(pages: Pages<Bitmap>, page: Page<Bitmap>): Boolean {
+    if (!pages.isFresh(page)) return true
+    isAnimating = true
+    return taken++ < PAGES_PER_FRAME
+  }
+
+  private fun upload(page: Page<Bitmap>) {
+    if (page.shown != null && page.drawn !== page.shown) toUpload += page
+  }
+
+  private fun drawUploads(c: Canvas) {
+    if (toUpload.isEmpty()) return
+    val page = toUpload[0]
+    val bitmap = page.shown ?: return
+    pagePaint.alpha = 1
+    rect.set(0f, 0f, 4f, 4f)
+    c.drawBitmap(bitmap, null, rect, pagePaint)
+    page.drawn = bitmap
   }
 
   private fun firstOf(layout: GridLayout, geometry: PageGeometry, section: Int, block: Int) =
@@ -343,7 +386,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       val r1 = min(layout.rows(section) - 1, ((high - top) / layout.pitch).toInt())
       if (high > top && r1 >= r0) for (block in r0 / geometry.rowsPerPage..r1 / geometry.rowsPerPage) {
         val page = pageAt(pictures.pages, snapshot, layout, geometry, section, block)
-        pictures.pages.warm(page, now)
+        if (mayTake(pictures.pages, page)) pictures.pages.warm(page, now)
+        upload(page)
         if (page !in wanted) wanted += page
       }
       section++
@@ -397,7 +441,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       val r0 = max(0, ((low - top) / layout.pitch).toInt())
       val r1 = min(layout.rows(section) - 1, ((high - top) / layout.pitch).toInt())
       if (high > top && r1 >= r0) for (block in r0 / geometry.rowsPerPage..r1 / geometry.rowsPerPage) {
-        if (!pictures.pages.isThere(pageAt(pictures.pages, snapshot, layout, geometry, section, block))) return false
+        val page = pageAt(pictures.pages, snapshot, layout, geometry, section, block)
+        if (page.shown == null || page.drawn !== page.shown) return false
       }
       section++
     }
@@ -545,6 +590,10 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       wasSelected.clear()
       if (selection.size > 0) for (i in a..b) if (selection.contains(snapshot, i)) wasSelected.add(snapshot.keyHigh(i), snapshot.keyLow(i))
     }
+    if (selection.size > 0) {
+      glyphs()
+      if (checkMark == null) checkMark = checkMark()
+    }
     if (selectedAt.size > 0) {
       selectedAt.dropBefore(now - SELECT_MS)
       isAnimating = true
@@ -597,7 +646,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     val bitmap = pageOf(pages, position)?.shown ?: return
     for (i in seeds.indices) if (seeds[i].bitmap === bitmap) return
     if (seeds.size >= 24) seeds.removeAt(0)
-    seeds += Seed(bitmap, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) })
+    seeds += Seed(bitmap, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }.also(::touch))
   }
 
   private fun drawSeed(c: Canvas, pages: Pages<Bitmap>, position: Int, x: Float, y: Float, size: Float, r: Float, alpha: Float, now: Long): Boolean {
@@ -648,7 +697,6 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     strokeCap = Paint.Cap.ROUND
     strokeJoin = Paint.Join.ROUND
   }
-  private val path = Path()
   private val rect = RectF()
   private val source = Rect()
   private var lines = FloatArray(512)
@@ -659,6 +707,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   fun paint(c: Canvas, now: Long) {
     val snapshot = model.snapshot ?: return
     val pictures = pictures ?: return
+    drawUploads(c)
     for (k in 0 until model.drawnCount) {
       val grid = model.drawn[k]
       val clip = c.save()
@@ -843,14 +892,35 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     fill.color = colors.accent
     fill.alpha = (255 * alpha).toInt()
     c.drawCircle(cx, cy, r, fill)
-    stroke.color = colors.onAccent
-    stroke.alpha = (255 * alpha).toInt()
-    stroke.strokeWidth = 2.2f * dp
-    path.rewind()
-    path.moveTo(cx - 4.6f * dp, cy + .2f * dp)
-    path.lineTo(cx - 1.2f * dp, cy + 3.6f * dp)
-    path.lineTo(cx + 5 * dp, cy - 3.2f * dp)
-    c.drawPath(path, stroke)
+    val bitmap = checkMark ?: checkMark().also { checkMark = it }
+    glyphPaint.alpha = (255 * alpha).toInt()
+    val half = bitmap.width / 2f * min(1.2f, r / (11 * dp))
+    rect.set(cx - half, cy - half, cx + half, cy + half)
+    c.drawBitmap(bitmap, null, rect, glyphPaint)
+  }
+
+  private var checkMark: Bitmap? = null
+
+  /** A picture like every other: a path takes the GPU a program of its own, in the frame that selects. */
+  private fun checkMark(): Bitmap {
+    val side = (22 * dp).toInt()
+    val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+    val mid = side / 2f
+    Canvas(bitmap).drawPath(
+      Path().apply {
+        moveTo(mid - 4.6f * dp, mid + .2f * dp)
+        lineTo(mid - 1.2f * dp, mid + 3.6f * dp)
+        lineTo(mid + 5 * dp, mid - 3.2f * dp)
+      },
+      Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = 2.2f * dp
+        color = colors.onAccent
+      },
+    )
+    return bitmap
   }
 
   // ---- marks
@@ -990,7 +1060,10 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
         drawGaps(c, page, x, y, scale, alpha)
       }
     }
-    page.shown?.let { drawPicture(c, it, x, y, scale, alpha * t) }
+    page.shown?.let {
+      drawPicture(c, it, x, y, scale, alpha * t)
+      page.drawn = it
+    }
   }
 
   /** Cuts the same gaps into the colors that the photos have, so nothing shifts when they arrive. */
@@ -1096,7 +1169,6 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
   private var waveAt = 0L
   private var waveShader: LinearGradient? = null
   private val wavePaint = Paint()
-  private val waveMatrix = Matrix()
 
   fun wave(now: Long) {
     waveAt = now
@@ -1126,9 +1198,14 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       wavePaint.shader = it
     }
     val e = t * t * (3 - 2 * t)
-    waveMatrix.setTranslate(if (model.metrics.rtl) width else 0f, -band + (height + width * .5f + band) * 1.05f * e - width * .1f * (1 - e))
-    shader.setLocalMatrix(waveMatrix)
-    c.drawRect(0f, top, width, height, wavePaint)
+    val dx = if (model.metrics.rtl) width else 0f
+    val dy = -band + (height + width * .5f + band) * 1.05f * e - width * .1f * (1 - e)
+    if (wavePaint.shader !== shader) wavePaint.shader = shader
+    // The canvas moves and not the shader, which would be made anew for every frame.
+    val save = c.save()
+    c.translate(dx, dy)
+    c.drawRect(-dx, top - dy, width - dx, height - dy, wavePaint)
+    c.restoreToCount(save)
     val layout = model.layout()
     // The gaps stay where they are, so what was the skeleton becomes the photos.
     if (model.settled < Levels.PAGED && layout.arrangement != Arrangement.Headings) {
@@ -1338,7 +1415,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     private const val FAST = 5f
 
     /** Finished pictures a frame takes at most. */
-    private const val TAKEN_PER_FRAME = 24
+    private const val TAKEN_PER_FRAME = 8
+    private const val PAGES_PER_FRAME = 2
     private const val PRESS_DELAY = 70
     const val SELECT_MS = 420L
     private const val DONE_MS = 1400f

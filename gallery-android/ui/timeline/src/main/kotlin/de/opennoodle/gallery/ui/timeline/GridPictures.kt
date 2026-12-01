@@ -9,7 +9,6 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.image.ImageBudgets
 import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.image.Pages
-import de.opennoodle.gallery.core.image.Tile
 import de.opennoodle.gallery.core.image.TileTier
 import de.opennoodle.gallery.core.image.Tiles
 import de.opennoodle.gallery.core.model.RowKey
@@ -40,10 +39,6 @@ internal class TilePaint(bitmap: Bitmap) {
       if (bitmap.width != bitmap.height) setLocalMatrix(Matrix().apply { setTranslate(-(bitmap.width - side) / 2, -(bitmap.height - side) / 2) })
     }
   }
-}
-
-internal fun Tile<Bitmap>.prepare() {
-  if (drawer == null) drawer = TilePaint(picture)
 }
 
 internal fun tierOf(cell: Float): TileTier = when {
