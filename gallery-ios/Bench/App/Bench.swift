@@ -95,7 +95,9 @@ import UIKit
     UIApplication.shared.isIdleTimerDisabled = true
     defer { UIApplication.shared.isIdleTimerDisabled = false }
     // A call, a sheet of the system, another app: the display link may not tick again before it is all over.
-    let seen = NotificationCenter.default.addObserver(forName: UIApplication.willResignActiveNotification, object: nil, queue: .main) { [probe] _ in
+    let seen = NotificationCenter.default.addObserver(
+      forName: UIApplication.willResignActiveNotification, object: nil, queue: .main
+    ) { [probe] _ in
       MainActor.assumeIsolated { probe.interrupted = "the app was covered" }
     }
     defer { NotificationCenter.default.removeObserver(seen) }
@@ -154,10 +156,12 @@ import UIKit
     let n = Double(g.count), total = g.reduce(0, +)
     func at(_ q: Double) -> Double { g[min(g.count - 1, Int(n * q))] * 1000 }
     func share(_ ms: Double) -> Double { 100 * Double(g.filter { $0 * 1000 > ms }.count) / n }
-    out.scenes.append(Scene(
-      name: name, frames: g.count, seconds: total, fps: n / total, p50: at(0.5), p95: at(0.95), p99: at(0.99), gap: (g.last ?? 0) * 1000,
-      over33: share(33.5), over16: share(17.2), stalls: g.filter { $0 > 0.1 }.count, memory: Bench.memory()
-    ))
+    out.scenes.append(
+      Scene(
+        name: name, frames: g.count, seconds: total, fps: n / total, p50: at(0.5), p95: at(0.95), p99: at(0.99),
+        gap: (g.last ?? 0) * 1000,
+        over33: share(33.5), over16: share(17.2), stalls: g.filter { $0 > 0.1 }.count, memory: Bench.memory()
+      ))
     save()
     return true
   }
@@ -191,11 +195,14 @@ import UIKit
     guard let v = view else { return [] }
     var all: [Step] = []
     for z in [2, 0, 3, 5] {
-      all.append(Step(name: "scroll z\(z)", seconds: 3, prepare: { await self.density(z) }) { _ in v.scroll.contentOffset.y += 30 })
+      all.append(
+        Step(name: "scroll z\(z)", seconds: 3, prepare: { await self.density(z) }) { _ in v.scroll.contentOffset.y += 30 })
       all.append(Step(name: "fling z\(z)", seconds: 3) { s in v.scroll.contentOffset.y += 220 * exp(-s * 1.1) })
       all.append(Step(name: "scrub z\(z)", seconds: 3) { s in v.scrub(to: 0.5 - 0.5 * cos(s * 2.2)) })
     }
-    all.append(Step(name: "zoom in and out", seconds: 4, prepare: { await self.pause(0.5) }) { s in v.zoomTo(Int(s * 2) % 2 == 0 ? 2 : 5) })
+    all.append(
+      Step(name: "zoom in and out", seconds: 4, prepare: { await self.pause(0.5) }) { s in v.zoomTo(Int(s * 2) % 2 == 0 ? 2 : 5) }
+    )
 
     // The list changes while it moves.
     for z in [2, 5] {
@@ -203,55 +210,76 @@ import UIKit
       var k = 0
       let moves: [Move] = [.insertOne, .merge, .deleteAbove, .insertMany, .deleteOnScreen, .reorder]
       let t = t
-      all.append(Step(name: "moving list z\(z)", seconds: 3, prepare: {
-        await self.far(z)
-        next = 0
-      }, frame: { s in
-        v.scroll.contentOffset.y += 30
-        if s >= next {
-          next = s + 0.5
-          t.apply(moves[k % moves.count])
-          k += 1
-        }
-      }))
+      all.append(
+        Step(
+          name: "moving list z\(z)", seconds: 3,
+          prepare: {
+            await self.far(z)
+            next = 0
+          },
+          frame: { s in
+            v.scroll.contentOffset.y += 30
+            if s >= next {
+              next = s + 0.5
+              t.apply(moves[k % moves.count])
+              k += 1
+            }
+          }))
     }
     // The finger in the list, and the glass.
-    all.append(Step(name: "scrubber glass z2", seconds: 3, prepare: { await self.density(2) }, frame: { s in
-      v.hold(scrubber: true, at: 0.5 - 0.5 * cos(s * 2.2))
-    }, end: { v.hold(scrubber: false) }))
+    all.append(
+      Step(
+        name: "scrubber glass z2", seconds: 3, prepare: { await self.density(2) },
+        frame: { s in
+          v.hold(scrubber: true, at: 0.5 - 0.5 * cos(s * 2.2))
+        }, end: { v.hold(scrubber: false) }))
     var width = 0
-    all.append(Step(name: "pinch z2 to z5", seconds: 4, prepare: {
-      await self.far(2)
-      v.begin(pinchAt: CGPoint(x: v.bounds.midX, y: v.bounds.midY))
-    }, frame: { s in v.pinch(by: cos(s * 3) > 0 ? 0.97 : 1.031) }, end: { v.endPinch() }))
-    all.append(Step(name: "select z5", seconds: 2, prepare: {
-      await self.far(5)
-      width = 0
-    }, frame: { _ in
-      let at = v.topPosition
-      for i in 0..<12 { v.select(self.t.index.key(min(self.t.index.size - 1, at + width + i))) }
-      width += 12
-    }, end: { v.clearSelection() }))
+    all.append(
+      Step(
+        name: "pinch z2 to z5", seconds: 4,
+        prepare: {
+          await self.far(2)
+          v.begin(pinchAt: CGPoint(x: v.bounds.midX, y: v.bounds.midY))
+        }, frame: { s in v.pinch(by: cos(s * 3) > 0 ? 0.97 : 1.031) }, end: { v.endPinch() }))
+    all.append(
+      Step(
+        name: "select z5", seconds: 2,
+        prepare: {
+          await self.far(5)
+          width = 0
+        },
+        frame: { _ in
+          let at = v.topPosition
+          for i in 0..<12 { v.select(self.t.index.key(min(self.t.index.size - 1, at + width + i))) }
+          width += 12
+        }, end: { v.clearSelection() }))
     let m = t.model
     for mode in [TimelineMode.months, .years] {
-      all.append(Step(name: "\(mode) scroll", seconds: 3, prepare: {
-        m.go(mode)
-        await self.pause(1)
-      }, frame: { s in m.scrub(cards: 0.02 + 0.02 * s) }))
+      all.append(
+        Step(
+          name: "\(mode) scroll", seconds: 3,
+          prepare: {
+            m.go(mode)
+            await self.pause(1)
+          }, frame: { s in m.scrub(cards: 0.02 + 0.02 * s) }))
       all.append(Step(name: "\(mode) scrub", seconds: 3, frame: { s in m.scrub(cards: 0.5 - 0.5 * cos(s * 2.2)) }))
     }
     var turn = -1
-    all.append(Step(name: "years months all", seconds: 4, prepare: {
-      m.go(.all)
-      await self.pause(1)
-      turn = -1
-    }, frame: { s in
-      let n = Int(s / 0.8)
-      if n != turn {
-        turn = n
-        m.go([TimelineMode.months, .years, .months, .all][n % 4])
-      }
-    }, end: { m.go(.all) }))
+    all.append(
+      Step(
+        name: "years months all", seconds: 4,
+        prepare: {
+          m.go(.all)
+          await self.pause(1)
+          turn = -1
+        },
+        frame: { s in
+          let n = Int(s / 0.8)
+          if n != turn {
+            turn = n
+            m.go([TimelineMode.months, .years, .months, .all][n % 4])
+          }
+        }, end: { m.go(.all) }))
     return all
   }
 
@@ -319,7 +347,9 @@ import UIKit
     var info = task_vm_info_data_t()
     var n = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<integer_t>.size)
     let r = withUnsafeMutablePointer(to: &info) {
-      $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n) }
+      $0.withMemoryRebound(to: integer_t.self, capacity: Int(n)) {
+        task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &n)
+      }
     }
     return r == KERN_SUCCESS ? Int(info.phys_footprint >> 20) : -1
   }

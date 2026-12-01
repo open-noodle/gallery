@@ -21,7 +21,9 @@ import UIMotion
   /// Photos on screen, in reading order, where their layers are.
   public func spots() -> [Spot] {
     // In a pinch the level on top, which the fingers hold.
-    guard let l = zooming ? levels.max(by: { $0.value.zPosition < $1.value.zPosition })?.value : levels[settled] else { return [] }
+    guard let l = zooming ? levels.max(by: { $0.value.zPosition < $1.value.zPosition })?.value : levels[settled] else {
+      return []
+    }
     return l.spots().filter { bounds.insetBy(dx: -1, dy: -1).contains($0.center) }
   }
 
@@ -34,7 +36,9 @@ import UIMotion
   /// The very layers that show the photos on screen: the same ones after a change have not flickered.
   public func layerIds() -> Set<ObjectIdentifier> {
     guard let l = levels[settled] else { return [] }
-    return Set(l.paged ? l.wantPages.compactMap { l.owner(of: $0).map { ObjectIdentifier($0) } } : l.tiles.values.map { ObjectIdentifier($0) })
+    return Set(
+      l.paged
+        ? l.wantPages.compactMap { l.owner(of: $0).map { ObjectIdentifier($0) } } : l.tiles.values.map { ObjectIdentifier($0) })
   }
 
   public func begin(pinchAt p: CGPoint) { beginZoom(p) }
@@ -65,7 +69,9 @@ extension LevelLayer {
       }
     } else {
       for (k, l) in tiles where k % 4 == 0 {
-        out.append((l.index, GridView.Spot(key: l.key, center: l.position.applying(t), pictured: l.shownTier >= -1 || covered(l.position))))
+        out.append(
+          (l.index, GridView.Spot(key: l.key, center: l.position.applying(t), pictured: l.shownTier >= -1 || covered(l.position)))
+        )
       }
     }
     return out.sorted { $0.0 < $1.0 }.map(\.1)

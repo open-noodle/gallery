@@ -4,7 +4,9 @@ import Testing
 @testable import UITimeline
 
 struct LayoutTests {
-  private func layout(_ index: TimelineIndex, _ l: Int, _ s: Screen, headings: Bool = false, rtl: Bool = false, lead: Int = 0) -> GridLayout {
+  private func layout(
+    _ index: TimelineIndex, _ l: Int, _ s: Screen, headings: Bool = false, rtl: Bool = false, lead: Int = 0
+  ) -> GridLayout {
     Density(headings: headings).layout(l, index, width: s.width, top: s.head, bottom: s.foot, rtl: rtl, lead: lead)
   }
 
@@ -94,15 +96,17 @@ struct LayoutTests {
   }
 
   @Test func keysAreFoundAndOnlyThose() {
-    let high = IndexSnapshot(version: 1, keysHigh: [1, 2, 2], keysLow: [7, 7, 8], days: [3, 3, 2], colors: [0, 1, 2], flags: [0, 0, 0])
+    let high = IndexSnapshot(
+      version: 1, keysHigh: [1, 2, 2], keysLow: [7, 7, 8], days: [3, 3, 2], colors: [0, 1, 2], flags: [0, 0, 0])
     let t = TimelineIndex(high)
     #expect(t.find(RowKey(high: 2, low: 7)) == 1 && t.find(RowKey(high: 1, low: 8)) == nil)
     #expect(high.position(of: RowKey(high: 2, low: 8)) == 2 && high.position(of: RowKey(low: 7)) == nil)
     // The same low word under many high ones, as after a reset.
-    let alike = TimelineIndex(IndexSnapshot(
-      version: 1, keysHigh: (1...8).map { $0 }, keysLow: [Int64](repeating: 5, count: 8), days: [Int32](repeating: 1, count: 8),
-      colors: [UInt32](repeating: 0, count: 8), flags: [UInt32](repeating: 0, count: 8)
-    ))
+    let alike = TimelineIndex(
+      IndexSnapshot(
+        version: 1, keysHigh: (1...8).map { $0 }, keysLow: [Int64](repeating: 5, count: 8), days: [Int32](repeating: 1, count: 8),
+        colors: [UInt32](repeating: 0, count: 8), flags: [UInt32](repeating: 0, count: 8)
+      ))
     for h in 1...400 { #expect(alike.find(RowKey(high: Int64(h), low: 5)) == (h <= 8 ? h - 1 : nil)) }
     let big = Make.index(200_000)
     for i in stride(from: 0, to: 200_000, by: 1371) { #expect(big.find(big.key(i)) == i) }
@@ -114,7 +118,8 @@ struct LayoutTests {
     let a = Make.index(1000), s = a.snapshot
     let b = TimelineIndex(s.with(version: 2, colors: s.colors, flags: s.flags.map { $0 ^ 4 }), after: a)
     #expect(b.find(a.key(500)) == 500 && b.dayStarts == a.dayStarts)
-    let c = TimelineIndex(IndexSnapshot(version: 3, keysLow: s.keysLow.reversed(), days: s.days, colors: s.colors, flags: s.flags), after: a)
+    let c = TimelineIndex(
+      IndexSnapshot(version: 3, keysLow: s.keysLow.reversed(), days: s.days, colors: s.colors, flags: s.flags), after: a)
     #expect(c.find(a.key(500)) == 499)
   }
 

@@ -42,11 +42,12 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
   private var years: [(CATextLayer, Double)] = []
 
   // Shapes in one container merge and part like liquid.
-  private let liquid = UIVisualEffectView(effect: {
-    let e = UIGlassContainerEffect()
-    e.spacing = 26
-    return e
-  }())
+  private let liquid = UIVisualEffectView(
+    effect: {
+      let e = UIGlassContainerEffect()
+      e.spacing = 26
+      return e
+    }())
   private let lens = UIVisualEffectView(effect: UIGlassEffect(style: .clear))
   private let drop = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
   private let monthLabel = UILabel(), yearLabel = UILabel()
@@ -108,7 +109,9 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
   private func x(_ fromEdge: Double) -> Double { rtl ? fromEdge : Double(bounds.width) - fromEdge }
 
   override func point(inside p: CGPoint, with event: UIEvent?) -> Bool {
-    active || (shown.value > 0.3 && (owner?.grabbable ?? false) && (rtl ? p.x < 44 : p.x > bounds.width - 44) && abs(p.y - handleY) < 40)
+    active
+      || (shown.value > 0.3 && (owner?.grabbable ?? false) && (rtl ? p.x < 44 : p.x > bounds.width - 44)
+        && abs(p.y - handleY) < 40)
   }
 
   func moved() { lastMove = CACurrentMediaTime() }
@@ -150,7 +153,9 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
           // A new year kicks the drop.
           pop.speed += 5
           Haptics.shared.play(.tick)
-        } else { Haptics.shared.play(.fastTick) }
+        } else {
+          Haptics.shared.play(.fastTick)
+        }
         spot = m
         roll(force: false)
       }
@@ -219,7 +224,8 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
       if y - prevY < 26 { continue }
       prevY = y
       let t = CATextLayer()
-      t.string = NSAttributedString(string: "\(yr)", attributes: [.font: UIFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: o.look.ink])
+      t.string = NSAttributedString(
+        string: "\(yr)", attributes: [.font: UIFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: o.look.ink])
       t.contentsScale = o.look.scale
       t.bounds = CGRect(x: 0, y: 0, width: 40, height: 17)
       t.alignmentMode = rtl ? .left : .right
@@ -277,7 +283,9 @@ final class Scrubber: UIView, UIGestureRecognizerDelegate {
         if to > swell[k].value {
           swell[k].hold(at: swell[k].value + (to - swell[k].value) * (1 - pow(0.55, dt * 60)))
           swell[k].target = to
-        } else if swell[k].step(dt, reduced: still) { moving = true }
+        } else if swell[k].step(dt, reduced: still) {
+          moving = true
+        }
         let w = max(2, 3 + 9 * g + 48 * swell[k].value)
         bars[k].frame = CGRect(x: rtl ? 6 : bounds.width - 6 - w, y: y - h / 2 + 0.5, width: w, height: h - 1)
         bars[k].cornerRadius = (h - 1) / 2

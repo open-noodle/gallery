@@ -92,7 +92,9 @@ struct GridSelection {
     return out
   }
 
-  func about(_ index: TimelineIndex) -> String { sweep.map { "\(index.find($0.from) ?? -1) to \($0.to) over \($0.range)" } ?? "no sweep" }
+  func about(_ index: TimelineIndex) -> String {
+    sweep.map { "\(index.find($0.from) ?? -1) to \($0.to) over \($0.range)" } ?? "no sweep"
+  }
 
   mutating func end() { sweep = nil }
 
@@ -106,7 +108,8 @@ struct GridSelection {
   // MARK: a new snapshot
 
   /// Drops what is gone and returns it. A sweep goes on from the photo it started at, or ends when that went, or went far
-  /// from the others: it must never reach across a library. An end that moved alone gives way to its neighbor. A photo that left the range because the list changed, and not because the finger moved, stays as it was.
+  /// from the others: it must never reach across a library. An end that moved alone gives way to its neighbor. A photo
+  /// that left the range because the list changed, and not because the finger moved, stays as it was.
   mutating func adopt(_ index: TimelineIndex, from old: TimelineIndex) -> (vanished: Set<RowKey>, flipped: [RowKey]) {
     let gone = chosen.filter { index.find($0) == nil }
     chosen.subtract(gone)

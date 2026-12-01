@@ -24,7 +24,9 @@ struct PinnedTests {
     Pin(file: "TimelineView", code: "gap: l >= 4 ? # :", value: 1),
     Pin(file: "TimelineView", code: "gaps(l) ? # : group == .day", value: 68),
     Pin(file: "TimelineView", code: "group == .day ? # : group == .month", value: 54),
-    Pin(file: "TimelineView", code: "deadline: .now() + #) { [weak self] in self?.rest() }\n      return", value: GridTimes.restRetry),
+    Pin(
+      file: "TimelineView", code: "deadline: .now() + #) { [weak self] in self?.rest() }\n      return",
+      value: GridTimes.restRetry),
     Pin(file: "TimelineView", code: "deadline: .now() + #) { [weak self] in self?.rest() }\n    }", value: GridTimes.rest),
     Pin(file: "TimelineView", code: "Policy.reduced ? 0.02 : #)", value: GridTimes.zoomFade),
     Pin(file: "TimelineView", code: "dt / (Policy.reduced ? # :", value: GridTimes.zoomFadeReduced),
@@ -66,11 +68,12 @@ struct PinnedTests {
     Pin(file: "Lists", code: "max(0, y) * #)", value: Approved.Hero.parallax),
     Pin(file: "Memories", code: ".clamped(3, 15) : #", value: Approved.Memory.photo),
     Pin(file: "Memories", code: ".clamped(#, 15)", value: Approved.Memory.videoShortest),
-    Pin(file: "Memories", code: ".clamped(3, #)", value: Approved.Memory.videoLongest),
+    Pin(file: "Memories", code: ".clamped(3, #)", value: Approved.Memory.videoLongest)
   ]
 
   static func source(_ file: String) throws -> String {
-    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      .deletingLastPathComponent()
     return try String(contentsOf: root.appendingPathComponent("prototypes/native-ios/Sources/\(file).swift"), encoding: .utf8)
   }
 
@@ -102,8 +105,12 @@ struct PinnedTests {
     #expect([0, 30, 43, 44, 133, 134].map { Density.tier($0, 3) } == [0, 0, 0, 1, 1, 2])
     #expect(Density.radius(48) == 0 && Density.radius(108) == 8 && Density.radius(300) == 8)
     let d = Density(), h = Density(headings: true)
-    #expect((0...5).map { d.flows($0) } == [true, true, true, true, true, true] && (0...5).map { d.chips($0) } == [false, false, false, true, true, true])
-    #expect((0...5).map { h.flows($0) } == [false, false, false, true, true, false] && (0...5).map { h.gaps($0) } == [false, false, false, false, false, true])
+    #expect(
+      (0...5).map { d.flows($0) } == [true, true, true, true, true, true]
+        && (0...5).map { d.chips($0) } == [false, false, false, true, true, true])
+    #expect(
+      (0...5).map { h.flows($0) } == [false, false, false, true, true, false]
+        && (0...5).map { h.gaps($0) } == [false, false, false, false, false, true])
     #expect((0...5).map { h.chips($0) } == [false, false, false, true, true, false])
   }
 

@@ -91,7 +91,10 @@ struct Pinch {
   struct Placed: Equatable { var x, y, scale, shift: Double }
 
   /// Where the density drawn at `zoom` goes: screen = (x, y) + content * scale.
-  func place(_ zoom: Double, _ g: GridLayout, _ level: Int, _ la: GridLayout, _ lb: GridLayout, _ pitch: Double, height: Double, foot: Double) -> Placed {
+  func place(
+    _ zoom: Double, _ g: GridLayout, _ level: Int, _ la: GridLayout, _ lb: GridLayout, _ pitch: Double, height: Double,
+    foot: Double
+  ) -> Placed {
     let a = Int(zoom.rounded(.down)).clamped(0, Density.last), f = zoom - Double(a)
     let ca = Double(columns[a]), cb = Double(columns[min(Density.last, a + 1)])
     let px = ca * la.pitch + (cb * lb.pitch - ca * la.pitch) * f
@@ -126,7 +129,9 @@ struct Dissolve {
     } else if (blend > 0.02 && blend < 0.98) || waited > GridTimes.zoomWait || ready(want > blend) {
       let d = dt / (reduced ? GridTimes.zoomFadeReduced : GridTimes.zoomFade)
       blend = want > blend ? min(want, blend + d) : max(want, blend - d)
-    } else { waited += dt }
+    } else {
+      waited += dt
+    }
   }
 
   /// How much of the nearer density covers the other.

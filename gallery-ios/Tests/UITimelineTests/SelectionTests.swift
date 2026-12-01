@@ -245,7 +245,9 @@ struct SelectionTests {
   @Test func monthsAtMostEightASecond() {
     let clock = Clock()
     var at = 0, shown: [Double] = []
-    let r = MonthRoller(now: { clock.now }, after: { s, f in clock.due.append((clock.now + s, f)) }, read: { at }, show: { _ in shown.append(clock.now) })
+    let r = MonthRoller(
+      now: { clock.now }, after: { s, f in clock.due.append((clock.now + s, f)) }, read: { at },
+      show: { _ in shown.append(clock.now) })
     for k in 1...125 {
       at = k
       r.update(force: false)
@@ -272,7 +274,10 @@ struct SelectionTests {
     for list in [p.months, p.years] {
       #expect(list.first?.start == 0 && list.last?.end == index.size)
       for (a, b) in zip(list, list.dropFirst()) { #expect(a.end == b.start) }
-      for x in list { #expect((x.start..<x.end).allSatisfy { index.month($0) / (list == p.years ? 12 : 1) == x.month / (list == p.years ? 12 : 1) }) }
+      for x in list {
+        #expect(
+          (x.start..<x.end).allSatisfy { index.month($0) / (list == p.years ? 12 : 1) == x.month / (list == p.years ? 12 : 1) })
+      }
     }
     let m = p.months[3]
     #expect(p.highlights(m, 4).allSatisfy { m.contains($0) } && p.places(m) == "Berlin · Oslo")

@@ -55,6 +55,7 @@ public final class Thumbs {
   private var live = Set<ThumbJob>()
   private var failed = Set<ThumbJob>()
   private var hashes: [RowKey: CGImage] = [:]
+  private var hashOrder: [RowKey] = []
 
   public init(_ source: any ThumbnailSource, smalls: SmallSquares = SmallSquares(), workers: Int = 4) {
     self.source = source
@@ -90,8 +91,13 @@ public final class Thumbs {
     guard let h = source.hash(key), let full = ThumbHash.decode(h, 16) else { return nil }
     let s = min(full.width, full.height)
     let square = full.cropping(to: CGRect(x: (full.width - s) / 2, y: (full.height - s) / 2, width: s, height: s)) ?? full
-    if hashes.count >= 4096 { hashes.removeAll(keepingCapacity: true) }
     hashes[key] = square
+    hashOrder.append(key)
+    // A few screens of the largest cells. The oldest go a screen at a time, not all in one frame.
+    if hashOrder.count > 600 {
+      for k in hashOrder.prefix(40) { hashes[k] = nil }
+      hashOrder.removeFirst(40)
+    }
     return square
   }
 
@@ -111,9 +117,10 @@ public final class Thumbs {
 
   /// Replaces what is loaded ahead of the scroll.
   public func prefetch(_ keys: [RowKey], _ tier: ThumbTier) {
-    queue.ahead(keys.lazy.filter { self.get($0, tier) == nil }.map { ThumbJob(key: $0, side: tier.side) }.filter {
-      !self.live.contains($0) && !self.failed.contains($0)
-    })
+    queue.ahead(
+      keys.lazy.filter { self.get($0, tier) == nil }.map { ThumbJob(key: $0, side: tier.side) }.filter {
+        !self.live.contains($0) && !self.failed.contains($0)
+      })
   }
 
   /// Small squares of photos the next density would show, the first of them first. Only when there is nothing else to do.
@@ -163,6 +170,7 @@ public final class Thumbs {
     order = []
     bytes = 0
     hashes = [:]
+    hashOrder = []
     smalls.clear()
     covers.clear()
   }
@@ -189,7 +197,9 @@ public final class Thumbs {
       }
     }
     if bytes > Thumbs.budget { trim() }
-    if more { DispatchQueue.main.asyncAfter(deadline: .now() + 0.006) { [weak self] in MainActor.assumeIsolated { self?.drain() } } }
+    if more {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.006) { [weak self] in MainActor.assumeIsolated { self?.drain() } }
+    }
   }
 
   private func trim() {

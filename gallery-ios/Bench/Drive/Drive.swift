@@ -2,7 +2,8 @@ import XCTest
 
 /// Plays a script from the environment (tools/drive.sh) and saves screenshots. The prototype's steps, and it can drive the
 /// prototype too (tools/side.sh). Steps are separated by ";".
-///   shot NAME | burst NAME N | wait S | up | down | flick | tap LABEL | at X Y | hold X Y | drag X1 Y1 X2 Y2 [hold] | slow X1 Y1 X2 Y2 | pinch SCALE | type TEXT | rotate l|p
+///   shot NAME | burst NAME N | wait S | up | down | flick | tap LABEL | at X Y | hold X Y | drag X1 Y1 X2 Y2 [hold] |
+///   slow X1 Y1 X2 Y2 | dragshot X1 Y1 X2 Y2 NAME | pinch SCALE | two | type TEXT | rotate l|p | tree
 /// Coordinates are fractions of the screen.
 final class Drive: XCTestCase {
   func testDrive() throws {
@@ -30,13 +31,16 @@ final class Drive: XCTestCase {
       case "flick": app.swipeUp(velocity: .fast)
       case "tap":
         let label = a.dropFirst().joined(separator: " ")
-        let e = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.last { $0.isHittable }
+        let e = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.last {
+          $0.isHittable
+        }
         if let e { e.tap() } else { print("DRIVE missing \(label)") }
       case "at": p(a[1], a[2]).tap()
       case "double": p(a[1], a[2]).doubleTap()
       case "hold": p(a[1], a[2]).press(forDuration: 0.8)
       case "drag": p(a[1], a[2]).press(forDuration: a.count > 5 ? 0.7 : 0.02, thenDragTo: p(a[3], a[4]))
-      case "slow": p(a[1], a[2]).press(forDuration: 0.02, thenDragTo: p(a[3], a[4]), withVelocity: .slow, thenHoldForDuration: 0.2)
+      case "slow":
+        p(a[1], a[2]).press(forDuration: 0.02, thenDragTo: p(a[3], a[4]), withVelocity: .slow, thenHoldForDuration: 0.2)
       case "dragshot":
         let q = DispatchQueue(label: "shot")
         for (k, d) in [0.75, 1.1, 1.6, 2.2, 3.0].enumerated() {
@@ -47,9 +51,14 @@ final class Drive: XCTestCase {
       case "pinch":
         // On one photo: across the whole screen a finger lands on the tab bar.
         let s = Double(a[1]) ?? 1, mid = CGPoint(x: app.frame.midX, y: app.frame.height * 0.45)
-        let list = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Photo, ' OR label BEGINSWITH 'Video, ' OR label BEGINSWITH 'Live Photo, '"))
+        let list = app.descendants(matching: .any).matching(
+          NSPredicate(format: "label BEGINSWITH 'Photo, ' OR label BEGINSWITH 'Video, ' OR label BEGINSWITH 'Live Photo, '"))
         func far(_ e: XCUIElement) -> CGFloat { abs(e.frame.midX - mid.x) + abs(e.frame.midY - mid.y) }
-        if let e = list.allElementsBoundByIndex.prefix(80).min(by: { far($0) < far($1) }) { e.pinch(withScale: s, velocity: s > 1 ? 2 : -2) } else { print("DRIVE no photo") }
+        if let e = list.allElementsBoundByIndex.prefix(80).min(by: { far($0) < far($1) }) {
+          e.pinch(withScale: s, velocity: s > 1 ? 2 : -2)
+        } else {
+          print("DRIVE no photo")
+        }
       case "two":
         let e = app.scrollViews.allElementsBoundByIndex.last { $0.isHittable && $0.frame.height > 500 }
         if let e { e.tap(withNumberOfTaps: 1, numberOfTouches: 2) } else { print("DRIVE no scroll view") }

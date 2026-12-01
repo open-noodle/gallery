@@ -28,49 +28,59 @@ public enum ThumbHash {
     let long = alpha ? 5 : 7, short = h16 & 7
     if short == 0 { return nil }
     let lx = max(3, landscape ? long : short), ly = max(3, landscape ? short : long)
-    var ac = 0
-    let start = alpha ? 6 : 5
-    func channel(_ nx: Int, _ ny: Int, _ scale: Float) -> [Float]? {
-      var out: [Float] = []
-      for cy in 0..<ny {
-        var cx = cy == 0 ? 1 : 0
-        while cx * ny < nx * (ny - cy) {
-          let at = start + (ac >> 1)
-          if at >= h.count { return nil }
-          out.append((Float((Int(h[at]) >> ((ac & 1) * 4)) & 15) / 7.5 - 1) * scale)
-          ac += 1
-          cx += 1
-        }
-      }
-      return out
-    }
-    guard let lAc = channel(lx, ly, Float((h24 >> 18) & 31) / 31),
-          let pAc = channel(3, 3, Float((h16 >> 3) & 63) / 63 * 1.25),
-          let qAc = channel(3, 3, Float((h16 >> 9) & 63) / 63 * 1.25) else { return nil }
     let ratio = landscape ? Float(long) / Float(short) : Float(short) / Float(long)
     let w = max(1, Int((ratio > 1 ? Float(n) : Float(n) * ratio).rounded()))
     let hh = max(1, Int((ratio > 1 ? Float(n) / ratio : Float(n)).rounded()))
-    let fx = (0..<w).map { x in (0..<7).map { Float(cos(Double.pi / Double(w) * (Double(x) + 0.5) * Double($0))) } }
-    let fy = (0..<hh).map { y in (0..<7).map { Float(cos(Double.pi / Double(hh) * (Double(y) + 0.5) * Double($0))) * 2 } }
-    func sum(_ a: [Float], _ nx: Int, _ ny: Int, _ x: Int, _ y: Int) -> Float {
-      var s: Float = 0
-      var j = 0
-      for cy in 0..<ny {
-        var cx = cy == 0 ? 1 : 0
-        while cx * ny < nx * (ny - cy) {
-          s += a[j] * fx[x][cx] * fy[y][cy]
-          j += 1
-          cx += 1
+    // A scrub decodes dozens of these in a frame, so there is one scratch buffer and no other allocation.
+    let scales = [Float((h24 >> 18) & 31) / 31, Float((h16 >> 3) & 63) / 63 * 1.25, Float((h16 >> 9) & 63) / 63 * 1.25]
+    let sizes = [(lx, ly), (3, 3), (3, 3)]
+    var px = [UInt32](repeating: 0, count: w * hh)
+    let whole = withUnsafeTemporaryAllocation(of: Float.self, capacity: 3 * 49 + (w + hh) * 7 + 21) { scratch -> Bool in
+      // Coefficients, a row of seven per vertical frequency; then the cosines; then what one line needs.
+      let ac = UnsafeMutableBufferPointer(rebasing: scratch[0..<147])
+      let fx = UnsafeMutableBufferPointer(rebasing: scratch[147..<147 + w * 7])
+      let fy = UnsafeMutableBufferPointer(rebasing: scratch[147 + w * 7..<147 + (w + hh) * 7])
+      let line = UnsafeMutableBufferPointer(rebasing: scratch[(147 + (w + hh) * 7)...])
+      ac.update(repeating: 0)
+      var at = 0
+      let start = alpha ? 6 : 5
+      for c in 0..<3 {
+        let (nx, ny) = sizes[c]
+        for cy in 0..<ny {
+          var cx = cy == 0 ? 1 : 0
+          while cx * ny < nx * (ny - cy) {
+            let byte = start + (at >> 1)
+            if byte >= h.count { return false }
+            ac[c * 49 + cy * 7 + cx] = (Float((Int(h[byte]) >> ((at & 1) * 4)) & 15) / 7.5 - 1) * scales[c]
+            at += 1
+            cx += 1
+          }
         }
       }
-      return s
-    }
-    var px = [UInt32](repeating: 0, count: w * hh)
-    for y in 0..<hh {
-      for x in 0..<w {
-        px[y * w + x] = 0xFF00_0000 | rgb(lDc + sum(lAc, lx, ly, x, y), pDc + sum(pAc, 3, 3, x, y), qDc + sum(qAc, 3, 3, x, y))
+      for x in 0..<w { for k in 0..<7 { fx[x * 7 + k] = Float(cos(Double.pi / Double(w) * (Double(x) + 0.5) * Double(k))) } }
+      for y in 0..<hh { for k in 0..<7 { fy[y * 7 + k] = Float(cos(Double.pi / Double(hh) * (Double(y) + 0.5) * Double(k))) * 2 } }
+      for y in 0..<hh {
+        for c in 0..<3 {
+          for k in 0..<7 {
+            var s: Float = 0
+            for cy in 0..<7 { s += ac[c * 49 + cy * 7 + k] * fy[y * 7 + cy] }
+            line[c * 7 + k] = s
+          }
+        }
+        for x in 0..<w {
+          var l = lDc, p = pDc, q = qDc
+          for k in 0..<7 {
+            let f = fx[x * 7 + k]
+            l += line[k] * f
+            p += line[7 + k] * f
+            q += line[14 + k] * f
+          }
+          px[y * w + x] = 0xFF00_0000 | rgb(l, p, q)
+        }
       }
+      return true
     }
+    guard whole else { return nil }
     return Bitmap.image(&px, w, hh, alpha: false)
   }
 }

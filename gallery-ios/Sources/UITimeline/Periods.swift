@@ -89,7 +89,8 @@ final class Periods {
     for i in stride(from: p.start, to: p.end, by: max(1, p.count / 400)) {
       if let c = details?.detail(index.key(i))?.place { n[c, default: 0] += 1 }
     }
-    let t = n.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(2).map(\.key).joined(separator: " · ")
+    let t = n.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(2).map(\.key).joined(
+      separator: " · ")
     known[p] = t
     return t
   }

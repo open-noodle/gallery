@@ -24,7 +24,10 @@ final class TitleRoller {
   private var turn = 0
   private var seen: String?
 
-  init(now: @escaping () -> Double, after: @escaping (Double, @escaping () -> Void) -> Void, read: @escaping () -> TimeRange?, show: @escaping (TimeRange?) -> Void) {
+  init(
+    now: @escaping () -> Double, after: @escaping (Double, @escaping () -> Void) -> Void, read: @escaping () -> TimeRange?,
+    show: @escaping (TimeRange?) -> Void
+  ) {
     self.now = now
     self.after = after
     self.read = read
@@ -62,7 +65,10 @@ final class MonthRoller {
   private(set) var shown = -1
   private var at = -1e9
 
-  init(now: @escaping () -> Double, after: @escaping (Double, @escaping () -> Void) -> Void, read: @escaping () -> Int, show: @escaping (Int) -> Void) {
+  init(
+    now: @escaping () -> Double, after: @escaping (Double, @escaping () -> Void) -> Void, read: @escaping () -> Int,
+    show: @escaping (Int) -> Void
+  ) {
     self.now = now
     self.after = after
     self.read = read

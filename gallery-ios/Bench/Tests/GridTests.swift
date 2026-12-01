@@ -53,12 +53,16 @@ import XCTest
     XCTAssertTrue(grid.finished, "drawn within twenty seconds, on a busy Mac")
   }
 
-  func after(_ move: Change, _ index: TimelineIndex? = nil) -> TimelineIndex { move.apply(index ?? grid.index, at: grid.topPosition) }
+  func after(_ move: Change, _ index: TimelineIndex? = nil) -> TimelineIndex {
+    move.apply(index ?? grid.index, at: grid.topPosition)
+  }
 
   func picture() -> [UInt8] {
     let f = UIGraphicsImageRendererFormat()
     f.scale = 1
-    let img = UIGraphicsImageRenderer(bounds: grid.bounds, format: f).image { _ in grid.drawHierarchy(in: grid.bounds, afterScreenUpdates: true) }
+    let img = UIGraphicsImageRenderer(bounds: grid.bounds, format: f).image { _ in
+      grid.drawHierarchy(in: grid.bounds, afterScreenUpdates: true)
+    }
     guard let d = img.cgImage?.dataProvider?.data, let p = CFDataGetBytePtr(d) else { return [] }
     return Array(UnsafeBufferPointer(start: p, count: CFDataGetLength(d)))
   }
@@ -78,7 +82,8 @@ enum Change: String, CaseIterable {
 
   func apply(_ old: TimelineIndex, at: Int) -> TimelineIndex {
     let s = old.snapshot
-    var keys = s.keysLow, high = s.keysHigh ?? [Int64](repeating: 0, count: s.count), days = s.days, colors = s.colors, flags = s.flags
+    var keys = s.keysLow, high = s.keysHigh ?? [Int64](repeating: 0, count: s.count), days = s.days, colors = s.colors,
+      flags = s.flags
     func remove(_ r: Range<Int>) {
       keys.removeSubrange(r)
       high.removeSubrange(r)
@@ -111,7 +116,8 @@ enum Change: String, CaseIterable {
       colors.append(c)
       flags.append(f)
     }
-    return TimelineIndex(IndexSnapshot(version: s.version + 1, keysHigh: high, keysLow: keys, days: days, colors: colors, flags: flags), after: old)
+    return TimelineIndex(
+      IndexSnapshot(version: s.version + 1, keysHigh: high, keysLow: keys, days: days, colors: colors, flags: flags), after: old)
   }
 }
 
@@ -131,8 +137,12 @@ final class MovingTests: GridCase {
           XCTAssertLessThan(hypot(a.center.x - b.center.x, a.center.y - b.center.y), 0.02, "\(c) \(level)")
           XCTAssertTrue(b.pictured || !a.pictured)
         }
-        XCTAssertTrue(ids.isSubset(of: grid.layerIds()), "\(ids.subtracting(grid.layerIds()).count) of \(ids.count) layers were made again: \(c) \(level)")
-        for t in grid.levels[level]!.tiles.values where tiles[t.key] != nil { XCTAssertEqual(tiles[t.key], ObjectIdentifier(t), "a photo got another layer") }
+        XCTAssertTrue(
+          ids.isSubset(of: grid.layerIds()),
+          "\(ids.subtracting(grid.layerIds()).count) of \(ids.count) layers were made again: \(c) \(level)")
+        for t in grid.levels[level]!.tiles.values where tiles[t.key] != nil {
+          XCTAssertEqual(tiles[t.key], ObjectIdentifier(t), "a photo got another layer")
+        }
         // A merge changes the marks of the large levels.
         XCTAssertLessThan(differ(before, shown), c == .merge && level < 3 ? 0.02 : 0.0005, "\(c) \(level)")
         await wait(0.3)
@@ -156,7 +166,8 @@ final class MovingTests: GridCase {
           guard let a = before.first(where: { $0.key == k }), let b = now.first(where: { $0.key == k }) else { continue }
           XCTAssertLessThan(hypot(a.center.x - b.center.x, a.center.y - b.center.y), 0.02, "\(c) \(level)")
         }
-        XCTAssertEqual(now.filter { s in !s.pictured && before.contains { $0.key == s.key && $0.pictured } }.count, 0, "\(c) \(level)")
+        XCTAssertEqual(
+          now.filter { s in !s.pictured && before.contains { $0.key == s.key && $0.pictured } }.count, 0, "\(c) \(level)")
         await wait(1)
         XCTAssertTrue(grid.spots().allSatisfy(\.pictured))
       }
@@ -225,9 +236,12 @@ final class MovingTests: GridCase {
           XCTAssertEqual(grid.heldKey, key)
           if let x = a.first(where: { $0.key == key }), let y = b.first(where: { $0.key == key }) {
             XCTAssertLessThan(hypot(x.center.x - y.center.x, x.center.y - y.center.y), 0.05, "\(c) from \(from)")
-          } else { XCTFail("the pinched photo is not on screen: \(c) from \(from)") }
+          } else {
+            XCTFail("the pinched photo is not on screen: \(c) from \(from)")
+          }
         }
-        XCTAssertEqual(b.filter { s in !s.pictured && a.contains { $0.key == s.key && $0.pictured } }.count, 0, "\(c) from \(from)")
+        XCTAssertEqual(
+          b.filter { s in !s.pictured && a.contains { $0.key == s.key && $0.pictured } }.count, 0, "\(c) from \(from)")
         // And the pinch goes on.
         for _ in 0..<4 {
           grid.pinch(by: 0.97)
@@ -353,9 +367,11 @@ final class MovingTests: GridCase {
   func testOneTwoThreePhotos() async {
     for n in [1, 2, 3, 7] {
       let s = GridCase.first.snapshot
-      let small = TimelineIndex(IndexSnapshot(
-        version: 1, keysLow: Array(s.keysLow.prefix(n)), days: Array(s.days.prefix(n)), colors: Array(s.colors.prefix(n)), flags: Array(s.flags.prefix(n))
-      ))
+      let small = TimelineIndex(
+        IndexSnapshot(
+          version: 1, keysLow: Array(s.keysLow.prefix(n)), days: Array(s.days.prefix(n)), colors: Array(s.colors.prefix(n)),
+          flags: Array(s.flags.prefix(n))
+        ))
       for headings in [false, true] {
         if headings && n > 3 { continue }
         grid.headings = headings
@@ -445,7 +461,9 @@ final class MovingTests: GridCase {
         let a = try! XCTUnwrap(grid.spots().first { $0.key == key })
         for _ in 0..<10 {
           grid.pinch(by: pow(to, 0.1))
-          if let b = grid.spots().first(where: { $0.key == key }) { XCTAssertLessThan(abs(b.center.y - a.center.y), 0.6, "\(from) \(to)") }
+          if let b = grid.spots().first(where: { $0.key == key }) {
+            XCTAssertLessThan(abs(b.center.y - a.center.y), 0.6, "\(from) \(to)")
+          }
         }
         grid.endPinch()
         await wait(0.8)
@@ -524,8 +542,12 @@ final class AccessTests: GridCase {
       let order = list.compactMap { grid.index.find($0.key) }
       XCTAssertEqual(order, order.sorted(), "in reading order")
       for e in list.prefix(40) {
-        XCTAssertTrue(e.accessibilityLabel?.hasPrefix("Photo, ") == true || e.accessibilityLabel?.hasPrefix("Video, ") == true || e.accessibilityLabel?.hasPrefix("Live Photo, ") == true, e.accessibilityLabel ?? "-")
-        XCTAssertTrue(e.accessibilityTraits.contains(.image) && e.accessibilityTraits.contains(.button) && !e.accessibilityTraits.contains(.selected))
+        XCTAssertTrue(
+          e.accessibilityLabel?.hasPrefix("Photo, ") == true || e.accessibilityLabel?.hasPrefix("Video, ") == true
+            || e.accessibilityLabel?.hasPrefix("Live Photo, ") == true, e.accessibilityLabel ?? "-")
+        XCTAssertTrue(
+          e.accessibilityTraits.contains(.image) && e.accessibilityTraits.contains(.button)
+            && !e.accessibilityTraits.contains(.selected))
         XCTAssertGreaterThan(e.accessibilityFrame.width, 10)
         XCTAssertEqual(e.accessibilityCustomActions?.map(\.name), ["Select"])
       }
@@ -535,7 +557,10 @@ final class AccessTests: GridCase {
 
   func testStateAndActions() async throws {
     await settle(2)
-    let i = try XCTUnwrap((0..<60).map { grid.topPosition + $0 }.first { grid.index.tile($0).contains(.favorite) && !grid.index.tile($0).contains(.video) })
+    let i = try XCTUnwrap(
+      (0..<60).map { grid.topPosition + $0 }.first {
+        grid.index.tile($0).contains(.favorite) && !grid.index.tile($0).contains(.video)
+      })
     let e = grid.element(grid.index.key(i))
     XCTAssertTrue(e.accessibilityValue?.contains("Favorite") == true)
     var opened: RowKey?

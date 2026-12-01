@@ -85,7 +85,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   public init(_ thumbs: Thumbs, strings: Strings? = nil, words: DateText = DateText()) {
     self.thumbs = thumbs
     pageStore = Pages(thumbs)
-    self.strings = strings ?? StringCatalog.shared.strings(AppLocale.choose(Locale.preferredLanguages, from: StringCatalog.shared.locales))
+    self.strings =
+      strings ?? StringCatalog.shared.strings(AppLocale.choose(Locale.preferredLanguages, from: StringCatalog.shared.locales))
     self.words = words
     super.init(frame: .zero)
     clipsToBounds = true
@@ -526,7 +527,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     } else if let p = pinch {
       let a = Int(zoom.rounded(.down)).clamped(0, last), b = min(last, a + 1), f = zoom - Double(a)
       let la = layout(a), lb = layout(b), pitch = Pinch.pitch(zoom, pitches)
-      let pa = p.place(zoom, la, a, la, lb, pitch, height: h, foot: foot), pb = p.place(zoom, lb, b, la, lb, pitch, height: h, foot: foot)
+      let pa = p.place(zoom, la, a, la, lb, pitch, height: h, foot: foot),
+        pb = p.place(zoom, lb, b, la, lb, pitch, height: h, foot: foot)
       // The banner keeps its size and rides on top of the first section.
       if let n = banner {
         let ya = pa.y + la.first * pa.scale, yb = pb.y + lb.first * pb.scale
@@ -968,7 +970,9 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     } else if i >= 0 {
       flip(selection.toggle(index.key(i)))
       Haptics.shared.play(.toggle)
-    } else if heading(p) >= 0 { selectSection(heading(p)) }
+    } else if heading(p) >= 0 {
+      selectSection(heading(p))
+    }
   }
 
   /// A tap on a photo: opens it, or while selecting takes it in or out.
@@ -1054,7 +1058,9 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     if !keys.isEmpty {
       let set = Set(keys)
       for l in levels.values {
-        for t in l.tiles.values where set.contains(t.key) { t.select(chosen.contains(t.key), animated: true, look.accent, look.scale) }
+        for t in l.tiles.values where set.contains(t.key) {
+          t.select(chosen.contains(t.key), animated: true, look.accent, look.scale)
+        }
       }
     }
     for l in levels.values { l.markAll() }

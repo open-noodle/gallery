@@ -14,7 +14,12 @@ struct SnapshotTests {
   }
 
   static let cases = Change.allCases.flatMap { c in
-    (0...Density.last).flatMap { l in [Case(change: c, level: l, headings: false, rtl: false), Case(change: c, level: l, headings: true, rtl: false), Case(change: c, level: l, headings: false, rtl: true)] }
+    (0...Density.last).flatMap { l in
+      [
+        Case(change: c, level: l, headings: false, rtl: false), Case(change: c, level: l, headings: true, rtl: false),
+        Case(change: c, level: l, headings: false, rtl: true)
+      ]
+    }
   }
 
   private struct Seen {
@@ -62,7 +67,9 @@ struct SnapshotTests {
         }
         switch c.change {
         case .insertOne, .insertMany, .merge, .deleteAbove:
-          if old.flow || c.change == .merge { #expect(moved == 0 && still > was.count * 9 / 10, "\(s.name) \(at): \(moved) moved, \(still) stood") }
+          if old.flow || c.change == .merge {
+            #expect(moved == 0 && still > was.count * 9 / 10, "\(s.name) \(at): \(moved) moved, \(still) stood")
+          }
           // Sections that the change did not touch stand too.
           if !old.flow { #expect(moved == 0, "\(s.name)") }
         case .deleteOnScreen, .reorder:
@@ -81,11 +88,14 @@ struct SnapshotTests {
   @Test(arguments: [3, 4, 5], [Change.insertOne, .insertMany, .merge, .deleteAbove])
   func pagesSurvive(_ l: Int, _ change: Change) {
     let s = Screen.all[0], d = Density()
-    func layout(_ i: TimelineIndex, _ lead: Int) -> GridLayout { d.layout(l, i, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead) }
+    func layout(_ i: TimelineIndex, _ lead: Int) -> GridLayout {
+      d.layout(l, i, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead)
+    }
     let old = layout(Self.big, 7), offset = old.height * 0.4
     let new = change.apply(Self.big, at: old.at(0, offset + s.head))
     let g = layout(new, Place.plan(old, new, offset: offset, head: s.head, height: s.height) { layout(new, $0) }.lead)
-    let first = old.slot(old.at(0, offset)) / old.cols / old.rowsPerPage, last = old.slot(old.at(0, offset + s.height)) / old.cols / old.rowsPerPage
+    let first = old.slot(old.at(0, offset)) / old.cols / old.rowsPerPage,
+      last = old.slot(old.at(0, offset + s.height)) / old.cols / old.rowsPerPage
     #expect(last > first)
     for b in first...last {
       let span = old.page(section: 0, b), page = Page(old, span, 3)
@@ -96,10 +106,13 @@ struct SnapshotTests {
   }
 
   @Test func theTopStaysTheTop() {
-    let s = Screen.all[0], d = Density(), old = d.layout(2, Self.big, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: 0)
+    let s = Screen.all[0], d = Density(),
+      old = d.layout(2, Self.big, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: 0)
     for offset in [0.0, 1, -60] {
       let new = Change.insertMany.apply(Self.big, at: 0)
-      let p = Place.plan(old, new, offset: offset, head: s.head, height: s.height) { d.layout(2, new, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: $0) }
+      let p = Place.plan(old, new, offset: offset, head: s.head, height: s.height) {
+        d.layout(2, new, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: $0)
+      }
       #expect(p == Place(held: nil, lead: 0, offset: offset))
     }
   }
@@ -107,7 +120,9 @@ struct SnapshotTests {
   /// Near the top the first row is on screen and starts at the edge; what is held keeps its height.
   @Test func nearTheTopTheFirstRowIsWhole() {
     let s = Screen.all[0], d = Density()
-    func layout(_ i: TimelineIndex, _ lead: Int) -> GridLayout { d.layout(2, i, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead) }
+    func layout(_ i: TimelineIndex, _ lead: Int) -> GridLayout {
+      d.layout(2, i, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead)
+    }
     let old = layout(Self.big, 0), new = Change.insertOne.apply(Self.big, at: 0)
     let p = Place.plan(old, new, offset: 40, head: s.head, height: s.height) { layout(new, $0) }
     #expect(p.lead == 0)
@@ -117,7 +132,9 @@ struct SnapshotTests {
 
   @Test func bothEndsStayInsideAndStretchIsKept() {
     let s = Screen.all[0], d = Density()
-    func layout(_ i: TimelineIndex, _ lead: Int) -> GridLayout { d.layout(2, i, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead) }
+    func layout(_ i: TimelineIndex, _ lead: Int) -> GridLayout {
+      d.layout(2, i, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead)
+    }
     let old = layout(Self.big, 0), end = old.height - s.height
     let keys = Array(Self.big.snapshot.keysLow.prefix(150_000)), days = Array(Self.big.snapshot.days.prefix(150_000))
     let new = Make.index(keys, days, version: 2)
@@ -130,7 +147,9 @@ struct SnapshotTests {
   /// The photo at the top goes: its neighbor in the same row keeps its own cell, one from further down takes the place.
   @Test func theHeldPhotoGoes() {
     let s = Screen.all[0], d = Density()
-    func layout(_ i: TimelineIndex, _ lead: Int) -> GridLayout { d.layout(2, i, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead) }
+    func layout(_ i: TimelineIndex, _ lead: Int) -> GridLayout {
+      d.layout(2, i, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead)
+    }
     let old = layout(Self.big, 3), offset = old.height * 0.5, top = old.at(0, offset + s.head)
     for (n, cell) in [(1, top + 1), (old.cols * 3, top)] {
       var keys = Self.big.snapshot.keysLow, days = Self.big.snapshot.days
@@ -152,7 +171,9 @@ struct SnapshotTests {
   /// The same photos shifted by a cell are another picture.
   @Test func aPageIsItsPhotosInTheirCells() {
     let s = Screen.all[0], small = Make.days([400])
-    func layout(_ lead: Int) -> GridLayout { Density().layout(3, small, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead) }
+    func layout(_ lead: Int) -> GridLayout {
+      Density().layout(3, small, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead)
+    }
     let g = layout(2), page = Page(g, g.page(section: 0, 0), 3)
     let same = g.page(section: 0, 0)
     #expect(page.shows(small, same))
@@ -164,7 +185,9 @@ struct SnapshotTests {
   /// A photo whose date changes leaves the screen; the screen does not go with it.
   @Test func theHeldPhotoLeavesAlone() {
     let s = Screen.all[0], d = Density()
-    func layout(_ i: TimelineIndex, _ lead: Int) -> GridLayout { d.layout(2, i, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead) }
+    func layout(_ i: TimelineIndex, _ lead: Int) -> GridLayout {
+      d.layout(2, i, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead)
+    }
     let old = layout(Self.big, 0), offset = old.height * 0.5, top = old.at(0, offset + s.head)
     var keys = Self.big.snapshot.keysLow, days = Self.big.snapshot.days
     let k = keys.remove(at: top)
@@ -187,7 +210,9 @@ struct SnapshotTests {
         let old = d.layout(l, small, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: 0)
         for c in Change.allCases {
           let new = c.apply(small, at: 0)
-          let p = Place.plan(old, new, offset: 0, head: s.head, height: s.height) { d.layout(l, new, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: $0) }
+          let p = Place.plan(old, new, offset: 0, head: s.head, height: s.height) {
+            d.layout(l, new, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: $0)
+          }
           #expect(p.offset == 0)
         }
       }
@@ -205,11 +230,15 @@ struct SnapshotTests {
         for rtl in [false, true] {
           let d = Density()
           var leads = [Int](repeating: 0, count: 6)
-          func layout(_ l: Int, _ i: TimelineIndex) -> GridLayout { d.layout(l, i, width: s.width, top: s.head, bottom: s.foot, rtl: rtl, lead: leads[l]) }
+          func layout(_ l: Int, _ i: TimelineIndex) -> GridLayout {
+            d.layout(l, i, width: s.width, top: s.head, bottom: s.foot, rtl: rtl, lead: leads[l])
+          }
           let g = layout(settled, Self.big), offset = g.height * 0.4
           let at = g.at(s.width * part, offset + s.height * 0.45)
           if news.isEmpty || settled == 0 { news = [change.apply(Self.big, at: at - 10)] }
-          var p = Pinch(anchor: Self.big.key(at), position: at, y: g.top(at) - offset + g.cell / 2, fingerX: s.width * part, topShowing: false)
+          var p = Pinch(
+            anchor: Self.big.key(at), position: at, y: g.top(at) - offset + g.cell / 2, fingerX: s.width * part, topShowing: false
+          )
           leads = p.align(settled) { layout($0, Self.big) }
           let before = (0...5).map { layout($0, Self.big) }
           let pitches = before.map(\.pitch)
@@ -219,7 +248,9 @@ struct SnapshotTests {
             let pitch = Pinch.pitch(zoom, pitches)
             func center(_ p: Pinch, _ g: [GridLayout], _ l: Int) -> (Double, Double) {
               let q = p.place(zoom, g[l], l, g[a], g[b], pitch, height: s.height, foot: s.foot)
-              return (q.x + (g[l].left(p.position) + g[l].cell / 2) * q.scale, q.y + (g[l].top(p.position) + g[l].cell / 2) * q.scale)
+              return (
+                q.x + (g[l].left(p.position) + g[l].cell / 2) * q.scale, q.y + (g[l].top(p.position) + g[l].cell / 2) * q.scale
+              )
             }
             let ca = center(p, before, a), cb = center(p, before, b)
             // The same photo, in the same place, at the same size, in both densities.
@@ -248,7 +279,9 @@ struct SnapshotTests {
     let s = Screen.all[0], d = Density()
     for (where_, offset) in [("top", 0.0), ("bottom", 1.0)] {
       var leads = [Int](repeating: 0, count: 6)
-      func layout(_ l: Int) -> GridLayout { d.layout(l, Self.big, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: leads[l]) }
+      func layout(_ l: Int) -> GridLayout {
+        d.layout(l, Self.big, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: leads[l])
+      }
       let g = layout(2), at = (g.height - s.height) * offset
       let i = g.at(200, at + s.height * 0.5)
       var p = Pinch(anchor: Self.big.key(i), position: i, y: g.top(i) - at + g.cell / 2, fingerX: 200, topShowing: offset == 0)
@@ -258,7 +291,9 @@ struct SnapshotTests {
         let a = Int(zoom), b = min(5, a + 1), pitch = Pinch.pitch(zoom, pitches)
         for l in [a, b] {
           let q = p.place(zoom, all[l], l, all[a], all[b], pitch, height: s.height, foot: s.foot)
-          if where_ == "top" { #expect(q.y + all[l].first * q.scale <= s.head + 0.001) } else {
+          if where_ == "top" {
+            #expect(q.y + all[l].first * q.scale <= s.head + 0.001)
+          } else {
             #expect(q.y + (all[l].height - s.foot) * q.scale >= s.height - s.foot - 0.001)
           }
         }
@@ -271,7 +306,9 @@ struct SnapshotTests {
     let pitches = [192.0, 134, 102, 62, 37, 23]
     for z in stride(from: 0.0, through: 5, by: 0.13) { #expect(abs(Pinch.zoom(Pinch.pitch(z, pitches), pitches) - z) < 1e-9) }
     #expect(Pinch.zoom(500, pitches) == 0 && Pinch.zoom(1, pitches) == 5)
-    #expect(Pinch.target(1.4, 0) == 1 && Pinch.target(1.4, 12) == 2 && Pinch.target(1.4, -12) == 1 && Pinch.target(0, -12) == 0 && Pinch.target(5, 12) == 5)
+    #expect(
+      Pinch.target(1.4, 0) == 1 && Pinch.target(1.4, 12) == 2 && Pinch.target(1.4, -12) == 1 && Pinch.target(0, -12) == 0
+        && Pinch.target(5, 12) == 5)
     #expect(Pinch.speed(1, 2, pitches) < 0 && Pinch.speed(1e9, 2, pitches) == -12 && Pinch.speed(.nan, 2, pitches) == 0)
   }
 
@@ -283,7 +320,9 @@ struct SnapshotTests {
     let old = d.layout(2, Self.big, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: 0)
     let new = Change.insertOne.apply(Self.big, at: 0)
     let t = clock.measure {
-      _ = Place.plan(old, new, offset: 200_000, head: s.head, height: s.height) { d.layout(2, new, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: $0) }
+      _ = Place.plan(old, new, offset: 200_000, head: s.head, height: s.height) {
+        d.layout(2, new, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: $0)
+      }
     }
     #expect(t < .milliseconds(50))
   }

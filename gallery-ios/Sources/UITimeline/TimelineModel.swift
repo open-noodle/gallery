@@ -60,13 +60,19 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     self.strings = strings
     self.words = words
     let clock = { CACurrentMediaTime() }
-    func after(_ s: Double, _ f: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: DispatchWorkItem(block: f)) }
-    roller = TitleRoller(now: clock, after: after, read: { [weak self] in
-      MainActor.assumeIsolated { self.flatMap { $0.mode == .all ? $0.view?.timeRange : nil } }
-    }, show: { [weak self] r in MainActor.assumeIsolated { self?.show(r) } })
-    monthRoller = MonthRoller(now: clock, after: after, read: { [weak self] in
-      MainActor.assumeIsolated { self.map { $0.index.size > 0 ? $0.index.month($0.top) : -1 } ?? -1 }
-    }, show: { [weak self] m in MainActor.assumeIsolated { self?.show(month: m) } })
+    func after(_ s: Double, _ f: @escaping () -> Void) {
+      DispatchQueue.main.asyncAfter(deadline: .now() + s, execute: DispatchWorkItem(block: f))
+    }
+    roller = TitleRoller(
+      now: clock, after: after,
+      read: { [weak self] in
+        MainActor.assumeIsolated { self.flatMap { $0.mode == .all ? $0.view?.timeRange : nil } }
+      }, show: { [weak self] r in MainActor.assumeIsolated { self?.show(r) } })
+    monthRoller = MonthRoller(
+      now: clock, after: after,
+      read: { [weak self] in
+        MainActor.assumeIsolated { self.map { $0.index.size > 0 ? $0.index.month($0.top) : -1 } ?? -1 }
+      }, show: { [weak self] m in MainActor.assumeIsolated { self?.show(month: m) } })
   }
 
   public var selecting: Bool { selected > 0 }
@@ -84,7 +90,9 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
         view.show(new, thumbs, at: restored?.0, density: restored?.1)
         if new.size > 0 { restored = nil }
       }
-    } else { view?.adopt(new) }
+    } else {
+      view?.adopt(new)
+    }
     setTitle(force: true)
   }
 
@@ -94,7 +102,11 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
       guard index.size > 0 else { return 0 }
       if let k = topKey, let i = index.find(k) { return i }
       // Its photo went: the same day, or the next that has anything.
-      if topKey != nil, index.day(0) >= index.day(index.size - 1), let s = index.dayStarts.first(where: { index.day($0) <= topDay }) { return s }
+      if topKey != nil, index.day(0) >= index.day(index.size - 1),
+        let s = index.dayStarts.first(where: { index.day($0) <= topDay })
+      {
+        return s
+      }
       return 0
     }
     set {
@@ -111,7 +123,11 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     v.onTop = { [weak self] k, i in self?.reached(k, i) }
     v.onSelection = { [weak self] n in
       guard let self, selected != n else { return }
-      if (selected == 0) != (n == 0) { withAnimation(MotionPolicy.grid.move(Motion.snappy)) { self.selected = n } } else { selected = n }
+      if (selected == 0) != (n == 0) {
+        withAnimation(MotionPolicy.grid.move(Motion.snappy)) { self.selected = n }
+      } else {
+        selected = n
+      }
     }
     v.onScroll = { [weak self] y in
       self?.roller?.update(force: false)
@@ -145,7 +161,9 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
 
   private func show(month m: Int) {
     // While scrubbing the drop rolls; the title just follows.
-    if view?.scrubbing == true || scrubbing || m < 0 { titleMonth = m } else {
+    if view?.scrubbing == true || scrubbing || m < 0 {
+      titleMonth = m
+    } else {
       withAnimation(MotionPolicy.grid.move(Motion.snappy)) { titleMonth = m }
     }
   }
@@ -164,7 +182,11 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     live.insert(from.rawValue)
     // The new layer has to exist at its resting place before it can move.
     DispatchQueue.main.async { [self] in
-      withAnimation(p.move(Motion.depth)) { depth = Double(to.rawValue) } completion: { [self] in if mode == to { live = [to.rawValue] } }
+      withAnimation(p.move(Motion.depth)) {
+        depth = Double(to.rawValue)
+      } completion: { [self] in
+        if mode == to { live = [to.rawValue] }
+      }
     }
     setTitle(force: true)
   }
@@ -203,7 +225,10 @@ public struct TimelineLayers: View {
   let rtl: Bool
   let configure: (GridView) -> Void
 
-  public init(_ s: TimelineModel, head: CGFloat, foot: CGFloat, overviewHead: CGFloat? = nil, rtl: Bool, configure: @escaping (GridView) -> Void = { _ in }) {
+  public init(
+    _ s: TimelineModel, head: CGFloat, foot: CGFloat, overviewHead: CGFloat? = nil, rtl: Bool,
+    configure: @escaping (GridView) -> Void = { _ in }
+  ) {
     self.s = s
     self.head = head
     self.foot = foot
@@ -217,10 +242,12 @@ public struct TimelineLayers: View {
       TimelineHost(s: s, head: head, foot: foot, rtl: rtl, configure: configure).modifier(Sink(delta: s.depth - 2, at: s.focus))
       if let p = s.periods {
         if s.live.contains(1) {
-          MonthsView(s: s, periods: p, head: overviewHead, foot: foot, rtl: rtl).modifier(Sink(delta: s.depth - 1, at: s.focus)).zIndex(1)
+          MonthsView(s: s, periods: p, head: overviewHead, foot: foot, rtl: rtl).modifier(Sink(delta: s.depth - 1, at: s.focus))
+            .zIndex(1)
         }
         if s.live.contains(0) {
-          YearsView(s: s, periods: p, head: overviewHead, foot: foot, rtl: rtl).modifier(Sink(delta: s.depth, at: s.focus)).zIndex(2)
+          YearsView(s: s, periods: p, head: overviewHead, foot: foot, rtl: rtl).modifier(Sink(delta: s.depth, at: s.focus))
+            .zIndex(2)
         }
       }
     }

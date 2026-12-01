@@ -26,7 +26,9 @@ final class MovingListTests: XCTestCase {
     return try JSONDecoder().decode(Report.self, from: Data(text.utf8))
   }
 
-  private func pinch(_ scale: Double, _ velocity: Double) { app.otherElements["middle"].firstMatch.pinch(withScale: scale, velocity: velocity) }
+  private func pinch(_ scale: Double, _ velocity: Double) {
+    app.otherElements["middle"].firstMatch.pinch(withScale: scale, velocity: velocity)
+  }
 
   private func p(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
 
@@ -143,7 +145,8 @@ final class MovingListTests: XCTestCase {
     var chip = chips.firstMatch
     for _ in 0..<6 where !chip.exists || chip.frame.minY < 160 || chip.frame.maxY > app.frame.height - 200 {
       p(0.5, 0.7).press(forDuration: 0.02, thenDragTo: p(0.5, 0.35), withVelocity: .slow, thenHoldForDuration: 0.3)
-      chip = chips.allElementsBoundByIndex.first { $0.frame.minY > 160 && $0.frame.maxY < app.frame.height - 200 } ?? chips.firstMatch
+      chip =
+        chips.allElementsBoundByIndex.first { $0.frame.minY > 160 && $0.frame.maxY < app.frame.height - 200 } ?? chips.firstMatch
     }
     let f = chip.frame
     app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 0.7)

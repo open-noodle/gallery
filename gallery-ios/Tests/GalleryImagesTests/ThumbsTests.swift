@@ -178,6 +178,52 @@ struct SmallSquaresTests {
   }
 }
 
+/// The decoder as it is published, for what the fast one must equal.
+private enum Plain {
+  static func decode(_ h: [UInt8], _ n: Int) -> (w: Int, h: Int, px: [UInt32])? {
+    let h24 = Int(h[0]) | Int(h[1]) << 8 | Int(h[2]) << 16, h16 = Int(h[3]) | Int(h[4]) << 8
+    let l = Float(h24 & 63) / 63, p = Float((h24 >> 6) & 63) / 31.5 - 1, q = Float((h24 >> 12) & 63) / 31.5 - 1
+    let alpha = h24 >> 23 != 0, landscape = h16 >> 15 != 0, long = alpha ? 5 : 7, short = h16 & 7
+    if short == 0 { return nil }
+    let lx = max(3, landscape ? long : short), ly = max(3, landscape ? short : long)
+    var at = 0
+    func channel(_ nx: Int, _ ny: Int, _ scale: Float) -> [(Int, Int, Float)]? {
+      var out: [(Int, Int, Float)] = []
+      for cy in 0..<ny {
+        for cx in (cy == 0 ? 1 : 0)..<max(nx, 1) where cx * ny < nx * (ny - cy) {
+          let byte = (alpha ? 6 : 5) + at / 2
+          if byte >= h.count { return nil }
+          out.append((cx, cy, (Float((Int(h[byte]) >> ((at % 2) * 4)) & 15) / 7.5 - 1) * scale))
+          at += 1
+        }
+      }
+      return out
+    }
+    guard let a = channel(lx, ly, Float((h24 >> 18) & 31) / 31), let b = channel(3, 3, Float((h16 >> 3) & 63) / 63 * 1.25),
+      let c = channel(3, 3, Float((h16 >> 9) & 63) / 63 * 1.25)
+    else { return nil }
+    let ratio = landscape ? Float(long) / Float(short) : Float(short) / Float(long)
+    let w = max(1, Int((ratio > 1 ? Float(n) : Float(n) * ratio).rounded()))
+    let hh = max(1, Int((ratio > 1 ? Float(n) / ratio : Float(n)).rounded()))
+    var px: [UInt32] = []
+    for y in 0..<hh {
+      for x in 0..<w {
+        func sum(_ list: [(Int, Int, Float)]) -> Float {
+          list.reduce(0) { s, t in
+            let fx = Float(cos(Double.pi / Double(w) * (Double(x) + 0.5) * Double(t.0)))
+            return s + t.2 * fx * Float(cos(Double.pi / Double(hh) * (Double(y) + 0.5) * Double(t.1))) * 2
+          }
+        }
+        let (ll, pp, qq) = (l + sum(a), p + sum(b), q + sum(c))
+        let bb = ll - 2 / 3 * pp, r = (3 * ll - bb + qq) / 2, g = r - qq
+        func byte(_ v: Float) -> UInt32 { UInt32((255 * min(max(v, 0), 1)).rounded()) }
+        px.append(byte(r) << 16 | byte(g) << 8 | byte(bb))
+      }
+    }
+    return (w, hh, px)
+  }
+}
+
 struct PictureTests {
   @Test func thumbhash() throws {
     // From the reference implementation's examples.
@@ -187,6 +233,28 @@ struct PictureTests {
     #expect(ThumbHash.average(h) != 0x777777)
     #expect(ThumbHash.average([]) == 0x777777 && ThumbHash.decode([1, 2]) == nil && ThumbHash.decode([0, 0, 0, 0, 0, 0]) == nil)
     for n in 0..<h.count { _ = ThumbHash.decode(Array(h.prefix(n))) }
+    // Every pixel as the plain form of the sums has it.
+    for hash in [h] + (0..<40).map({ k in (0..<24).map { UInt8(truncatingIfNeeded: ($0 * 73 + k * 151) ^ (k * 37)) } }) {
+      for n in [16, 24] {
+        guard let want = Plain.decode(hash, n) else {
+          #expect(ThumbHash.decode(hash, n) == nil)
+          continue
+        }
+        let got = try #require(ThumbHash.decode(hash, n))
+        #expect(got.width == want.w && got.height == want.h)
+        let data = try #require(got.dataProvider?.data), p = try #require(CFDataGetBytePtr(data))
+        var off = 0
+        for y in 0..<want.h {
+          for x in 0..<want.w {
+            for c in 0..<3 {
+              let a = Int(p[y * got.bytesPerRow + x * 4 + c]), b = Int((want.px[y * want.w + x] >> (8 * UInt32(c))) & 255)
+              off = max(off, abs(a - b))
+            }
+          }
+        }
+        #expect(off <= 1)
+      }
+    }
   }
 
   @Test func squareIsTheMiddleAndNeverLargerThanThePicture() throws {

@@ -98,7 +98,9 @@ import UIKit
     let after = v.spots()
     report.moves += 1
     report.density = v.settled
-    if let held = v.heldKey ?? before.first?.key, let a = before.first(where: { $0.key == held }), let b = after.first(where: { $0.key == held }) {
+    if let held = v.heldKey ?? before.first?.key, let a = before.first(where: { $0.key == held }),
+      let b = after.first(where: { $0.key == held })
+    {
       report.jump = max(report.jump, Double(hypot(a.center.x - b.center.x, a.center.y - b.center.y)))
     }
     let pictured = Set(before.filter(\.pictured).map(\.key))
@@ -108,7 +110,10 @@ import UIKit
     report.vanishedTrue += gone.count
     let lost = chosen.subtracting(gone).subtracting(v.chosen)
     report.lost += lost.count
-    if !lost.isEmpty { report.why.append("\(move) \(lost.compactMap { t.index.find($0) }.sorted()) of \(chosen.count), \(sweep) then \(v.sweepNow)") }
+    if !lost.isEmpty {
+      report.why.append(
+        "\(move) \(lost.compactMap { t.index.find($0) }.sorted()) of \(chosen.count), \(sweep) then \(v.sweepNow)")
+    }
     if flying {
       // A fling that was going must still be, unless it reached an end or a finger.
       report.flingsWatched += 1

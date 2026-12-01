@@ -37,8 +37,17 @@ enum Move: String, CaseIterable {
 
   /// What `move` makes of the list. Positions on screen decide where.
   func after(_ move: Move) -> TimelineIndex {
-    let s = index.snapshot, at = model.view?.topPosition ?? 0
     version += 1
+    let first = made
+    if move == .insertOne { made += 1 } else if move == .insertMany { made += 137 }
+    return Timeline.make(move, index, at: model.view?.topPosition ?? 0, version: version, made: first, account)
+  }
+
+  private nonisolated static func make(_ move: Move, _ index: TimelineIndex, at: Int, version: Int64, made first: Int, _ account: Account)
+    -> TimelineIndex
+  {
+    let s = index.snapshot
+    var made = first
     var keys = s.keysLow, high = s.keysHigh ?? [Int64](repeating: 0, count: s.count)
     var days = s.days, colors = s.colors, flags = s.flags
     func remove(_ r: Range<Int>) {
@@ -94,11 +103,21 @@ enum Move: String, CaseIterable {
       insert(k, days.last ?? 0, at: keys.count)
       flags[keys.count - 1] = f
     }
-    return TimelineIndex(IndexSnapshot(version: version, keysHigh: high, keysLow: keys, days: days, colors: colors, flags: flags), after: index)
+    return TimelineIndex(
+      IndexSnapshot(version: version, keysHigh: high, keysLow: keys, days: days, colors: colors, flags: flags), after: index)
   }
 
   /// As the app will: built off the main thread, adopted on it.
-  func apply(_ move: Move) { model.update(after(move)) }
+  func apply(_ move: Move) {
+    version += 1
+    let first = made, at = model.view?.topPosition ?? 0, old = index, account = account, version = version
+    if move == .insertOne { made += 1 } else if move == .insertMany { made += 137 }
+    Task.detached(priority: .userInitiated) { [weak self] in
+      let new = Timeline.make(move, old, at: at, version: version, made: first, account)
+      // One at a time: what was made from an older list is not shown over a newer one.
+      await MainActor.run { if let self, self.index === old { self.model.update(new) } }
+    }
+  }
 
   /// Marks photos on screen as uploading, then as uploaded.
   func upload() {

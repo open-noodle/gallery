@@ -28,7 +28,8 @@ final class PhotoElement: UIAccessibilityElement {
     get {
       guard let view, let i = view.index.find(key) else { return nil }
       let f = view.index.tile(i), d = view.details?.detail(key), s = view.strings
-      let kind = f.contains(.video) ? s(S.video) : f.contains(.motion) ? "Live Photo" : f.contains(.gif) ? "GIF" : s(S.cleanup_photo)
+      let kind =
+        f.contains(.video) ? s(S.video) : f.contains(.motion) ? "Live Photo" : f.contains(.gif) ? "GIF" : s(S.cleanup_photo)
       return [kind, view.words.long(view.index.day(i)), d?.place].compactMap { $0 }.joined(separator: ", ")
     }
     set {}
@@ -43,7 +44,11 @@ final class PhotoElement: UIAccessibilityElement {
       if f.contains(.video), let n = d?.seconds { out.append(Tile.time(n)) }
       if f.contains(.stack) { out.append(s(S.stack)) }
       if f.contains(.favorite) { out.append(s(S.favorite)) }
-      if case .running = d?.upload { out.append(s(S.uploading)) } else if f.contains(.onDevice) && !f.contains(.onServer) { out.append(s(S.on_this_device)) }
+      if case .running = d?.upload {
+        out.append(s(S.uploading))
+      } else if f.contains(.onDevice) && !f.contains(.onServer) {
+        out.append(s(S.on_this_device))
+      }
       return out.isEmpty ? nil : out.joined(separator: ", ")
     }
     set {}
@@ -61,12 +66,13 @@ final class PhotoElement: UIAccessibilityElement {
       if view.selectable {
         // A selected one is taken out by activating it.
         let on = view.chosen.contains(key)
-        out.append(UIAccessibilityCustomAction(name: view.strings(on ? S.deselect_all : S.select)) { [weak view, key] _ in
-          guard let view else { return false }
-          if on { view.clearSelection() } else { view.select(key) }
-          Haptics.shared.play(.toggle)
-          return true
-        })
+        out.append(
+          UIAccessibilityCustomAction(name: view.strings(on ? S.deselect_all : S.select)) { [weak view, key] _ in
+            guard let view else { return false }
+            if on { view.clearSelection() } else { view.select(key) }
+            Haptics.shared.play(.toggle)
+            return true
+          })
       }
       return out + view.photoActions(key)
     }
@@ -118,11 +124,13 @@ final class HeadingElement: UIAccessibilityElement {
   override var accessibilityCustomActions: [UIAccessibilityCustomAction]? {
     get {
       guard let view, view.selectable else { return nil }
-      return [UIAccessibilityCustomAction(name: view.strings(S.select)) { [weak self, weak view] _ in
-        guard let self, let view else { return false }
-        view.selectSpan(span)
-        return true
-      }]
+      return [
+        UIAccessibilityCustomAction(name: view.strings(S.select)) { [weak self, weak view] _ in
+          guard let self, let view else { return false }
+          view.selectSpan(span)
+          return true
+        }
+      ]
     }
     set {}
   }
@@ -218,7 +226,9 @@ extension GridView {
     }
     onScroll(offset)
     wake()
-    let t = timeRange.map { [$0.main, $0.under].filter { !$0.isEmpty }.joined(separator: ", ") } ?? [mark.main, mark.sub].joined(separator: " ")
+    let t =
+      timeRange.map { [$0.main, $0.under].filter { !$0.isEmpty }.joined(separator: ", ") }
+      ?? [mark.main, mark.sub].joined(separator: " ")
     UIAccessibility.post(notification: .pageScrolled, argument: t)
     return true
   }

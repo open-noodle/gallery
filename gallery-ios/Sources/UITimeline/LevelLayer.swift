@@ -66,7 +66,8 @@ final class PageLayer: Still {
         let l = marked[n] ?? Still()
         if marked[n] == nil {
           let r = page.rect(n)
-          l.frame = CGRect(x: r.minX / look.scale, y: r.minY / look.scale, width: r.width / look.scale, height: r.height / look.scale)
+          l.frame = CGRect(
+            x: r.minX / look.scale, y: r.minY / look.scale, width: r.width / look.scale, height: r.height / look.scale)
           addSublayer(l)
           marked[n] = l
         }
@@ -188,8 +189,12 @@ final class LevelLayer: Still {
     f.preferredRange = .standard
     return UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: f).image { c in
       look.surface.setFill()
-      for k in 1..<max(2, g.cols) { c.fill(CGRect(x: (Double(k) * g.pitch - g.gap) * s, y: 0, width: g.gap * s, height: Double(h))) }
-      for k in 1...g.rowsPerPage { c.fill(CGRect(x: 0, y: (Double(k) * g.pitch - g.gap) * s, width: Double(w), height: g.gap * s)) }
+      for k in 1..<max(2, g.cols) {
+        c.fill(CGRect(x: (Double(k) * g.pitch - g.gap) * s, y: 0, width: g.gap * s, height: Double(h)))
+      }
+      for k in 1...g.rowsPerPage {
+        c.fill(CGRect(x: 0, y: (Double(k) * g.pitch - g.gap) * s, width: Double(w), height: g.gap * s))
+      }
     }.cgImage
   }
 
@@ -202,8 +207,12 @@ final class LevelLayer: Still {
     let scale = Double(view.look.scale)
     if s == 1 { y = (y * scale).rounded() / scale }
     setAffineTransform(CGAffineTransform(a: s, b: 0, c: 0, d: s, tx: ox, ty: y))
-    if !lid.isHidden { lid.frame = CGRect(x: -g.width * 2, y: g.first - g.pitch * 1.5 - base, width: g.width * 5, height: g.pitch * 1.5 - g.gap) }
-    if !back.isHidden { back.frame = CGRect(x: -ox / s - width, y: (-y) / s - height, width: width * 3 / s + width, height: height * 3 / s) }
+    if !lid.isHidden {
+      lid.frame = CGRect(x: -g.width * 2, y: g.first - g.pitch * 1.5 - base, width: g.width * 5, height: g.pitch * 1.5 - g.gap)
+    }
+    if !back.isHidden {
+      back.frame = CGRect(x: -ox / s - width, y: (-y) / s - height, width: width * 3 / s + width, height: height * 3 / s)
+    }
     let a = Int((-ox / s / g.pitch).rounded(.down)), b = Int(((width - ox - 0.5) / s / g.pitch).rounded(.down))
     fill(view, lo, hi, a, max(a, b), fast)
   }
@@ -509,7 +518,9 @@ final class LevelLayer: Still {
       if let was = f.heads.first(where: { $0.0 == day })?.1 {
         let dy = was - h.position.y
         if dy != 0 { h.add(Motion.gentle.layer("position.y", from: dy, to: 0, additive: true), forKey: "flow") }
-      } else { h.add(LayerMotion.fade(from: 0, Motion.base), forKey: "in") }
+      } else {
+        h.add(LayerMotion.fade(from: 0, Motion.base), forKey: "in")
+      }
     }
   }
 
@@ -527,7 +538,9 @@ final class LevelLayer: Still {
     if let t = l as? Tile { view?.thumbs.cancel(t.key, tier) }
     l.zPosition = 2
     leaving.append(l)
-    if after == 0 { fade(l, seconds) } else {
+    if after == 0 {
+      fade(l, seconds)
+    } else {
       DispatchQueue.main.asyncAfter(deadline: .now() + after) { [weak self] in self?.fade(l, seconds) }
     }
   }

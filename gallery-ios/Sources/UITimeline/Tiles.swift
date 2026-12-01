@@ -32,7 +32,8 @@ struct Look {
 
 extension UIColor {
   convenience init(rgb: UInt32, alpha: CGFloat = 1) {
-    self.init(red: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255, blue: CGFloat(rgb & 255) / 255, alpha: alpha)
+    self.init(
+      red: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255, blue: CGFloat(rgb & 255) / 255, alpha: alpha)
   }
 }
 
@@ -58,15 +59,21 @@ extension UIColor {
   /// SF Symbol with an optional label to its left, white with a soft shadow.
   static func badge(_ symbol: String, _ text: String, _ scale: CGFloat) -> (CGImage?, CGSize) {
     let conf = UIImage.SymbolConfiguration(pointSize: 11.5, weight: .semibold)
-    let img = symbol.isEmpty ? UIImage() : UIImage(systemName: symbol, withConfiguration: conf)?.withTintColor(.white, renderingMode: .alwaysOriginal) ?? UIImage()
-    let str = NSAttributedString(string: text, attributes: [.font: UIFont.systemFont(ofSize: 11.5, weight: .semibold), .foregroundColor: UIColor.white])
+    let img =
+      symbol.isEmpty
+      ? UIImage()
+      : UIImage(systemName: symbol, withConfiguration: conf)?.withTintColor(.white, renderingMode: .alwaysOriginal) ?? UIImage()
+    let str = NSAttributedString(
+      string: text, attributes: [.font: UIFont.systemFont(ofSize: 11.5, weight: .semibold), .foregroundColor: UIColor.white])
     let tw = text.isEmpty ? 0 : str.size().width + 3
     let size = CGSize(width: ceil(tw + img.size.width + 8), height: 24)
-    return (image("b\(symbol)|\(text)", size, scale) { c in
-      shadow(c)
-      if !text.isEmpty { str.draw(at: CGPoint(x: 4, y: 12 - str.size().height / 2)) }
-      img.draw(at: CGPoint(x: 4 + tw, y: 12 - img.size.height / 2))
-    }, size)
+    return (
+      image("b\(symbol)|\(text)", size, scale) { c in
+        shadow(c)
+        if !text.isEmpty { str.draw(at: CGPoint(x: 4, y: 12 - str.size().height / 2)) }
+        img.draw(at: CGPoint(x: 4 + tw, y: 12 - img.size.height / 2))
+      }, size
+    )
   }
 
   static func dot(_ color: UInt32, _ scale: CGFloat) -> CGImage? {
@@ -222,7 +229,9 @@ final class Tile: Still {
       under = nil
       if let c = checkMark {
         c.opacity = 0
-        if animated { c.add(LayerMotion.fade(from: 1, Motion.quick), forKey: "out") } else {
+        if animated {
+          c.add(LayerMotion.fade(from: 1, Motion.quick), forKey: "out")
+        } else {
           c.removeFromSuperlayer()
           checkMark = nil
         }
@@ -235,7 +244,9 @@ final class Tile: Still {
     if selected { return }
     let was = photo.presentation()?.transform ?? photo.transform
     photo.transform = on ? CATransform3DMakeScale(0.95, 0.95, 1) : CATransform3DIdentity
-    if !MotionPolicy.grid.reduced { photo.add((on ? Motion.snappy : Motion.bouncy).layer("transform", from: was), forKey: "press") }
+    if !MotionPolicy.grid.reduced {
+      photo.add((on ? Motion.snappy : Motion.bouncy).layer("transform", from: was), forKey: "press")
+    }
   }
 
   /// Only what is unusual about a photo gets a mark: not backed up yet, a favorite, more than a still.
@@ -252,7 +263,8 @@ final class Tile: Still {
     func put(_ b: (CGImage?, CGSize), right: Bool, bottom: Bool) {
       let l = Still()
       l.contents = b.0
-      l.frame = CGRect(x: right ? size - b.1.width - 2 : 2, y: bottom ? size - b.1.height - 1 : 1, width: b.1.width, height: b.1.height)
+      l.frame = CGRect(
+        x: right ? size - b.1.width - 2 : 2, y: bottom ? size - b.1.height - 1 : 1, width: b.1.width, height: b.1.height)
       addSublayer(l)
       l.isHidden = selected
       marks.append(l)
@@ -260,7 +272,9 @@ final class Tile: Still {
     if f.contains(.video) {
       put(Marks.badge("play.fill", d?.seconds.map(Tile.time) ?? "", scale), right: true, bottom: false)
     } else if f.contains(.stack) {
-      put(Marks.badge("square.stack.3d.up.fill", (d?.stack).flatMap { $0 > 1 ? "\($0)" : nil } ?? "", scale), right: true, bottom: false)
+      put(
+        Marks.badge("square.stack.3d.up.fill", (d?.stack).flatMap { $0 > 1 ? "\($0)" : nil } ?? "", scale), right: true,
+        bottom: false)
     } else if f.contains(.motion) {
       put(Marks.badge("livephoto", "", scale), right: true, bottom: false)
     } else if f.contains(.gif) {
@@ -332,7 +346,10 @@ final class LabelLayer: Still {
       attributes: [.font: font, .foregroundColor: UIColor(white: 0.06, alpha: 1)]
     )
     if g.group == .month {
-      t.append(NSAttributedString(string: " \(c.y)", attributes: [.font: UIFont.systemFont(ofSize: 17, weight: .regular), .foregroundColor: UIColor(white: 0.42, alpha: 1)]))
+      t.append(
+        NSAttributedString(
+          string: " \(c.y)",
+          attributes: [.font: UIFont.systemFont(ofSize: 17, weight: .regular), .foregroundColor: UIColor(white: 0.42, alpha: 1)]))
     }
     text = t.string
     let ts = t.size()
@@ -341,7 +358,8 @@ final class LabelLayer: Still {
       UIColor(white: 1, alpha: 0.94).setFill()
       UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: 9).fill()
       UIColor(white: 0, alpha: 0.16).setStroke()
-      let edge = UIBezierPath(roundedRect: CGRect(x: 0.25, y: 0.25, width: size.width - 0.5, height: size.height - 0.5), cornerRadius: 9)
+      let edge = UIBezierPath(
+        roundedRect: CGRect(x: 0.25, y: 0.25, width: size.width - 0.5, height: size.height - 0.5), cornerRadius: 9)
       edge.lineWidth = 0.5
       edge.stroke()
       t.draw(at: CGPoint(x: 9, y: (size.height - ts.height) / 2))
@@ -383,13 +401,14 @@ final class HeadLayer: Still {
     let t = NSAttributedString(string: title, attributes: [.font: font, .foregroundColor: look.ink, .kern: -0.2])
     let u = NSAttributedString(string: sub, attributes: [.font: subFont, .foregroundColor: look.ink.withAlphaComponent(0.55)])
     let base = g.header - (g.gaps ? 12 : 13)
-    contents = UIGraphicsImageRenderer(size: size, format: f).image { _ in
-      let tw = t.size().width, uw = u.size().width
-      t.draw(at: CGPoint(x: g.rtl ? size.width - 16 - tw : 16, y: base - font.ascender))
-      if tw + uw + 26 + 52 < size.width {
-        u.draw(at: CGPoint(x: g.rtl ? size.width - 25 - tw - uw : 25 + tw, y: base - subFont.ascender))
-      }
-    }.cgImage
+    contents =
+      UIGraphicsImageRenderer(size: size, format: f).image { _ in
+        let tw = t.size().width, uw = u.size().width
+        t.draw(at: CGPoint(x: g.rtl ? size.width - 16 - tw : 16, y: base - font.ascender))
+        if tw + uw + 26 + 52 < size.width {
+          u.draw(at: CGPoint(x: g.rtl ? size.width - 25 - tw - uw : 25 + tw, y: base - subFont.ascender))
+        }
+      }.cgImage
     bounds = CGRect(origin: .zero, size: size)
     anchorPoint = .zero
     ring.removeFromSuperlayer()

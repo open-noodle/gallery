@@ -65,7 +65,8 @@ private struct Cover: View {
 struct Press: ButtonStyle {
   var scale = 0.96
   func makeBody(configuration c: Configuration) -> some View {
-    c.label.scaleEffect(c.isPressed ? scale : 1).animation(MotionPolicy.grid.move(c.isPressed ? Motion.snappy : Motion.bouncy), value: c.isPressed)
+    c.label.scaleEffect(c.isPressed ? scale : 1).animation(
+      MotionPolicy.grid.move(c.isPressed ? Motion.snappy : Motion.bouncy), value: c.isPressed)
   }
 }
 
@@ -74,7 +75,8 @@ private func mostColumns(_ w: CGFloat) -> Int { max(2, Int(w / 172)) }
 
 /// Where on the screen something was tapped, so the next view can grow out of it.
 func unit(_ p: CGPoint) -> UnitPoint {
-  let s = (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.bounds.size ?? CGSize(width: 400, height: 800)
+  let s =
+    (UIApplication.shared.connectedScenes.first as? UIWindowScene)?.windows.first?.bounds.size ?? CGSize(width: 400, height: 800)
   return UnitPoint(x: (p.x / s.width).clamped(0, 1), y: (p.y / s.height).clamped(0, 1))
 }
 
@@ -156,7 +158,9 @@ private final class CardOwner: ScrubOwner {
   var grabbable: Bool { true }
   var fraction: Double { (y / room).clamped(0, 1) }
 
-  private var current: CardSlot? { slots.first { $0.kind == .card && $0.rect.midY > y + head } ?? slots.last { $0.kind == .card } }
+  private var current: CardSlot? {
+    slots.first { $0.kind == .card && $0.rect.midY > y + head } ?? slots.last { $0.kind == .card }
+  }
 
   var mark: ScrubMark {
     let m = current?.period.month ?? 0
@@ -181,7 +185,9 @@ private final class CardOwner: ScrubOwner {
 
   func items(_ a: Double, _ b: Double) -> Range<Int> {
     let at = height * a
-    guard let c = slots.first(where: { $0.kind == .card && $0.rect.maxY > at }) ?? slots.last(where: { $0.kind == .card }) else { return 0..<1 }
+    guard let c = slots.first(where: { $0.kind == .card && $0.rect.maxY > at }) ?? slots.last(where: { $0.kind == .card }) else {
+      return 0..<1
+    }
     let h = max(1, Double(c.rect.height)), f = ((at - c.rect.minY) / h).clamped(0, 0.999)
     let i = min(index.size - 1, c.period.start + Int(f * Double(c.period.count)))
     return i..<min(index.size, max(i + 1, i + Int((b - a) * height / h * Double(c.period.count))))
@@ -213,7 +219,8 @@ private struct CardScrubber: UIViewRepresentable {
 /// Cards at positions worked out beforehand. A lazy grid guesses the height of what it has not built, opens in the wrong
 /// place and corrects itself on screen; here there is nothing to guess.
 private struct CardScroll<V: View>: View {
-  let s: TimelineModel, index: TimelineIndex, mode: TimelineMode, slots: [CardSlot], height: CGFloat, head: CGFloat, rtl: Bool, cols: Int, most: Int
+  let s: TimelineModel, index: TimelineIndex, mode: TimelineMode, slots: [CardSlot], height: CGFloat, head: CGFloat, rtl: Bool,
+    cols: Int, most: Int
   let set: (Int) -> Void
   @ViewBuilder let card: (CardSlot) -> V
   @State private var pos: ScrollPosition
@@ -226,7 +233,8 @@ private struct CardScroll<V: View>: View {
   @State private var owner: CardOwner
 
   init(
-    s: TimelineModel, index: TimelineIndex, mode: TimelineMode, slots: [CardSlot], height: CGFloat, head: CGFloat, rtl: Bool, viewport: CGFloat, cols: Int, most: Int,
+    s: TimelineModel, index: TimelineIndex, mode: TimelineMode, slots: [CardSlot], height: CGFloat, head: CGFloat, rtl: Bool,
+    viewport: CGFloat, cols: Int, most: Int,
     set: @escaping (Int) -> Void, @ViewBuilder card: @escaping (CardSlot) -> V
   ) {
     self.s = s
@@ -289,10 +297,14 @@ private struct CardScroll<V: View>: View {
     .scrollPosition($pos)
     .scrollDisabled(pinching)
     .scrollIndicators(.hidden)
-    .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y } action: { _, at in
+    .onScrollGeometryChange(for: CGFloat.self) {
+      $0.contentOffset.y
+    } action: { _, at in
       let scrubbing = owner.view?.scrubber.active == true
       if !scrubbing { owner.y = Double(at) }
-      if let c = slots.first(where: { $0.kind == .card && $0.rect.maxY > at + head + 20 }) { near = Near(id: c.id, top: c.rect.minY - at) }
+      if let c = slots.first(where: { $0.kind == .card && $0.rect.maxY > at + head + 20 }) {
+        near = Near(id: c.id, top: c.rect.minY - at)
+      }
       if byHand || scrubbing {
         owner.view?.scrubber.moved()
         owner.wake()
@@ -300,7 +312,9 @@ private struct CardScroll<V: View>: View {
       s.scrubbing = scrubbing
     }
     .overlay { CardScrubber(owner: owner) }
-    .onScrollGeometryChange(for: CGSize.self) { CGSize(width: ($0.contentOffset.y / 60).rounded() * 60, height: $0.containerSize.height) } action: { _, v in
+    .onScrollGeometryChange(for: CGSize.self) {
+      CGSize(width: ($0.contentOffset.y / 60).rounded() * 60, height: $0.containerSize.height)
+    } action: { _, v in
       y = v.width
       view = max(400, v.height)
       track(v.width)
@@ -317,7 +331,9 @@ private struct CardScroll<V: View>: View {
   }
 
   private func track(_ at: CGFloat) {
-    guard byHand || owner.view?.scrubber.active == true, s.mode == mode, let c = slots.first(where: { $0.kind == .card && $0.rect.midY > at + head }), !c.period.contains(s.top) else { return }
+    guard byHand || owner.view?.scrubber.active == true, s.mode == mode,
+      let c = slots.first(where: { $0.kind == .card && $0.rect.midY > at + head }), !c.period.contains(s.top)
+    else { return }
     s.top = c.period.start
     s.setTitle(force: false)
   }
@@ -330,7 +346,9 @@ private struct CardScroll<V: View>: View {
 
   /// The card nearest the top stays where it is while the columns change.
   private func change(_ to: Int) {
-    if let c = slots.first(where: { $0.kind == .card && $0.rect.maxY > y + head + 20 }) { s.hold = (c.period.month, c.rect.minY - y) }
+    if let c = slots.first(where: { $0.kind == .card && $0.rect.maxY > y + head + 20 }) {
+      s.hold = (c.period.month, c.rect.minY - y)
+    }
     set(to)
   }
 }
@@ -351,10 +369,11 @@ struct YearsView: View {
       let cols = (s.yearColumns == 0 ? min(Int(width / 360), 3) : s.yearColumns).clamped(1, most)
       let slots = layout(width, cols)
       CardScroll(
-        s: s, index: periods.index, mode: .years, slots: slots, height: (slots.last?.rect.maxY ?? 0) + foot, head: head, rtl: rtl, viewport: geo.size.height,
+        s: s, index: periods.index, mode: .years, slots: slots, height: (slots.last?.rect.maxY ?? 0) + foot, head: head, rtl: rtl,
+        viewport: geo.size.height,
         cols: cols, most: most, set: { s.yearColumns = $0 }
       ) { c in YearCard(s: s, periods: periods, y: c.period, width: c.rect.width, rtl: rtl) }
-        .id("\(cols) \(Int(width))")
+      .id("\(cols) \(Int(width))")
     }
     .background(Color(.systemBackground))
   }
@@ -363,7 +382,9 @@ struct YearsView: View {
     let cw = place(width, cols, 0).w, h = YearCard.height(cw)
     var used = Set<Int>()
     return periods.years.enumerated().map { k, y in
-      CardSlot(id: CardSlot.unique(y.year, &used), kind: .card, rect: CGRect(x: place(width, cols, k % cols).x, y: head + CGFloat(k / cols) * (h + gap), width: cw, height: h), period: y)
+      CardSlot(
+        id: CardSlot.unique(y.year, &used), kind: .card,
+        rect: CGRect(x: place(width, cols, k % cols).x, y: head + CGFloat(k / cols) * (h + gap), width: cw, height: h), period: y)
     }
   }
 }
@@ -389,7 +410,13 @@ private struct YearCard: View {
         return c.offset(y: -f * g.size.height * 0.1)
       }
       .frame(width: width, height: h)
-      .overlay { LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: dark.opacity(0.72), location: 0.68), .init(color: dark, location: 1)], startPoint: .top, endPoint: .bottom) }
+      .overlay {
+        LinearGradient(
+          stops: [
+            .init(color: .clear, location: 0.25), .init(color: dark.opacity(0.72), location: 0.68),
+            .init(color: dark, location: 1)
+          ], startPoint: .top, endPoint: .bottom)
+      }
       .overlay(alignment: .bottomLeading) {
         VStack(alignment: .leading, spacing: 0) {
           Text(String(y.year)).font(.system(size: small ? 36 : 58, weight: .bold)).kerning(-1.5)
@@ -403,10 +430,12 @@ private struct YearCard: View {
       }
       .clipShape(.rect(cornerRadius: small ? 24 : 32, style: .continuous))
       .contentShape(.rect(cornerRadius: 32))
-      .modifier(PressTap { p in
-        s.top = y.start
-        s.go(.months, at: p)
-      })
+      .modifier(
+        PressTap { p in
+          s.top = y.start
+          s.go(.months, at: p)
+        }
+      )
       .accessibilityElement(children: .combine)
       .accessibilityLabel("\(String(y.year)), \(s.photosText(y.count))")
       .accessibilityAddTraits(.isButton)
@@ -418,9 +447,17 @@ struct PressTap: ViewModifier {
   let act: (UnitPoint) -> Void
   @State private var mid = CGPoint.zero
   func body(content: Content) -> some View {
-    Button { if !Fingers.several { act(unit(mid)) } } label: { content }
-      .buttonStyle(Press())
-      .onGeometryChange(for: CGPoint.self) { CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY) } action: { mid = $0 }
+    Button {
+      if !Fingers.several { act(unit(mid)) }
+    } label: {
+      content
+    }
+    .buttonStyle(Press())
+    .onGeometryChange(for: CGPoint.self) {
+      CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY)
+    } action: {
+      mid = $0
+    }
   }
 }
 
@@ -432,11 +469,17 @@ private struct Rhythm: View {
   var body: some View {
     let most = Double(months.map(\.count).max() ?? 1)
     GeometryReader { geo in
-      Bars(grow: grow, values: (0..<12).map { m in
-        months.first { $0.month % 12 == m }.map { ((Double($0.count) / most).squareRoot(), vivid(periods.index.color(periods.highlights($0, 1).first ?? $0.start))) }
-      }, labels: s.words.initials, rtl: rtl)
-        .contentShape(Rectangle())
-        .gesture(SpatialTapGesture(coordinateSpace: .local).onEnded { v in
+      Bars(
+        grow: grow,
+        values: (0..<12).map { m in
+          months.first { $0.month % 12 == m }.map {
+            ((Double($0.count) / most).squareRoot(), vivid(periods.index.color(periods.highlights($0, 1).first ?? $0.start)))
+          }
+        }, labels: s.words.initials, rtl: rtl
+      )
+      .contentShape(Rectangle())
+      .gesture(
+        SpatialTapGesture(coordinateSpace: .local).onEnded { v in
           if Fingers.several { return }
           let n = Int(v.location.x / geo.size.width * 12).clamped(0, 11), m = rtl ? 11 - n : n
           guard let p = months.first(where: { $0.month % 12 == m }) else { return }
@@ -467,8 +510,12 @@ private struct Bars: View, Animatable {
       let step = size.width / CGFloat(values.count), w = min(step - 4, 22), foot = size.height - 18
       for (m, v) in values.enumerated() {
         let h = max(4, foot * (v?.0 ?? 0) * grow), x = step * (CGFloat(rtl ? values.count - 1 - m : m) + 0.5)
-        c.fill(Path(roundedRect: CGRect(x: x - w / 2, y: foot - h, width: w, height: h), cornerRadius: min(w / 2, 7)), with: .color(v.map { Color(uiColor: $0.1) } ?? .white.opacity(0.22)))
-        c.draw(Text(labels[m]).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(v == nil ? 0.4 : 0.85)), at: CGPoint(x: x, y: size.height - 8))
+        c.fill(
+          Path(roundedRect: CGRect(x: x - w / 2, y: foot - h, width: w, height: h), cornerRadius: min(w / 2, 7)),
+          with: .color(v.map { Color(uiColor: $0.1) } ?? .white.opacity(0.22)))
+        c.draw(
+          Text(labels[m]).font(.system(size: 11, weight: .semibold)).foregroundStyle(.white.opacity(v == nil ? 0.4 : 0.85)),
+          at: CGPoint(x: x, y: size.height - 8))
       }
     }
   }
@@ -485,7 +532,8 @@ struct MonthsView: View {
       let cols = s.monthColumns.clamped(1, most)
       let slots = layout(width, cols)
       CardScroll(
-        s: s, index: periods.index, mode: .months, slots: slots, height: (slots.last?.rect.maxY ?? 0) + foot, head: head, rtl: rtl, viewport: geo.size.height,
+        s: s, index: periods.index, mode: .months, slots: slots, height: (slots.last?.rect.maxY ?? 0) + foot, head: head,
+        rtl: rtl, viewport: geo.size.height,
         cols: cols, most: most, set: { s.monthColumns = $0 }
       ) { c in
         if c.kind == .heading {
@@ -515,10 +563,16 @@ struct MonthsView: View {
         if col > 0 { y += h + gap }
         col = 0
         year = m.year
-        out.append(CardSlot(id: CardSlot.unique(-1 - m.year, &used), kind: .heading, rect: CGRect(x: 14, y: y, width: width, height: 58), period: years[year] ?? m))
+        out.append(
+          CardSlot(
+            id: CardSlot.unique(-1 - m.year, &used), kind: .heading, rect: CGRect(x: 14, y: y, width: width, height: 58),
+            period: years[year] ?? m))
         y += 66
       }
-      out.append(CardSlot(id: CardSlot.unique(m.month, &used), kind: .card, rect: CGRect(x: place(width, cols, col).x, y: y, width: cw, height: h), period: m))
+      out.append(
+        CardSlot(
+          id: CardSlot.unique(m.month, &used), kind: .card,
+          rect: CGRect(x: place(width, cols, col).x, y: y, width: cw, height: h), period: m))
       col += 1
       if col == cols {
         col = 0
@@ -551,7 +605,11 @@ private struct MonthCard: View {
       dark
       HStack(spacing: 3) {
         Cover(s, lib, picks[0]).frame(width: lead, height: h)
-          .overlay { LinearGradient(stops: [.init(color: .clear, location: 0.35), .init(color: dark.opacity(0.94), location: 1)], startPoint: .top, endPoint: .bottom) }
+          .overlay {
+            LinearGradient(
+              stops: [.init(color: .clear, location: 0.35), .init(color: dark.opacity(0.94), location: 1)], startPoint: .top,
+              endPoint: .bottom)
+          }
         if !rest.isEmpty {
           if !wide {
             VStack(spacing: 3) {
@@ -562,14 +620,19 @@ private struct MonthCard: View {
             }
           } else {
             ForEach(Array(columns(rest, used).enumerated()), id: \.0) { _, col in
-              VStack(spacing: 3) { ForEach(col, id: \.self) { Cover(s, lib, $0, (photosWide - lead) / CGFloat(max(1, used)) > 240 ? .large : .small) } }
+              VStack(spacing: 3) {
+                ForEach(col, id: \.self) {
+                  Cover(s, lib, $0, (photosWide - lead) / CGFloat(max(1, used)) > 240 ? .large : .small)
+                }
+              }
             }
           }
         }
       }
       .frame(width: photosWide, height: h)
       if photosWide < width {
-        LinearGradient(colors: [dark.opacity(0), dark], startPoint: .leading, endPoint: .trailing).frame(width: 151, height: h).offset(x: photosWide - 150)
+        LinearGradient(colors: [dark.opacity(0), dark], startPoint: .leading, endPoint: .trailing).frame(width: 151, height: h)
+          .offset(x: photosWide - 150)
         Days(s: s, index: lib, m: m, rtl: rtl).frame(width: width - photosWide, height: h).offset(x: photosWide)
       }
       VStack(alignment: .leading, spacing: 0) {
@@ -583,10 +646,12 @@ private struct MonthCard: View {
     }
     .frame(width: width, height: h)
     .clipShape(.rect(cornerRadius: small ? 24 : 28, style: .continuous))
-    .modifier(PressTap { p in
-      s.top = m.start
-      s.go(.all, at: p)
-    })
+    .modifier(
+      PressTap { p in
+        s.top = m.start
+        s.go(.all, at: p)
+      }
+    )
     .accessibilityLabel("\(s.words.months[m.month % 12]) \(String(m.year)), \(s.photosText(m.count))")
   }
 
@@ -623,22 +688,27 @@ private struct Days: View {
         for d in 1...n {
           let on = counts[d] > 0, x = step * (CGFloat(rtl ? n + 1 - d : d) - 0.5)
           let h = on ? foot * (0.45 + 0.55 * (Double(counts[d]) / most).squareRoot()) : w
-          c.fill(Path(roundedRect: CGRect(x: x - w / 2, y: foot - h, width: w, height: h), cornerRadius: w / 2), with: .color(on ? Color(uiColor: vivid(index.color(starts[d]))) : .white.opacity(0.16)))
+          c.fill(
+            Path(roundedRect: CGRect(x: x - w / 2, y: foot - h, width: w, height: h), cornerRadius: w / 2),
+            with: .color(on ? Color(uiColor: vivid(index.color(starts[d]))) : .white.opacity(0.16)))
           if on, !(1..<d).contains(where: { counts[$0] > 0 && CGFloat(d - $0) * step < 22 }) {
-            c.draw(Text("\(d)").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.92)), at: CGPoint(x: x, y: size.height - 8))
+            c.draw(
+              Text("\(d)").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white.opacity(0.92)),
+              at: CGPoint(x: x, y: size.height - 8))
           }
         }
       }
       .contentShape(Rectangle())
-      .gesture(SpatialTapGesture().onEnded { v in
-        if Fingers.several { return }
-        let at = Int(v.location.x / geo.size.width * CGFloat(n)) + 1, d = rtl ? n + 1 - at : at
-        guard let hit = (1...n).filter({ starts[$0] >= 0 }).min(by: { abs($0 - d) < abs($1 - d) }) else { return }
-        Haptics.shared.play(.tick)
-        let f = geo.frame(in: .global)
-        s.top = starts[hit]
-        s.go(.all, at: unit(CGPoint(x: f.minX + v.location.x, y: f.minY + v.location.y)))
-      })
+      .gesture(
+        SpatialTapGesture().onEnded { v in
+          if Fingers.several { return }
+          let at = Int(v.location.x / geo.size.width * CGFloat(n)) + 1, d = rtl ? n + 1 - at : at
+          guard let hit = (1...n).filter({ starts[$0] >= 0 }).min(by: { abs($0 - d) < abs($1 - d) }) else { return }
+          Haptics.shared.play(.tick)
+          let f = geo.frame(in: .global)
+          s.top = starts[hit]
+          s.go(.all, at: unit(CGPoint(x: f.minX + v.location.x, y: f.minY + v.location.y)))
+        })
     }
     .padding(EdgeInsets(top: 40, leading: 20, bottom: 22, trailing: 28))
   }

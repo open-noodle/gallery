@@ -71,7 +71,9 @@ public struct DateText: Sendable {
       return (x.y == y.y && x.m == y.m ? months[y.m - 1] : "\(shortMonths[x.m - 1]) – \(shortMonths[y.m - 1])", years)
     case .day:
       if a == b { return ("\(y.d) \(months[y.m - 1])", "\(days[Day.weekday(b)]), \(y.y)") }
-      let line = x.y == y.y && x.m == y.m ? "\(x.d) – \(y.d) \(months[y.m - 1])" : "\(x.d) \(shortMonths[x.m - 1]) – \(y.d) \(shortMonths[y.m - 1])"
+      let line =
+        x.y == y.y && x.m == y.m
+        ? "\(x.d) – \(y.d) \(months[y.m - 1])" : "\(x.d) \(shortMonths[x.m - 1]) – \(y.d) \(shortMonths[y.m - 1])"
       return (line, years)
     }
   }

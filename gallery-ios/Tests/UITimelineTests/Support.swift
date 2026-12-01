@@ -27,10 +27,12 @@ enum Make {
   }
 
   static func index(_ keys: [Int64], _ days: [Int32], version: Int64 = 1, flags: [UInt32]? = nil) -> TimelineIndex {
-    TimelineIndex(IndexSnapshot(
-      version: version, keysLow: keys, days: days, colors: keys.map { 0xFF00_0000 | UInt32(truncatingIfNeeded: $0 &* 2_654_435_761) & 0xFFFFFF },
-      flags: flags ?? [UInt32](repeating: TileFlags([.onServer]).rawValue, count: keys.count)
-    ))
+    TimelineIndex(
+      IndexSnapshot(
+        version: version, keysLow: keys, days: days,
+        colors: keys.map { 0xFF00_0000 | UInt32(truncatingIfNeeded: $0 &* 2_654_435_761) & 0xFFFFFF },
+        flags: flags ?? [UInt32](repeating: TileFlags([.onServer]).rawValue, count: keys.count)
+      ))
   }
 
   static func index(_ n: Int) -> TimelineIndex {
@@ -55,7 +57,7 @@ struct Screen {
   static let all = [
     Screen(name: "iPhone", width: 402, height: 874, head: 140, foot: 130),
     Screen(name: "iPhone landscape", width: 750, height: 402, head: 78, foot: 90),
-    Screen(name: "iPad", width: 834, height: 1210, head: 110, foot: 180),
+    Screen(name: "iPad", width: 834, height: 1210, head: 110, foot: 180)
   ]
 }
 

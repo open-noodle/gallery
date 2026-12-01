@@ -67,7 +67,9 @@ final class Page {
   /// In pixels, from the page's top left. Cells by their place in the page.
   func rect(_ n: Int) -> CGRect {
     let k = n + skip, c = k % cols
-    return CGRect(x: Double(rtl ? cols - 1 - c : c) * pitch * scale, y: Double(k / cols) * pitch * scale, width: cell * scale, height: cell * scale)
+    return CGRect(
+      x: Double(rtl ? cols - 1 - c : c) * pitch * scale, y: Double(k / cols) * pitch * scale, width: cell * scale,
+      height: cell * scale)
   }
 
   /// The very same pictures in the same cells.
@@ -273,7 +275,8 @@ final class Pages: @unchecked Sendable {
   }
 
   private static func color(_ rgb: UInt32) -> CGColor {
-    CGColor(srgbRed: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255, blue: CGFloat(rgb & 255) / 255, alpha: 1)
+    CGColor(
+      srgbRed: CGFloat((rgb >> 16) & 255) / 255, green: CGFloat((rgb >> 8) & 255) / 255, blue: CGFloat(rgb & 255) / 255, alpha: 1)
   }
 
   /// Copies pixels straight into the page: CGContext state is shared, its memory is not.
@@ -288,9 +291,11 @@ final class Pages: @unchecked Sendable {
   }
 
   private func surface(_ c: CGContext) -> IOSurface? {
-    guard let s = IOSurface(properties: [
-      .width: c.width, .height: c.height, .bytesPerElement: 4, .pixelFormat: 0x4247_5241, // BGRA
-    ]), let src = c.data else { return nil }
+    guard
+      let s = IOSurface(properties: [
+        .width: c.width, .height: c.height, .bytesPerElement: 4, .pixelFormat: 0x4247_5241 // BGRA
+      ]), let src = c.data
+    else { return nil }
     s.lock(options: [], seed: nil)
     for y in 0..<c.height { memcpy(s.baseAddress + y * s.bytesPerRow, src + y * c.bytesPerRow, c.width * 4) }
     s.unlock(options: [], seed: nil)

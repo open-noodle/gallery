@@ -54,7 +54,9 @@ enum Fixtures {
     .flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
   static let real = json != nil
   static let photos: [Fx] = (json?["photos"] as? [[String: Any]])?.compactMap(Fx.init) ?? (0..<200).map { Fx(stand: $0) }
-  static let colors: [UInt32] = photos.map { p in p.hash.map(ThumbHash.average) ?? (real ? 0x777777 : UInt32(truncatingIfNeeded: p.k &* 2_654_435_761) & 0xFFFFFF) }
+  static let colors: [UInt32] = photos.map { p in
+    p.hash.map(ThumbHash.average) ?? (real ? 0x777777 : UInt32(truncatingIfNeeded: p.k &* 2_654_435_761) & 0xFFFFFF)
+  }
   static let spaces: [FxSpace] = ((json?["spaces"] as? [[String: Any]]) ?? []).enumerated().map { n, o in
     FxSpace(k: n, color: [.blue, .orange, .green, .purple][n % 4], clusters: Set(o["clusters"] as? [Int] ?? []))
   }
@@ -227,7 +229,8 @@ final class Account: Sendable {
       }
       days[i] = Int32(d)
       src[i] = Int32(own[(abs(i - HEAD) * 7919) % own.count])
-      flags[i] = Int32(i < HEAD ? Bits.gone : i < HEAD + 40 ? Bits.local : i % 23 == 0 ? Bits.remote | Bits.favorite : Bits.remote | Bits.local)
+      flags[i] = Int32(
+        i < HEAD ? Bits.gone : i < HEAD + 40 ? Bits.local : i % 23 == 0 ? Bits.remote | Bits.favorite : Bits.remote | Bits.local)
     }
     return Account(src: src, day: days, flags: flags, space: [Int8](repeating: -1, count: n))
   }
@@ -272,7 +275,9 @@ final class FixtureSource: ThumbnailSource {
     guard let c = Bitmap.context(side, side) else { return .unavailable }
     let rgb = Fixtures.colors[s]
     func color(_ k: CGFloat) -> CGColor {
-      CGColor(srgbRed: CGFloat((rgb >> 16) & 255) / 255 * k, green: CGFloat((rgb >> 8) & 255) / 255 * k, blue: CGFloat(rgb & 255) / 255 * k, alpha: 1)
+      CGColor(
+        srgbRed: CGFloat((rgb >> 16) & 255) / 255 * k, green: CGFloat((rgb >> 8) & 255) / 255 * k,
+        blue: CGFloat(rgb & 255) / 255 * k, alpha: 1)
     }
     c.setFillColor(color(1))
     c.fill(CGRect(x: 0, y: 0, width: side, height: side))

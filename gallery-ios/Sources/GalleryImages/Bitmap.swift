@@ -27,14 +27,16 @@ public enum Bitmap {
   /// A file decoded so that its shorter side is what is asked for, or its own. Off the main thread.
   public static func decode(_ url: URL, short: CGFloat) -> CGImage? {
     guard let s = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
-          let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any],
-          let w = p[kCGImagePropertyPixelWidth] as? CGFloat, let h = p[kCGImagePropertyPixelHeight] as? CGFloat, min(w, h) > 0
+      let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any],
+      let w = p[kCGImagePropertyPixelWidth] as? CGFloat, let h = p[kCGImagePropertyPixelHeight] as? CGFloat, min(w, h) > 0
     else { return nil }
     let long = min(max(w, h), max(w, h) * short / min(w, h))
-    return CGImageSourceCreateThumbnailAtIndex(s, 0, [
-      kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: Int(long.rounded(.up)),
-      kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true,
-    ] as CFDictionary)
+    return CGImageSourceCreateThumbnailAtIndex(
+      s, 0,
+      [
+        kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: Int(long.rounded(.up)),
+        kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceShouldCacheImmediately: true
+      ] as CFDictionary)
   }
 
   /// Center square, at most as large as the picture has pixels for.
