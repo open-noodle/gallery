@@ -318,6 +318,29 @@ struct ChangesTests {
     }
   }
 
+  @Test func aReadThatIsCancelledWhileItWaitsDoesNotWaitOn() async throws {
+    try await world { w in
+      let release = DispatchSemaphore(value: 0)
+      let began = Mutex(0)
+      let busy = (0..<3).map { _ in
+        Task {
+          try await w.db.read { _ in
+            began.withLock { $0 += 1 }
+            _ = release.wait(timeout: .now() + 10)
+          }
+        }
+      }
+      while began.withLock({ $0 }) < 3 { try await Task.sleep(for: .milliseconds(1)) }
+      let waiting = Task { try await w.count(.remoteAsset) }
+      try await Task.sleep(for: .milliseconds(20))
+      waiting.cancel()
+      await #expect(throws: CancellationError.self) { try await within(.seconds(3)) { try await waiting.value } }
+      for _ in busy { release.signal() }
+      for read in busy { try await read.value }
+      #expect(try await w.count(.remoteAsset) == 0)
+    }
+  }
+
   @Test func aFailureSaysWhichStatementItWasAndNoValue() async throws {
     try await world { w in
       let failure = await #expect(throws: DatabaseError.self) {
