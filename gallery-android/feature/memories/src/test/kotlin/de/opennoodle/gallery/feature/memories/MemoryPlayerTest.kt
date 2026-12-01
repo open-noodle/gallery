@@ -482,6 +482,8 @@ class MemoryPlayerTest {
     show(listOf(film))
     assertTrue(clip.isPlaying)
     assertEquals(false, clip.isMuted)
+    pass(3_000)
+    assertEquals("while its length is not known, none of it has passed", 0f, play!!.now!!.shot.t, 0f)
     compose.runOnIdle {
       clip.listener!!.onFrame()
       clip.progress = .4f
