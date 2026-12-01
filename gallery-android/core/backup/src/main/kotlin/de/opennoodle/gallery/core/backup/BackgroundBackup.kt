@@ -307,14 +307,18 @@ class BackgroundBackup(
       val settings = session?.let { journal.settingsNow(it.account) } ?: BackupSettings()
       val running = synchronized(lock) { executing.keys.toSet() }
       // While nobody watched, photos may have been taken that nobody has looked at.
-      val unwatched = RunKind.NewPhotos !in running && jobs.scheduled().none { it.kind == RunKind.NewPhotos }
+      val scheduled = jobs.scheduled()
+      val unwatched = RunKind.NewPhotos !in running && scheduled.none { it.kind == RunKind.NewPhotos }
       val upload = session?.let {
         val outlook = outlook(it)
-        Schedule.upload(if (photos || unwatched) outlook.copy(waiting = outlook.waiting + 1, stop = null) else outlook, owner(it))
+        val unseen = outlook.copy(waiting = outlook.waiting + 1, stop = null)
+        if (photos || unwatched) Schedule.upload(unseen, owner(it))
+        // One that waits may wait for photos that nobody has looked at: only a run of it says that there is nothing.
+        else Schedule.upload(outlook, owner(it)) ?: scheduled.firstOrNull { job -> job.kind == RunKind.Upload }?.let { job -> Schedule.upload(unseen, owner(it))?.copy(at = job.at) }
       }
       val wanted = Schedule.plan(session?.let { owner(it) }, settings, upload)
       val transfers = session != null && settings.enabled && !Gates.isPaused(settings.pausedUntil, clock())
-      apply(Schedule.changes(wanted, jobs.scheduled(), running, transfers))
+      apply(Schedule.changes(wanted, scheduled, running, transfers))
       journal.watch().let { watch -> if ((watch.armedAt != null) != (session != null)) journal.watch { it.copy(armedAt = session?.let { clock() }) } }
       jobs.alarm(session?.takeIf { settings.enabled }?.let { (journal.goodAt(it.account) ?: journal.watch().armedAt ?: clock()) + STALE }?.let { maxOf(it, clock() + 1.hours.inWholeMilliseconds) })
     }

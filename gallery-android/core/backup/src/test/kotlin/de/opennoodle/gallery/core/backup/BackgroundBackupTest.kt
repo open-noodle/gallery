@@ -548,6 +548,40 @@ class BackgroundBackupTest : BackupTest() {
     assertNull(told)
   }
 
+  /** Found on an emulator: whatever else made the app look at its jobs took the one away that waited for a network. */
+  @Test
+  fun `a job that waits for photos nobody has looked at stays, whatever happens meanwhile`() {
+    app {
+      setUp(me)
+      syncs()
+      begin()
+      until("armed") { RunKind.NewPhotos in kinds() }
+      until("it has looked") { android.tick(); RunKind.Upload !in kinds() && background.running.value.isEmpty() }
+    }
+    android.network = NetworkKind.Metered
+    phone(install).add("a.jpg")
+    android.photo()
+    app {
+      begin()
+      ticking("it waits") { android.jobs[RunKind.Upload]?.spec?.network == NetworkNeed.Unmetered && background.running.value.isEmpty() }
+      journal.choose(account, BackupSettings(true, delaySeconds = 5))
+      delay(300)
+      background.wokenUp()
+      assertNotNull(android.jobs[RunKind.Upload])
+    }
+    app {
+      begin()
+      background.wokenUp()
+      delay(300)
+      assertNotNull("in the next process too", android.jobs[RunKind.Upload])
+      assertEquals(0, status().totals!!.waiting)
+      network(NetworkKind.Unmetered)
+      ticking("uploaded") { names() == listOf("a.jpg") }
+      settled()
+      assertNull("and is gone when it has looked", android.jobs[RunKind.Upload])
+    }
+  }
+
   @Test
   fun `the jobs of one account are not those of the next`() = app {
     val you = cloud.user("you")
