@@ -48,7 +48,7 @@ Two apps with different storage compare equal when these hold:
 
 Dart behaviours the native app has to reproduce for equal tables (they are not bugs of the fixtures): a null `quotaSizeInBytes` is stored
 as 0; `remote_asset.updated_at` takes the payload's `createdAt`; deleting a stack leaves the assets' `stack_id` pointing at it until the
-server sends the asset again; `SyncAssetFavoriteV1` for an asset not synced yet changes nothing and does not heal later.
+server sends the asset again. A `SyncAssetFavoriteV1` for an asset not synced yet changes nothing.
 
 ## Tags
 
