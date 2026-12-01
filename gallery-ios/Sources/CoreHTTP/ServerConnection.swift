@@ -32,6 +32,8 @@ public final class ServerConnection: ServerLinks, Sendable {
     var seen: Set<String> = []
     var trouble: Trouble?
     var confirming: Session?
+    /// Asked for while one was under way, whose answer may be of before.
+    var confirmAgain = false
     var uploads = 0
     var asked = false
   }
@@ -386,13 +388,24 @@ public final class ServerConnection: ServerLinks, Sendable {
 
   private func confirm(_ active: SessionManager.Current) {
     let mine = known.withLock { known in
-      if known.confirming == active.session { return false }
+      if known.confirming == active.session {
+        known.confirmAgain = true
+        return false
+      }
       known.confirming = active.session
+      known.confirmAgain = false
       return true
     }
     guard mine, let endpoint = ServerURL(active.secret.endpoint) else { return }
     Task { [self] in
-      defer { known.withLock { if $0.confirming == active.session { $0.confirming = nil } } }
+      defer {
+        let again = known.withLock { known in
+          guard known.confirming == active.session else { return false }
+          known.confirming = nil
+          return known.confirmAgain
+        }
+        if again, sessions.active?.session == active.session { confirm(active) }
+      }
       let place = places.place()
       guard isVerified(active, endpoint, place), (try? await identify(active, endpoint, place, allowPrivate: true)) == .unauthorized,
             places.isSafe(endpoint) || place == places.place() else { return }

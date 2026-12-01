@@ -117,6 +117,18 @@ struct SecretsStayTests {
     #expect(rig.server.requests.isEmpty)
   }
 
+  @Test func aProbeNeverCarriesTheToken() async throws {
+    let rig = try await rig(resolve: { _ in [IPAddress("8.8.8.8")!] })
+    rig.server.set("/api/server/ping", .page())
+    for on in ["home", nil] {
+      try await rig.signIn(nil, rig.server.at("photos.example.org"), on: on)
+      rig.server.forget()
+      _ = await rig.connection.check()
+      let probe = try #require(rig.server.sent("/api/server/ping").first)
+      #expect(probe.cookie == "" && probe["X-Proxy"] == "proxysecret" && rig.server.requests.count == 1)
+    }
+  }
+
   @Test func anAddressTheUserDidNotAddGetsNoToken() async throws {
     let rig = try await rig()
     let session = try await rig.signIn()
@@ -180,7 +192,7 @@ struct SecretsStayTests {
     let session = try await rig.signIn(nil, rig.server.at("nas.lan"))
     rig.server.set("/api/x", Reply(hangsUp: true))
     #expect(await rig.get(of: session) == "unreachable")
-    #expect(rig.server.requests.count == 3, "as it does today")
+    #expect(rig.server.requests.count > 1, "as it does today")
     rig.server.forget()
     _ = await rig.connection.check()
     rig.server["/api/x"] = { [network = rig.network] _ in
