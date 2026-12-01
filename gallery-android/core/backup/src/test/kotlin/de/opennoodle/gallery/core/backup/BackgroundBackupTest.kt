@@ -1,8 +1,13 @@
 package de.opennoodle.gallery.core.backup
 
+import de.opennoodle.gallery.core.api.BackupCursor
+import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.device.Phone
+import de.opennoodle.gallery.core.model.Session
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.MockResponse
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -398,6 +403,29 @@ class BackgroundBackupTest : BackupTest() {
     assertFalse("a clock that was set back makes no pause of a month", status().reason == GlobalReason.Paused)
   }
 
+  /** Found on an emulator: the photo was hashed after the plan was read and before anybody asked whether anything is being hashed. */
+  @Test
+  fun `a photo that is hashed while the plan is read is not left to a later job`() = runBlocking {
+    val slow = { facts: BackupFacts ->
+      object : BackupFacts by facts {
+        override suspend fun work(session: Session, after: BackupCursor?, limit: Int) = facts.work(session, after, limit).also { if (limit != UploadQueue.TOP) delay(300) }
+      }
+    }
+    App(install, cloud.address, wrapFacts = slow).use { app ->
+      withTimeout(30_000) {
+        app.setUp(me)
+        app.syncs()
+        app.begin()
+        until("armed") { RunKind.NewPhotos in kinds() }
+        until("it has looked") { android.tick(); RunKind.Upload !in kinds() && app.background.running.value.isEmpty() }
+        phone(install).onHashed = { Thread.sleep(150) }
+        phone(install).add("a.jpg")
+        android.photo()
+        ticking("uploaded") { names() == listOf("a.jpg") }
+      }
+    }
+  }
+
   @Test
   fun `asking for it ends a pause, and what failed is tried at once`() = app {
     phone.add("a.jpg")
@@ -519,7 +547,8 @@ class BackgroundBackupTest : BackupTest() {
       install.crash()
     }
     cloud.before = { null }
-    install.clock += 60_000
+    // Also when the clock was set back meanwhile.
+    install.clock -= 3_600_000
     app {
       begin()
       ticking("uploaded") { names().size == 1 }
