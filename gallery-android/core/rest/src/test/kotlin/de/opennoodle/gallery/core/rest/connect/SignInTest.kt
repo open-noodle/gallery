@@ -677,6 +677,24 @@ class SignInTest {
   }
 
   @Test
+  fun `an attempt whose end the process did not live to see is over all the same`() = runBlocking {
+    val state = startOAuth()
+    val file = java.io.File(folder.root, "oauth")
+    val kept = file.readBytes()
+    login(bob, "bob-token")
+    password()
+    eventually("over") { !file.exists() }
+    rig?.close()
+    file.writeBytes(kept)
+    rig = null
+    assertEquals("signed in", SignInResult.NotOurs, finish("app.immich:///oauth-callback?code=c&state=$state"))
+    rig().signIn.signOut()
+    file.writeBytes(kept)
+    assertEquals("and signed out again", SignInResult.NotOurs, finish("app.immich:///oauth-callback?code=c&state=$state"))
+    assertEquals(0, sent("/api/oauth/callback").size)
+  }
+
+  @Test
   fun `an OAuth answer that is under way when someone signs in does not replace them`() = runBlocking {
     val state = startOAuth()
     val exchange = answers.getValue("/api/oauth/callback")
