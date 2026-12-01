@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapShader
 import android.graphics.Matrix
 import android.graphics.Paint
+import android.graphics.Picture
 import android.graphics.Shader
 import android.os.Process
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -19,6 +20,12 @@ class Thumb(val bitmap: Bitmap, val item: Int, val tier: Int) {
     shader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
       setLocalMatrix(Matrix().apply { setTranslate(-(bitmap.width - side) / 2f, -(bitmap.height - side) / 2f) })
     }
+  }
+
+  /** A shader makes its native half at its first use. Here that is on the worker, not in the frame it is first drawn in. */
+  fun prime(scratch: Picture) {
+    scratch.beginRecording(1, 1).drawRect(0f, 0f, 1f, 1f, paint)
+    scratch.endRecording()
   }
 }
 
@@ -103,6 +110,7 @@ class Thumbs(private val photos: Photos, count: Int, private val onLoaded: () ->
 
   private fun worker() = thread(isDaemon = true, name = "thumbs") {
     Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
+    val scratch = Picture()
     while (open) {
       val key = synchronized(lock) {
         while (open && queue.isEmpty()) lock.wait()
@@ -115,7 +123,7 @@ class Thumbs(private val photos: Photos, count: Int, private val onLoaded: () ->
       }
       decoding.acquire()
       try {
-        done.add(Thumb(photos.decode(i, SIDES[(key % 4).toInt()], hardware = true), i, (key % 4).toInt()))
+        done.add(Thumb(photos.decode(i, SIDES[(key % 4).toInt()], hardware = true), i, (key % 4).toInt()).apply { prime(scratch) })
       } finally {
         decoding.release()
       }
