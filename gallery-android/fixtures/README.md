@@ -139,5 +139,5 @@ Still to build: the `sync/*/scenario.json` task (build the sync stack on an in-m
 `flutter-only`, report one tagged `native-differs` against its `note`) and the actions runners.
 
 Marking a ledger row `fixture` (`gallery-android/parity/files.csv`, `cases.csv`) happens when its case passes in both apps, with
-`kotlin_test: ClassName` in the note; then run `node gallery-android/parity/ledger.mjs check --slice N`. CI runs the Dart exporters
-(`mobile/test/gallery/native_fixtures/`, part of `mise //mobile:test`) and the Gradle `check` in separate workflows that both trigger on `mobile/test/**`.
+`kotlin_test: ClassName` in the note; then run `node gallery-android/parity/ledger.mjs check --slice N`. The Dart exporters
+(`mobile/test/gallery/native_fixtures/`) run as part of `mise //mobile:test`; the Gradle `check` runs the Kotlin side in `gallery-android.yml`, which also triggers on `mobile/test/**`.
