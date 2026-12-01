@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.SyncStatusPort
+import de.opennoodle.gallery.core.api.SyncedCounts
 import de.opennoodle.gallery.core.api.UserPreferences
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
@@ -147,6 +148,21 @@ abstract class SyncConformance {
     until("idle") { !status().isRunning }
     assertNull(status().error)
     until("completed") { status().completedAt != null }
+  }
+
+  @Test
+  fun `how much is here`() = scene {
+    assertNull(core.sync.counts.first())
+    mine("a", "b")
+    model.put("AlbumV2", data("id" to id("album"), "name" to "Album", "description" to "", "createdAt" to NOON, "updatedAt" to NOON, "isActivityEnabled" to true, "order" to "desc"))
+    signIn()
+    assertEquals(SyncedCounts(0, 0, 0), core.sync.counts.first())
+    assertTrue(core.sync.sync())
+    assertEquals(SyncedCounts(2, 1, 0), core.sync.counts.first())
+    mine("c")
+    val following = core.sync.counts
+    assertTrue(core.sync.sync())
+    assertEquals(3, following.first { it?.photos == 3 }?.photos)
   }
 
   @Test
