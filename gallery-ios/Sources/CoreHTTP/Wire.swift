@@ -358,10 +358,15 @@ final class Flight: Sendable {
   /// (measured, macOS 26), and may do so with what can be repeated.
   let isSentAgain: Bool
   private let limit: Int
+  /// A body that is sent as it is read, and who is told how many bytes of it went out.
+  private let upload: UploadBody?
+  let onSent: (@Sendable (Int64) -> Void)?
   private let state = Mutex(State())
 
-  init(_ outgoing: Outgoing, into body: BodyStream? = nil) {
+  init(_ outgoing: Outgoing, into body: BodyStream? = nil, upload: UploadBody? = nil, onSent: (@Sendable (Int64) -> Void)? = nil) {
     self.body = body
+    self.upload = upload
+    self.onSent = onSent
     isExposed = !outgoing.url.isHTTPS && !outgoing.url.isLoopback
     isSentAgain = outgoing.method != "POST" && outgoing.method != "PATCH"
     limit = outgoing.limit
@@ -412,6 +417,17 @@ final class Flight: Sendable {
     }
     unwatch()
     if body != nil, let response = response as? HTTPURLResponse { later.finish(.success((Data(), response))) }
+    endIfAnswered()
+  }
+
+  /// A server may answer before it has read the body, which would otherwise go on being sent.
+  private func endIfAnswered() {
+    guard let upload, upload.taken < upload.length else { return }
+    let (data, response, task) = state.withLock { ($0.data, $0.response, $0.task) }
+    guard let response, response.value(forHTTPHeaderField: "Content-Encoding") == nil,
+          response.expectedContentLength == Int64(data.count) else { return }
+    later.finish(.success((data, response)))
+    task?.cancel()
   }
 
   func received(_ data: Data) {
@@ -425,6 +441,7 @@ final class Flight: Sendable {
       return true
     }
     if !fits { end(.tooLarge) }
+    endIfAnswered()
   }
 
   func finished(_ error: (any Error)?) {
@@ -513,6 +530,15 @@ private final class Flights: NSObject, URLSessionDataDelegate, URLSessionWebSock
   }
 
   func urlSession(_: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) { self[dataTask]?.received(data) }
+
+  func urlSession(
+    _: URLSession, task: URLSessionTask, didSendBodyData _: Int64, totalBytesSent: Int64, totalBytesExpectedToSend _: Int64
+  ) { self[task]?.onSent?(totalBytesSent) }
+
+  /// Never a second time by itself: whoever sends a body asks first whether it arrived.
+  func urlSession(_: URLSession, task _: URLSessionTask, needNewBodyStream completionHandler: @escaping (InputStream?) -> Void) {
+    completionHandler(nil)
+  }
 
   func urlSession(_: URLSession, webSocketTask: URLSessionWebSocketTask, didOpenWithProtocol _: String?) {
     self[webSocketTask]?.opened(webSocketTask.response as? HTTPURLResponse)
