@@ -49,7 +49,7 @@ class PicturesTest {
   private fun picture(name: String) {
     compose.waitForIdle()
     // Letters come out a shade different on another machine, and the whole is the same.
-    val compare = RoborazziOptions.CompareOptions(changeThreshold = .01f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))
+    val compare = RoborazziOptions.CompareOptions(changeThreshold = .003f, imageComparator = SimpleImageComparator(maxDistance = .1f, hShift = 1, vShift = 1))
     compose.onNodeWithTag("window").captureRoboImage("src/test/pictures/$name.png", RoborazziOptions(compareOptions = compare))
   }
 
