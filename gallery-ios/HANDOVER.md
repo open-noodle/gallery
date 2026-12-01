@@ -22,7 +22,8 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | Slice | State |
 | --- | --- |
 | 2 skeleton | Code complete: package, module graph and source rules as tests, app and three extension targets (not embedded until their slice), shared types, API client (`tools/openapi.mjs`), strings (`tools/strings.mjs`), motion tokens, log with redaction, privacy manifest, CI workflow (**never run**) |
-| 4 fixtures | `scroll_drain` and `collection_sort` run. Ledger and action matrix open |
+| 4 fixtures, ledger | Code complete, merged 2026-12-01. Action rules (857 + 17,920 + 41 cases), search state (552 contracts) and cleanup sessions (76) in `CoreModel` and `CoreREST`; ledger in `parity/`; `FixtureCoverageTests` fails on anything new in the shared fixtures. Also done early: 16.2, 16.9, 16.10, the logic of 21 and 39, people sort, folders, stack rule, memory titles (facts and key, not words) |
+| 3, 5, 6a, 13 (grid) | With agents, on `feat/native-ios-s13`, `-s5`, `-s6a` |
 
 ## Working in parallel
 
@@ -40,6 +41,11 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 | Pushing, merging | Never without asking |
 
 ## Surprises
+
+- **`DeletePlan` and `LockPlan` list device photos. Nothing may act on them before slice 11:** 16 puts one switch, off and not in the app's settings, between those plans and PhotoKit, with a test that no path around it exists.
+- Download is offered as Flutter does (also with a device copy) and acts only on photos without one (16.6).
+- The cleanup probe reads `.gone`, `.forbidden` and `.unsupported` as a lasting no, so the transport must map 404 to one of them (5).
+- `viewer-eligibility.json` has 17,920 rows; Android's README says 14,336.
 
 - Swift compares strings by meaning, Dart and Kotlin by UTF-16 unit. Use `utf16Order` wherever order or matching must be the same in all apps.
 - The shared fixtures let four breakages of `collection_sort` through; `CollectionSortTests` has them. Try breaking each ported rule once.

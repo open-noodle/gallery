@@ -26,10 +26,10 @@ enum Make {
     return (keys, days)
   }
 
-  static func index(_ keys: [Int64], _ days: [Int32], version: Int64 = 1, flags: [Int32]? = nil) -> TimelineIndex {
+  static func index(_ keys: [Int64], _ days: [Int32], version: Int64 = 1, flags: [UInt32]? = nil) -> TimelineIndex {
     TimelineIndex(IndexSnapshot(
       version: version, keysLow: keys, days: days, colors: keys.map { 0xFF00_0000 | UInt32(truncatingIfNeeded: $0 &* 2_654_435_761) & 0xFFFFFF },
-      flags: flags ?? [Int32](repeating: TileFlags([.onServer]).rawValue, count: keys.count)
+      flags: flags ?? [UInt32](repeating: TileFlags([.onServer]).rawValue, count: keys.count)
     ))
   }
 

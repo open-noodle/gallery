@@ -78,7 +78,7 @@ enum Change: String, CaseIterable {
 
   func apply(_ old: TimelineIndex, at: Int) -> TimelineIndex {
     let s = old.snapshot
-    var keys = s.keysLow, high = s.keysHigh ?? [Int64](repeating: 0, count: s.size), days = s.days, colors = s.colors, flags = s.flags
+    var keys = s.keysLow, high = s.keysHigh ?? [Int64](repeating: 0, count: s.count), days = s.days, colors = s.colors, flags = s.flags
     func remove(_ r: Range<Int>) {
       keys.removeSubrange(r)
       high.removeSubrange(r)
@@ -97,7 +97,7 @@ enum Change: String, CaseIterable {
         flags.insert(TileFlags.onDevice.rawValue, at: 0)
       }
     case .merge:
-      for i in at..<min(s.size, at + 80) { flags[i] = TileFlags([.onServer, .onDevice]).rawValue }
+      for i in at..<min(s.count, at + 80) { flags[i] = TileFlags([.onServer, .onDevice]).rawValue }
       return TimelineIndex(s.with(version: s.version + 1, colors: colors, flags: flags), after: old)
     case .deleteAbove: remove(5..<28)
     case .deleteOnScreen: remove(at + 11..<at + 12)

@@ -7,6 +7,8 @@ struct GraphTests {
   struct Graph: Decodable {
     let modules: [String: [String]]
     let plain: [String]
+    /// C targets, which only a module that names them sees.
+    let c: [String: [String: String]]
     let appleInPlain: [String]
   }
 
@@ -28,7 +30,7 @@ struct GraphTests {
   static func violations(module: String, source: String) -> [String] {
     let allowed = Set(graph.modules[module] ?? [])
     return imports(source).filter { name in
-      if graph.modules[name] != nil { return !allowed.contains(name) }
+      if graph.modules[name] != nil || graph.c[name] != nil { return !allowed.contains(name) }
       return graph.plain.contains(module) && !graph.appleInPlain.contains(name)
     }
   }
@@ -36,9 +38,9 @@ struct GraphTests {
   @Test func everyImportIsAllowed() throws {
     let sources = Self.root.appendingPathComponent("Sources")
     let modules = try FileManager.default.contentsOfDirectory(atPath: sources.path).filter { !$0.hasPrefix(".") }
-    #expect(Set(modules) == Set(Self.graph.modules.keys))
+    #expect(Set(modules) == Set(Self.graph.modules.keys).union(Self.graph.c.keys))
     var files = 0
-    for module in modules {
+    for module in modules where Self.graph.c[module] == nil {
       let walk = FileManager.default.enumerator(at: sources.appendingPathComponent(module), includingPropertiesForKeys: nil)
       for case let file as URL in try #require(walk) where file.pathExtension == "swift" {
         files += 1
@@ -46,7 +48,7 @@ struct GraphTests {
         #expect(found.isEmpty, "\(module)/\(file.lastPathComponent) imports \(found)")
       }
     }
-    #expect(files >= modules.count)
+    #expect(files >= Self.graph.modules.count)
   }
 
   @Test func aFeatureNeverSeesAnotherFeatureOrAnImplementation() {
@@ -55,7 +57,7 @@ struct GraphTests {
       #expect(sees.allSatisfy { !$0.hasPrefix("Feature") && !implementations.contains($0) }, "\(module)")
     }
     for module in Self.graph.plain {
-      #expect((Self.graph.modules[module] ?? ["?"]).allSatisfy { Self.graph.plain.contains($0) }, "\(module)")
+      #expect((Self.graph.modules[module] ?? ["?"]).allSatisfy { Self.graph.plain.contains($0) || Self.graph.c[$0] != nil }, "\(module)")
     }
   }
 
@@ -65,6 +67,10 @@ struct GraphTests {
     #expect(Self.violations(module: "FeatureConnect", source: "@testable import CoreDB") == ["CoreDB"])
     #expect(Self.violations(module: "FeatureConnect", source: "public import struct CoreSync.Engine") == ["CoreSync"])
     #expect(Self.violations(module: "CoreAPI", source: "  internal import CoreHTTP") == ["CoreHTTP"])
+    #expect(Self.violations(module: "FeatureConnect", source: "import CSQLite") == ["CSQLite"])
+    #expect(Self.violations(module: "CoreSync", source: "import CSQLite") == ["CSQLite"])
+    #expect(Self.violations(module: "CoreDB", source: "import SQLite3") == ["SQLite3"])
+    #expect(Self.violations(module: "CoreDB", source: "internal import CSQLite").isEmpty)
     #expect(Self.violations(module: "FeatureConnect", source: "import SwiftUI\nimport CoreAPI").isEmpty)
     #expect(Self.violations(module: "CoreModel", source: "// import UIKit").isEmpty)
   }

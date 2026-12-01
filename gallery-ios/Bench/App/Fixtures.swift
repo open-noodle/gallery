@@ -45,7 +45,7 @@ struct Fx {
 }
 
 struct FxSpace {
-  let k: Int, color: UInt32, clusters: Set<Int>
+  let k: Int, color: SpaceColor, clusters: Set<Int>
 }
 
 enum Fixtures {
@@ -56,7 +56,7 @@ enum Fixtures {
   static let photos: [Fx] = (json?["photos"] as? [[String: Any]])?.compactMap(Fx.init) ?? (0..<200).map { Fx(stand: $0) }
   static let colors: [UInt32] = photos.map { p in p.hash.map(ThumbHash.average) ?? (real ? 0x777777 : UInt32(truncatingIfNeeded: p.k &* 2_654_435_761) & 0xFFFFFF) }
   static let spaces: [FxSpace] = ((json?["spaces"] as? [[String: Any]]) ?? []).enumerated().map { n, o in
-    FxSpace(k: n, color: UInt32(((o["color"] as? String) ?? "#777777").dropFirst(), radix: 16) ?? 0x777777, clusters: Set(o["clusters"] as? [Int] ?? []))
+    FxSpace(k: n, color: [.blue, .orange, .green, .purple][n % 4], clusters: Set(o["clusters"] as? [Int] ?? []))
   }
   static let clusters: Int = (json?["clusters"] as? [String])?.count ?? 13
 
@@ -110,18 +110,18 @@ final class Account: Sendable {
 
   /// The main timeline of the prototype with its display menu at "everything" or "only my photos".
   func snapshot(personal: Bool) -> IndexSnapshot {
-    var keys: [Int64] = [], days: [Int32] = [], colors: [UInt32] = [], out: [Int32] = []
+    var keys: [Int64] = [], days: [Int32] = [], colors: [UInt32] = [], out: [UInt32] = []
     let hidden = Bits.trashed | Bits.locked | Bits.archived | Bits.gone | (personal ? Bits.others : 0)
     for r in src.indices where Int(flags[r]) & hidden == 0 {
       keys.append(Int64(r))
       days.append(day[r])
       colors.append(0xFF00_0000 | Fixtures.colors[Int(src[r])])
-      out.append(tile(Int(src[r]), Int(flags[r])).rawValue)
+      out.append(tile(Int(src[r]), Int(flags[r]), Int(space[r])).rawValue)
     }
     return IndexSnapshot(version: 1, keysLow: keys, days: days, colors: colors, flags: out)
   }
 
-  private func tile(_ s: Int, _ f: Int) -> TileFlags {
+  private func tile(_ s: Int, _ f: Int, _ space: Int) -> TileFlags {
     let fx = Fixtures.photos[s]
     var t: TileFlags = []
     if fx.video { t.insert(.video) }
@@ -130,6 +130,7 @@ final class Account: Sendable {
     if f & Bits.favorite != 0 { t.insert(.favorite) }
     if f & Bits.local != 0 { t.insert(.onDevice) }
     if f & Bits.remote != 0 { t.insert(.onServer) }
+    if space >= 0 { t.formUnion(TileFlags(spaces: 1, color: Fixtures.spaces[space].color)) }
     return t
   }
 
@@ -250,8 +251,6 @@ final class Account: Sendable {
     if !fx.burst.isEmpty { d.stack = fx.burst.count + 1 }
     d.place = fx.city
     d.wide = fx.ratio > 1
-    let n = Int(key.low)
-    if n < account.space.count, account.space[n] >= 0 { d.space = Fixtures.spaces[Int(account.space[n])].color }
     d.upload = uploads[key] ?? .none
     return d
   }

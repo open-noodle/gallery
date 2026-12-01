@@ -303,7 +303,7 @@ Privacy rule (locked photos are matched but never displayed before 30) and "tras
 
 ## 8. Tests
 
-- Routes and ledger as Android section 8. `gallery-ios/parity/` has its own copy of the ledger tool and its own CSVs (Swift test names instead of Kotlin); the same JSON fixtures are replayed by Swift tests. Known limits: ids and checksums in sync fixtures are words, so they are translated to 16 bytes (as `SyncFixtureTest.Names`); expectations tagged `native-differs` and `native-undefined` exist only in Kotlin code and are ported; `ackDeletes` are Flutter's migrations and ignored; a favorite of an unsynced asset stays unstored on purpose. 21 sync scenarios, 857 action rows.
+- Routes and ledger as Android section 8. `gallery-ios/parity/` has its own copy of the ledger tool and its own CSVs (Swift test names instead of Kotlin); the same JSON fixtures are replayed by Swift tests. Known limits: ids and checksums in sync fixtures are words, so they are translated to 16 bytes (as `SyncFixtureTest.Names`); expectations tagged `native-differs` and `native-undefined` exist only in Kotlin code and are ported; `ackDeletes` are Flutter's migrations and ignored; a favorite of an unsynced asset stays unstored on purpose. 21 sync scenarios, 857 action rows, 17,920 viewer combinations.
 - Core: `swift test`. Screens: XCUITest on iPhone and iPad simulators, driven by the prototype's scripted driver, with screenshots for states. Photo library tests use a simulator library filled by script.
 - A real server: `gallery-android/tools/testserver.sh` (current Gallery, old Gallery, stock Immich, mock OAuth) with its own set and port offset, so the Android session's servers are not hit, with seeded users, spaces and albums; end-to-end tests sign in against it, and against an older Gallery and stock Immich.
 - iOS-only fixtures are in `gallery-ios/fixtures/`; every field in them has its own value, and swapping any two of a kind must fail a test. Every screen is swept in every state at 6,000 and 200,000 photos and with empty libraries, because taking the first of an empty collection was Android's known crash. An attacker reviews slice 5 **twice** (Android needed both), with `SessionManagerTest` and `SecretsStayTest` ported by name; a reviewer who has not seen the code reviews 7 to 9. The device index also runs on random sequences. Guards in backup and sync are mutation-checked once. Every upload phase has a kill test.
@@ -513,12 +513,12 @@ Done when canonical exports equal Dart's, the conformance suite passes, and 100,
 | 16.3 | Favorite through `PUT /assets/favorites` (e); archive; trash; restore; delete for good; stack; unstack; mixed selections act only on what is not yet so (e) |
 | 16.4 | Undo for archive, trash, restore, unlock; not favorite or delete (e) |
 | 16.5 | Share: quality on long-press, cancellable, leftovers removed at start (e) |
-| 16.6 | Download to the photo library, only photos with no device copy (e); Live Photos as pairs, a pair the library refuses is saved as a plain image, pairs left from an earlier run are saved at start (e); progress page and notifications; not backed up again (e) |
+| 16.6 | Download to the photo library, offered as the fixture says, acting only on photos with no device copy (e); Live Photos as pairs, a pair the library refuses is saved as a plain image, pairs left from an earlier run are saved at start (e); progress page and notifications; not backed up again (e) |
 | 16.7 | Profile picture with crop; open in browser mapped to the right web page (e) |
 | 16.8 | Add to album or space (17, 18), remove from spaces on Photos |
 | 16.9 | Videos, recently added and recently taken offer the Photos set without remove from spaces (no row in appendix B) |
 | 16.10 | Trash off on the server: the action is Delete and the Trash entry is hidden (e) |
-| 16d | Delete on device and everywhere: three ways. "Remove device copy" needs the same live check and re-hash as 33.4, only "delete everywhere" does not; a selection whose owned photos are all trashed or locked deletes for good (e); declining the system prompt cancels the server half (e); names iCloud. **Gated by 11** |
+| 16d | Delete on device and everywhere: three ways. "Remove device copy" needs the same live check and re-hash as 33.4, only "delete everywhere" does not; a selection whose owned photos are all trashed or locked deletes for good (e); declining the system prompt cancels the server half (e); names iCloud. **Gated by 11:** one switch, off, between the delete and lock plans and PhotoKit, and a test that nothing goes around it |
 
 **17. Albums**
 

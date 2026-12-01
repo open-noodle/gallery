@@ -39,7 +39,7 @@ enum Move: String, CaseIterable {
   func after(_ move: Move) -> TimelineIndex {
     let s = index.snapshot, at = model.view?.topPosition ?? 0
     version += 1
-    var keys = s.keysLow, high = s.keysHigh ?? [Int64](repeating: 0, count: s.size)
+    var keys = s.keysLow, high = s.keysHigh ?? [Int64](repeating: 0, count: s.count)
     var days = s.days, colors = s.colors, flags = s.flags
     func remove(_ r: Range<Int>) {
       keys.removeSubrange(r)
@@ -64,22 +64,22 @@ enum Move: String, CaseIterable {
       }
     case .merge:
       // Uploaded: the server knows them, the key and the place stay.
-      for i in 0..<min(s.size, 60) { flags[i] |= TileFlags.onServer.rawValue }
-      for i in at..<min(s.size, at + 60) { flags[i] = flags[i] ^ TileFlags.onServer.rawValue | TileFlags.onDevice.rawValue }
+      for i in 0..<min(s.count, 60) { flags[i] |= TileFlags.onServer.rawValue }
+      for i in at..<min(s.count, at + 60) { flags[i] = flags[i] ^ TileFlags.onServer.rawValue | TileFlags.onDevice.rawValue }
       return TimelineIndex(s.with(version: version, colors: colors, flags: flags), after: index)
     case .deleteAbove:
       let n = min(23, max(0, at - 200))
       remove(0..<n)
     case .deleteOnScreen:
-      if s.size > 1 {
-        let i = min(s.size - 1, at + 11)
+      if s.count > 1 {
+        let i = min(s.count - 1, at + 11)
         remove(i..<i + 1)
       }
     case .reset:
       // Every row is made again, so no key is left.
       high = high.map { $0 + 1 }
     case .reorder:
-      if at + 13 < s.size {
+      if at + 13 < s.count {
         for (a, b) in [(at + 5, at + 9), (at + 12, at + 13)] where days[a] == days[b] {
           keys.swapAt(a, b)
           high.swapAt(a, b)
@@ -89,7 +89,7 @@ enum Move: String, CaseIterable {
       }
     case .redate:
       // A photo on screen gets another date.
-      let i = min(s.size - 1, at + 7), k = s.key(i), f = s.flags[i]
+      let i = min(s.count - 1, at + 7), k = s.key(i), f = s.flags[i]
       remove(i..<i + 1)
       insert(k, days.last ?? 0, at: keys.count)
       flags[keys.count - 1] = f

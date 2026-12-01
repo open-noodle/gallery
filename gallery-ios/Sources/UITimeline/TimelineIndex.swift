@@ -2,6 +2,15 @@ import CoreAPI
 import CoreModel
 import Synchronization
 
+extension IndexSnapshot {
+  /// With the section starts read off the days.
+  public convenience init(version: Int64, keysHigh: [Int64]? = nil, keysLow: [Int64], days: [Int32], colors: [UInt32], flags: [UInt32]) {
+    var starts: [Int32] = []
+    for i in days.indices where i == 0 || days[i] != days[i - 1] { starts.append(Int32(i)) }
+    self.init(version: version, keysHigh: keysHigh, keysLow: keysLow, days: days, colors: colors, flags: flags, sectionStarts: starts)
+  }
+}
+
 /// A snapshot with what the grid reads off it: where months and years start, and where a key is. Immutable. Made off the
 /// main thread: at 200,000 photos the table behind `find` takes milliseconds.
 public final class TimelineIndex: Sendable {
@@ -31,7 +40,7 @@ public final class TimelineIndex: Sendable {
   public init(_ snapshot: IndexSnapshot, after old: TimelineIndex) {
     self.snapshot = snapshot
     let o = old.snapshot
-    if o.size == snapshot.size, o.keysLow == snapshot.keysLow, o.keysHigh == snapshot.keysHigh, o.days == snapshot.days {
+    if o.count == snapshot.count, o.keysLow == snapshot.keysLow, o.keysHigh == snapshot.keysHigh, o.days == snapshot.days {
       dayStarts = old.dayStarts
       monthStarts = old.monthStarts
       yearStarts = old.yearStarts
@@ -49,7 +58,7 @@ public final class TimelineIndex: Sendable {
 
   public static let empty = TimelineIndex(.empty)
 
-  public var size: Int { snapshot.size }
+  public var size: Int { snapshot.count }
   public func key(_ i: Int) -> RowKey { snapshot.key(i) }
   public func day(_ i: Int) -> Int { Int(snapshot.days[i]) }
   public func month(_ i: Int) -> Int { Day.month(day(i)) }
@@ -88,7 +97,7 @@ private final class KeyTable: Sendable {
 
   init(_ s: IndexSnapshot) {
     var n = 16
-    while n < s.size * 2 { n *= 2 }
+    while n < s.count * 2 { n *= 2 }
     var slots = [Int32](repeating: -1, count: n)
     let mask = n - 1
     slots.withUnsafeMutableBufferPointer { out in

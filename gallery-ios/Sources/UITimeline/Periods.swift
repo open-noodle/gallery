@@ -14,8 +14,6 @@ public struct TileDetail: Hashable, Sendable {
   /// Photos in its stack, itself included.
   public var stack = 0
   public var place: String?
-  /// The color of the one space it is in, 0xRRGGBB.
-  public var space: UInt32?
   public var wide = false
   public var upload = Upload.none
   public init() {}

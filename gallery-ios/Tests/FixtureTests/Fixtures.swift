@@ -4,13 +4,23 @@ import Testing
 /// The language-neutral fixtures Dart exports and checks, shared with the Android app. They are only read here: a new tag
 /// or suite in them fails Android's coverage test. iOS-only ones live in gallery-ios/fixtures.
 enum Fixtures {
-  static let root = URL(fileURLWithPath: #filePath)
+  static let repo = URL(fileURLWithPath: #filePath)
     .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-    .appendingPathComponent("gallery-android/fixtures")
+  static let root = repo.appendingPathComponent("gallery-android/fixtures")
+  static let iosRoot = repo.appendingPathComponent("gallery-ios/fixtures")
 
-  static func suite(_ name: String) -> Suite {
-    let data = try! Data(contentsOf: root.appendingPathComponent("\(name)/\(name).json"))
-    return Suite(json: try! JSONSerialization.jsonObject(with: data) as! [String: Any])
+  static func suite(_ name: String) -> Suite { Suite(json: json("\(name)/\(name).json")) }
+
+  static func json(_ path: String, in root: URL = root) -> [String: Any] {
+    let data = try! Data(contentsOf: root.appendingPathComponent(path))
+    return try! JSONSerialization.jsonObject(with: data) as! [String: Any]
+  }
+
+  /// Every file below `root`, relative to it.
+  static func files(in root: URL = root) -> [String] {
+    let walk = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey])!
+    return walk.compactMap { $0 as? URL }.filter { (try? $0.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true }
+      .map { String($0.path.dropFirst(root.path.count + 1)) }.filter { !$0.hasSuffix(".DS_Store") }.sorted()
   }
 
   // Parsed JSON is never changed after loading.

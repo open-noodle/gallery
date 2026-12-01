@@ -58,7 +58,7 @@ extension UIColor {
   /// SF Symbol with an optional label to its left, white with a soft shadow.
   static func badge(_ symbol: String, _ text: String, _ scale: CGFloat) -> (CGImage?, CGSize) {
     let conf = UIImage.SymbolConfiguration(pointSize: 11.5, weight: .semibold)
-    let img = UIImage(systemName: symbol, withConfiguration: conf)?.withTintColor(.white, renderingMode: .alwaysOriginal) ?? UIImage()
+    let img = symbol.isEmpty ? UIImage() : UIImage(systemName: symbol, withConfiguration: conf)?.withTintColor(.white, renderingMode: .alwaysOriginal) ?? UIImage()
     let str = NSAttributedString(string: text, attributes: [.font: UIFont.systemFont(ofSize: 11.5, weight: .semibold), .foregroundColor: UIColor.white])
     let tw = text.isEmpty ? 0 : str.size().width + 3
     let size = CGSize(width: ceil(tw + img.size.width + 8), height: 24)
@@ -263,6 +263,8 @@ final class Tile: Still {
       put(Marks.badge("square.stack.3d.up.fill", (d?.stack).flatMap { $0 > 1 ? "\($0)" : nil } ?? "", scale), right: true, bottom: false)
     } else if f.contains(.motion) {
       put(Marks.badge("livephoto", "", scale), right: true, bottom: false)
+    } else if f.contains(.gif) {
+      put(Marks.badge("", "GIF", scale), right: true, bottom: false)
     }
     if f.contains(.favorite) { put(Marks.badge("heart.fill", "", scale), right: false, bottom: true) }
     var end: CGFloat = 0
@@ -284,9 +286,12 @@ final class Tile: Still {
         end = 22
       }
     }
-    if let color = d?.space {
+    if f.spaces > 1 {
+      put(Marks.badge("person.2.fill", "\(f.spaces)" + (f.spaces == 15 ? "+" : ""), scale), right: true, bottom: true)
+      marks.last?.frame.origin.x -= end
+    } else if f.spaces == 1 {
       let l = Still()
-      l.contents = Marks.dot(color, scale)
+      l.contents = Marks.dot((f.spaceColor ?? .primary).rgb, scale)
       l.frame = CGRect(x: size - 18 - end, y: size - 18, width: 12, height: 12)
       addSublayer(l)
       l.isHidden = selected
@@ -405,6 +410,24 @@ final class HeadLayer: Still {
     if !ringOn {
       addSublayer(ring)
       ringOn = true
+    }
+  }
+}
+
+extension SpaceColor {
+  /// As the Flutter app's space badge has it: the light end of the space card, which reads on a photo.
+  var rgb: UInt32 {
+    switch self {
+    case .primary: 0x818CF8
+    case .pink: 0xF9A8D4
+    case .red: 0xF87171
+    case .yellow: 0xFDE047
+    case .blue: 0x60A5FA
+    case .green: 0x4ADE80
+    case .purple: 0xC084FC
+    case .orange: 0xFB923C
+    case .gray: 0x9CA3AF
+    case .amber: 0xFBBF24
     }
   }
 }

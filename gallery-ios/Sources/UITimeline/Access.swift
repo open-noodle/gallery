@@ -28,7 +28,7 @@ final class PhotoElement: UIAccessibilityElement {
     get {
       guard let view, let i = view.index.find(key) else { return nil }
       let f = view.index.tile(i), d = view.details?.detail(key), s = view.strings
-      let kind = f.contains(.video) ? s(S.video) : f.contains(.motion) ? "Live Photo" : s(S.cleanup_photo)
+      let kind = f.contains(.video) ? s(S.video) : f.contains(.motion) ? "Live Photo" : f.contains(.gif) ? "GIF" : s(S.cleanup_photo)
       return [kind, view.words.long(view.index.day(i)), d?.place].compactMap { $0 }.joined(separator: ", ")
     }
     set {}

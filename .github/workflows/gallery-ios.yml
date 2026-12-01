@@ -7,6 +7,7 @@ on:
     paths:
       - 'gallery-ios/**'
       - 'gallery-android/fixtures/**'
+      - 'mobile/test/**'
       - 'gallery-android/tools/brand-i18n.sh'
       - 'open-api/**'
       - 'i18n/**'
@@ -44,7 +45,11 @@ jobs:
           package-manager-cache: false
 
       - name: Generator tests
-        run: node --test tools/*.test.mjs
+        run: node --test tools/*.test.mjs parity/*.test.mjs
+
+      # Warns when the ledger lags the Dart tests; a Dart-only change never fails on it.
+      - name: Parity ledger
+        run: node parity/ledger.mjs check
 
       - name: Generate the API client and the strings
         run: node tools/openapi.mjs && node tools/strings.mjs
