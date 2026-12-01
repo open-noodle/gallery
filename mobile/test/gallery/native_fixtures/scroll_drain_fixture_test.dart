@@ -229,8 +229,80 @@ List<Map<String, Object?>> buildScrollDrainCases() {
   ];
 }
 
+/// Cases that exist only in the fixture: the exhaustive grids that prove the source cases can fail.
+List<Map<String, Object?>> buildScrollDrainGrid() {
+  const spaces = <(String?, String?)>[
+    (null, null),
+    ('space-1', 'space-1'),
+    ('space-1', 'space-2'),
+    ('space-1', null),
+    (null, 'space-1'),
+  ];
+  final bools = [false, true];
+  final drain = [
+    for (final pending in bools)
+      for (final loaded in bools)
+        for (final laidOut in bools)
+          for (final matched in bools)
+            for (final overview in bools)
+              for (final attempts in [0, _maxAttempts - 1, _maxAttempts, _maxAttempts + 5])
+                for (final (pendingSpace, timelineSpace) in spaces)
+                  _decide(
+                    hasPending: pending,
+                    segmentsLoaded: loaded,
+                    laidOut: laidOut,
+                    segmentMatched: matched,
+                    isOverviewTimeline: overview,
+                    attempts: attempts,
+                    pendingSpaceId: pendingSpace,
+                    timelineSpaceId: timelineSpace,
+                  ),
+  ];
+  final resolve = [
+    for (final mounted in bools)
+      for (final clients in bools)
+        for (final unchanged in bools)
+          _resolve(stillMounted: mounted, stillHasClients: clients, targetUnchanged: unchanged),
+  ];
+  return [
+    fixtureCase('[fixture-only]', ['decideScrollDrain'], 'every input combination', drain),
+    fixtureCase('[fixture-only]', ['decideScrollResolve'], 'every input combination', resolve),
+  ];
+}
+
 void main() {
   final cases = buildScrollDrainCases();
+  final grid = buildScrollDrainGrid();
+
+  test('the exhaustive grid reaches every outcome and every input decides some outcome', () {
+    final steps = (grid[0]['steps']! as List).cast<Map<String, Object?>>();
+    final actions = steps.map((s) => (s['expected']! as Map)['action']).toSet();
+    expect(
+      actions,
+      ScrollDrainAction.values.map((a) => a.name).toSet(),
+      reason: 'an action no step produces cannot fail',
+    );
+
+    String key(Map input, String skip) =>
+        (input.entries.where((e) => e.key != skip).map((e) => '${e.key}=${e.value}').toList()..sort()).join('|');
+    final inputs = (steps.first['input']! as Map).keys.where((k) => k != 'maxAttempts');
+    for (final name in inputs) {
+      final seen = <String, Set<Object?>>{};
+      for (final s in steps) {
+        (seen[key(s['input']! as Map, name)] ??= {}).add((s['expected']! as Map)['action']);
+      }
+      expect(
+        seen.values.any((outcomes) => outcomes.length > 1),
+        isTrue,
+        reason: 'no step pair shows that $name matters',
+      );
+    }
+    final resolve = (grid[1]['steps']! as List).cast<Map<String, Object?>>();
+    expect(
+      resolve.map((s) => (s['expected']! as Map)['outcome']).toSet(),
+      ScrollResolveOutcome.values.map((o) => o.name).toSet(),
+    );
+  });
 
   test('every test of scroll_drain_test.dart has exactly one fixture case', () {
     expectEveryTestRepresented(_sourceFile, cases);
@@ -242,7 +314,7 @@ void main() {
       'suite': 'scroll_drain',
       'source': _source,
       'notes': 'Dates are naive local calendar dates (no zone); enums are their Dart names.',
-      'cases': cases,
+      'cases': [...cases, ...grid],
     });
   });
 }

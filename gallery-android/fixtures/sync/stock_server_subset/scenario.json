@@ -81,13 +81,13 @@
                 "id": "face-1",
                 "asset_id": "asset-1",
                 "person_id": "person-1",
-                "image_width": 200,
-                "image_height": 100,
-                "bounding_box_x1": 10,
-                "bounding_box_y1": 10,
-                "bounding_box_x2": 60,
-                "bounding_box_y2": 60,
-                "source_type": "machine-learning",
+                "image_width": 4032,
+                "image_height": 3024,
+                "bounding_box_x1": 12,
+                "bounding_box_y1": 34,
+                "bounding_box_x2": 567,
+                "bounding_box_y2": 890,
+                "source_type": "manual",
                 "is_visible": true,
                 "deleted_at": null
               }
@@ -97,15 +97,15 @@
             "rows": [
               {
                 "id": "user-1",
-                "name": "User One",
-                "email": "user1@example.com",
-                "is_admin": false,
+                "name": "Ünï Çödé 用户 🙂",
+                "email": "user.one+tag@example.com",
+                "is_admin": true,
                 "has_profile_image": false,
-                "profile_changed_at": 1767225600000,
-                "avatar_color": "primary",
-                "quota_size_in_bytes": 0,
-                "quota_usage_in_bytes": 0,
-                "pin_code": null
+                "profile_changed_at": 1775369228901,
+                "avatar_color": "amber",
+                "quota_size_in_bytes": 5368709120,
+                "quota_usage_in_bytes": 1073741825,
+                "pin_code": "$argon2id$v=19$m=1"
               }
             ]
           },
@@ -121,18 +121,19 @@
             "rows": [
               {
                 "id": "memory-1",
-                "created_at": 1767225600000,
-                "deleted_at": null,
+                "created_at": 1777953880662,
+                "deleted_at": 1778524214888,
                 "owner_id": "user-1",
-                "type": "onThisDay",
+                "type": "birthday",
                 "data": {
-                  "year": 2020
+                  "year": 2019,
+                  "title": "Überraschung 🎂"
                 },
-                "is_saved": false,
-                "memory_at": 1767225600000,
-                "seen_at": null,
-                "show_at": null,
-                "hide_at": null
+                "is_saved": true,
+                "memory_at": 1777758683549,
+                "seen_at": 1779008208114,
+                "show_at": 1779289745227,
+                "hide_at": 1778723011001
               }
             ]
           },
@@ -149,15 +150,15 @@
             "rows": [
               {
                 "id": "person-1",
-                "created_at": 1767225600000,
-                "updated_at": 1767225600000,
+                "created_at": 1782925863809,
+                "updated_at": 1783124660922,
                 "owner_id": "user-1",
-                "name": "Alice",
-                "face_asset_id": null,
-                "is_favorite": false,
+                "name": "Zoë Ålesund 😀",
+                "face_asset_id": "face-1",
+                "is_favorite": true,
                 "is_hidden": false,
-                "color": null,
-                "birth_date": null
+                "color": "#c0ffee",
+                "birth_date": 648518400000
               }
             ]
           },
@@ -173,13 +174,13 @@
             "rows": [
               {
                 "id": "album-1",
-                "name": "Album One",
-                "description": "",
-                "created_at": 1767225600000,
-                "updated_at": 1767225600000,
-                "thumbnail_asset_id": null,
-                "is_activity_enabled": false,
-                "order": "desc"
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
+                "thumbnail_asset_id": "asset-1",
+                "is_activity_enabled": true,
+                "order": "asc"
               }
             ]
           },
@@ -197,48 +198,48 @@
               {
                 "name": "asset-1.jpg",
                 "type": "image",
-                "created_at": 1767225600000,
-                "updated_at": 1767225600000,
-                "width": 200,
-                "height": 100,
+                "created_at": 1828007601471,
+                "updated_at": 1843602801251,
+                "width": 1584,
+                "height": 1284,
                 "duration_ms": 0,
                 "id": "asset-1",
                 "checksum": "checksum-asset-1",
                 "is_favorite": false,
                 "owner_id": "user-1",
-                "local_date_time": 1767225600000,
-                "group_date": "2026-01-01",
+                "local_date_time": 1859111601031,
+                "group_date": "2028-11-29",
                 "thumb_hash": null,
                 "deleted_at": null,
-                "uploaded_at": 1767225600000,
+                "uploaded_at": 1874706801811,
                 "live_photo_video_id": null,
                 "visibility": "timeline",
                 "stack_id": null,
                 "library_id": null,
-                "is_edited": false
+                "is_edited": true
               },
               {
                 "name": "asset-p1.jpg",
                 "type": "image",
-                "created_at": 1767225600000,
-                "updated_at": 1767225600000,
-                "width": 200,
-                "height": 100,
+                "created_at": 1823320755437,
+                "updated_at": 1838915955217,
+                "width": 1166,
+                "height": 866,
                 "duration_ms": 0,
                 "id": "asset-p1",
                 "checksum": "checksum-asset-p1",
                 "is_favorite": false,
                 "owner_id": "user-2",
-                "local_date_time": 1767225600000,
-                "group_date": "2026-01-01",
+                "local_date_time": 1854424755997,
+                "group_date": "2028-10-06",
                 "thumb_hash": null,
                 "deleted_at": null,
-                "uploaded_at": 1767225600000,
+                "uploaded_at": 1870019955777,
                 "live_photo_video_id": null,
                 "visibility": "timeline",
                 "stack_id": null,
                 "library_id": null,
-                "is_edited": false
+                "is_edited": true
               }
             ]
           },
@@ -246,27 +247,27 @@
             "rows": [
               {
                 "asset_id": "asset-1",
-                "city": "Berlin",
-                "state": null,
-                "country": "Germany",
-                "date_time_original": 1767225600000,
-                "description": "",
-                "height": 100,
-                "width": 200,
-                "exposure_time": "1/100",
-                "f_number": 2.8,
-                "file_size": 1234,
-                "focal_length": 35.0,
-                "latitude": 52.5,
-                "longitude": 13.4,
-                "iso": 100,
+                "city": "Köln",
+                "state": "Nordrhein-Westfalen",
+                "country": "Deutschland",
+                "date_time_original": 1773531015000,
+                "description": "Sonnenuntergang 🌇",
+                "height": 3024,
+                "width": 4032,
+                "exposure_time": "1/250",
+                "f_number": 1.8,
+                "file_size": 5242881,
+                "focal_length": 24.5,
+                "latitude": -33.8688,
+                "longitude": 151.2093,
+                "iso": 400,
                 "make": "Acme",
-                "model": "Cam 1",
-                "lens": null,
-                "orientation": "1",
-                "time_zone": "UTC",
-                "rating": null,
-                "projection_type": null
+                "model": "Cam 1 Pro",
+                "lens": "Lens 24-70mm f/2.8",
+                "orientation": "6",
+                "time_zone": "Europe/Berlin",
+                "rating": 4,
+                "projection_type": "EQUIRECTANGULAR"
               }
             ]
           },
@@ -276,25 +277,25 @@
                 "id": "user-1",
                 "name": "User One",
                 "email": "user1@example.com",
-                "has_profile_image": false,
-                "profile_changed_at": 1767225600000,
-                "avatar_color": "primary"
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
               },
               {
                 "id": "user-2",
-                "name": "User Two",
-                "email": "user2@example.com",
-                "has_profile_image": false,
-                "profile_changed_at": 1767225600000,
-                "avatar_color": "primary"
+                "name": "مستخدم اثنان",
+                "email": "user.two@example.org",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
               },
               {
                 "id": "user-3",
                 "name": "User Three",
                 "email": "user3@example.com",
-                "has_profile_image": false,
-                "profile_changed_at": 1767225600000,
-                "avatar_color": "primary"
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
               }
             ]
           }

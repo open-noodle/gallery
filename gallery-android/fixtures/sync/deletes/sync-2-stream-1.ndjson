@@ -8,7 +8,7 @@
 {"type":"StackDeleteV1","data":{"stackId":"stack-1"},"ack":"StackDeleteV1|8"}
 {"type":"AssetFaceDeleteV1","data":{"assetFaceId":"face-1"},"ack":"AssetFaceDeleteV1|9"}
 {"type":"PersonDeleteV1","data":{"personId":"person-1"},"ack":"PersonDeleteV1|10"}
-{"type":"AssetOcrDeleteV1","data":{"id":"ocr-1","assetId":"asset-1","deletedAt":"2026-01-02T00:00:00.000Z"},"ack":"AssetOcrDeleteV1|11"}
+{"type":"AssetOcrDeleteV1","data":{"id":"ocr-1","assetId":"asset-1","deletedAt":"2026-04-02T23:41:33.419Z"},"ack":"AssetOcrDeleteV1|11"}
 {"type":"AssetFavoriteDeleteV1","data":{"assetId":"asset-3"},"ack":"AssetFavoriteDeleteV1|12"}
 {"type":"UserMetadataDeleteV1","data":{"userId":"user-1","key":"preferences"},"ack":"UserMetadataDeleteV1|13"}
 {"type":"AlbumUserDeleteV1","data":{"albumId":"album-1","userId":"user-1"},"ack":"AlbumUserDeleteV1|14"}

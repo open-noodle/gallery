@@ -86,7 +86,7 @@ so the fixture is what the Dart app offers.
 - `surfaces`: our surface id to the appendix B row it implements (`album_owner`, `space_editor`, `trash`, ...).
 - `archetypes`: the nine kinds of asset a selection is made of: `own`, `own_merged` (server photo with a device copy), `own_archived`,
   `own_locked`, `own_trashed`, `own_favorite`, `own_stacked`, `other` (someone else's server photo), `local` (device only).
-- `rows`: every surface times every single archetype and every pair of different archetypes (630 rows). `offers` are the action names in the
+- `rows`: see below. `offers` are the action names in the
   order the sheet lists them, `letters` the appendix B letters they map to (S share, L link, D download, X delete or trash, F favorite,
   A archive, T tag, E date or location, K lock or unlock, G stack, C remove device copy, U upload), `picker` whether the sheet mounts
   the add-to picker (P).
@@ -94,8 +94,29 @@ so the fixture is what the Dart app offers.
   mapped to stable names: `share`, `shareLink`, `download`, `delete`, `favorite`, `archive`, `tag`, `editDateTime`, `editLocation`, `lock`,
   `stack`, `removeDeviceCopy`, `upload`, `troubleshoot`, `removeFromSpaces`, `removeFromSpace`, `removeFromAlbum`, `setAlbumCover`, `restore`).
 
-Environment the rows assume: tags enabled in the user's preferences; trash enabled; the advanced troubleshooting setting off (so
-`troubleshoot` never appears) and no shared spaces known (so `removeFromSpaces` never appears). Rows for those are not exported yet.
+Rows: every surface times the empty selection, every single archetype and every pair (14 surfaces, 46 selections), then the same surfaces with
+the Troubleshoot setting on (every single archetype and three pairs), then Photos with timeline origin `main`, `person`, `place`, `map` and
+`search` and a fake space query answering with 0, 1 or 2 spaces (`env` says which). `troubleshoot` shows for exactly one selected asset when the
+setting is on; `removeFromSpaces` shows on the main timeline when the selection is in a space, and on no other origin. Environment the base rows
+assume: tags enabled in the user's preferences, trash enabled, troubleshooting off, no space known.
+
+Can it fail? The exporter checks that every action is offered in some rows and withheld in others on each surface that ever offers it (the
+empty selection is what withholds Share); the one exception, Remove from album in a space album, is listed with its reason in the test.
+
+`actions/viewer-eligibility.json` is the full truth table of `ActionButtonType.shouldShow` (`lib/utils/action_button.utils.dart`), the pure function
+behind the asset viewer menu: every combination of the inputs it reads (4 asset storage kinds, owner, archived, locked view, stacked, 5 album
+states, troubleshooting, casting, 7 timeline origins, 1 or 2 selected), 14,336 rows. `masks[i]` has bit `k` set when `buttons[k]` is shown for the
+combination whose mixed-radix digits over `inputs` (first input most significant) are `i`.
+
+## Can the fixtures fail?
+
+- **Sync payloads**: `sync_mutation_test.dart` swaps every pair of same-kind payload fields and changes each field on its own, and requires the
+  canonical tables to change (see `sync/README.md`).
+- **scroll_drain**: a fixture-only case lists every input combination of `decideScrollDrain` (5 flags, 4 attempt counts, 5 space pairs) and of
+  `decideScrollResolve`; the exporter checks that every outcome occurs and that every input decides some outcome.
+- **collection_sort**: a fixture-only case runs every sort mode in both directions on one dataset whose fields rank differently, and the
+  exporter checks that no two orders are equal, so a comparator reading the wrong field is caught.
+- **Actions**: see above. Fixture-only cases have ids starting `[fixture-only]`; they have no Dart test behind them.
 
 ## Kotlin runner (to build in slices 4 to 6; nothing here yet)
 

@@ -5,9 +5,6 @@
 // the same bytes.
 import 'package:openapi/api.dart';
 
-const t0 = '2026-01-01T00:00:00.000Z';
-const t1 = '2026-01-02T00:00:00.000Z';
-
 /// The DTO each entity type decodes to, by regular expression on the enum name. First match wins.
 final _kindRules = <(RegExp, String)>[
   (RegExp(r'^sync(Ack|Reset|Complete)V1$'), 'empty'),
@@ -79,254 +76,274 @@ String? kindOf(SyncEntityType type) {
   return null;
 }
 
+/// A date-time distinct from every other `d(n)`: another day, hour, minute, second and millisecond. Every date field of every
+/// payload below takes its own `n`, so swapping two of them can always be seen.
+String d(int n) {
+  final t = DateTime.utc(2026, 1, 1).add(
+    Duration(
+      days: n * 3 + 1,
+      hours: (n * 7 + 5) % 24,
+      minutes: (n * 13 + 11) % 60,
+      seconds: (n * 17 + 3) % 60,
+      milliseconds: (n * 113 + 29) % 1000,
+    ),
+  );
+  return t.toIso8601String();
+}
+
 final _assetDefaults = <String, Object?>{
   'id': 'asset-1',
-  'checksum': 'checksum-asset-1',
-  'originalFileName': 'asset-1.jpg',
-  'type': 'IMAGE',
-  'visibility': 'timeline',
+  'checksum': 'Y2hlY2tzdW0tYXNzZXQtMQ==',
+  'originalFileName': 'Café ☕ 日本語 🌅 \u202eלא.jpg',
+  'type': 'VIDEO',
+  'visibility': 'archive',
   'ownerId': 'user-1',
-  'isFavorite': false,
+  'isFavorite': true,
   'isEdited': false,
-  'createdAt': t0,
-  'deletedAt': null,
-  'duration': null,
-  'fileCreatedAt': t0,
-  'fileModifiedAt': t0,
-  'localDateTime': t0,
-  'height': 100,
-  'width': 200,
-  'libraryId': null,
-  'livePhotoVideoId': null,
-  'stackId': null,
-  'thumbhash': null,
+  // createdAt is when the asset was uploaded; the file dates are the camera's. localDateTime is the wall-clock time at the
+  // place the photo was taken: here two hours after fileCreatedAt, across midnight.
+  'createdAt': '2026-02-03T09:08:07.123Z',
+  'deletedAt': '2026-05-06T21:22:23.456Z',
+  'fileCreatedAt': '2026-03-14T23:30:15.482Z',
+  'fileModifiedAt': '2026-03-16T04:05:06.789Z',
+  'localDateTime': '2026-03-15T01:30:15.482Z',
+  'duration': 12345,
+  'height': 3024,
+  'width': 4032,
+  'libraryId': 'library-1',
+  'livePhotoVideoId': 'asset-live',
+  'stackId': 'stack-1',
+  'thumbhash': 'dGh1bWJoYXNoMQ==',
 };
 
 final _albumDefaults = <String, Object?>{
   'id': 'album-1',
-  'name': 'Album One',
-  'description': '',
-  'isActivityEnabled': false,
-  'order': 'desc',
-  'thumbnailAssetId': null,
-  'createdAt': t0,
-  'updatedAt': t0,
+  'name': 'Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: ${'x' * 60})',
+  'description': 'Ωmega ✨',
+  'isActivityEnabled': true,
+  'order': 'asc',
+  'thumbnailAssetId': 'asset-1',
+  'createdAt': d(21),
+  'updatedAt': d(22),
 };
 
 final _faceDefaults = <String, Object?>{
   'id': 'face-1',
   'assetId': 'asset-1',
-  'personId': null,
-  'imageWidth': 200,
-  'imageHeight': 100,
-  'boundingBoxX1': 10,
-  'boundingBoxY1': 10,
-  'boundingBoxX2': 60,
-  'boundingBoxY2': 60,
-  'sourceType': 'machine-learning',
+  'personId': 'person-1',
+  'imageWidth': 4032,
+  'imageHeight': 3024,
+  'boundingBoxX1': 12,
+  'boundingBoxY1': 34,
+  'boundingBoxX2': 567,
+  'boundingBoxY2': 890,
+  'sourceType': 'manual',
 };
 
-/// Default `data` of each kind. A scenario overrides fields by name.
 const kindDefaultsAuthUser = <String, Object?>{
   'id': 'user-1',
-  'email': 'user1@example.com',
-  'name': 'User One',
-  'isAdmin': false,
+  'email': 'user.one+tag@example.com',
+  'name': 'Ünï Çödé 用户 🙂',
+  'isAdmin': true,
   'hasProfileImage': false,
   'deletedAt': null,
-  'oauthId': null,
-  'pinCode': null,
-  'profileChangedAt': t0,
-  'quotaSizeInBytes': null,
-  'quotaUsageInBytes': 0,
-  'storageLabel': null,
+  'oauthId': 'oauth|123',
+  'pinCode': r'$argon2id$v=19$m=1',
+  'profileChangedAt': '2026-04-05T06:07:08.901Z',
+  'quotaSizeInBytes': 5368709120,
+  'quotaUsageInBytes': 1073741825,
+  'storageLabel': 'label-ü',
+  'avatarColor': 'amber',
 };
 
+/// Default `data` of each kind. A scenario overrides fields by name. Every field has its own value, so a field mapped to
+/// the wrong column changes the exported tables (see `sync_mutation_test.dart`).
 final Map<String, Map<String, Object?>> kindDefaults = {
   'empty': {},
-  'authUser': {
-    'id': 'user-1',
-    'email': 'user1@example.com',
-    'name': 'User One',
-    'isAdmin': false,
-    'hasProfileImage': false,
-    'deletedAt': null,
-    'oauthId': null,
-    'pinCode': null,
-    'profileChangedAt': t0,
-    'quotaSizeInBytes': null,
-    'quotaUsageInBytes': 0,
-    'storageLabel': null,
-  },
-  'authUserV1': {...kindDefaultsAuthUser, 'oauthId': ''},
+  'authUser': kindDefaultsAuthUser,
+  'authUserV1': {...kindDefaultsAuthUser, 'oauthId': 'oauth|v1'},
   'user': {
     'id': 'user-2',
-    'email': 'user2@example.com',
-    'name': 'User Two',
-    'hasProfileImage': false,
-    'deletedAt': null,
-    'profileChangedAt': t0,
+    'email': 'user.two@example.org',
+    'name': 'مستخدم اثنان',
+    'hasProfileImage': true,
+    'deletedAt': '2026-06-07T08:09:10.111Z',
+    'profileChangedAt': '2026-04-06T07:08:09.222Z',
+    'avatarColor': 'pink',
   },
   'userDelete': {'userId': 'user-2'},
   'partner': {'sharedById': 'user-2', 'sharedWithId': 'user-1', 'inTimeline': true},
   'partnerDelete': {'sharedById': 'user-2', 'sharedWithId': 'user-1'},
-  'assetV1': _assetDefaults,
+  'assetV1': {..._assetDefaults, 'duration': '0:00:12.345000'},
   'assetV2': _assetDefaults,
   'assetDelete': {'assetId': 'asset-1'},
   'libraryAssetDelete': {'assetId': 'asset-1'},
   'exif': {
     'assetId': 'asset-1',
-    'city': 'Berlin',
-    'country': 'Germany',
-    'state': null,
-    'dateTimeOriginal': t0,
-    'modifyDate': t0,
-    'description': '',
-    'exifImageHeight': 100,
-    'exifImageWidth': 200,
-    'exposureTime': '1/100',
-    'fNumber': 2.8,
-    'fileSizeInByte': 1234,
-    'focalLength': 35.0,
-    'fps': null,
-    'iso': 100,
-    'latitude': 52.5,
-    'longitude': 13.4,
-    'lensModel': null,
+    'city': 'Köln',
+    'country': 'Deutschland',
+    'state': 'Nordrhein-Westfalen',
+    'dateTimeOriginal': '2026-03-14T23:30:15.000Z',
+    'modifyDate': '2026-03-16T04:05:06.000Z',
+    'description': 'Sonnenuntergang 🌇',
+    'exifImageHeight': 3024,
+    'exifImageWidth': 4032,
+    'exposureTime': '1/250',
+    'fNumber': 1.8,
+    'fileSizeInByte': 5242881,
+    'focalLength': 24.5,
+    'fps': 29.97,
+    'iso': 400,
+    'latitude': -33.8688,
+    'longitude': 151.2093,
+    'lensModel': 'Lens 24-70mm f/2.8',
     'make': 'Acme',
-    'model': 'Cam 1',
-    'orientation': '1',
-    'profileDescription': null,
-    'projectionType': null,
-    'rating': null,
-    'timeZone': 'UTC',
+    'model': 'Cam 1 Pro',
+    'orientation': '6',
+    'profileDescription': 'sRGB IEC61966-2.1',
+    'projectionType': 'EQUIRECTANGULAR',
+    'rating': 4,
+    'timeZone': 'Europe/Berlin',
   },
   'assetEdit': {
     'id': 'edit-1',
     'assetId': 'asset-1',
-    'action': 'crop',
-    'sequence': 0,
-    'parameters': {'height': 50, 'width': 50, 'x': 0, 'y': 0},
+    'action': 'rotate',
+    'sequence': 3,
+    'parameters': {'angle': 90},
   },
   'assetEditDelete': {'editId': 'edit-1'},
   'assetMetadata': {
     'assetId': 'asset-1',
     'key': 'mobile-app',
-    'value': {'cloudId': 'cloud-1'},
+    'value': {
+      'iCloudId': 'icloud-ü-1',
+      'createdAt': '2026-01-02T03:04:05.678Z',
+      'adjustmentTime': '2026-02-03T04:05:06.789Z',
+      'latitude': '12.5',
+      'longitude': '-45.25',
+    },
   },
   'assetMetadataDelete': {'assetId': 'asset-1', 'key': 'mobile-app'},
   'assetOcr': {
     'id': 'ocr-1',
     'assetId': 'asset-1',
-    'x1': 0.1,
-    'y1': 0.1,
-    'x2': 0.9,
-    'y2': 0.1,
-    'x3': 0.9,
-    'y3': 0.2,
-    'x4': 0.1,
-    'y4': 0.2,
-    'boxScore': 0.9,
-    'textScore': 0.8,
-    'text': 'hello',
-    'isVisible': true,
+    'x1': 0.11,
+    'y1': 0.12,
+    'x2': 0.93,
+    'y2': 0.14,
+    'x3': 0.95,
+    'y3': 0.26,
+    'x4': 0.13,
+    'y4': 0.28,
+    'boxScore': 0.97,
+    'textScore': 0.83,
+    'text': 'Straße 12 — ЗАО «Ромашка»',
+    'isVisible': false,
   },
-  'assetOcrDelete': {'id': 'ocr-1', 'assetId': 'asset-1', 'deletedAt': t1},
+  'assetOcrDelete': {'id': 'ocr-1', 'assetId': 'asset-1', 'deletedAt': d(30)},
   'assetFavorite': {'assetId': 'asset-1'},
   'assetFavoriteDelete': {'assetId': 'asset-1'},
   'albumV1': {..._albumDefaults, 'ownerId': 'user-1'},
   'albumV2': _albumDefaults,
   'albumDelete': {'albumId': 'album-1'},
-  'albumUser': {'albumId': 'album-1', 'userId': 'user-2', 'role': 'editor'},
+  'albumUser': {'albumId': 'album-1', 'userId': 'user-2', 'role': 'viewer'},
   'albumUserDelete': {'albumId': 'album-1', 'userId': 'user-2'},
   'albumToAsset': {'albumId': 'album-1', 'assetId': 'asset-1'},
   'albumToAssetDelete': {'albumId': 'album-1', 'assetId': 'asset-1'},
   'memory': {
     'id': 'memory-1',
     'ownerId': 'user-1',
-    'type': 'on_this_day',
-    'data': {'year': 2020},
-    'isSaved': false,
-    'memoryAt': t0,
-    'createdAt': t0,
-    'updatedAt': t0,
-    'deletedAt': null,
-    'hideAt': null,
-    'seenAt': null,
-    'showAt': null,
+    'type': 'birthday',
+    'data': {'year': 2019, 'title': 'Überraschung 🎂'},
+    'isSaved': true,
+    'memoryAt': d(40),
+    'createdAt': d(41),
+    'updatedAt': d(42),
+    'deletedAt': d(43),
+    'hideAt': d(44),
+    'seenAt': d(45),
+    'showAt': d(46),
   },
   'memoryDelete': {'memoryId': 'memory-1'},
   'memoryAsset': {'memoryId': 'memory-1', 'assetId': 'asset-1'},
   'memoryAssetDelete': {'memoryId': 'memory-1', 'assetId': 'asset-1'},
-  'stack': {'id': 'stack-1', 'ownerId': 'user-1', 'primaryAssetId': 'asset-1', 'createdAt': t0, 'updatedAt': t0},
+  'stack': {'id': 'stack-1', 'ownerId': 'user-1', 'primaryAssetId': 'asset-2', 'createdAt': d(50), 'updatedAt': d(51)},
   'stackDelete': {'stackId': 'stack-1'},
   'userMetadata': {
     'userId': 'user-1',
     'key': 'preferences',
     'value': {
-      'albums': {'defaultAssetOrder': 'desc'},
+      'albums': {'defaultAssetOrder': 'asc'},
+      'tags': {'enabled': true},
     },
   },
   'userMetadataDelete': {'userId': 'user-1', 'key': 'preferences'},
   'person': {
     'id': 'person-1',
     'ownerId': 'user-1',
-    'name': 'Alice',
-    'birthDate': null,
-    'color': null,
-    'faceAssetId': null,
-    'isFavorite': false,
+    'name': 'Zoë Ålesund 😀',
+    'birthDate': '1990-07-21T00:00:00.000Z',
+    'color': '#c0ffee',
+    'faceAssetId': 'face-1',
+    'isFavorite': true,
     'isHidden': false,
-    'createdAt': t0,
-    'updatedAt': t0,
+    'createdAt': d(60),
+    'updatedAt': d(61),
   },
   'personDelete': {'personId': 'person-1'},
   'assetFaceV1': _faceDefaults,
-  'assetFaceV3': {..._faceDefaults, 'deletedAt': null, 'isVisible': true},
+  'assetFaceV3': {..._faceDefaults, 'deletedAt': d(70), 'isVisible': false},
   'assetFaceDelete': {'assetFaceId': 'face-1'},
   'sharedSpace': {
     'id': 'space-1',
-    'name': 'Family',
-    'description': null,
-    'color': null,
+    'name': 'Familie ❤️ Müller',
+    'description': 'Fotos von allen',
+    'color': 'amber',
     'createdById': 'user-1',
-    'createdAt': t0,
-    'updatedAt': t0,
-    'lastActivityAt': null,
-    'faceRecognitionEnabled': true,
-    'petsEnabled': false,
-    'thumbnailAssetId': null,
-    'thumbnailCropY': null,
+    'createdAt': d(80),
+    'updatedAt': d(81),
+    'lastActivityAt': d(82),
+    'faceRecognitionEnabled': false,
+    'petsEnabled': true,
+    'thumbnailAssetId': 'asset-2',
+    'thumbnailCropY': 37,
   },
   'sharedSpaceDelete': {'spaceId': 'space-1'},
   'sharedSpaceMember': {
     'spaceId': 'space-1',
     'userId': 'user-1',
-    'role': 'editor',
-    'joinedAt': t0,
-    'showInTimeline': true,
+    'role': 'viewer',
+    'joinedAt': d(90),
+    'showInTimeline': false,
   },
   'sharedSpaceMemberDelete': {'spaceId': 'space-1', 'userId': 'user-1'},
   'sharedSpaceToAsset': {'spaceId': 'space-1', 'assetId': 'asset-1'},
   'sharedSpaceToAssetDelete': {'spaceId': 'space-1', 'assetId': 'asset-1'},
-  'library': {'id': 'library-1', 'ownerId': 'user-2', 'name': 'Library One', 'createdAt': t0, 'updatedAt': t0},
+  'library': {
+    'id': 'library-1',
+    'ownerId': 'user-2',
+    'name': 'Bibliothek № 1',
+    'createdAt': d(100),
+    'updatedAt': d(101),
+  },
   'libraryDelete': {'libraryId': 'library-1'},
   'sharedSpaceLibrary': {
     'spaceId': 'space-1',
     'libraryId': 'library-1',
-    'addedById': 'user-1',
-    'createdAt': t0,
-    'updatedAt': t0,
+    'addedById': 'user-2',
+    'createdAt': d(110),
+    'updatedAt': d(111),
   },
   'sharedSpaceLibraryDelete': {'spaceId': 'space-1', 'libraryId': 'library-1'},
   'albumLink': {
     'spaceId': 'space-1',
     'albumId': 'album-1',
-    'addedById': 'user-1',
-    'folderId': null,
-    'showInTimeline': true,
-    'createdAt': t0,
-    'updatedAt': t0,
+    'addedById': 'user-2',
+    'folderId': 'folder-1',
+    'showInTimeline': false,
+    'createdAt': d(120),
+    'updatedAt': d(121),
   },
   'albumLinkDelete': {'spaceId': 'space-1', 'albumId': 'album-1'},
   'albumHidden': {'spaceId': 'space-1', 'albumId': 'album-1', 'userId': 'user-1'},
@@ -334,13 +351,75 @@ final Map<String, Map<String, Object?>> kindDefaults = {
   'albumFolder': {
     'id': 'folder-1',
     'spaceId': 'space-1',
-    'parentId': null,
-    'name': 'Trips',
-    'createdAt': t0,
-    'updatedAt': t0,
+    'parentId': 'folder-0',
+    'name': 'Reisen/2026 — 日本',
+    'createdAt': d(130),
+    'updatedAt': d(131),
   },
   'albumFolderDelete': {'folderId': 'folder-1'},
 };
+
+final _dateShape = RegExp(r'^\d{4}-\d\d-\d\dT');
+
+/// A value that differs from [v] and still decodes: another enum member, a later date, a bigger number, a flipped flag, a
+/// changed string. Used to build the Update line of an entity and to prove each field is stored.
+const enumAlternatives = {
+  'IMAGE': 'VIDEO',
+  'VIDEO': 'IMAGE',
+  'archive': 'timeline',
+  'timeline': 'archive',
+  'viewer': 'editor',
+  'editor': 'viewer',
+  'owner': 'editor',
+  'asc': 'desc',
+  'desc': 'asc',
+  'crop': 'rotate',
+  'rotate': 'mirror',
+  'birthday': 'on_this_day',
+  'on_this_day': 'birthday',
+  'manual': 'machine-learning',
+  'machine-learning': 'manual',
+  'amber': 'blue',
+  'pink': 'red',
+};
+
+Object? changedValue(String field, Object? v) {
+  if (v is String && enumAlternatives.containsKey(v)) {
+    return enumAlternatives[v];
+  }
+  if (field == 'duration' && v is String) {
+    return '0:01:02.000000';
+  }
+  if (v is String && _dateShape.hasMatch(v)) {
+    return DateTime.parse(
+      v,
+    ).add(const Duration(days: 1, hours: 2, minutes: 3, milliseconds: 7)).toUtc().toIso8601String();
+  }
+  if (v is String) {
+    return '$v~';
+  }
+  if (v is int) {
+    return v + 13;
+  }
+  if (v is double) {
+    return v + 2.5;
+  }
+  if (v is bool) {
+    return !v;
+  }
+  if (v is Map) {
+    return {for (final e in v.entries) e.key: changedValue(e.key as String, e.value)};
+  }
+  return v;
+}
+
+final _identity = RegExp(r'^(id|key)$|Id$');
+
+/// The Update of [type]'s default payload: every field that is not part of the entity's identity takes a new value.
+Map<String, Object?> updatedPayload(SyncEntityType type) {
+  final base = payloadFor(type);
+  return {for (final e in base.entries) e.key: _identity.hasMatch(e.key) ? e.value : changedValue(e.key, e.value)};
+}
 
 /// The `data` object of a line of [type]: the kind's defaults with [overrides] on top.
 Map<String, Object?> payloadFor(SyncEntityType type, [Map<String, Object?> overrides = const {}]) {

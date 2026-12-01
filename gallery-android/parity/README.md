@@ -31,3 +31,18 @@ Columns you edit by hand: `slice`, `status`, `reason`, `note`. Generated: `hash`
 reads groups and names in milliseconds in a plain checkout, tracks nested group paths, and its count matches a plain grep of the
 `test(`, `testWidgets(` and `testGoldens(` calls (3,169 on this branch). Node `.mjs` with `node --test` is how `i18n/gallery/merge.mjs`
 already ships.
+
+## CI step (not wired yet)
+
+The Android workflow lives on another branch. When it exists, add this to a job that has Node (`.nvmrc`) and runs on pull requests
+that touch `gallery-android/**` or any `*_test.dart` under `mobile/`:
+
+```yaml
+      - name: Parity ledger
+        run: |
+          node --test gallery-android/parity/ledger.test.mjs
+          node gallery-android/parity/ledger.mjs check
+```
+
+`check` only warns when the CSVs are out of sync, so a Dart-only pull request never fails on it. In the pull request that closes slice N
+use `node gallery-android/parity/ledger.mjs check --require-sync --slice N`, and `--milestone 3` for the parity milestone.

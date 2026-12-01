@@ -46,9 +46,23 @@ Two apps with different storage compare equal when these hold:
 - **Left out**: device tables (`local_album`, `local_asset`, `local_album_asset`, `trashed_local_asset`), `store`, `settings`, and
   `memory.updated_at`, which Flutter fills from the database clock instead of the stream.
 
-Dart behaviours the native app has to reproduce for equal tables (they are not bugs of the fixtures): a null `quotaSizeInBytes` is stored
-as 0; `remote_asset.updated_at` takes the payload's `createdAt`; deleting a stack leaves the assets' `stack_id` pointing at it until the
-server sends the asset again. A `SyncAssetFavoriteV1` for an asset not synced yet changes nothing.
+Dart behaviours the native app has to reproduce for equal tables. Each was read in the code (paths relative to `mobile/lib/`):
+
+- A null `quotaSizeInBytes` is stored as 0: `infrastructure/repositories/sync_stream.repository.dart:111` (V1) and `:140` (V2), column default `data/db/main/table/user/auth_user.dart:20`.
+- A synced asset writes `created_at` from `fileCreatedAt` (`sync_stream.repository.dart:249`, `:300`), `updated_at` from `fileModifiedAt` (`:250`, `:301`) and `uploaded_at` from the stream's `createdAt` (`:251`, `:302`). `local_date_time` is `localDateTime` (`:256`) and `group_date` is its day, falling back to `fileCreatedAt` (`:245`).
+- A V1 asset with no duration stores 0 (`:252`); a V2 asset stores null (`:303`).
+- Deleting a stack deletes only the `stack` row: `sync_stream.repository.dart:748-753`. `remote_asset.stack_id` is a plain nullable column with no foreign key (`data/db/main/table/remote/asset.dart:58`), so assets keep pointing at the deleted stack until the server sends them again.
+- `SyncAssetFavoriteV1` and its delete are `UPDATE remote_asset SET is_favorite WHERE id = ?`: `infrastructure/repositories/gallery_sync_stream.repository.dart:708-735`. For an asset not synced yet the update matches no row and nothing is remembered (the comment at `:700-707` calls this self-healing: the asset's own payload carries `isFavorite`).
+- `memory.updated_at` is never written from the stream (`sync_stream.repository.dart:659-670` leaves it out), so it holds the database clock from the insert (`data/db/main/table/memory/memory.dart:14`). It is not exported.
+- Only the asset metadata key `mobile-app` is stored (`sync_stream.repository.dart:423`), as the `remote_asset_cloud_id` row; its map keys are `iCloudId`, `createdAt`, `adjustmentTime`, `latitude`, `longitude`, the last two strings (`:425-433`).
+- `SyncAssetOcrDeleteV1` deletes every OCR row of the asset, by `assetId` only (`:951`).
+- Fields the handlers drop: `deletedAt`, `oauthId` and `storageLabel` of the auth user (`:99-118`, `:128-148`), `deletedAt` of a user (`:170-183`), `modifyDate`, `fps` and `profileDescription` of exif (`:346-368`), `updatedAt` of a space-library join (`gallery_sync_stream.repository.dart:448-453`). They are listed, with these references, in `unmappedFields` of `sync_mutation_test.dart`.
+
+## Why a field mix-up cannot pass
+
+Every field of every payload (`sync_payloads.dart`) has its own value: its own date (another day, hour, minute, second and millisecond), distinct sizes and counts, both boolean values, non-ASCII and very long strings, and a `localDateTime` that is two hours after `fileCreatedAt` and across midnight. Optional fields are set in the defaults; the scenarios that need them off switch them off. `updates_change_every_field` delivers every entity type and then delivers it again with every non-identity field changed.
+
+`sync_mutation_test.dart` proves it. For every entity type it swaps each pair of same-kind fields of the payload (two dates, two ints, two strings, two flags) and, separately, changes each field, applies the line to a populated database through the real handlers, and requires the canonical tables to differ from the unchanged line. A field the app does not store has to be listed in `unmappedFields` with its reason; a listed field that turns out to be stored fails the test. With the previous payloads (one timestamp for every date) it reported 222 pairs that cannot be told apart.
 
 ## Tags
 

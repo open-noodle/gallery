@@ -1,2 +1,2 @@
-{"type":"AuthUserV2","data":{"id":"user-1","email":"user1@example.com","name":"User One","isAdmin":false,"hasProfileImage":false,"deletedAt":null,"oauthId":null,"pinCode":null,"profileChangedAt":"2026-01-01T00:00:00.000Z","quotaSizeInBytes":null,"quotaUsageInBytes":0,"storageLabel":null},"ack":"AuthUserV2|1"}
+{"type":"AuthUserV2","data":{"id":"user-1","email":"user.one+tag@example.com","name":"Ünï Çödé 用户 🙂","isAdmin":true,"hasProfileImage":false,"deletedAt":null,"oauthId":"oauth|123","pinCode":"$argon2id$v=19$m=1","profileChangedAt":"2026-04-05T06:07:08.901Z","quotaSizeInBytes":5368709120,"quotaUsageInBytes":1073741825,"storageLabel":"label-ü","avatarColor":"amber"},"ack":"AuthUserV2|1"}
 {"type":"SyncCompleteV1","data":{},"ack":"SyncCompleteV1|2"}

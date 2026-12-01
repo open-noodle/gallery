@@ -9,6 +9,9 @@ import 'sync_payloads.dart';
 
 class Line {
   Line(this.type, [Map<String, Object?> overrides = const {}]) : data = payloadFor(type, overrides);
+
+  /// A line with exactly this payload (no defaults merged in).
+  Line.raw(this.type, this.data);
   final SyncEntityType type;
   final Map<String, Object?> data;
 }
@@ -74,10 +77,34 @@ List<Line> _users() => [
   Line(SyncEntityType.userV1, {'id': 'user-3', 'email': 'user3@example.com', 'name': 'User Three'}),
 ];
 
-Line _asset(String id, {String owner = 'user-1', Map<String, Object?> more = const {}, SyncEntityType? type}) => Line(
-  type ?? SyncEntityType.assetV2,
-  {'id': id, 'checksum': 'checksum-$id', 'originalFileName': '$id.jpg', 'ownerId': owner, ...more},
-);
+/// A plain, visible, untrashed photo: the payload defaults are the "everything set" asset, so scenarios that are about
+/// something else switch the optional parts off. Dates and sizes stay distinct per asset.
+Line _asset(String id, {String owner = 'user-1', Map<String, Object?> more = const {}, SyncEntityType? type}) {
+  final salt = id.codeUnits.fold<int>(0, (a, c) => (a * 31 + c) % 997);
+  return Line(type ?? SyncEntityType.assetV2, {
+    'id': id,
+    'checksum': 'checksum-$id',
+    'originalFileName': '$id.jpg',
+    'ownerId': owner,
+    'type': 'IMAGE',
+    'visibility': 'timeline',
+    'isFavorite': false,
+    'isEdited': true,
+    'deletedAt': null,
+    'duration': null,
+    'libraryId': null,
+    'livePhotoVideoId': null,
+    'stackId': null,
+    'thumbhash': null,
+    'width': 1000 + salt,
+    'height': 700 + salt,
+    'fileCreatedAt': d(200 + salt % 50),
+    'fileModifiedAt': d(260 + salt % 50),
+    'localDateTime': d(320 + salt % 50),
+    'createdAt': d(380 + salt % 50),
+    ...more,
+  });
+}
 
 Line _exif(String id, {SyncEntityType? type}) => Line(type ?? SyncEntityType.assetExifV1, {'assetId': id});
 
@@ -113,7 +140,7 @@ List<Line> realisticStream() => [
 
 /// A stream with one line per entity type, parents first. Deletes name entities that do not exist, which every handler
 /// must tolerate, so the final tables show what the creating lines produced.
-List<Line> everyTypeStream() {
+List<Line> everyTypeStream({bool updated = false}) {
   int phase(SyncEntityType t) {
     final n = t.name;
     if (n.startsWith('sync')) {
@@ -176,6 +203,9 @@ List<Line> everyTypeStream() {
     if (n.startsWith('stack') || n.startsWith('partnerStack') || n.startsWith('sharedSpaceStack')) {
       return 60;
     }
+    if (n.startsWith('memoryToAsset')) {
+      return 63; // the links need their memory
+    }
     if (n.startsWith('memory')) {
       return 62;
     }
@@ -197,9 +227,19 @@ List<Line> everyTypeStream() {
     // The partner row needs both users; the own user's row is the one extra line.
     Line(SyncEntityType.userV1, {'id': 'user-1', 'email': 'user1@example.com', 'name': 'User One'}),
     for (final t in types)
-      if (t != SyncEntityType.syncResetV1) Line(t, _isDelete(t) ? _gone(payloadFor(t)) : const {}),
+      if (t != SyncEntityType.syncResetV1)
+        if (updated && !_isDelete(t) && kindOf(t) != 'empty')
+          Line.raw(t, updatedPayload(t))
+        else
+          Line(t, _isDelete(t) ? _gone(payloadFor(t)) : const {}),
   ];
 }
+
+/// [everyTypeStream] without the deletes and the checkpoint, reset and complete lines: a world to update.
+List<Line> _worldWithoutSyncTypes({bool updated = false}) => [
+  for (final l in everyTypeStream(updated: updated))
+    if (!l.type.name.contains('Delete') && !l.type.name.startsWith('sync')) l,
+];
 
 bool _isDelete(SyncEntityType t) => t.name.contains('Delete');
 
@@ -222,6 +262,16 @@ List<Scenario> buildScenarios() {
       [
         SyncPlan([realisticStream()]),
       ],
+    ),
+    Scenario(
+      'updates_change_every_field',
+      'Every entity type delivered, then delivered again with every field that is not an identity changed: each field must land in its own column, so a mapping that swaps two fields shows up.',
+      [
+        SyncPlan([_worldWithoutSyncTypes()]),
+        SyncPlan([_worldWithoutSyncTypes(updated: true)], note: 'The same ids with a new value in every other field.'),
+      ],
+      server: ServerProfile(syncRequestTypes: fullDeclared),
+      tags: const ['fork'],
     ),
     Scenario(
       'every_entity_type',
@@ -320,7 +370,7 @@ List<Scenario> buildScenarios() {
               'ownerId': 'user-2',
               'primaryAssetId': 'asset-p0',
             }),
-            Line(SyncEntityType.albumV2),
+            Line(SyncEntityType.albumV2, {'thumbnailAssetId': null}),
             Line(SyncEntityType.albumUserV1, {'userId': 'user-1', 'role': 'owner'}),
             Line(SyncEntityType.albumUserBackfillV1, {'userId': 'user-3'}),
             _asset('asset-a1', owner: 'user-3', type: SyncEntityType.albumAssetBackfillV2),
@@ -490,7 +540,7 @@ List<Line> _pruneWorld() => [
   Line(SyncEntityType.partnerV1),
   _asset('asset-own'),
   _asset('asset-partner', owner: 'user-2', type: SyncEntityType.partnerAssetV2),
-  Line(SyncEntityType.albumV2),
+  Line(SyncEntityType.albumV2, {'thumbnailAssetId': null}),
   Line(SyncEntityType.albumUserV1, {'userId': 'user-1', 'role': 'owner'}),
   _asset('asset-album', owner: 'user-3', type: SyncEntityType.albumAssetCreateV2),
   Line(SyncEntityType.albumToAssetV1, {'assetId': 'asset-album'}),

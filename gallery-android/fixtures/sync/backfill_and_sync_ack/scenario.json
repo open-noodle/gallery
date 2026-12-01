@@ -95,15 +95,15 @@
             "rows": [
               {
                 "id": "user-1",
-                "name": "User One",
-                "email": "user1@example.com",
-                "is_admin": false,
+                "name": "Ünï Çödé 用户 🙂",
+                "email": "user.one+tag@example.com",
+                "is_admin": true,
                 "has_profile_image": false,
-                "profile_changed_at": 1767225600000,
-                "avatar_color": "primary",
-                "quota_size_in_bytes": 0,
-                "quota_usage_in_bytes": 0,
-                "pin_code": null
+                "profile_changed_at": 1775369228901,
+                "avatar_color": "amber",
+                "quota_size_in_bytes": 5368709120,
+                "quota_usage_in_bytes": 1073741825,
+                "pin_code": "$argon2id$v=19$m=1"
               }
             ]
           },
@@ -128,13 +128,13 @@
             "rows": [
               {
                 "id": "album-1",
-                "name": "Album One",
-                "description": "",
-                "created_at": 1767225600000,
-                "updated_at": 1767225600000,
+                "name": "Wanderung durch die Sächsische Schweiz — Frühling 2026 (ganz lang: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx)",
+                "description": "Ωmega ✨",
+                "created_at": 1772786640402,
+                "updated_at": 1773071837515,
                 "thumbnail_asset_id": null,
-                "is_activity_enabled": false,
-                "order": "desc"
+                "is_activity_enabled": true,
+                "order": "asc"
               }
             ]
           },
@@ -148,7 +148,7 @@
               {
                 "album_id": "album-1",
                 "user_id": "user-3",
-                "role": "editor"
+                "role": "viewer"
               }
             ]
           },
@@ -157,94 +157,94 @@
               {
                 "name": "asset-a1.jpg",
                 "type": "image",
-                "created_at": 1767225600000,
-                "updated_at": 1767225600000,
-                "width": 200,
-                "height": 100,
+                "created_at": 1831643719053,
+                "updated_at": 1847152519833,
+                "width": 1698,
+                "height": 1398,
                 "duration_ms": null,
                 "id": "asset-a1",
                 "checksum": "checksum-asset-a1",
                 "is_favorite": false,
                 "owner_id": "user-3",
-                "local_date_time": 1767225600000,
-                "group_date": "2026-01-01",
+                "local_date_time": 1862747719613,
+                "group_date": "2029-01-10",
                 "thumb_hash": null,
                 "deleted_at": null,
-                "uploaded_at": 1767225600000,
+                "uploaded_at": 1878256519393,
                 "live_photo_video_id": null,
                 "visibility": "timeline",
                 "stack_id": null,
                 "library_id": null,
-                "is_edited": false
+                "is_edited": true
               },
               {
                 "name": "asset-p0.jpg",
                 "type": "image",
-                "created_at": 1767225600000,
-                "updated_at": 1767225600000,
-                "width": 200,
-                "height": 100,
+                "created_at": 1823122018324,
+                "updated_at": 1838630818104,
+                "width": 1165,
+                "height": 865,
                 "duration_ms": null,
                 "id": "asset-p0",
                 "checksum": "checksum-asset-p0",
                 "is_favorite": false,
                 "owner_id": "user-2",
-                "local_date_time": 1767225600000,
-                "group_date": "2026-01-01",
+                "local_date_time": 1854226018884,
+                "group_date": "2028-10-03",
                 "thumb_hash": null,
                 "deleted_at": null,
-                "uploaded_at": 1767225600000,
+                "uploaded_at": 1869734818664,
                 "live_photo_video_id": null,
                 "visibility": "timeline",
                 "stack_id": null,
                 "library_id": null,
-                "is_edited": false
+                "is_edited": true
               },
               {
                 "name": "asset-p1.jpg",
                 "type": "image",
-                "created_at": 1767225600000,
-                "updated_at": 1767225600000,
-                "width": 200,
-                "height": 100,
+                "created_at": 1823320755437,
+                "updated_at": 1838915955217,
+                "width": 1166,
+                "height": 866,
                 "duration_ms": null,
                 "id": "asset-p1",
                 "checksum": "checksum-asset-p1",
                 "is_favorite": false,
                 "owner_id": "user-2",
-                "local_date_time": 1767225600000,
-                "group_date": "2026-01-01",
+                "local_date_time": 1854424755997,
+                "group_date": "2028-10-06",
                 "thumb_hash": null,
                 "deleted_at": null,
-                "uploaded_at": 1767225600000,
+                "uploaded_at": 1870019955777,
                 "live_photo_video_id": null,
                 "visibility": "timeline",
                 "stack_id": null,
                 "library_id": null,
-                "is_edited": false
+                "is_edited": true
               },
               {
                 "name": "asset-p2.jpg",
                 "type": "image",
-                "created_at": 1767225600000,
-                "updated_at": 1767225600000,
-                "width": 200,
-                "height": 100,
+                "created_at": 1823602352550,
+                "updated_at": 1839111152330,
+                "width": 1167,
+                "height": 867,
                 "duration_ms": null,
                 "id": "asset-p2",
                 "checksum": "checksum-asset-p2",
                 "is_favorite": false,
                 "owner_id": "user-2",
-                "local_date_time": 1767225600000,
-                "group_date": "2026-01-01",
+                "local_date_time": 1854706352110,
+                "group_date": "2028-10-09",
                 "thumb_hash": null,
                 "deleted_at": null,
-                "uploaded_at": 1767225600000,
+                "uploaded_at": 1870215152890,
                 "live_photo_video_id": null,
                 "visibility": "timeline",
                 "stack_id": null,
                 "library_id": null,
-                "is_edited": false
+                "is_edited": true
               }
             ]
           },
@@ -252,27 +252,27 @@
             "rows": [
               {
                 "asset_id": "asset-p0",
-                "city": "Berlin",
-                "state": null,
-                "country": "Germany",
-                "date_time_original": 1767225600000,
-                "description": "",
-                "height": 100,
-                "width": 200,
-                "exposure_time": "1/100",
-                "f_number": 2.8,
-                "file_size": 1234,
-                "focal_length": 35.0,
-                "latitude": 52.5,
-                "longitude": 13.4,
-                "iso": 100,
+                "city": "Köln",
+                "state": "Nordrhein-Westfalen",
+                "country": "Deutschland",
+                "date_time_original": 1773531015000,
+                "description": "Sonnenuntergang 🌇",
+                "height": 3024,
+                "width": 4032,
+                "exposure_time": "1/250",
+                "f_number": 1.8,
+                "file_size": 5242881,
+                "focal_length": 24.5,
+                "latitude": -33.8688,
+                "longitude": 151.2093,
+                "iso": 400,
                 "make": "Acme",
-                "model": "Cam 1",
-                "lens": null,
-                "orientation": "1",
-                "time_zone": "UTC",
-                "rating": null,
-                "projection_type": null
+                "model": "Cam 1 Pro",
+                "lens": "Lens 24-70mm f/2.8",
+                "orientation": "6",
+                "time_zone": "Europe/Berlin",
+                "rating": 4,
+                "projection_type": "EQUIRECTANGULAR"
               }
             ]
           },
@@ -280,8 +280,8 @@
             "rows": [
               {
                 "id": "stack-p1",
-                "created_at": 1767225600000,
-                "updated_at": 1767225600000,
+                "created_at": 1780340473679,
+                "updated_at": 1780539270792,
                 "owner_id": "user-2",
                 "primary_asset_id": "asset-p0"
               }
@@ -293,25 +293,25 @@
                 "id": "user-1",
                 "name": "User One",
                 "email": "user1@example.com",
-                "has_profile_image": false,
-                "profile_changed_at": 1767225600000,
-                "avatar_color": "primary"
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
               },
               {
                 "id": "user-2",
-                "name": "User Two",
-                "email": "user2@example.com",
-                "has_profile_image": false,
-                "profile_changed_at": 1767225600000,
-                "avatar_color": "primary"
+                "name": "مستخدم اثنان",
+                "email": "user.two@example.org",
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
               },
               {
                 "id": "user-3",
                 "name": "User Three",
                 "email": "user3@example.com",
-                "has_profile_image": false,
-                "profile_changed_at": 1767225600000,
-                "avatar_color": "primary"
+                "has_profile_image": true,
+                "profile_changed_at": 1775459289222,
+                "avatar_color": "pink"
               }
             ]
           }

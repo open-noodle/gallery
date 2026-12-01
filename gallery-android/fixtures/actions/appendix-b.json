@@ -2,7 +2,7 @@
   "format": 1,
   "suite": "actions",
   "source": "mobile/lib/presentation/widgets/bottom_sheet/*.dart",
-  "notes": "Exported from the real bottom sheets. `selection` lists archetypes from `archetypes`; `offers` are the action names that render, in sheet order.",
+  "notes": "Exported from the real bottom sheets. `selection` lists archetypes from `archetypes`; `offers` are the action names that render, in sheet order. `env` is empty for the base rows; otherwise it names the setting (`troubleshoot`) or the timeline `origin` and the number of `spaces` the fake space query returns.",
   "surfaces": {
     "photos": "Photos, person, place, map",
     "favorites": "Favorites",
@@ -96,6 +96,15 @@
   "rows": [
     {
       "surface": "photos",
+      "env": {},
+      "selection": [],
+      "offers": [],
+      "letters": "",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {},
       "selection": [
         "own"
       ],
@@ -116,6 +125,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_merged"
       ],
@@ -137,6 +147,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_archived"
       ],
@@ -157,6 +168,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_locked"
       ],
@@ -176,6 +188,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_trashed"
       ],
@@ -196,6 +209,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_favorite"
       ],
@@ -216,6 +230,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_stacked"
       ],
@@ -237,6 +252,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "other"
       ],
@@ -251,6 +267,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "local"
       ],
@@ -264,6 +281,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own",
         "own_merged"
@@ -287,6 +305,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own",
         "own_archived"
@@ -309,6 +328,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own",
         "own_locked"
@@ -331,6 +351,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own",
         "own_trashed"
@@ -353,6 +374,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own",
         "own_favorite"
@@ -375,6 +397,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own",
         "own_stacked"
@@ -397,6 +420,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own",
         "other"
@@ -418,6 +442,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own",
         "local"
@@ -440,6 +465,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_merged",
         "own_archived"
@@ -463,6 +489,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_merged",
         "own_locked"
@@ -486,6 +513,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_merged",
         "own_trashed"
@@ -509,6 +537,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_merged",
         "own_favorite"
@@ -532,6 +561,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_merged",
         "own_stacked"
@@ -555,6 +585,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_merged",
         "other"
@@ -577,6 +608,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_merged",
         "local"
@@ -600,6 +632,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_archived",
         "own_locked"
@@ -621,6 +654,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_archived",
         "own_trashed"
@@ -643,6 +677,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_archived",
         "own_favorite"
@@ -665,6 +700,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_archived",
         "own_stacked"
@@ -687,6 +723,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_archived",
         "other"
@@ -708,6 +745,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_archived",
         "local"
@@ -730,6 +768,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_locked",
         "own_trashed"
@@ -752,6 +791,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_locked",
         "own_favorite"
@@ -774,6 +814,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_locked",
         "own_stacked"
@@ -796,6 +837,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_locked",
         "other"
@@ -816,6 +858,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_locked",
         "local"
@@ -837,6 +880,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_favorite"
@@ -859,6 +903,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_stacked"
@@ -881,6 +926,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_trashed",
         "other"
@@ -902,6 +948,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_trashed",
         "local"
@@ -924,6 +971,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_favorite",
         "own_stacked"
@@ -946,6 +994,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_favorite",
         "other"
@@ -967,6 +1016,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_favorite",
         "local"
@@ -989,6 +1039,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_stacked",
         "other"
@@ -1011,6 +1062,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "own_stacked",
         "local"
@@ -1034,6 +1086,7 @@
     },
     {
       "surface": "photos",
+      "env": {},
       "selection": [
         "other",
         "local"
@@ -1051,6 +1104,15 @@
     },
     {
       "surface": "favorites",
+      "env": {},
+      "selection": [],
+      "offers": [],
+      "letters": "",
+      "picker": false
+    },
+    {
+      "surface": "favorites",
+      "env": {},
       "selection": [
         "own"
       ],
@@ -1070,6 +1132,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_merged"
       ],
@@ -1090,6 +1153,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_archived"
       ],
@@ -1109,6 +1173,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_locked"
       ],
@@ -1127,6 +1192,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_trashed"
       ],
@@ -1146,6 +1212,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_favorite"
       ],
@@ -1165,6 +1232,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_stacked"
       ],
@@ -1185,6 +1253,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "other"
       ],
@@ -1199,6 +1268,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "local"
       ],
@@ -1211,6 +1281,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own",
         "own_merged"
@@ -1233,6 +1304,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own",
         "own_archived"
@@ -1254,6 +1326,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own",
         "own_locked"
@@ -1275,6 +1348,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own",
         "own_trashed"
@@ -1296,6 +1370,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own",
         "own_favorite"
@@ -1317,6 +1392,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own",
         "own_stacked"
@@ -1338,6 +1414,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own",
         "other"
@@ -1358,6 +1435,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own",
         "local"
@@ -1378,6 +1456,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_merged",
         "own_archived"
@@ -1400,6 +1479,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_merged",
         "own_locked"
@@ -1422,6 +1502,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_merged",
         "own_trashed"
@@ -1444,6 +1525,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_merged",
         "own_favorite"
@@ -1466,6 +1548,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_merged",
         "own_stacked"
@@ -1488,6 +1571,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_merged",
         "other"
@@ -1509,6 +1593,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_merged",
         "local"
@@ -1530,6 +1615,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_archived",
         "own_locked"
@@ -1550,6 +1636,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_archived",
         "own_trashed"
@@ -1571,6 +1658,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_archived",
         "own_favorite"
@@ -1592,6 +1680,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_archived",
         "own_stacked"
@@ -1613,6 +1702,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_archived",
         "other"
@@ -1633,6 +1723,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_archived",
         "local"
@@ -1653,6 +1744,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_locked",
         "own_trashed"
@@ -1674,6 +1766,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_locked",
         "own_favorite"
@@ -1695,6 +1788,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_locked",
         "own_stacked"
@@ -1716,6 +1810,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_locked",
         "other"
@@ -1735,6 +1830,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_locked",
         "local"
@@ -1754,6 +1850,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_favorite"
@@ -1775,6 +1872,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_stacked"
@@ -1796,6 +1894,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_trashed",
         "other"
@@ -1816,6 +1915,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_trashed",
         "local"
@@ -1836,6 +1936,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_favorite",
         "own_stacked"
@@ -1857,6 +1958,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_favorite",
         "other"
@@ -1877,6 +1979,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_favorite",
         "local"
@@ -1897,6 +2000,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_stacked",
         "other"
@@ -1918,6 +2022,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "own_stacked",
         "local"
@@ -1939,6 +2044,7 @@
     },
     {
       "surface": "favorites",
+      "env": {},
       "selection": [
         "other",
         "local"
@@ -1955,6 +2061,15 @@
     },
     {
       "surface": "archive",
+      "env": {},
+      "selection": [],
+      "offers": [],
+      "letters": "",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "env": {},
       "selection": [
         "own"
       ],
@@ -1974,6 +2089,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_merged"
       ],
@@ -1994,6 +2110,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_archived"
       ],
@@ -2013,6 +2130,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_locked"
       ],
@@ -2031,6 +2149,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_trashed"
       ],
@@ -2050,6 +2169,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_favorite"
       ],
@@ -2069,6 +2189,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_stacked"
       ],
@@ -2089,6 +2210,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "other"
       ],
@@ -2103,6 +2225,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "local"
       ],
@@ -2115,6 +2238,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own",
         "own_merged"
@@ -2137,6 +2261,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own",
         "own_archived"
@@ -2158,6 +2283,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own",
         "own_locked"
@@ -2179,6 +2305,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own",
         "own_trashed"
@@ -2200,6 +2327,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own",
         "own_favorite"
@@ -2221,6 +2349,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own",
         "own_stacked"
@@ -2242,6 +2371,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own",
         "other"
@@ -2262,6 +2392,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own",
         "local"
@@ -2282,6 +2413,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_merged",
         "own_archived"
@@ -2304,6 +2436,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_merged",
         "own_locked"
@@ -2326,6 +2459,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_merged",
         "own_trashed"
@@ -2348,6 +2482,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_merged",
         "own_favorite"
@@ -2370,6 +2505,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_merged",
         "own_stacked"
@@ -2392,6 +2528,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_merged",
         "other"
@@ -2413,6 +2550,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_merged",
         "local"
@@ -2434,6 +2572,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_archived",
         "own_locked"
@@ -2454,6 +2593,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_archived",
         "own_trashed"
@@ -2475,6 +2615,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_archived",
         "own_favorite"
@@ -2496,6 +2637,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_archived",
         "own_stacked"
@@ -2517,6 +2659,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_archived",
         "other"
@@ -2537,6 +2680,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_archived",
         "local"
@@ -2557,6 +2701,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_locked",
         "own_trashed"
@@ -2578,6 +2723,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_locked",
         "own_favorite"
@@ -2599,6 +2745,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_locked",
         "own_stacked"
@@ -2620,6 +2767,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_locked",
         "other"
@@ -2639,6 +2787,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_locked",
         "local"
@@ -2658,6 +2807,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_favorite"
@@ -2679,6 +2829,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_stacked"
@@ -2700,6 +2851,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_trashed",
         "other"
@@ -2720,6 +2872,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_trashed",
         "local"
@@ -2740,6 +2893,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_favorite",
         "own_stacked"
@@ -2761,6 +2915,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_favorite",
         "other"
@@ -2781,6 +2936,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_favorite",
         "local"
@@ -2801,6 +2957,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_stacked",
         "other"
@@ -2822,6 +2979,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "own_stacked",
         "local"
@@ -2843,6 +3001,7 @@
     },
     {
       "surface": "archive",
+      "env": {},
       "selection": [
         "other",
         "local"
@@ -2859,6 +3018,15 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
+      "selection": [],
+      "offers": [],
+      "letters": "",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "env": {},
       "selection": [
         "own"
       ],
@@ -2880,6 +3048,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_merged"
       ],
@@ -2902,6 +3071,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_archived"
       ],
@@ -2923,6 +3093,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_locked"
       ],
@@ -2943,6 +3114,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_trashed"
       ],
@@ -2964,6 +3136,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_favorite"
       ],
@@ -2985,6 +3158,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_stacked"
       ],
@@ -3007,6 +3181,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "other"
       ],
@@ -3023,6 +3198,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "local"
       ],
@@ -3035,6 +3211,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own",
         "own_merged"
@@ -3058,6 +3235,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own",
         "own_archived"
@@ -3080,6 +3258,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own",
         "own_locked"
@@ -3102,6 +3281,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own",
         "own_trashed"
@@ -3124,6 +3304,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own",
         "own_favorite"
@@ -3146,6 +3327,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own",
         "own_stacked"
@@ -3168,6 +3350,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own",
         "other"
@@ -3189,6 +3372,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own",
         "local"
@@ -3211,6 +3395,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_archived"
@@ -3234,6 +3419,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_locked"
@@ -3257,6 +3443,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_trashed"
@@ -3280,6 +3467,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_favorite"
@@ -3303,6 +3491,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_stacked"
@@ -3326,6 +3515,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "other"
@@ -3348,6 +3538,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "local"
@@ -3371,6 +3562,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_locked"
@@ -3392,6 +3584,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_trashed"
@@ -3414,6 +3607,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_favorite"
@@ -3436,6 +3630,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_stacked"
@@ -3458,6 +3653,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "other"
@@ -3479,6 +3675,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "local"
@@ -3501,6 +3698,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "own_trashed"
@@ -3523,6 +3721,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "own_favorite"
@@ -3545,6 +3744,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "own_stacked"
@@ -3567,6 +3767,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "other"
@@ -3587,6 +3788,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "local"
@@ -3608,6 +3810,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_favorite"
@@ -3630,6 +3833,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_stacked"
@@ -3652,6 +3856,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_trashed",
         "other"
@@ -3673,6 +3878,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_trashed",
         "local"
@@ -3695,6 +3901,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_favorite",
         "own_stacked"
@@ -3717,6 +3924,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_favorite",
         "other"
@@ -3738,6 +3946,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_favorite",
         "local"
@@ -3760,6 +3969,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_stacked",
         "other"
@@ -3782,6 +3992,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "own_stacked",
         "local"
@@ -3805,6 +4016,7 @@
     },
     {
       "surface": "album_owner",
+      "env": {},
       "selection": [
         "other",
         "local"
@@ -3823,6 +4035,15 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
+      "selection": [],
+      "offers": [],
+      "letters": "",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own"
       ],
@@ -3836,6 +4057,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_merged"
       ],
@@ -3850,6 +4072,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_archived"
       ],
@@ -3863,6 +4086,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_locked"
       ],
@@ -3876,6 +4100,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_trashed"
       ],
@@ -3889,6 +4114,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_favorite"
       ],
@@ -3902,6 +4128,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_stacked"
       ],
@@ -3915,6 +4142,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "other"
       ],
@@ -3928,6 +4156,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "local"
       ],
@@ -3939,6 +4168,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own",
         "own_merged"
@@ -3954,6 +4184,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own",
         "own_archived"
@@ -3968,6 +4199,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own",
         "own_locked"
@@ -3982,6 +4214,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own",
         "own_trashed"
@@ -3996,6 +4229,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own",
         "own_favorite"
@@ -4010,6 +4244,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own",
         "own_stacked"
@@ -4024,6 +4259,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own",
         "other"
@@ -4038,6 +4274,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own",
         "local"
@@ -4052,6 +4289,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_archived"
@@ -4067,6 +4305,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_locked"
@@ -4082,6 +4321,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_trashed"
@@ -4097,6 +4337,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_favorite"
@@ -4112,6 +4353,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_stacked"
@@ -4127,6 +4369,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "other"
@@ -4142,6 +4385,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "local"
@@ -4157,6 +4401,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_locked"
@@ -4171,6 +4416,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_trashed"
@@ -4185,6 +4431,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_favorite"
@@ -4199,6 +4446,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_stacked"
@@ -4213,6 +4461,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "other"
@@ -4227,6 +4476,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "local"
@@ -4241,6 +4491,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "own_trashed"
@@ -4255,6 +4506,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "own_favorite"
@@ -4269,6 +4521,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "own_stacked"
@@ -4283,6 +4536,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "other"
@@ -4297,6 +4551,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "local"
@@ -4311,6 +4566,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_favorite"
@@ -4325,6 +4581,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_stacked"
@@ -4339,6 +4596,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_trashed",
         "other"
@@ -4353,6 +4611,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_trashed",
         "local"
@@ -4367,6 +4626,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_favorite",
         "own_stacked"
@@ -4381,6 +4641,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_favorite",
         "other"
@@ -4395,6 +4656,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_favorite",
         "local"
@@ -4409,6 +4671,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_stacked",
         "other"
@@ -4423,6 +4686,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "own_stacked",
         "local"
@@ -4437,6 +4701,7 @@
     },
     {
       "surface": "album_not_owner",
+      "env": {},
       "selection": [
         "other",
         "local"
@@ -4451,6 +4716,15 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
+      "selection": [],
+      "offers": [],
+      "letters": "",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "env": {},
       "selection": [
         "own"
       ],
@@ -4466,6 +4740,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_merged"
       ],
@@ -4481,6 +4756,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_archived"
       ],
@@ -4496,6 +4772,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_locked"
       ],
@@ -4511,6 +4788,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_trashed"
       ],
@@ -4526,6 +4804,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_favorite"
       ],
@@ -4541,6 +4820,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_stacked"
       ],
@@ -4556,6 +4836,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "other"
       ],
@@ -4571,6 +4852,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "local"
       ],
@@ -4582,6 +4864,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own",
         "own_merged"
@@ -4598,6 +4881,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own",
         "own_archived"
@@ -4614,6 +4898,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own",
         "own_locked"
@@ -4630,6 +4915,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own",
         "own_trashed"
@@ -4646,6 +4932,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own",
         "own_favorite"
@@ -4662,6 +4949,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own",
         "own_stacked"
@@ -4678,6 +4966,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own",
         "other"
@@ -4694,6 +4983,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own",
         "local"
@@ -4710,6 +5000,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_archived"
@@ -4726,6 +5017,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_locked"
@@ -4742,6 +5034,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_trashed"
@@ -4758,6 +5051,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_favorite"
@@ -4774,6 +5068,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_stacked"
@@ -4790,6 +5085,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "other"
@@ -4806,6 +5102,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_merged",
         "local"
@@ -4822,6 +5119,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_locked"
@@ -4838,6 +5136,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_trashed"
@@ -4854,6 +5153,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_favorite"
@@ -4870,6 +5170,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_stacked"
@@ -4886,6 +5187,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "other"
@@ -4902,6 +5204,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_archived",
         "local"
@@ -4918,6 +5221,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "own_trashed"
@@ -4934,6 +5238,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "own_favorite"
@@ -4950,6 +5255,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "own_stacked"
@@ -4966,6 +5272,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "other"
@@ -4982,6 +5289,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_locked",
         "local"
@@ -4998,6 +5306,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_favorite"
@@ -5014,6 +5323,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_stacked"
@@ -5030,6 +5340,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_trashed",
         "other"
@@ -5046,6 +5357,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_trashed",
         "local"
@@ -5062,6 +5374,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_favorite",
         "own_stacked"
@@ -5078,6 +5391,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_favorite",
         "other"
@@ -5094,6 +5408,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_favorite",
         "local"
@@ -5110,6 +5425,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_stacked",
         "other"
@@ -5126,6 +5442,7 @@
     },
     {
       "surface": "space_owner",
+      "env": {},
       "selection": [
         "own_stacked",
         "local"
@@ -5142,713 +5459,7 @@
     },
     {
       "surface": "space_owner",
-      "selection": [
-        "other",
-        "local"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_merged"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_archived"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_locked"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_trashed"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_favorite"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_stacked"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "other"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "local"
-      ],
-      "offers": [
-        "share"
-      ],
-      "letters": "S",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own",
-        "own_merged"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own",
-        "own_archived"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own",
-        "own_locked"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own",
-        "own_trashed"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own",
-        "own_favorite"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own",
-        "own_stacked"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own",
-        "other"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own",
-        "local"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_merged",
-        "own_archived"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_merged",
-        "own_locked"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_merged",
-        "own_trashed"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_merged",
-        "own_favorite"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_merged",
-        "own_stacked"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_merged",
-        "other"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_merged",
-        "local"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_archived",
-        "own_locked"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_archived",
-        "own_trashed"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_archived",
-        "own_favorite"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_archived",
-        "own_stacked"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_archived",
-        "other"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_archived",
-        "local"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_locked",
-        "own_trashed"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_locked",
-        "own_favorite"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_locked",
-        "own_stacked"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_locked",
-        "other"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_locked",
-        "local"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_trashed",
-        "own_favorite"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_trashed",
-        "own_stacked"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_trashed",
-        "other"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_trashed",
-        "local"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_favorite",
-        "own_stacked"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_favorite",
-        "other"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_favorite",
-        "local"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_stacked",
-        "other"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
-      "selection": [
-        "own_stacked",
-        "local"
-      ],
-      "offers": [
-        "share",
-        "download",
-        "favorite",
-        "shareLink",
-        "removeFromSpace"
-      ],
-      "letters": "DFLS",
-      "picker": true
-    },
-    {
-      "surface": "space_editor",
+      "env": {},
       "selection": [
         "other",
         "local"
@@ -5864,7 +5475,776 @@
       "picker": true
     },
     {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [],
+      "offers": [],
+      "letters": "",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "share"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own",
+        "own_merged"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_merged",
+        "own_archived"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_merged",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_merged",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_merged",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_merged",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_merged",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_merged",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_archived",
+        "own_locked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_archived",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_archived",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_archived",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_archived",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_archived",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_locked",
+        "own_trashed"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_locked",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_locked",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_locked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_locked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_trashed",
+        "own_favorite"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_trashed",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_trashed",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_trashed",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_favorite",
+        "own_stacked"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_favorite",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_favorite",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_stacked",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "own_stacked",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {},
+      "selection": [
+        "other",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
       "surface": "space_viewer",
+      "env": {},
+      "selection": [],
+      "offers": [],
+      "letters": "",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own"
       ],
@@ -5878,6 +6258,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_merged"
       ],
@@ -5891,6 +6272,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_archived"
       ],
@@ -5904,6 +6286,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_locked"
       ],
@@ -5917,6 +6300,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_trashed"
       ],
@@ -5930,6 +6314,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_favorite"
       ],
@@ -5943,6 +6328,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_stacked"
       ],
@@ -5956,6 +6342,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "other"
       ],
@@ -5969,6 +6356,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "local"
       ],
@@ -5980,6 +6368,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own",
         "own_merged"
@@ -5994,6 +6383,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own",
         "own_archived"
@@ -6008,6 +6398,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own",
         "own_locked"
@@ -6022,6 +6413,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own",
         "own_trashed"
@@ -6036,6 +6428,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own",
         "own_favorite"
@@ -6050,6 +6443,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own",
         "own_stacked"
@@ -6064,6 +6458,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own",
         "other"
@@ -6078,6 +6473,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own",
         "local"
@@ -6092,6 +6488,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "own_archived"
@@ -6106,6 +6503,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "own_locked"
@@ -6120,6 +6518,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "own_trashed"
@@ -6134,6 +6533,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "own_favorite"
@@ -6148,6 +6548,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "own_stacked"
@@ -6162,6 +6563,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "other"
@@ -6176,6 +6578,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "local"
@@ -6190,6 +6593,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_archived",
         "own_locked"
@@ -6204,6 +6608,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_archived",
         "own_trashed"
@@ -6218,6 +6623,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_archived",
         "own_favorite"
@@ -6232,6 +6638,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_archived",
         "own_stacked"
@@ -6246,6 +6653,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_archived",
         "other"
@@ -6260,6 +6668,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_archived",
         "local"
@@ -6274,6 +6683,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_locked",
         "own_trashed"
@@ -6288,6 +6698,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_locked",
         "own_favorite"
@@ -6302,6 +6713,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_locked",
         "own_stacked"
@@ -6316,6 +6728,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_locked",
         "other"
@@ -6330,6 +6743,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_locked",
         "local"
@@ -6344,6 +6758,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_favorite"
@@ -6358,6 +6773,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_stacked"
@@ -6372,6 +6788,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_trashed",
         "other"
@@ -6386,6 +6803,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_trashed",
         "local"
@@ -6400,6 +6818,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_favorite",
         "own_stacked"
@@ -6414,6 +6833,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_favorite",
         "other"
@@ -6428,6 +6848,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_favorite",
         "local"
@@ -6442,6 +6863,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_stacked",
         "other"
@@ -6456,6 +6878,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "own_stacked",
         "local"
@@ -6470,6 +6893,7 @@
     },
     {
       "surface": "space_viewer",
+      "env": {},
       "selection": [
         "other",
         "local"
@@ -6484,6 +6908,17 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
+      "selection": [],
+      "offers": [
+        "removeFromAlbum"
+      ],
+      "letters": "",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own"
       ],
@@ -6497,6 +6932,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_merged"
       ],
@@ -6510,6 +6946,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_archived"
       ],
@@ -6523,6 +6960,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_locked"
       ],
@@ -6536,6 +6974,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_trashed"
       ],
@@ -6549,6 +6988,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_favorite"
       ],
@@ -6562,6 +7002,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_stacked"
       ],
@@ -6575,6 +7016,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "other"
       ],
@@ -6588,6 +7030,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "local"
       ],
@@ -6600,6 +7043,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own",
         "own_merged"
@@ -6614,6 +7058,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own",
         "own_archived"
@@ -6628,6 +7073,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own",
         "own_locked"
@@ -6642,6 +7088,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own",
         "own_trashed"
@@ -6656,6 +7103,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own",
         "own_favorite"
@@ -6670,6 +7118,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own",
         "own_stacked"
@@ -6684,6 +7133,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own",
         "other"
@@ -6698,6 +7148,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own",
         "local"
@@ -6712,6 +7163,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_merged",
         "own_archived"
@@ -6726,6 +7178,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_merged",
         "own_locked"
@@ -6740,6 +7193,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_merged",
         "own_trashed"
@@ -6754,6 +7208,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_merged",
         "own_favorite"
@@ -6768,6 +7223,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_merged",
         "own_stacked"
@@ -6782,6 +7238,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_merged",
         "other"
@@ -6796,6 +7253,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_merged",
         "local"
@@ -6810,6 +7268,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_archived",
         "own_locked"
@@ -6824,6 +7283,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_archived",
         "own_trashed"
@@ -6838,6 +7298,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_archived",
         "own_favorite"
@@ -6852,6 +7313,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_archived",
         "own_stacked"
@@ -6866,6 +7328,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_archived",
         "other"
@@ -6880,6 +7343,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_archived",
         "local"
@@ -6894,6 +7358,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_locked",
         "own_trashed"
@@ -6908,6 +7373,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_locked",
         "own_favorite"
@@ -6922,6 +7388,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_locked",
         "own_stacked"
@@ -6936,6 +7403,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_locked",
         "other"
@@ -6950,6 +7418,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_locked",
         "local"
@@ -6964,6 +7433,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_favorite"
@@ -6978,6 +7448,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_stacked"
@@ -6992,6 +7463,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_trashed",
         "other"
@@ -7006,6 +7478,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_trashed",
         "local"
@@ -7020,6 +7493,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_favorite",
         "own_stacked"
@@ -7034,6 +7508,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_favorite",
         "other"
@@ -7048,6 +7523,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_favorite",
         "local"
@@ -7062,6 +7538,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_stacked",
         "other"
@@ -7076,6 +7553,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "own_stacked",
         "local"
@@ -7090,6 +7568,7 @@
     },
     {
       "surface": "space_album_editor",
+      "env": {},
       "selection": [
         "other",
         "local"
@@ -7104,6 +7583,15 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
+      "selection": [],
+      "offers": [],
+      "letters": "",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own"
       ],
@@ -7116,6 +7604,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_merged"
       ],
@@ -7128,6 +7617,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_archived"
       ],
@@ -7140,6 +7630,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_locked"
       ],
@@ -7152,6 +7643,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_trashed"
       ],
@@ -7164,6 +7656,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_favorite"
       ],
@@ -7176,6 +7669,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_stacked"
       ],
@@ -7188,6 +7682,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "other"
       ],
@@ -7200,6 +7695,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "local"
       ],
@@ -7211,6 +7707,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own",
         "own_merged"
@@ -7224,6 +7721,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own",
         "own_archived"
@@ -7237,6 +7735,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own",
         "own_locked"
@@ -7250,6 +7749,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own",
         "own_trashed"
@@ -7263,6 +7763,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own",
         "own_favorite"
@@ -7276,6 +7777,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own",
         "own_stacked"
@@ -7289,6 +7791,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own",
         "other"
@@ -7302,6 +7805,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own",
         "local"
@@ -7315,6 +7819,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "own_archived"
@@ -7328,6 +7833,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "own_locked"
@@ -7341,6 +7847,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "own_trashed"
@@ -7354,6 +7861,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "own_favorite"
@@ -7367,6 +7875,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "own_stacked"
@@ -7380,6 +7889,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "other"
@@ -7393,6 +7903,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_merged",
         "local"
@@ -7406,6 +7917,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_archived",
         "own_locked"
@@ -7419,6 +7931,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_archived",
         "own_trashed"
@@ -7432,6 +7945,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_archived",
         "own_favorite"
@@ -7445,6 +7959,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_archived",
         "own_stacked"
@@ -7458,6 +7973,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_archived",
         "other"
@@ -7471,6 +7987,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_archived",
         "local"
@@ -7484,6 +8001,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_locked",
         "own_trashed"
@@ -7497,6 +8015,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_locked",
         "own_favorite"
@@ -7510,6 +8029,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_locked",
         "own_stacked"
@@ -7523,6 +8043,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_locked",
         "other"
@@ -7536,6 +8057,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_locked",
         "local"
@@ -7549,6 +8071,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_favorite"
@@ -7562,6 +8085,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_stacked"
@@ -7575,6 +8099,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_trashed",
         "other"
@@ -7588,6 +8113,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_trashed",
         "local"
@@ -7601,6 +8127,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_favorite",
         "own_stacked"
@@ -7614,6 +8141,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_favorite",
         "other"
@@ -7627,6 +8155,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_favorite",
         "local"
@@ -7640,6 +8169,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_stacked",
         "other"
@@ -7653,6 +8183,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "own_stacked",
         "local"
@@ -7666,6 +8197,7 @@
     },
     {
       "surface": "space_album_viewer",
+      "env": {},
       "selection": [
         "other",
         "local"
@@ -7679,6 +8211,15 @@
     },
     {
       "surface": "partner",
+      "env": {},
+      "selection": [],
+      "offers": [],
+      "letters": "",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "env": {},
       "selection": [
         "own"
       ],
@@ -7691,6 +8232,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_merged"
       ],
@@ -7703,6 +8245,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_archived"
       ],
@@ -7715,6 +8258,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_locked"
       ],
@@ -7727,6 +8271,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_trashed"
       ],
@@ -7739,6 +8284,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_favorite"
       ],
@@ -7751,6 +8297,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_stacked"
       ],
@@ -7763,6 +8310,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "other"
       ],
@@ -7775,6 +8323,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "local"
       ],
@@ -7786,6 +8335,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own",
         "own_merged"
@@ -7799,6 +8349,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own",
         "own_archived"
@@ -7812,6 +8363,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own",
         "own_locked"
@@ -7825,6 +8377,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own",
         "own_trashed"
@@ -7838,6 +8391,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own",
         "own_favorite"
@@ -7851,6 +8405,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own",
         "own_stacked"
@@ -7864,6 +8419,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own",
         "other"
@@ -7877,6 +8433,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own",
         "local"
@@ -7890,6 +8447,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_archived"
@@ -7903,6 +8461,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_locked"
@@ -7916,6 +8475,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_trashed"
@@ -7929,6 +8489,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_favorite"
@@ -7942,6 +8503,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_merged",
         "own_stacked"
@@ -7955,6 +8517,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_merged",
         "other"
@@ -7968,6 +8531,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_merged",
         "local"
@@ -7981,6 +8545,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_locked"
@@ -7994,6 +8559,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_trashed"
@@ -8007,6 +8573,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_favorite"
@@ -8020,6 +8587,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_archived",
         "own_stacked"
@@ -8033,6 +8601,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_archived",
         "other"
@@ -8046,6 +8615,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_archived",
         "local"
@@ -8059,6 +8629,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_locked",
         "own_trashed"
@@ -8072,6 +8643,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_locked",
         "own_favorite"
@@ -8085,6 +8657,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_locked",
         "own_stacked"
@@ -8098,6 +8671,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_locked",
         "other"
@@ -8111,6 +8685,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_locked",
         "local"
@@ -8124,6 +8699,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_favorite"
@@ -8137,6 +8713,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_stacked"
@@ -8150,6 +8727,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_trashed",
         "other"
@@ -8163,6 +8741,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_trashed",
         "local"
@@ -8176,6 +8755,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_favorite",
         "own_stacked"
@@ -8189,6 +8769,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_favorite",
         "other"
@@ -8202,6 +8783,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_favorite",
         "local"
@@ -8215,6 +8797,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_stacked",
         "other"
@@ -8228,6 +8811,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "own_stacked",
         "local"
@@ -8241,6 +8825,7 @@
     },
     {
       "surface": "partner",
+      "env": {},
       "selection": [
         "other",
         "local"
@@ -8254,6 +8839,15 @@
     },
     {
       "surface": "device_album",
+      "env": {},
+      "selection": [],
+      "offers": [],
+      "letters": "",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "env": {},
       "selection": [
         "own"
       ],
@@ -8266,6 +8860,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_merged"
       ],
@@ -8279,6 +8874,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_archived"
       ],
@@ -8291,6 +8887,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_locked"
       ],
@@ -8303,6 +8900,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_trashed"
       ],
@@ -8315,6 +8913,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_favorite"
       ],
@@ -8327,6 +8926,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_stacked"
       ],
@@ -8339,6 +8939,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "other"
       ],
@@ -8350,6 +8951,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "local"
       ],
@@ -8363,6 +8965,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own",
         "own_merged"
@@ -8377,6 +8980,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own",
         "own_archived"
@@ -8390,6 +8994,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own",
         "own_locked"
@@ -8403,6 +9008,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own",
         "own_trashed"
@@ -8416,6 +9022,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own",
         "own_favorite"
@@ -8429,6 +9036,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own",
         "own_stacked"
@@ -8442,6 +9050,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own",
         "other"
@@ -8455,6 +9064,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own",
         "local"
@@ -8469,6 +9079,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_merged",
         "own_archived"
@@ -8483,6 +9094,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_merged",
         "own_locked"
@@ -8497,6 +9109,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_merged",
         "own_trashed"
@@ -8511,6 +9124,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_merged",
         "own_favorite"
@@ -8525,6 +9139,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_merged",
         "own_stacked"
@@ -8539,6 +9154,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_merged",
         "other"
@@ -8553,6 +9169,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_merged",
         "local"
@@ -8568,6 +9185,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_archived",
         "own_locked"
@@ -8581,6 +9199,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_archived",
         "own_trashed"
@@ -8594,6 +9213,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_archived",
         "own_favorite"
@@ -8607,6 +9227,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_archived",
         "own_stacked"
@@ -8620,6 +9241,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_archived",
         "other"
@@ -8633,6 +9255,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_archived",
         "local"
@@ -8647,6 +9270,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_locked",
         "own_trashed"
@@ -8660,6 +9284,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_locked",
         "own_favorite"
@@ -8673,6 +9298,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_locked",
         "own_stacked"
@@ -8686,6 +9312,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_locked",
         "other"
@@ -8699,6 +9326,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_locked",
         "local"
@@ -8713,6 +9341,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_favorite"
@@ -8726,6 +9355,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_stacked"
@@ -8739,6 +9369,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_trashed",
         "other"
@@ -8752,6 +9383,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_trashed",
         "local"
@@ -8766,6 +9398,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_favorite",
         "own_stacked"
@@ -8779,6 +9412,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_favorite",
         "other"
@@ -8792,6 +9426,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_favorite",
         "local"
@@ -8806,6 +9441,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_stacked",
         "other"
@@ -8819,6 +9455,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "own_stacked",
         "local"
@@ -8833,6 +9470,7 @@
     },
     {
       "surface": "device_album",
+      "env": {},
       "selection": [
         "other",
         "local"
@@ -8847,6 +9485,15 @@
     },
     {
       "surface": "trash",
+      "env": {},
+      "selection": [],
+      "offers": [],
+      "letters": "",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "env": {},
       "selection": [
         "own"
       ],
@@ -8858,6 +9505,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_merged"
       ],
@@ -8869,6 +9517,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_archived"
       ],
@@ -8880,6 +9529,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_locked"
       ],
@@ -8891,6 +9541,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_trashed"
       ],
@@ -8903,6 +9554,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_favorite"
       ],
@@ -8914,6 +9566,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_stacked"
       ],
@@ -8925,6 +9578,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "other"
       ],
@@ -8934,6 +9588,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "local"
       ],
@@ -8945,6 +9600,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own",
         "own_merged"
@@ -8957,6 +9613,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own",
         "own_archived"
@@ -8969,6 +9626,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own",
         "own_locked"
@@ -8981,6 +9639,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own",
         "own_trashed"
@@ -8994,6 +9653,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own",
         "own_favorite"
@@ -9006,6 +9666,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own",
         "own_stacked"
@@ -9018,6 +9679,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own",
         "other"
@@ -9030,6 +9692,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own",
         "local"
@@ -9042,6 +9705,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_merged",
         "own_archived"
@@ -9054,6 +9718,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_merged",
         "own_locked"
@@ -9066,6 +9731,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_merged",
         "own_trashed"
@@ -9079,6 +9745,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_merged",
         "own_favorite"
@@ -9091,6 +9758,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_merged",
         "own_stacked"
@@ -9103,6 +9771,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_merged",
         "other"
@@ -9115,6 +9784,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_merged",
         "local"
@@ -9127,6 +9797,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_archived",
         "own_locked"
@@ -9139,6 +9810,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_archived",
         "own_trashed"
@@ -9152,6 +9824,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_archived",
         "own_favorite"
@@ -9164,6 +9837,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_archived",
         "own_stacked"
@@ -9176,6 +9850,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_archived",
         "other"
@@ -9188,6 +9863,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_archived",
         "local"
@@ -9200,6 +9876,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_locked",
         "own_trashed"
@@ -9213,6 +9890,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_locked",
         "own_favorite"
@@ -9225,6 +9903,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_locked",
         "own_stacked"
@@ -9237,6 +9916,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_locked",
         "other"
@@ -9249,6 +9929,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_locked",
         "local"
@@ -9261,6 +9942,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_favorite"
@@ -9274,6 +9956,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_stacked"
@@ -9287,6 +9970,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_trashed",
         "other"
@@ -9300,6 +9984,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_trashed",
         "local"
@@ -9313,6 +9998,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_favorite",
         "own_stacked"
@@ -9325,6 +10011,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_favorite",
         "other"
@@ -9337,6 +10024,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_favorite",
         "local"
@@ -9349,6 +10037,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_stacked",
         "other"
@@ -9361,6 +10050,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "own_stacked",
         "local"
@@ -9373,6 +10063,7 @@
     },
     {
       "surface": "trash",
+      "env": {},
       "selection": [
         "other",
         "local"
@@ -9385,6 +10076,15 @@
     },
     {
       "surface": "locked",
+      "env": {},
+      "selection": [],
+      "offers": [],
+      "letters": "",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "env": {},
       "selection": [
         "own"
       ],
@@ -9399,6 +10099,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_merged"
       ],
@@ -9413,6 +10114,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_archived"
       ],
@@ -9427,6 +10129,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_locked"
       ],
@@ -9441,6 +10144,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_trashed"
       ],
@@ -9455,6 +10159,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_favorite"
       ],
@@ -9469,6 +10174,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_stacked"
       ],
@@ -9483,6 +10189,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "other"
       ],
@@ -9495,6 +10202,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "local"
       ],
@@ -9507,6 +10215,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own",
         "own_merged"
@@ -9522,6 +10231,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own",
         "own_archived"
@@ -9537,6 +10247,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own",
         "own_locked"
@@ -9552,6 +10263,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own",
         "own_trashed"
@@ -9567,6 +10279,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own",
         "own_favorite"
@@ -9582,6 +10295,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own",
         "own_stacked"
@@ -9597,6 +10311,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own",
         "other"
@@ -9612,6 +10327,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own",
         "local"
@@ -9627,6 +10343,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_merged",
         "own_archived"
@@ -9642,6 +10359,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_merged",
         "own_locked"
@@ -9657,6 +10375,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_merged",
         "own_trashed"
@@ -9672,6 +10391,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_merged",
         "own_favorite"
@@ -9687,6 +10407,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_merged",
         "own_stacked"
@@ -9702,6 +10423,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_merged",
         "other"
@@ -9717,6 +10439,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_merged",
         "local"
@@ -9732,6 +10455,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_archived",
         "own_locked"
@@ -9747,6 +10471,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_archived",
         "own_trashed"
@@ -9762,6 +10487,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_archived",
         "own_favorite"
@@ -9777,6 +10503,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_archived",
         "own_stacked"
@@ -9792,6 +10519,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_archived",
         "other"
@@ -9807,6 +10535,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_archived",
         "local"
@@ -9822,6 +10551,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_locked",
         "own_trashed"
@@ -9837,6 +10567,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_locked",
         "own_favorite"
@@ -9852,6 +10583,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_locked",
         "own_stacked"
@@ -9867,6 +10599,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_locked",
         "other"
@@ -9882,6 +10615,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_locked",
         "local"
@@ -9897,6 +10631,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_favorite"
@@ -9912,6 +10647,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_trashed",
         "own_stacked"
@@ -9927,6 +10663,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_trashed",
         "other"
@@ -9942,6 +10679,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_trashed",
         "local"
@@ -9957,6 +10695,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_favorite",
         "own_stacked"
@@ -9972,6 +10711,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_favorite",
         "other"
@@ -9987,6 +10727,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_favorite",
         "local"
@@ -10002,6 +10743,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_stacked",
         "other"
@@ -10017,6 +10759,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "own_stacked",
         "local"
@@ -10032,6 +10775,7 @@
     },
     {
       "surface": "locked",
+      "env": {},
       "selection": [
         "other",
         "local"
@@ -10043,6 +10787,4143 @@
       ],
       "letters": "DSX",
       "picker": false
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "DEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "delete",
+        "upload"
+      ],
+      "letters": "SUX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "upload"
+      ],
+      "letters": "ADEFKLSTUX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "DEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "favorite",
+        "download"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": false
+    },
+    {
+      "surface": "favorites",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "favorites",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "favorite",
+        "archive",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "DEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "favorite",
+        "download"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "archive",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeDeviceCopy",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ACDEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "DEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "favorite",
+        "download",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "removeFromAlbum",
+        "setAlbumCover"
+      ],
+      "letters": "ADEFKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "archive",
+        "favorite",
+        "download",
+        "delete",
+        "editDateTime",
+        "editLocation",
+        "lock",
+        "stack",
+        "removeDeviceCopy",
+        "removeFromAlbum"
+      ],
+      "letters": "ACDEFGKLSX",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download",
+        "removeDeviceCopy"
+      ],
+      "letters": "CDLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download"
+      ],
+      "letters": "DLS",
+      "picker": true
+    },
+    {
+      "surface": "album_not_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "removeDeviceCopy"
+      ],
+      "letters": "CDLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_owner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite",
+        "shareLink",
+        "removeFromSpace"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "removeFromAlbum"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_editor",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "removeFromAlbum"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "space_album_viewer",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": true
+    },
+    {
+      "surface": "partner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share"
+      ],
+      "letters": "S",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "partner",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "device_album",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "delete",
+        "removeDeviceCopy"
+      ],
+      "letters": "CSX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share"
+      ],
+      "letters": "S",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "delete",
+        "upload"
+      ],
+      "letters": "SUX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "upload"
+      ],
+      "letters": "SUX",
+      "picker": true
+    },
+    {
+      "surface": "device_album",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "share",
+        "delete",
+        "removeDeviceCopy"
+      ],
+      "letters": "CSX",
+      "picker": true
+    },
+    {
+      "surface": "trash",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "delete",
+        "restore"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot"
+      ],
+      "letters": "",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "trash",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "delete"
+      ],
+      "letters": "X",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_archived"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_locked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_trashed"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_favorite"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_stacked"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "download"
+      ],
+      "letters": "DS",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "local"
+      ],
+      "offers": [
+        "troubleshoot",
+        "share",
+        "delete"
+      ],
+      "letters": "SX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own",
+        "local"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "locked",
+      "env": {
+        "troubleshoot": true
+      },
+      "selection": [
+        "own_merged",
+        "own"
+      ],
+      "offers": [
+        "share",
+        "download",
+        "delete",
+        "lock"
+      ],
+      "letters": "DKSX",
+      "picker": false
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "main",
+        "spaces": 0
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "main",
+        "spaces": 0
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "main",
+        "spaces": 0
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "main",
+        "spaces": 1
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "removeFromSpaces",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "main",
+        "spaces": 1
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite",
+        "removeFromSpaces"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "main",
+        "spaces": 1
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "removeFromSpaces",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "main",
+        "spaces": 2
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "removeFromSpaces",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "main",
+        "spaces": 2
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite",
+        "removeFromSpaces"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "main",
+        "spaces": 2
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "removeFromSpaces",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "person",
+        "spaces": 0
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "person",
+        "spaces": 0
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "person",
+        "spaces": 0
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "person",
+        "spaces": 1
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "person",
+        "spaces": 1
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "person",
+        "spaces": 1
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "person",
+        "spaces": 2
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "person",
+        "spaces": 2
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "person",
+        "spaces": 2
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "place",
+        "spaces": 0
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "place",
+        "spaces": 0
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "place",
+        "spaces": 0
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "place",
+        "spaces": 1
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "place",
+        "spaces": 1
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "place",
+        "spaces": 1
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "place",
+        "spaces": 2
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "place",
+        "spaces": 2
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "place",
+        "spaces": 2
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "map",
+        "spaces": 0
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "map",
+        "spaces": 0
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "map",
+        "spaces": 0
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "map",
+        "spaces": 1
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "map",
+        "spaces": 1
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "map",
+        "spaces": 1
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "map",
+        "spaces": 2
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "map",
+        "spaces": 2
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "map",
+        "spaces": 2
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "search",
+        "spaces": 0
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "search",
+        "spaces": 0
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "search",
+        "spaces": 0
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "search",
+        "spaces": 1
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "search",
+        "spaces": 1
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "search",
+        "spaces": 1
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "search",
+        "spaces": 2
+      },
+      "selection": [
+        "own"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "search",
+        "spaces": 2
+      },
+      "selection": [
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "favorite"
+      ],
+      "letters": "DFLS",
+      "picker": true
+    },
+    {
+      "surface": "photos",
+      "env": {
+        "origin": "search",
+        "spaces": 2
+      },
+      "selection": [
+        "own",
+        "other"
+      ],
+      "offers": [
+        "share",
+        "shareLink",
+        "download",
+        "delete",
+        "favorite",
+        "archive",
+        "tag",
+        "editDateTime",
+        "editLocation",
+        "lock"
+      ],
+      "letters": "ADEFKLSTX",
+      "picker": true
     }
   ]
 }

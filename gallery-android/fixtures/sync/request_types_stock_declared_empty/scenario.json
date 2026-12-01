@@ -69,15 +69,15 @@
             "rows": [
               {
                 "id": "user-1",
-                "name": "User One",
-                "email": "user1@example.com",
-                "is_admin": false,
+                "name": "Ünï Çödé 用户 🙂",
+                "email": "user.one+tag@example.com",
+                "is_admin": true,
                 "has_profile_image": false,
-                "profile_changed_at": 1767225600000,
-                "avatar_color": "primary",
-                "quota_size_in_bytes": 0,
-                "quota_usage_in_bytes": 0,
-                "pin_code": null
+                "profile_changed_at": 1775369228901,
+                "avatar_color": "amber",
+                "quota_size_in_bytes": 5368709120,
+                "quota_usage_in_bytes": 1073741825,
+                "pin_code": "$argon2id$v=19$m=1"
               }
             ]
           }

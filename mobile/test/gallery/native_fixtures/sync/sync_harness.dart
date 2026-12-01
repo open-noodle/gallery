@@ -20,6 +20,7 @@ import 'package:immich_mobile/infrastructure/repositories/sync_api.repository.da
 import 'package:immich_mobile/utils/semver.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:openapi/api.dart';
+import 'package:sqlite3/sqlite3.dart' as raw;
 
 import '../../../api.mocks.dart';
 import '../../../infrastructure/repository.mock.dart';
@@ -133,9 +134,12 @@ class SyncCallResult {
 Drift? _storeDb;
 
 class SyncHarness {
-  SyncHarness._(this.db, this._api, this._syncApi, this._serverApi, this._apiClient);
+  SyncHarness._(this.db, this.rawDb, this._api, this._syncApi, this._serverApi, this._apiClient);
 
   final Drift db;
+
+  /// The SQLite handle under [db], so a populated database can be copied into a new harness.
+  final raw.Database rawDb;
   final MockApiService _api;
   final MockSyncApi _syncApi;
   final MockServerApi _serverApi;
@@ -143,8 +147,9 @@ class SyncHarness {
   final List<String> _ackDeletes = [];
   ServerProfile profile = const ServerProfile();
 
-  static Future<SyncHarness> create({String currentUserId = 'user-1'}) async {
-    final db = Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
+  static Future<SyncHarness> create({String currentUserId = 'user-1', SyncHarness? copyOf}) async {
+    final rawDb = copyOf == null ? raw.sqlite3.openInMemory() : raw.sqlite3.copyIntoMemory(copyOf.rawDb);
+    final db = Drift(DatabaseConnection(NativeDatabase.opened(rawDb), closeStreamsSynchronously: true));
     // `Store` is bound to the first StoreService of the process, so one preference store serves the whole file and is
     // emptied per scenario.
     _storeDb ??= Drift(DatabaseConnection(NativeDatabase.memory(), closeStreamsSynchronously: true));
@@ -162,7 +167,7 @@ class SyncHarness {
         avatarColor: AvatarColor.primary,
       ),
     );
-    final h = SyncHarness._(db, MockApiService(), MockSyncApi(), MockServerApi(), _MockApiClient());
+    final h = SyncHarness._(db, rawDb, MockApiService(), MockSyncApi(), MockServerApi(), _MockApiClient());
     when(() => h._api.apiClient).thenReturn(h._apiClient);
     when(() => h._api.syncApi).thenReturn(h._syncApi);
     when(() => h._api.serverInfoApi).thenReturn(h._serverApi);

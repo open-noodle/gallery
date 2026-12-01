@@ -10,10 +10,14 @@ import 'package:immich_mobile/data/store.dart' as data;
 import 'package:immich_mobile/domain/models/album/album.model.dart';
 import 'package:immich_mobile/domain/models/asset/base_asset.model.dart';
 import 'package:immich_mobile/domain/models/config/app_config.dart';
+import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/models/user.model.dart';
 import 'package:immich_mobile/domain/services/store.service.dart';
+import 'package:immich_mobile/domain/services/timeline.service.dart';
 import 'package:immich_mobile/domain/services/user.service.dart';
+import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/gallery/remove_from_spaces.action.dart';
+import 'package:immich_mobile/gallery/space_remove.provider.dart';
 import 'package:immich_mobile/infrastructure/repositories/settings.repository.dart';
 import 'package:immich_mobile/infrastructure/repositories/store.repository.dart';
 import 'package:immich_mobile/models/albums/album_search.model.dart';
@@ -51,6 +55,7 @@ import 'package:immich_mobile/presentation/widgets/spaces/space_album_bottom_she
 import 'package:immich_mobile/providers/infrastructure/album.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/remote_album.provider.dart';
 import 'package:immich_mobile/providers/infrastructure/settings.provider.dart';
+import 'package:immich_mobile/providers/infrastructure/timeline.provider.dart';
 import 'package:immich_mobile/providers/routes.provider.dart';
 import 'package:immich_mobile/providers/server_info.provider.dart';
 import 'package:immich_mobile/providers/shared_space.provider.dart';
@@ -142,6 +147,8 @@ RemoteAsset _remote(
 List<List<String>> _selections() {
   final names = _archetypes.keys.toList();
   return [
+    // Nothing selected: the sheet is still mounted while the selection is cleared.
+    <String>[],
     for (final n in names) [n],
     for (var i = 0; i < names.length; i++)
       for (var j = i + 1; j < names.length; j++) [names[i], names[j]],
@@ -240,6 +247,11 @@ const _names = <Type, String>{
   RestoreAction: 'restore',
 };
 
+/// Actions a sheet adds without asking the selection.
+const _alwaysOffered = <String, Set<String>>{
+  'space_album_editor': {'removeFromAlbum'},
+};
+
 void main() {
   final user = UserDto(
     id: _me,
@@ -260,7 +272,15 @@ void main() {
 
   tearDownAll(() async => db.close());
 
-  Future<Map<String, Object?>> offered(WidgetTester tester, _Surface surface, List<String> selection) async {
+  Future<Map<String, Object?>> offered(
+    WidgetTester tester,
+    _Surface surface,
+    List<String> selection, {
+    bool troubleshoot = false,
+    TimelineOrigin? origin,
+    int? spaces,
+  }) async {
+    await Store.put(StoreKey.advancedTroubleshooting, troubleshoot);
     final userService = _MockUserService();
     when(() => userService.tryGetMyUser()).thenReturn(user);
     when(() => userService.watchMyUser()).thenAnswer((_) => const Stream.empty());
@@ -275,6 +295,26 @@ void main() {
         sharedSpacesProvider.overrideWith((ref) async => const []),
         serverInfoProvider.overrideWith((ref) => ServerInfoNotifier(_MockServerInfoService())),
         inLockedViewProvider.overrideWithValue(surface.locked),
+        if (spaces != null)
+          removableSpacesProvider.overrideWith(
+            (ref) => [
+              for (var i = 1; i <= spaces; i++)
+                (
+                  id: 'space-$i',
+                  name: 'Space $i',
+                  color: null,
+                  assetIds: [for (final n in selection) _archetypes[n]!.remoteId!],
+                ),
+            ],
+          ),
+        if (origin != null)
+          timelineServiceProvider.overrideWithValue(
+            TimelineService((
+              assetSource: (_, _) async => const [],
+              bucketSource: () => Stream.value(const []),
+              origin: origin,
+            )),
+          ),
         data.Store.db.overrideWithValue(db),
         data.Store.userMetadata.preferences().overrideWith((ref) => Stream.value(const .new(tagsEnabled: true))),
         multiSelectProvider.overrideWith(
@@ -317,15 +357,90 @@ void main() {
     final rows = <Map<String, Object?>>[];
     for (final surface in _surfaces) {
       for (final selection in _selections()) {
-        rows.add({'surface': surface.id, 'selection': selection, ...await offered(tester, surface, selection)});
+        rows.add({
+          'surface': surface.id,
+          'env': <String, Object?>{},
+          'selection': selection,
+          ...await offered(tester, surface, selection),
+        });
       }
     }
+    // Troubleshoot is a setting and shows for exactly one selected asset: every single archetype and three pairs.
+    final troubleshootSelections = [
+      for (final n in _archetypes.keys) [n],
+      ['own', 'other'],
+      ['own', 'local'],
+      ['own_merged', 'own'],
+    ];
+    for (final surface in _surfaces) {
+      for (final selection in troubleshootSelections) {
+        rows.add({
+          'surface': surface.id,
+          'env': {'troubleshoot': true},
+          'selection': selection,
+          ...await offered(tester, surface, selection, troubleshoot: true),
+        });
+      }
+    }
+    // Remove from spaces: Photos only, on the main timeline only, and only when the selection is in a space. Whether it is in
+    // one comes from a query that is faked here, so the rows vary the answer: no space, one space, two spaces.
+    final photos = _surfaces.firstWhere((s) => s.id == 'photos');
+    for (final origin in [
+      TimelineOrigin.main,
+      TimelineOrigin.person,
+      TimelineOrigin.place,
+      TimelineOrigin.map,
+      TimelineOrigin.search,
+    ]) {
+      for (final spaces in [0, 1, 2]) {
+        for (final selection in [
+          ['own'],
+          ['other'],
+          ['own', 'other'],
+        ]) {
+          rows.add({
+            'surface': photos.id,
+            'env': {'origin': origin.name, 'spaces': spaces},
+            'selection': selection,
+            ...await offered(tester, photos, selection, origin: origin, spaces: spaces),
+          });
+        }
+      }
+    }
+    await Store.put(StoreKey.advancedTroubleshooting, false);
+    // Can this fixture fail? Every action must be offered in some rows and withheld in others on each surface that ever
+    // offers it, apart from the ones a sheet shows unconditionally (listed with the reason).
+    final problems = <String>[];
+    final everOffered = <String>{};
+    for (final surface in _surfaces) {
+      final mine = rows.where((r) => r['surface'] == surface.id).toList();
+      final names = {for (final r in mine) ...(r['offers']! as List).cast<String>()};
+      everOffered.addAll(names);
+      for (final name in names) {
+        final withheld = mine.any((r) => !(r['offers']! as List).contains(name));
+        if (!withheld && !(_alwaysOffered[surface.id]?.contains(name) ?? false)) {
+          problems.add('${surface.id}: $name is offered in every row');
+        }
+      }
+      for (final name in _alwaysOffered[surface.id] ?? const <String>{}) {
+        if (mine.any((r) => !(r['offers']! as List).contains(name))) {
+          problems.add('${surface.id}: $name is listed as always offered but some row withholds it');
+        }
+      }
+    }
+    for (final name in _names.values) {
+      if (!everOffered.contains(name)) {
+        problems.add('$name is never offered on any surface');
+      }
+    }
+    expect(problems, isEmpty, reason: problems.join('\n'));
+
     expectFixture('actions/appendix-b.json', {
       'format': fixtureFormat,
       'suite': 'actions',
       'source': 'mobile/lib/presentation/widgets/bottom_sheet/*.dart',
       'notes':
-          'Exported from the real bottom sheets. `selection` lists archetypes from `archetypes`; `offers` are the action names that render, in sheet order.',
+          'Exported from the real bottom sheets. `selection` lists archetypes from `archetypes`; `offers` are the action names that render, in sheet order. `env` is empty for the base rows; otherwise it names the setting (`troubleshoot`) or the timeline `origin` and the number of `spaces` the fake space query returns.',
       'surfaces': {for (final s in _surfaces) s.id: s.spec},
       'archetypes': {
         for (final e in _archetypes.entries)

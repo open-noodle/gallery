@@ -372,8 +372,98 @@ List<Map<String, Object?>> buildCollectionSortCases() {
   ];
 }
 
+/// Albums whose every field ranks differently, so no two sort modes (or a mode and its reverse) can give the same order.
+final _modeAlbums = <SpaceAlbum>[
+  // name, then the rank of the asset count, linked, updated, created, newest photo and oldest photo
+  for (final (i, a) in [
+    ('Delta', 2, 1, 3, 7, 1, 2),
+    ('Alpha', 3, 7, 2, 3, 5, 4),
+    ('Golf', 1, 4, 1, 2, 3, 3),
+    ('Bravo', 4, 3, 7, 5, 4, 1),
+    ('Echo', 7, 6, 5, 4, 6, 5),
+    ('Charlie', 5, 5, 4, 6, 7, 7),
+    ('Foxtrot', 6, 2, 6, 1, 2, 6),
+  ].indexed)
+    SpaceAlbum(
+      id: 'm$i',
+      name: a.$1,
+      assetCount: a.$2 * 5,
+      showInTimeline: true,
+      linkedAt: DateTime.utc(2026, 1, a.$3),
+      updatedAt: DateTime.utc(2026, 2, a.$4),
+      createdAt: DateTime.utc(2026, 3, a.$5),
+      endDate: DateTime.utc(2026, 4, a.$6),
+      startDate: DateTime.utc(2026, 5, a.$7),
+    ),
+];
+
+SharedSpaceResponseDto _modeSpace(String id, String name, int created, String? activity, int? members, int? assets) =>
+    SharedSpaceResponseDto(
+      id: id,
+      name: name,
+      createdAt: '2026-01-0${created}T00:00:00Z',
+      updatedAt: '2026-02-0${created}T00:00:00Z',
+      createdById: 'user-1',
+      lastActivityAt: activity == null ? const Optional.absent() : Optional.present(activity),
+      memberCount: members == null ? const Optional.absent() : Optional.present(members),
+      assetCount: assets == null ? const Optional.absent() : Optional.present(assets),
+    );
+
+/// name, then the rank of created, last activity, members and photos
+final _modeSpaces = <SharedSpaceResponseDto>[
+  for (final (i, a) in [
+    ('Delta', 1, 3, 4, 1),
+    ('Alpha', 6, 5, 6, 6),
+    ('Golf', 5, 2, 3, 3),
+    ('Bravo', 2, 6, 5, 2),
+    ('Echo', 4, 1, 2, 4),
+    ('Charlie', 3, 4, 1, 5),
+  ].indexed)
+    _modeSpace('s$i', a.$1, a.$2, '2026-03-0${a.$3}T00:00:00Z', a.$4 * 3, a.$5 * 10),
+];
+
+/// Cases that exist only in the fixture: every mode and direction on one dataset, to prove the source cases can fail.
+List<Map<String, Object?>> buildCollectionSortModeCases() => [
+  fixtureCase(
+    '[fixture-only]',
+    ['filterAndSortSpaceAlbums'],
+    'every sort mode and direction on one dataset',
+    [
+      for (final mode in SpaceAlbumSortMode.values)
+        for (final reverse in [false, true]) _albums(_modeAlbums, '', mode, reverse),
+    ],
+  ),
+  fixtureCase(
+    '[fixture-only]',
+    ['filterAndSortSpaces'],
+    'every sort mode and direction on one dataset',
+    [
+      for (final mode in SpaceSortMode.values)
+        for (final reverse in [false, true]) _spaces(_modeSpaces, '', mode, reverse),
+    ],
+  ),
+];
+
 void main() {
   final cases = buildCollectionSortCases();
+  final modeCases = buildCollectionSortModeCases();
+
+  test('no two sort modes, and no mode and its reverse, give the same order on the mode dataset', () {
+    for (final c in modeCases) {
+      final orders = <String, String>{};
+      for (final s in (c['steps']! as List).cast<Map<String, Object?>>()) {
+        final input = s['input']! as Map;
+        final order = ((s['expected']! as Map)['ids']! as List).join(',');
+        final who = '${input['mode']}${input['reverse'] == true ? ' reversed' : ''}';
+        expect(
+          orders[order],
+          isNull,
+          reason: '$who sorts exactly like ${orders[order]}: the fixture cannot tell them apart',
+        );
+        orders[order] = who;
+      }
+    }
+  });
 
   test('every test of collection_sort_test.dart has exactly one fixture case', () {
     expectEveryTestRepresented(_sourceFile, cases);
@@ -388,7 +478,7 @@ void main() {
           'Strings sort case-insensitively with no diacritic folding. Dates are ISO-8601 UTC. In a space, an absent '
           'key is Optional.absent() and null is Optional.present(null). {"dataset": name} refers to datasets[name].',
       'datasets': {'sample': sample.map(_albumJson).toList(), 'spacesSample': spacesSample.map(_spaceJson).toList()},
-      'cases': cases,
+      'cases': [...cases, ...modeCases],
     });
   });
 }

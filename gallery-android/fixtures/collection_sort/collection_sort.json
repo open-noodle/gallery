@@ -3891,6 +3891,2336 @@
           }
         }
       ]
+    },
+    {
+      "id": "[fixture-only] > filterAndSortSpaceAlbums > every sort mode and direction on one dataset",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "m1",
+              "m3",
+              "m5",
+              "m0",
+              "m4",
+              "m6",
+              "m2"
+            ],
+            "names": [
+              "Alpha",
+              "Bravo",
+              "Charlie",
+              "Delta",
+              "Echo",
+              "Foxtrot",
+              "Golf"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "name",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "m2",
+              "m6",
+              "m4",
+              "m0",
+              "m5",
+              "m3",
+              "m1"
+            ],
+            "names": [
+              "Golf",
+              "Foxtrot",
+              "Echo",
+              "Delta",
+              "Charlie",
+              "Bravo",
+              "Alpha"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "photoCount",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "m4",
+              "m6",
+              "m5",
+              "m3",
+              "m1",
+              "m0",
+              "m2"
+            ],
+            "names": [
+              "Echo",
+              "Foxtrot",
+              "Charlie",
+              "Bravo",
+              "Alpha",
+              "Delta",
+              "Golf"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "photoCount",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "m2",
+              "m0",
+              "m1",
+              "m3",
+              "m5",
+              "m6",
+              "m4"
+            ],
+            "names": [
+              "Golf",
+              "Delta",
+              "Alpha",
+              "Bravo",
+              "Charlie",
+              "Foxtrot",
+              "Echo"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "recentlyUpdated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "m3",
+              "m6",
+              "m4",
+              "m5",
+              "m0",
+              "m1",
+              "m2"
+            ],
+            "names": [
+              "Bravo",
+              "Foxtrot",
+              "Echo",
+              "Charlie",
+              "Delta",
+              "Alpha",
+              "Golf"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "recentlyUpdated",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "m2",
+              "m1",
+              "m0",
+              "m5",
+              "m4",
+              "m6",
+              "m3"
+            ],
+            "names": [
+              "Golf",
+              "Alpha",
+              "Delta",
+              "Charlie",
+              "Echo",
+              "Foxtrot",
+              "Bravo"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "m0",
+              "m5",
+              "m3",
+              "m4",
+              "m1",
+              "m2",
+              "m6"
+            ],
+            "names": [
+              "Delta",
+              "Charlie",
+              "Bravo",
+              "Echo",
+              "Alpha",
+              "Golf",
+              "Foxtrot"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "m6",
+              "m2",
+              "m1",
+              "m4",
+              "m3",
+              "m5",
+              "m0"
+            ],
+            "names": [
+              "Foxtrot",
+              "Golf",
+              "Alpha",
+              "Echo",
+              "Bravo",
+              "Charlie",
+              "Delta"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "mostRecentPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "m5",
+              "m4",
+              "m1",
+              "m3",
+              "m2",
+              "m6",
+              "m0"
+            ],
+            "names": [
+              "Charlie",
+              "Echo",
+              "Alpha",
+              "Bravo",
+              "Golf",
+              "Foxtrot",
+              "Delta"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "mostRecentPhoto",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "m0",
+              "m6",
+              "m2",
+              "m3",
+              "m1",
+              "m4",
+              "m5"
+            ],
+            "names": [
+              "Delta",
+              "Foxtrot",
+              "Golf",
+              "Bravo",
+              "Alpha",
+              "Echo",
+              "Charlie"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "oldestPhoto",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "m5",
+              "m6",
+              "m4",
+              "m1",
+              "m2",
+              "m0",
+              "m3"
+            ],
+            "names": [
+              "Charlie",
+              "Foxtrot",
+              "Echo",
+              "Alpha",
+              "Golf",
+              "Delta",
+              "Bravo"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "oldestPhoto",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "m3",
+              "m0",
+              "m2",
+              "m1",
+              "m4",
+              "m6",
+              "m5"
+            ],
+            "names": [
+              "Bravo",
+              "Delta",
+              "Golf",
+              "Alpha",
+              "Echo",
+              "Foxtrot",
+              "Charlie"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "recentlyLinked",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "m1",
+              "m4",
+              "m5",
+              "m2",
+              "m3",
+              "m6",
+              "m0"
+            ],
+            "names": [
+              "Alpha",
+              "Echo",
+              "Charlie",
+              "Golf",
+              "Bravo",
+              "Foxtrot",
+              "Delta"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaceAlbums",
+          "input": {
+            "items": [
+              {
+                "id": "m0",
+                "name": "Delta",
+                "description": null,
+                "assetCount": 10,
+                "linkedAt": "2026-01-01T00:00:00.000Z",
+                "updatedAt": "2026-02-03T00:00:00.000Z",
+                "createdAt": "2026-03-07T00:00:00.000Z",
+                "startDate": "2026-05-02T00:00:00.000Z",
+                "endDate": "2026-04-01T00:00:00.000Z"
+              },
+              {
+                "id": "m1",
+                "name": "Alpha",
+                "description": null,
+                "assetCount": 15,
+                "linkedAt": "2026-01-07T00:00:00.000Z",
+                "updatedAt": "2026-02-02T00:00:00.000Z",
+                "createdAt": "2026-03-03T00:00:00.000Z",
+                "startDate": "2026-05-04T00:00:00.000Z",
+                "endDate": "2026-04-05T00:00:00.000Z"
+              },
+              {
+                "id": "m2",
+                "name": "Golf",
+                "description": null,
+                "assetCount": 5,
+                "linkedAt": "2026-01-04T00:00:00.000Z",
+                "updatedAt": "2026-02-01T00:00:00.000Z",
+                "createdAt": "2026-03-02T00:00:00.000Z",
+                "startDate": "2026-05-03T00:00:00.000Z",
+                "endDate": "2026-04-03T00:00:00.000Z"
+              },
+              {
+                "id": "m3",
+                "name": "Bravo",
+                "description": null,
+                "assetCount": 20,
+                "linkedAt": "2026-01-03T00:00:00.000Z",
+                "updatedAt": "2026-02-07T00:00:00.000Z",
+                "createdAt": "2026-03-05T00:00:00.000Z",
+                "startDate": "2026-05-01T00:00:00.000Z",
+                "endDate": "2026-04-04T00:00:00.000Z"
+              },
+              {
+                "id": "m4",
+                "name": "Echo",
+                "description": null,
+                "assetCount": 35,
+                "linkedAt": "2026-01-06T00:00:00.000Z",
+                "updatedAt": "2026-02-05T00:00:00.000Z",
+                "createdAt": "2026-03-04T00:00:00.000Z",
+                "startDate": "2026-05-05T00:00:00.000Z",
+                "endDate": "2026-04-06T00:00:00.000Z"
+              },
+              {
+                "id": "m5",
+                "name": "Charlie",
+                "description": null,
+                "assetCount": 25,
+                "linkedAt": "2026-01-05T00:00:00.000Z",
+                "updatedAt": "2026-02-04T00:00:00.000Z",
+                "createdAt": "2026-03-06T00:00:00.000Z",
+                "startDate": "2026-05-07T00:00:00.000Z",
+                "endDate": "2026-04-07T00:00:00.000Z"
+              },
+              {
+                "id": "m6",
+                "name": "Foxtrot",
+                "description": null,
+                "assetCount": 30,
+                "linkedAt": "2026-01-02T00:00:00.000Z",
+                "updatedAt": "2026-02-06T00:00:00.000Z",
+                "createdAt": "2026-03-01T00:00:00.000Z",
+                "startDate": "2026-05-06T00:00:00.000Z",
+                "endDate": "2026-04-02T00:00:00.000Z"
+              }
+            ],
+            "query": "",
+            "mode": "recentlyLinked",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "m0",
+              "m6",
+              "m3",
+              "m2",
+              "m5",
+              "m4",
+              "m1"
+            ],
+            "names": [
+              "Delta",
+              "Foxtrot",
+              "Bravo",
+              "Golf",
+              "Charlie",
+              "Echo",
+              "Alpha"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "[fixture-only] > filterAndSortSpaces > every sort mode and direction on one dataset",
+      "tags": [],
+      "steps": [
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "s0",
+                "name": "Delta",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-02-01T00:00:00Z",
+                "lastActivityAt": "2026-03-03T00:00:00Z",
+                "memberCount": 12,
+                "assetCount": 10
+              },
+              {
+                "id": "s1",
+                "name": "Alpha",
+                "createdAt": "2026-01-06T00:00:00Z",
+                "updatedAt": "2026-02-06T00:00:00Z",
+                "lastActivityAt": "2026-03-05T00:00:00Z",
+                "memberCount": 18,
+                "assetCount": 60
+              },
+              {
+                "id": "s2",
+                "name": "Golf",
+                "createdAt": "2026-01-05T00:00:00Z",
+                "updatedAt": "2026-02-05T00:00:00Z",
+                "lastActivityAt": "2026-03-02T00:00:00Z",
+                "memberCount": 9,
+                "assetCount": 30
+              },
+              {
+                "id": "s3",
+                "name": "Bravo",
+                "createdAt": "2026-01-02T00:00:00Z",
+                "updatedAt": "2026-02-02T00:00:00Z",
+                "lastActivityAt": "2026-03-06T00:00:00Z",
+                "memberCount": 15,
+                "assetCount": 20
+              },
+              {
+                "id": "s4",
+                "name": "Echo",
+                "createdAt": "2026-01-04T00:00:00Z",
+                "updatedAt": "2026-02-04T00:00:00Z",
+                "lastActivityAt": "2026-03-01T00:00:00Z",
+                "memberCount": 6,
+                "assetCount": 40
+              },
+              {
+                "id": "s5",
+                "name": "Charlie",
+                "createdAt": "2026-01-03T00:00:00Z",
+                "updatedAt": "2026-02-03T00:00:00Z",
+                "lastActivityAt": "2026-03-04T00:00:00Z",
+                "memberCount": 3,
+                "assetCount": 50
+              }
+            ],
+            "query": "",
+            "mode": "name",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "s1",
+              "s3",
+              "s5",
+              "s0",
+              "s4",
+              "s2"
+            ],
+            "names": [
+              "Alpha",
+              "Bravo",
+              "Charlie",
+              "Delta",
+              "Echo",
+              "Golf"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "s0",
+                "name": "Delta",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-02-01T00:00:00Z",
+                "lastActivityAt": "2026-03-03T00:00:00Z",
+                "memberCount": 12,
+                "assetCount": 10
+              },
+              {
+                "id": "s1",
+                "name": "Alpha",
+                "createdAt": "2026-01-06T00:00:00Z",
+                "updatedAt": "2026-02-06T00:00:00Z",
+                "lastActivityAt": "2026-03-05T00:00:00Z",
+                "memberCount": 18,
+                "assetCount": 60
+              },
+              {
+                "id": "s2",
+                "name": "Golf",
+                "createdAt": "2026-01-05T00:00:00Z",
+                "updatedAt": "2026-02-05T00:00:00Z",
+                "lastActivityAt": "2026-03-02T00:00:00Z",
+                "memberCount": 9,
+                "assetCount": 30
+              },
+              {
+                "id": "s3",
+                "name": "Bravo",
+                "createdAt": "2026-01-02T00:00:00Z",
+                "updatedAt": "2026-02-02T00:00:00Z",
+                "lastActivityAt": "2026-03-06T00:00:00Z",
+                "memberCount": 15,
+                "assetCount": 20
+              },
+              {
+                "id": "s4",
+                "name": "Echo",
+                "createdAt": "2026-01-04T00:00:00Z",
+                "updatedAt": "2026-02-04T00:00:00Z",
+                "lastActivityAt": "2026-03-01T00:00:00Z",
+                "memberCount": 6,
+                "assetCount": 40
+              },
+              {
+                "id": "s5",
+                "name": "Charlie",
+                "createdAt": "2026-01-03T00:00:00Z",
+                "updatedAt": "2026-02-03T00:00:00Z",
+                "lastActivityAt": "2026-03-04T00:00:00Z",
+                "memberCount": 3,
+                "assetCount": 50
+              }
+            ],
+            "query": "",
+            "mode": "name",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "s2",
+              "s4",
+              "s0",
+              "s5",
+              "s3",
+              "s1"
+            ],
+            "names": [
+              "Golf",
+              "Echo",
+              "Delta",
+              "Charlie",
+              "Bravo",
+              "Alpha"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "s0",
+                "name": "Delta",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-02-01T00:00:00Z",
+                "lastActivityAt": "2026-03-03T00:00:00Z",
+                "memberCount": 12,
+                "assetCount": 10
+              },
+              {
+                "id": "s1",
+                "name": "Alpha",
+                "createdAt": "2026-01-06T00:00:00Z",
+                "updatedAt": "2026-02-06T00:00:00Z",
+                "lastActivityAt": "2026-03-05T00:00:00Z",
+                "memberCount": 18,
+                "assetCount": 60
+              },
+              {
+                "id": "s2",
+                "name": "Golf",
+                "createdAt": "2026-01-05T00:00:00Z",
+                "updatedAt": "2026-02-05T00:00:00Z",
+                "lastActivityAt": "2026-03-02T00:00:00Z",
+                "memberCount": 9,
+                "assetCount": 30
+              },
+              {
+                "id": "s3",
+                "name": "Bravo",
+                "createdAt": "2026-01-02T00:00:00Z",
+                "updatedAt": "2026-02-02T00:00:00Z",
+                "lastActivityAt": "2026-03-06T00:00:00Z",
+                "memberCount": 15,
+                "assetCount": 20
+              },
+              {
+                "id": "s4",
+                "name": "Echo",
+                "createdAt": "2026-01-04T00:00:00Z",
+                "updatedAt": "2026-02-04T00:00:00Z",
+                "lastActivityAt": "2026-03-01T00:00:00Z",
+                "memberCount": 6,
+                "assetCount": 40
+              },
+              {
+                "id": "s5",
+                "name": "Charlie",
+                "createdAt": "2026-01-03T00:00:00Z",
+                "updatedAt": "2026-02-03T00:00:00Z",
+                "lastActivityAt": "2026-03-04T00:00:00Z",
+                "memberCount": 3,
+                "assetCount": 50
+              }
+            ],
+            "query": "",
+            "mode": "recentActivity",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "s3",
+              "s1",
+              "s5",
+              "s0",
+              "s2",
+              "s4"
+            ],
+            "names": [
+              "Bravo",
+              "Alpha",
+              "Charlie",
+              "Delta",
+              "Golf",
+              "Echo"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "s0",
+                "name": "Delta",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-02-01T00:00:00Z",
+                "lastActivityAt": "2026-03-03T00:00:00Z",
+                "memberCount": 12,
+                "assetCount": 10
+              },
+              {
+                "id": "s1",
+                "name": "Alpha",
+                "createdAt": "2026-01-06T00:00:00Z",
+                "updatedAt": "2026-02-06T00:00:00Z",
+                "lastActivityAt": "2026-03-05T00:00:00Z",
+                "memberCount": 18,
+                "assetCount": 60
+              },
+              {
+                "id": "s2",
+                "name": "Golf",
+                "createdAt": "2026-01-05T00:00:00Z",
+                "updatedAt": "2026-02-05T00:00:00Z",
+                "lastActivityAt": "2026-03-02T00:00:00Z",
+                "memberCount": 9,
+                "assetCount": 30
+              },
+              {
+                "id": "s3",
+                "name": "Bravo",
+                "createdAt": "2026-01-02T00:00:00Z",
+                "updatedAt": "2026-02-02T00:00:00Z",
+                "lastActivityAt": "2026-03-06T00:00:00Z",
+                "memberCount": 15,
+                "assetCount": 20
+              },
+              {
+                "id": "s4",
+                "name": "Echo",
+                "createdAt": "2026-01-04T00:00:00Z",
+                "updatedAt": "2026-02-04T00:00:00Z",
+                "lastActivityAt": "2026-03-01T00:00:00Z",
+                "memberCount": 6,
+                "assetCount": 40
+              },
+              {
+                "id": "s5",
+                "name": "Charlie",
+                "createdAt": "2026-01-03T00:00:00Z",
+                "updatedAt": "2026-02-03T00:00:00Z",
+                "lastActivityAt": "2026-03-04T00:00:00Z",
+                "memberCount": 3,
+                "assetCount": 50
+              }
+            ],
+            "query": "",
+            "mode": "recentActivity",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "s4",
+              "s2",
+              "s0",
+              "s5",
+              "s1",
+              "s3"
+            ],
+            "names": [
+              "Echo",
+              "Golf",
+              "Delta",
+              "Charlie",
+              "Alpha",
+              "Bravo"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "s0",
+                "name": "Delta",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-02-01T00:00:00Z",
+                "lastActivityAt": "2026-03-03T00:00:00Z",
+                "memberCount": 12,
+                "assetCount": 10
+              },
+              {
+                "id": "s1",
+                "name": "Alpha",
+                "createdAt": "2026-01-06T00:00:00Z",
+                "updatedAt": "2026-02-06T00:00:00Z",
+                "lastActivityAt": "2026-03-05T00:00:00Z",
+                "memberCount": 18,
+                "assetCount": 60
+              },
+              {
+                "id": "s2",
+                "name": "Golf",
+                "createdAt": "2026-01-05T00:00:00Z",
+                "updatedAt": "2026-02-05T00:00:00Z",
+                "lastActivityAt": "2026-03-02T00:00:00Z",
+                "memberCount": 9,
+                "assetCount": 30
+              },
+              {
+                "id": "s3",
+                "name": "Bravo",
+                "createdAt": "2026-01-02T00:00:00Z",
+                "updatedAt": "2026-02-02T00:00:00Z",
+                "lastActivityAt": "2026-03-06T00:00:00Z",
+                "memberCount": 15,
+                "assetCount": 20
+              },
+              {
+                "id": "s4",
+                "name": "Echo",
+                "createdAt": "2026-01-04T00:00:00Z",
+                "updatedAt": "2026-02-04T00:00:00Z",
+                "lastActivityAt": "2026-03-01T00:00:00Z",
+                "memberCount": 6,
+                "assetCount": 40
+              },
+              {
+                "id": "s5",
+                "name": "Charlie",
+                "createdAt": "2026-01-03T00:00:00Z",
+                "updatedAt": "2026-02-03T00:00:00Z",
+                "lastActivityAt": "2026-03-04T00:00:00Z",
+                "memberCount": 3,
+                "assetCount": 50
+              }
+            ],
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "s1",
+              "s2",
+              "s4",
+              "s5",
+              "s3",
+              "s0"
+            ],
+            "names": [
+              "Alpha",
+              "Golf",
+              "Echo",
+              "Charlie",
+              "Bravo",
+              "Delta"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "s0",
+                "name": "Delta",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-02-01T00:00:00Z",
+                "lastActivityAt": "2026-03-03T00:00:00Z",
+                "memberCount": 12,
+                "assetCount": 10
+              },
+              {
+                "id": "s1",
+                "name": "Alpha",
+                "createdAt": "2026-01-06T00:00:00Z",
+                "updatedAt": "2026-02-06T00:00:00Z",
+                "lastActivityAt": "2026-03-05T00:00:00Z",
+                "memberCount": 18,
+                "assetCount": 60
+              },
+              {
+                "id": "s2",
+                "name": "Golf",
+                "createdAt": "2026-01-05T00:00:00Z",
+                "updatedAt": "2026-02-05T00:00:00Z",
+                "lastActivityAt": "2026-03-02T00:00:00Z",
+                "memberCount": 9,
+                "assetCount": 30
+              },
+              {
+                "id": "s3",
+                "name": "Bravo",
+                "createdAt": "2026-01-02T00:00:00Z",
+                "updatedAt": "2026-02-02T00:00:00Z",
+                "lastActivityAt": "2026-03-06T00:00:00Z",
+                "memberCount": 15,
+                "assetCount": 20
+              },
+              {
+                "id": "s4",
+                "name": "Echo",
+                "createdAt": "2026-01-04T00:00:00Z",
+                "updatedAt": "2026-02-04T00:00:00Z",
+                "lastActivityAt": "2026-03-01T00:00:00Z",
+                "memberCount": 6,
+                "assetCount": 40
+              },
+              {
+                "id": "s5",
+                "name": "Charlie",
+                "createdAt": "2026-01-03T00:00:00Z",
+                "updatedAt": "2026-02-03T00:00:00Z",
+                "lastActivityAt": "2026-03-04T00:00:00Z",
+                "memberCount": 3,
+                "assetCount": 50
+              }
+            ],
+            "query": "",
+            "mode": "dateCreated",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "s0",
+              "s3",
+              "s5",
+              "s4",
+              "s2",
+              "s1"
+            ],
+            "names": [
+              "Delta",
+              "Bravo",
+              "Charlie",
+              "Echo",
+              "Golf",
+              "Alpha"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "s0",
+                "name": "Delta",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-02-01T00:00:00Z",
+                "lastActivityAt": "2026-03-03T00:00:00Z",
+                "memberCount": 12,
+                "assetCount": 10
+              },
+              {
+                "id": "s1",
+                "name": "Alpha",
+                "createdAt": "2026-01-06T00:00:00Z",
+                "updatedAt": "2026-02-06T00:00:00Z",
+                "lastActivityAt": "2026-03-05T00:00:00Z",
+                "memberCount": 18,
+                "assetCount": 60
+              },
+              {
+                "id": "s2",
+                "name": "Golf",
+                "createdAt": "2026-01-05T00:00:00Z",
+                "updatedAt": "2026-02-05T00:00:00Z",
+                "lastActivityAt": "2026-03-02T00:00:00Z",
+                "memberCount": 9,
+                "assetCount": 30
+              },
+              {
+                "id": "s3",
+                "name": "Bravo",
+                "createdAt": "2026-01-02T00:00:00Z",
+                "updatedAt": "2026-02-02T00:00:00Z",
+                "lastActivityAt": "2026-03-06T00:00:00Z",
+                "memberCount": 15,
+                "assetCount": 20
+              },
+              {
+                "id": "s4",
+                "name": "Echo",
+                "createdAt": "2026-01-04T00:00:00Z",
+                "updatedAt": "2026-02-04T00:00:00Z",
+                "lastActivityAt": "2026-03-01T00:00:00Z",
+                "memberCount": 6,
+                "assetCount": 40
+              },
+              {
+                "id": "s5",
+                "name": "Charlie",
+                "createdAt": "2026-01-03T00:00:00Z",
+                "updatedAt": "2026-02-03T00:00:00Z",
+                "lastActivityAt": "2026-03-04T00:00:00Z",
+                "memberCount": 3,
+                "assetCount": 50
+              }
+            ],
+            "query": "",
+            "mode": "members",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "s1",
+              "s3",
+              "s0",
+              "s2",
+              "s4",
+              "s5"
+            ],
+            "names": [
+              "Alpha",
+              "Bravo",
+              "Delta",
+              "Golf",
+              "Echo",
+              "Charlie"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "s0",
+                "name": "Delta",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-02-01T00:00:00Z",
+                "lastActivityAt": "2026-03-03T00:00:00Z",
+                "memberCount": 12,
+                "assetCount": 10
+              },
+              {
+                "id": "s1",
+                "name": "Alpha",
+                "createdAt": "2026-01-06T00:00:00Z",
+                "updatedAt": "2026-02-06T00:00:00Z",
+                "lastActivityAt": "2026-03-05T00:00:00Z",
+                "memberCount": 18,
+                "assetCount": 60
+              },
+              {
+                "id": "s2",
+                "name": "Golf",
+                "createdAt": "2026-01-05T00:00:00Z",
+                "updatedAt": "2026-02-05T00:00:00Z",
+                "lastActivityAt": "2026-03-02T00:00:00Z",
+                "memberCount": 9,
+                "assetCount": 30
+              },
+              {
+                "id": "s3",
+                "name": "Bravo",
+                "createdAt": "2026-01-02T00:00:00Z",
+                "updatedAt": "2026-02-02T00:00:00Z",
+                "lastActivityAt": "2026-03-06T00:00:00Z",
+                "memberCount": 15,
+                "assetCount": 20
+              },
+              {
+                "id": "s4",
+                "name": "Echo",
+                "createdAt": "2026-01-04T00:00:00Z",
+                "updatedAt": "2026-02-04T00:00:00Z",
+                "lastActivityAt": "2026-03-01T00:00:00Z",
+                "memberCount": 6,
+                "assetCount": 40
+              },
+              {
+                "id": "s5",
+                "name": "Charlie",
+                "createdAt": "2026-01-03T00:00:00Z",
+                "updatedAt": "2026-02-03T00:00:00Z",
+                "lastActivityAt": "2026-03-04T00:00:00Z",
+                "memberCount": 3,
+                "assetCount": 50
+              }
+            ],
+            "query": "",
+            "mode": "members",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "s5",
+              "s4",
+              "s2",
+              "s0",
+              "s3",
+              "s1"
+            ],
+            "names": [
+              "Charlie",
+              "Echo",
+              "Golf",
+              "Delta",
+              "Bravo",
+              "Alpha"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "s0",
+                "name": "Delta",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-02-01T00:00:00Z",
+                "lastActivityAt": "2026-03-03T00:00:00Z",
+                "memberCount": 12,
+                "assetCount": 10
+              },
+              {
+                "id": "s1",
+                "name": "Alpha",
+                "createdAt": "2026-01-06T00:00:00Z",
+                "updatedAt": "2026-02-06T00:00:00Z",
+                "lastActivityAt": "2026-03-05T00:00:00Z",
+                "memberCount": 18,
+                "assetCount": 60
+              },
+              {
+                "id": "s2",
+                "name": "Golf",
+                "createdAt": "2026-01-05T00:00:00Z",
+                "updatedAt": "2026-02-05T00:00:00Z",
+                "lastActivityAt": "2026-03-02T00:00:00Z",
+                "memberCount": 9,
+                "assetCount": 30
+              },
+              {
+                "id": "s3",
+                "name": "Bravo",
+                "createdAt": "2026-01-02T00:00:00Z",
+                "updatedAt": "2026-02-02T00:00:00Z",
+                "lastActivityAt": "2026-03-06T00:00:00Z",
+                "memberCount": 15,
+                "assetCount": 20
+              },
+              {
+                "id": "s4",
+                "name": "Echo",
+                "createdAt": "2026-01-04T00:00:00Z",
+                "updatedAt": "2026-02-04T00:00:00Z",
+                "lastActivityAt": "2026-03-01T00:00:00Z",
+                "memberCount": 6,
+                "assetCount": 40
+              },
+              {
+                "id": "s5",
+                "name": "Charlie",
+                "createdAt": "2026-01-03T00:00:00Z",
+                "updatedAt": "2026-02-03T00:00:00Z",
+                "lastActivityAt": "2026-03-04T00:00:00Z",
+                "memberCount": 3,
+                "assetCount": 50
+              }
+            ],
+            "query": "",
+            "mode": "photos",
+            "reverse": false
+          },
+          "expected": {
+            "ids": [
+              "s1",
+              "s5",
+              "s4",
+              "s2",
+              "s3",
+              "s0"
+            ],
+            "names": [
+              "Alpha",
+              "Charlie",
+              "Echo",
+              "Golf",
+              "Bravo",
+              "Delta"
+            ]
+          }
+        },
+        {
+          "fn": "filterAndSortSpaces",
+          "input": {
+            "items": [
+              {
+                "id": "s0",
+                "name": "Delta",
+                "createdAt": "2026-01-01T00:00:00Z",
+                "updatedAt": "2026-02-01T00:00:00Z",
+                "lastActivityAt": "2026-03-03T00:00:00Z",
+                "memberCount": 12,
+                "assetCount": 10
+              },
+              {
+                "id": "s1",
+                "name": "Alpha",
+                "createdAt": "2026-01-06T00:00:00Z",
+                "updatedAt": "2026-02-06T00:00:00Z",
+                "lastActivityAt": "2026-03-05T00:00:00Z",
+                "memberCount": 18,
+                "assetCount": 60
+              },
+              {
+                "id": "s2",
+                "name": "Golf",
+                "createdAt": "2026-01-05T00:00:00Z",
+                "updatedAt": "2026-02-05T00:00:00Z",
+                "lastActivityAt": "2026-03-02T00:00:00Z",
+                "memberCount": 9,
+                "assetCount": 30
+              },
+              {
+                "id": "s3",
+                "name": "Bravo",
+                "createdAt": "2026-01-02T00:00:00Z",
+                "updatedAt": "2026-02-02T00:00:00Z",
+                "lastActivityAt": "2026-03-06T00:00:00Z",
+                "memberCount": 15,
+                "assetCount": 20
+              },
+              {
+                "id": "s4",
+                "name": "Echo",
+                "createdAt": "2026-01-04T00:00:00Z",
+                "updatedAt": "2026-02-04T00:00:00Z",
+                "lastActivityAt": "2026-03-01T00:00:00Z",
+                "memberCount": 6,
+                "assetCount": 40
+              },
+              {
+                "id": "s5",
+                "name": "Charlie",
+                "createdAt": "2026-01-03T00:00:00Z",
+                "updatedAt": "2026-02-03T00:00:00Z",
+                "lastActivityAt": "2026-03-04T00:00:00Z",
+                "memberCount": 3,
+                "assetCount": 50
+              }
+            ],
+            "query": "",
+            "mode": "photos",
+            "reverse": true
+          },
+          "expected": {
+            "ids": [
+              "s0",
+              "s3",
+              "s2",
+              "s4",
+              "s5",
+              "s1"
+            ],
+            "names": [
+              "Delta",
+              "Bravo",
+              "Golf",
+              "Echo",
+              "Charlie",
+              "Alpha"
+            ]
+          }
+        }
+      ]
     }
   ]
 }
