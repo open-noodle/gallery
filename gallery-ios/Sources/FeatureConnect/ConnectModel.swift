@@ -294,13 +294,13 @@ public final class ConnectModel {
 
   private func login(_ server: FoundServer) -> Step.Login {
     let features = server.facts.features, config = server.facts.config
-    func text(_ text: String?) -> String? { text.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 } }
+    func text(_ text: String?) -> String? { text.flatMap { $0.isEmpty ? nil : $0 } }
     return Step.Login(
       address: server.address,
       // Not read is not off: a password can always be tried.
       password: features?.passwordLogin ?? true,
-      oauth: features?.oauth == true ? text(config?.oauthButtonText) ?? "OAuth" : nil,
-      message: text(config?.loginPageMessage),
+      oauth: features?.oauth == true ? text(config?.shownOAuthButton) ?? "OAuth" : nil,
+      message: text(config?.shownLoginMessage),
       mismatch: server.facts.version.flatMap { VersionMismatch(server: $0, app: speaks) },
       unknown: features == nil
     )
@@ -318,6 +318,10 @@ public final class ConnectModel {
   }
 
   private func finish(_ result: SignInResult, refused: Problem) {
+    // Only one can wait; the token of the other is given back.
+    if let given = account { Task { [signIn] in await signIn.forget(given) } }
+    if let given = pending { Task { [signIn] in await signIn.forget(given) } }
+    (account, pending) = (nil, nil)
     switch result {
     case .signedIn: reset()
     case .cancelled, .notOurs: break

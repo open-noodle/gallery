@@ -76,6 +76,10 @@ final class Startup {
 
 private struct RootView: View {
   let startup: Startup
+  @SceneStorage("connect") private var saved = ""
+
+  /// As the log has it: it is shown, copied and shared.
+  private func text(_ error: any Error) -> String { startup.base.redactor.redact("\(error)") }
 
   var body: some View {
     switch startup.state {
@@ -83,11 +87,15 @@ private struct RootView: View {
     case .starting: Color(.systemBackground).ignoresSafeArea()
     case let .failed(error):
       StartupFailureScreen(
-        failure: "\(error)",
+        failure: text(error),
         log: SharedText(name: "gallery-log.txt") { [log = startup.base.log] in
-          await log.export(about: ["start failed: \(error)"] + AppBase.about())
+          await log.export(about: ["start failed: \(text(error))"] + AppBase.about())
         },
-        retry: startup.start, copy: { UIPasteboard.general.string = "\(error)" }, clear: startup.clear
+        retry: startup.start, copy: { UIPasteboard.general.string = text(error) },
+        clear: {
+          saved = ""
+          startup.clear()
+        }
       )
     case let .ready(core): ReadyView(core: core)
     }
