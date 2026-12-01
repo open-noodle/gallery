@@ -1676,6 +1676,12 @@
   "view_person": "View person",
   "view_space": "View Space",
   "view_tag": "View tag",
+  "widget_album_empty_hint": "When your choice has no photos, the widget shows any of yours.",
+  "widget_random_description": "A photo from your library, your favorites or an album.",
+  "widget_random_title": "Random photo",
+  "widget_show_album_name": "Show album name",
+  "widget_sign_in": "Sign in to see your photos here",
+  "widget_unreachable": "The server can't be reached",
   "workflow_close_summary": "Close summary",
   "workflow_space_album_choose_space_first": "Choose a space first",
   "workflow_space_unavailable": "Space unavailable"

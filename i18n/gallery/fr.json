@@ -1675,6 +1675,12 @@
   "view_person": "Voir la personne",
   "view_space": "Afficher l'espace",
   "view_tag": "Voir l'étiquette",
+  "widget_album_empty_hint": "Quand votre choix ne contient aucune photo, le widget affiche l'une de vos photos.",
+  "widget_random_description": "Une photo de votre bibliothèque, de vos favoris ou d'un album.",
+  "widget_random_title": "Photo aléatoire",
+  "widget_show_album_name": "Afficher le nom de l'album",
+  "widget_sign_in": "Connectez-vous pour voir vos photos ici",
+  "widget_unreachable": "Le serveur est injoignable",
   "workflow_close_summary": "Fermer le résumé",
   "workflow_space_album_choose_space_first": "Choisissez d'abord un espace",
   "workflow_space_unavailable": "Espace indisponible"
