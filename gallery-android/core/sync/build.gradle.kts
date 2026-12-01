@@ -5,6 +5,7 @@ dependencies {
   implementation(project(":core:db"))
   implementation(project(":core:http"))
   implementation(libs.serialization.json)
+  testImplementation(project(":core:rest"))
   testImplementation(project(":testing:conformance"))
   testImplementation(project(":testing:fixtures"))
   testImplementation(testFixtures(project(":core:db")))
