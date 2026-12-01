@@ -2,6 +2,7 @@
   import { initInput } from '#lib/actions/focus.ts';
   import { maximumLengthSearchPeople, timeBeforeShowLoadingSpinner } from '#lib/constants.ts';
   import SearchBar from '#lib/elements/SearchBar.svelte';
+  import { LatestPeopleSearch, isPeopleSearchComplete } from '#lib/gallery/people/people-search-request.ts';
   import { handleError } from '#lib/utils/handle-error.ts';
   import { searchNameLocal } from '#lib/utils/person.ts';
   import { searchPerson, type PersonResponseDto } from '@immich/sdk';
@@ -9,8 +10,7 @@
 
   let searchedPeople: PersonResponseDto[] = [];
   let searchWord: string;
-  let abortController: AbortController | null = null;
-  let timeout: NodeJS.Timeout | null = null;
+  const requests = new LatestPeopleSearch();
 
   const search = () => {
     searchedPeopleLocal = searchNameLocal(searchName, searchedPeople, numberPeopleToSearch);
@@ -23,14 +23,8 @@
   };
 
   const cancelPreviousRequest = () => {
-    if (abortController) {
-      abortController.abort();
-      abortController = null;
-    }
-    if (timeout) {
-      clearTimeout(timeout);
-      timeout = null;
-    }
+    requests.cancel();
+    showLoadingSpinner = false;
   };
 
   interface Props {
@@ -75,30 +69,33 @@
     if (
       !force &&
       searchedPeople.length > 0 &&
-      searchedPeople.length < maximumLengthSearchPeople &&
+      isPeopleSearchComplete(searchedPeople.length, withSharedSpaces) &&
       searchName.startsWith(searchWord)
     ) {
       search();
       return;
     }
-    cancelPreviousRequest();
-    abortController = new AbortController();
-    timeout = setTimeout(() => (showLoadingSpinner = true), timeBeforeShowLoadingSpinner);
+    const query = searchName;
+    const timeout = setTimeout(() => (showLoadingSpinner = true), timeBeforeShowLoadingSpinner);
+    let isLatest = true;
     try {
-      const data = await searchPerson(
-        { name: searchName, ...(withSharedSpaces && { withSharedSpaces }) },
-        { signal: abortController?.signal },
+      const result = await requests.run(
+        (signal) => searchPerson({ name: query, ...(withSharedSpaces && { withSharedSpaces }) }, { signal }),
+        { immediate: force },
       );
-      searchedPeople = data;
-      searchWord = searchName;
+      isLatest = result !== undefined;
+      if (result) {
+        searchedPeople = result.value;
+        searchWord = query;
+      }
     } catch (error) {
       handleError(error, $t('errors.cant_search_people'));
     } finally {
       clearTimeout(timeout);
-      timeout = null;
-      abortController = null;
-      showLoadingSpinner = false;
-      search();
+      if (isLatest) {
+        showLoadingSpinner = false;
+        search();
+      }
     }
   }
 </script>
