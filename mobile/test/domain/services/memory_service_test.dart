@@ -33,7 +33,7 @@ void main() {
 
     // The local sync DB is owner-scoped: `memory` / `memory_asset` only ever stream rows
     // whose ownerId is the viewer, so a Space-shared memory never reaches it.
-    when(() => mockRepository.getAll(any())).thenAnswer((_) async => [memory('own-memory')]);
+    when(() => mockRepository.getAll(any(), birthdaysFirst: true)).thenAnswer((_) async => [memory('own-memory')]);
     when(
       () => mockApiRepository.getMemoryLane(),
     ).thenAnswer((_) async => [memory('own-memory'), memory('shared-memory', ownerId: 'space-owner')]);
@@ -47,7 +47,7 @@ void main() {
 
       expect(result.map((m) => m.id), ['own-memory', 'shared-memory']);
       verify(() => mockApiRepository.getMemoryLane()).called(1);
-      verifyNever(() => mockRepository.getAll(any()));
+      verifyNever(() => mockRepository.getAll(any(), birthdaysFirst: true));
     });
 
     test('falls back to the local sync DB when the server fetch fails', () async {
@@ -56,7 +56,7 @@ void main() {
       final result = await sut.getMemoryLane('user-1');
 
       expect(result.map((m) => m.id), ['own-memory']);
-      verify(() => mockRepository.getAll('user-1')).called(1);
+      verify(() => mockRepository.getAll('user-1', birthdaysFirst: true)).called(1);
     });
 
     // "No memories today" is a valid answer, not a failure. Falling back here would surface
@@ -67,7 +67,7 @@ void main() {
       final result = await sut.getMemoryLane('user-1');
 
       expect(result, isEmpty);
-      verifyNever(() => mockRepository.getAll(any()));
+      verifyNever(() => mockRepository.getAll(any(), birthdaysFirst: true));
     });
   });
 
