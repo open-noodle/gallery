@@ -24,7 +24,8 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | 2 skeleton | Code complete: package, module graph and source rules as tests, app and three extension targets (not embedded until their slice), shared types, API client (`tools/openapi.mjs`), strings (`tools/strings.mjs`), motion tokens, log with redaction, privacy manifest, CI workflow (**never run**) |
 | 4 fixtures, ledger | Code complete, merged 2026-12-01. Action rules (857 + 17,920 + 41 cases), search state (552 contracts) and cleanup sessions (76) in `CoreModel` and `CoreREST`; ledger in `parity/`; `FixtureCoverageTests` fails on anything new in the shared fixtures. Also done early: 16.2, 16.9, 16.10, the logic of 21 and 39, people sort, folders, stack rule, memory titles (facts and key, not words) |
 | 6a database | Code complete, merged 2026-12-01 (236 tests, numbers in `specs/research/2026-12-01-native-ios-database-spike.md`, none from a device) |
-| 3, 5, 13 (grid), 6b to 6d, 7 | With agents, on `feat/native-ios-s13`, `-s5`, `-s6`, `-s7` |
+| 5 sign-in | Built, merged 2026-12-01 (343 tests on its branch, 12 cases against real servers). **Not closed: the two attack rounds.** Open: language picker, links waiting for a sign-in, translated Info.plist texts; never run: certificate import in its screen, share sheet, startup failure's clear and retry |
+| 3, 13 (grid), 6b to 6d, 7 | With agents, on `feat/native-ios-s13`, `-s6`, `-s7`; the first attack on 5 on `-s5-attack` |
 
 ## Working in parallel
 
@@ -39,9 +40,18 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 | 40.4 text search on the device | Not decided |
 | Aspect-ratio search filter | Not decided |
 | Approval of feel, device checks, TestFlight | Collected for the milestones |
+| Device checks of 5 | Local network prompt and denial, fingerprint on Wi-Fi, VPN and cellular, a start before first unlock, certificate import, VoiceOver |
+| Wording of the local network permission | English only so far |
 | Pushing, merging | Never without asking |
 
 ## Surprises
+
+- **`URLSession` sends a broken GET again by itself, twice, on new connections.** Nothing turns it off. Mitigated (changes of network and session cancel what runs, the background cancels plain-http GETs, answers from another network are not believed); milliseconds remain. A relay inside the process would close it: decided after the attack.
+- `NWPath` has no DNS servers: the network fingerprint is gateways and subnet.
+- A locked keychain fails the start instead of ending the session: iOS may start the app before the first unlock.
+- Building without signing gives no entitlements; build ad hoc (`CODE_SIGN_IDENTITY=-`) to use the app on a simulator.
+- Without `CFBundleLocalizations` the system mirrors nothing.
+- Stock Immich 3.4.2 is warned about as too old, by Android's version rule, in both apps.
 
 - **SwiftPM caches the manifest.** A new `Tests/<X>Tests` folder is not seen and `swift test` passes without running it. Always `--manifest-cache none`, and check that the suite appears.
 - `fullfsync` is on: `synchronous=FULL` alone stays in an Apple drive's cache. A commit costs about 4 ms.

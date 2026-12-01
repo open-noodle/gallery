@@ -16,7 +16,28 @@ public final class Redactor: Sendable {
   public func remember(_ secret: String) {
     // Anything shorter would take ordinary words out of the log.
     guard secret.count >= 4 else { return }
-    known.withLock { _ = $0.secrets.insert(secret) }
+    known.withLock { $0.secrets.formUnion(Self.forms(secret)) }
+  }
+
+  /// Host, proxy password and path.
+  public func remember(_ server: ServerURL) {
+    let path = server.path.split(separator: "/").filter { $0 != "api" }.joined(separator: "/")
+    [server.host, server.password, path].forEach(remember)
+  }
+
+  /// As it is, and as URLs, JSON and headers write it.
+  private static func forms(_ secret: String) -> Set<String> {
+    var forms: Set = [secret, Data(secret.utf8).base64EncodedString()]
+    let encoded = ServerURL.encode(secret)
+    forms.formUnion([encoded, encoded.replacingOccurrences(of: "%20", with: "+")])
+    for options: JSONEncoder.OutputFormatting in [[], .withoutEscapingSlashes] {
+      let encoder = JSONEncoder()
+      encoder.outputFormatting = options
+      guard let json = try? String(decoding: encoder.encode(secret), as: UTF8.self).dropFirst().dropLast() else { continue }
+      forms.insert(String(json))
+      forms.insert(json.utf16.map { $0 < 0x80 ? String(UnicodeScalar(UInt8($0))) : "\\u" + String(format: "%04x", $0) }.joined())
+    }
+    return forms
   }
 
   /// Also where the value is too short to be looked for everywhere.
@@ -27,13 +48,14 @@ public final class Redactor: Sendable {
 
   public func redact(_ text: String) -> String {
     let (secrets, headers) = known.withLock { ($0.secrets, $0.headers) }
-    var out = text
+    // Whole URLs before the hosts in them, or their paths would be left.
+    var out = Self.url.apply(text)
     for secret in secrets.sorted(by: { $0.count > $1.count }) {
       out = out.replacingOccurrences(of: secret, with: "<redacted>", options: .caseInsensitive)
     }
     for (name, value) in headers {
       let n = NSRegularExpression.escapedPattern(for: name), v = NSRegularExpression.escapedPattern(for: value)
-      out = Rule(#"(?i)(?<![\w-])(\#(n)["']?\s*[:=]\s*)\#(v)(?![\w-])"#, "$1<redacted>").apply(out)
+      out = Rule(#"(?i)(?<![\w-])(\#(n)["']?\s*[:=]\s*["']?)\#(v)(?![\w-])"#, "$1<redacted>").apply(out)
     }
     for rule in Self.rules { out = rule.apply(out) }
     return out
@@ -61,10 +83,11 @@ public final class Redactor: Sendable {
   // A match starts only where a word does and every part has a limit: a long word must not be tried from each letter.
   private static let host = #"[\w-]{1,63}(?:\.[\w-]{1,63}){0,126}"#
 
+  private static let url = Rule(#"(?i)\b([a-z][a-z0-9+.-]{0,30})://[^\s"'<>)\]}]+"#, "$1://<address>")
+
   private static let rules = [
     Rule(#"(?i)\b(authorization|proxy-authorization|cookie|set-cookie|x-api-key|x-immich-[\w-]+)(["']?\s*[:=]\s*)[^\r\n]+"#, "$1$2<redacted>"),
     Rule(#"(?i)\b(bearer|basic)\s+[\w+/=.~-]+"#, "$1 <redacted>"),
-    Rule(#"(?i)\b([a-z][a-z0-9+.-]{0,30})://[^\s"'<>)\]}]+"#, "$1://<address>"),
     Rule(#"(?i)(["'?&\s{,(]|^)(\#(secretFields))(["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s"'&,})\]]+)"#, "$1$2$3<redacted>"),
     Rule(#"(?i)\b(host(?:name)?)(\s+"?)[\w-]+(?:\.[\w-]+)*(?=["\s:,/]|$)(?!\s+(?:is|was|name)\b)"#, "$1$2<address>"),
     Rule(#"(?<![\w.-])\#(host)/(?=\d{1,3}(?:\.\d{1,3}){3})"#, ""),

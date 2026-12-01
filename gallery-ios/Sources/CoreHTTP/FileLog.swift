@@ -30,9 +30,15 @@ public final class FileLog: AppLog {
     let at = now()
     let cause = error.map { "\n\(type(of: $0)): \($0)" } ?? ""
     queue.async { [self] in
-      let line = "\(at.ISO8601Format()) \(lvl.letter) \(tag): \(redactor.redact(message + cause))\n"
+      let line = "\(at.ISO8601Format()) \(lvl.letter) \(tag): \(Self.oneEntry(redactor.redact(message + cause)))\n"
       append(Data(line.utf8))
     }
+  }
+
+  /// Whatever its text is, it does not look like another entry.
+  private static func oneEntry(_ text: String) -> String {
+    let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+    return lines.enumerated().map { $0 > 0 && $1.first?.isNumber == true ? "  " + $1 : $1 }.joined(separator: "\n")
   }
 
   /// A log that cannot be written is not a reason to fail.

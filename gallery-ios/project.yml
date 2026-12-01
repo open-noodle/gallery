@@ -45,6 +45,8 @@ targets:
         NSPhotoLibraryUsageDescription: Gallery shows the photos on this device and backs up the albums you choose.
         # The app offers the picker itself, under limited access (7.1).
         PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
+        # The app's locales, or the system lays nothing out from right to left and offers no language for the app in Settings.
+        CFBundleLocalizations: [en, ar, eu, be, bn, pt-BR, bg, ca, yue-Hant, zh-Hans, zh-Hant, hr, cs, da, nl, en-GB, et, fil, tl, fi, fr, gl, de, el, he, hi, hu, id, it, ja, kab, kxm, ko, lv, lt, lmo, mn, mi, ne, nb-NO, pl, pt, ro, ru, sr-Cyrl, sr-Latn, sk, sl, es, swg, sw, sv, ta, te, th, tr, uk, vi]
         UILaunchScreen: {}
         CADisableMinimumFrameDurationOnPhone: true
         UIApplicationSupportsIndirectInputEvents: true

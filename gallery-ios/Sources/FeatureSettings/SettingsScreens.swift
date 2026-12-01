@@ -236,6 +236,7 @@ struct HeadersScreen: View {
   @State private var failed = false
   @Environment(\.strings) private var tr
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var phase
 
   init(connection: any ConnectionSettings, origin: String) {
     self.connection = connection
@@ -265,6 +266,8 @@ struct HeadersScreen: View {
       }
     }
     .formWidth()
+    // The values are secrets, and the system keeps a picture of what is on the screen when the app leaves it.
+    .opacity(phase == .active ? 1 : 0)
     .navigationTitle(tr(S.headers_settings_tile_title))
     .inlineTitle()
     .toolbar {

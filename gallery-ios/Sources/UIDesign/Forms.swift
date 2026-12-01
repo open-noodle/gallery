@@ -136,9 +136,19 @@ public struct SharedText: Transferable {
   }
 }
 
+private struct FormWidth: ViewModifier {
+  @State private var margin: CGFloat?
+
+  func body(content: Content) -> some View {
+    content
+      .contentMargins(.horizontal, margin, for: .scrollContent)
+      .onGeometryChange(for: CGFloat?.self) { $0.size.width > 660 ? ($0.size.width - 620) / 2 : nil } action: { margin = $0 }
+  }
+}
+
 extension View {
-  /// A form in the middle of a wide window.
-  public func formWidth() -> some View { frame(maxWidth: 620).frame(maxWidth: .infinity) }
+  /// A form in the middle of a wide window, its background over all of it.
+  public func formWidth() -> some View { modifier(FormWidth()) }
 
   public func inlineTitle() -> some View {
     #if os(iOS)

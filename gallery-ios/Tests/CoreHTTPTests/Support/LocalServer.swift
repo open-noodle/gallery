@@ -46,7 +46,8 @@ struct Reply: Sendable {
   }
 
   static func json(_ body: String, _ code: Int = 200) -> Reply {
-    Reply(code: code, headers: [("Content-Type", "application/json; charset=utf-8")], body: Data(body.utf8))
+    // A server numbers what it refuses.
+    Reply(code: code, headers: [("Content-Type", "application/json; charset=utf-8")] + (code < 400 ? [] : [("X-Correlation-ID", "1")]), body: Data(body.utf8))
   }
 
   static func page(_ code: Int = 200) -> Reply {
@@ -78,8 +79,14 @@ final class LocalServer: Sendable {
   let port: UInt16
   let isSecure: Bool
 
-  init(identity: TestIdentity? = nil, requiresClient: Bool = false) async throws {
-    let options: NWProtocolTLS.Options? = try identity.map { try Self.tls($0, requiresClient) }
+  init(
+    identity: TestIdentity? = nil, requiresClient: Bool = false, newestTLS: tls_protocol_version_t? = nil, onClient: @escaping @Sendable () -> Void = {}
+  ) async throws {
+    let options: NWProtocolTLS.Options? = try identity.map { try Self.tls($0, requiresClient, onClient) }
+    if let newestTLS, let options {
+      sec_protocol_options_set_min_tls_protocol_version(options.securityProtocolOptions, newestTLS)
+      sec_protocol_options_set_max_tls_protocol_version(options.securityProtocolOptions, newestTLS)
+    }
     let parameters = NWParameters(tls: options)
     parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
     listener = try NWListener(using: parameters)
@@ -90,13 +97,16 @@ final class LocalServer: Sendable {
     box.set { [weak self] in self?.accept($0) }
   }
 
-  private static func tls(_ identity: TestIdentity, _ requiresClient: Bool) throws -> NWProtocolTLS.Options {
+  private static func tls(_ identity: TestIdentity, _ requiresClient: Bool, _ onClient: @escaping @Sendable () -> Void) throws -> NWProtocolTLS.Options {
     let options = NWProtocolTLS.Options()
     guard let local = sec_identity_create(identity.identity) else { throw URLError(.secureConnectionFailed) }
     sec_protocol_options_set_local_identity(options.securityProtocolOptions, local)
     if requiresClient {
       sec_protocol_options_set_peer_authentication_required(options.securityProtocolOptions, true)
-      sec_protocol_options_set_verify_block(options.securityProtocolOptions, { _, _, done in done(true) }, DispatchQueue(label: "verify"))
+      sec_protocol_options_set_verify_block(options.securityProtocolOptions, { _, _, done in
+        onClient()
+        done(true)
+      }, DispatchQueue(label: "verify"))
     }
     return options
   }
