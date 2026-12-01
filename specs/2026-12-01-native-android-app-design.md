@@ -1,7 +1,7 @@
 # Native Android app: design and slices
 
 **Date:** 2026-12-01
-**Status:** Approved by the owner 2026-12-01, after a six-part review. Slices 1 to 9 started that day. Open: D5, D6, D9 to D12, all answered in the prototype.
+**Status:** Approved by the owner 2026-12-01, after a six-part review. Slices 1 to 9 started that day. Section 4.12 (offline) added the same day at the owner's request. Open: D13 and D14; D5, D6 and D9 to D12 are answered in the prototype.
 **Input:** [`research/2026-12-01-native-android-prototype.md`](./research/2026-12-01-native-android-prototype.md), prototype code in `prototypes/native-android/`.
 **Read against:** `main` at `e7b3b79b795` and `rebase/upstream-rolling-v4.0`. Claims about today's app come from reading code, not running it, unless marked measured. Nothing in this spec has been tried on a device yet.
 
@@ -20,6 +20,7 @@ A native Android app for Gallery (Kotlin, custom-drawn timeline, Compose around 
 | Owner | The Library page gets redesigned |
 | Owner | The core is our own. Plan as if none of Immich's core will ever be public, but keep the option to switch later (3.1, 4.10) |
 | Owner | Animation makes everything feel premium and very satisfying (section 6) |
+| Owner | The app works well while offline and shows photos taken while offline (4.12) |
 | Owner | The timeline decisions in section 2 of the prototype report are requirements |
 
 | Owner | Replacing the Flutter app in place comes only after a long period of testing and is **not part of this spec** (3.2) |
@@ -31,14 +32,15 @@ Everything else was proposed here and approved as a whole.
 1. No photo is ever lost or silently left behind, and the user can see that at any time.
 2. Timeline, viewer, albums and spaces are fast enough that nobody notices loading (section 9).
 3. Everything in the parity tables (section 7, appendices A to C) exists, or is listed with a reason.
-4. Every touch gets an immediate, physical answer (section 6).
+4. Without a server, everything already on the device stays fast and usable, and new photos appear at once (4.12).
+5. Every touch gets an immediate, physical answer (section 6).
 
 ### Non-goals
 
 - iOS. It stays on Flutter. Taking Immich's native iOS app is a separate project.
 - Replacing the installed Flutter app. Notes for that later spec: [`research/2026-12-01-native-android-replacement-notes.md`](./research/2026-12-01-native-android-replacement-notes.md).
 - New server features. If a slice needs a server change, stop and raise it.
-- An offline queue for edits. Today's app has none. Viewing offline is in scope.
+- Editing while offline beyond D13. Search offline. Both need the server today.
 - Resumable uploads. The server has no endpoint for them.
 - Features the Flutter app lacks on mobile: video trimming, color adjustment, person merge and hide, app lock, a Tags page, picture-in-picture.
 - Passkeys. Gallery's Flutter build has them switched off (`mobile/lib/gallery/passkeys.dart`).
@@ -169,8 +171,8 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 3. Every type the app requests, and every entity type those can return, has a decoder and handler, enforced by an enum test.
 4. Declared `features.syncRequestTypes` beat version checks; absent is not empty; where nothing is declared, today's version rules apply.
 5. Pruning runs only after `SyncCompleteV1` with a known user, over six paths: owner, partner, album, space, space album, space library. Types are never pruned on an incomplete stream, and a stream without `SyncCompleteV1` is incomplete (today it counts as success).
-6. `SyncResetV1` clears remote and fork tables and no device table. Links from device albums to server albums are stored per `AccountKey`, survive, are unusable until a complete sync, and are dropped only when a complete sync proves the album gone (today a reset loses them).
-7. One writer at a time, one process. A new session clears remote tables before its first stream.
+6. `SyncResetV1` replaces remote and fork data and no device table. Existing rows are marked stale and **stay visible** until the resync's `SyncCompleteV1`, then whatever was not seen again is removed. Today the tables are emptied first, so after a month offline the timeline would go blank while it reloads. Rows marked stale never count as backed up. Links from device albums to server albums are stored per `AccountKey`, survive, are unusable until a complete sync, and are dropped only when a complete sync proves the album gone (today a reset loses them).
+7. One writer at a time, one process. A new session for another account clears remote tables before its first stream.
 8. Websocket, foreground only: upload-ready batched (5 s, at most 10 s), edit-ready awaited by the editor, config updates refresh capabilities.
 9. **Sign-out** turns backup off and clears token, PIN, widget credentials, endpoint switching and its consent; it keeps hashes, server address, headers, certificate. Album choices are offered again only to the same `AccountKey`. **A 401** counts only from a host already verified as this account's server; another machine at the local address proves nothing. It ends the session and clears account data, PIN and widget token, but keeps backup on for the same account to resume. A late 401 for an old token changes nothing.
 10. Server config and the user's synced preferences drive the screens: trash on/off and days, external domain, map styles, update notices; ratings, tags, memories, minimum faces.
@@ -290,6 +292,62 @@ Codecs could be swapped alone; device index, sync, database and timeline queries
 
 From `i18n/` plus the overlay, branded by `branding/i18n/`, formatted at runtime as ICU messages (plurals, nested selects and tags exceed plain Android resources). Every listed locale with BCP-47 mapping; English per missing key. New strings follow the nine-locale rule.
 
+### 4.12 Offline
+
+**Offline means the server cannot be reached**, whatever the cause: no network, no internet, VPN down, server off, or on another network. Being online without the server is offline; a home server on a Wi-Fi without internet is online.
+
+**Rule: the device is enough.** Every screen draws from local data first and never waits for the server. The network only adds.
+
+**Start and session**
+
+- A cold start opens the timeline from the database with no network call before the first photos. Offline costs no more than online (section 9).
+- The device scan starts by itself, not after a sync attempt (today it follows one).
+- An unreachable server never signs anyone out and never shows the sign-in screen. Only a confirmed 401 does (4.4, rule 9).
+- After one failure, requests fail at once instead of each waiting for its own timeout. A probe with backoff, or any network change, tries again. At most 5 s pass before a foreground screen is known to be offline.
+
+**Photos taken while offline**
+
+- They are in the timeline within **2 seconds** of returning to the app, or while it is open: the media store is observed, and the row is written before hashing.
+- They sit in the right day, from their own time and zone, with videos, motion photos, screenshots, bursts and edits, and open at full quality. Deleting or editing one elsewhere on the phone updates it too.
+- Today a device photo shows only when its album is selected for backup. Here the **camera folder always shows** unless the user excludes it, with backup on, off or never set up (D14). Other albums follow the backup choice, as today.
+- Each shows "not backed up yet". Hashing goes on offline, so a copy the server already has merges without it.
+- On reconnect: sync, then hash what is left, then upload. Each photo keeps its place and identity throughout (`AssetRef`): no duplicate, no flicker, no jump, and an open viewer stays open.
+- Survives app kill, reboot, time zone change, and weeks without a server. The plan waits as "server unreachable"; nothing is lost because nothing but facts was stored (4.5).
+
+**What works without the server**
+
+| Surface | Offline |
+| --- | --- |
+| Timeline, Years, Months, scrubber | Fully. Photos not cached show their color, then thumbhash |
+| Viewer | Device copy at full quality; else the cached preview; else the thumbnail, with "full size not on this device". Videos play from the device or cache; otherwise the poster and that note |
+| Albums, spaces, space albums, favorites, archive, trash, places, partner photos | Fully to browse, from synced data |
+| Space members and roles, shared links, activity | Last known content, or "needs the server". Editing hidden |
+| People | Last known page and faces; a person's photos that are synced |
+| Memories | Last loaded lane |
+| Map | Photos on the map; tiles only where cached |
+| On this device, sharing device copies, set as | Fully |
+| Search, cleanup, folders, editor, cast, depth scenes | Say they need the server, with the rest of the app one tap away |
+| Locked folder | Closed: opening it needs the server |
+| Backup status | True, with the time of the last contact |
+
+**Actions.** An action that needs the server is shown disabled with "Offline" instead of failing after a wait. Device-only actions work. Deleting a device copy needs a live check, so it is disabled. If D13 is accepted, favorite, archive and add to album are applied at once, stored in an outbox per `AccountKey`, shown as pending, and sent in order on reconnect; one the server refuses is undone with a message. Delete, move, sharing and role changes are never queued.
+
+**Being told.** One quiet "Offline" mark in the header, and no repeated toasts or dialogs. Going back online makes no noise either.
+
+**Cache**
+
+- Thumbnails and previews have separate limits (1 GB each to start, as a setting) and evict the least recently used. Offline nothing is evicted to make room for what cannot load.
+- On charger and unmetered network the newest 5,000 thumbnails and the recent memories and favorites are fetched ahead.
+- The system may clear caches when storage is low; the timeline then shows colors and thumbhashes and keeps working.
+- Keeping whole albums on the device is a later idea, not in this spec.
+
+**Proof**
+
+- Every screen's definition of done includes: opened offline from a cold start, lost the server while open, got it back while open.
+- **The offline day**, on both devices, before Milestone 1: no server for a day; take 50 photos including bursts, videos, motion photos, an edit, a screenshot and a deletion; change time zone; kill the app; reboot; browse everything above. Reconnect: each photo appears once, is uploaded once, nothing moved, Verify shows nothing missing.
+- A server that times out, one that refuses, a captive portal answering for it, and a slow trickle each have a test. A captive portal's page is never taken for an answer.
+- A month offline: reset and resync without the timeline ever going blank.
+
 ## 5. User interface
 
 ### 5.1 Already settled
@@ -307,7 +365,7 @@ Open from the report: pinch direction in Months and Years; headings at dense lev
 
 ### 5.2 To prototype
 
-The prototype grows into a clickable app on bundled fake data, with a hidden panel that switches states: first run, empty, loading, offline, syncing, every backup state, permission lost and partial, viewer role, 200,000 photos, light, dark, right-to-left, reduced motion. Benchmarked from day one. It stays throwaway: code is ported deliberately in later slices, with tests.
+The prototype grows into a clickable app on bundled fake data, with a hidden panel that switches states: first run, empty, loading, offline, syncing, every backup state, photos taken while offline and waiting, permission lost and partial, viewer role, 200,000 photos, light, dark, right-to-left, reduced motion. Benchmarked from day one. It stays throwaway: code is ported deliberately in later slices, with tests.
 
 | Part | Screens |
 | --- | --- |
@@ -518,7 +576,7 @@ Speed lost on viewer dismiss, recoil and details; zoom hard-clamped and pan with
 | Extras | Spatial Scene, video person moments | 38 |
 | Cleanup | Overview, rewind, queues, series, year, day photos | 39 |
 
-**Deliberate changes** (ledger status `changed`): the People shelf includes space people; landscape keeps grouping and display options (today the rail has neither); adding photos to a space uploads device-only ones (today they are dropped silently); the space page opens offline (today an error); widgets send custom headers (today they do not); device-album links survive a sync reset; incomplete streams are not success.
+**Deliberate changes** (ledger status `changed`): the People shelf includes space people; landscape keeps grouping and display options (today the rail has neither); adding photos to a space uploads device-only ones (today they are dropped silently); the space page opens offline (today an error); widgets send custom headers (today they do not); the camera folder always shows (D14); a sync reset keeps the timeline visible; device-album links survive a sync reset; incomplete streams are not success.
 
 **Not carried:** passkeys; iCloud features; the unreachable media summary pages; upstream's demo-login gesture; the unused `LocalFilesManagerPlugin`.
 
@@ -561,7 +619,8 @@ On `main`: 372 test files, about 3,170 cases (v4.0 has slightly more). Dart cann
 | Memory while uploading in the background | 200 MB, revised after measuring; also under the Android 17 memory limiter |
 | Index: full build at 200,000, incremental patch | 400 ms off the main thread, 16 ms. To be confirmed in slice 6a |
 | Years and Months | no worse than `6-months-density`, then improve |
-| Cold start to first photos | from a Flutter baseline measured in slice 13 |
+| Cold start to first photos | from a Flutter baseline measured in slice 13; offline the same within 10% |
+| A new device photo visible | 2 s |
 | Grid and transitions **while** syncing, hashing and uploading | same as idle |
 | Backup | time, battery and memory for 1,000 photos; scan of 50,000. Baselines in 7 to 9 |
 | App size | recorded from slice 2 |
@@ -579,7 +638,7 @@ On `main`: 372 test files, about 3,170 cases (v4.0 has slightly more). Dart cann
 
 The delivery order and its gates, kept here as a recorded exception to the `specs/` rule because other sections cite the numbers (as existing designs do). Step-by-step plans live outside `specs/`.
 
-**A slice is done when:** it runs in portrait, landscape, split screen and tablet; light, dark, right-to-left; TalkBack walk-through; its states exist (empty, loading, offline, error, permission); its ledger rows and its rows in appendices A to C are closed; its motion is approved (6.10); its benchmarks pass; its own settings ship with it; it survives process death.
+**A slice is done when:** it runs in portrait, landscape, split screen and tablet; light, dark, right-to-left; TalkBack walk-through; its states exist (empty, loading, error, permission) and it passes the offline check (4.12); its ledger rows and its rows in appendices A to C are closed; its motion is approved (6.10); its benchmarks pass; its own settings ship with it; it survives process death.
 
 **Previews** use their own key, shared as APKs; Play internal testing from Milestone 2, with the photo, foreground-service, background-location and data-safety declarations prepared before, and the preview id registered for developer verification before 2027.
 
@@ -597,8 +656,8 @@ The delivery order and its gates, kept here as a recorded exception to the `spec
 | # | Slice | Done when |
 | --- | --- | --- |
 | 5 | **Connect.** 5a session, password, transport, log export. 5b OAuth, mTLS, headers, older servers. A plain sign-in screen until P10 | Works with Gallery main, a Gallery without declared sync types, and stock Immich; sign-out and 401 rules tested |
-| 6 | **Sync.** 6a database spike and schema. 6b upstream assets and albums, ack, reset. 6c fork streams. 6d people, memories, rest, prune, websocket, config and preferences, scale | Recorded streams give equal exports in both apps; conformance suite started; 100k-row test passes |
-| 7 | **Device index and hashing** | Tests for every rule in 4.5: version, generation, same-second edits, moves, volumes, permission lost and partial. The Flutter-database reader is built here: hashes and choices equal Flutter's on the owner's phone. Needs the Flutter database export, hidden in release builds today (`sync_status_and_actions.dart`): **one small Flutter change ships first** |
+| 6 | **Sync.** 6a database spike and schema (rows can be marked stale). 6b upstream assets and albums, ack, reset. 6c fork streams. 6d people, memories, rest, prune, websocket, config and preferences, scale, reachability | A reset never empties the visible tables; recorded streams give equal exports in both apps; conformance suite started; 100k-row test passes |
+| 7 | **Device index and hashing** | Works with no server at all; a new photo is in the index within 2 s of being taken with the app open, or of returning. Tests for every rule in 4.5: version, generation, same-second edits, moves, volumes, permission lost and partial. The Flutter-database reader is built here: hashes and choices equal Flutter's on the owner's phone. Needs the Flutter database export, hidden in release builds today (`sync_status_and_actions.dart`): **one small Flutter change ships first** |
 | 8 | **Upload engine.** 8a spike of transfer jobs, quotas and vendor limits on devices. 8b journal, plan, check, upload, fault hooks. 8c edits, stacking, manual | Every row of both tables in 4.5 has a test; the plan equals Flutter's on the owner's phone or each difference is explained |
 | 9 | **Background backup** | Device matrix (D8): photo with app closed, reboot, doze, networks (metered, unmetered, VPN, Wi-Fi without internet), charger, app left mid-upload, long first backup; force stop and hibernation recover on next open |
 | 10 | **Backup screens.** 10a status and first run (before the soak). 10b options, failures, verify, notices | Every state reachable, its sentence true |
@@ -611,7 +670,7 @@ The delivery order and its gates, kept here as a recorded exception to the `spec
 | # | Slice | Contains |
 | --- | --- | --- |
 | 12 | **Shell** | Dock, rail, headers, back, account sheet, read-only mode, theme and haptics settings. Search button hidden until 21 |
-| 13 | **Timeline: All.** 13a source, snapshots, incremental updates. 13b grid and accessibility. 13c space rules, stacks, hides, badges. 13d disk cache, pages at large levels, performance closure | Also measured on a real large library |
+| 13 | **Timeline: All.** 13a source, snapshots, incremental updates. 13b grid and accessibility. 13c space rules, stacks, hides, badges. 13d disk cache, pages at large levels, performance closure | Photos taken offline appear and merge (4.12). Also measured on a real large library |
 | 14 | **Years, Months, scrubber, library view** | Density persists, seeded from tiles per row |
 | 15 | **Viewer** | With stack strip |
 | 16 | **Actions.** 16a selection, eligibility, mutations, undo. 16b favorite, archive, trash, restore, stack. 16c share, download, tasks. 16d device delete (gated) | Appendix B is enforced as a fixture and extended by every later slice |
@@ -620,7 +679,7 @@ The delivery order and its gates, kept here as a recorded exception to the `spec
 | 19 | **Space albums and folders** | |
 | 20 | **Library** | The new page; sections for later slices hidden |
 
-**Milestone 1: the owner uses it every day.**
+**Milestone 1: the owner uses it every day**, after the offline day passes.
 
 ### Stage 3: find and share
 
@@ -676,6 +735,8 @@ Order within stages 3 and 4 is free, except: 23 after 22; 23's location parts af
 | D10 | Dock: tinted, or blurred glass on Android 12+? | Tinted unless blur passes the benchmark |
 | D11 | Viewer back: pulled towards its tile (prototype) or the platform's 90% preview? | Towards the tile, with the platform's curve |
 | D12 | Reduced motion: keep short fades, or nothing at all? | Keep short fades |
+| D13 | While offline, queue favorite, archive and add to album? Today's app queues nothing | Yes, as slice 16e after the rest of 16; everything else stays disabled offline |
+| D14 | Show the camera folder in the timeline even when it is not selected for backup? (4.12) | Yes |
 
 ## 13. Left to the builder
 
