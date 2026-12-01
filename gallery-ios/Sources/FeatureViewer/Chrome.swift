@@ -4,6 +4,7 @@ import GalleryStrings
 import Observation
 import UIKit
 import UIMotion
+import UITimeline
 
 /// What the bars show.
 struct ChromeState {
@@ -14,7 +15,12 @@ struct ChromeState {
   var motion: Bool?
   var offline = false
   var isOn = Set<ViewerItemID>()
+  var titles: [ViewerItemID: StringKey] = [:]
   var readOnly = false
+
+  @MainActor func title(_ item: ViewerItem) -> StringKey {
+    isOn.contains(item.id) ? item.onTitle ?? item.title : titles[item.id] ?? item.title
+  }
 }
 
 /// The system's glass buttons around the photo.
@@ -111,7 +117,7 @@ final class Chrome: UIView {
         let name = on ? item.symbol + ".fill" : item.symbol
         v.configuration?.image = UIImage(systemName: name, withConfiguration: Self.symbol) ?? UIImage(systemName: item.symbol)
         v.configuration?.baseForegroundColor = on ? .systemPink : .white
-        let text = strings(on ? item.onTitle ?? item.title : item.title)
+        let text = strings(s.title(item))
         v.accessibilityLabel = text
         v.largeContentTitle = text
         let off = s.offline && item.needsServer
@@ -140,12 +146,12 @@ final class Chrome: UIView {
       return UIAction(title: strings(S.details), image: UIImage(systemName: "info.circle")) { [weak self] _ in self?.info() }
     }
     guard let item = items[id], let s = state else { return nil }
-    let off = s.offline && item.needsServer, on = s.isOn.contains(id)
+    let off = s.offline && item.needsServer
     var attributes: UIMenuElement.Attributes = []
     if off { attributes.insert(.disabled) }
     if item.isDestructive { attributes.insert(.destructive) }
     return UIAction(
-      title: strings(on ? item.onTitle ?? item.title : item.title), subtitle: off ? strings(S.offline) : nil,
+      title: strings(s.title(item)), subtitle: off ? strings(S.offline) : nil,
       image: UIImage(systemName: item.symbol), attributes: attributes
     ) { [weak self] _ in self?.perform(id) }
   }

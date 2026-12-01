@@ -11,13 +11,15 @@ import UIMotion
 import UITimeline
 
 /// The viewer over the bundled library, with everything another slice brings as a stand-in.
-@MainActor final class Viewing: ViewerLibrary, ViewerPictures, ViewerVideos {
+@MainActor final class Viewing: ViewerLibrary, ViewerPictures, ViewerVideos, SelectionLibrary {
   let timeline: Timeline
   let surface: TimelineSurface
   private(set) var services: ViewerServices!
   private(set) var readiness: ViewerReadiness!
   private(set) weak var open: ViewerController?
   nonisolated let state: Mutex<State>
+  private nonisolated let isTrash: Bool
+  private nonisolated let isArchive: Bool
   private let options: Options
 
   struct State: Sendable {
@@ -31,6 +33,10 @@ import UITimeline
   init(_ t: Timeline, _ o: Options) {
     timeline = t
     options = o
+    isTrash = o.surface == "trash"
+    isArchive = o.surface == "archive"
+    t.isTrash = isTrash
+    t.isArchive = isArchive
     surface = TimelineSurface(t.model)
     state = Mutex(State(account: t.account, offline: o.offline, slow: o.loads))
     let s = ViewerServices(
@@ -51,7 +57,6 @@ import UITimeline
       c.isInLockedView = o.kind == "locked"
       return c
     }
-    s.items = stand()
     readiness = ViewerReadiness(surface, s.rows)
     if o.slow > 0 { ViewerController.slowness = o.slow }
     if o.reduced { ViewerController.motion = MotionPolicy(reduced: true) }
@@ -66,40 +71,14 @@ import UITimeline
     ViewerPresenter.present(v, in: window)
   }
 
-  /// What 16 to 18 will register.
-  private func stand() -> [ViewerItem] {
-    func item(
-      _ id: ViewerItemID, _ title: StringKey, _ symbol: String, server: Bool = true, red: Bool = false, on: StringKey? = nil,
-      isOn: @escaping @MainActor (ViewerSubject) -> Bool = { _ in false },
-      _ f: @escaping @MainActor (ViewerSubject, any ViewerStage) -> Void = { _, _ in }
-    ) -> ViewerItem {
-      ViewerItem(id, title, symbol: symbol, needsServer: server, isDestructive: red, isOn: isOn, onTitle: on, perform: f)
-    }
-    return [
-      item(.action(.share), S.share, "square.and.arrow.up", server: false),
-      item(.favorite, S.to_favorite, "heart", on: S.unfavorite, isOn: { [weak self] s in self?.isFavorite(s) ?? false }) {
-        [weak self] s, stage in
-        guard let self else { return }
-        let on = !isFavorite(s)
-        state.withLock { $0.favorites[s.key] = on }
-        Haptics.shared.play(.toggle)
-        if on { stage.celebrate() }
-        open?.refresh()
-      },
-      item(.addTo, S.add_to, "rectangle.stack.badge.plus"), item(.action(.archive), S.archive, "archivebox"),
-      item(.action(.delete), S.delete, "trash", red: true) { [weak self] s, stage in
-        stage.send(to: .action(.delete))
-        self?.timeline.remove(s.key)
-      },
-      item(.action(.restoreTrash), S.restore, "arrow.uturn.backward"),
-      item(.action(.download), S.download, "arrow.down.circle"),
-      item(.action(.viewInTimeline), S.view_in_timeline, "photo.on.rectangle.angled", server: false) { _, stage in stage.close() }
-    ]
-  }
-
-  private func isFavorite(_ s: ViewerSubject) -> Bool { state.withLock { $0.favorites[s.key] } ?? s.row?.isFavorite ?? false }
-
   // MARK: the library
+
+  nonisolated func rows(of keys: [RowKey]) async throws -> [ViewerRow] { keys.compactMap { make($0) } }
+
+  nonisolated func rowChanges() -> AsyncThrowingStream<Void, any Error> { AsyncThrowingStream { $0.yield(()) } }
+
+  /// What was done with a photo, as the database would say it.
+  func done(_ keys: Set<RowKey>, favorite: Bool) { state.withLock { for k in keys { $0.favorites[k] = favorite } } }
 
   nonisolated private func make(_ key: RowKey) -> ViewerRow? {
     let (account, day) = state.withLock { ($0.account, $0.days[key]) }
@@ -123,7 +102,9 @@ import UITimeline
     row.durationMs = fx.ms > 0 ? Int64(fx.ms) : nil
     row.name = fx.file
     row.owner = RemoteId(high: 1, low: 1)
-    row.isFavorite = flags & Account.Bits.favorite != 0
+    row.isFavorite = state.withLock { $0.favorites[key] } ?? (flags & Account.Bits.favorite != 0)
+    row.isTrashed = isTrash
+    row.visibility = isArchive ? .archive : .timeline
     row.stack = fx.burst.isEmpty ? nil : RemoteId(high: 9, low: UInt64(bitPattern: key.low))
     row.thumbHash = fx.hash.map { Data($0) }
     return row

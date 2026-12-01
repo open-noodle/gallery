@@ -75,10 +75,35 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
       }, show: { [weak self] m in MainActor.assumeIsolated { self?.show(month: m) } })
   }
 
-  public var selecting: Bool { selected > 0 }
+  /// Also while photos fly into the bar, which would leave under them.
+  public var selecting: Bool { selected > 0 || isBarHeld }
+  public private(set) var isBarHeld = false
+
+  /// Photos fly: the bar stays, and the list closes up when they have landed, whenever its photos went. What comes meanwhile
+  /// waits, the newest of it.
+  public var isFlying = false {
+    didSet {
+      guard isFlying != oldValue else { return }
+      if isFlying {
+        isBarHeld = true
+      } else {
+        withAnimation(MotionPolicy.grid.move(Motion.snappy)) { isBarHeld = false }
+        if let next = waiting {
+          waiting = nil
+          update(next.index, fresh: next.fresh)
+        }
+      }
+    }
+  }
+
+  @ObservationIgnored private var waiting: (index: TimelineIndex, fresh: Bool)?
 
   /// A snapshot of the same list: what stands on screen stays. `fresh` is another list, from its top.
   public func update(_ new: TimelineIndex, fresh: Bool = false) {
+    if isFlying {
+      waiting = (new, fresh || waiting?.fresh == true)
+      return
+    }
     if new === index { return }
     let first = fresh || index.size == 0
     index = new

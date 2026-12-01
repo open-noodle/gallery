@@ -595,6 +595,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       id == .action(.openInfo) || services.items.contains { $0.id == id && $0.shows(s) }
     }
     c.isOn = Set(services.items.filter { $0.isOn(s) }.map(\.id))
+    for item in services.items { c.titles[item.id] = item.titled?(s) }
     let f = facts.row == shown ? facts.facts : nil
     if let shown {
       let m = DetailsText.moment(shown, f)

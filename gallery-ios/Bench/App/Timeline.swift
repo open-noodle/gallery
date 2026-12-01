@@ -35,6 +35,44 @@ enum Move: String, CaseIterable {
 
   var index: TimelineIndex { model.index }
 
+  // MARK: what actions do to it
+
+  @ObservationIgnored private var hidden: Set<RowKey> = []
+  @ObservationIgnored private var hearts: [RowKey: Bool] = [:]
+  @ObservationIgnored private var whole: IndexSnapshot?
+  @ObservationIgnored var isTrash = false
+  @ObservationIgnored var isArchive = false
+
+  func hide(_ keys: Set<RowKey>, _ on: Bool) {
+    if on { hidden.formUnion(keys) } else { hidden.subtract(keys) }
+    rebuild()
+  }
+
+  func favorite(_ keys: Set<RowKey>, _ on: Bool) {
+    for key in keys { hearts[key] = on }
+    rebuild()
+  }
+
+  private func rebuild() {
+    let all = whole ?? index.snapshot
+    whole = all
+    version += 1
+    var high = [Int64](), low = [Int64](), days = [Int32](), colors = [UInt32](), flags = [UInt32]()
+    for i in 0..<all.count where !hidden.contains(all.key(i)) {
+      let key = all.key(i)
+      high.append(key.high)
+      low.append(key.low)
+      days.append(all.days[i])
+      colors.append(all.colors[i])
+      let heart = TileFlags.favorite.rawValue
+      flags.append(hearts[key].map { $0 ? all.flags[i] | heart : all.flags[i] & ~heart } ?? all.flags[i])
+    }
+    model.update(TimelineIndex(
+      IndexSnapshot(version: version, keysHigh: high, keysLow: low, days: days, colors: colors, flags: flags), after: index))
+  }
+
+  func isFavorite(_ key: RowKey) -> Bool? { hearts[key] }
+
   /// As if it had been trashed.
   func remove(_ key: RowKey) {
     guard let i = index.find(key) else { return }
@@ -161,6 +199,15 @@ struct Options {
   var scenes: String? = d.string(forKey: "scenes")
   var moves: [Move] = (d.string(forKey: "moves") ?? "").split(separator: ",").compactMap { Move(rawValue: String($0)) }
   var every = d.object(forKey: "every") == nil ? 0.45 : d.double(forKey: "every")
+  // The actions'.
+  var latency = d.object(forKey: "latency") == nil ? 0.15 : d.double(forKey: "latency")
+  var refuse = d.bool(forKey: "refuse")
+  var unreachable = d.bool(forKey: "unreachable")
+  var noTrash = d.bool(forKey: "noTrash")
+  var prepare = d.double(forKey: "prepare")
+  var surface = d.string(forKey: "surface") ?? "photos"
+  /// Opens the page of downloads, or the profile picture's, once it is up.
+  var page = d.string(forKey: "page") ?? ""
   // The viewer's.
   var offline = d.bool(forKey: "offline")
   var readOnly = d.bool(forKey: "readOnly")

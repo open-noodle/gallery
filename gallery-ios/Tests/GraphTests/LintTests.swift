@@ -111,12 +111,18 @@ struct LintTests {
         let text = try Self.source("Sources/\(module)/" + String(file.path.components(separatedBy: "/Sources/\(module)/").last ?? ""))
         let uses = Self.count("DeviceDeletionSwitch", in: text)
         if uses > 0 { named[file.lastPathComponent] = uses }
+        // Asked, and nothing else.
+        if file.lastPathComponent != "Mutations.swift" { #expect(Self.count("DeviceDeletionSwitch.isOn", in: text) == uses) }
         if text.range(of: #"(class|struct|actor|enum|extension) [^{]*:[^{]*\bDeviceDeletion\b"#, options: .regularExpression) != nil {
           deletions.insert(file.lastPathComponent)
         }
       }
     }
-    #expect(named == ["Mutations.swift": 1, "PhotoDeleter.swift": 1, "CheckedDeletion.swift": 1])
+    // The last four only decide what is offered and what a plan names.
+    #expect(Set(named.keys) == [
+      "Mutations.swift", "PhotoDeleter.swift", "CheckedDeletion.swift", "ActionItems.swift", "ActionPlan.swift", "PhotoActions.swift",
+      "SelectionOffer.swift",
+    ])
     #expect(deletions == ["Mutations.swift", "CheckedDeletion.swift"])
     // Of those that are public, none is allowed by anything but the switch.
     let checked = try Self.source("Sources/CoreDevice/CheckedDeletion.swift")
