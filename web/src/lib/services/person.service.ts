@@ -65,7 +65,7 @@ export const getPersonActions = (
   const ShowPerson: ActionItem = {
     title: $t('unhide_person'),
     icon: mdiEyeOutline,
-    $if: () => !!person.isHidden && canWrite(),
+    $if: () => person.isHidden && canWrite(),
     onAction: () => handleShowPerson(person),
     shortcuts: { key: 'h' },
   };

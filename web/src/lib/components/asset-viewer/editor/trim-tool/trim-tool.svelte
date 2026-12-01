@@ -5,7 +5,7 @@
   const formatTime = TrimManager.formatTime;
 
   function parseTime(value: string): number | undefined {
-    const match = value.match(/^(\d+):(\d{2})(?:\.(\d))?$/);
+    const match = /^(\d+):(\d{2})(?:\.(\d))?$/.exec(value);
     if (!match) {
       return undefined;
     }
