@@ -136,7 +136,7 @@ def number(path):
 
 class Verdict:
     def __init__(self):
-        self.failures, self.notes = [], []
+        self.failures, self.notes, self.known = [], [], []
 
     def fail(self, device, scene, text):
         self.failures.append(f'FAIL {device:6} {scene:18} {text}')
@@ -210,7 +210,12 @@ def judge_scene(device, scene, metrics, n, o, budgets, noise, verdict):
             continue
         limit = budgets.get(device, {}).get('pss') if metric == 'pss' else budget(budgets, device, scene, kind, metric)
         if limit is not None and misses(metric, value, limit):
-            verdict.fail(device, scene, f'{metric} {value:.4g}{unit}, budget {limit:g}{unit}')
+            known = budgets.get(device, {}).get('known', {}).get(scene, {})
+            text = f'{metric} {value:.4g}{unit}, budget {limit:g}{unit}'
+            if metric in known and not misses(metric, value, known[metric]):
+                verdict.known.append(f'KNOWN MISS {device:6} {scene:18} {text}, up to {known[metric]:g} until {known["until"]}')
+            else:
+                verdict.fail(device, scene, text)
         if old is None or metric not in old or metric in COUNTED:
             continue
         room = noise_of(noise, budgets, device, scene, metric)
@@ -252,7 +257,7 @@ def show(verdict):
     print()
     for line in verdict.notes:
         print(f'note {line}')
-    for line in verdict.failures:
+    for line in verdict.known + verdict.failures:
         print(line)
     print('FAIL' if verdict.failures else 'PASS')
     return 1 if verdict.failures else 0

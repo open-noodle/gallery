@@ -194,6 +194,28 @@ class CheckTest(Base):
         self.assertEqual(1, code)
         self.assertRegex(text, r'FAIL.*fling days.*objects')
 
+    def test_a_known_miss_is_shown_every_time_and_still_may_not_get_worse(self):
+        known = BUDGETS + '[phone.known."fling days"]\nuntil = "slice 13"\ngap = 70\n'
+        (self.bench / 'budgets.toml').write_text(known)
+        for slug in samples.DEVICES:
+            samples.write(self.results, 'base', slug, [samples.run(slug, change=self.edit('fling days', gap=60.0))] * 3)
+        for gap, code in ((60.0, 0), (72.0, 1)):
+            samples.both(self.results, 'new')
+            samples.write(self.results, 'new', 'sm-a526u1', [samples.run(change=self.edit('fling days', gap=gap))] * 3)
+            got, text = self.check('new')
+            self.assertEqual(code, got, text)
+            self.assertRegex(text, r'FAIL phone' if code else r'KNOWN MISS phone.*fling days.*gap.*budget 50.*slice 13')
+        # The noise of 10 ms allows 70, and the tablet knows no miss.
+        samples.both(self.results, 'new', change=self.edit('fling days', gap=60.0))
+        code, text = self.check('new')
+        self.assertEqual(1, code)
+        self.assertRegex(text, r'FAIL tablet.*fling days.*budget')
+
+    def test_a_known_miss_of_one_number_excuses_no_other(self):
+        (self.bench / 'budgets.toml').write_text(BUDGETS + '[phone.known."fling days"]\nuntil = "slice 13"\ngap = 70\n')
+        samples.both(self.results, 'new', change=self.edit('fling days', 1, stalls=[{'ms': 150, 'stack': 'x'}]))
+        self.assertEqual(1, self.check('new')[0])
+
     def test_memory(self):
         samples.both(self.results, 'base', pss=590)
         samples.both(self.results, 'new', pss=610)
