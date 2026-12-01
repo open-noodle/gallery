@@ -118,7 +118,7 @@ class SyncApiRepository {
           SyncRequestType.peopleV1,
           declares(SyncRequestType.assetFacesV3) ? SyncRequestType.assetFacesV3 : SyncRequestType.assetFacesV2,
           SyncRequestType.assetOcrV1,
-          if (declares(SyncRequestType.pendingResetV1)) SyncRequestType.pendingResetV1,
+          if (serverVersion.supportsSyncPendingReset) SyncRequestType.pendingResetV1,
           // --- gallery-fork: shared-space + library sync types ---
           //
           // A stock Immich server 400s the WHOLE /sync/stream request on any of these, so they ride
