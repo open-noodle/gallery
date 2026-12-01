@@ -44,3 +44,7 @@ instead of moving a limit to fit. `preliminary` in `noise.toml` lists the device
 
 - `slice-3-control` on the tablet failed at first (drag select by one slow frame, pinch in with a gap of 58 ms). The
   slow-frame floor and the pinch-in entry in `budgets.toml` were set after seeing it, so it proves nothing about them.
+- `slice-3-control-2` (same APK, no limit touched) passed on the phone and failed on the tablet: pinch in, a gap of 75 ms in
+  all three runs against 29 ms ± 33; fling days and pinch out just over 1% slow frames; the screen full after 607 ms against
+  484 ms ± 100. The tablet's sessions differ by more than the runs within them, so ten runs in two sessions underestimate its
+  noise. Nothing was adjusted; a failure on the tablet cannot be told from noise until it is measured over more sessions.
