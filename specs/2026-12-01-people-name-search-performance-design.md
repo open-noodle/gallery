@@ -107,7 +107,11 @@ Measured read-only on 2026-12-01 on a restored copy of a production library (not
 VectorChord 0.4.3, JIT off as the fork sets it, 4 CPUs and 6 GB. Two viewers: the admin who owns the assets, and a
 space member who owns none and reaches almost all of them through timeline spaces. The SQL is the exact text the server
 sends, captured through the repositories with a dummy driver, for the v5.9.0 release and for this change; parameters
-are inlined as literals (the server binds them, so plans are comparable, not byte-identical). Each statement ran as
+are inlined as literals (the server binds them, so plans are comparable, not byte-identical). One substitution in the
+new query (and in the general query the oracle compares it with), on the copy and on the production database alike:
+its `EXISTS` on `face_identity_favorite` (from #1332) was
+replaced by `false`, because that table does not exist in a v5.9.0 database and an empty table gives the same answer.
+Each statement ran as
 `EXPLAIN (ANALYZE, BUFFERS)` in one read-only transaction ending in `ROLLBACK`: one warm-up, then three runs, old and
 new interleaved; the table gives the median page query in milliseconds (script `people-perf-v2.sql`, not committed).
 
