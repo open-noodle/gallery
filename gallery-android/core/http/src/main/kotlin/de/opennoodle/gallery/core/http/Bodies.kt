@@ -46,7 +46,7 @@ internal fun Response.bytes(most: Long, now: () -> Long = System::nanoTime): Buf
 internal fun Response.text(most: Long): String = bytes(most).readString(body.contentType()?.charset() ?: Charsets.UTF_8)
 
 /** Enough of it to find out why, when what it says is not worth failing for. */
-internal fun Response.refusal(): String = peekBody(REFUSAL).string()
+fun Response.refusal(): String = peekBody(REFUSAL).string()
 
 private const val CHUNK = 64 * 1024L
 private const val PATIENCE = 30L

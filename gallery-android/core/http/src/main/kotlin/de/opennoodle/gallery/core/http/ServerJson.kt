@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.http
 
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -34,6 +35,19 @@ object ServerJson {
       throw SerializationException("no JSON: ${e.javaClass.simpleName}")
     }
   }
+
+  @Serializable
+  private class Typed(val type: String)
+
+  /** What an object says it is, whatever else there is in it. Null for what says nothing. */
+  fun typeOf(text: String): String? = try {
+    // What it does not know it passes over without going down the stack.
+    lenient.decodeFromString(Typed.serializer(), text).type
+  } catch (_: SerializationException) {
+    null
+  }
+
+  private val lenient = Json { ignoreUnknownKeys = true }
 
   fun parseOrNull(text: String): JsonElement? = try {
     parse(text)

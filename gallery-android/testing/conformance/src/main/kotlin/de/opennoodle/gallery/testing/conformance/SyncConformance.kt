@@ -70,7 +70,7 @@ abstract class SyncConformance {
 
     suspend fun signIn(user: String = "viewer") = core.session.signIn(
       AccountKey(RemoteId.parse(id(user))!!, "here"),
-      SessionSecret("${server.address}", "token of $user", SignedInUser(user, "$user@test.local")),
+      SessionSecret("${server.address}", "token-of-$user", SignedInUser(user, "$user@test.local")),
     )
 
     fun restart() {
@@ -493,7 +493,7 @@ abstract class SyncConformance {
     connected()
     val handshake = server.requests.first { it.url.encodedPath == "/api/socket.io/" }
     assertNotNull(handshake.headers["x-gallery-app"])
-    assertTrue("immich_access_token=token of viewer" in handshake.headers["Cookie"].orEmpty())
+    assertTrue("immich_access_token=token-of-viewer" in handshake.headers["Cookie"].orEmpty())
     assertEquals("4" to "websocket", handshake.url.queryParameter("EIO") to handshake.url.queryParameter("transport"))
   }
 
