@@ -13,6 +13,7 @@ import okhttp3.Callback
 import okhttp3.Dispatcher
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -49,7 +50,12 @@ data class ApiRequest(
   val path: List<String>,
   val query: List<Pair<String, Any?>> = emptyList(),
   val body: String? = null,
+  /** Sent as a form instead of [body]. */
+  val file: ApiFile? = null,
 )
+
+/** A small file, held in memory: a profile picture. Photos have an upload of their own. */
+class ApiFile(val field: String, val name: String, val type: String, val bytes: ByteArray)
 
 /**
  * JSON calls to the server at [endpoint], which is the address up to and including `/api`, or null when there is none.
@@ -64,15 +70,7 @@ class HttpTransport(
   /** The response body. Fails with [AppException], never with a transport exception. */
   suspend fun execute(request: ApiRequest): String {
     val base = endpoint() ?: throw AppException(AppError.Unauthorized)
-    val response = try {
-      client.newCall(build(base, request)).answer()
-    } catch (e: ServerUnavailable) {
-      throw AppException(e.error, e)
-    } catch (e: Refused) {
-      throw AppException(e.unavailable.error, e)
-    } catch (e: IOException) {
-      throw AppException(if (isOffline()) AppError.Offline else AppError.Unreachable, e)
-    }
+    val response = failing(isOffline) { client.newCall(build(base, request)).answer() }
     if (response.foreign || response.redirect != null) throw AppException(AppError.Unreachable)
     return if (response.code in 200..299) response.body else throw AppException(errorFor(response.code, response.body))
   }
@@ -86,7 +84,11 @@ class HttpTransport(
       }
     }.build()
     val needsBody = request.method in setOf("POST", "PUT", "PATCH")
-    val body = (request.body ?: if (needsBody) "" else null)?.toRequestBody(if (request.body != null) JSON else null)
+    val form = request.file?.let {
+      MultipartBody.Builder().setType(MultipartBody.FORM)
+        .addFormDataPart(it.field, it.name, it.bytes.toRequestBody(it.type.toMediaType())).build()
+    }
+    val body = form ?: (request.body ?: if (needsBody) "" else null)?.toRequestBody(if (request.body != null) JSON else null)
     return Request.Builder().url(url).method(request.method, body).header("Accept", "application/json")
       .tag(Asked::class.java, Asked(url)).apply(decorate).build()
   }
@@ -128,6 +130,17 @@ class HttpTransport(
   }
 }
 
+/** A call's own exceptions, as [AppException]. */
+internal inline fun <T> failing(isOffline: () -> Boolean, call: () -> T): T = try {
+  call()
+} catch (e: ServerUnavailable) {
+  throw AppException(e.error, e)
+} catch (e: Refused) {
+  throw AppException(e.unavailable.error, e)
+} catch (e: IOException) {
+  throw AppException(if (isOffline()) AppError.Offline else AppError.Unreachable, e)
+}
+
 /** A whole answer. [foreign]: it is not the server's, such as a captive portal's or a proxy's sign-in page. */
 internal class Answer(val code: Int, val body: String, val foreign: Boolean, val redirect: HttpUrl?) {
   /** Null for anything but a JSON object of the server's. */
@@ -141,14 +154,16 @@ private fun Response.answer() = use {
 internal fun Call.answerBlocking(): Answer = execute().answer()
 
 /** Reads the body on OkHttp's thread, so cancelling the coroutine also stops a download that is under way. */
-internal suspend fun Call.answer(): Answer = suspendCancellableCoroutine { continuation ->
+internal suspend fun Call.answer(): Answer = read { answer() }
+
+internal suspend fun <T> Call.read(content: Response.() -> T): T = suspendCancellableCoroutine { continuation ->
   continuation.invokeOnCancellation { cancel() }
   enqueue(object : Callback {
     override fun onFailure(call: Call, e: IOException) = continuation.resumeWithException(e)
 
     override fun onResponse(call: Call, response: Response) {
       val answer = try {
-        response.answer()
+        response.use { it.content() }
       } catch (e: IOException) {
         return continuation.resumeWithException(e)
       }

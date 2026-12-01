@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import mockwebserver3.MockResponse
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.RequestBody
@@ -176,6 +177,30 @@ class ServerConnectionTest {
     signIn()
     assertEquals(AppError.Unauthorized, get(of = old))
     assertEquals(0, server.requests.size)
+  }
+
+  @Test
+  fun `a small picture is read whole or not at all`() {
+    connect()
+    val session = signIn()
+    fun read(limit: Int = 8): Any = runBlocking {
+      try {
+        connection.picture(session, listOf("p"), listOf("d" to "1"), limit).decodeToString()
+      } catch (e: AppException) {
+        e.error
+      }
+    }
+    server.answers["/api/p"] = { MockResponse(body = "12345678") }
+    assertEquals("12345678", read())
+    assertEquals("d=1", server.requests.last().url.query)
+    assertEquals(AppError.Unreachable, read(7))
+    server.answers["/api/p"] = { MockResponse.Builder().chunkedBody("12345678", 3).build() }
+    assertEquals("12345678", read())
+    assertEquals("a length nobody announced", AppError.Unreachable, read(7))
+    server.answers["/api/p"] = { json("{}", 404) }
+    assertEquals(AppError.Gone, read())
+    server.answers["/api/p"] = { MockResponse.Builder().addHeader("Content-Type", "text/html").body("<html>").build() }
+    assertEquals(AppError.Unreachable, read())
   }
 
   @Test

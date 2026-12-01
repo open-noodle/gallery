@@ -7,7 +7,7 @@ mobile/packages/ui/test/color_override_test.dart,0ae0bf7d70ba,widget,2,na,Flutte
 mobile/packages/ui/test/formatted_text_test.dart,5e37786b1acb,widget,2,na,Flutter widget package; the native app has its own ui modules,
 mobile/packages/ui/test/smart_punctuation_test.dart,b3eb1609f599,widget,2,na,Flutter widget package; the native app has its own ui modules,
 mobile/packages/ui/test/snackbar_test.dart,735b110c53a3,widget,2,na,Flutter widget package; the native app has its own ui modules,
-mobile/test/constants/app_store_links_test.dart,c163aa945eaf,pure,12,todo,,
+mobile/test/constants/app_store_links_test.dart,c163aa945eaf,pure,12,changed,"Previews are not in a store: an update of the app leads to the releases, like the server's",kotlin_test: LinksTest
 mobile/test/data/server/passkey_test.dart,cb1d4a81f48a,pure,5,na,Not carried: passkeys,
 mobile/test/data/store/activity_store_test.dart,ce3914016c3d,service,28,todo,,
 mobile/test/data/store/passkey_store_test.dart,dffbf6523fc6,service,5,na,Not carried: passkeys,
@@ -36,7 +36,7 @@ mobile/test/domain/services/sync_linked_album_service_test.dart,a3761bb70f95,dat
 mobile/test/domain/services/sync_stream_service_test.dart,fca8ff1bf8b2,database,6,ported,,see cases
 mobile/test/domain/services/timeline_factory_grouping_test.dart,28140cd3e467,service,14,todo,,
 mobile/test/domain/services/timeline_factory_temporal_scope_test.dart,24a6e11dff67,service,13,na,"No timeline is narrowed to a year or month here: Years and Months are densities of the one index (4.3), and a card scrolls",
-mobile/test/domain/services/user_service_test.dart,381ca4aae251,service,12,todo,,
+mobile/test/domain/services/user_service_test.dart,381ca4aae251,service,12,ported,,kotlin_test: LiveAccountTest
 mobile/test/domain/utils/background_sync_test.dart,bcc02db70f84,pure,6,changed,The device scan does not follow the server sync: it starts by itself (spec 4.12),
 mobile/test/drift/main/concurrent_migration_test.dart,91e04cd908da,database,6,na,Drift schema migrations: the native database has its own schema and migrations,
 mobile/test/drift/main/migration_test.dart,e321d0a737b6,database,6,na,Drift schema migrations: the native database has its own schema and migrations,
@@ -66,15 +66,15 @@ mobile/test/gallery/cleanup/rewind_e2e_test.dart,cd7e11e2bd0e,widget,39,todo,,
 mobile/test/gallery/cleanup/rewind_grid_e2e_test.dart,cbfe3f1bef9c,widget,39,todo,,
 mobile/test/gallery/cleanup/rewind_grid_test.dart,af8efc945ea7,widget,39,todo,,
 mobile/test/gallery/cleanup/rewind_page_test.dart,4fce77fbe538,widget,39,todo,,
-mobile/test/gallery/dock/gallery_dock_test.dart,3ea4f459b965,widget,12,todo,,
+mobile/test/gallery/dock/gallery_dock_test.dart,3ea4f459b965,widget,12,ported,,"kotlin_test: DockGeometryTest, DockFoldTest, ShellTest"
 mobile/test/gallery/gallery_app_header_test.dart,49031de6b58f,pure,5,ported,,kotlin_test: HttpTransportTest
 mobile/test/gallery/library_view_test.dart,e5c4a7a3683d,database,14,todo,,
 mobile/test/gallery/location_disclosure_test.dart,a493dc47fe4c,widget,29,todo,,
-mobile/test/gallery/long_snackbar_test.dart,f40c0a91b054,widget,12,todo,,
-mobile/test/gallery/motion/pressable_test.dart,7b57d450d89b,widget,12,todo,,
-mobile/test/gallery/motion/removal_and_celebrate_test.dart,7474d2e8a59f,widget,12,todo,,
-mobile/test/gallery/motion/spring_and_hero_test.dart,fe7bf1a24a52,widget,12,todo,,
-mobile/test/gallery/motion/timeline_skeleton_test.dart,3a028e996e6e,widget,12,todo,,
+mobile/test/gallery/long_snackbar_test.dart,f40c0a91b054,widget,16,todo,,The message host comes with undo and toasts
+mobile/test/gallery/motion/pressable_test.dart,7b57d450d89b,widget,12,ported,,kotlin_test: PressTest
+mobile/test/gallery/motion/removal_and_celebrate_test.dart,7474d2e8a59f,widget,16,todo,,Removals and the heart belong to the actions
+mobile/test/gallery/motion/spring_and_hero_test.dart,fe7bf1a24a52,widget,15,todo,,Opening and closing a photo
+mobile/test/gallery/motion/timeline_skeleton_test.dart,3a028e996e6e,widget,13,todo,,The wave over the first photos
 mobile/test/gallery/native_fixtures/actions/action_matrix_fixture_test.dart,17b0a1f38b73,database,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/actions/viewer_eligibility_fixture_test.dart,d6df74aa350d,pure,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
 mobile/test/gallery/native_fixtures/backup/backup_queries_fixture_test.dart,240f116e65e1,database,4,na,Fixture exporter: it records what the Dart code does so the native app can replay it; it tests no behaviour of its own,
@@ -106,7 +106,7 @@ mobile/test/gallery/search/search_state_rules_test.dart,907db8527019,pure,21,tod
 mobile/test/gallery/search/search_suggestion_matcher_test.dart,5bf9c878e251,pure,21,todo,,
 mobile/test/gallery/search/switch_over_e2e_test.dart,955f2d921742,widget,21,todo,,
 mobile/test/gallery/search/switch_over_test.dart,d9b4ba345b45,widget,21,todo,,
-mobile/test/gallery/server_update_notification_test.dart,6ccf405c5e89,widget,12,todo,,
+mobile/test/gallery/server_update_notification_test.dart,6ccf405c5e89,widget,12,ported,,"kotlin_test: AccountSheetTest, LinksTest, VersionNoticeTest"
 mobile/test/gallery/shared_space_timeline_drift_test.dart,b8a25c51bc40,database,13,ported,,see cases
 mobile/test/gallery/space_badge_test.dart,81f662e0850b,database,18,todo,,
 mobile/test/gallery/space_badge_tile_test.dart,d204f0c90d70,database,18,todo,,
@@ -183,13 +183,13 @@ mobile/test/pages/shared_link_edit_consent_test.dart,b83d88fc8196,database,26,to
 mobile/test/pages/spaces/space_album_folder_errors_test.dart,3e9f52536a62,pure,19,todo,,
 mobile/test/pages/spaces/spaces_i18n_keys_test.dart,7a4c31475ab4,pure,18,todo,,
 mobile/test/platform/background_worker_native_files_test.dart,7d7b63b21b1b,pure,2,na,Flutter platform channel and Pigeon files,
-mobile/test/policy/app_title_branding_test.dart,f213b6f8d394,pure,12,todo,,
-mobile/test/policy/favorite_overlay_policy_test.dart,7a01dda7d303,pure,12,todo,,
+mobile/test/policy/app_title_branding_test.dart,f213b6f8d394,pure,12,na,Reads Dart sources for MaterialApp titles; the native name is one string resource,
+mobile/test/policy/favorite_overlay_policy_test.dart,7a01dda7d303,pure,16,todo,,No native call favorites anything yet
 mobile/test/policy/location_disclosure_copy_test.dart,876b27d067d5,pure,29,todo,,
 mobile/test/presentation/actions/remove_from_album_nudge_test.dart,0b8a5022b158,database,17,todo,,
 mobile/test/presentation/memory/memory_title_test.dart,76b54d29dbbf,pure,25,todo,,
 mobile/test/presentation/pages/cleanup_preview_page_test.dart,efdfc214e4cd,widget,39,todo,,
-mobile/test/presentation/pages/common/gallery_tab_shell_test.dart,9071e2b53514,widget,12,todo,,
+mobile/test/presentation/pages/common/gallery_tab_shell_test.dart,9071e2b53514,widget,12,ported,,"kotlin_test: TabTest, NavigationTest, ShellTest; the route declarations are auto_route's"
 mobile/test/presentation/pages/dev/main_timeline_infinite_scroll_test.dart,0f8a1c76c4f4,widget,13,todo,,
 mobile/test/presentation/pages/dev/main_timeline_memory_lane_test.dart,a0d6986b2083,widget,25,todo,,
 mobile/test/presentation/pages/dev/main_timeline_orientation_test.dart,39ec0c867cfe,database,13,todo,,
@@ -224,7 +224,7 @@ mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dar
 mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart,7f006a7970b3,database,18,todo,,
 mobile/test/presentation/widgets/collection/collection_picker_test.dart,a71f1801b89c,widget,17,todo,,
 mobile/test/presentation/widgets/collection/space_collection_section_test.dart,26ee9399410b,widget,18,todo,,
-mobile/test/presentation/widgets/gallery_nav/gallery_bottom_nav_test.dart,be9be44d0718,widget,12,todo,,
+mobile/test/presentation/widgets/gallery_nav/gallery_bottom_nav_test.dart,be9be44d0718,widget,12,changed,The rail has grouping and display options; search is over any tab at once and is a place of a tablet's bar; the bar of a tablet stays at the bottom,"kotlin_test: ShellTest, ShellMotionTest"
 mobile/test/presentation/widgets/images/cache_aware_listener_tracker_mixin_test.dart,9a5ead8edd0b,widget,15,todo,,
 mobile/test/presentation/widgets/images/image_provider_test.dart,f984c707134a,widget,15,todo,,
 mobile/test/presentation/widgets/images/local_image_provider_test.dart,ad61a7fef70d,pure,15,todo,,
@@ -267,7 +267,7 @@ mobile/test/presentation/widgets/timeline/timeline_scrubber_offset_test.dart,eea
 mobile/test/presentation/widgets/timeline/timeline_segment_provider_test.dart,b0cb025462e1,database,13,todo,,
 mobile/test/presentation/widgets/timeline/timeline_with_grouping_pill_test.dart,fb31341999a5,database,14,todo,,
 mobile/test/presentation/widgets/timeline/timeline_zoom_anchor_resolution_test.dart,5b6f72bc385b,database,14,todo,,
-mobile/test/providers/app_life_cycle_provider_test.dart,1b523459dabb,service,12,todo,,
+mobile/test/providers/app_life_cycle_provider_test.dart,1b523459dabb,service,12,changed,"Resuming is no sequence of calls that can be caught half-way: foreground, reachable and session are one state, which SyncCoordinator follows. The memory lane is asked again with slice 25",kotlin_test: SyncCoordinatorTest
 mobile/test/providers/asset_viewer/asset_viewer_provider_test.dart,3ff407a9f954,service,15,todo,,
 mobile/test/providers/asset_viewer/download_provider_test.dart,5cf664ed6643,service,15,todo,,
 mobile/test/providers/asset_viewer/scroll_to_asset_notifier_test.dart,d4b88163b36f,pure,15,todo,,
@@ -275,10 +275,10 @@ mobile/test/providers/asset_viewer/view_in_timeline_action_test.dart,216cc797414
 mobile/test/providers/auth_provider_test.dart,bc658b2e7194,database,5,changed,No token copy for widgets and no device id are written at sign-in; nothing reads them yet,"kotlin_test: SignInTest; widget credentials with slice 35, device id with slice 8"
 mobile/test/providers/backup/backup_provider_test.dart,97a8db5610cc,service,10,todo,,
 mobile/test/providers/folder_provider_test.dart,d8837dd1e0a6,service,36,todo,,
-mobile/test/providers/gallery_nav/bottom_nav_height_provider_test.dart,2159eeab4a47,pure,12,todo,,
-mobile/test/providers/gallery_nav/gallery_nav_destination_test.dart,243c1bb01517,pure,12,todo,,
-mobile/test/providers/gallery_nav/gallery_search_action_test.dart,64036764cf4a,pure,12,todo,,
-mobile/test/providers/gallery_nav/gallery_tab_enum_test.dart,03bf517ed685,pure,12,todo,,
+mobile/test/providers/gallery_nav/bottom_nav_height_provider_test.dart,2159eeab4a47,pure,12,changed,"A page is told the room the shell covers (TabHost.room); it never becomes 0 while the dock is hidden, so nothing jumps",kotlin_test: ShellTest
+mobile/test/providers/gallery_nav/gallery_nav_destination_test.dart,243c1bb01517,pure,12,changed,The same labels with the prototype's icons,kotlin_test: ShellTest
+mobile/test/providers/gallery_nav/gallery_search_action_test.dart,64036764cf4a,pure,21,todo,,The button is hidden until search is there; opening has no delay (ShellTest)
+mobile/test/providers/gallery_nav/gallery_tab_enum_test.dart,03bf517ed685,pure,12,ported,,kotlin_test: TabTest
 mobile/test/providers/infrastructure/asset_provider_test.dart,692f3c15219d,service,24,todo,,the places list
 mobile/test/providers/infrastructure/collection_dispatch_test.dart,5f8e3ac155bd,service,17,todo,,
 mobile/test/providers/infrastructure/invalidate_server_people_lists_test.dart,061979a488ea,widget,22,todo,,
@@ -369,12 +369,12 @@ mobile/test/utils/space_link_album_candidates_test.dart,23323447ab2a,pure,19,tod
 mobile/test/utils/space_permissions_test.dart,c70cfa9d06fe,pure,18,todo,,
 mobile/test/utils_legacy/action_button_utils_test.dart,e9aeab601867,pure,16,todo,,
 mobile/test/widgets/common/collection_sort_button_test.dart,f16509a596f2,widget,17,todo,,
-mobile/test/widgets/common/immich_sliver_app_bar_logo_test.dart,46fcd3a7bd70,database,12,todo,,
+mobile/test/widgets/common/immich_sliver_app_bar_logo_test.dart,46fcd3a7bd70,database,12,changed,The header names its page and has no logo; the sync line takes no room,kotlin_test: ShellTest
 mobile/test/widgets/common/location_picker_test.dart,ba2fa78a2c3b,widget,24,todo,,
 mobile/test/widgets/map_utils_location_permission_test.dart,d58bd23bd45e,widget,24,todo,,
 mobile/test/widgets/memory/memory_card_widget_test.dart,d23094b40d36,widget,25,todo,,
 mobile/test/widgets/settings/asset_list_group_settings_test.dart,9a3dd5d0b301,database,29,todo,,
 mobile/test/widgets/settings/beta_sync_settings/sync_status_and_actions_test.dart,88cd1b74546f,database,6,changed,"The reset of everything is offered where a start fails, and clears the app; counts per table are not shown",kotlin_test: StartupTest
-mobile/test/widgets/settings/nav_setting_test.dart,599f1241f15d,database,29,todo,,
+mobile/test/widgets/settings/nav_setting_test.dart,599f1241f15d,database,12,ported,,"kotlin_test: ScreensTest, SettingsFileTest"
 mobile/test/widgets/settings/networking_settings_test.dart,e376735a73d6,database,29,todo,,
 mobile/test/widgets/spaces/space_card_test.dart,0ec83efd3f75,widget,18,todo,,

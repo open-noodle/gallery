@@ -4,6 +4,7 @@ import de.opennoodle.gallery.buildlogic.CompileTranslations
 plugins {
   id("gallery.android-library")
   id("gallery.compose")
+  id("gallery.ui-test")
 }
 
 val repo = layout.settingsDirectory.dir("..")
@@ -45,6 +46,7 @@ dependencies {
   implementation(project(":core:model"))
   implementation(project(":ui:motion"))
   api(libs.compose.material3)
+  testImplementation(libs.coroutines.test)
   testImplementation(libs.icu4j)
   androidTestImplementation(libs.androidx.junit)
   androidTestImplementation(libs.test.runner)

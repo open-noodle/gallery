@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.model.DeepLink
 import de.opennoodle.gallery.core.model.DeepLinkParser
+import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.SessionState
 import kotlinx.coroutines.Deferred
@@ -16,25 +17,28 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-/** [pending] waits for a session; [pages] lie above the first screen, which the session decides. */
-data class MainState(val session: SessionState, val pending: Route?, val pages: List<Route>)
+/** [pending] waits for a session. */
+data class MainState(val session: SessionState, val pending: Route?, val navigation: Navigation)
 
+/** Where the user is, across rotation and process death. [canOpen]: a slice has registered a page for it. */
 class MainViewModel(
   private val saved: SavedStateHandle,
   private val session: Deferred<SessionPort>,
+  private val canOpen: (Route) -> Boolean,
   private val onUnsupportedLink: () -> Unit,
 ) : ViewModel() {
   private val pending = saved.getStateFlow<String?>(PENDING, null)
-  private val pages = saved.getStateFlow(PAGES, "[]")
+  private val navigation = saved.getStateFlow<String?>(NAVIGATION, null)
 
   /** Null until the stored session is read. */
   val state: StateFlow<MainState?> = flow {
     emitAll(
-      combine(session.await().state, pending, pages) { session, pending, pages ->
-        val waiting = pending?.let { Json.decodeFromString<Route>(it) }
-        MainState(session, waiting.takeIf { session !is SessionState.Active }, Json.decodeFromString(pages))
+      combine(session.await().state, pending, navigation) { session, pending, navigation ->
+        val waiting = pending?.let(::route)
+        MainState(session, waiting.takeIf { session !is SessionState.Active }, navigation(navigation))
       },
     )
   }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -43,9 +47,14 @@ class MainViewModel(
     viewModelScope.launch {
       var before: SessionState? = null
       session.await().state.collect {
-        // Where someone wanted to go is not where the next one is taken.
-        if (before is SessionState.Active && it !is SessionState.Active) saved[PENDING] = null
+        val was = before
         before = it
+        // Where someone was, or wanted to go, is not where the next one is taken.
+        if (was is SessionState.Active && (it as? SessionState.Active)?.session?.account != was.session.account) {
+          saved[PENDING] = null
+          saved[NAVIGATION] = null
+        }
+        if (it is SessionState.Active) follow()
       }
     }
   }
@@ -55,23 +64,38 @@ class MainViewModel(
       val signedIn = session.await().state.value is SessionState.Active
       when (val parsed = DeepLinkParser.parse(link, signedIn)) {
         is DeepLink.NeedsSession -> saved[PENDING] = Json.encodeToString<Route>(parsed.route)
-        // Destinations arrive with their slices.
-        is DeepLink.Open -> Unit
+        is DeepLink.Open -> go(parsed.route)
         DeepLink.Unsupported -> onUnsupportedLink()
       }
     }
   }
 
-  fun push(page: Route) = change { if (it.lastOrNull() == page) it else it + page }
+  fun navigate(change: (Navigation) -> Navigation) {
+    saved[NAVIGATION] = Json.encodeToString(change(navigation(navigation.value)))
+  }
 
-  fun pop() = change { it.dropLast(1) }
+  /** Signed in: what waited is opened now. */
+  private fun follow() {
+    val route = pending.value?.let(::route) ?: return
+    saved[PENDING] = null
+    go(route)
+  }
 
-  private fun change(to: (List<Route>) -> List<Route>) {
-    saved[PAGES] = Json.encodeToString(to(Json.decodeFromString<List<Route>>(pages.value)))
+  private fun go(route: Route) = if (canOpen(route)) navigate { it.push(route) } else onUnsupportedLink()
+
+  /** What an older version of the app saved may mean nothing here. */
+  private fun navigation(text: String?): Navigation = text?.let { decode<Navigation>(it) } ?: Navigation()
+
+  private fun route(text: String): Route? = decode(text)
+
+  private inline fun <reified T> decode(text: String): T? = try {
+    Json.decodeFromString<T>(text)
+  } catch (_: SerializationException) {
+    null
   }
 
   private companion object {
     const val PENDING = "pending"
-    const val PAGES = "pages"
+    const val NAVIGATION = "navigation"
   }
 }

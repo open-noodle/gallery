@@ -68,7 +68,7 @@ fun DeviceIndexScreen(
   permissions: List<String>,
   onRefresh: () -> Unit,
   onRetry: () -> Unit,
-  onBack: () -> Unit,
+  onBack: (() -> Unit)?,
   modifier: Modifier = Modifier,
 ) {
   // Also where photos are picked again under partial access.

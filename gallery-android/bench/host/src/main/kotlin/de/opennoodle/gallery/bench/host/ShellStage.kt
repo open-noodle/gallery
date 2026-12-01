@@ -1,0 +1,80 @@
+package de.opennoodle.gallery.bench.host
+
+import android.view.View
+import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.core.view.WindowInsetsCompat
+import de.opennoodle.gallery.bench.probe.Point
+import de.opennoodle.gallery.core.model.Capabilities
+import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.model.Navigation
+import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.feature.shell.AccountMark
+import de.opennoodle.gallery.feature.shell.Connection
+import de.opennoodle.gallery.feature.shell.Shell
+import de.opennoodle.gallery.feature.shell.ShellActions
+import de.opennoodle.gallery.feature.shell.ShellContent
+import de.opennoodle.gallery.feature.shell.ShellState
+import de.opennoodle.gallery.feature.shell.skeletonPage
+import de.opennoodle.gallery.ui.design.strings.ProvideStrings
+import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
+import de.opennoodle.gallery.ui.design.theme.GalleryTheme
+
+/** The shell over the pages that stand in for the tabs, in place of the grid while its scenes run. */
+class ShellStage(private val activity: ComponentActivity, private val stage: FrameLayout, private val grid: View) {
+  private var view: ComposeView? = null
+  private val isTablet = activity.resources.configuration.smallestScreenWidthDp >= 600
+  val tabs = if (isTablet) 4 else 3
+
+  fun show() {
+    grid.visibility = View.GONE
+    view = ComposeView(activity).also {
+      stage.addView(it)
+      it.setContent { Content() }
+    }
+  }
+
+  fun hide() {
+    view?.let(stage::removeView)
+    view = null
+    grid.visibility = View.VISIBLE
+  }
+
+  /** Where a tab's place is in the unfolded bar. */
+  fun tab(index: Int): Point {
+    val dp = activity.resources.displayMetrics.density
+    val bar = minOf(stage.width - 40 * dp, (if (isTablet) 480 else 560) * dp)
+    val below = WindowInsetsCompat.toWindowInsetsCompat(stage.rootWindowInsets).getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+    return Point((stage.width - bar) / 2 + bar / tabs * (index + .5f), stage.height - maxOf(26 * dp, below.toFloat()) - 32 * dp)
+  }
+
+  @Composable
+  private fun Content() {
+    var navigation by remember { mutableStateOf(Navigation()) }
+    val actions = remember {
+      object : ShellActions {
+        override fun navigate(change: (Navigation) -> Navigation) {
+          navigation = change(navigation)
+        }
+        override fun openAccount() = Unit
+        override fun toggleReadOnly() = Unit
+      }
+    }
+    val content = remember { ShellContent(Tab.entries.map(::skeletonPage), null) { _, _ -> } }
+    ProvideStrings(rememberStringsLoader()) {
+      GalleryTheme {
+        Shell(
+          ShellState(navigation, Capabilities(setOf(Capability.SharedSpaces), loaded = true), Policy(), true, Connection.Fine, false, AccountMark("A", "pink", null, null, false)),
+          content, actions,
+        )
+      }
+    }
+  }
+}
