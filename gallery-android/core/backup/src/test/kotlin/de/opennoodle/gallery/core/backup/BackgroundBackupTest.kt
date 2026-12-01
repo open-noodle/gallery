@@ -399,6 +399,41 @@ class BackgroundBackupTest : BackupTest() {
   }
 
   @Test
+  fun `asking for it ends a pause, and what failed is tried at once`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    onUploads(times = 1) { Cloud.error(400, "no") }
+    run()
+    assertEquals(1, journal.attempts(account).size)
+    background.pause(install.clock + 3_600_000)
+    show(true)
+    begin(visible = true)
+    until("armed") { RunKind.Periodic in kinds() }
+    background.backUpNow()
+    ticking("uploaded") { names().size == 1 }
+    assertNull(journal.settings(account).first().pausedUntil)
+  }
+
+  /** Android 15 and later: the network is there, and not for an app nobody sees, until a moment after its job has begun. */
+  @Test
+  fun `a job whose network comes a moment late waits for it`() = app {
+    phone.add("a.jpg")
+    setUp(me)
+    index()
+    syncs()
+    begin()
+    conditions.network.value = NetworkKind.None
+    ticking("it runs") { RunKind.Upload in background.running.value }
+    delay(400)
+    assertEquals(emptyList<BackgroundRun>(), runs().filter { it.end != null })
+    conditions.network.value = NetworkKind.Unmetered
+    ticking("uploaded") { names().size == 1 }
+    assertEquals(1, runs().size)
+  }
+
+  @Test
   fun `a reboot takes what watches for photos, and the next start puts it back, and looks what was taken meanwhile`() {
     app {
       setUp(me)
