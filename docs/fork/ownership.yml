@@ -25,6 +25,8 @@ fork_surface:
     mobile:
       - mobile/lib/gallery/**
       - mobile/test/gallery/**
+      # the native Android app (specs/2026-12-01-native-android-app-design.md)
+      - gallery-android/**
     ml:
       - machine-learning/test_pet_detection.py
       - machine-learning/test_metrics.py
@@ -485,6 +487,7 @@ features:
       - mobile/lib/gallery/routing/**
       - mobile/lib/gallery/widgets/library_collection_cards.dart
       - mobile/lib/gallery/widgets/demo_login_button.dart
+      - gallery-android/**
     upstream_extension_paths:
       - mobile/lib/routing/router.dart
       - mobile/lib/routing/router.gr.dart

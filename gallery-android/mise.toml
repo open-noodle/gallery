@@ -1,0 +1,28 @@
+# Java and Node come from the root mise.toml. The Android SDK (platform 36) is found through ANDROID_HOME.
+
+[tasks.build]
+description = "Build the debug app"
+run = "./gradlew assembleDebug"
+
+[tasks."build:release"]
+description = "Build the release app, signed with the preview key if one is in the environment"
+run = "./gradlew assembleRelease"
+
+[tasks.test]
+description = "Run the unit tests"
+run = "./gradlew test :build-logic:test"
+
+[tasks.check]
+description = "Everything CI runs: unit tests, lint, module graph, motion rules, 16 KB pages, release build"
+run = "./gradlew check assembleDebug assembleRelease"
+
+[tasks.smoke]
+description = "Run the smoke test on the connected device: the release build is launched, rotated, killed and reopened"
+run = [
+  "./gradlew :ui:design:connectedDebugAndroidTest",
+  "./gradlew :bench:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.bench.SmokeTest",
+]
+
+[tasks."smoke:managed"]
+description = "The smoke test on Android 11, 14 and 16 emulators that Gradle creates"
+run = "./gradlew :bench:allGroupBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.bench.SmokeTest"

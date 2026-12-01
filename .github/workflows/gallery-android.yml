@@ -1,0 +1,86 @@
+# The native Android app (gallery-android/, specs/2026-12-01-native-android-app-design.md). It installs beside the Flutter
+# app under its own id; previews are shared as APKs and nothing here publishes one.
+name: Gallery Android
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'gallery-android/**'
+      - 'open-api/**'
+      - 'i18n/**'
+      - 'branding/**'
+      - 'mobile/lib/constants/locales.dart'
+      - '.github/workflows/gallery-android.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'gallery-android/**'
+      - 'open-api/**'
+      - 'i18n/**'
+      - 'branding/**'
+      - 'mobile/lib/constants/locales.dart'
+      - '.github/workflows/gallery-android.yml'
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  check:
+    name: Check and build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: ./gallery-android
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+
+      - name: Setup Java
+        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      # brand-i18n.sh runs i18n/gallery/merge.mjs; jq is on the runner.
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Unit tests, lint, module graph, motion rules, 16 KB pages, APKs
+        run: ./gradlew check assembleDebug assembleRelease --continue --no-daemon
+
+      - name: Summarize sizes
+        run: |
+          {
+            echo '## APK size (bytes)'
+            echo '```'
+            cat app/build/reports/apk-size/*.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the APKs
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: gallery-android
+          path: gallery-android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+
+      - name: Publish the reports of a failed run
+        if: failure()
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: gallery-android-reports
+          path: |
+            gallery-android/**/build/reports/**
+            gallery-android/**/build/test-results/**
