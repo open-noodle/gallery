@@ -50,6 +50,18 @@ class SchemaTest {
   fun `a database of any version that shipped migrates to the same one a fresh install has`() =
     harness(Migrations.Core, ::snapshot)
 
+  @Test
+  fun `version 2 knows what was complete in version 1, and what was not`() {
+    for ((state, complete) in mapOf("resetting = 0, completed_at = 5" to true, "resetting = 1, completed_at = 5" to false, "resetting = 0" to false)) file { path ->
+      val sql = sql(path)
+      Migrations.Core.run(sql, upTo = 1)
+      sql.execute("UPDATE sync_state SET mark = 3, $state")
+      Migrations.Core.run(sql)
+      assertEquals(state, complete, sql.long("SELECT coalesce(completed_mark = mark, 0) FROM sync_state") == 1L)
+      sql.close()
+    }
+  }
+
   /** Builds version N from its frozen copy, not from the scripts, then migrates and compares. */
   private fun harness(migrations: Migrations, snapshot: (Int) -> String?) {
     val fresh = file { path -> sql(path).let { sql -> migrations.run(sql); sql.schema().also { sql.close() } } }

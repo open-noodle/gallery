@@ -28,7 +28,8 @@ fun Transaction.startSession(session: Session) {
 fun Transaction.wipeRemote() {
   for (table in RemoteTable.entries) execute("DELETE FROM ${table.table}")
   execute("DELETE FROM sync_ack")
-  execute("UPDATE sync_state SET account = NULL, generation = NULL, resetting = 0, completed_at = NULL")
+  execute("DELETE FROM sync_held")
+  execute("UPDATE sync_state SET account = NULL, generation = NULL, resetting = 0, completed_at = NULL, completed_mark = NULL")
 }
 
 /** `SyncResetV1`: everything stored becomes stale and stays visible (rule 6). A second reset on the way starts over. */
@@ -38,22 +39,39 @@ fun Transaction.beginReset() {
 }
 
 /**
- * `SyncCompleteV1` of [session]. After a reset, what the resync did not bring is gone; returns how many rows went. Links of
- * device albums to albums the server no longer has go too.
+ * What of a whole stream could not be read: [types] with whether each decides which of the viewer's own photos the server has.
+ * A row of [keep] that a resync did not bring may be in there, so it is not known to be gone.
  */
-fun Transaction.completeSync(session: Session, now: Long): Int {
+class HeldBack(val types: Map<String, Boolean>, val keep: Set<RemoteTable>) {
+  companion object {
+    val Nothing = HeldBack(emptyMap(), emptySet())
+  }
+}
+
+/**
+ * `SyncCompleteV1` of [session]. After a reset, what the resync did not bring is gone; returns how many rows went. Links of
+ * device albums to albums the server no longer has go too. What [held] may have brought is left stale, for a later stream to
+ * settle, and the reset goes on until then.
+ */
+fun Transaction.completeSync(session: Session, now: Long, held: HeldBack = HeldBack.Nothing): Int {
   check(long("SELECT count(*) $THIS_SESSION", *session.bound()) == 1L) { "the remote tables belong to another session" }
+  val resetting = long("SELECT resetting FROM sync_state") == 1L
   val before = long("SELECT total_changes()")
-  if (long("SELECT resetting FROM sync_state") == 1L) {
-    for (table in RemoteTable.entries) execute("DELETE FROM ${table.table} WHERE mark < $MARK")
+  if (resetting) {
+    for (table in RemoteTable.entries - held.keep) execute("DELETE FROM ${table.table} WHERE mark < $MARK")
   }
   val swept = long("SELECT total_changes()") - before
-  execute("UPDATE sync_state SET resetting = 0, completed_at = ?1", now)
+  val unsettled = resetting && held.keep.any { long("SELECT EXISTS (SELECT 1 FROM ${it.table} WHERE mark < $MARK)") != 0L }
+  execute("UPDATE sync_state SET resetting = ?1, completed_at = ?2, completed_mark = mark", unsettled, now)
+  execute("DELETE FROM sync_held")
+  for ((type, decides) in held.types) execute("INSERT INTO sync_held VALUES (?1, ?2)", type, decides)
   val account = accountId(session.account)
-  execute(
-    "DELETE FROM device_album_link WHERE account = ?1 AND seen = 1 AND remote_album_id NOT IN (SELECT id FROM remote_album)",
-    account,
-  )
+  if (RemoteTable.RemoteAlbum !in held.keep) {
+    execute(
+      "DELETE FROM device_album_link WHERE account = ?1 AND seen = 1 AND remote_album_id NOT IN (SELECT id FROM remote_album)",
+      account,
+    )
+  }
   execute(
     "UPDATE device_album_link SET seen = 1 WHERE account = ?1 AND seen = 0 AND remote_album_id IN (SELECT id FROM remote_album)",
     account,
@@ -77,16 +95,39 @@ fun Sql.hasReceived(): Boolean = long("SELECT EXISTS (SELECT 1 FROM sync_ack)") 
 fun Sql.unsentAcks(): Map<String, String> =
   query("SELECT type, ack FROM sync_ack WHERE sent = 0 ORDER BY type") { it.text(0) to it.text(1) }.toMap()
 
-/** Whether a whole stream has arrived in [session] and no reset is under way. Until then nothing is known to be missing. */
-fun Sql.isComplete(session: Session): Boolean =
-  long("SELECT count(*) $THIS_SESSION AND s.resetting = 0 AND s.completed_at IS NOT NULL", *session.bound()) == 1L
+/**
+ * Whether it is known which of the viewer's photos the server has: a whole stream has arrived in [session] since the last
+ * reset, and what could not be read of it decides nothing about them. Rows still stale never count as the server's.
+ */
+fun Sql.isComplete(session: Session): Boolean = long(
+  "SELECT count(*) $THIS_SESSION AND $WHOLE AND NOT EXISTS (SELECT 1 FROM sync_held WHERE decides_backup = 1)", *session.bound(),
+) == 1L
 
-/** When everything had last arrived in [session]. Null while a reset is under way, like [isComplete]. */
-fun Sql.completedAt(session: Session): Long? =
-  single("$COMPLETED_AT AND s.resetting = 0", *session.bound()) { it.longOrNull(0) }
+/** When a whole stream had last arrived in [session]. Null from a reset until the next one. */
+fun Sql.completedAt(session: Session): Long? = single("$COMPLETED_AT AND $WHOLE", *session.bound()) { it.longOrNull(0) }
 
 fun Sql.staleRows(table: RemoteTable): Long =
   long("SELECT count(*) FROM ${table.table} WHERE mark < $MARK")
+
+/** What [heldTypes] reads. */
+const val HELD = "SELECT type, decides_backup FROM sync_held ORDER BY type"
+
+/** What could not be read of the last whole stream, see [HeldBack]. */
+fun Sql.heldTypes(): Map<String, Boolean> = query(HELD) { it.text(0) to it.boolean(1) }.toMap()
+
+/**
+ * Whether the server may have forgotten deletions it never told: it keeps them for 31 days, and asks for a reset only where an
+ * end of a sync older than 30 was acknowledged. While something is held none is, so nobody but this would notice. False
+ * until the resync that follows is whole, so that one which breaks off does not begin anew.
+ */
+fun Sql.mayHaveMissedDeletions(now: Long): Boolean = long(
+  "SELECT count(*) FROM sync_state s WHERE $WHOLE AND s.completed_at < ?1 AND NOT EXISTS (SELECT 1 FROM sync_ack WHERE type = 'SyncCompleteV1')",
+  now - DELETIONS_KEPT,
+) != 0L
+
+private const val DELETIONS_KEPT = 30 * 86_400_000L
+
+private const val WHOLE = "s.completed_mark = s.mark"
 
 private const val THIS_SESSION =
   "FROM sync_state s JOIN account a ON a.id = s.account WHERE a.user_id = ?1 AND a.local = ?2 AND s.generation = ?3"
