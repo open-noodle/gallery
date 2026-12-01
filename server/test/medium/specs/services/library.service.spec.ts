@@ -1440,7 +1440,11 @@ describe(LibraryService.name, () => {
       await expect(ctx.getAssetPaths(library.id)).resolves.toEqual([first, second]);
       const { id } = await ctx.getAsset(second);
       expect(jobs.queueAll.mock.calls).toEqual([[[{ name: JobName.SidecarCheck, data: { id, source: 'upload' } }]]]);
-      expect(emit.mock.calls).toEqual([['AssetCreate', { asset: { id, ownerId: library.ownerId } }]]);
+      expect(emit.mock.calls).toEqual([
+        ['AssetCreate', { asset: { id, ownerId: library.ownerId } }],
+        // Gallery: for the spaces the library is linked to.
+        ['LibraryAssetsCreate', { libraryId: library.id, assetIds: [id] }],
+      ]);
     });
   });
 
