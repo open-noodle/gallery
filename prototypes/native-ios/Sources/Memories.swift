@@ -152,6 +152,7 @@ final class MemoryLane: UIView, UIScrollViewDelegate {
   @ObservationIgnored let store: Store
   private(set) var m: Int
   private(set) var i = 0
+  private var left = (m: -1, i: 0)
   /// 1 forwards, -1 back: which way the last change went.
   private(set) var way = 1
   var held = false
@@ -180,6 +181,9 @@ final class MemoryLane: UIView, UIScrollViewDelegate {
     cache[k] = r
     return r
   }
+
+  /// The photo a memory shows, also while it is on its way out.
+  func at(_ k: Int) -> Int { k == m ? i : k == left.m ? left.i : 0 }
 
   var ended: Bool { m >= list.count }
   var row: Int? { rows(m).indices.contains(i) ? rows(m)[i] : nil }
@@ -227,11 +231,12 @@ final class MemoryLane: UIView, UIScrollViewDelegate {
 
   private func go(_ n: Int) {
     progress = 0
-    withAnimation(Policy.reduced ? Policy.fade() : .interpolatingSpring(mass: 1, stiffness: 320, damping: 34)) { i = n }
+    withAnimation(Policy.reduced ? Policy.fade() : Motion.shot.anim) { i = n }
   }
 
   func memory(_ n: Int) {
     way = n > m ? 1 : -1
+    left = (m, i)
     m = n
     i = 0
     progress = 0
@@ -249,11 +254,11 @@ private struct Grow: ViewModifier, Animatable {
   }
 
   func body(content: Content) -> some View {
-    let q = max(0, p)
+    let q = max(-0.15, p)
     let w = from.width + (size.width - from.width) * q, h = from.height + (size.height - from.height) * q
     content
       .frame(width: max(1, w), height: max(1, h))
-      .clipShape(.rect(cornerRadius: max(0, 26 + (50 - 26) * q * (q < 1 ? 1 : 0)), style: .continuous))
+      .clipShape(.rect(cornerRadius: max(0, 26 + (50 - 26) * max(0, q) * (q < 1 ? 1 : 0)), style: .continuous))
       .position(x: from.midX + (size.width / 2 - from.midX) * q, y: from.midY + (size.height / 2 - from.midY) * q)
   }
 }
@@ -397,7 +402,7 @@ struct MemoryViewer: View {
         let v = g.velocity, t = g.translation
         if was == 1 {
           let on = t.width < -s.width * 0.22 || v.width < -500, back = t.width > s.width * 0.22 || v.width > 500
-          withAnimation(Policy.move(Motion.recoil)) { pull = .zero }
+          withAnimation(Policy.move(Motion.turn)) { pull = .zero }
           if !play.ended { if on { play.next() } else if back { play.previous() } }
           axis = 0
           return
@@ -406,7 +411,7 @@ struct MemoryViewer: View {
         if close(s) > 0 && (abs(d) > s.height * 0.14 || (fast && v.height * d > 0)) { return leave() }
         if d < 0 && !play.ended && (-d > s.height * 0.2 || v.height < -500) { return turn(play.m + 1, s, d) }
         if d > 0 && play.m > 0 && (d > s.height * 0.2 || v.height > 500) { return turn(play.m - 1, s, d) }
-        withAnimation(Policy.move(Motion.recoil)) { pull = .zero } completion: { axis = 0 }
+        withAnimation(Policy.move(Motion.turn)) { pull = .zero } completion: { axis = 0 }
       }
   }
 
@@ -417,7 +422,7 @@ struct MemoryViewer: View {
     axis = 2
     pull = CGSize(width: 0, height: d + step * h)
     play.memory(n)
-    withAnimation(Policy.reduced ? nil : Tok(damping: 0.92, stiffness: 260).anim) { pull = .zero } completion: { if pull == .zero { axis = 0 } }
+    withAnimation(Policy.reduced ? nil : Motion.turn.anim) { pull = .zero } completion: { if pull == .zero { axis = 0 } }
   }
 
   // MARK: in and out
@@ -428,8 +433,8 @@ struct MemoryViewer: View {
     open.hide(open.index)
     play.finished = { if !closing && axis == 0 { turn(play.m + 1) } }
     play.start()
-    withAnimation(Policy.reduced ? Policy.fade() : Motion.photo.anim) { p = 1 } completion: { play.ready = true }
-    withAnimation(.easeOut(duration: Motion.base).delay(0.16)) { chrome = 1 }
+    withAnimation(Policy.reduced ? Policy.fade() : Motion.flight.anim) { p = 1 } completion: { play.ready = true }
+    withAnimation(.easeOut(duration: Motion.quick).delay(0.06)) { chrome = 1 }
   }
 
   private func leave() {
@@ -439,8 +444,8 @@ struct MemoryViewer: View {
     let k = min(play.m, open.list.count - 1)
     open.hide(k)
     if let r = open.rect(k) { from = r } else { from = CGRect(x: from.midX, y: from.midY, width: 10, height: 10) }
-    withAnimation(.easeOut(duration: Motion.quick)) { chrome = 0 }
-    withAnimation(Policy.reduced ? Policy.fade() : Motion.photo.anim) {
+    withAnimation(.easeOut(duration: 0.09)) { chrome = 0 }
+    withAnimation(Policy.reduced ? Policy.fade() : Motion.flight.anim) {
       p = 0
       pull = .zero
     } completion: {
@@ -465,7 +470,7 @@ private struct MemoryPage: View {
   let play: MemoryPlayer, k: Int, size: CGSize, dx: CGFloat, title: Double
 
   var body: some View {
-    let rows = play.rows(k), at = k == play.m ? play.i : k < play.m ? max(0, rows.count - 1) : 0
+    let rows = play.rows(k), at = play.at(k)
     ZStack {
       ForEach(Array(max(0, at - 1)...max(0, min(rows.count - 1, at + 1))).filter { rows.indices.contains($0) }, id: \.self) { n in
         Shot(src: Int(play.store.src[rows[n]]), showing: n == at && k == play.m, odd: n % 2 == 1)
@@ -493,6 +498,16 @@ private struct Shot: View {
   @State private var img: CGImage?
   @State private var drift = false
 
+  /// Fills a card, shows the whole photo on the whole screen, and anything between on the way.
+  static func size(_ r: CGFloat, _ b: CGSize, fill: Bool) -> CGSize {
+    let shape = b.width / max(1, b.height)
+    let cover = r > shape ? CGSize(width: b.height * r, height: b.height) : CGSize(width: b.width, height: b.width / r)
+    if fill { return cover }
+    let fit = r > shape ? CGSize(width: b.width, height: b.width / r) : CGSize(width: b.height * r, height: b.height)
+    let t = ((b.height - 230) / max(1, UIScreen.main.bounds.height - 230)).clamped(0, 1)
+    return CGSize(width: max(1, cover.width + (fit.width - cover.width) * t), height: max(1, cover.height + (fit.height - cover.height) * t))
+  }
+
   var body: some View {
     let fx = Fixtures.photos[src]
     GeometryReader { g in
@@ -502,12 +517,9 @@ private struct Shot: View {
       let tone = HSV(Fixtures.colors[src])
       ZStack {
         LinearGradient(colors: [Color(hue: Double(tone.h / 6), saturation: Double(tone.s), brightness: Double(tone.v * 0.42)), Color(hue: Double(tone.h / 6), saturation: Double(tone.s), brightness: Double(tone.v * 0.2))], startPoint: .top, endPoint: .bottom)
+        let box = Shot.size(fx.ratio, g.size, fill: fill)
         ZStack {
-          if let i = img ?? Covers.peek(src, true) ?? Covers.peek(src, false) {
-            Image(decorative: i, scale: 1).resizable().aspectRatio(contentMode: fill || g.size.height < 300 ? .fill : .fit)
-          } else if let h = Hashes.get(src) {
-            Image(decorative: h, scale: 1).resizable().aspectRatio(fx.ratio, contentMode: fill ? .fill : .fit)
-          }
+          if let i = img ?? Covers.peek(src, true) ?? Covers.peek(src, false) ?? Hashes.get(src) { Image(decorative: i, scale: 1).resizable().scaledToFill().frame(width: box.width, height: box.height).clipped() }
         }
         .frame(width: g.size.width, height: g.size.height)
         .scaleEffect(drift ? 1.09 : 1.0, anchor: odd ? .topTrailing : .bottomLeading)
@@ -518,7 +530,7 @@ private struct Shot: View {
     }
     .task { if let i = await Covers.load(src, true) { withAnimation(Policy.fade()) { img = i } } }
     .onChange(of: showing, initial: true) {
-      if showing && !Policy.reduced { withAnimation(.linear(duration: 7)) { drift = true } } else if !showing { drift = false }
+      if showing && !Policy.reduced { withAnimation(.linear(duration: 7)) { drift.toggle() } }
     }
   }
 }

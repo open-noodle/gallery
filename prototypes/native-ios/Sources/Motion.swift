@@ -10,6 +10,8 @@ struct Tok {
 enum Motion {
   /// A photo between its tile and the screen (D9). Today's app runs its gentle spring squeezed into 300 ms: there in 82 ms, 7.6% over.
   static var flight: Tok { [Tok(damping: 0.635, stiffness: 1100), Tok(damping: 0.64, stiffness: 700), Tok(damping: 0.82, stiffness: 380)][Proto.shared.landing.clamped(0, 2)] }
+  static let shot = Tok(damping: 0.9, stiffness: 900) // the next photo of a memory; today's app takes 220 ms
+  static let turn = Tok(damping: 0.8, stiffness: 560) // the next memory; today's app takes 300 ms
   static let photo = Tok(damping: 0.82, stiffness: 380)
   static let density = Tok(damping: 0.86, stiffness: 420)
   static let recoil = Tok(damping: 0.75, stiffness: 420)
