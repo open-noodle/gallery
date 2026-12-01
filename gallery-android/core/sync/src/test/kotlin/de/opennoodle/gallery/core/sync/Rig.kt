@@ -49,7 +49,7 @@ internal class Rig(
   address: HttpUrl,
   private val user: RemoteId? = null,
   var stored: StoredSession = StoredSession(),
-  val faults: Faults = Faults { },
+  private val faults: Faults = Faults { },
   limits: SyncServer.Limits = SyncServer.Limits(),
   steps: Int = 3,
 ) : AutoCloseable {
@@ -81,8 +81,10 @@ internal class Rig(
     scope, sessions, galleryHttpClient(ClientIdentity("5.12.0", "test"), FileLog({ File(folder, "log") }, Redactor())), { emptyList() },
     network, foreground, FileLog({ File(folder, "log") }, Redactor()),
   )
+  /** Told of every step of the engine, besides [faults]. */
+  var onStep: (String) -> Unit = {}
   var now = 1_767_225_600_000L
-  val engine = SyncEngine(db, { now }, { ZoneId.of("UTC") }, { level, text -> logged += "$level $text" }, faults, steps = steps)
+  val engine = SyncEngine(db, { now }, { ZoneId.of("UTC") }, { level, text -> logged += "$level $text" }, { onStep(it); faults.at(it) }, steps = steps)
 
   val session: Session by lazy { (sessions.state.value as? SessionState.Active)?.session ?: runBlocking { signIn(user!!, address) } }
 

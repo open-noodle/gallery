@@ -21,10 +21,11 @@ class SyncRequestsTest {
   )
   private val spaceAlbums = setOf(
     "SharedSpaceAlbumsV1", "SharedSpaceAlbumLinksV1", "SharedSpaceAlbumToAssetsV1", "SharedSpaceAlbumAssetsV1",
-    "SharedSpaceAlbumAssetExifsV1", "SharedSpaceAlbumHiddensV1",
+    "SharedSpaceAlbumAssetExifsV1",
   )
+  private val hidden = "SharedSpaceAlbumHiddensV1"
   private val younger = setOf("SharedSpaceAlbumFoldersV1", "AssetFavoritesV1", "SharedSpaceStacksV1")
-  private val fork = spaces + spaceAlbums + younger
+  private val fork = spaces + spaceAlbums + hidden + younger
   private val versions = listOf("1.140.0", "2.5.0", "3.0.1", "3.4.2", "5.0.0", "5.0.1", "5.1.0", "5.2.0", "5.6.0", "5.7.1", "5.12.0", "6.0.0")
 
   @Test
@@ -32,11 +33,15 @@ class SyncRequestsTest {
     for (version in listOf("2.5.0", "3.0.1", "3.4.2", "4.0.0", "5.0.0")) assertEquals(version, emptySet<String>(), types(version) intersect fork)
   }
 
+  /** What each release knew; a type it did not know would have failed the whole stream (SyncEndToEndTest, 5.2.0). */
   @Test
-  fun `a Gallery that declares nothing is asked for what it has had since 5 0 1, and for nothing younger`() {
-    for (version in listOf("5.0.1", "5.1.0", "5.2.0", "5.6.0", "5.12.0", "6.0.0")) {
-      assertEquals(version, spaces + spaceAlbums, types(version) intersect fork)
-    }
+  fun `a Gallery that declares nothing is asked for what its release had`() {
+    val expected = mapOf(
+      "5.0.1" to spaces, "5.1.0" to spaces, "5.1.1" to spaces, "5.2.0" to spaces + spaceAlbums, "5.2.2" to spaces + spaceAlbums,
+      "5.5.0" to spaces + spaceAlbums, "5.6.0" to spaces + spaceAlbums + hidden, "5.12.0" to spaces + spaceAlbums + hidden,
+      "6.0.0" to spaces + spaceAlbums + hidden,
+    )
+    for ((version, types) in expected) assertEquals(version, types, types(version) intersect fork)
   }
 
   @Test

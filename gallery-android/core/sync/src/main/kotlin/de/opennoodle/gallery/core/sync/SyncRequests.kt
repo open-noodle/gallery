@@ -83,21 +83,26 @@ internal data class SyncServerFacts(val major: Int, val minor: Int, val patch: I
   val isGallery get() = major > 5 || (major == 5 && (minor > 0 || patch > 0))
 }
 
-/** Sent by servers of 5.0.1 and later that declare nothing. */
-private val FORK = listOf(
+private val SPACES = listOf(
   SyncRequest.SharedSpacesV1, SyncRequest.SharedSpaceMembersV1, SyncRequest.SharedSpaceAssetsV1, SyncRequest.SharedSpaceAssetExifsV1,
   SyncRequest.SharedSpaceToAssetsV1, SyncRequest.LibrariesV1, SyncRequest.LibraryAssetsV1, SyncRequest.LibraryAssetExifsV1,
-  SyncRequest.SharedSpaceLibrariesV1, SyncRequest.SharedSpaceAlbumsV1, SyncRequest.SharedSpaceAlbumLinksV1,
-  SyncRequest.SharedSpaceAlbumToAssetsV1, SyncRequest.SharedSpaceAlbumAssetsV1, SyncRequest.SharedSpaceAlbumAssetExifsV1,
-  SyncRequest.SharedSpaceAlbumHiddensV1,
+  SyncRequest.SharedSpaceLibrariesV1,
 )
+
+private val SPACE_ALBUMS = listOf(
+  SyncRequest.SharedSpaceAlbumsV1, SyncRequest.SharedSpaceAlbumLinksV1, SyncRequest.SharedSpaceAlbumToAssetsV1,
+  SyncRequest.SharedSpaceAlbumAssetsV1, SyncRequest.SharedSpaceAlbumAssetExifsV1,
+)
+
+private val FORK = SPACES + SPACE_ALBUMS + SyncRequest.SharedSpaceAlbumHiddensV1
 
 /** Younger than the declaration, so never sent without one. */
 private val DECLARED_ONLY = listOf(SyncRequest.SharedSpaceAlbumFoldersV1, SyncRequest.AssetFavoritesV1, SyncRequest.SharedSpaceStacksV1)
 
 /**
  * The types to ask [server] for. One it does not know fails the whole stream on every server before 5.8, so a declaration
- * decides alone where there is one, and the version otherwise.
+ * decides alone where there is one, and the version otherwise: space albums came with 5.2.0, hidden ones with 5.6.0, and
+ * declarations with 5.2.3. (The Flutter app asks for both from 5.0.1 on, which 5.1.0 to 5.2.2 answer with 400.)
  */
 internal fun requestTypes(server: SyncServerFacts): List<SyncRequest> {
   fun declares(type: SyncRequest) = server.declared?.contains(type.name) ?: false
@@ -130,7 +135,9 @@ internal fun requestTypes(server: SyncServerFacts): List<SyncRequest> {
     if (server.declared != null) {
       addAll((FORK + DECLARED_ONLY).filter(::declares))
     } else if (server.isGallery) {
-      addAll(FORK)
+      addAll(SPACES)
+      if (server.atLeast(5, 2)) addAll(SPACE_ALBUMS)
+      if (server.atLeast(5, 6)) add(SyncRequest.SharedSpaceAlbumHiddensV1)
     }
   }
 }
