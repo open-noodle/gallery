@@ -159,7 +159,10 @@ class PhotosOnDeviceTest {
     setChecksum(row, 1_000, millis(day), sha1(name))
   }
 
-  private suspend fun CoreDatabase.member(space: String, shown: Boolean = true) = write { upsert(RemoteTable.SharedSpaceMember, id(space), viewer, "viewer", 0L, shown) }
+  private suspend fun CoreDatabase.member(space: String, shown: Boolean = true) = write {
+    upsert(RemoteTable.SharedSpace, id(space), space, null, "green", id("peer"), null, null, true, true, null, 0L, 0L)
+    upsert(RemoteTable.SharedSpaceMember, id(space), viewer, "viewer", 0L, shown)
+  }
 
   private suspend fun CoreDatabase.inSpace(space: String, asset: String) = write { upsert(RemoteTable.SharedSpaceAsset, id(space), id(asset)) }
 
@@ -178,7 +181,7 @@ class PhotosOnDeviceTest {
 
   /** Photos by the day they say. */
   private fun photos(): Map<String, AccessibilityNodeInfo> = nodes().filter { it.className == "android.widget.ImageView" && it.contentDescription?.startsWith("Image") == true }
-    .associateBy { Regex("March (\\d+)").find(it.contentDescription)!!.groupValues[1] }
+    .associateBy { Regex("March (\\d+)").find(it.contentDescription)?.groupValues?.get(1) ?: it.contentDescription.toString() }
 
   private fun until(what: String, ms: Long = 10_000, check: (Map<String, AccessibilityNodeInfo>) -> Boolean): Map<String, AccessibilityNodeInfo> {
     val end = SystemClock.uptimeMillis() + ms
@@ -239,11 +242,11 @@ class PhotosOnDeviceTest {
     until("only in a space") { it.keys == setOf("2", "3") }
     settings.change { it.copy(photoGrid = it.photoGrid.copy(libraryView = LibraryView.Both)) }
     until("all again") { it.keys == setOf("1", "2", "3", "5") }
-    // Hidden from my timeline: theirs goes, mine and the partner's stay.
+    // Hidden from my timeline: what is in it goes, mine too; the partner's stays.
     runBlocking { db.member("space", shown = false) }
-    until("the space is hidden") { it.keys == setOf("1", "2", "5") }
+    until("the space is hidden") { it.keys == setOf("1", "5") }
     runBlocking { db.member("quiet", shown = true) }
-    until("the other one is not") { it.keys == setOf("1", "2", "4", "5") }
+    until("the other one is not") { it.keys == setOf("1", "4", "5") }
   }
 
   @Test

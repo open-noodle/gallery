@@ -135,6 +135,7 @@ class Page<B : Any> internal constructor(internal val content: PageContent, colo
   internal var dirty = false
   internal var publishing = false
   internal var published = Long.MIN_VALUE / 2
+  internal var hasPublished = false
   internal var dead = false
   internal var fresh: B? = null
 

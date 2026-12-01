@@ -218,7 +218,9 @@ class Pages<B : Any>(
   private fun trim(budget: Long) {
     var used = 0L
     for (i in all.indices) used += bytes(all[i])
-    while (used > budget) {
+    // A few at a time: the GPU lets go of them in the frame they are recycled in.
+    var most = MOST_RECYCLED
+    while (used > budget && most-- > 0) {
       var oldest: Page<B>? = null
       for (i in all.indices) all[i].let { if (it.lastWanted != frame && bytes(it) > 0 && it.lastWanted < (oldest?.lastWanted ?: Long.MAX_VALUE)) oldest = it }
       val page = oldest ?: return
@@ -312,10 +314,15 @@ class Pages<B : Any>(
   private fun isDue(page: Page<B>, time: Long) = page.dirty && !page.publishing && page.based &&
     (page.left == 0 || !page.quiet && time - page.published > FADE)
 
+  /** What nobody sees yet is drawn once early and once whole: every picture in between is one more for the GPU. */
+  private fun waits(index: Int) = index >= onScreen && wanted[index].left > 0 && wanted[index].hasPublished
+
   /** With the lock. */
   private fun pick(): Task<B>? {
     val time = now()
-    for (page in wanted) if (isDue(page, time)) {
+    for (i in wanted.indices) {
+      val page = wanted[i]
+      if (!isDue(page, time) || waits(i)) continue
       page.publishing = true
       page.dirty = false
       return Task.Publish(page)
@@ -365,8 +372,9 @@ class Pages<B : Any>(
   private fun due(): Long? {
     val time = now()
     var least = Long.MAX_VALUE
-    for (page in wanted) {
-      if (page.dirty && !page.publishing && page.based) least = min(least, max(1, page.published + FADE + 1 - time))
+    for (i in wanted.indices) {
+      val page = wanted[i]
+      if (page.dirty && !page.publishing && page.based && !waits(i)) least = min(least, max(1, page.published + FADE + 1 - time))
       if (!isFast && !hold) for (slot in page.failed) waitOf(page)(slot).let { if (it != Retries.NEVER) least = min(least, max(1, it)) }
     }
     return least.takeIf { it != Long.MAX_VALUE }
@@ -521,6 +529,7 @@ class Pages<B : Any>(
       if (picture == null) return
       page.fresh?.let(graphics::recycle)
       page.fresh = picture
+      page.hasPublished = true
       if (isLast && page.left == 0) {
         page.quiet = false
         page.isComplete = true
@@ -561,6 +570,7 @@ class Pages<B : Any>(
     /** Smaller cells are too small for a blur to say more than their color: one step from color to photo. */
     const val HASH_FROM = 90
     private const val MOST_PAGES = 256
+    private const val MOST_RECYCLED = 2
   }
 }
 

@@ -226,7 +226,17 @@ class GridOnDeviceTest {
     until("zoomed") { view.model.settled == 3 && !view.model.isZooming }
   }
 
+  /** As TalkBack asks for it; without it nothing has the focus. */
+  private fun explore() {
+    instrumentation.uiAutomation.serviceInfo = instrumentation.uiAutomation.serviceInfo.apply {
+      flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_TOUCH_EXPLORATION_MODE
+    }
+    val manager = instrumentation.targetContext.getSystemService(android.view.accessibility.AccessibilityManager::class.java)
+    until("touch exploration") { manager.isTouchExplorationEnabled }
+  }
+
   @Test fun the_focus_survives_a_changed_list() {
+    explore()
     show(2000)
     val focused = photosFound()[4]
     val said = focused.contentDescription.toString()

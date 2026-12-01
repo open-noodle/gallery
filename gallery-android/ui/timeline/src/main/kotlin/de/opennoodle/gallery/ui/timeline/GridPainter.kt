@@ -199,6 +199,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     }
     pictures.pages.want(wanted, onScreen, isFast, pictures.budgets.pages(model.metrics.width, model.metrics.height, inUse = model.isZooming || isPreparing || model.settled >= Levels.PAGED))
     if (pictures.tiles.endFrame(TAKEN_PER_FRAME)) isAnimating = true
+    shed(pictures)
     planGhosts(now)
     if (waveAt != 0L || toUpload.isNotEmpty()) isAnimating = true
     if (isFast) isAnimating = true
@@ -345,6 +346,22 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     return pages.get(geometry, snapshot, first, min(first + geometry.slotsPerPage, layout.end(section)))
   }
 
+  /** Pages are shown, at rest: the pictures of single photos may go, a few in every frame. */
+  var isShedding = false
+
+  private fun shed(pictures: GridPictures) {
+    if (!isShedding) return
+    if (model.isZooming || model.settled < Levels.PAGED || pictures.tiles.bytes <= pictures.budgets.idleTiles) {
+      isShedding = false
+      return
+    }
+    val before = pictures.tiles.bytes
+    pictures.tiles.trim(pictures.budgets.idleTiles, most = 3)
+    if (pictures.tiles.bytes == before) isShedding = false else isAnimating = true
+  }
+
+  private var lastZoom = 0f
+
   private fun planComing(pictures: GridPictures, snapshot: IndexSnapshot, now: Long) {
     if (model.isZooming) {
       val a = floor(model.zoom).toInt().coerceIn(0, Levels.last - 1)
@@ -353,15 +370,17 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       if (model.blended < .001f) warm(pictures, snapshot, a + 1, now)
       if (model.blended > .999f) warm(pictures, snapshot, a, now)
       onScreen = wanted.size
-      if (f < .3f && a > 0) warm(pictures, snapshot, a - 1, now)
-      if (f > .7f && a + 1 < Levels.last) warm(pictures, snapshot, a + 2, now)
+      // And the one after it, where the fingers are going. Photos drawn one by one always have something to show.
+      if (f < .3f && a > Levels.PAGED && model.zoom < lastZoom) warm(pictures, snapshot, a - 1, now)
+      if (f > .7f && a + 1 in Levels.PAGED - 1 until Levels.last && model.zoom > lastZoom) warm(pictures, snapshot, a + 2, now)
     } else {
       if (isPreparing) {
-        if (model.settled < Levels.last) warm(pictures, snapshot, model.settled + 1, now)
-        if (model.settled > 0) warm(pictures, snapshot, model.settled - 1, now)
+        if (model.settled + 1 in Levels.PAGED..Levels.last) warm(pictures, snapshot, model.settled + 1, now)
+        if (model.settled > Levels.PAGED) warm(pictures, snapshot, model.settled - 1, now)
       }
       prefetch(pictures, snapshot)
     }
+    lastZoom = model.zoom
   }
 
   /** What a level will show when it is zoomed to, where it would appear and where it would come to rest. */

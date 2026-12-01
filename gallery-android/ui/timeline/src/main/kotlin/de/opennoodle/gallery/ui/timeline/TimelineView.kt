@@ -639,7 +639,10 @@ class TimelineView(context: Context, private val fontScale: Float = context.reso
     }
     nodes.changed()
     // Pictures of the other kind of level have had their time.
-    if (model.settled >= Levels.PAGED) pictures?.let { it.tiles.trim(it.budgets.idleTiles) }
+    if (model.settled >= Levels.PAGED) {
+      painter.isShedding = true
+      invalidate()
+    }
     if (model.settled == Levels.last) return
     val mid = model.layout().at(width / 2f, model.scroll + height * .45, false)
     val next = model.layout(model.settled + 1)

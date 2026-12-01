@@ -41,8 +41,11 @@ object BitmapGraphics : PageGraphics<Bitmap> {
     return out
   }
 
+  // One at a time: the driver makes the screen's own thread wait behind all who give it pictures.
+  private val uploading = Any()
+
   override fun toScreen(picture: Bitmap): Bitmap {
-    val screen = picture.copy(Bitmap.Config.HARDWARE, false) ?: return picture
+    val screen = synchronized(uploading) { picture.copy(Bitmap.Config.HARDWARE, false) } ?: return picture
     picture.recycle()
     return screen
   }
@@ -91,7 +94,7 @@ object BitmapGraphics : PageGraphics<Bitmap> {
       blur.recycle()
     }
 
-    override fun snapshot(): Bitmap? = bitmap.copy(Bitmap.Config.HARDWARE, false)
+    override fun snapshot(): Bitmap? = synchronized(uploading) { bitmap.copy(Bitmap.Config.HARDWARE, false) }
 
     override fun recycle() = bitmap.recycle()
   }
