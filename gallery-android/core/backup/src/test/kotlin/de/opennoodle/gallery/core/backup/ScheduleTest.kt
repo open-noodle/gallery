@@ -103,7 +103,8 @@ class ScheduleTest {
     val plan = Schedule.plan("me", on, upload(some))
     assertEquals(listOf(RunKind.NewPhotos, RunKind.Periodic, RunKind.Charging, RunKind.Upload), plan.map { it.kind })
     assertEquals("a reboot keeps the periodic ones alone", listOf(RunKind.Periodic, RunKind.Charging), plan.filter { it.persisted }.map { it.kind })
-    assertTrue("no server is needed to look at photos", plan.filter { it.kind != RunKind.Upload }.all { it.network == NetworkNeed.None })
+    assertEquals("checksums need no network", NetworkNeed.None, plan.single { it.kind == RunKind.Periodic }.network)
+    assertEquals("a job without a network is one Android 16 lets wait", NetworkNeed.Any, plan.single { it.kind == RunKind.NewPhotos }.network)
     assertEquals(listOf(6L, 1L), plan.mapNotNull { it.periodMillis }.map { it / 3_600_000 })
     assertTrue(plan.single { it.kind == RunKind.Charging }.charging)
   }

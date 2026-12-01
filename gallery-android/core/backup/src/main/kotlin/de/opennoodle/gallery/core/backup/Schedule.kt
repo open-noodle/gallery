@@ -115,7 +115,7 @@ object Schedule {
     return listOfNotNull(
       newPhotos(owner, settings),
       JobSpec(RunKind.Periodic, batteryNotLow = true, periodMillis = PERIOD, persisted = true, owner = owner),
-      JobSpec(RunKind.Charging, charging = true, periodMillis = CHARGING_PERIOD, persisted = true, owner = owner),
+      JobSpec(RunKind.Charging, NetworkNeed.Any, charging = true, periodMillis = CHARGING_PERIOD, persisted = true, owner = owner),
       upload,
     )
   }
@@ -123,7 +123,8 @@ object Schedule {
   fun newPhotos(owner: String, settings: BackupSettings): JobSpec? {
     if (!settings.enabled) return null
     val delay = settings.delaySeconds * 1_000L
-    return JobSpec(RunKind.NewPhotos, photos = PhotoTrigger(delay, delay * 4), owner = owner)
+    // It needs none itself, and Android 16 lets a job without one wait for two others, or half an hour (measured).
+    return JobSpec(RunKind.NewPhotos, NetworkNeed.Any, photos = PhotoTrigger(delay, delay * 4), owner = owner)
   }
 
   /** "Back up now". */
