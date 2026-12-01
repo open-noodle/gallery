@@ -1,0 +1,118 @@
+import CoreModel
+import Foundation
+import Synchronization
+
+public enum AppTheme: String, CaseIterable, Codable, Sendable { case system, light, dark }
+
+/// The ten of the Flutter app (`constants/colors.dart`).
+public enum AppAccent: String, CaseIterable, Codable, Sendable {
+  case indigo, deepPurple, pink, red, orange, yellow, lime, green, cyan, slateGray
+}
+
+/// What the user chose on this device, whoever is signed in. A choice this version cannot read is the default and takes no other
+/// with it.
+public struct AppSettings: Hashable, Sendable {
+  public var theme = AppTheme.system
+  public var accent = AppAccent.indigo
+  /// Pages behind lists and forms take a little of the accent color.
+  public var colorful = false
+  public var haptics = true
+  /// In the bar of a phone; Albums otherwise.
+  public var spacesInBar = true
+  public var readOnly = false
+  /// Nil: the system's.
+  public var language: String?
+
+  public var libraryView = LibraryView.both
+  public var dayHeadings = false
+  /// Nil: as it comes.
+  public var density: Int?
+  public var preferRemote = false
+  public var storageIndicator = true
+  public var spaceBadges = true
+
+  public init() {}
+}
+
+extension AppSettings: Codable {
+  private enum Keys: String, CodingKey {
+    case theme, accent, colorful, haptics, spacesInBar, readOnly, language, libraryView, dayHeadings, density, preferRemote
+    case storageIndicator, spaceBadges
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let box = try decoder.container(keyedBy: Keys.self)
+    func read<T: Decodable>(_ key: Keys, _ otherwise: T) -> T { ((try? box.decodeIfPresent(T.self, forKey: key)) ?? nil) ?? otherwise }
+    let standard = AppSettings()
+    theme = read(.theme, standard.theme)
+    accent = read(.accent, standard.accent)
+    colorful = read(.colorful, standard.colorful)
+    haptics = read(.haptics, standard.haptics)
+    spacesInBar = read(.spacesInBar, standard.spacesInBar)
+    readOnly = read(.readOnly, standard.readOnly)
+    language = read(.language, standard.language)
+    libraryView = LibraryView(rawValue: read(.libraryView, "")) ?? standard.libraryView
+    dayHeadings = read(.dayHeadings, standard.dayHeadings)
+    density = read(.density, standard.density)
+    preferRemote = read(.preferRemote, standard.preferRemote)
+    storageIndicator = read(.storageIndicator, standard.storageIndicator)
+    spaceBadges = read(.spaceBadges, standard.spaceBadges)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var box = encoder.container(keyedBy: Keys.self)
+    try box.encode(theme, forKey: .theme)
+    try box.encode(accent, forKey: .accent)
+    try box.encode(colorful, forKey: .colorful)
+    try box.encode(haptics, forKey: .haptics)
+    try box.encode(spacesInBar, forKey: .spacesInBar)
+    try box.encode(readOnly, forKey: .readOnly)
+    try box.encodeIfPresent(language, forKey: .language)
+    try box.encode(libraryView.rawValue, forKey: .libraryView)
+    try box.encode(dayHeadings, forKey: .dayHeadings)
+    try box.encodeIfPresent(density, forKey: .density)
+    try box.encode(preferRemote, forKey: .preferRemote)
+    try box.encode(storageIndicator, forKey: .storageIndicator)
+    try box.encode(spaceBadges, forKey: .spaceBadges)
+  }
+}
+
+/// Where the settings are kept, as text.
+public protocol SettingsStore: Sendable {
+  func read() -> String?
+  func write(_ text: String)
+}
+
+/// The settings, read once and written with every change.
+public final class AppSettingsPort: Sendable {
+  public let state: LiveValue<AppSettings>
+  private let store: any SettingsStore
+  /// One change at a time, or the last written would not be the last made.
+  private let writing = Mutex(())
+
+  public init(_ store: any SettingsStore) {
+    self.store = store
+    let kept = store.read().flatMap { try? JSONDecoder().decode(AppSettings.self, from: Data($0.utf8)) }
+    state = LiveValue(kept ?? AppSettings())
+  }
+
+  public var value: AppSettings { state.value }
+
+  public func change(_ edit: (inout AppSettings) -> Void) {
+    writing.withLock { _ in
+      let before = state.value
+      state.update(edit)
+      let now = state.value
+      guard now != before, let data = try? JSONEncoder().encode(now) else { return }
+      store.write(String(decoding: data, as: UTF8.self))
+    }
+  }
+}
+
+/// In the app's own defaults, which are removed with the app's data.
+public struct DefaultsStore: SettingsStore {
+  private let key: String
+  public init(_ key: String = "settings") { self.key = key }
+  public func read() -> String? { UserDefaults.standard.string(forKey: key) }
+  public func write(_ text: String) { UserDefaults.standard.set(text, forKey: key) }
+}

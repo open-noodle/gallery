@@ -1,0 +1,99 @@
+import CoreModel
+import Foundation
+import Synchronization
+import Testing
+@testable import CoreAPI
+
+struct AppSettingsTests {
+  final class Store: SettingsStore {
+    private let text: Mutex<String?>
+    init(_ text: String? = nil) { self.text = Mutex(text) }
+    func read() -> String? { text.withLock { $0 } }
+    func write(_ new: String) { text.withLock { $0 = new } }
+  }
+
+  @Test func everyChoiceSurvivesARestart() {
+    let store = Store(), settings = AppSettingsPort(store)
+    settings.change {
+      $0.theme = .dark
+      $0.accent = .cyan
+      $0.colorful = true
+      $0.haptics = false
+      $0.spacesInBar = false
+      $0.readOnly = true
+      $0.language = "de"
+      $0.libraryView = .spaces
+      $0.dayHeadings = true
+      $0.density = 4
+      $0.preferRemote = true
+      $0.storageIndicator = false
+      $0.spaceBadges = false
+    }
+    let made = settings.value
+    #expect(AppSettingsPort(store).value == made)
+    // A field that is left out of the coding, above or in the type, is found here.
+    let keys = Set((try? JSONSerialization.jsonObject(with: Data((store.read() ?? "").utf8)) as? [String: Any])?.keys.map { $0 } ?? [])
+    #expect(keys == Set(Mirror(reflecting: made).children.compactMap(\.label)))
+    let standard = AppSettings()
+    for (a, b) in zip(Mirror(reflecting: made).children, Mirror(reflecting: standard).children) {
+      #expect("\(a.value)" != "\(b.value)", "\(a.label ?? "") has its default here")
+    }
+  }
+
+  @Test func whatCannotBeReadIsTheDefaultAndTakesNothingWithIt() {
+    let kept = AppSettingsPort(Store(#"{"theme":"sepia","accent":"pink","haptics":"no","libraryView":"theirs","density":2}"#)).value
+    #expect(kept.theme == .system && kept.accent == .pink && kept.haptics && kept.libraryView == .both && kept.density == 2)
+    #expect(AppSettingsPort(Store("{")).value == AppSettings())
+    #expect(AppSettingsPort(Store()).value == AppSettings())
+  }
+
+  @Test func whatChangesNothingWritesNothing() {
+    let store = Store(), settings = AppSettingsPort(store)
+    settings.change { $0.haptics = true }
+    #expect(store.read() == nil)
+  }
+
+  @Test func ofManyChangesAtOnceTheLastMadeIsTheLastWritten() async {
+    let store = Store(), settings = AppSettingsPort(store)
+    await withTaskGroup(of: Void.self) { group in
+      for i in 0..<200 { group.addTask { settings.change { $0.density = i } } }
+    }
+    #expect(AppSettingsPort(store).value == settings.value)
+  }
+}
+
+struct EmptyTimelineTests {
+  private func status(running: Bool = false, completed: Bool = false) -> SyncStatus {
+    var status = SyncStatus()
+    status.isRunning = running
+    status.completedAt = completed ? 1 : nil
+    return status
+  }
+
+  private func why(
+    _ status: SyncStatus?, _ view: LibraryView = .both, reachable: Bool = true, access: PhotoAccess = .full
+  ) -> EmptyTimeline { EmptyTimeline(.main(view), status, reachable: reachable, access: access) }
+
+  @Test func nothingIsCalledEmptyWhileItMayOnlyNotHaveArrived() {
+    #expect(why(status(running: true)) == .arriving)
+    #expect(why(status(running: true, completed: true)) == .arriving)
+    #expect(why(status()) == .arriving)
+    #expect(why(status(), reachable: false) == .unreachable)
+    #expect(why(status(completed: true)) == .nothingHere)
+    #expect(why(status(completed: true), reachable: false) == .nothingHere)
+    #expect(why(nil) == .nothingHere)
+  }
+
+  @Test func aNarrowedViewCountsBeforeARunningSync() {
+    #expect(why(status(running: true), .personal) == .nothingInView)
+    #expect(why(status(completed: true), .spaces) == .nothingInView)
+  }
+
+  @Test func withoutAccessThePhotosOfThisDeviceMayBeMissing() {
+    for access in [PhotoAccess.notAsked, .denied, .restricted] { #expect(why(status(completed: true), access: access) == .noAccess) }
+    #expect(why(status(completed: true), access: .limited) == .nothingHere)
+    #expect(why(status(running: true), access: .denied) == .arriving)
+    #expect(EmptyTimeline(.deviceAlbum("x"), status(), reachable: true, access: .denied) == .noAccess)
+    #expect(EmptyTimeline(.deviceAlbum("x"), status(running: true), reachable: true, access: .full) == .nothingHere)
+  }
+}
