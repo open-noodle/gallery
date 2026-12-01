@@ -74,8 +74,9 @@ def apk(rebuild=False):
     """The pinned build: a release as it ships, with the receiver these tools drive it by."""
     commit = subprocess.run(["git", "rev-parse", "--short=11", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
     pinned = HOME / f"gallery-{commit}.apk"
-    if pinned.exists() and not rebuild:
-        return pinned
+    there = sorted(HOME.glob("gallery-*.apk"), key=lambda p: p.stat().st_mtime)
+    if there and not rebuild:
+        return there[-1]
     if subprocess.run(["git", "status", "--porcelain", "--", "."], cwd=ROOT, capture_output=True, text=True).stdout.strip():
         raise Failure("uncommitted changes: a pinned build has a commit")
     print("building the pinned release, some minutes …", flush=True)
@@ -148,7 +149,7 @@ def prepare(options):
     state = load()
     phone = Device(options.serial, PACKAGE)
     stop_process(state.pop("watch", None))
-    pinned = apk()
+    pinned = apk(options.rebuild)
     print("the server …", flush=True)
     testserver("up", "gallery")
     server = server_user(state)
@@ -275,8 +276,12 @@ def seconds(text):
     return datetime.datetime.fromisoformat(text.replace("Z", "+00:00")).timestamp()
 
 
-def evaluate(expected, made, states, assets, runs):
-    """expected: name -> sha1. Returns the report's lines and whether nothing is wrong."""
+def missing(expected, made, assets):
+    return sorted(n for n in made if n in expected and not assets.get(expected[n]))
+
+
+def evaluate(expected, made, states, assets, runs, at_first=()):
+    """expected: name -> sha1. [at_first]: not there when the phone was plugged in. Returns the report's lines and whether nothing is wrong."""
     lines, problems = [], []
     known = set(expected.values())
     there = {name: assets.get(sha, []) for name, sha in expected.items() if name in made}
@@ -284,6 +289,8 @@ def evaluate(expected, made, states, assets, runs):
     twice = sorted(n for n, a in there.items() if len(a) > 1)
     foreign = sum(len(a) for sha, a in assets.items() if sha not in known)
     lines.append(f"made {len(made)} of {len(expected)}, on the server {sum(1 for a in there.values() if a)}, each exactly once: {'yes' if not twice else 'NO'}")
+    if at_first:
+        lines.append(f"not there yet when it was plugged in: {len(at_first)} ({', '.join(at_first[:20])}{' …' if len(at_first) > 20 else ''})")
     if lost:
         problems.append(f"not on the server: {', '.join(lost)}")
     if twice:
@@ -350,25 +357,32 @@ def collect(_):
     save(state)
     phone.adb("wait-for-device", timeout=60)
     stats = keep("batterystats.txt", phone.sh(f"dumpsys batterystats --charged {PACKAGE}", timeout=300))
+    phone.sh(f"pkill -f {ON_DEVICE}/make.sh")
     log = keep("device.log", phone.sh(f"cat {ON_DEVICE}/log"))
+    made, states = device_log(log)
+    factory = Factory(HOME / "files")
+    bases = {"jpg": factory.base("jpg", "2400x1800"), "mp4": factory.base("mp4", "1920x1080", 20)}
+    expected = {name: factory.sha1(name, bases[name[-3:]]) for name in names(state["count"])}
+    server = Server(f"http://127.0.0.1:{PORT}").login(state["email"], state["password"])
+    at_first = missing(expected, made, server.assets())
     keep("jobscheduler.txt", phone.sh(f"dumpsys jobscheduler {PACKAGE}", timeout=300))
     keep("deviceidle.txt", phone.sh("dumpsys deviceidle"))
     keep("usagestats.txt", phone.sh(f"dumpsys usagestats appstandby {PACKAGE}"))
     exits = keep("exits.txt", phone.sh(f"dumpsys activity exit-info {PACKAGE}"))
     keep("logcat.txt", phone.sh("logcat -d -v time -s AndroidRuntime ActivityManager JobScheduler GalleryControl", timeout=300)[-4_000_000:])
     uid = keep("package.txt", phone.sh(f"dumpsys package {PACKAGE} | grep -E 'userId|appId|versionName' | head -3"))
+    assets = server.assets()
+    for _ in range(60):
+        if not missing(expected, made, assets):
+            break
+        time.sleep(5)
+        assets = server.assets()
+    keep("server.json", json.dumps(assets, indent=1))
     report = phone.report()
     keep("report.json", json.dumps(report, indent=1))
-    server = Server(f"http://127.0.0.1:{PORT}").login(state["email"], state["password"])
-    assets = server.assets()
-    keep("server.json", json.dumps(assets, indent=1))
     if (HOME / "server.log").exists():
         keep("server.log", (HOME / "server.log").read_text())
-    made, states = device_log(log)
-    factory = Factory(HOME / "files")
-    bases = {"jpg": factory.base("jpg", "2400x1800"), "mp4": factory.base("mp4", "1920x1080", 20)}
-    expected = {name: factory.sha1(name, bases[name[-3:]]) for name in names(state["count"])}
-    lines, good = evaluate(expected, made, states, assets, report["runs"])
+    lines, good = evaluate(expected, made, states, assets, report["runs"], at_first)
     crashes = len(re.findall(r"reason=(?:4|5|6) ", exits))
     head = [
         f"# Overnight, {out.name}", "", f"Build {state['commit']}, phone {state['serial']}, Android {phone.sdk}, server {state['address']}{', server away twice' if state.get('network') else ''}.",
@@ -378,7 +392,7 @@ def collect(_):
     text = "\n".join(head + battery(states, stats, uid) + [""] + lines) + "\n"
     keep("report.md", text)
     print(text)
-    print(f"in {out}\nThe phone still makes photos until it is told not to: tools/overnight.sh clean deletes them, ours alone, and the app.")
+    print(f"in {out}\ntools/overnight.sh clean deletes the files of this test, ours alone, and the app.")
 
 
 def clean(_):
@@ -402,6 +416,7 @@ def main():
     parser.add_argument("--hours", type=float, default=8)
     parser.add_argument("--photos", type=int, default=300)
     parser.add_argument("--network", action="store_true", help="the server is away twice; nothing of the phone's is changed")
+    parser.add_argument("--rebuild", action="store_true", help="pin the current commit instead of the build there is")
     options = parser.parse_args()
     try:
         {"prepare": prepare, "status": status, "collect": collect, "clean": clean, "watch": watch}[options.what](options)

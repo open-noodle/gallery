@@ -12,6 +12,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** What runs while no screen of the app is up, over an Android with its habits. */
 class BackgroundBackupTest : BackupTest() {
@@ -286,16 +287,14 @@ class BackgroundBackupTest : BackupTest() {
     batteryLow(true)
     index()
     syncs()
-    var away = true
-    cloud.before = { if (away && !it.url.encodedPath.endsWith("/ping")) MockResponse.Builder().code(503).build() else null }
+    val away = AtomicInteger(5)
+    cloud.before = { if (!it.url.encodedPath.endsWith("/ping") && away.getAndDecrement() > 0) MockResponse.Builder().code(503).build() else null }
     show(true)
     begin(visible = true)
     until("armed") { RunKind.Periodic in kinds() }
     background.backUpNow()
     ticking("it runs") { RunKind.Transfer in background.running.value }
     show(false)
-    delay(1_000)
-    away = false
     ticking("uploaded") { names().size == 1 }
     assertEquals(listOf(RunKind.Transfer), runs().filter { it.uploaded > 0 || it.end == null }.map { it.kind })
   }
