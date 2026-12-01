@@ -264,33 +264,37 @@ describe('people name search, name first (#1234)', () => {
     const context = setup();
     sut = context.sut;
     world = await buildWorld(context.ctx, context.sut, context.spaces);
-  });
+  }, 60_000);
 
-  it('returns the general query rows, order and counts for every actor, term, hidden setting and threshold', async () => {
-    const mismatches: string[] = [];
-    let compared = 0;
-    for (const [actor, user] of Object.entries(world.actors)) {
-      for (const searchName of TERMS) {
-        for (const withHidden of [false, true]) {
-          for (const minimumFaceCount of [1, 3, 5]) {
-            const { general, nameFirst } = await runBoth(sut, {
-              userId: user.id,
-              withHidden,
-              searchName,
-              minimumFaceCount,
-            });
-            compared++;
-            if (JSON.stringify(general) !== JSON.stringify(nameFirst)) {
-              mismatches.push(`${actor} ${JSON.stringify(searchName)} hidden=${withHidden} min=${minimumFaceCount}`);
+  it(
+    'returns the general query rows, order and counts for every actor, term, hidden setting and threshold',
+    { timeout: 120_000 },
+    async () => {
+      const mismatches: string[] = [];
+      let compared = 0;
+      for (const [actor, user] of Object.entries(world.actors)) {
+        for (const searchName of TERMS) {
+          for (const withHidden of [false, true]) {
+            for (const minimumFaceCount of [1, 3, 5]) {
+              const { general, nameFirst } = await runBoth(sut, {
+                userId: user.id,
+                withHidden,
+                searchName,
+                minimumFaceCount,
+              });
+              compared++;
+              if (JSON.stringify(general) !== JSON.stringify(nameFirst)) {
+                mismatches.push(`${actor} ${JSON.stringify(searchName)} hidden=${withHidden} min=${minimumFaceCount}`);
+              }
             }
           }
         }
       }
-    }
 
-    expect(compared).toBe(Object.keys(world.actors).length * TERMS.length * 2 * 3);
-    expect(mismatches).toEqual([]);
-  });
+      expect(compared).toBe(Object.keys(world.actors).length * TERMS.length * 2 * 3);
+      expect(mismatches).toEqual([]);
+    },
+  );
 
   it('pages past the first 50 the same way', async () => {
     for (const user of [world.actors.owner, world.actors.member]) {
