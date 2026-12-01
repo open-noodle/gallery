@@ -176,7 +176,8 @@ final class App: Sendable {
 
   init(
     _ install: Install, _ cloud: Cloud, limits: UploadLimits = UploadLimits(), stagingCap: Int64 = Staging.cap,
-    originals other: (@Sendable (any Originals) -> any Originals)? = nil
+    originals other: (@Sendable (any Originals) -> any Originals)? = nil,
+    facts otherFacts: (@Sendable (any BackupFacts) -> any BackupFacts)? = nil
   ) async throws {
     self.install = install
     self.cloud = cloud
@@ -211,8 +212,9 @@ final class App: Sendable {
       freeSpace: { [free = install.free] in free.value }
     )
     let originals = DeviceOriginals(install.phone, install.phone)
+    let facts = DatabaseBackupFacts(db)
     var parts = BackupParts(
-      sessions: sessions, connection: connection, facts: DatabaseBackupFacts(db), device: index,
+      sessions: sessions, connection: connection, facts: otherFacts?(facts) ?? facts, device: index,
       originals: other?(originals) ?? originals, sync: sync,
       journal: journal, staging: staging, network: install.network
     )

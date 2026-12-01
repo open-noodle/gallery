@@ -164,13 +164,14 @@ public final class Journal: Sendable {
     }
   }
 
-  /// Tries of long ago, of photos that are gone. One that still waits begins anew.
+  /// Tries of long ago, of photos that are gone. One that still waits begins anew. Not those of which nobody knows whether the
+  /// server has the photo: what is to be done after an upload hangs on them, and a withdrawn one has no time at all.
   func prune(_ account: AccountKey, before: Int64) async throws {
     try await write("prune") { sql in
       try sql.execute(
         """
         DELETE FROM attempt
-        WHERE account = ?1 AND phase NOT IN ('reading', 'video', 'sending') AND failed_at < ?2 AND next_at < ?2
+        WHERE account = ?1 AND phase NOT IN ('reading', 'video', 'sending', 'checking') AND failed_at < ?2 AND next_at < ?2
         """, sql.known(account), before
       )
     }

@@ -159,7 +159,8 @@ actor UploadRun {
       // The server has them by now, or nobody wants them.
       var over: [DeviceKey] = []
       for attempt in try await context.journal.attempts(account) where try await !isNeeded(attempt.device) {
-        over.append(attempt.device)
+        // A sync that ended since brought it: the next time it is adopted.
+        if try await isThere(attempt) == nil { over.append(attempt.device) }
       }
       if !over.isEmpty { try await context.journal.forget(account, over) }
     }
@@ -173,11 +174,8 @@ actor UploadRun {
   /// done all the same.
   private func adopt() async throws {
     guard context.sync.status.value.completedAt != nil else { return }
-    let attempts = try await context.journal.attempts(account).filter { $0.sha1 != nil }
-    let copies = try await context.facts.copies(context.session, attempts.compactMap(\.sha1))
-    for (attempt, copy) in zip(attempts, copies) {
-      guard let sha1 = attempt.sha1, let id = copy.id, let item = try await context.facts.find(attempt.device), item.sha1 == sha1
-      else { continue }
+    for attempt in try await context.journal.attempts(account) {
+      guard let (item, sha1, id, copy) = try await isThere(attempt) else { continue }
       // Its video is still missing.
       if try await context.facts.isWork(context.session, attempt.device) { continue }
       let accepted = Accepted(
@@ -186,6 +184,13 @@ actor UploadRun {
       )
       try await context.journal.accept(account, accepted, [attempt.device], followups(item, accepted))
     }
+  }
+
+  /// What sync says the server has of what was being sent, if the photo still is that.
+  private func isThere(_ attempt: Attempt) async throws -> (item: BackupItem, sha1: Data, id: RemoteId, copy: SyncedCopy)? {
+    guard let sha1 = attempt.sha1, let copy = try await context.facts.copies(context.session, [sha1]).first, let id = copy.id,
+          let item = try await context.facts.find(attempt.device), item.sha1 == sha1 else { return nil }
+    return (item, sha1, id, copy)
   }
 
   private func isNeeded(_ key: DeviceKey) async throws -> Bool {
@@ -765,8 +770,14 @@ actor UploadRun {
       again = true
       return
     }
-    if try await ask([UploadJob(item: wanted, kind: job.kind, sha1: sha1, videoAnswer: nil, staged: photo)]) != nil {
-      stopping(.sessionOver)
+    do {
+      if try await ask([UploadJob(item: wanted, kind: job.kind, sha1: sha1, videoAnswer: nil, staged: photo)]) != nil {
+        stopping(.sessionOver)
+      }
+    } catch let error as AppError {
+      // What is on its way goes on all the same. The plan has it now, asks again, and says what is in the way.
+      context.log("the check", error)
+      again = true
     }
   }
 }
