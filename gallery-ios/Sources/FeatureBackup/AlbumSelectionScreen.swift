@@ -24,7 +24,7 @@ public struct AlbumSelectionScreen: View {
       if model.access == .limited || !model.access.canRead { PhotoAccessSections(catalog: catalog, access: model.access) }
       if model.access.canRead { albums }
     }
-    .formPage()
+    .formWidth()
     .navigationTitle(tr(S.backup_album_selection_page_select_albums))
     .inlineTitle()
     .searchable(text: $model.query, prompt: tr(S.search_albums))

@@ -59,9 +59,12 @@ public actor SystemPhotoLibrary: PhotoLibrary {
       let library = PHPhotoLibrary.shared()
       library.register(observer as any PHPhotoLibraryChangeObserver)
       library.register(observer as any PHPhotoLibraryAvailabilityObserver)
+      // Not inside of a cancellation, which holds a lock that waking the task needs, with one of PhotoKit's held meanwhile.
       continuation.onTermination = { _ in
-        library.unregisterChangeObserver(observer)
-        library.unregisterAvailabilityObserver(observer)
+        Task.detached {
+          library.unregisterChangeObserver(observer)
+          library.unregisterAvailabilityObserver(observer)
+        }
       }
     }
   }

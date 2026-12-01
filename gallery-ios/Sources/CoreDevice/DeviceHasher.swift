@@ -131,7 +131,10 @@ private actor HashRun {
       case let .progress(job, fraction):
         guard fetching?.job.row == job.row else { break }
         owner.progress.update { $0.fetching = CloudFetch(key: job.key, name: job.name, fraction: fraction) }
-        if !hasSpace { fetching?.task.cancel() }
+        if !hasSpace {
+          fetching?.task.cancel()
+          pauseCloud(.noSpace)
+        }
       case let .read(job, result):
         reading[job.row] = nil
         if try await !take(job, result, network: false) { return }
@@ -205,9 +208,9 @@ private actor HashRun {
       wait = .notAllowed
     } else if let cloudPause {
       wait = cloudPause
-    } else if !hasSpace {
+    } else if fetching == nil, !isCloudExhausted, !hasSpace {
       wait = .noSpace
-      timer("pause", owner.timing.pause, .resume)
+      pauseCloud(.noSpace)
     } else if fetching == nil, !isCloudExhausted {
       let job = try await ask(.cloud(conditions.downloads)).first
       isCloudExhausted = job == nil
@@ -269,9 +272,12 @@ private actor HashRun {
 
   private func pause(_ job: HashJob, _ why: CloudWait) {
     taken.remove(job.row)
+    pauseCloud(why)
+  }
+
+  private func pauseCloud(_ why: CloudWait) {
     cloudPause = why
-    timers["pause"] = nil
-    timer("pause", owner.timing.pause, .resume)
+    timer("pause", owner.timing.pause, .resume, again: true)
   }
 
   private func failed(_ job: HashJob, _ reason: HashFailure) -> HashResult {

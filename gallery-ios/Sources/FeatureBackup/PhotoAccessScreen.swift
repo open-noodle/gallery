@@ -16,21 +16,10 @@ public struct PhotoAccessScreen: View {
 
   public var body: some View {
     Form { PhotoAccessSections(catalog: catalog, access: access) }
-      .formPage()
+      .formWidth()
       .navigationTitle(tr(S.photos))
       .inlineTitle()
       .task { for await status in catalog.index.values() { access = status.access } }
-  }
-}
-
-extension View {
-  /// A form in the middle of a wide window, with its own background on both sides.
-  func formPage() -> some View {
-    #if os(iOS)
-      formWidth().background(Color(.systemGroupedBackground), ignoresSafeAreaEdges: .all)
-    #else
-      formWidth()
-    #endif
   }
 }
 

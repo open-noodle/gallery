@@ -81,7 +81,8 @@ public struct SystemPhotoReader: PhotoReader {
         if state.stopped == nil { state.stopped = error }
         return state.id
       }
-      if let id { PHAssetResourceManager.default().cancelDataRequest(id) }
+      // Not inside of a cancellation, which holds a lock that ending the request needs, with one of PhotoKit's held meanwhile.
+      if let id { Task.detached { PHAssetResourceManager.default().cancelDataRequest(id) } }
       finish(.failure(error))
     }
 

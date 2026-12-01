@@ -48,7 +48,13 @@ public final class DeviceIndex: DeviceCatalog {
   private let now: @Sendable () -> Int64
   private let onProblem: @Sendable (String, any Error) -> Void
 
+  private struct Watch: Hashable, Sendable {
+    var isInFront = false
+    var canRead: Bool
+  }
+
   private let work: LiveValue<Work>
+  private let watch: LiveValue<Watch>
   private let callers = Mutex(Callers())
   private let requests: AsyncStream<Void>
   private let ask: AsyncStream<Void>.Continuation
@@ -77,6 +83,7 @@ public final class DeviceIndex: DeviceCatalog {
     let access = library.access(), index = LiveValue(IndexStatus(access: access))
     self.index = index
     hashing = LiveValue(HashStatus(phase: .signedOut))
+    watch = LiveValue(Watch(canRead: access.canRead))
     work = LiveValue(Work(account: Self.account(session.value), access: access))
     // Several at once are one.
     (requests, ask) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
@@ -91,7 +98,7 @@ public final class DeviceIndex: DeviceCatalog {
 
   public func start() {
     let parts: [@Sendable () async -> Void] = [
-      watchForeground, scanOnRequest, lookAtOutdated, resolveCloudIds, watchSession, hash, count, showProgress, inherit,
+      watchForeground, watchLibrary, scanOnRequest, lookAtOutdated, resolveCloudIds, watchSession, hash, count, showProgress, inherit,
     ]
     tasks.withLock { $0 += parts.map { part in Task { await part() } } }
   }
@@ -109,10 +116,18 @@ public final class DeviceIndex: DeviceCatalog {
   // Scanning
 
   private func watchForeground() async {
-    var watching: Task<Void, Never>?
     for await isInFront in foreground.values() {
+      watch.update { $0.isInFront = isInFront }
+      if isInFront { ask.yield() }
+    }
+  }
+
+  /// Not before access was given: the library may ask for it as soon as somebody watches.
+  private func watchLibrary() async {
+    var watching: Task<Void, Never>?
+    for await watch in watch.values() {
       watching?.cancel()
-      guard isInFront else { continue }
+      guard watch.isInFront, watch.canRead else { continue }
       // Watched first, or a photo that comes between the two is seen by neither.
       let changes = library.changes()
       watching = Task { [ask] in for await _ in changes { ask.yield() } }
@@ -162,6 +177,7 @@ public final class DeviceIndex: DeviceCatalog {
       if result.isComplete { status.completedAt = now }
     }
     work.update { $0.access = result.access }
+    watch.update { $0.canRead = result.access.canRead }
     if result.access.canRead { postRead.yield(result.read) }
     return result.failure == nil
   }

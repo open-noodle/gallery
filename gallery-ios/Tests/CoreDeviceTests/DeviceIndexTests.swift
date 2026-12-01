@@ -133,6 +133,7 @@ struct DeviceIndexTests {
     } body: { w in
       try await w.eventually { w.index.index.value.phase == .noAccess }
       #expect(w.index.hashing.value.phase == .noAccess)
+      #expect(w.rig.phone.state.withLock { $0.listeners.isEmpty }, "watching may ask the user")
       #expect(await w.index.requestAccess() == .full)
       #expect(w.index.index.value.access == .full)
       #expect(try await w.rig.names() == ["1.jpg"])
@@ -140,7 +141,12 @@ struct DeviceIndexTests {
       w.rig.phone.access(.denied)
       try await w.eventually { w.index.index.value.access == .denied && w.index.hashing.value.phase == .noAccess }
       #expect(try await w.rig.names() == ["1.jpg"])
+      // Nobody watches a library that may not be read; it is looked at again on returning.
+      try await w.eventually { w.rig.phone.state.withLock { $0.listeners.isEmpty } }
       w.rig.phone.access(.limited)
+      w.foreground.set(false)
+      try await w.eventually { w.rig.phone.state.withLock { $0.listeners.isEmpty } }
+      w.foreground.set(true)
       try await w.eventually { w.index.index.value.access == .limited && w.index.index.value.phase == .upToDate }
     }
   }
