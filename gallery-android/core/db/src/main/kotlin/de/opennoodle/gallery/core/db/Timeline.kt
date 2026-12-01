@@ -176,10 +176,11 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
     private val any = RowSet()
 
     init {
-      for (paths in listOf(DIRECT_PATHS, ALBUM_PATHS, LIBRARY_PATHS)) {
+      if (view == LibraryView.Personal) {
+        sql.use(ANY_PATHS, emptyArray()) { while (step()) any.add(getLong(0)) }
+      } else for (paths in listOf(DIRECT_PATHS, ALBUM_PATHS, LIBRARY_PATHS)) {
         sql.use(paths, arrayOf(viewer)) { while (step()) (if (getLong(1) != 0L) shown else hidden).add(getLong(0)) }
       }
-      if (view == LibraryView.Personal) sql.use(ANY_PATHS, emptyArray()) { while (step()) any.add(getLong(0)) }
     }
 
     /**
@@ -188,7 +189,7 @@ class MainTimeline(private val account: AccountKey?, private val view: LibraryVi
      */
     fun shows(row: Long, owner: Long): Boolean = when (view) {
       LibraryView.Both -> owner == PARTNERS || owner == MINE && row !in hidden || row in shown
-      LibraryView.Personal -> owner == MINE && row !in hidden && row !in any
+      LibraryView.Personal -> owner == MINE && row !in any
       LibraryView.Spaces -> row in shown
     }
   }
