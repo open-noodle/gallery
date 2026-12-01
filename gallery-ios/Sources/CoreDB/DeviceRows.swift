@@ -2,56 +2,9 @@ import CoreAPI
 import CoreModel
 import Foundation
 
-// Writes to the device tables. What to scan, when to hash and what may be dropped is slice 7's.
+// Writes to the device tables. What to scan, when to hash and what may be dropped is CoreDevice's.
 
-/// `library` is Recents, which holds every photo that is not shared; `shared` an iCloud shared album.
-public enum DeviceAlbumKind: String, CaseIterable, Sendable { case library, user, smart, shared }
-
-public enum DeviceAssetType: String, Sendable { case image, video }
-
-public enum PlaybackStyle: String, CaseIterable, Sendable { case unknown, image, video, imageAnimated, livePhoto, videoLooping }
-
-/// Parts of a photo that are never uploaded.
-public struct OtherParts: OptionSet, Sendable {
-  public let rawValue: Int
-  public init(rawValue: Int) { self.rawValue = rawValue }
-  /// The unedited original behind an edit.
-  public static let original = OtherParts(rawValue: 1)
-  /// The RAW beside a JPEG.
-  public static let raw = OtherParts(rawValue: 2)
-}
-
-/// A photo of the library, as a scan sees it.
-public struct DeviceAssetRow: Equatable, Sendable {
-  public var key: DeviceKey
-  /// What it uploads with.
-  public var name: String
-  /// Lower case with the dot; empty for none.
-  public var `extension`: String
-  public var type: DeviceAssetType
-  public var playbackStyle: PlaybackStyle
-  public var isShared: Bool
-  public var version: DeviceVersion
-  public var modifiedAt: Int64?
-  public var durationMs: Int64?
-  public var isFavorite = false
-  public var latitude: Double?
-  public var longitude: Double?
-  public var otherParts: OtherParts = []
-
-  public init(
-    key: DeviceKey, name: String, extension: String, type: DeviceAssetType, playbackStyle: PlaybackStyle, isShared: Bool,
-    version: DeviceVersion
-  ) {
-    self.key = key
-    self.name = name
-    self.extension = `extension`
-    self.type = type
-    self.playbackStyle = playbackStyle
-    self.isShared = isShared
-    self.version = version
-  }
-
+extension DevicePhoto {
   fileprivate init(_ row: Row) {
     self.init(
       key: DeviceKey(row.text(1)), name: row.text(2), extension: row.text(3),
@@ -96,7 +49,7 @@ private let updateDevice = "UPDATE device_asset SET "
   + deviceColumns.enumerated().map { "\($1) = ?\($0 + 1)" }.joined(separator: ", ")
   + ", group_day = ?\(deviceColumns.count + 1), available = 1 WHERE row_key = ?\(deviceColumns.count + 2)"
 
-private let sameVersion =
+let sameVersion =
   "row_key = ?1 AND adjusted_at IS ?2 AND created_at = ?3 AND width IS ?4 AND height IS ?5 AND resource_name = ?6"
 
 extension Transaction {
@@ -166,10 +119,10 @@ extension Transaction {
   /// Stores what a scan saw and returns the row key. Another version loses its checksum, which becomes the previous one, and is
   /// hashed again. Where only the modification date moved the checksum stays, because a favorite moves it too.
   @discardableResult
-  public func putDeviceAsset(_ asset: DeviceAssetRow, zone: TimeZone) throws -> Int64 {
+  public func putDeviceAsset(_ asset: DevicePhoto, zone: TimeZone) throws -> Int64 {
     let day = localDay(asset.version.createdAt, zone)
     let stored = try single(storedDevice, asset.key.localIdentifier) {
-      (row: $0.long(0), asset: DeviceAssetRow($0), day: $0.long(18), available: $0.bool(19))
+      (row: $0.long(0), asset: DevicePhoto($0), day: $0.long(18), available: $0.bool(19))
     }
     guard let stored else {
       let row = try reserveRowKeys(1)

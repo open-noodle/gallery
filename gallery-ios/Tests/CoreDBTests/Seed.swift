@@ -155,7 +155,7 @@ struct Seed: Sendable {
           let isShared = i % 50 == 7
           let isVideo = i % 12 == 0
           let isLive = !isVideo && (i < uploaded.count ? uploaded[i].isLive : i % 5 < 3)
-          var asset = DeviceAssetRow(
+          var asset = DevicePhoto(
             key: DeviceKey(UUID(uuid: random.bytes(16).withUnsafeBytes { $0.loadUnaligned(as: uuid_t.self) }).uuidString + "/L0/001"),
             name: "IMG_\(i).HEIC", extension: ".heic", type: isVideo ? .video : .image,
             playbackStyle: isVideo ? .video : isLive ? .livePhoto : .image, isShared: isShared,

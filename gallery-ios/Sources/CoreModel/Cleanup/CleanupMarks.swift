@@ -102,7 +102,7 @@ public struct CleanupMarks: Hashable, Sendable {
 // Saved as JSON. An entry that cannot be read is left out instead of losing all of them.
 extension CleanupMarks {
   public init(saved: Data) {
-    guard let json = try? JSONSerialization.jsonObject(with: saved) as? [String: Any] else { return }
+    guard let json = parsedJSON(saved) as? [String: Any] else { return }
     func change(_ raw: Any) -> Change? {
       guard let pair = raw as? [Any], pair.count == 2, let id = pair[0] as? String else { return nil }
       return Change(id: id, mark: (pair[1] as? String).flatMap(CleanupMark.init))

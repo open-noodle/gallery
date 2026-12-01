@@ -55,7 +55,7 @@ If both are silent, the Flutter app's behavior is the answer. **Target:** Flutte
 | 8 | Local identifiers do not survive a move to another phone | Databases and token never leave the device in backups |
 | 9 | The system ends a suspended app that holds a lock on a file in a shared container | No SQLite in the app group (4.1) |
 | 10 | `AVPlayer` does not do client certificates or basic auth. Today's app runs a local proxy for both | Same (4.6) |
-| 11 | The file name, adjustment time and "is current" of a resource are read through undocumented keys, in an app already in the store | Kept behind one type, with the public reading as fallback |
+| 11 | The file name of a photo and "is current" of a resource are read through undocumented keys, in an app already in the store (the adjustment time is public since iOS 18) | Kept behind one type, with the public reading as fallback |
 | 12 | About 4,000 lines of Swift exist under the Flutter app (scan, hashing, HTTP with client certificates, images, widgets). No tests | Reuse, tests first |
 | 13 | Two apps claiming one URL scheme: iOS picks one | The preview answers only `noodle-gallery-preview://`, for widgets and tests; public schemes and web hosts stay with the Flutter app until replacement; sign-in uses `ASWebAuthenticationSession`, which needs none registered |
 | 14 | Rolling v4.0 handles display areas reserved by the system on new hardware (iOS 27.1, `reservedRegions`) | Layout follows the window and its reserved regions, never the device model |
@@ -147,7 +147,7 @@ Android 4.4, all ten rules, as changed by its slice 6b (`b2402c2e81d`):
 - `reset: true` while nothing of this session is stored. The sweep runs in steps.
 - Declared sync types are remembered per account, because a failed `features` call would fall back to version rules and a reset would drop fork rows.
 - Payloads and socket events are decoded by hand, tolerant; only a missing id fails a line.
-- The server may be silent for minutes: no read timeout (`URLSession`'s 60 s must go), a probe after 15 s of silence, runs cut at 5,000 lines or 4 MB, one run read ahead, a cut last line dropped, whole runs kept on a break.
+- The server may be silent for minutes: no read timeout (`URLSession`'s 60 s must go), a probe after 15 s of silence, runs cut at 5,000 lines or 4 MB, one run read ahead, a cut last line dropped, whole runs kept on a break. `URLSession` takes a chunked body without its end as whole, so only `SyncCompleteV1` proves a stream. An autorelease pool per line keeps a first sync's memory down; how much it needs is measured on a device. A hook before every sync absorbs the extensions' outcomes (4.1).
 
 The websocket lives while the app is in front. iOS adds: a photo's iCloud id metadata is a synced type (finding 6), and sign-out and 401 rules also cover the app group and the extensions' credentials.
 
@@ -162,7 +162,7 @@ Android 4.5 applies **whole**, including its "Hash and upload" list (re-read the
 - An empty result after access was lost freezes the rows. Nothing is deleted or rehashed. A row that cannot be reached is **unavailable**: kept with its checksum, not planned, not hashed, not counted.
 - Hidden photos stay out, as today. So does the recovered album. iCloud shared albums take part as today: indexed, marked as cloud, rechecked in full because change history omits them.
 - Membership is many-to-many: a photo can be in several albums, unlike on Android. Include and exclude resolve per photo as today.
-- An edit, or a revert, changes the current resource: new version, new hash. The previous checksum is the one the server may hold: an edit of an edit that was never uploaded does not replace it.
+- An edit, or a revert, changes the current resource: new version, new hash (a revert has its own adjustment time; times are finer than a millisecond on a simulator). Everything that shows is hashed, selected albums first. The previous checksum is the one the server may hold: an edit of an edit that was never uploaded does not replace it.
 
 **What may be freed, on iOS.** Besides Android's table: every part must be on the server. A Live Photo needs its video there with the same checksum. A photo with parts that are never uploaded (the unedited original behind an edit, the RAW beside a JPEG) is not offered by Free up space, which says how many it skipped and why. Photos only in iCloud are never offered: they take almost no space, and deleting one removes it from iCloud. An explicit delete (16d) is allowed and its text names what goes.
 
@@ -171,7 +171,7 @@ Android 4.5 applies **whole**, including its "Hash and upload" list (re-read the
 - SHA-1 of the current resource, read by the same reader for hashing and sending; hashed again while sending. A mismatch stops before the last boundary.
 - **iCloud-only photos.** Hashing never downloads unless the upload rules allow it, at a bounded rate and only with free space (2 GB kept). They wait as "in iCloud", with a count, and progress while fetching. Today hashing downloads them for selected albums with no network condition in the call, skips them in others, and the backup page gives them no count.
 - **Live Photos:** video first, hidden, then the photo with its id, as today, as one journal entry with two phases. An edited Live Photo sends the edited pair. The video is hashed too. If the server has the photo without its video (today's app can leave it so), the photo **needs attention** and is repaired: the video is sent hidden and attached with `PUT /assets/{id}` (`livePhotoVideoId`, owner only). Today nothing is sent.
-- Fields: device favorite, original name with extension fallback, dates, duration, device id; cloud id, adjustment time and coordinates as metadata on the photo only.
+- Fields: device favorite, the original's name with the extension of the file that is sent, dates, duration, device id; cloud id, adjustment time and coordinates as metadata on the photo only.
 - A staged body on disk is written, sent, and deleted; staging is capped (1 GB to start) and swept at start. One file larger than the cap is staged alone if 2 GB stay free; otherwise it is sent in front or in a continued task, and waits as "open the app to upload". An iCloud file fetched for hashing is kept for sending.
 - Wi-Fi means not cellular, not expensive and not constrained. Photos and videos have their own cellular switches. iOS has no delay or charging option, as today.
 
@@ -201,7 +201,9 @@ Swiping the app away ends background transfers and stops refresh until it is ope
 ### 4.6 Network and secrets
 
 - `URLSession`, with a client certificate from a `.p12` in the keychain, basic auth, `/.well-known/immich`. From `URLSessionManager.swift` **only the challenge code** is taken: it copies auth cookies to every known host whatever the port, keeps them in the app group, sends headers to every host and offers the certificate to whoever asks. Here one gate sets token, headers and certificate per request for one origin; no cookie storage; no other `URLSession` in the app (lint).
-- **Verified network:** a fingerprint of gateways, subnet and DNS from the path, without location permission; unknown means unverified; every network change makes a new session object, because the socket a request uses cannot be seen. States: "Use it on this network?", "Another server answers here", and their texts.
+- `URLSession` repeats a broken GET or HEAD by itself on a new connection. A change of network or session cancels what runs, going to the background cancels plain-http GETs, and an answer from another network is not believed. The attack reached a wrong server only over plain http within 1 to 5 ms of a change; no relay is built.
+- A 401 ends a session only if it carries the server's correlation id. Answers of another host (S3) say nothing about the server. Answers have limits (1 MB sign-in, 128 MB JSON, 256 MB media). TLS 1.2 at least. Redirect questions show punycode. JSON deeper than 64 is none.
+- **Verified network:** a fingerprint of gateways and subnet from the path (it has no DNS servers), without location permission; unknown means unverified; every network change makes a new session object, because the socket a request uses cannot be seen. States: "Use it on this network?", "Another server answers here", and their texts.
 - Media may be redirected to S3: followed for GET only, with nothing of the session, never from https to http.
 - **Plain-http servers get no background session and no upload extension**, because nothing can check the network there; the status says so and suggests https. Cleartext allowed, with a warning before credentials. Errors are not cached. Validating another server never repoints the live client.
 - Background sessions always follow redirects and do not ask. So the address is resolved in front first; the token goes as a cookie bound to the host, never as a header; and a server that redirects uploads gets no background uploads, with that reason shown.

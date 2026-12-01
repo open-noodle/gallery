@@ -24,7 +24,10 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | 2 skeleton | Code complete: package, module graph and source rules as tests, app and three extension targets (not embedded until their slice), shared types, API client (`tools/openapi.mjs`), strings (`tools/strings.mjs`), motion tokens, log with redaction, privacy manifest, CI workflow (**never run**) |
 | 4 fixtures, ledger | Code complete, merged 2026-12-01. Action rules (857 + 17,920 + 41 cases), search state (552 contracts) and cleanup sessions (76) in `CoreModel` and `CoreREST`; ledger in `parity/`; `FixtureCoverageTests` fails on anything new in the shared fixtures. Also done early: 16.2, 16.9, 16.10, the logic of 21 and 39, people sort, folders, stack rule, memory titles (facts and key, not words) |
 | 6a database | Code complete, merged 2026-12-01 (236 tests, numbers in `specs/research/2026-12-01-native-ios-database-spike.md`, none from a device) |
-| 3, 5, 13 (grid), 6b to 6d, 7 | With agents, on `feat/native-ios-s13`, `-s5`, `-s6`, `-s7` |
+| 5 sign-in | Built, merged 2026-12-01 (343 tests on its branch, 12 cases against real servers). **First attack round done and merged:** 23 kinds of attack worked, 22 fixed with tests, 72 attack tests stay. **Second round open.** Open: language picker, links waiting for a sign-in, translated Info.plist texts; never run: certificate import in its screen, share sheet, startup failure's clear and retry |
+| 6b to 6d sync | Code complete, merged 2026-12-01: 21 of 21 shared scenarios, 29 of 29 conformance cases, 20 cases against three real servers, 108 simulated deaths. Not on a device or simulator |
+| 7 device index, hashing | Code complete, merged 2026-12-01 (90 + 28 tests on the Mac and simulators). **Not wired into the app:** `DeviceIndex(SystemPhotoLibrary(), SystemPhotoReader(), DeviceStore(db), session:, foreground:, conditions: HashRules().conditions, freeSpace:)`, then `start()`; 9 drives `HashRules` |
+| 3, 13 (grid), 8, attack 2 on 5 | With agents, on `feat/native-ios-s13`, `-s8`, `-s5-attack2` |
 
 ## Working in parallel
 
@@ -39,9 +42,37 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 | 40.4 text search on the device | Not decided |
 | Aspect-ratio search filter | Not decided |
 | Approval of feel, device checks, TestFlight | Collected for the milestones |
+| OAuth sheet | It shares Safari's cookies, as Flutter's does, so the next user may be signed in as the last one. Kept as Flutter; a private sheet would ask for the password each time |
+| Device checks of 5 | Local network prompt and denial, fingerprint on Wi-Fi, VPN and cellular, a start before first unlock, certificate import, VoiceOver |
+| Wording of the local network and photo permissions | English only so far |
+| 7.8 | Needs the owner's device and one small Flutter change that shows its database export |
 | Pushing, merging | Never without asking |
 
 ## Surprises
+
+- `LiveValue`: cancelling a reader while the value changes could hang for ever (fixed, with a test). PhotoKit is not called inside a cancellation handler.
+- Xcode caches the package manifest too; `tools/build.sh` puts a hash of `modules.json` in the environment.
+- `simctl privacy grant photos` still prompts; `tools/photo-library.sh` sets it in the simulator's database.
+- A source rule forbids writing to the photo library anywhere; 16.6 (download) and 16d need a named exception each.
+- Merging branches that close ledger rows: merge row by row (`status` closed on either side wins), never one side.
+
+- **A hand-written continuation asks `Task.isCancelled` once.** Asked twice, it is resumed twice and the app ends; that happened in sign-out (`Later`, `LaterTests`) and explained a test run that vanished.
+- **Open: memory of a first sync.** 232 MB took 55 to 84 MB with a pool per line and 84 to 277 without (release, taken in turns); under heavy load up to 458 with it. Not explained: probably `URLSession` holds more than a suspended task should while the database writes. No test holds the pool in place. To be measured on a device before a sync runs in the background (9).
+- `URLSession` takes a chunked body without its last chunk as whole: only `SyncCompleteV1` proves a stream. It may drop bytes that arrive with a break; they are not acked and come again.
+- **No artificial load, and few agents at a time:** the Mac is shared with the owner and the Android session.
+
+- Run `CoreHTTPTests` with `--no-parallel`: they use real connections with 1.5 s limits, and at a load of 130 eight of them fail in parallel and none in series. Read such a failure before calling it load: the question is whether something was **sent**.
+- `JSONSerialization` follows depth until the stack ends: any server could crash the app. `parsedJSON` in `CoreModel`, and a source rule.
+- A session ends on a 401 only if it is the server's own (`X-Correlation-ID`, which Gallery and stock set on every error). Behind a proxy that strips it, an ended session looks unreachable.
+- Answers are limited (1 MB sign-in, 128 MB JSON, 256 MB media): 6, 7, 13 and 16 must stream what is larger.
+- `AppBase.clear` and the install marker do not know the database's folder yet: when 6 is wired.
+
+- **`URLSession` sends a broken GET again by itself, twice, on new connections.** Nothing turns it off. Mitigated (changes of network and session cancel what runs, the background cancels plain-http GETs, answers from another network are not believed); milliseconds remain. A token reached a wrong server only over plain http, with the network changed within 1 to 5 ms and the app not yet told. **No relay** (a loopback port every app can reach, all bytes copied, rebuilt after each suspension). Second round: forbid cellular per request where the address was verified on Wi-Fi.
+- `NWPath` has no DNS servers: the network fingerprint is gateways and subnet.
+- A locked keychain fails the start instead of ending the session: iOS may start the app before the first unlock.
+- Building without signing gives no entitlements; build ad hoc (`CODE_SIGN_IDENTITY=-`) to use the app on a simulator.
+- Without `CFBundleLocalizations` the system mirrors nothing.
+- Stock Immich 3.4.2 is warned about as too old, by Android's version rule, in both apps.
 
 - **SwiftPM caches the manifest.** A new `Tests/<X>Tests` folder is not seen and `swift test` passes without running it. Always `--manifest-cache none`, and check that the suite appears.
 - `fullfsync` is on: `synchronous=FULL` alone stays in an Apple drive's cache. A commit costs about 4 ms.

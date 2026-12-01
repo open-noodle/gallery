@@ -55,4 +55,5 @@ jobs:
         run: node tools/openapi.mjs && node tools/strings.mjs
 
       - name: Tests
-        run: swift test
+        # SwiftPM caches the manifest, and a test folder it does not know is skipped without a word.
+        run: swift test --manifest-cache none --no-parallel

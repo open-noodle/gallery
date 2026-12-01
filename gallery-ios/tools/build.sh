@@ -5,6 +5,9 @@ cd "$(dirname "$0")/.."
 node tools/openapi.mjs
 node tools/strings.mjs
 xcodegen -q
+# SwiftPM keeps what Package.swift said, whatever modules.json says since. What is in the environment is part of its key.
+GALLERY_GRAPH="$(cat modules.json | shasum | cut -c1-16)"
+export GALLERY_GRAPH
 for scheme in "${@:-GalleryPreview}"; do
   log="build/$scheme.log"
   mkdir -p build

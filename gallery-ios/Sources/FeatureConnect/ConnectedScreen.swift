@@ -1,0 +1,151 @@
+import CoreAPI
+import CoreREST
+import GalleryStrings
+import SwiftUI
+import UIDesign
+
+public struct ConnectedState: Hashable, Sendable {
+  public var appName: String
+  public var user: SignedInUser?
+  public var link: ServerLink?
+  public var facts: ServerFacts
+  public var approving = false
+  public var signingOut = false
+  /// The token could not be removed from this device.
+  public var signOutFailed = false
+
+  public init(appName: String, user: SignedInUser?, link: ServerLink?, facts: ServerFacts) {
+    self.appName = appName
+    self.user = user
+    self.link = link
+    self.facts = facts
+  }
+}
+
+/// Stands in for the timeline until slice 13: who is signed in, where, and whether the server answers.
+public struct ConnectedScreen: View {
+  private let state: ConnectedState
+  private let openSettings: () -> Void
+  private let approveNetwork: () -> Void
+  private let signOut: () -> Void
+  @State private var isAsking = false
+  @Environment(\.strings) private var tr
+
+  public init(_ state: ConnectedState, openSettings: @escaping () -> Void, approveNetwork: @escaping () -> Void, signOut: @escaping () -> Void) {
+    self.state = state
+    self.openSettings = openSettings
+    self.approveNetwork = approveNetwork
+    self.signOut = signOut
+  }
+
+  public var body: some View {
+    NavigationStack {
+      Form {
+        Section {
+          Text(state.user?.name ?? "").font(.title2)
+          Fact(tr(S.email), state.user?.email ?? "")
+        }
+        Section {
+          if let link = state.link {
+            Fact(tr(S.server_info_box_server_url), link.address)
+            if let status = status(link) { Text(status).accessibilityIdentifier("status") }
+            if link.localNetworkDenied {
+              Notice(tr(S.connect_local_network))
+              OpenSettingsButton()
+            }
+          }
+          Fact(tr(S.server_version), state.facts.version?.description ?? "–")
+        }
+        if let link = state.link, link.unverifiedNetwork != nil, link.state != .unreachable {
+          Section { Notice(tr(S.connect_unverified_network, ["server": .text(link.address)])) }
+          Section {
+            MainButton(tr(S.connect_approve_network), isBusy: state.approving, action: approveNetwork)
+              .disabled(state.approving)
+              .accessibilityIdentifier("approve")
+          }
+        }
+        Section {
+          Button(tr(S.settings), action: openSettings).accessibilityIdentifier("settings")
+          if state.signOutFailed { Notice(tr(S.connect_sign_out_failed), .problem) }
+          Button(tr(S.sign_out), role: .destructive) { isAsking = true }
+            .disabled(state.signingOut)
+            .accessibilityIdentifier("sign-out")
+        }
+      }
+      .formWidth()
+      .navigationTitle(state.appName)
+      .accessibilityIdentifier("signed-in")
+      .alert(tr(S.app_bar_signout_dialog_title), isPresented: $isAsking) {
+        Button(tr(S.sign_out), role: .destructive, action: signOut)
+        Button(tr(S.cancel), role: .cancel) {}
+      } message: {
+        Text(tr(S.app_bar_signout_dialog_content))
+      }
+    }
+  }
+
+  private func status(_ link: ServerLink) -> String? {
+    if link.notThisServer { return tr(S.connect_other_server) }
+    if link.unverifiedNetwork != nil || link.localNetworkDenied { return nil }
+    return switch link.state {
+    case .reachable: tr(S.server_online)
+    case .unknown: nil
+    case .unreachable: link.offline ? tr(S.offline) : tr(S.server_offline)
+    }
+  }
+}
+
+private struct Fact: View {
+  let label: String
+  let value: String
+
+  init(_ label: String, _ value: String) {
+    self.label = label
+    self.value = value
+  }
+
+  var body: some View {
+    LabeledContent(label) { Text(value).environment(\.layoutDirection, .leftToRight).textSelection(.enabled) }
+  }
+}
+
+/// The app cannot come up: its storage does not open, or is of a later version.
+public struct StartupFailureScreen: View {
+  private let failure: String
+  private let log: SharedText
+  private let retry: () -> Void
+  private let copy: () -> Void
+  private let clear: () -> Void
+  @State private var isConfirming = false
+  @Environment(\.strings) private var tr
+
+  public init(failure: String, log: SharedText, retry: @escaping () -> Void, copy: @escaping () -> Void, clear: @escaping () -> Void) {
+    self.failure = failure
+    self.log = log
+    self.retry = retry
+    self.copy = copy
+    self.clear = clear
+  }
+
+  public var body: some View {
+    Form {
+      Section { Notice(tr(S.scaffold_body_error_unrecoverable), .problem) }
+      Section {
+        Text(failure).font(.footnote.monospaced()).environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
+      }
+      Section { MainButton(tr(S.retry), action: retry) }
+      Section {
+        Button(tr(S.copy_to_clipboard), action: copy)
+        ShareLink(item: log, preview: SharePreview(tr(S.logs))) { Text(tr(S.share_logs)) }
+        Button(tr(S.reset_sqlite_clear_app_data), role: .destructive) { isConfirming = true }
+      }
+    }
+    .formWidth()
+    .alert(tr(S.reset_sqlite_clear_app_data), isPresented: $isConfirming) {
+      Button(tr(S.confirm), role: .destructive, action: clear)
+      Button(tr(S.cancel), role: .cancel) {}
+    } message: {
+      Text(tr(S.reset_sqlite_confirmation))
+    }
+  }
+}
