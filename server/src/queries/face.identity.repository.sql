@@ -58,22 +58,6 @@ WITH
       "userId" = $1
       AND "showInTimeline" = true
   ),
-  accessible_faces AS (
-    SELECT
-      face_identity_face."identityId",
-      asset_face."assetId"
-    FROM
-      face_identity_face
-      INNER JOIN asset_face ON asset_face.id = face_identity_face."assetFaceId"
-      INNER JOIN asset ON asset.id = asset_face."assetId"
-    WHERE
-      asset_face."deletedAt" IS NULL
-      AND asset_face."isVisible" = true
-      AND asset."deletedAt" IS NULL
-      AND asset."isOffline" = false
-      AND asset.visibility = $2
-      AND (asset."ownerId" = $3)
-  ),
   embedded_pet_identities AS (
     SELECT DISTINCT
       face_identity_face."identityId"
@@ -81,7 +65,7 @@ WITH
       face_identity_face
       INNER JOIN pet_search ON pet_search."faceId" = face_identity_face."assetFaceId"
   ),
-  accessible_profiles AS (
+  candidate_profiles AS (
     SELECT
       (
         SELECT
@@ -92,27 +76,14 @@ WITH
           "person_identity"."personGroupId" = "person"."personGroupId"
       ) AS "identityId",
       person.name,
-      person."isHidden",
       person."isFavorite",
       person."updatedAt",
       person."personGroupId" AS "profileId",
-      (
-        CASE
-          WHEN EXISTS (
-            SELECT
-            FROM
-              "person_pet"
-            WHERE
-              "person_pet"."personGroupId" = "person"."personGroupId"
-          ) THEN 'pet'
-          ELSE 'person'
-        END
-      ) AS type,
       0 AS "profileRank"
     FROM
       person
     WHERE
-      person."ownerId" = $4
+      person."ownerId" = $2
       AND (
         SELECT
           "person_identity"."identityId"
@@ -121,36 +92,11 @@ WITH
         WHERE
           "person_identity"."personGroupId" = "person"."personGroupId"
       ) IS NOT NULL
-      AND EXISTS (
-        SELECT
-          1
-        FROM
-          accessible_faces
-        WHERE
-          accessible_faces."identityId" = (
-            SELECT
-              "person_identity"."identityId"
-            FROM
-              "person_identity"
-            WHERE
-              "person_identity"."personGroupId" = "person"."personGroupId"
-          )
-      )
       AND (
-        $5 = ''
-        OR (
-          CASE
-            WHEN EXISTS (
-              SELECT
-              FROM
-                "person_pet"
-              WHERE
-                "person_pet"."personGroupId" = "person"."personGroupId"
-            ) THEN 'pet'
-            ELSE 'person'
-          END
-        ) = $6
+        $3::boolean
+        OR person."isHidden" = false
       )
+      AND person.name ILIKE $4
       AND (
         NOT EXISTS (
           SELECT
@@ -197,7 +143,6 @@ WITH
         shared_space_person.name,
         ''
       ) AS name,
-      shared_space_person."isHidden",
       COALESCE(
         (
           SELECT
@@ -207,20 +152,19 @@ WITH
             INNER JOIN "person" AS "fav_person" ON "fav_person"."personGroupId" = "fav_link"."personGroupId"
           WHERE
             "fav_link"."identityId" = "shared_space_person"."identityId"
-            AND "fav_person"."ownerId" = $7
+            AND "fav_person"."ownerId" = $5
         ),
         EXISTS (
           SELECT
           FROM
             "face_identity_favorite" AS "fav_row"
           WHERE
-            "fav_row"."userId" = $8
+            "fav_row"."userId" = $6
             AND "fav_row"."identityId" = "shared_space_person"."identityId"
         )
       ) AS "isFavorite",
       shared_space_person."updatedAt",
       shared_space_person.id AS "profileId",
-      shared_space_person.type,
       CASE
         WHEN NULLIF(shared_space_person_alias.alias, '') IS NULL THEN 2
         ELSE 1
@@ -229,9 +173,18 @@ WITH
       shared_space_person
       INNER JOIN timeline_spaces ON timeline_spaces."spaceId" = shared_space_person."spaceId"
       LEFT JOIN shared_space_person_alias ON shared_space_person_alias."personId" = shared_space_person.id
-      AND shared_space_person_alias."userId" = $9
+      AND shared_space_person_alias."userId" = $7
     WHERE
       shared_space_person."identityId" IS NOT NULL
+      AND (
+        $8::boolean
+        OR shared_space_person."isHidden" = false
+      )
+      AND COALESCE(
+        NULLIF(shared_space_person_alias.alias, ''),
+        shared_space_person.name,
+        ''
+      ) ILIKE $9
       AND EXISTS (
         SELECT
           1
@@ -242,18 +195,6 @@ WITH
           shared_space_person_face."personId" = shared_space_person.id
           AND profile_face."deletedAt" IS NULL
           AND profile_face."isVisible" = true
-      )
-      AND EXISTS (
-        SELECT
-          1
-        FROM
-          accessible_faces
-        WHERE
-          accessible_faces."identityId" = shared_space_person."identityId"
-      )
-      AND (
-        $10 = ''
-        OR shared_space_person.type = $11
       )
       AND (
         shared_space_person.type <> 'pet'
@@ -274,57 +215,12 @@ WITH
         )
       )
   ),
-  eligible_profiles AS (
-    SELECT
-      *
-    FROM
-      accessible_profiles
-    WHERE
-      (
-        $12::boolean
-        OR "isHidden" = false
-      )
-      AND (
-        $13 = ''
-        OR name ILIKE $14
-      )
-  ),
-  -- Pets are exempt from the minimumFaceCount gate below: pet clustering already applied its
-  -- own petRecognition.minFaces, and re-applying a human-tuned threshold hides exactly the
-  -- single-photo pets that setting exists to surface.
-  identity_types AS (
-    SELECT
-      "identityId",
-      bool_or(type = 'pet') AS "isPet"
-    FROM
-      eligible_profiles
-    GROUP BY
-      "identityId"
-  ),
-  identity_counts AS (
-    SELECT
-      accessible_faces."identityId",
-      COUNT(DISTINCT accessible_faces."assetId") AS "visibleAssetCount"
-    FROM
-      accessible_faces
-    WHERE
-      EXISTS (
-        SELECT
-          1
-        FROM
-          eligible_profiles
-        WHERE
-          eligible_profiles."identityId" = accessible_faces."identityId"
-      )
-    GROUP BY
-      accessible_faces."identityId"
-  ),
   best_profiles AS (
     SELECT DISTINCT
       ON ("identityId") "identityId",
       name
     FROM
-      eligible_profiles
+      candidate_profiles
     ORDER BY
       "identityId",
       NULLIF(BTRIM(name), '') IS NULL,
@@ -338,56 +234,80 @@ WITH
       "identityId",
       bool_or(COALESCE("isFavorite", false)) AS "isFavorite"
     FROM
-      eligible_profiles
+      candidate_profiles
     GROUP BY
       "identityId"
   ),
+  ordered_identities AS (
+    SELECT
+      best_profiles."identityId",
+      COALESCE(identity_favorites."isFavorite", false) AS "isFavorite",
+      lower(NULLIF(BTRIM(best_profiles.name), '')) AS "sortName"
+    FROM
+      best_profiles
+      INNER JOIN identity_favorites ON identity_favorites."identityId" = best_profiles."identityId"
+    ORDER BY
+      "isFavorite" DESC,
+      "sortName" ASC NULLS LAST,
+      "identityId"
+    OFFSET
+      0
+  ),
   page_rows AS (
     SELECT
-      identity_counts."identityId",
-      identity_counts."visibleAssetCount",
-      ROW_NUMBER() OVER (
-        ORDER BY
-          COALESCE(identity_favorites."isFavorite", false) DESC,
-          NULLIF(BTRIM(best_profiles.name), '') IS NULL,
-          lower(NULLIF(BTRIM(best_profiles.name), '')) ASC NULLS LAST,
-          CASE
-            WHEN NULLIF(BTRIM(best_profiles.name), '') IS NULL THEN identity_counts."visibleAssetCount"
-          END DESC NULLS LAST,
-          identity_counts."identityId"
-      ) AS ord
+      ordered_identities.*
     FROM
-      identity_counts
-      INNER JOIN best_profiles ON best_profiles."identityId" = identity_counts."identityId"
-      INNER JOIN identity_favorites ON identity_favorites."identityId" = identity_counts."identityId"
-      INNER JOIN identity_types ON identity_types."identityId" = identity_counts."identityId"
+      ordered_identities
     WHERE
-      NULLIF(BTRIM(best_profiles.name), '') IS NOT NULL
-      OR (
-        $15 = 'pet'
-        AND identity_types."isPet"
+      EXISTS (
+        SELECT
+          1
+        FROM
+          face_identity_face
+          INNER JOIN asset_face ON asset_face.id = face_identity_face."assetFaceId"
+          INNER JOIN asset ON asset.id = asset_face."assetId"
+        WHERE
+          face_identity_face."identityId" = "ordered_identities"."identityId"
+          AND asset_face."deletedAt" IS NULL
+          AND asset_face."isVisible" = true
+          AND asset."deletedAt" IS NULL
+          AND asset."isOffline" = false
+          AND asset.visibility = $10
+          AND (asset."ownerId" = $11)
       )
-      OR identity_counts."visibleAssetCount" >= $16
     ORDER BY
-      COALESCE(identity_favorites."isFavorite", false) DESC,
-      NULLIF(BTRIM(best_profiles.name), '') IS NULL,
-      lower(NULLIF(BTRIM(best_profiles.name), '')) ASC NULLS LAST,
-      CASE
-        WHEN NULLIF(BTRIM(best_profiles.name), '') IS NULL THEN identity_counts."visibleAssetCount"
-      END DESC NULLS LAST,
-      identity_counts."identityId"
+      "isFavorite" DESC,
+      "sortName" ASC NULLS LAST,
+      "identityId"
     LIMIT
-      $17
+      $12
     OFFSET
-      $18
+      $13
   )
 SELECT
   page_rows."identityId",
-  page_rows."visibleAssetCount"
+  (
+    SELECT
+      COUNT(DISTINCT asset_face."assetId")
+    FROM
+      face_identity_face
+      INNER JOIN asset_face ON asset_face.id = face_identity_face."assetFaceId"
+      INNER JOIN asset ON asset.id = asset_face."assetId"
+    WHERE
+      face_identity_face."identityId" = "page_rows"."identityId"
+      AND asset_face."deletedAt" IS NULL
+      AND asset_face."isVisible" = true
+      AND asset."deletedAt" IS NULL
+      AND asset."isOffline" = false
+      AND asset.visibility = $14
+      AND (asset."ownerId" = $15)
+  ) AS "visibleAssetCount"
 FROM
   page_rows
 ORDER BY
-  page_rows.ord
+  page_rows."isFavorite" DESC,
+  page_rows."sortName" ASC NULLS LAST,
+  page_rows."identityId"
 
 -- FaceIdentityRepository.getAccessiblePersonFilterSuggestions
 select
