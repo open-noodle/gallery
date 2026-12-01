@@ -1,16 +1,15 @@
 package de.opennoodle.gallery.core.sync
 
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.SessionStore
 import de.opennoodle.gallery.core.api.StoredSession
-import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.DatabaseServerCache
 import de.opennoodle.gallery.core.db.RawJson
 import de.opennoodle.gallery.core.db.canonicalExport
+import de.opennoodle.gallery.core.db.openDatabase
 import de.opennoodle.gallery.core.http.ClientIdentity
 import de.opennoodle.gallery.core.http.FileLog
 import de.opennoodle.gallery.core.http.NetworkState
@@ -60,7 +59,7 @@ internal class Rig(
   }
   val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   val file = File(folder, "core.sqlite")
-  val db = runBlocking { CoreDatabase.open(BundledSQLiteDriver(), file.path) }
+  val db = runBlocking { openDatabase(file.path) }
   val cache = DatabaseServerCache(db)
   val logged = CopyOnWriteArrayList<String>()
   private val store = object : SessionStore {

@@ -117,10 +117,15 @@ class SyncCoordinatorTest : SyncConformance() {
   @Test
   fun `progress counts lines`() = scene {
     mine("a", "b", "c")
-    signIn()
-    core.sync.sync()
-    // Three photos and the end.
-    assertEquals(4, status().received)
+    // Also when it starts before anyone has noticed the sign-in.
+    repeat(30) {
+      signIn()
+      model.checkpoints.clear()
+      core.sync.sync()
+      // Three photos and the end.
+      assertEquals("sign-in ${it + 1}", 4, status().received)
+      core.session.signOut()
+    }
   }
 
   @Test

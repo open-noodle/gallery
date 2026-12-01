@@ -95,6 +95,7 @@ class SyncCoordinator(
   private val onServerChanged: suspend () -> Unit = {},
 ) : SyncStatusPort {
   private val current = MutableStateFlow(SyncStatus())
+  private var statusOf: Session? = null
   override val status: StateFlow<SyncStatus> = current.asStateFlow()
 
   private val editedAssets = MutableSharedFlow<RemoteId>(extraBufferCapacity = 64)
@@ -125,7 +126,7 @@ class SyncCoordinator(
     scope.launch { zone.collect { zone -> db.write { refreshDays(zone) } } }
     scope.launch {
       session.collectLatest { session ->
-        current.value = SyncStatus()
+        statusBelongsTo(active)
         if (session != null) db.observe(COMPLETED_AT) { completedAt(session) }.collect { at -> current.update { it.copy(completedAt = at) } }
       }
     }
@@ -199,7 +200,16 @@ class SyncCoordinator(
     }
   }
 
+  /** Nothing of one session's shows in the next; whoever notices first that there is another begins its status. */
+  private fun statusBelongsTo(session: Session?) = synchronized(lock) {
+    if (statusOf != session) {
+      statusOf = session
+      current.value = SyncStatus()
+    }
+  }
+
   private suspend fun run(session: Session): Boolean {
+    statusBelongsTo(session)
     current.update { it.copy(isRunning = true, received = 0, error = null) }
     var result: SyncResult? = null
     var error: AppError? = null
