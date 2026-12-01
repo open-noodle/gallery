@@ -158,10 +158,7 @@ class AppCore(
   init {
     sessions.secret?.let { secret ->
       redactor.remember(secret.token)
-      secret.endpoint.toHttpUrlOrNull()?.let {
-        redactor.remember(it.host)
-        redactor.remember(it.password)
-      }
+      secret.endpoint.toHttpUrlOrNull()?.let(redactor::remember)
     }
     stored.state.value.headersByOrigin.values.flatten().forEach { redactor.rememberHeader(it.name, it.value) }
   }
