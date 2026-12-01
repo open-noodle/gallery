@@ -636,11 +636,11 @@ class SignInTest {
 
   @Test
   fun `a sign-in goes on only where it was started`() {
+    // Every request opens a connection, so that it is not the old one that is refused.
+    for ((path, answer) in answers.toMap()) answers[path] = { answer(it).newBuilder().addHeader("Connection", "close").build() }
     val server = onLan()
     val login = answers.getValue("/api/auth/login")
-    answers["/api/auth/login"] = { request ->
-      login(request).newBuilder().onResponseEnd(mockwebserver3.SocketEffect.ShutdownConnection).build().also { rig().network.place = "cafe" }
-    }
+    answers["/api/auth/login"] = { request -> login(request).also { rig().network.place = "cafe" } }
     assertEquals(SignInResult.Failed(AppError.Unreachable), password(server))
     assertEquals("the token stays here", 0, sent("/api/users/me").size)
   }
