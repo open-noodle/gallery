@@ -4,14 +4,17 @@ import CoreModel
 import CoreREST
 import FeatureConnect
 import FeatureSettings
+import FeatureShell
 import SwiftUI
 import UIDesign
+import UIMotion
 
 /// Wires everything; the only place that sees implementations (spec 4.1).
 @main
 struct GalleryApp: App {
   @State private var base: AppBase
   @State private var startup: Startup<AppCore>
+  @State private var language = AppLanguage()
   @Environment(\.scenePhase) private var phase
 
   init() {
@@ -25,7 +28,10 @@ struct GalleryApp: App {
 
   var body: some Scene {
     WindowGroup {
-      RootView(base: base, startup: startup)
+      RootView(base: base, startup: startup, language: language)
+        .environment(\.strings, language.strings)
+        .environment(\.locale, language.locale.locale)
+        .environment(\.layoutDirection, language.locale.isRightToLeft ? .rightToLeft : .leftToRight)
         .onAppear { startup.start() }
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in startup.unlocked() }
     }
@@ -40,6 +46,7 @@ struct GalleryApp: App {
 private struct RootView: View {
   let base: AppBase
   let startup: Startup<AppCore>
+  let language: AppLanguage
   @SceneStorage("connect") private var saved = ""
 
   /// As the log has it: it is shown, copied and shared.
@@ -61,87 +68,127 @@ private struct RootView: View {
           startup.clear()
         }
       )
-    case let .ready(core): ReadyView(core: core)
+    case let .ready(core): ReadyView(core: core, language: language)
     }
   }
 }
 
-/// The first screen, which the session decides, and the settings above it. The shell of slice 12 takes over from here.
+/// The first screen, which the session decides, and the settings above it.
 private struct ReadyView: View {
   let core: AppCore
+  let language: AppLanguage
   @State private var session: SessionState
   @State private var link: ServerLink?
-  @State private var facts: ServerFacts
+  @State private var hasSpaces: Bool
+  @State private var look: AppSettings
   @State private var connect: ConnectModel?
-  @State private var isInSettings = false
-  @State private var approving = false
-  @State private var signingOut = false
-  @State private var signOutFailed = false
-  @SceneStorage("connect") private var saved = ""
+  @State private var main: MainModel?
+  @State private var pending = PendingLink()
+  @State private var settingsPath: [Route]?
+  @SceneStorage("connect") private var savedConnect = ""
+  @SceneStorage("main") private var savedMain = ""
+  @SceneStorage("link") private var savedLink = ""
+  @Environment(\.horizontalSizeClass) private var width
 
-  init(core: AppCore) {
+  init(core: AppCore, language: AppLanguage) {
     self.core = core
+    self.language = language
     _session = State(initialValue: core.sessions.state.value)
     _link = State(initialValue: core.connection.link.value)
-    _facts = State(initialValue: core.facts.state.value)
+    _hasSpaces = State(initialValue: core.facts.state.value.capabilities.contains(.sharedSpaces))
+    _look = State(initialValue: core.appSettings.value)
   }
 
-  private var isSignedIn: Bool { if case .active = session { true } else { false } }
+  private var active: Session? { if case let .active(session) = session { session } else { nil } }
   private var isExpired: Bool { if case .expired = session { true } else { false } }
 
   var body: some View {
+    let accent = Accent.named(look.accent.rawValue)
     Group {
-      if isSignedIn {
-        ConnectedScreen(connected, openSettings: { isInSettings = true }, approveNetwork: approve, signOut: signOut)
-      } else if let connect {
+      if let active, let main {
+        MainView(main: main, session: active, language: language, openSettings: { settingsPath = $0 }) { now in
+          savedMain = (try? JSONEncoder().encode(now)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+        }
+        // Another account, or another language, is another app.
+        .id("\(active.generation) \(language.locale.tag)")
+      } else if active == nil, let connect {
         ConnectScreen(
-          ConnectFrame(appName: AppBase.name, version: AppBase.version, expired: isExpired), connect, openSettings: { isInSettings = true }
+          ConnectFrame(appName: AppBase.name, version: AppBase.version, expired: isExpired), connect, openSettings: { settingsPath = [] }
         )
       } else {
         // Something has to be there to appear.
         Color(.systemBackground).ignoresSafeArea()
       }
     }
-    .sheet(isPresented: $isInSettings) {
-      SettingsScreen(core.settings, server: link?.address ?? connect?.address ?? "") { isInSettings = false }
+    .sheet(isPresented: Binding { settingsPath != nil } set: { if !$0 { settingsPath = nil } }) {
+      SettingsScreen(
+        core.settings, server: link?.address ?? connect?.address ?? "", language: language, hasSpaces: active != nil && hasSpaces,
+        path: settingsPath ?? []
+      ) { settingsPath = nil }
+      .modifier(Look(accent: accent, settings: look))
     }
-    .onAppear(perform: makeConnect)
+    .modifier(Look(accent: accent, settings: look))
+    .environment(\.accent, accent)
+    .environment(\.isColorful, look.colorful)
+    .onAppear {
+      if !savedLink.isEmpty { receive(savedLink) }
+      makeConnect()
+      makeMain()
+    }
+    .onChange(of: session) { makeMain() }
+    .onChange(of: language.locale) { makeMain(again: true) }
+    .onOpenURL { receive($0.absoluteString) }
     .task { for await now in core.sessions.state.values() { session = now } }
     .task { for await now in core.connection.link.values() { link = now } }
-    .task { for await now in core.facts.state.values() { facts = now } }
+    .task { for await now in core.facts.state.values() { hasSpaces = now.capabilities.contains(.sharedSpaces) } }
+    .task { for await now in core.appSettings.state.values() { look = now } }
   }
 
   private func makeConnect() {
     guard connect == nil else { return }
-    let kept = try? JSONDecoder().decode(ConnectModel.Saved.self, from: Data(saved.utf8))
-    let speaks = AppBase.info("GalleryVersion").flatMap { ServerVersion($0) } ?? ServerVersion(0, 0, 0)
-    connect = ConnectModel(core.signIn, speaks: speaks, saved: kept ?? .init()) { now in
-      saved = (try? JSONEncoder().encode(now)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+    let kept = try? JSONDecoder().decode(ConnectModel.Saved.self, from: Data(savedConnect.utf8))
+    connect = ConnectModel(core.signIn, speaks: AppBase.speaks, saved: kept ?? .init()) { now in
+      savedConnect = (try? JSONEncoder().encode(now)).map { String(decoding: $0, as: UTF8.self) } ?? ""
     }
   }
 
-  private var connected: ConnectedState {
-    var state = ConnectedState(appName: AppBase.name, user: core.sessions.secret?.user, link: link, facts: facts)
-    state.approving = approving
-    state.signingOut = signingOut
-    state.signOutFailed = signOutFailed
-    return state
+  /// Its sign-in is the account's: the next one gets everything new.
+  private func makeMain(again: Bool = false) {
+    guard let active else {
+      // Whoever signs in next does not find the last one's place.
+      if main != nil, !isExpired { savedMain = "" }
+      main = nil
+      return
+    }
+    if main != nil, main?.session == active, !again { return }
+    let kept = again ? main?.saved(active) : try? JSONDecoder().decode(MainModel.Saved.self, from: Data(savedMain.utf8))
+    main = MainModel(core, active, strings: language.strings, isWide: width == .regular, saved: kept ?? .init())
+    if let route = pending.signedIn() { follow(route) }
+    savedLink = ""
   }
 
-  private func approve() {
-    guard case let .active(session) = session, let shown = link?.unverifiedNetwork else { return }
-    approving = true
-    Task {
-      _ = await core.connection.approveNetwork(session, shown)
-      approving = false
-    }
+  private func receive(_ link: String) {
+    if let route = pending.receive(link, signedIn: active != nil) { follow(route) }
+    savedLink = pending.waiting == nil ? "" : link
   }
 
-  private func signOut() {
-    signingOut = true
-    Task {
-      signOutFailed = !(await core.signIn.signOut())
-      signingOut = false
+  private func follow(_ route: Route) {
+    switch route {
+    case .settings: settingsPath = []
+    case .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings: settingsPath = [route]
+    default: if Registry.hasPage(route) { main?.nav.open(route) }
     }
+  }
+}
+
+/// Theme and accent, of a window and of each sheet over it.
+private struct Look: ViewModifier {
+  let accent: Accent
+  let settings: AppSettings
+
+  func body(content: Content) -> some View {
+    content
+      .tint(accent.color)
+      .preferredColorScheme(settings.theme == .system ? nil : settings.theme == .dark ? .dark : .light)
   }
 }

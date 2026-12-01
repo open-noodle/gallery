@@ -20,8 +20,6 @@ public struct AppSettings: Hashable, Sendable {
   /// In the bar of a phone; Albums otherwise.
   public var spacesInBar = true
   public var readOnly = false
-  /// Nil: the system's.
-  public var language: String?
 
   public var libraryView = LibraryView.both
   public var dayHeadings = false
@@ -36,7 +34,7 @@ public struct AppSettings: Hashable, Sendable {
 
 extension AppSettings: Codable {
   private enum Keys: String, CodingKey {
-    case theme, accent, colorful, haptics, spacesInBar, readOnly, language, libraryView, dayHeadings, density, preferRemote
+    case theme, accent, colorful, haptics, spacesInBar, readOnly, libraryView, dayHeadings, density, preferRemote
     case storageIndicator, spaceBadges
   }
 
@@ -50,7 +48,6 @@ extension AppSettings: Codable {
     haptics = read(.haptics, standard.haptics)
     spacesInBar = read(.spacesInBar, standard.spacesInBar)
     readOnly = read(.readOnly, standard.readOnly)
-    language = read(.language, standard.language)
     libraryView = LibraryView(rawValue: read(.libraryView, "")) ?? standard.libraryView
     dayHeadings = read(.dayHeadings, standard.dayHeadings)
     density = read(.density, standard.density)
@@ -67,7 +64,6 @@ extension AppSettings: Codable {
     try box.encode(haptics, forKey: .haptics)
     try box.encode(spacesInBar, forKey: .spacesInBar)
     try box.encode(readOnly, forKey: .readOnly)
-    try box.encodeIfPresent(language, forKey: .language)
     try box.encode(libraryView.rawValue, forKey: .libraryView)
     try box.encode(dayHeadings, forKey: .dayHeadings)
     try box.encodeIfPresent(density, forKey: .density)

@@ -27,6 +27,8 @@ struct AppBase: Sendable {
   static func info(_ key: String) -> String? { Bundle.main.object(forInfoDictionaryKey: key) as? String }
   static let version = info("CFBundleShortVersionString") ?? "0"
   static let name = info("CFBundleDisplayName") ?? "Gallery"
+  /// The Gallery version this app speaks.
+  static let speaks = info("GalleryVersion").flatMap { ServerVersion($0) } ?? ServerVersion(0, 0, 0)
 
   /// As the Flutter app names it, such as "iPhone17,1".
   static let deviceModel: String = {
@@ -43,7 +45,8 @@ struct AppBase: Sendable {
     ]
   }
 
-  /// Everything of the app, as after installing it.
+  /// Everything of the app, as after installing it: the database, the session and the log are in its folder, pictures in the
+  /// caches.
   func clear() throws {
     if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
     try InstallMarker.clear(vault, folders: [Self.folder, .cachesDirectory, .temporaryDirectory])
@@ -59,6 +62,9 @@ final class AppCore: Sendable {
   let sync: any SyncStatusPort
   let signIn: any SignIn
   let settings: SettingsTools
+  let appSettings: AppSettingsPort
+  let account: any Account
+  let library: Library
 
   init(_ base: AppBase) async throws {
     let log = base.log, vault = base.vault, redactor = base.redactor
@@ -79,10 +85,14 @@ final class AppCore: Sendable {
     try CoreDatabase.prepareFolder(database)
     let db = try await CoreDatabase.open(path: database.appendingPathComponent("core.sqlite").path)
     self.db = db
-    let cache = DatabaseServerCache(db)
-    let hooks = [clearSyncedData(db, cache), SessionEndHook { _, _ in try cookies.clear() }]
-    sessions = try await SessionManager.restore(store, hooks: hooks) {
-      log.error("session", "end hook", $0)
+    let cache = DatabaseServerCache(db), caches = PictureCache()
+    let hooks = [clearSyncedData(db, cache), caches.hook, SessionEndHook { _, _ in try cookies.clear() }]
+    do {
+      sessions = try await SessionManager.restore(store, hooks: hooks) { log.error("session", "end hook", $0) }
+    } catch {
+      // The next attempt, perhaps after everything was removed, opens it anew.
+      await db.close()
+      throw error
     }
     if let secret = sessions.secret {
       redactor.remember(secret.token)
@@ -102,12 +112,21 @@ final class AppCore: Sendable {
       onServerChanged: { await facts.refresh() }
     )
     signIn = ServerSignIn(sessions, store, other, stored, base.network, redactor, cookies)
+    let appSettings = AppSettingsPort(DefaultsStore())
+    self.appSettings = appSettings
+    account = LiveAccount(
+      sessions, link: connection.link, cache: cache, transport: { connection.transport($0) },
+      download: { try await connection.picture($0, $1, query: $2, .thumbnail) }
+    )
+    library = Library(db, sessions, connection, appSettings, base)
+    caches.filled(by: library.pictures)
     settings = SettingsTools(
       connection: DeviceConnectionSettings(stored, certificates, redactor) {
         connection.reconnect()
         other.reconnect()
       },
-      log: LogBook(log, stored, about: AppBase.about)
+      log: LogBook(log, stored, about: AppBase.about), app: appSettings
     )
+    library.start(connection.link, appSettings)
   }
 }

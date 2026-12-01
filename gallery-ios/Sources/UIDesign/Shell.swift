@@ -1,0 +1,301 @@
+import CoreGraphics
+import GalleryStrings
+import Observation
+import SwiftUI
+import UIMotion
+
+/// The person a header shows.
+public struct ShellPerson: Equatable, @unchecked Sendable {  // CGImage never changes.
+  public var name: String
+  public var color: String
+  public var image: CGImage?
+
+  public init(name: String = "", color: String = "primary", image: CGImage? = nil) {
+    self.name = name
+    self.color = color
+    self.image = image
+  }
+}
+
+/// What the header says about the backup. A check only when nothing is waiting; nothing while it is not known.
+public enum BackupMark: Hashable, Sendable {
+  case unknown, off, waiting, working, attention, done
+
+  public var symbol: String? {
+    switch self {
+    case .unknown: nil
+    case .off: "icloud.slash"
+    case .waiting: "clock"
+    case .working: "arrow.up"
+    case .attention: "exclamationmark"
+    case .done: "checkmark"
+    }
+  }
+}
+
+public struct Toast: Identifiable {
+  public let id = UUID()
+  public let text: String
+  public let undo: (() -> Void)?
+}
+
+/// What every page of the shell shows of the app around it, and how it speaks to it. One per window.
+@MainActor @Observable
+public final class ShellContext {
+  public var isOffline = false
+  public var isSyncing = false
+  public var readOnly = false
+  public var person = ShellPerson()
+  public var backup = BackupMark.unknown
+  public var isAccountOpen = false
+  public private(set) var toast: Toast?
+  @ObservationIgnored public var onReadOnly: (Bool) -> Void = { _ in }
+
+  public init() {}
+
+  public func say(_ text: String, undo: (() -> Void)? = nil) { toast = Toast(text: text, undo: undo) }
+
+  public func dismissToast(_ toast: Toast) { if self.toast?.id == toast.id { self.toast = nil } }
+}
+
+/// The picture or the first letter of a name.
+public struct PersonCircle: View {
+  private let person: ShellPerson
+  private let size: CGFloat
+  private let isMuted: Bool
+  @Environment(\.colorScheme) private var scheme
+  @Environment(\.accent) private var accent
+
+  public init(_ person: ShellPerson, size: CGFloat, isMuted: Bool = false) {
+    self.person = person
+    self.size = size
+    self.isMuted = isMuted
+  }
+
+  /// The Flutter app's, by the server's names (`user.model.dart`).
+  private static let colors: [String: UInt32] = [
+    "pink": 0xF472B6, "red": 0xEF4444, "yellow": 0xEAB308, "blue": 0x3B82F6, "green": 0x16A34A, "purple": 0x9333EA, "orange": 0xEA580C,
+    "gray": 0x4B5563, "amber": 0xD97706,
+  ]
+
+  private var rgb: UInt32 { isMuted ? 0x8E8E93 : Self.colors[person.color] ?? accent.rgb(scheme) }
+
+  public var body: some View {
+    ZStack {
+      Circle().fill(Color(rgb: rgb).gradient)
+      if let image = person.image {
+        Image(decorative: image, scale: 1).resizable().scaledToFill().saturation(isMuted ? 0 : 1)
+      } else {
+        Text(person.name.first.map { String($0).uppercased() } ?? "")
+          .font(.system(size: size * 0.45, weight: .semibold)).foregroundStyle(Color.on(rgb: rgb))
+      }
+    }
+    .frame(width: size, height: size)
+    .clipShape(.circle)
+  }
+}
+
+/// Opens the account sheet; held, it switches the view-only mode.
+public struct AvatarButton: View {
+  private let size: CGFloat
+  @Environment(ShellContext.self) private var shell
+  @Environment(\.strings) private var tr
+  @State private var held = false
+
+  public init(size: CGFloat = 38) { self.size = size }
+
+  public var body: some View {
+    Button {
+      // The end of holding it is no tap.
+      if held { held = false } else { shell.isAccountOpen = true }
+    } label: {
+      PersonCircle(shell.person, size: size, isMuted: shell.readOnly)
+        .overlay(alignment: .bottomTrailing) { badge }
+        .contentShape(.circle)
+    }
+    .buttonStyle(.plain)
+    .simultaneousGesture(
+      LongPressGesture().onEnded { _ in
+        held = true
+        toggle()
+      }
+    )
+    .accessibilityLabel(tr(S.account))
+    .accessibilityAction(named: tr(S.advanced_settings_readonly_mode_title), toggle)
+    .accessibilityIdentifier("account")
+  }
+
+  private func toggle() {
+    #if canImport(UIKit)
+      Haptics.shared.play(.longPress)
+    #endif
+    shell.onReadOnly(!shell.readOnly)
+  }
+
+  @ViewBuilder private var badge: some View {
+    let symbol = shell.readOnly ? "eye.fill" : shell.backup.symbol
+    if let symbol {
+      Image(systemName: symbol).font(.system(size: size * 0.23, weight: .bold)).frame(width: size * 0.44, height: size * 0.44)
+        .background(.background, in: .circle)
+        .offset(x: size * 0.06, y: size * 0.06)
+        .accessibilityHidden(true)
+    }
+  }
+}
+
+/// One quiet mark, no toast, no dialog.
+public struct OfflineMark: View {
+  private let isShort: Bool
+  @Environment(ShellContext.self) private var shell
+  @Environment(\.strings) private var tr
+  @Environment(\.motionPolicy) private var policy
+
+  public init(isShort: Bool = false) { self.isShort = isShort }
+
+  public var body: some View {
+    ZStack {
+      if shell.isOffline {
+        Label(tr(S.offline), systemImage: "icloud.slash")
+          .labelStyle(AnyStyle(isShort: isShort))
+          .font(.footnote.weight(.medium)).foregroundStyle(.secondary)
+          .accessibilityLabel(tr(S.offline))
+          .accessibilityIdentifier("offline")
+          .transition(.opacity)
+      }
+    }
+    .animation(policy.fade(Motion.base), value: shell.isOffline)
+  }
+
+  private struct AnyStyle: LabelStyle {
+    let isShort: Bool
+    func makeBody(configuration c: Configuration) -> some View {
+      HStack(spacing: 4) {
+        c.icon
+        if !isShort { c.title.lineLimit(1) }
+      }
+    }
+  }
+}
+
+/// Fades in when a sync goes on for a moment, and never moves content.
+public struct SyncLine: View {
+  public static let patience = 0.4
+  @Environment(ShellContext.self) private var shell
+  @Environment(\.motionPolicy) private var policy
+  @State private var isLate = false
+
+  public init() {}
+
+  public var body: some View {
+    ZStack {
+      if shell.isSyncing && isLate {
+        ProgressView().progressViewStyle(.linear).frame(height: 2).transition(.opacity).accessibilityIdentifier("sync-line")
+      }
+    }
+    .frame(maxWidth: .infinity)
+    .accessibilityHidden(true)
+    .task(id: shell.isSyncing) {
+      let on = shell.isSyncing
+      withAnimation(policy.fade(Motion.base)) { isLate = false }
+      guard on, (try? await Task.sleep(for: .seconds(Self.patience))) != nil else { return }
+      withAnimation(policy.fade(Motion.base)) { isLate = true }
+    }
+  }
+}
+
+/// Photos fade out under the title.
+public struct Scrim: View {
+  private let height: CGFloat
+  public init(height: CGFloat) { self.height = height }
+
+  public var body: some View {
+    LinearGradient(
+      stops: [
+        .init(color: Self.paper, location: 0), .init(color: Self.paper.opacity(0.97), location: 0.8),
+        .init(color: Self.paper.opacity(0), location: 1),
+      ],
+      startPoint: .top, endPoint: .bottom
+    )
+    .frame(height: height)
+    .allowsHitTesting(false)
+    .accessibilityHidden(true)
+  }
+
+  private static var paper: Color {
+    #if canImport(UIKit)
+      Color(uiColor: .systemBackground)
+    #else
+      Color.white
+    #endif
+  }
+}
+
+/// A word about what just happened, above the bar.
+public struct ToastView: View {
+  @Environment(ShellContext.self) private var shell
+  @Environment(\.strings) private var tr
+  @Environment(\.motionPolicy) private var policy
+
+  public init() {}
+
+  public var body: some View {
+    VStack {
+      Spacer()
+      if let toast = shell.toast {
+        HStack(spacing: 12) {
+          Text(toast.text).font(.subheadline.weight(.medium)).accessibilityIdentifier("toast")
+          if let undo = toast.undo {
+            Button(tr(S.undo)) {
+              undo()
+              shell.dismissToast(toast)
+            }
+            .font(.subheadline.weight(.semibold))
+          }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .frame(minHeight: 48)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .padding(.horizontal, 20)
+        .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+        .id(toast.id)
+        .task(id: toast.id) {
+          AccessibilityNotification.Announcement(toast.text).post()
+          try? await Task.sleep(for: .seconds(toast.undo == nil ? Approved.Toast.seconds : Approved.Toast.withUndo))
+          if !Task.isCancelled { shell.dismissToast(toast) }
+        }
+      }
+    }
+    .padding(.bottom, 128)
+    .animation(policy.reduced ? policy.fade() : Motion.snappy.animation, value: shell.toast?.id)
+  }
+}
+
+/// Why a page shows nothing, and what to do about it.
+public struct EmptyMessage: View {
+  private let symbol: String
+  private let title: String
+  private let text: String
+  private let action: (title: String, run: () -> Void)?
+  @Environment(\.motionPolicy) private var policy
+  @State private var isShown = false
+
+  public init(_ symbol: String, _ title: String, _ text: String, action: (title: String, run: () -> Void)? = nil) {
+    self.symbol = symbol
+    self.title = title
+    self.text = text
+    self.action = action
+  }
+
+  public var body: some View {
+    ContentUnavailableView {
+      Label(title, systemImage: symbol)
+    } description: {
+      Text(text)
+    } actions: {
+      if let action { Button(action.title, action: action.run).buttonStyle(.borderedProminent).accessibilityIdentifier("empty-action") }
+    }
+    .opacity(isShown ? 1 : 0)
+    .onAppear { withAnimation(policy.fade(Motion.base)) { isShown = true } }
+  }
+}

@@ -3,11 +3,8 @@ import CoreModel
 import GalleryImages
 import GalleryStrings
 import SwiftUI
+import UIDesign
 import UIMotion
-
-extension Color {
-  init(rgb: UInt32) { self.init(uiColor: UIColor(rgb: rgb)) }
-}
 
 /// Caption color taken from the photo, dark enough for white text.
 private func shade(_ c: UInt32) -> Color {
@@ -202,6 +199,7 @@ private final class CardOwner: ScrubOwner {
 
 private struct CardScrubber: UIViewRepresentable {
   let owner: CardOwner
+  @Environment(\.accent) private var accent
   func makeUIView(context: Context) -> ScrubberView {
     let v = ScrubberView()
     v.scrubber.owner = owner
@@ -210,7 +208,7 @@ private struct CardScrubber: UIViewRepresentable {
   }
 
   func updateUIView(_ v: ScrubberView, context: Context) {
-    owner.look.resolve(v.traitCollection, tint: UIColor(Color.accentColor))
+    owner.look.resolve(v.traitCollection, tint: UIColor(accent.color))
     owner.view = v
     v.scrubber.reset()
   }
@@ -395,6 +393,7 @@ private struct YearCard: View {
   static func height(_ w: CGFloat) -> CGFloat { w < 280 ? 190 : w > 620 ? 340 : 290 }
 
   var body: some View {
+    let _ = s.cardFacts
     let lib = periods.index
     let cover = periods.highlights(y, 1).first ?? y.start
     let dark = shade(lib.color(cover))
@@ -588,6 +587,7 @@ private struct MonthCard: View {
   let s: TimelineModel, periods: Periods, m: Period, width: CGFloat, rtl: Bool
 
   var body: some View {
+    let _ = s.cardFacts
     let lib = periods.index
     let small = width < 280, wide = width >= 560
     let most = wide ? Int((width - 300) / 156).clamped(2, 7) : 1

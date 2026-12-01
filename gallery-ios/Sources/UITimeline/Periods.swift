@@ -8,6 +8,7 @@ public struct TileDetail: Hashable, Sendable {
     /// Under way; media time it started at, and how long it is expected to take.
     case running(since: Double, seconds: Double)
     case finished(at: Double)
+    case failed
   }
 
   public var seconds: Int?
@@ -43,6 +44,8 @@ final class Periods {
   private let hash: (RowKey) -> [UInt8]?
   private var picks: [[Int]: [Int]] = [:]
   private var known: [Period: String] = [:]
+  /// Something a card shows was not known yet, so it was not kept.
+  private(set) var isWaiting = false
 
   init(_ index: TimelineIndex, _ details: (any TimelineDetails)?, hash: @escaping (RowKey) -> [UInt8]?) {
     self.index = index
@@ -57,18 +60,24 @@ final class Periods {
     years = runs(index.yearStarts)
   }
 
+  /// What cards wait for may be there now.
+  func restart() { isWaiting = false }
+
   /// The most colorful photo of each of n equal slices, so a card shows the whole period and not its first burst.
   func highlights(_ p: Period, _ n: Int) -> [Int] {
     let id = [p.start, p.end, n]
     if let x = picks[id] { return x }
     let c = min(n, p.count)
     var out: [Int] = []
+    var isKnown = true
     for k in 0..<c {
       let a = p.start + p.count * k / c, b = max(a + 1, p.start + p.count * (k + 1) / c)
       var best = a, score: Float = -9
       for i in stride(from: a, to: b, by: max(1, (b - a) / 40)) {
         let h = HSV(index.color(i))
-        let wide = details?.detail(index.key(i))?.wide == true
+        let detail = details?.detail(index.key(i))
+        if details != nil, detail == nil { isKnown = false }
+        let wide = detail?.wide == true
         let s = h.s + (1 - abs(h.v - 0.6)) * 0.6 + (wide ? 0.25 : 0) - (index.tile(i).contains(.video) ? 0.6 : 0)
         if s > score {
           score = s
@@ -79,19 +88,22 @@ final class Periods {
       let h = hash(index.key(best))
       if h == nil || !out.contains(where: { hash(index.key($0)) == h }) { out.append(best) }
     }
-    picks[id] = out
+    if isKnown { picks[id] = out } else { isWaiting = true }
     return out
   }
 
   func places(_ p: Period) -> String {
     if let x = known[p] { return x }
     var n: [String: Int] = [:]
+    var isKnown = true
     for i in stride(from: p.start, to: p.end, by: max(1, p.count / 400)) {
-      if let c = details?.detail(index.key(i))?.place { n[c, default: 0] += 1 }
+      let detail = details?.detail(index.key(i))
+      if details != nil, detail == nil { isKnown = false }
+      if let c = detail?.place { n[c, default: 0] += 1 }
     }
     let t = n.sorted { $0.value != $1.value ? $0.value > $1.value : $0.key < $1.key }.prefix(2).map(\.key).joined(
       separator: " · ")
-    known[p] = t
+    if isKnown { known[p] = t } else { isWaiting = true }
     return t
   }
 }

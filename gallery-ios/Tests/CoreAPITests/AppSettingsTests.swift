@@ -21,7 +21,6 @@ struct AppSettingsTests {
       $0.haptics = false
       $0.spacesInBar = false
       $0.readOnly = true
-      $0.language = "de"
       $0.libraryView = .spaces
       $0.dayHeadings = true
       $0.density = 4

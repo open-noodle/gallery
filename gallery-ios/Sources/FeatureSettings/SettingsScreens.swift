@@ -9,9 +9,11 @@ import UniformTypeIdentifiers
 public struct SettingsTools: Sendable {
   public let connection: any ConnectionSettings
   public let log: any LogSettings
-  public init(connection: any ConnectionSettings, log: any LogSettings) {
+  public let app: AppSettingsPort
+  public init(connection: any ConnectionSettings, log: any LogSettings, app: AppSettingsPort) {
     self.connection = connection
     self.log = log
+    self.app = app
   }
 }
 
@@ -19,13 +21,20 @@ public struct SettingsTools: Sendable {
 public struct SettingsScreen: View {
   private let tools: SettingsTools
   private let server: String
+  private let language: AppLanguage
+  private let hasSpaces: Bool
   private let done: () -> Void
   @State private var path: [Route]
   @Environment(\.strings) private var tr
 
-  public init(_ tools: SettingsTools, server: String, path: [Route] = [], done: @escaping () -> Void) {
+  /// `hasSpaces`: the server has them, so there is something to choose about them.
+  public init(
+    _ tools: SettingsTools, server: String, language: AppLanguage, hasSpaces: Bool = false, path: [Route] = [], done: @escaping () -> Void
+  ) {
     self.tools = tools
     self.server = server
+    self.language = language
+    self.hasSpaces = hasSpaces
     self.done = done
     _path = State(initialValue: path)
   }
@@ -33,15 +42,22 @@ public struct SettingsScreen: View {
   public var body: some View {
     NavigationStack(path: $path) {
       List {
-        NavigationLink(tr(S.advanced), value: Route.advancedSettings).accessibilityIdentifier("advanced")
-        NavigationLink(tr(S.logs), value: Route.logs).accessibilityIdentifier("logs")
+        row("paintbrush", S.preferences_settings_title, S.preferences_settings_subtitle, .preferenceSettings, "preferences")
+        row("square.grid.3x3", S.asset_list_settings_title, S.asset_list_settings_subtitle, .gridSettings, "grid")
+        row("globe", S.language, S.setting_languages_subtitle, .languageSettings, "language")
+        row("wrench.and.screwdriver", S.advanced, nil, .advancedSettings, "advanced")
+        row("doc.text", S.logs, nil, .logs, "logs")
       }
       .formWidth()
+      .pageColor()
       .navigationTitle(tr(S.settings))
       .inlineTitle()
       .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr(S.done), action: done) } }
       .navigationDestination(for: Route.self) { route in
         switch route {
+        case .preferenceSettings: PreferencesScreen(tools.app, hasSpaces: hasSpaces)
+        case .gridSettings: GridScreen(tools.app, hasSpaces: hasSpaces)
+        case .languageSettings: LanguageScreen(language: language)
         case .advancedSettings: AdvancedScreen(tools: tools, server: server)
         case let .headerSettings(origin): HeadersScreen(connection: tools.connection, origin: origin)
         case .logs: LogsScreen(log: tools.log)
@@ -49,6 +65,22 @@ public struct SettingsScreen: View {
         }
       }
     }
+  }
+}
+
+extension SettingsScreen {
+  private func row(_ symbol: String, _ title: StringKey, _ text: StringKey?, _ route: Route, _ id: String) -> some View {
+    NavigationLink(value: route) {
+      Label {
+        VStack(alignment: .leading) {
+          Text(tr(title))
+          if let text { Text(tr(text)).font(.footnote).foregroundStyle(.secondary) }
+        }
+      } icon: {
+        Image(systemName: symbol)
+      }
+    }
+    .accessibilityIdentifier(id)
   }
 }
 
@@ -102,8 +134,10 @@ struct AdvancedScreen: View {
         .accessibilityIdentifier("headers")
       }
       certificateSection
+      AdvancedSwitches(tools.app)
     }
     .formWidth()
+    .pageColor()
     .navigationTitle(tr(S.advanced))
     .inlineTitle()
     .onChange(of: level) { Task { try? await tools.log.chooseLevel(level) } }

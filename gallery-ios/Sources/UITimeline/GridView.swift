@@ -3,6 +3,8 @@ import CoreAPI
 import CoreModel
 import GalleryImages
 import GalleryStrings
+import SwiftUI
+import UIDesign
 import UIKit
 import UIMotion
 
@@ -13,6 +15,34 @@ public struct Vanished: Sendable {
   /// The photo open in the viewer, when it is gone, and the one that took its place.
   public let open: RowKey?
   public let instead: RowKey?
+}
+
+/// What marks a photo, as the user chose it.
+public struct BadgeRules: Hashable, Sendable {
+  public var notBackedUp = true
+  public var spaces = true
+  public init(notBackedUp: Bool = true, spaces: Bool = true) {
+    self.notBackedUp = notBackedUp
+    self.spaces = spaces
+  }
+}
+
+/// Where photos stand, for whoever opens one and brings it back.
+@MainActor
+public protocol PhotoPlaces: AnyObject {
+  /// In the window. Nil when it is outside the viewport.
+  func rect(_ key: RowKey) -> CGRect?
+  /// Scrolls it into view.
+  func reveal(_ key: RowKey)
+  /// The sharpest picture of it in memory.
+  func image(_ key: RowKey) -> CGImage?
+  var corner: CGFloat { get }
+  /// The photo that is open: its cell stays empty.
+  var open: RowKey? { get set }
+}
+
+extension GridView: PhotoPlaces {
+  public func image(_ key: RowKey) -> CGImage? { thumbs.best(key) ?? thumbs.placeholder(key) }
 }
 
 /// The grid. Everything it remembers about a photo is its key; positions belong to the snapshot shown now and are asked for
@@ -39,6 +69,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   /// Further actions on a photo, for VoiceOver.
   public var photoActions: (RowKey) -> [UIAccessibilityCustomAction] = { _ in [] }
   public var badges = true
+  /// Which of them.
+  public var badgeRules = BadgeRules() { didSet { if badgeRules != oldValue { refreshTiles() } } }
   public var selectable = true
   var density = Density()
   /// Days with headings, years with gaps, instead of one filled grid.
@@ -66,6 +98,15 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   public var bannerHeight: Double = 0 { didSet { if bannerHeight != oldValue { relayout() } } }
   private var padTop: Double { head + (banner == nil ? 0 : bannerHeight) }
   public var foot: Double = 150 { didSet { if foot != oldValue { relayout() } } }
+  public var accent = Accent.standard {
+    didSet {
+      tint = UIColor(accent.color)
+      guard accent != oldValue, window != nil else { return }
+      resolve()
+      relayout()
+    }
+  }
+
   public var tint: UIColor = .tintColor
 
   /// The photo open in the viewer: its cell stays empty.
@@ -1087,6 +1128,11 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   public func select(_ k: RowKey) { flip(selection.set(k, true)) }
 
+  /// What was selected before, of what is still here.
+  public func select(_ keys: some Sequence<RowKey>) {
+    flip(keys.filter { index.find($0) != nil }.flatMap { selection.set($0, true) })
+  }
+
   // MARK: flights
 
   public struct Copy {
@@ -1144,7 +1190,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
 extension Tile {
   @MainActor func badgeIfNeeded(_ v: GridView) {
-    if v.badges, index >= 0, index < v.index.size { badge(v.index.tile(index), v.details?.detail(key), v.look.scale) }
+    if v.badges, index >= 0, index < v.index.size { badge(v.index.tile(index), v.details?.detail(key), v.badgeRules, v.look.scale) }
   }
 }
 #endif

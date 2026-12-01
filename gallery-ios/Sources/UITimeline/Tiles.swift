@@ -250,7 +250,7 @@ final class Tile: Still {
   }
 
   /// Only what is unusual about a photo gets a mark: not backed up yet, a favorite, more than a still.
-  @MainActor func badge(_ f: TileFlags, _ d: TileDetail?, _ scale: CGFloat) {
+  @MainActor func badge(_ f: TileFlags, _ d: TileDetail?, _ rules: BadgeRules, _ scale: CGFloat) {
     let running: Bool
     if case .running = d?.upload { running = ring != nil } else { running = false }
     for m in marks { m.removeFromSuperlayer() }
@@ -294,13 +294,18 @@ final class Tile: Still {
         if !MotionPolicy.grid.reduced { m.add(Motion.bouncy.layer("transform.scale", from: 1.5), forKey: "pop") }
       }
       end = 22
+    case .failed:
+      put(Marks.badge("exclamationmark.icloud.fill", "", scale), right: true, bottom: true)
+      end = 22
     default:
-      if f.contains(.onDevice) && !f.contains(.onServer) {
+      if rules.notBackedUp && f.contains(.onDevice) && !f.contains(.onServer) {
         put(Marks.badge("icloud.slash", "", scale), right: true, bottom: true)
         end = 22
       }
     }
-    if f.spaces > 1 {
+    if !rules.spaces {
+      // The user does not want to see them.
+    } else if f.spaces > 1 {
       put(Marks.badge("person.2.fill", "\(f.spaces)" + (f.spaces == 15 ? "+" : ""), scale), right: true, bottom: true)
       marks.last?.frame.origin.x -= end
     } else if f.spaces == 1 {

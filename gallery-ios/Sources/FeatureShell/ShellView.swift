@@ -1,0 +1,128 @@
+#if canImport(UIKit)
+import CoreModel
+import GalleryStrings
+import SwiftUI
+import UIDesign
+import UIMotion
+import UITimeline
+
+/// A place of the bar and what it shows. Each feature brings its own (`App/Registry.swift`).
+@MainActor
+public struct ShellTab {
+  public let place: ShellPlace
+  /// Its own page draws its title, and no navigation bar.
+  public let hasOwnHeader: Bool
+  public let root: () -> AnyView
+  /// Tapped while its first page shows.
+  public let again: () -> Void
+  /// Tapped at all: what it shows comes from the server and is read again.
+  public let tapped: () -> Void
+
+  public init(
+    _ place: ShellPlace, hasOwnHeader: Bool = false, root: @escaping () -> AnyView, again: @escaping () -> Void = {},
+    tapped: @escaping () -> Void = {}
+  ) {
+    self.place = place
+    self.hasOwnHeader = hasOwnHeader
+    self.root = root
+    self.again = again
+    self.tapped = tapped
+  }
+}
+
+/// The page of a destination. Nil for one this feature has none for.
+public typealias ShellDestination = @MainActor (Route) -> AnyView?
+
+/// The tabs, what is opened in them, and what lies over all of them.
+public struct ShellView: View {
+  private let model: ShellModel
+  private let tabs: [ShellTab]
+  private let destinations: [ShellDestination]
+  @Environment(ShellContext.self) private var shell
+  @Environment(GridStage.self) private var stage
+  @Environment(\.horizontalSizeClass) private var width
+  @Environment(\.strings) private var tr
+
+  public init(_ model: ShellModel, tabs: [ShellTab], destinations: [ShellDestination]) {
+    self.model = model
+    self.tabs = tabs
+    self.destinations = destinations
+  }
+
+  public var body: some View {
+    ZStack {
+      bar
+      ToastView()
+    }
+    .onAppear(perform: connect)
+    .onChange(of: width, initial: true) { setWidth() }
+    .onChange(of: shell.readOnly) { setReadOnly() }
+  }
+
+  private var bar: some View {
+    TabView(selection: Binding { model.place } set: { model.select($0) }) {
+      ForEach(model.bar.places) { place in
+        if let tab = tabs.first(where: { $0.place == place }) {
+          Tab(tr(place.title), systemImage: place.symbol, value: place, role: place == .search ? .search : nil) {
+            page(tab)
+          }
+        }
+      }
+    }
+    // On a tablet the bar is small enough to stay; folded, the system would send its ends to the corners.
+    .tabBarMinimizeBehavior(width == .regular ? .never : .onScrollDown)
+    .tabViewBottomAccessory(isEnabled: accessory != nil) { if let grid = accessory { GroupingRow(grid) } }
+    // At the bottom on a tablet too: glass over photos that folds away, instead of a row of its own at the top.
+    .environment(\.horizontalSizeClass, .compact)
+  }
+
+  private var accessory: TimelineModel? {
+    // On a tablet the system stretches the whole bar for this row, and resizes it again on tabs without one.
+    guard width != .regular, let grid = stage.grid(of: model.place.rawValue), grid.grouped else { return nil }
+    return grid
+  }
+
+  private func page(_ tab: ShellTab) -> some View {
+    NavigationStack(path: Binding { model.paths[tab.place] ?? [] } set: { model.paths[tab.place] = $0 }) {
+      tab.root()
+        .toolbarVisibility(tab.hasOwnHeader ? .hidden : .automatic, for: .navigationBar)
+        .navigationDestination(for: Route.self) { route in
+          destinations.lazy.compactMap { $0(route) }.first ?? AnyView(EmptyMessage("questionmark", tr(S.nothing_here_yet), ""))
+        }
+    }
+    .environment(\.horizontalSizeClass, width)
+  }
+
+  private func connect() {
+    for tab in tabs {
+      model.onAgain[tab.place] = tab.again
+      model.onTap[tab.place] = tab.tapped
+    }
+    model.onRefused = { Haptics.shared.play(.reject) }
+    setWidth()
+    setReadOnly()
+  }
+
+  private func setWidth() {
+    var bar = model.bar
+    bar.isWide = width == .regular
+    model.set(bar)
+  }
+
+  private func setReadOnly() {
+    var bar = model.bar
+    bar.readOnly = shell.readOnly
+    model.set(bar)
+  }
+}
+
+extension View {
+  /// The header's items on a page with the system's own bar.
+  public func shellToolbar() -> some View {
+    toolbar {
+      ToolbarItem(placement: .topBarTrailing) { OfflineMark(isShort: true) }
+      ToolbarItem(placement: .topBarTrailing) { AvatarButton(size: 30) }
+    }
+  }
+}
+#endif

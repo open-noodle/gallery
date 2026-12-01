@@ -331,7 +331,7 @@ final class LevelLayer: Still {
     t.isHidden = view.veiled(t.key)
     t.show(view.thumbs, instant: true)
     if view.chosen.contains(t.key) { t.select(true, animated: false, view.look.accent, view.look.scale) }
-    if view.badges { t.badge(g.index.tile(i), view.details?.detail(t.key), view.look.scale) }
+    if view.badges { t.badge(g.index.tile(i), view.details?.detail(t.key), view.badgeRules, view.look.scale) }
     addSublayer(t)
     tiles[key] = t
   }
