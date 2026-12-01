@@ -5,6 +5,7 @@ import android.content.ComponentCallbacks2
 import android.content.res.Configuration
 import android.os.Build
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import de.opennoodle.gallery.app.platform.AndroidBackupConditions
 import de.opennoodle.gallery.app.platform.AndroidNetworkState
 import de.opennoodle.gallery.app.platform.AppForeground
 import de.opennoodle.gallery.app.platform.ClientCertificates
@@ -17,6 +18,7 @@ import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.app.platform.StoredImageSettings
 import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AppLog
+import de.opennoodle.gallery.core.api.AssetMutationsPort
 import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.api.ClientCertificate
 import de.opennoodle.gallery.core.api.ConnectionSettings
@@ -25,11 +27,19 @@ import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.DeviceSignals
 import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.LogLevel
+import de.opennoodle.gallery.core.api.SelectionFiles
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SyncStatusPort
+import de.opennoodle.gallery.core.api.TaskProgressStore
+import de.opennoodle.gallery.core.backup.BackupConditions
+import de.opennoodle.gallery.core.backup.BackupEngine
+import de.opennoodle.gallery.core.backup.ForegroundBackup
+import de.opennoodle.gallery.core.backup.Journal
+import de.opennoodle.gallery.core.backup.endBackup
 import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.db.CoreDatabase
+import de.opennoodle.gallery.core.db.DatabaseBackupFacts
 import de.opennoodle.gallery.core.db.DatabaseServerCache
 import de.opennoodle.gallery.core.db.DatabaseTimelines
 import de.opennoodle.gallery.core.db.DeviceStore
@@ -54,6 +64,7 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.rest.account.Account
 import de.opennoodle.gallery.core.rest.account.LiveAccount
 import de.opennoodle.gallery.core.image.Images
+import de.opennoodle.gallery.core.media.AndroidDeviceLibrary
 import de.opennoodle.gallery.core.media.AndroidMediaEvents
 import de.opennoodle.gallery.core.media.AndroidMediaSource
 import de.opennoodle.gallery.core.media.AndroidOriginals
@@ -61,6 +72,9 @@ import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
+import de.opennoodle.gallery.core.rest.transfer.Downloads
+import de.opennoodle.gallery.core.rest.transfer.OutgoingShares
+import de.opennoodle.gallery.core.sync.AssetMutations
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
@@ -75,6 +89,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
@@ -88,9 +103,12 @@ class AppGraph(val app: Application) {
   val language = LanguageSetting(app) { strings.shipped }
   private val foreground = AppForeground(app)
 
-  val startup = Startup(CoroutineScope(scope.coroutineContext + Dispatchers.IO)) {
+  private val network by lazy { AndroidNetworkState(app) }
+  private val conditions by lazy { AndroidBackupConditions(app, foreground.state) }
+
+  val startup = Startup(CoroutineScope(scope.coroutineContext + Dispatchers.IO)) { attempt ->
     try {
-      AppCore(app, scope, log, logDisk, redactor, AndroidNetworkState(app), foreground)
+      AppCore(app, CoroutineScope(attempt.scope.coroutineContext + Dispatchers.Default), attempt::ifItFails, log, logDisk, redactor, network, foreground, conditions)
     } catch (e: Exception) {
       log.write(LogLevel.Error, "start", "failed", e)
       throw e
@@ -109,11 +127,13 @@ class AppGraph(val app: Application) {
 class AppCore(
   private val app: Application,
   private val scope: CoroutineScope,
+  ifItFails: (suspend () -> Unit) -> Unit,
   private val log: FileLog,
   logDisk: CoroutineDispatcher,
   private val redactor: Redactor,
   private val network: NetworkState,
   foreground: AppForeground,
+  conditions: BackupConditions,
 ) {
   private val cipher = KeystoreCipher("gallery.secrets")
   private val folder = app.noBackupFilesDir.resolve("connection")
@@ -136,8 +156,11 @@ class AppCore(
   val database = runBlocking {
     val file = app.noBackupFilesDir.resolve("core/core.sqlite").apply { parentFile?.mkdirs() }
     CoreDatabase.open(BundledSQLiteDriver(), file.path)
-  }
+  }.also { database -> ifItFails { database.close() } }
   private val serverCache = DatabaseServerCache(database)
+  private val journal = runBlocking {
+    Journal.open(BundledSQLiteDriver(), app.noBackupFilesDir.resolve("backup/backup.sqlite").apply { parentFile?.mkdirs() }.path)
+  }.also { journal -> ifItFails { journal.close() } }
   private val clearCookies = SessionEndHook { _, _ -> cookies.clear() }
   private val pictures = app.noBackupFilesDir.resolve("pictures")
   private val clearPicture = SessionEndHook { account, reason -> if (AccountData.Caches in reason.clears) picture(account).clear() }
@@ -152,7 +175,7 @@ class AppCore(
   private val clearImages = SessionEndHook { account, reason -> shownImages?.sessionEnd?.onEnd(account, reason) ?: Images.wipe(app, reason) }
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearSyncedData(database, serverCache), clearPicture, clearImages)) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearSyncedData(database, serverCache), clearPicture, clearImages, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   init {
@@ -198,6 +221,7 @@ class AppCore(
   }
 
   /** Photos of this phone, with or without a server. */
+  private val originals = AndroidOriginals(app)
   val device: DeviceCatalogPort = AndroidMediaEvents(app).let { events ->
     val signals = object : DeviceSignals {
       override val foreground = foreground.state
@@ -205,10 +229,29 @@ class AppCore(
       override val changes = events.changes
       override val screenOn = events.screenOn
     }
-    DeviceIndex(scope, AndroidMediaSource(app), DeviceStore(database) { zone.state.value }, AndroidOriginals(app), sessions.state, signals) { what, e ->
+    DeviceIndex(scope, AndroidMediaSource(app), DeviceStore(database) { zone.state.value }, originals, sessions.state, signals) { what, e ->
       log.write(LogLevel.Warning, "device", what, e)
     }.also { it.start() }
   }
+
+  /** Uploads, downloads and whatever else outlives the screen that began it. */
+  val tasks = TaskProgressStore()
+  private val backupFacts = DatabaseBackupFacts(database)
+
+  /** Off until somebody turns it on. Runs while a screen is up; jobs come with slice 9. */
+  val backup = BackupEngine(
+    scope, sessions, connection, backupFacts, device, originals, sync, journal, conditions, tasks,
+    log = { text, error -> log.write(LogLevel.Warning, "backup", text, error) },
+  ).also { ForegroundBackup(scope, it, sessions, backupFacts, foreground.state).start() }
+
+  /** Device files stay: no [de.opennoodle.gallery.core.api.DeviceDeletion] but the one that is off is handed to anything. */
+  val mutations: AssetMutationsPort = AssetMutations(
+    scope, sessions, connection, database, { facts.state.value.capabilities() }, tasks, onChanged = sync::request,
+    log = { level, text, error -> log.write(level, "actions", text, error) },
+  )
+  val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)
+  val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
+  val selections = SelectionFiles(app.noBackupFilesDir.resolve("selections"))
 
   val settings = object : ConnectionSettings {
     override fun originOf(address: String) = ServerAddress.parse(address)?.url?.origin

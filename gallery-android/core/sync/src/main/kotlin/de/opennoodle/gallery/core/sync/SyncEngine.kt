@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.Transaction
 import de.opennoodle.gallery.core.db.ackSent
 import de.opennoodle.gallery.core.db.beginReset
+import de.opennoodle.gallery.core.db.beginStream
 import de.opennoodle.gallery.core.db.completeSync
 import de.opennoodle.gallery.core.db.hasReceived
 import de.opennoodle.gallery.core.db.mayHaveMissedDeletions
@@ -81,6 +82,8 @@ internal class SyncEngine(
     var sent = emptyMap<String, String>()
     // Nothing received: the server's checkpoints, if it has any for this session, are of rows that are not here.
     val reset = !db.read { hasReceived() }
+    // From here on nothing the user changes is from before this stream.
+    db.write { beginStream() }
     server.stream(types, reset).collect { run ->
       suspend fun write(block: Transaction.() -> Unit) {
         db.write {
