@@ -102,7 +102,7 @@ class DeviceScanner(
     }
 
     val visible = source.ids(volume)
-    val known = store.known(volume, head.version).available
+    val known = store.available(volume, head.version)
     val unseen = visible.filter { known.binarySearch(it) < 0 }
     for (ids in unseen.asReversed().chunked(LOOK)) {
       put(volume, head.version, source.rows(volume, RowQuery.Ids(ids)))
@@ -112,7 +112,7 @@ class DeviceScanner(
     }
     // Newly picked photos keep their old generation: under partial access there is none to go on from.
     store.finish(volume, if (partial) head.copy(generation = NONE) else head, visible, access.media)
-    skipped[volume] = if (unseen.isEmpty()) 0 else store.known(volume, head.version).available.let { now -> unseen.count { now.binarySearch(it) < 0 } }
+    skipped[volume] = if (unseen.isEmpty()) 0 else store.available(volume, head.version).let { now -> unseen.count { now.binarySearch(it) < 0 } }
   }
 
   private suspend fun put(volume: String, version: String, rows: List<MediaRow>, pass: Pass? = null) {

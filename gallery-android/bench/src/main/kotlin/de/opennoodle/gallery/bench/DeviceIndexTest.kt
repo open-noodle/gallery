@@ -32,7 +32,9 @@ class DeviceIndexTest {
 
   /** With quotes, pipes or redirections. */
   private fun script(text: String) {
-    val file = File(instrumentation.context.getExternalFilesDir(null), "script.sh")
+    // Where the shell of every version of Android can read.
+    @Suppress("DEPRECATION")
+    val file = File(instrumentation.context.externalMediaDirs.first(), "script.sh")
     file.writeText(text)
     shell("sh ${file.path}")
   }

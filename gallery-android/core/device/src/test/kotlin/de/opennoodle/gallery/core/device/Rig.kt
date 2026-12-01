@@ -1,6 +1,5 @@
 package de.opennoodle.gallery.core.device
 
-import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceIndexStore
@@ -12,6 +11,7 @@ import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.api.Pass
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.DeviceStore
+import de.opennoodle.gallery.core.db.openTestDatabase
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.RemoteId
 import kotlinx.coroutines.runBlocking
@@ -59,11 +59,12 @@ class Rig(private val path: String) {
   lateinit var mortal: Mortal
   val account = AccountKey(RemoteId(1, 1), "here")
   var page = 3
+  var zone: ZoneId = ZoneId.of("UTC")
   val progress = ArrayList<Pair<String, Int>>()
 
   suspend fun open() {
-    db = CoreDatabase.open(BundledSQLiteDriver(), path)
-    store = DeviceStore(db) { ZoneId.of("UTC") }
+    db = openTestDatabase(path)
+    store = DeviceStore(db) { zone }
     mortal = Mortal(store)
   }
 

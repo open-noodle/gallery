@@ -96,7 +96,7 @@ class MediaStoreTest {
 
   @Test
   fun aHashIsOfTheBytesOnTheDiskLocationIncluded() = phone {
-    val staged = File(context.getExternalFilesDir(null), "gps.jpg").apply { writeBytes(jpeg("gps", 64)) }
+    val staged = File(shared, "gps").apply { writeBytes(jpeg("gps", 64)) }
     ExifInterface(staged.path).apply {
       setAttribute(ExifInterface.TAG_GPS_LATITUDE, "52/1,31/1,12/1")
       setAttribute(ExifInterface.TAG_GPS_LATITUDE_REF, "N")

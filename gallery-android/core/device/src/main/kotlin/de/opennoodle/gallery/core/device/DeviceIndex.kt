@@ -113,7 +113,6 @@ class DeviceIndex(
   private suspend fun scan(): ScanResult {
     currentAccess.value = source.access()
     val result = scanner.scan()
-    currentAccess.value = result.access
     result.failed.forEach { (volume, why) -> onProblem("the media store of $volume: $why", null) }
     status.update {
       IndexStatus(

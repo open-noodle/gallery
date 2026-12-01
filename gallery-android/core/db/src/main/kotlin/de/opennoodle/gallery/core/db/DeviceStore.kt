@@ -12,7 +12,6 @@ import de.opennoodle.gallery.core.api.HashCounts
 import de.opennoodle.gallery.core.api.HashFailure
 import de.opennoodle.gallery.core.api.HashJob
 import de.opennoodle.gallery.core.api.HashResult
-import de.opennoodle.gallery.core.api.KnownIds
 import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.api.Pass
 import de.opennoodle.gallery.core.api.PlaybackStyle
@@ -49,11 +48,10 @@ class DeviceStore(private val db: CoreDatabase, private val zone: () -> ZoneId =
     )
   }
 
-  override suspend fun known(volume: String, version: String): KnownIds = db.read {
-    val available = Longs()
-    val unavailable = Longs()
-    use(IDS, arrayOf(volume, version)) { while (step()) (if (getLong(1) != 0L) available else unavailable).add(getLong(0)) }
-    KnownIds(available.toArray(), unavailable.toArray())
+  override suspend fun available(volume: String, version: String): LongArray = db.read {
+    val ids = Longs()
+    use(IDS, arrayOf(volume, version)) { while (step()) ids.add(getLong(0)) }
+    ids.toArray()
   }
 
   override suspend fun finish(volume: String, checkpoint: Checkpoint, visible: LongArray, access: MediaAccess) = db.write {
@@ -180,7 +178,7 @@ class DeviceStore(private val db: CoreDatabase, private val zone: () -> ZoneId =
   internal companion object {
     private val PlaybackStyle.text: String get() = name.replaceFirstChar(Char::lowercase)
 
-    private const val IDS = "SELECT media_id, available FROM device_asset WHERE volume = ?1 AND store_version = ?2 ORDER BY media_id"
+    private const val IDS = "SELECT media_id FROM device_asset WHERE volume = ?1 AND store_version = ?2 AND available = 1 ORDER BY media_id"
 
     private const val CHOICES =
       "LEFT JOIN device_album_choice c ON c.volume = a.volume AND c.bucket_id = a.bucket_id " +

@@ -49,12 +49,16 @@ class Device(val dir: File = File(InstrumentationRegistry.getInstrumentation().t
     store = DeviceStore(db) { ZoneId.systemDefault() }
   }
 
+  /** Where the shell of every version of Android can read. */
+  @Suppress("DEPRECATION")
+  val shared: File = context.externalMediaDirs.first()
+
   fun shell(command: String): String =
     ParcelFileDescriptor.AutoCloseInputStream(automation.executeShellCommand(command)).use { it.readBytes().decodeToString().trim() }
 
   /** With pipes, quotes and redirections, which [shell] does not know. */
   fun script(text: String): String {
-    val file = File(context.getExternalFilesDir(null), "script.sh").apply { writeText(text) }
+    val file = File(shared, "script.sh").apply { writeText(text) }
     return shell("sh ${file.path}")
   }
 
@@ -78,7 +82,7 @@ class Device(val dir: File = File(InstrumentationRegistry.getInstrumentation().t
 
   /** As another app does it: the file, then a scan of it. */
   fun place(bytes: ByteArray, path: String) {
-    val staged = File(context.getExternalFilesDir(null), "staged").apply { writeBytes(bytes) }
+    val staged = File(shared, "staged").apply { writeBytes(bytes) }
     script("mkdir -p /sdcard/${path.substringBeforeLast('/')}; cp ${staged.path} /sdcard/$path; ${scanned(path)}")
   }
 

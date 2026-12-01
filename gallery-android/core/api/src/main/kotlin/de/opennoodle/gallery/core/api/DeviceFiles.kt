@@ -42,9 +42,6 @@ data class Checkpoint(val version: String, val generation: Long)
 /** A pass over a whole volume that has not ended. Ids from [before] up are done; [start] was read before the first of them. */
 data class Pass(val start: Checkpoint, val before: Long)
 
-/** Rows of one version of a store, by media id, ascending. */
-class KnownIds(val available: LongArray, val unavailable: LongArray)
-
 class HashJob(val row: Long, val key: DeviceKey, val type: DeviceFileType, val version: FileVersion, val attempts: Int)
 
 sealed interface HashResult {
@@ -68,7 +65,8 @@ interface DeviceIndexStore {
    */
   suspend fun put(volume: String, version: String, files: List<DeviceFile>, pass: Pass? = null)
 
-  suspend fun known(volume: String, version: String): KnownIds
+  /** Media ids of what is indexed and available, ascending. */
+  suspend fun available(volume: String, version: String): LongArray
 
   /**
    * The end of a scan that read everything. [visible] are all ids there are, ascending. Under [MediaAccess.Full] what is not

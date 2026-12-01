@@ -31,12 +31,14 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** What the app has to ask for, all in one request: the location of photos is a permission of its own. */
+@SuppressLint("InlinedApi") // The names are constants, and only those that [sdk] knows are used.
 fun mediaPermissions(sdk: Int = Build.VERSION.SDK_INT): List<String> = when {
   sdk >= 34 -> listOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, READ_MEDIA_VISUAL_USER_SELECTED, ACCESS_MEDIA_LOCATION)
   sdk >= 33 -> listOf(READ_MEDIA_IMAGES, READ_MEDIA_VIDEO, ACCESS_MEDIA_LOCATION)
   else -> listOf(READ_EXTERNAL_STORAGE, ACCESS_MEDIA_LOCATION)
 }
 
+@SuppressLint("InlinedApi")
 internal fun mediaAccess(sdk: Int, granted: (String) -> Boolean): DeviceAccess {
   val media = when {
     sdk < 33 -> if (granted(READ_EXTERNAL_STORAGE)) MediaAccess.Full else MediaAccess.None
@@ -147,7 +149,7 @@ class AndroidMediaSource(private val context: Context, private val io: Coroutine
     const val SPECIAL_FORMAT = "_special_format"
 
     @SuppressLint("NewApi")
-    val hasSpecialFormat = Build.VERSION.SDK_INT >= 37 || Build.VERSION.SDK_INT >= 31 && SdkExtensions.getExtensionVersion(31) >= 21
+    val hasSpecialFormat = Build.VERSION.SDK_INT >= 37 || Build.VERSION.SDK_INT >= 31 && SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 21
 
     val PROJECTION = listOfNotNull(
       FileColumns._ID, FileColumns.DATA, FileColumns.DISPLAY_NAME, FileColumns.RELATIVE_PATH, FileColumns.BUCKET_ID, FileColumns.BUCKET_DISPLAY_NAME,

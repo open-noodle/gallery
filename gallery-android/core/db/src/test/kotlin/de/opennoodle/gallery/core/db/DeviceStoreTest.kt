@@ -87,7 +87,7 @@ class DeviceStoreTest {
     store.finish(volume, Checkpoint(v1, 7), longArrayOf(1), MediaAccess.Partial)
     assertEquals(listOf("1.jpg", "2.jpg", "9.jpg"), names())
     assertEquals(listOf("2.jpg"), unavailable())
-    assertEquals(listOf(listOf(1L), listOf(2L)), store.known(volume, v1).let { listOf(it.available.toList(), it.unavailable.toList()) })
+    assertEquals(listOf(1L), store.available(volume, v1).toList())
     store.put(volume, v1, listOf(file(2)))
     assertEquals(emptyList<String>(), unavailable())
   }
@@ -97,7 +97,7 @@ class DeviceStoreTest {
     // The other one's id means another file now.
     store.put(volume, v1, listOf(file(1), file(8, name = "2.jpg")))
     store.put(volume, "v2", listOf(file(8, name = "1.jpg")))
-    assertEquals(listOf(8L), store.known(volume, "v2").available.toList())
+    assertEquals(listOf(8L), store.available(volume, "v2").toList())
     store.finish(volume, Checkpoint("v2", 1), longArrayOf(8), MediaAccess.Partial)
     assertEquals(listOf("2.jpg"), unavailable())
     store.finish(volume, Checkpoint("v2", 1), longArrayOf(8), MediaAccess.Full)

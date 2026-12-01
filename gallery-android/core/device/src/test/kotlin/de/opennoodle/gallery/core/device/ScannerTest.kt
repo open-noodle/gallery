@@ -197,6 +197,18 @@ class ScannerTest {
     assertEquals(listOf("Trip 1 Selected"), store.albums(account).first().map { "${it.name} ${it.count} ${it.selection}" })
   }
 
+  @Test
+  fun `a look in another time zone moves photos to the day they were taken on there`() = rig {
+    phone.now = 23 * 3600
+    phone.add("a.jpg")
+    scanned()
+    suspend fun day() = db.read { long("SELECT group_day FROM device_asset") }
+    assertEquals(0L, day())
+    zone = java.time.ZoneId.of("Europe/Berlin")
+    scanned()
+    assertEquals(1L, day())
+  }
+
   // Failure
 
   @Test

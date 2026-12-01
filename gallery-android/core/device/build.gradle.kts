@@ -4,7 +4,7 @@ plugins { id("gallery.jvm") }
 dependencies {
   implementation(project(":core:api"))
   testImplementation(project(":core:db"))
-  testImplementation(libs.sqlite.bundled)
+  testImplementation(testFixtures(project(":core:db")))
   testImplementation(libs.coroutines.test)
 }
 

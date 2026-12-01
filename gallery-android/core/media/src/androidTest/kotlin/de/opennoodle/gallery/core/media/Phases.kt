@@ -217,7 +217,7 @@ class Phases {
 
   /** Through the shell and one scan: inserting them one by one takes a quarter of an hour. */
   private suspend fun Device.make(count: Int) {
-    val base = File(context.getExternalFilesDir(null), "base").apply { writeBytes(jpeg.copyOf(SIZE - 40)) }
+    val base = File(shared, "base").apply { writeBytes(jpeg.copyOf(SIZE - 40)) }
     val camera = "/sdcard/DCIM/Camera"
     script(
       "mkdir -p $camera; i=0; while [ \$i -lt $count ]; do n=IMG_\$i.jpg; cp ${base.path} $camera/\$n; printf '%-40s' \$n >> $camera/\$n; i=\$((i+1)); done; " +
