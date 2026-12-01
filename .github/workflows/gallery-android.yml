@@ -90,3 +90,27 @@ jobs:
           path: |
             gallery-android/**/build/reports/**
             gallery-android/**/build/test-results/**
+
+  # No runner hosts the devices: their results are committed, and this checks that they exist, belong to the code as it is,
+  # and pass (gallery-android/tools/compare.py, spec section 9).
+  performance:
+    name: Performance results
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+          # The branch itself: results are tied to what it contains, not to a merge with its base.
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+
+      - name: Compare the results
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 gallery-android/tools/compare.py ci --base "$BASE"

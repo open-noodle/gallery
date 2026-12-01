@@ -8,6 +8,8 @@
 #
 #   testserver.sh up|down|stop|start|status|reverse [variant …]   (all variants when none is named)
 #
+# Two sessions on one machine do not share them: GNA_SET=name makes a set of its own and GNA_PORT_OFFSET=100 moves its ports.
+#
 # "up" also creates the accounts below. "stop" and "start" take the server away and bring it back with its data. "reverse"
 # makes the same addresses work on the emulator $ANDROID_SERIAL names, and lets its Chrome skip the welcome screens. "down" removes this script's projects and nothing else.
 #
@@ -15,12 +17,14 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PASSWORD=password
+set_name="${GNA_SET:+-$GNA_SET}"
+offset="${GNA_PORT_OFFSET:-0}"
 
 config() {
   case "$1" in
-    gallery) image="${GNA_GALLERY_IMAGE:-ghcr.io/open-noodle/gallery-server:v5.11.1}" port=24811 idp=24821 ;;
-    old) image="${GNA_OLD_IMAGE:-ghcr.io/open-noodle/gallery-server:v5.2.0}" port=24812 idp=24822 ;;
-    immich) image="${GNA_IMMICH_IMAGE:-ghcr.io/immich-app/immich-server:v3.4.2}" port=24813 idp=24823 ;;
+    gallery) image="${GNA_GALLERY_IMAGE:-ghcr.io/open-noodle/gallery-server:v5.11.1}" port=$((24811 + offset)) idp=$((24821 + offset)) ;;
+    old) image="${GNA_OLD_IMAGE:-ghcr.io/open-noodle/gallery-server:v5.2.0}" port=$((24812 + offset)) idp=$((24822 + offset)) ;;
+    immich) image="${GNA_IMMICH_IMAGE:-ghcr.io/immich-app/immich-server:v3.4.2}" port=$((24813 + offset)) idp=$((24823 + offset)) ;;
     *) echo "unknown variant $1" >&2; exit 1 ;;
   esac
 }
@@ -29,7 +33,7 @@ compose() {
   local variant="$1"; shift
   config "$variant"
   GNA_IMAGE="$image" GNA_PORT="$port" GNA_IDP_PORT="$idp" \
-    docker compose -p "gna-testserver-$variant" -f "$here/testserver/compose.yml" "$@"
+    docker compose -p "gna-testserver$set_name-$variant" -f "$here/testserver/compose.yml" "$@"
 }
 
 call() { # method path token [json]

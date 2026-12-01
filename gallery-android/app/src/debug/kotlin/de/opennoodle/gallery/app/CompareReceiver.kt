@@ -23,10 +23,10 @@ class CompareReceiver : BroadcastReceiver() {
       val result = try {
         val core = graph.core.await()
         val account = (core.sessions.state.value as? SessionState.Active)?.session?.account
-        val database = checkNotNull(core.database.await()) { "no database" }
+        val database = core.database
         FlutterDatabase.open(BundledSQLiteDriver(), context.filesDir.resolve("flutter.sqlite").path).use {
           if (intent.getBooleanExtra("choices", false)) database.takeChoices(it, checkNotNull(account) { "sign in first" })
-          "${database.compare(it, account)}hashing: ${core.device.await()?.hashing?.first()?.phase}\n"
+          "${database.compare(it, account)}hashing: ${core.device.hashing.first().phase}\n"
         }
       } catch (e: Exception) {
         "FAILED $e\n"

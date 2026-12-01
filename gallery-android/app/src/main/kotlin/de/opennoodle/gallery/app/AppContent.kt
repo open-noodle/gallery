@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.media.mediaPermissions
 import de.opennoodle.gallery.core.model.Route
@@ -50,6 +49,7 @@ import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
 import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
@@ -147,7 +147,7 @@ private fun Page(page: Route, graph: AppGraph, core: AppCore, model: MainViewMod
       LaunchedEffect(Unit) { lines = core.appLog.read(LOG_LINES) }
       LogsScreen(
         lines,
-        onShare = { scope.launch { share(core, activity) } },
+        onShare = { scope.launch { shareLog(activity) { core.appLog.export(it) } } },
         onClear = {
           scope.launch {
             core.appLog.clear()
@@ -213,16 +213,15 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
 
 @Composable
 private fun Device(graph: AppGraph, core: AppCore, model: MainViewModel) {
-  val device by produceState<DeviceCatalogPort?>(null) { value = core.device.await() }
-  val state by produceState<DeviceIndexState?>(null, device) {
-    val port = device ?: return@produceState
+  val state by produceState<DeviceIndexState?>(null, core) {
+    val port = core.device
     val account = (core.sessions.state.value as? SessionState.Active)?.session?.account
     combine(port.index, port.hashing, port.albums(account), ::DeviceIndexState).collect { value = it }
   }
   DeviceIndexScreen(
     state, mediaPermissions(),
-    onRefresh = { graph.scope.launch { device?.refresh() } },
-    onRetry = { graph.scope.launch { device?.retryFailed() } },
+    onRefresh = { graph.scope.launch { core.device.refresh() } },
+    onRetry = { graph.scope.launch { core.device.retryFailed() } },
     onBack = { model.pop() },
   )
 }
@@ -238,11 +237,11 @@ private fun InputStream.readAtMost(limit: Int): ByteArray {
   return buffer.copyOf(size)
 }
 
-private suspend fun share(core: AppCore, activity: Activity) {
+suspend fun shareLog(activity: Activity, export: suspend (OutputStream) -> Unit) {
   val file = activity.cacheDir.resolve("shared/gallery-log.txt")
   withContext(Dispatchers.IO) {
     file.parentFile?.mkdirs()
-    file.outputStream().use { core.appLog.export(it) }
+    file.outputStream().use { export(it) }
   }
   val uri = FileProvider.getUriForFile(activity, "${BuildConfig.APPLICATION_ID}.files", file)
   val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)

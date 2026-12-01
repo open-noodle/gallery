@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools">
+  <application
+    android:allowBackup="false"
+    android:enableOnBackInvokedCallback="true"
+    android:hardwareAccelerated="true"
+    android:icon="@android:drawable/ic_menu_gallery"
+    android:label="@string/app_name"
+    android:largeHeap="true"
+    android:supportsRtl="true"
+    android:theme="@style/Theme.Host"
+    tools:ignore="DataExtractionRules,UnusedAttribute">
+
+    <profileable android:shell="true" />
+
+    <!-- It would measure the harness along with the screen. -->
+    <provider
+      android:name="de.opennoodle.gallery.bench.probe.JankHook"
+      android:authorities="${applicationId}.bench.jank"
+      tools:node="remove" />
+
+    <activity
+      android:name=".HostActivity"
+      android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|keyboard|keyboardHidden|uiMode"
+      android:exported="true">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN" />
+        <category android:name="android.intent.category.LAUNCHER" />
+      </intent-filter>
+    </activity>
+  </application>
+</manifest>

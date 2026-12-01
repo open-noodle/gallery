@@ -83,6 +83,23 @@ abstract class NativeAlignmentCheck : DefaultTask() {
   }
 }
 
+@CacheableTask
+abstract class ReleaseContentsCheck : DefaultTask() {
+  @get:Input abstract val projects: ListProperty<String>
+  @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val apkFolder: DirectoryProperty
+  @get:OutputFile abstract val marker: RegularFileProperty
+
+  @TaskAction
+  fun check() {
+    val apks = apks(apkFolder.get().asFile)
+    if (apks.isEmpty()) fail("Release contents:", listOf("no APK in ${apkFolder.get().asFile}"))
+    val problems = ReleaseContents.checkDependencies(projects.get()) +
+      apks.flatMap { apk -> ReleaseContents.check(apk).map { "${apk.name}: $it" } }
+    if (problems.isNotEmpty()) fail("The benchmark harness is in a release (spec 9):", problems)
+    marker.get().asFile.writeText("ok\n")
+  }
+}
+
 /** Download size is not known without a store, so the file size and its largest parts are what is tracked. */
 @DisableCachingByDefault(because = "cheap, and prints its result")
 abstract class ApkSizeReport : DefaultTask() {

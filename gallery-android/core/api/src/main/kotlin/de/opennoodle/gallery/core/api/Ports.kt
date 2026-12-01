@@ -1,8 +1,11 @@
 package de.opennoodle.gallery.core.api
 
 import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 import java.io.OutputStream
@@ -197,5 +200,53 @@ interface AssetMutationsPort
 /** Albums, spaces, people. Slice 17. */
 interface CollectionsPort
 
-/** Slice 6. */
-interface SyncStatusPort
+/** What is known to be here of what the server has. */
+data class SyncStatus(
+  val isRunning: Boolean = false,
+  /** Lines stored by the running sync. */
+  val received: Int = 0,
+  /** When everything had last arrived, in this session (epoch milliseconds). Null: what is missing may only not be here yet. */
+  val completedAt: Long? = null,
+  /** Why the last sync did not finish. Null while one runs and after one that did. */
+  val error: AppError? = null,
+)
+
+interface SyncStatusPort {
+  val status: StateFlow<SyncStatus>
+
+  /** The signed-in user's preferences, as last synced. Null while nobody is signed in or none have arrived. */
+  val preferences: Flow<UserPreferences?>
+
+  /** Assets whose edit the server has finished, once that is stored. For the editor that waits for it. */
+  val edited: Flow<RemoteId>
+
+  /** Waits for the running sync, or for one it starts. False when that did not end with everything here. */
+  suspend fun sync(): Boolean
+
+  /** Something changed on the server. Syncs soon, and once more when a sync is running. */
+  fun request()
+
+  /** Everything again: the server and this device disagree. What is here stays visible meanwhile. */
+  suspend fun resync(): Boolean
+}
+
+/** What the user chose on the server (4.4, rule 10). A part the server does not know has the server's default. */
+data class UserPreferences(
+  val folders: Boolean = false,
+  val memories: Boolean = true,
+  val people: Boolean = true,
+  val minimumFaces: Int = 3,
+  val ratings: Boolean = false,
+  val sharedLinks: Boolean = true,
+  val tags: Boolean = false,
+  val avatarColor: String = "primary",
+)
+
+/** Small documents of the server's, kept across restarts, so that a start without it knows what it can do. */
+interface ServerCache {
+  suspend fun read(account: AccountKey, key: String): String?
+
+  suspend fun write(account: AccountKey, key: String, value: String)
+
+  suspend fun clear(account: AccountKey)
+}

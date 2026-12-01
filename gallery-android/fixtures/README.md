@@ -129,14 +129,15 @@ combination whose mixed-radix digits over `inputs` (first input most significant
   `CollectionSortFixtureTest` and `ScrollDrainFixtureTest` run one JUnit test per case, named by the case id.
 - `FixtureCoverageTest` fails when a file has a suite no runner consumes and `Suites.pending` does not list, a step whose `fn` the runner lacks,
   a tag the runner does not handle (a tag is never skipped silently), or a `pending` entry that has a runner or no file by now.
-  A slice that adds a runner (sync scenarios in 6, the action matrix and viewer table in 15 and 16) removes its `pending` line.
+  A slice that adds a runner (the action matrix and viewer table in 15 and 16) removes its `pending` line.
 - Re-recording a fixture in Dart therefore fails the Kotlin build in the same PR until the Kotlin side agrees.
 - `ContractServer` (also in that module) serves `mobile/test/fixtures/{search,cleanup}_contract` over MockWebServer with the strict rule of
   those READMEs; see `Contract.kt`.
 
-Still to build: the `sync/*/scenario.json` task (build the sync stack on an in-memory database with the scenario's `server` profile and
-`currentUserId`, serve `streams`, compare `requests`, `ackDeletes` and the canonical export after every sync call; skip `tables` of a sync tagged
-`flutter-only`, report one tagged `native-differs` against its `note`) and the actions runners.
+- The sync scenarios run in `core:sync` (`SyncFixtureTest`): the engine against a server that answers as recorded, compared
+  after every sync call. What it does instead where a scenario is tagged `native-differs` or `native-undefined` is written there.
+
+Still to build: the actions runners.
 
 Marking a ledger row `fixture` (`gallery-android/parity/files.csv`, `cases.csv`) happens when its case passes in both apps, with
 `kotlin_test: ClassName` in the note; then run `node gallery-android/parity/ledger.mjs check --slice N`. The Dart exporters

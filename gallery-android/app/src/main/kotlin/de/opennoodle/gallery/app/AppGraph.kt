@@ -6,9 +6,10 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.app.platform.AndroidNetworkState
 import de.opennoodle.gallery.app.platform.AppForeground
 import de.opennoodle.gallery.app.platform.ClientCertificates
-import de.opennoodle.gallery.app.platform.aboutDevice
+import de.opennoodle.gallery.app.platform.DeviceZone
 import de.opennoodle.gallery.app.platform.KeystoreCipher
 import de.opennoodle.gallery.app.platform.LanguageSetting
+import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AppLog
 import de.opennoodle.gallery.core.api.ClientCertificate
 import de.opennoodle.gallery.core.api.ConnectionSettings
@@ -17,7 +18,9 @@ import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.DeviceSignals
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.SessionEndHook
+import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.db.CoreDatabase
+import de.opennoodle.gallery.core.db.DatabaseServerCache
 import de.opennoodle.gallery.core.db.DeviceStore
 import de.opennoodle.gallery.core.device.DeviceIndex
 import de.opennoodle.gallery.core.http.ClientIdentity
@@ -42,15 +45,15 @@ import de.opennoodle.gallery.core.media.AndroidOriginals
 import de.opennoodle.gallery.core.rest.connect.LiveServerFacts
 import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
+import de.opennoodle.gallery.core.sync.SyncCoordinator
+import de.opennoodle.gallery.core.sync.clearSyncedData
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
-import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -68,9 +71,17 @@ class AppGraph(private val app: Application) {
   val language = LanguageSetting(app) { strings.shipped }
   private val foreground = AppForeground(app)
 
-  /** Ready once the stored session is read; no network is involved. The activity keeps the splash screen until then. */
-  val core: Deferred<AppCore> =
-    scope.async(Dispatchers.IO) { AppCore(app, scope, log, logDisk, redactor, AndroidNetworkState(app), foreground) }
+  val startup = Startup(CoroutineScope(scope.coroutineContext + Dispatchers.IO)) {
+    try {
+      AppCore(app, scope, log, logDisk, redactor, AndroidNetworkState(app), foreground)
+    } catch (e: Exception) {
+      log.write(LogLevel.Error, "start", "failed", e)
+      throw e
+    }
+  }
+
+  /** Ready once the database is open and the stored session is read; no network is involved. The activity keeps the splash screen until then. */
+  val core: Deferred<AppCore> = startup.result
 }
 
 /** What needs the disk or the Keystore to come up. */
@@ -98,10 +109,18 @@ class AppCore(
   private val tls = ClientTls(certificates.source)
   private val base = galleryHttpClient(ClientIdentity(BuildConfig.VERSION_NAME, Build.MODEL), log, tls)
   private val store = FileSessionStore(folder.resolve("session"), cipher, log)
+  private val zone = DeviceZone(app)
+
+  /** The one connection that writes: what the server sent and what is on this phone are one database. */
+  val database = runBlocking {
+    val file = app.noBackupFilesDir.resolve("core/core.sqlite").apply { parentFile?.mkdirs() }
+    CoreDatabase.open(BundledSQLiteDriver(), file.path)
+  }
+  private val serverCache = DatabaseServerCache(database)
   private val clearCookies = SessionEndHook { _, _ -> cookies.clear() }
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies)) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearSyncedData(database, serverCache))) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   init {
@@ -117,39 +136,28 @@ class AppCore(
 
   val connection =
     ServerConnection(scope, sessions, base, { stored.state.value.headersFor(it) }, network, foreground.state, log, cookies, store::link)
-  val facts = LiveServerFacts(scope, sessions, connection.link, connection::transport)
+  val facts = LiveServerFacts(scope, sessions, connection.link, connection::transport, serverCache)
+  val sync: SyncStatusPort = SyncCoordinator(
+    scope, sessions, connection, database, serverCache, foreground.state, zone.state,
+    { level, text, error -> log.write(level, "sync", text, error) },
+  ) { facts.refresh() }
   val signIn: SignIn = ServerSignIn(
     scope, sessions, store, base, stored, network, redactor, cookies,
     SealedFile(folder.resolve("oauth"), cipher, ServerSignIn.PendingOAuth.serializer(), problem("oauth")),
   )
   val appLog: AppLog = LogBook(log, stored, scope, logDisk) { aboutDevice(app) }
 
-  /** Null when it cannot be opened. Apart from the rest: nothing that brings the app up waits for it. */
-  val database: Deferred<CoreDatabase?> = scope.async(Dispatchers.IO) {
-    try {
-      CoreDatabase.open(BundledSQLiteDriver(), app.noBackupFilesDir.resolve("core.sqlite").path)
-    } catch (e: CancellationException) {
-      throw e
-    } catch (e: Exception) {
-      log.write(LogLevel.Error, "database", "cannot be opened", e)
-      null
-    }
-  }
-
   /** Photos of this phone, with or without a server. */
-  val device: Deferred<DeviceCatalogPort?> = scope.async {
-    val events = AndroidMediaEvents(app)
+  val device: DeviceCatalogPort = AndroidMediaEvents(app).let { events ->
     val signals = object : DeviceSignals {
       override val foreground = foreground.state
       override val resumes = foreground.resumes
       override val changes = events.changes
       override val screenOn = events.screenOn
     }
-    database.await()?.let { database ->
-      DeviceIndex(scope, AndroidMediaSource(app), DeviceStore(database), AndroidOriginals(app), sessions.state, signals) { what, e ->
-        log.write(LogLevel.Warning, "device", what, e)
-      }.also { it.start() }
-    }
+    DeviceIndex(scope, AndroidMediaSource(app), DeviceStore(database) { zone.state.value }, AndroidOriginals(app), sessions.state, signals) { what, e ->
+      log.write(LogLevel.Warning, "device", what, e)
+    }.also { it.start() }
   }
 
   val settings = object : ConnectionSettings {

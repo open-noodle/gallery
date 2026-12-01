@@ -1,7 +1,5 @@
 package de.opennoodle.gallery.core.db
 
-import de.opennoodle.gallery.core.model.RemoteId
-
 /** What a column holds, beyond how SQLite stores it. Decides how it is bound and how the canonical export prints it. */
 enum class Kind { Id, Text, Enum, Int, Real, Bool, Time, Day, Bytes, Json }
 
@@ -165,6 +163,6 @@ fun Transaction.upsert(table: RemoteTable, vararg values: Any?) {
 }
 
 /** Deletes one row by its key, in the order of [RemoteTable.key]. A row that is not there is fine. */
-fun Transaction.delete(table: RemoteTable, vararg key: RemoteId) {
+fun Transaction.delete(table: RemoteTable, vararg key: Any) {
   execute(table.delete, *key)
 }

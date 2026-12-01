@@ -2,6 +2,7 @@ import com.android.build.api.artifact.SingleArtifact
 import de.opennoodle.gallery.buildlogic.ApkSizeReport
 import de.opennoodle.gallery.buildlogic.NativeAlignmentCheck
 import de.opennoodle.gallery.buildlogic.RecordApkSize
+import de.opennoodle.gallery.buildlogic.ReleaseContentsCheck
 
 plugins {
   id("com.android.application")
@@ -85,7 +86,14 @@ androidComponents.onVariants { variant ->
   }
   tasks.matching { it.name == "assemble$name" }.configureEach { finalizedBy(size) }
   if (variant.name == "release") {
-    tasks.named("check") { dependsOn(alignment) }
+    val contents = tasks.register<ReleaseContentsCheck>("releaseContentsCheck$name") {
+      group = "verification"
+      description = "Fails on a release that contains the benchmark harness."
+      projects = variant.runtimeConfiguration.incoming.resolutionResult.rootComponent.map { root -> reachableProjects(root) }
+      apkFolder = apk
+      marker = layout.buildDirectory.file("checks/release-contents-$name.txt")
+    }
+    tasks.named("check") { dependsOn(alignment, contents) }
     tasks.register<RecordApkSize>("recordApkSize") {
       group = "verification"
       description = "Adds the release size to bench/apk-size.tsv under -Plabel=…"
@@ -94,6 +102,16 @@ androidComponents.onVariants { variant ->
       history = layout.settingsDirectory.file("bench/apk-size.tsv")
     }
   }
+}
+
+fun reachableProjects(root: ResolvedComponentResult): List<String> {
+  val seen = linkedSetOf<ResolvedComponentResult>()
+  val queue = ArrayDeque(listOf(root))
+  while (queue.isNotEmpty()) {
+    val next = queue.removeFirst()
+    if (seen.add(next)) queue += next.dependencies.filterIsInstance<ResolvedDependencyResult>().map { it.selected }
+  }
+  return seen.mapNotNull { (it.id as? ProjectComponentIdentifier)?.projectPath }
 }
 
 dependencies {
@@ -120,6 +138,12 @@ dependencies {
   implementation(libs.serialization.json)
   implementation(libs.sqlite.bundled)
   baselineProfile(project(":bench"))
+  debugImplementation(project(":bench:probe"))
+  // benchmarkRelease is otherwise exactly what ships, so that startup is measured on what ships.
+  if (providers.gradleProperty("gallery.probe").isPresent) {
+    // The profile plugin adds the build type after this block.
+    configurations.matching { it.name == "benchmarkReleaseImplementation" }.configureEach { add(name, project(":bench:probe")) }
+  }
   testImplementation(libs.junit)
   testImplementation(libs.coroutines.test)
   androidTestImplementation(libs.androidx.junit)

@@ -1,0 +1,507 @@
+package de.opennoodle.gallery.testing.conformance
+
+import de.opennoodle.gallery.core.api.SessionPort
+import de.opennoodle.gallery.core.api.SessionSecret
+import de.opennoodle.gallery.core.api.SignedInUser
+import de.opennoodle.gallery.core.api.SyncStatusPort
+import de.opennoodle.gallery.core.api.UserPreferences
+import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.data
+import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.id
+import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.lines
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import mockwebserver3.MockResponse
+import okhttp3.HttpUrl
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.experimental.categories.Category
+import org.junit.rules.TemporaryFolder
+import java.io.File
+import java.util.Base64
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** Behaviour only Gallery has: the list of what another core would need (4.10, rule 6). */
+interface Fork
+
+/** One core over one folder, as an app would hold it. */
+interface CoreUnderTest : AutoCloseable {
+  val session: SessionPort
+  val sync: SyncStatusPort
+
+  /** The app comes to the front, or leaves it. */
+  fun front(visible: Boolean)
+
+  /** The canonical export (fixtures/sync/README.md): what is known of the server, whatever the storage. */
+  suspend fun tables(): JsonObject
+}
+
+/** What any core makes of a server, and what it says about it. Only ports in, requests and tables out. */
+abstract class SyncConformance {
+  @get:Rule val folder = TemporaryFolder()
+
+  /** A second one over the same folder is the same app started again. */
+  protected abstract fun core(folder: File, server: HttpUrl): CoreUnderTest
+
+  protected class Scene(val server: SyncServerModel, private val start: () -> CoreUnderTest) {
+    var core = start()
+    val model get() = server.streams as SyncServerModel.Model
+
+    suspend fun signIn(user: String = "viewer") = core.session.signIn(
+      AccountKey(RemoteId.parse(id(user))!!, "here"),
+      SessionSecret("${server.address}", "token of $user", SignedInUser(user, "$user@test.local")),
+    )
+
+    fun restart() {
+      core.close()
+      core = start()
+    }
+
+    suspend fun rows(table: String): List<JsonObject> = (core.tables()[table] as? JsonArray).orEmpty().map { it.jsonObject }
+
+    suspend fun names() = rows("remote_asset").map { it.getValue("name").jsonPrimitive.content }.sorted()
+
+    suspend fun status() = core.sync.status.value
+
+    suspend fun until(what: String, condition: suspend () -> Boolean) = try {
+      withTimeout(15_000) { while (!condition()) delay(20) }
+    } catch (e: TimeoutCancellationException) {
+      throw AssertionError("never: $what", e)
+    }
+
+    fun asset(name: String, owner: String = "viewer", vararg more: Pair<String, Any?>) = JsonObject(
+      data(
+        "id" to id(name), "checksum" to Base64.getEncoder().encodeToString(name.toByteArray()), "originalFileName" to name,
+        "type" to "IMAGE", "visibility" to "timeline", "ownerId" to id(owner), "isFavorite" to false, "isEdited" to false,
+        "createdAt" to NOON, "fileCreatedAt" to NOON, "fileModifiedAt" to NOON, "localDateTime" to NOON, "height" to 3, "width" to 4,
+      ) + data(*more),
+    )
+
+    fun mine(vararg names: String) = names.forEach { model.put("AssetV2", asset(it)) }
+
+    fun goneForGood(name: String) {
+      model.remove("gone", data()) { _, data -> id(name) in "$data" }
+      model.forgetDeletions()
+    }
+
+    fun broken() {
+      model.transmit = { body -> lines(body.lines().filter { "SyncCompleteV1" !in it }.joinToString("\n")) }
+    }
+  }
+
+  protected fun scene(block: suspend Scene.() -> Unit) = runBlocking {
+    SyncServerModel(id("viewer")).start().use { server ->
+      val scene = Scene(server) { core(folder.root, server.address) }
+      try {
+        withTimeout(60_000) { scene.block() }
+      } finally {
+        server.release()
+        scene.core.close()
+      }
+    }
+  }
+
+  // What is here
+
+  @Test
+  fun `after a sync everything the server has is here, and the status says when`() = scene {
+    mine("a", "b")
+    model.put("UserV1", data("id" to id("viewer"), "name" to "Viewer", "email" to "viewer@test.local"))
+    signIn()
+    assertNull(status().completedAt)
+    assertTrue(core.sync.sync())
+    assertEquals(listOf("a", "b"), names())
+    until("idle") { !status().isRunning }
+    assertNull(status().error)
+    until("completed") { status().completedAt != null }
+  }
+
+  @Test
+  fun `nobody signed in, nothing to sync`() = scene {
+    assertFalse(core.sync.sync())
+    assertEquals(0, server.requests.size)
+  }
+
+  @Test
+  fun `a stream that breaks off is reported and proves nothing`() = scene {
+    mine("a")
+    broken()
+    signIn()
+    assertFalse(core.sync.sync())
+    assertEquals(listOf("a"), names())
+    assertEquals(AppError.Unreachable, status().error)
+    assertNull(status().completedAt)
+  }
+
+  @Test
+  fun `a server that refuses says why`() = scene {
+    server.features = { SyncServerModel.json(data(), 500) }
+    server.streams = SyncServerModel.Script(listOf(SyncServerModel.json(data("message" to "no"), 400)))
+    signIn()
+    assertFalse(core.sync.sync())
+    assertEquals(AppError.Validation("no"), status().error)
+  }
+
+  @Test
+  fun `while a reset is under way the old stays, and the status knows nothing is complete`() = scene {
+    mine("old", "kept")
+    signIn()
+    core.sync.sync()
+    goneForGood("old")
+    mine("new")
+    model.pendingReset = true
+    broken()
+    assertFalse(core.sync.sync())
+    assertEquals(listOf("kept", "new", "old"), names())
+    until("not complete") { status().completedAt == null }
+    model.transmit = ::lines
+    assertTrue(core.sync.sync())
+    assertEquals(listOf("kept", "new"), names())
+    until("complete") { status().completedAt != null }
+  }
+
+  @Test
+  fun `a full resync on demand drops what is gone, without a gap`() = scene {
+    mine("gone", "kept")
+    signIn()
+    core.sync.sync()
+    goneForGood("gone")
+    assertTrue(core.sync.sync())
+    assertEquals("the server no longer says so", listOf("gone", "kept"), names())
+    val before = model.streamed.size
+    assertTrue(core.sync.resync())
+    assertEquals(listOf("kept"), names())
+    assertEquals(before + 1, model.streamed.size)
+  }
+
+  @Test
+  fun `a restart without the server shows what was here, and still knows it was complete`() = scene {
+    mine("a")
+    signIn()
+    core.sync.sync()
+    until("completed") { status().completedAt != null }
+    val at = status().completedAt
+    server.web.close()
+    restart()
+    until("completed again") { status().completedAt == at }
+    assertEquals(listOf("a"), names())
+    assertFalse(core.sync.sync())
+    assertNotNull(status().error)
+    assertEquals(listOf("a"), names())
+  }
+
+  @Test
+  fun `nothing of an account is left after its sign-out, nor seen by the next user`() = scene {
+    mine("secret")
+    signIn()
+    core.sync.sync()
+    core.session.signOut()
+    assertEquals(JsonObject(emptyMap()), core.tables())
+    until("no status") { status().completedAt == null }
+    signIn()
+    core.sync.sync()
+    assertEquals(listOf("secret"), names())
+    signIn("other")
+    assertEquals(JsonObject(emptyMap()), core.tables())
+  }
+
+  // One at a time
+
+  @Test
+  fun `several who ask at once share one sync`() = scene {
+    mine("a")
+    signIn()
+    val scope = CoroutineScope(Dispatchers.Default)
+    val results = List(8) { scope.async(start = CoroutineStart.UNDISPATCHED) { core.sync.sync() } }.map { it.await() }
+    assertTrue(results.all { it })
+    assertEquals(1, model.streamed.size)
+  }
+
+  @Test
+  fun `what changes while a sync runs is fetched by one more`() = scene {
+    mine("a")
+    signIn()
+    val hold = server.holdStreams()
+    val scope = CoroutineScope(Dispatchers.Default)
+    val first = scope.async { core.sync.sync() }
+    until("the stream is open") { server.held > 0 }
+    assertTrue(status().isRunning)
+    mine("b")
+    repeat(5) { core.sync.request() }
+    // Longer than requests are gathered for.
+    delay(1_500)
+    hold.countDown()
+    assertTrue(first.await())
+    until("b") { names() == listOf("a", "b") }
+    delay(500)
+    assertEquals(2, model.streamed.size)
+  }
+
+  @Test
+  fun `what was asked for during a sync that failed waits for the next one`() = scene {
+    mine("a")
+    broken()
+    signIn()
+    val hold = server.holdStreams()
+    val first = CoroutineScope(Dispatchers.Default).async { core.sync.sync() }
+    until("the stream is open") { server.held > 0 }
+    core.sync.request()
+    delay(1_500)
+    hold.countDown()
+    assertFalse(first.await())
+    delay(1_000)
+    assertEquals(1, model.streamed.size)
+  }
+
+  // By itself
+
+  @Test
+  fun `coming to the front syncs, staying in the back does not`() = scene {
+    mine("a")
+    signIn()
+    delay(300)
+    assertEquals(0, model.streamed.size)
+    core.front(true)
+    until("a") { names() == listOf("a") }
+    // And the one a new connection asks for.
+    until("connected") { model.streamed.size == 2 }
+    until("idle") { !status().isRunning }
+    val before = model.streamed.size
+    core.front(false)
+    mine("b")
+    delay(2_000)
+    assertEquals(before, model.streamed.size)
+    core.front(true)
+    until("b") { names() == listOf("a", "b") }
+  }
+
+  @Test
+  fun `signing in while in front syncs`() = scene {
+    mine("a")
+    core.front(true)
+    signIn()
+    until("a") { names() == listOf("a") }
+  }
+
+  @Test
+  fun `a sync that hung while the app was away is given up for a new one`() = scene {
+    mine("a")
+    signIn()
+    core.front(true)
+    until("a") { names() == listOf("a") }
+    until("idle") { !status().isRunning }
+    mine("b")
+    val errors = CopyOnWriteArrayList<AppError>()
+    val watch = CoroutineScope(Dispatchers.Default).launch { core.sync.status.collect { status -> status.error?.let(errors::add) } }
+    val hold = server.holdStreams()
+    core.sync.request()
+    until("a stream hangs") { server.held > 0 }
+    core.front(false)
+    until("away") { server.sockets.isEmpty() }
+    server.holdStreams(null)
+    core.front(true)
+    until("b") { names() == listOf("a", "b") }
+    assertEquals("giving up is no error", emptyList<AppError>(), errors)
+    watch.cancel()
+    hold.countDown()
+  }
+
+  @Test
+  fun `a server that comes back is synced with`() = scene {
+    mine("a")
+    signIn()
+    server.ping = { MockResponse.Builder().code(502).build() }
+    core.front(true)
+    delay(500)
+    assertEquals(0, model.streamed.size)
+    server.ping = server.alive
+    until("a") { names() == listOf("a") }
+  }
+
+  // Events
+
+  private fun uploadReady(scene: Scene, name: String, vararg more: Pair<String, Any?>) =
+    data("asset" to scene.asset(name, "viewer", *more), "exif" to data("assetId" to id(name), "city" to "Berlin"))
+
+  private suspend fun Scene.connected() {
+    signIn()
+    core.front(true)
+    until("connected") { server.sockets.isNotEmpty() }
+    until("synced") { status().completedAt != null && !status().isRunning }
+    // The sync that a new connection asks for.
+    delay(1_800)
+    until("idle") { !status().isRunning }
+  }
+
+  @Test
+  fun `an upload is here before any sync, gathered with others`() = scene {
+    connected()
+    val syncs = model.streamed.size
+    server.emit("AssetUploadReadyV2", uploadReady(this, "one"))
+    server.emit("AssetUploadReadyV1", uploadReady(this, "two", "duration" to "0:00:01.500000"))
+    delay(1_000)
+    assertEquals("gathered", emptyList<String>(), names())
+    until("both") { names() == listOf("one", "two") }
+    assertEquals(listOf(1500L.toString()), rows("remote_asset").filter { it.getValue("name").jsonPrimitive.content == "two" }.map { "${it["duration_ms"]}" })
+    assertEquals(2, rows("remote_exif").size)
+    assertEquals(syncs, model.streamed.size)
+  }
+
+  @Test
+  fun `the editor hears of its edit once it is stored`() = scene {
+    mine("photo")
+    model.put("AssetEditV1", data("id" to id("old edit"), "assetId" to id("photo"), "action" to "rotate", "parameters" to data(), "sequence" to 0))
+    connected()
+    val done = CoroutineScope(Dispatchers.Default).async(start = CoroutineStart.UNDISPATCHED) { core.sync.edited.first() to rows("asset_edit") }
+    val edit = data("id" to id("edit"), "assetId" to id("photo"), "action" to "crop", "parameters" to data("x" to 1), "sequence" to 0)
+    server.emit("AssetEditReadyV2", data("asset" to asset("photo", more = arrayOf("isEdited" to true)), "edit" to JsonArray(listOf(edit))))
+    val (asset, edits) = withTimeout(5_000) { done.await() }
+    assertEquals(id("photo"), "$asset")
+    assertEquals(listOf("crop"), edits.map { it.getValue("action").jsonPrimitive.content })
+    assertEquals("true", rows("remote_asset").single()["is_edited"].toString())
+  }
+
+  @Test
+  fun `any other change is fetched soon`() = scene {
+    connected()
+    for ((i, event) in listOf("on_album_update", "on_asset_trash", "on_asset_update", "on_asset_stack_update", "on_asset_delete", "on_asset_restore", "on_asset_hidden").withIndex()) {
+      mine("photo $i")
+      server.emit(event, JsonPrimitive("x"))
+      until("$event is followed") { "photo $i" in names() }
+    }
+    // Unreadable ones are followed as well, others ignored.
+    mine("photo 7")
+    server.emit("AssetUploadReadyV2", data("asset" to 3))
+    until("an unreadable upload is fetched") { "photo 7" in names() }
+    val syncs = model.streamed.size
+    server.emit("on_person_thumbnail", JsonPrimitive("x"))
+    delay(2_000)
+    assertEquals(syncs, model.streamed.size)
+  }
+
+  @Test
+  fun `a storm of events is one sync`() = scene {
+    connected()
+    val syncs = model.streamed.size
+    mine("a")
+    repeat(50) { server.emit("on_asset_update", JsonPrimitive("$it")) }
+    until("a") { "a" in names() }
+    delay(1_500)
+    assertEquals(syncs + 1, model.streamed.size)
+  }
+
+  @Test
+  fun `a lost connection is made again, and what was missed is fetched`() = scene {
+    connected()
+    server.dropSockets()
+    mine("missed")
+    until("connected again") { server.sockets.isNotEmpty() }
+    until("missed") { "missed" in names() }
+  }
+
+  @Test
+  fun `events are heard only in front`() = scene {
+    connected()
+    core.front(false)
+    until("disconnected") { server.sockets.isEmpty() }
+    delay(1_500)
+    assertEquals(0, server.sockets.size)
+  }
+
+  @Test
+  fun `the handshake says it is Gallery`() = scene {
+    connected()
+    val handshake = server.requests.first { it.url.encodedPath == "/api/socket.io/" }
+    assertNotNull(handshake.headers["x-gallery-app"])
+    assertTrue("immich_access_token=token of viewer" in handshake.headers["Cookie"].orEmpty())
+    assertEquals("4" to "websocket", handshake.url.queryParameter("EIO") to handshake.url.queryParameter("transport"))
+  }
+
+  // Preferences
+
+  @Test
+  fun `preferences follow the server's`() = scene {
+    signIn()
+    assertNull(core.sync.preferences.first())
+    fun preferences(value: JsonObject) = model.put("UserMetadataV1", data("userId" to id("viewer"), "key" to "preferences", "value" to value), "userId", "key")
+    preferences(data("ratings" to data("enabled" to true), "people" to data("enabled" to false, "minimumFaces" to 5)))
+    core.sync.sync()
+    assertEquals(UserPreferences(ratings = true, people = false, minimumFaces = 5), core.sync.preferences.first())
+    preferences(data("ratings" to data("enabled" to JsonNull), "tags" to data("enabled" to true), "memories" to data("enabled" to false)))
+    core.sync.sync()
+    assertEquals(UserPreferences(tags = true, memories = false), core.sync.preferences.first())
+    core.session.signOut()
+    assertNull(core.sync.preferences.first())
+  }
+
+  // Gallery's own
+
+  @Test
+  @Category(Fork::class)
+  fun `a space's photo is here as long as one path leads to it`() = scene {
+    model.put("SharedSpaceMemberV1", data("spaceId" to id("space"), "userId" to id("viewer"), "role" to "editor", "showInTimeline" to true), "spaceId", "userId")
+    model.put("SharedSpaceAssetCreateV1", asset("theirs", "peer"))
+    model.put("SharedSpaceToAssetV1", data("spaceId" to id("space"), "assetId" to id("theirs")), "spaceId", "assetId")
+    model.put("SharedSpaceAlbumToAssetV1", data("albumId" to id("album"), "assetId" to id("theirs")), "albumId", "assetId")
+    signIn()
+    core.sync.sync()
+    assertEquals(listOf("theirs"), names())
+    model.remove("SharedSpaceToAssetDeleteV1", data("spaceId" to id("space"), "assetId" to id("theirs"))) { type, _ -> type == "SharedSpaceToAssetV1" }
+    core.sync.sync()
+    assertEquals(listOf("theirs"), names())
+    model.remove("SharedSpaceAlbumToAssetDeleteV1", data("albumId" to id("album"), "assetId" to id("theirs"))) { type, _ -> type == "SharedSpaceAlbumToAssetV1" }
+    core.sync.sync()
+    assertEquals(emptyList<String>(), names())
+  }
+
+  @Test
+  @Category(Fork::class)
+  fun `the viewer's favorite is the viewer's, on photos of anyone`() = scene {
+    model.put("PartnerV1", data("sharedById" to id("peer"), "sharedWithId" to id("viewer"), "inTimeline" to true), "sharedById")
+    model.put("PartnerAssetV2", asset("theirs", "peer"))
+    model.put("AssetFavoriteV1", data("assetId" to id("theirs")), "assetId")
+    signIn()
+    core.sync.sync()
+    assertEquals("true", "${rows("remote_asset").single()["is_favorite"]}")
+    model.remove("AssetFavoriteDeleteV1", data("assetId" to id("theirs"))) { type, _ -> type == "AssetFavoriteV1" }
+    core.sync.sync()
+    assertEquals("false", "${rows("remote_asset").single()["is_favorite"]}")
+  }
+
+  @Test
+  @Category(Fork::class)
+  fun `features that cannot be read for once leave the fork's types as they were`() = scene {
+    server.syncRequestTypes = listOf("SharedSpacesV1", "AssetFavoritesV1")
+    signIn()
+    core.sync.sync()
+    server.features = { SyncServerModel.json(data(), 500) }
+    core.sync.sync()
+    val asked = server.requests.filter { it.url.encodedPath == "/api/sync/stream" }.map { "AssetFavoritesV1" in it.body!!.utf8() }
+    assertEquals(listOf(true, true), asked)
+  }
+
+  protected companion object {
+    const val NOON = "2024-01-01T12:00:00.000Z"
+  }
+}

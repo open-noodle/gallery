@@ -57,6 +57,36 @@ class ModuleGraphTest {
   }
 
   @Test
+  fun `the harness reaches the app in debug and benchmark builds only`() {
+    for (configuration in listOf("debugImplementation", "benchmarkReleaseImplementation")) {
+      assertEquals(emptyList<String>(), ModuleGraph.check(":app", listOf(Edge(":bench:probe", configuration))))
+    }
+    for (configuration in listOf("implementation", "releaseImplementation", "nonMinifiedReleaseImplementation", "runtimeOnly", "api")) {
+      assertEquals(
+        listOf(":app must not depend on :bench:probe ($configuration)"),
+        ModuleGraph.check(":app", listOf(Edge(":bench:probe", configuration))),
+      )
+    }
+    assertEquals(1, ModuleGraph.check(":app", listOf(Edge(":bench:host", "debugImplementation"))).size)
+    assertEquals(1, problems(":feature:connect", ":bench:probe").size)
+    assertEquals(emptyList<String>(), problems(":bench:host", ":bench:probe"))
+  }
+
+  @Test
+  fun `any module may time its pure code in its own tests, and only there`() {
+    for (module in listOf(":core:http", ":ui:timeline", ":feature:connect", ":app")) {
+      assertEquals(emptyList<String>(), ModuleGraph.check(module, listOf(Edge(":bench:pure", "testImplementation"))))
+      assertEquals(1, ModuleGraph.check(module, listOf(Edge(":bench:pure", "implementation"))).size)
+    }
+  }
+
+  @Test
+  fun `a benchmark may measure the modules that draw`() {
+    assertEquals(emptyList<String>(), problems(":bench:host", ":bench:probe", ":ui:timeline", ":ui:design", ":ui:motion"))
+    assertEquals(1, problems(":bench:host", ":core:db").size)
+  }
+
+  @Test
   fun `the fixture module is test support, seen only from test configurations and seeing only core model`() {
     assertEquals(emptyList<String>(), problems(":testing:fixtures", ":core:model"))
     for (hidden in listOf(":core:sync", ":core:http", ":ui:timeline", ":app")) {
@@ -86,6 +116,15 @@ class ModuleGraphTest {
     }
     assertEquals(1, ModuleGraph.check(":core:rest", listOf(Edge(":core:db", "testImplementation"))).size)
     assertTrue(":core:device" in ModuleGraph.plainModules)
+  }
+
+  @Test
+  fun `the conformance suite knows a core by its ports only, and is seen only from tests`() {
+    assertEquals(emptyList<String>(), problems(":testing:conformance", ":core:api"))
+    for (hidden in listOf(":core:sync", ":core:db", ":core:http")) assertEquals(hidden, 1, problems(":testing:conformance", hidden).size)
+    assertEquals(emptyList<String>(), ModuleGraph.check(":core:sync", listOf(Edge(":testing:conformance", "testImplementation"))))
+    assertEquals(1, ModuleGraph.check(":core:sync", listOf(Edge(":testing:conformance", "implementation"))).size)
+    assertEquals(1, ModuleGraph.check(":app", listOf(Edge(":testing:conformance", "implementation"))).size)
   }
 
   @Test

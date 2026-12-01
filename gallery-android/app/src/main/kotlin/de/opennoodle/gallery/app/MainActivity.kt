@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -20,6 +21,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import de.opennoodle.gallery.app.platform.LanguageSetting
+import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.rest.connect.ServerVersion
 import de.opennoodle.gallery.feature.connect.ConnectModel
@@ -69,11 +71,12 @@ class MainActivity : ComponentActivity() {
     keepSplashUntilReady()
     setContent {
       val state by model.state.collectAsStateWithLifecycle()
+      val failure by graph.startup.failure.collectAsStateWithLifecycle()
       ProvideStrings(graph.strings) {
         ProvideMotionPolicy {
           CompositionLocalProvider(LocalHaptics provides rememberHaptics()) {
             GalleryTheme {
-              state?.let { main ->
+              failure?.let { Failure(it) } ?: state?.let { main ->
                 AppContent(graph, model, connect, main, this, Modifier.semantics { testTagsAsResourceId = true })
               }
             }
@@ -82,6 +85,13 @@ class MainActivity : ComponentActivity() {
       }
     }
   }
+
+  @Composable
+  private fun Failure(failure: Exception) = StartupFailureScreen(
+    failure, graph.startup::retry, { copyDetails(this, failure) },
+    { lifecycleScope.launch { shareLog(this@MainActivity) { exportFailure(graph.log, failure, aboutDevice(this@MainActivity), it) } } },
+    { clearAppData(this) }, Modifier.semantics { testTagsAsResourceId = true },
+  )
 
   override fun onNewIntent(intent: Intent) {
     super.onNewIntent(intent)
@@ -101,7 +111,7 @@ class MainActivity : ComponentActivity() {
     val content = findViewById<android.view.View>(android.R.id.content)
     content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
       override fun onPreDraw(): Boolean {
-        if (model.state.value == null) return false
+        if (model.state.value == null && graph.startup.failure.value == null) return false
         content.viewTreeObserver.removeOnPreDrawListener(this)
         return true
       }

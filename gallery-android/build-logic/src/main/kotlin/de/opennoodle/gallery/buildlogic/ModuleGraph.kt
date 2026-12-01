@@ -23,10 +23,15 @@ object ModuleGraph {
     ":ui:design" to setOf(":ui:motion"),
     ":ui:timeline" to setOf(":core:api", ":core:image", ":ui:design", ":ui:motion"),
     ":bench" to setOf(":app"),
+    ":bench:probe" to emptySet(),
+    ":bench:host" to setOf(":bench:probe") + ui,
+    ":bench:pure" to emptySet(),
     // Test support. It runs the pilot fixtures against core:model; a later slice adds the module it runs.
     ":testing:fixtures" to emptySet(),
+    // What any core has to do, said without knowing one (4.10, rule 6).
+    ":testing:conformance" to setOf(":core:api"),
   )
-  private const val TEST_SUPPORT = ":testing:fixtures"
+  private val testSupport = setOf(":testing:fixtures", ":testing:conformance")
 
   /** Tests that run against the real thing on the other side of a port. Nothing that ships sees it. */
   private val testExtras = mapOf(":core:device" to setOf(":core:db"), ":core:media" to setOf(":core:db", ":core:device"))
@@ -36,25 +41,24 @@ object ModuleGraph {
   private val featureExtras = mapOf(":feature:viewer" to setOf(":core:http"))
 
   /** These hold no Android code, so a core can be swapped or tested on a JVM. */
-  val plainModules = setOf(":core:model", ":core:api", ":core:http", ":core:db", ":core:device", ":core:sync", TEST_SUPPORT)
+  val plainModules = setOf(":core:model", ":core:api", ":core:http", ":core:db", ":core:device", ":core:sync") + testSupport
 
   fun check(module: String, edges: Collection<Edge>): List<String> {
-    // The profile plugin wires bench's generated profile into the app; nothing else in app may see bench.
     if (module == ":app") {
-      return edges.filter { it.to == ":bench" && it.configuration != "baselineProfile" }
-        .map { "$module must not depend on :bench (${it.configuration})" } +
-        edges.filter { it.to == TEST_SUPPORT && !it.configuration.startsWith("test") }
-          .map { "$module must not depend on $TEST_SUPPORT (${it.configuration})" }
+      return edges.filter { isBench(it.to) && it.configuration !in benchInApp[it.to].orEmpty() && !isPureBenchmark(it) }
+        .map { "$module must not depend on ${it.to} (${it.configuration})" } +
+        edges.filter { it.to in testSupport && !it.configuration.startsWith("test") }
+          .map { "$module must not depend on ${it.to} (${it.configuration})" }
     }
     val mayUse = when {
       module in allowed -> allowed.getValue(module) + ":core:model"
       module.startsWith(":feature:") -> feature + featureExtras[module].orEmpty() + ":core:model"
       else -> return listOf("$module is not in ModuleGraph: add it with the modules it may see")
     }
-    return edges.filter { it.to != module }.flatMap { edge ->
+    return edges.filter { it.to != module && !isPureBenchmark(it) }.flatMap { edge ->
       buildList {
         // Test support is for tests: any module may see it through a test configuration, none through shipped code.
-        val testOnly = edge.to == TEST_SUPPORT && edge.configuration.startsWith("test") ||
+        val testOnly = edge.to in testSupport && edge.configuration.startsWith("test") ||
           edge.to in testExtras[module].orEmpty() && (edge.configuration.startsWith("test") || edge.configuration.startsWith("androidTest"))
         if (edge.to !in mayUse && !testOnly) add("$module must not depend on ${edge.to} (${edge.configuration})")
         // An `api` edge hands a module to consumers that are not allowed to see it.
@@ -64,6 +68,17 @@ object ModuleGraph {
       }
     }.distinct()
   }
+
+  private fun isBench(module: String) = module == ":bench" || module.startsWith(":bench:")
+
+  /** The profile plugin wires bench's profile into the app. The harness is for builds nobody is given. */
+  private val benchInApp = mapOf(
+    ":bench" to setOf("baselineProfile"),
+    ":bench:probe" to setOf("debugImplementation", "benchmarkReleaseImplementation"),
+  )
+
+  /** Any module may time its pure code, in its own tests. */
+  private fun isPureBenchmark(edge: Edge) = edge.to == ":bench:pure" && edge.configuration == "testImplementation"
 
   data class Edge(val to: String, val configuration: String) : java.io.Serializable
 
