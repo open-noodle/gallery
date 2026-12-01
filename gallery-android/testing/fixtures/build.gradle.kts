@@ -9,6 +9,7 @@ dependencies {
   api(libs.serialization.json)
   api(libs.mockwebserver)
   api(libs.okhttp)
+  api(libs.junit)
   testImplementation(project(":core:model"))
   testImplementation(libs.coroutines.test)
 }
