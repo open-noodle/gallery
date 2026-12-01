@@ -74,6 +74,6 @@ class ManifestTest {
     val provider = application.getElementsByTagName("provider").elements().single()
     assertEquals("false", provider.getAttribute("android:exported"))
     val paths = xml("res/xml/shared_files.xml").childNodes.elements()
-    assertEquals(listOf("cache-path" to "shared/"), paths.map { it.tagName to it.getAttribute("path") })
+    assertEquals(listOf("cache-path" to "shared/", "cache-path" to "outgoing/"), paths.map { it.tagName to it.getAttribute("path") })
   }
 }

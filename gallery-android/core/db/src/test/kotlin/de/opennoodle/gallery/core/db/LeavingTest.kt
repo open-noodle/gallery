@@ -29,7 +29,7 @@ class LeavingTest {
       val db = CoreDatabase.open(BundledSQLiteDriver(), folder.root.resolve("$seed.sqlite").path, context = StandardTestDispatcher(testScheduler))
       val world = World(db, "")
       db.write { startSession(world.session) }
-      world.random(seed)
+      world.everyPath(seed)
       world.album("camera", camera = true)
       for (i in 0 until 40 step 3) world.file("asset $i", "camera")
       val id = world::id

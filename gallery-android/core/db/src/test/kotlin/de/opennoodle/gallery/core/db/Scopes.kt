@@ -41,7 +41,7 @@ suspend fun World.names(snapshot: IndexSnapshot): List<String> {
 }
 
 /** Forty photos on every kind of path. */
-internal suspend fun World.random(seed: Long) {
+internal suspend fun World.everyPath(seed: Long) {
   val random = SplittableRandom(seed)
   fun chance(percent: Int) = random.nextInt(100) < percent
   fun <T> List<T>.any() = this[random.nextInt(size)]
