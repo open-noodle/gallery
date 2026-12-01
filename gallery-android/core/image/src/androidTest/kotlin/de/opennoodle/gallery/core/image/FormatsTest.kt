@@ -30,14 +30,15 @@ internal fun assertQuad(bitmap: Bitmap, what: String) {
 /** What this phone's system decodes, and what it does not: the list in AndroidDecode. */
 @RunWith(AndroidJUnit4::class)
 class FormatsTest {
-  private fun check(name: String) {
+  /** [width] is the picture's own; all are three by two. */
+  private fun check(name: String, width: Int = 120) {
     val whole = AndroidDecode.decode(fixture(name), 40, isSquare = false)
     assertEquals(name, 60 to 40, whole.width to whole.height)
     assertQuad(whole, name)
     val square = AndroidDecode.decode(fixture(name), 40, isSquare = true)
     assertEquals(name, 40 to 40, square.width to square.height)
     assertQuad(square, "$name, the middle of it")
-    assertEquals("never larger than it is", 120, AndroidDecode.decode(fixture(name), 4_000, isSquare = false).width)
+    assertEquals("never larger than it is", width, AndroidDecode.decode(fixture(name), 4_000, isSquare = false).width)
   }
 
   private fun undecodable(name: String, format: String?) =
@@ -58,7 +59,7 @@ class FormatsTest {
   fun jpegXlOnNoVersion() = undecodable("quad.jxl", "image/jxl")
 
   @Test
-  fun aRawFilesPreviewIsTurnedByTheRawFile() = check("turned.dng")
+  fun aRawFilesPreviewIsTurnedByTheRawFile() = check("turned.dng", width = 960)
 
   @Test
   fun noPictureAtAll() {

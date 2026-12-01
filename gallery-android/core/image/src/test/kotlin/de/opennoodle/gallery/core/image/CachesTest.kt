@@ -288,3 +288,59 @@ class ThumbHashTest {
     assertNull(Base64Text.decode("not base64!"))
   }
 }
+
+class ImageFormatTest {
+  private fun bytes(text: String) = text.map { it.code.toByte() }.toByteArray()
+
+  private fun tiff(orientation: Int, little: Boolean = true, tag: Int = 0x0112): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    fun short(value: Int) = if (little) out.write(byteArrayOf(value.toByte(), (value shr 8).toByte())) else out.write(byteArrayOf((value shr 8).toByte(), value.toByte()))
+    out.write(bytes(if (little) "II" else "MM"))
+    short(42)
+    for (part in if (little) listOf(8, 0) else listOf(0, 8)) short(part)
+    short(2)
+    for ((name, value) in listOf(0x0100 to 100, tag to orientation)) {
+      short(name)
+      short(3)
+      for (part in if (little) listOf(1, 0) else listOf(0, 1)) short(part)
+      short(value)
+      short(0)
+    }
+    out.write(ByteArray(4))
+    return out.toByteArray()
+  }
+
+  @Test
+  fun `formats by their first bytes`() {
+    val known = mapOf(
+      "\u0000\u0000\u0000\u0020ftypavif" to "image/avif", "\u0000\u0000\u0000\u0020ftypheic" to "image/heic", "\u0000\u0000\u0000\u0018ftypmif1" to "image/heic",
+      "\u0000\u0000\u0000\u0018ftypcrx " to "image/x-canon-cr3", "RIFF1234WEBPVP8 " to "image/webp", "GIF89a" to "image/gif",
+      "\u0000\u0000\u0000\u000cJXL " to "image/jxl", "FUJIFILMCCD-RAW" to "image/x-fuji-raf", "IIU\u0000" to "image/x-panasonic-rw2", "IIRO" to "image/x-olympus-orf",
+      "MM\u0000*" to "image/x-tiff", "BM66" to "image/bmp", "text" to null, "" to null,
+    )
+    for ((text, format) in known) assertEquals(text, format, formatOf(bytes(text)))
+    assertEquals("image/jpeg", formatOf(byteArrayOf(-1, -40, -1)))
+    assertEquals("image/jxl", formatOf(byteArrayOf(-1, 10, 0)))
+    assertTrue(isRaw(tiff(1)) && !isRaw(bytes("GIF89a")) && !isRaw(ByteArray(0)))
+  }
+
+  @Test
+  fun `a raw file says how it lies, in either byte order`() {
+    for (orientation in 1..8) for (little in listOf(true, false)) assertEquals(orientation, tiffOrientation(tiff(orientation, little)))
+    assertNull("none of the eight", tiffOrientation(tiff(9)))
+    assertNull("not said", tiffOrientation(tiff(6, tag = 0x0111)))
+    assertNull(tiffOrientation(bytes("not a tiff at all")))
+  }
+
+  @Test
+  fun `a damaged one says nothing`() {
+    val whole = tiff(6)
+    for (length in 0 until whole.size - 8) tiffOrientation(whole.copyOf(length))
+    val random = SplittableRandom(2)
+    repeat(5_000) {
+      tiffOrientation(ByteArray(random.nextInt(200)).also(random::nextBytes).also { if (it.size > 1) bytes("II").copyInto(it) })
+    }
+    // A directory far outside the file.
+    assertNull(tiffOrientation(bytes("II*\u0000") + byteArrayOf(-1, -1, -1, -1)))
+  }
+}
