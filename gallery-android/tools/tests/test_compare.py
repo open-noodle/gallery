@@ -380,8 +380,7 @@ class NoiseTest(Base):
         noise, text = self.make(20)
         self.assertEqual(0, noise['phone']['open and back']['gap'])
         self.assertTrue(4 < noise['phone']['fling days']['gap'] < 20, noise['phone']['fling days'])
-        self.assertEqual('ten', noise['tag'])
-        self.assertEqual(10, noise['runs'])
+        self.assertEqual({'phone': 'ten', 'tablet': 'ten'}, noise['tags'])
         self.assertIn('fling days', text)
 
     def test_any_three_of_the_ten_runs_pass_against_all_ten(self):
@@ -395,6 +394,40 @@ class NoiseTest(Base):
                 (e / f'run-{k}.jsonl').write_text(f.read_text())
         code, text = self.check('three', '--baseline', 'ten')
         self.assertEqual(0, code, text)
+
+    def sessions(self, gaps, minutes_apart=20, device='tablet'):
+        """Two runs a session, five minutes apart."""
+        slug = next(k for k, v in samples.DEVICES.items() if v == device)
+        runs = []
+        for k, gap in enumerate(gaps):
+            minute = (k // 2) * minutes_apart + (k % 2) * 4
+            at = f'2026-12-01T{10 + minute // 60:02}:{minute % 60:02}:00Z'
+            runs.append(samples.run(slug, at=at, change=self.edit('fling days', gap=gap)))
+        samples.write(self.results, 'sessions', slug, runs)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = compare.main(['--bench', str(self.bench), 'noise', 'sessions', '--only', device])
+        return code, compare.load_toml(self.bench / 'noise.toml')
+
+    def test_sessions_that_differ_are_noise_even_when_the_runs_within_them_do_not(self):
+        # Two in eight sessions are slow. Three runs of all sixteen hide that, three of one session cannot.
+        code, noise = self.sessions([20, 20, 20, 20, 20, 20, 60, 60, 20, 20, 20, 20, 20, 20, 60, 60])
+        self.assertEqual(0, code)
+        self.assertEqual(40, noise['tablet']['fling days']['gap'])
+
+    def test_one_long_session_is_not_split(self):
+        _, noise = self.sessions([20, 20, 20, 60] * 4, minutes_apart=8)
+        self.assertLess(noise['tablet']['fling days']['gap'], 40.01)
+        self.assertEqual(1, len(compare.sessions([compare.Run(p) for p in sorted(
+            (self.results / 'sessions' / '25099rp13g').glob('*.jsonl'), key=compare.number)])))
+
+    def test_one_device_measured_again_leaves_the_other_and_what_is_preliminary(self):
+        (self.bench / 'noise.toml').write_text('preliminary = ["tablet"]\n' + NOISE + '[tablet."old scene"]\ngap = 1\n')
+        _, noise = self.sessions([20] * 16)
+        self.assertEqual({'fling days': {'gap': 10.0}}, noise['phone'])
+        self.assertEqual(['tablet'], noise['preliminary'])
+        self.assertNotIn('old scene', noise['tablet'])
+        self.assertEqual({'phone': 'noise', 'tablet': 'sessions'}, noise['tags'])
 
     def test_three_runs_are_too_few_to_know_the_noise(self):
         samples.both(self.results, 'few', n=3)
