@@ -3,13 +3,14 @@ package de.opennoodle.gallery.core.db
 import androidx.sqlite.SQLiteDriver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.CoroutineContext
 
@@ -26,7 +27,10 @@ class CoreDatabase private constructor(
   private val context: CoroutineContext,
 ) {
   private val writing = Mutex()
-  private val idle = Channel<Sql>(readers.size).apply { readers.forEach { trySend(it) } }
+  private val idle = ArrayDeque(readers)
+
+  // Not a channel of connections: what it hands to a coroutine that is cancelled at that moment is lost.
+  private val free = Semaphore(readers.size)
   private val log = CommitLog()
 
   /** The number of the last commit that changed something. */
@@ -37,11 +41,13 @@ class CoreDatabase private constructor(
 
   /** [block] sees one snapshot of the database, whatever is written meanwhile. */
   suspend fun <T> read(block: suspend Sql.() -> T): T = withContext(context) {
-    val reader = idle.receive()
-    try {
-      reader.transaction("BEGIN") { reader.block() }
-    } finally {
-      idle.trySend(reader)
+    free.withPermit {
+      val reader = synchronized(idle) { idle.removeLast() }
+      try {
+        reader.transaction("BEGIN") { reader.block() }
+      } finally {
+        synchronized(idle) { idle.addLast(reader) }
+      }
     }
   }
 
@@ -74,7 +80,7 @@ class CoreDatabase private constructor(
   /** Waits for what is running. Readers first, so that the last close, which checkpoints, is the writer's. */
   suspend fun close() = withContext(NonCancellable + context) {
     writing.withLock {
-      repeat(readers.size) { idle.receive() }
+      repeat(readers.size) { free.acquire() }
       readers.forEach { it.close() }
       writer.close()
     }
