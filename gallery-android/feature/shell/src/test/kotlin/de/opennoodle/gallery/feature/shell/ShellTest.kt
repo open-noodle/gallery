@@ -295,6 +295,20 @@ class ShellTest {
   }
 
   @Test
+  fun `a tab that was left scrolled starts unfolded, however it is come to`() {
+    show()
+    drag(Tab.Photos, -300f)
+    tab(Tab.Photos).performClick()
+    tab(Tab.Library).performClick()
+    drag(Tab.Library, -300f)
+    assertNear(56f, bounds("dock-tabs").width)
+    stage.navigation = stage.navigation.readOnly()
+    compose.waitForIdle()
+    compose.onNodeWithText("Photos 0").assertIsNotDisplayed()
+    assertNear(372f, bounds("dock-tabs").width)
+  }
+
+  @Test
   fun `a tab without grouping has only the bar, and less room under it`() {
     show()
     val photos = compose.runOnIdle { stage.hosts.getValue(Tab.Photos).room.bottom }
