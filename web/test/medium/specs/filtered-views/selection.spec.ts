@@ -17,7 +17,8 @@ const actions = {
       await expect(app.toast('added_to_favorites_count')).toBeVisible();
       await expect(app.timeline.favoriteIcon(asset)).toHaveCount(1);
     },
-    sent: (api, { id }) => expect(api.updateAssets).toHaveBeenCalledWith({ body: { ids: [id], isFavorite: true } }),
+    sent: (api, { id }) =>
+      expect(api.updateAssetFavorites).toHaveBeenCalledWith({ body: { ids: [id], isFavorite: true } }),
   },
   archive: {
     run: (app) => app.timeline.selectionBar.archive(),
@@ -45,7 +46,8 @@ const actions = {
 } satisfies Record<string, Action>;
 
 const rows: Array<{ page: FilteredPage; action: keyof typeof actions; expected: Expected }> = [
-  { page: 'favorites', action: 'archive', expected: 'stays' },
+  // Gallery: favorites and tags list the timeline only, with the spaces' photos.
+  { page: 'favorites', action: 'archive', expected: 'leaves' },
   { page: 'favorites', action: 'trash', expected: 'leaves' },
   { page: 'favorites', action: 'lock', expected: 'leaves' },
   { page: 'archive', action: 'trash', expected: 'leaves' },
@@ -56,7 +58,7 @@ const rows: Array<{ page: FilteredPage; action: keyof typeof actions; expected: 
   { page: 'person', action: 'trash', expected: 'leaves' },
   { page: 'person', action: 'lock', expected: 'leaves' },
   { page: 'tag', action: 'favorite', expected: 'stays' },
-  { page: 'tag', action: 'archive', expected: 'stays' },
+  { page: 'tag', action: 'archive', expected: 'leaves' },
   { page: 'tag', action: 'trash', expected: 'leaves' },
   { page: 'tag', action: 'lock', expected: 'leaves' },
   { page: 'folder', action: 'favorite', expected: 'stays' },

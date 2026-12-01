@@ -1,4 +1,5 @@
 import { createFilterState, type FilterState } from '#lib/components/filter-panel/filter-panel.ts';
+import { assetFacesOf } from '#lib/gallery/__mocks__/asset-faces.ts';
 import { reactivePageMock as mockPage } from '#lib/gallery/__mocks__/reactive-page.mock.svelte.ts';
 import { buildAlbumTimelineOptions } from '#lib/utils/album-filter-options.ts';
 import { decodeFilterParams } from '#lib/utils/filter-url.ts';
@@ -76,7 +77,6 @@ vi.mock('$app/state', async () => {
   return { ...(await import('#test/unit/mocks/app-state.svelte.ts')), page: reactivePageMock };
 });
 
-vi.mock('#lib/stores/face.svelte.js', () => ({ faceManager: faceManagerMock }));
 vi.mock('#lib/utils/people-utils.ts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('#lib/utils/people-utils.ts')>()),
   zoomImageToBase64: zoomImageToBase64Mock,
@@ -518,7 +518,11 @@ describe.each(SURFACES)(
 
       mockPage.reset(surface.url);
 
-      await renderWithTooltips(DetailPanel, { asset: subject.asset, currentAlbum: CURRENT_ALBUM });
+      await renderWithTooltips(DetailPanel, {
+        assetFaces: assetFacesOf(faceManagerMock),
+        asset: subject.asset,
+        currentAlbum: CURRENT_ALBUM,
+      });
 
       const url = await row.filterUrl();
 
@@ -553,7 +557,11 @@ describe('P1 — the album surface withholds the album filter rather than lying 
     const surface = SURFACES.find((s) => s.label === 'an album')!;
     mockPage.reset(surface.url);
 
-    await renderWithTooltips(DetailPanel, { asset: subject.asset, currentAlbum: CURRENT_ALBUM });
+    await renderWithTooltips(DetailPanel, {
+      assetFaces: assetFacesOf(faceManagerMock),
+      asset: subject.asset,
+      currentAlbum: CURRENT_ALBUM,
+    });
 
     // The album cards still render — they navigate. Only the filter affordance is withheld.
     await expect.element(page.getByText('Iceland')).toBeInTheDocument();
@@ -568,7 +576,11 @@ describe('P1 under merge semantics (§5.6, E25)', () => {
   it('preserves an unrelated active filter the asset also satisfies', async () => {
     mockPage.reset(`${spaceSurface.url}?make=Canon`);
 
-    await renderWithTooltips(DetailPanel, { asset: subject.asset, currentAlbum: CURRENT_ALBUM });
+    await renderWithTooltips(DetailPanel, {
+      assetFaces: assetFacesOf(faceManagerMock),
+      asset: subject.asset,
+      currentAlbum: CURRENT_ALBUM,
+    });
 
     const url = await filterUrlFromClick(`filter_by_location: ${CITY}`);
     const options = optionsFor(spaceSurface, url);
@@ -587,7 +599,11 @@ describe('P1 under merge semantics (§5.6, E25)', () => {
   it('E25: a person click REPLACES an active person filter (appending would AND in a stranger)', async () => {
     mockPage.reset(`${spaceSurface.url}?people=${OTHER_SPACE_PERSON_ID}`);
 
-    await renderWithTooltips(DetailPanel, { asset: subject.asset, currentAlbum: CURRENT_ALBUM });
+    await renderWithTooltips(DetailPanel, {
+      assetFaces: assetFacesOf(faceManagerMock),
+      asset: subject.asset,
+      currentAlbum: CURRENT_ALBUM,
+    });
 
     const url = await filterUrlFromLink(`filter_by_person: ${PERSON_NAME}`);
     const options = optionsFor(spaceSurface, url);
@@ -608,7 +624,11 @@ describe('P1 under merge semantics (§5.6, E25)', () => {
   it('E25: a tag click REPLACES an active tag filter rather than appending to it', async () => {
     mockPage.reset(`${spaceSurface.url}?tags=${OTHER_TAG_ID}`);
 
-    await renderWithTooltips(DetailPanel, { asset: subject.asset, currentAlbum: CURRENT_ALBUM });
+    await renderWithTooltips(DetailPanel, {
+      assetFaces: assetFacesOf(faceManagerMock),
+      asset: subject.asset,
+      currentAlbum: CURRENT_ALBUM,
+    });
 
     const url = await filterUrlFromLink('filter_by_tag: holiday/2026');
     const options = optionsFor(spaceSurface, url);
@@ -650,7 +670,11 @@ describe('P1 — an own person on an own asset', () => {
   it.each(ownedSurfaces)('carries the scoped person token on $label', async (surface) => {
     mockPage.reset(surface.url);
 
-    await renderWithTooltips(DetailPanel, { asset: subject.asset, currentAlbum: CURRENT_ALBUM });
+    await renderWithTooltips(DetailPanel, {
+      assetFaces: assetFacesOf(faceManagerMock),
+      asset: subject.asset,
+      currentAlbum: CURRENT_ALBUM,
+    });
 
     const url = await filterUrlFromLink(`filter_by_person: ${PERSON_NAME}`);
     const options = optionsFor(surface, url);

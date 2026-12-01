@@ -1,28 +1,27 @@
-import { OutputInfo } from 'sharp';
 import { AssetEditAction } from 'src/dtos/editing.dto.js';
 import { AssetFileType, AssetType } from 'src/enum.js';
 import { MediaService } from 'src/services/media.service.js';
-import type { RawImageInfo } from 'src/types.js';
+import type { Bitmap } from 'src/types.js';
 import { AssetFactory } from 'test/factories/asset.factory.js';
 import { getForGenerateThumbnail } from 'test/mappers.js';
 import { factory } from 'test/small.factory.js';
 import { ServiceMocks, newTestService } from 'test/utils.js';
 
 // The thumbnail jobs with an image colour adjustment (asset_image_adjust, src/gallery/utils/image-adjust.ts).
-const rawBuffer = Buffer.from('raw image data');
+const stubBitmap = (properties: Partial<Bitmap>) =>
+  ({ width: 100, height: 100, isTransparent: false, [Symbol.dispose]: () => {}, ...properties }) as Bitmap;
+const rawBitmap = stubBitmap({});
 
 describe('MediaService (image adjust)', () => {
   let sut: MediaService;
   let mocks: ServiceMocks;
-  let rawInfo: RawImageInfo;
 
   beforeEach(() => {
     ({ sut, mocks } = newTestService(MediaService));
-    rawInfo = { width: 100, height: 100, channels: 3 };
     mocks.person.getFaces.mockResolvedValue([]);
     mocks.ocr.getByAssetId.mockResolvedValue([]);
-    mocks.media.decodeImage.mockResolvedValue({ data: rawBuffer, info: rawInfo as OutputInfo });
-    mocks.media.getImageMetadata.mockResolvedValue({ width: 100, height: 100, isTransparent: false });
+    mocks.media.decodeImage.mockResolvedValue(rawBitmap);
+    mocks.media.getImageMetadata.mockResolvedValue({ width: 100, height: 100 });
   });
 
   const adjust = { exposure: 20, contrast: 0, saturation: 0, invert: true };
@@ -37,14 +36,11 @@ describe('MediaService (image adjust)', () => {
 
     expect(mocks.media.generateThumbnail).toHaveBeenCalledTimes(3);
     expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
-      { data: rawBuffer, info: rawInfo },
+      rawBitmap,
       expect.objectContaining({ edits: [], adjust }),
       expect.stringContaining('preview_edited.jpeg'),
     );
-    expect(mocks.media.generateThumbhash).toHaveBeenCalledWith(
-      { data: rawBuffer, info: rawInfo },
-      expect.objectContaining({ adjust }),
-    );
+    expect(mocks.media.generateThumbhash).toHaveBeenCalledWith(rawBitmap, expect.objectContaining({ adjust }));
     expect(mocks.asset.upsertFiles).toHaveBeenCalledWith(
       expect.arrayContaining([expect.objectContaining({ type: AssetFileType.Preview, isEdited: true })]),
     );
@@ -58,7 +54,7 @@ describe('MediaService (image adjust)', () => {
     await sut.handleAssetEditThumbnailGeneration({ id: asset.id });
 
     expect(mocks.media.generateThumbnail).toHaveBeenCalledWith(
-      { data: rawBuffer, info: rawInfo },
+      rawBitmap,
       expect.objectContaining({ edits: [expect.objectContaining({ action: 'rotate' })], adjust }),
       expect.stringContaining('thumbnail_edited.webp'),
     );

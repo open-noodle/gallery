@@ -211,8 +211,9 @@
                     : primaryReason}
                 </span>
                 {#if person.reviewReasons.length > 1}
-                  <span class="flex-none text-[10px] font-medium text-gray-400">+{person.reviewReasons.length - 1}</span
-                  >
+                  <span class="flex-none text-[10px] font-medium text-gray-400">
+                    +{person.reviewReasons.length - 1}
+                  </span>
                 {/if}
               </div>
             {:else}

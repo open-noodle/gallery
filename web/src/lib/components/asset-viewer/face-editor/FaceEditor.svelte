@@ -2,11 +2,10 @@
   import ImageThumbnail from '#lib/components/assets/thumbnail/ImageThumbnail.svelte';
   import type { FaceEditorSpace } from '#lib/gallery/asset-viewer/space-face-editor.ts';
   import { assetViewerManager } from '#lib/managers/asset-viewer-manager.svelte.ts';
-  import FaceCreateTagModal from '#lib/modals/CreateFaceModal.svelte';
-  import { executeMutation, queryClient } from '#lib/queries/client.ts';
+  import CreateFaceModal from '#lib/modals/CreateFaceModal.svelte';
+  import { createQuery, executeMutation } from '#lib/queries/client.ts';
   import { createFaceMutation } from '#lib/queries/face.query.ts';
   import { getAllPeopleQuery } from '#lib/queries/person.query.ts';
-  import { faceManager } from '#lib/stores/face.svelte.ts';
   import { getPeopleThumbnailUrl } from '#lib/utils.ts';
   import { getNaturalSize } from '#lib/utils/container-utils.ts';
   import {
@@ -18,7 +17,6 @@
   import { normalizeSearchString } from '#lib/utils/string-utils.ts';
   import { type PersonResponseDto } from '@immich/sdk';
   import { Button, Input, modalManager, shortcut, toastManager } from '@immich/ui';
-  import { createQuery } from '@tanstack/svelte-query';
   import { Canvas, InteractiveFabricObject, Rect } from 'fabric';
   import { clamp } from 'lodash-es';
   import { onDestroy, onMount, tick } from 'svelte';
@@ -40,10 +38,11 @@
   let faceSelectorEl: HTMLDivElement | undefined = $state();
   let scrollableListEl: HTMLDivElement | undefined = $state();
   let searchInputEl: HTMLInputElement | null = $state(null);
-  const query = createQuery(
-    () => ({ ...getAllPeopleQuery({ page: 1, size: 1000, withHidden: false }), staleTime: 0, enabled: !spaceFaces }),
-    () => queryClient,
-  );
+  const query = createQuery(() => ({
+    ...getAllPeopleQuery({ page: 1, size: 1000, withHidden: false }),
+    staleTime: 0,
+    enabled: !spaceFaces,
+  }));
   let spacePeople: PersonResponseDto[] = $state([]);
   const candidates = $derived(spaceFaces ? spacePeople : (query.data?.people ?? []));
 
@@ -265,7 +264,6 @@
 
     const onSuccess = async () => {
       await assetViewerManager.setAssetId(assetId);
-      faceManager.clear();
     };
 
     await executeMutation(createFaceMutation, [{ assetFaceCreateDto: { assetId, personId: person.id, ...data } }], {
@@ -288,7 +286,7 @@
 
       const created = spaceFaces
         ? await spaceFaces.create(data)
-        : await modalManager.show(FaceCreateTagModal, { assetId, ...data, previewUrl: getFacePreviewUrl(data) });
+        : await modalManager.show(CreateFaceModal, { assetId, ...data, previewUrl: getFacePreviewUrl(data) });
       if (!created) {
         return;
       }

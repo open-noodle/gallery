@@ -256,9 +256,9 @@
             {#each Object.entries(fileTypeLabels) as [key, label] (key)}
               <div class="flex flex-col">
                 <span class="text-gray-500 dark:text-gray-400">{label}</span>
-                <span class="font-medium"
-                  >{(estimate.fileCounts as unknown as Record<string, number>)[key]?.toLocaleString() ?? 0}</span
-                >
+                <span class="font-medium">
+                  {(estimate.fileCounts as unknown as Record<string, number>)[key]?.toLocaleString() ?? 0}
+                </span>
               </div>
             {/each}
             <div class="flex flex-col">
@@ -285,9 +285,9 @@
           </label>
 
           <div class="flex flex-col gap-1">
-            <label for="concurrency-slider" class="text-sm font-medium"
-              >{$t('admin.storage_migration_concurrency', { values: { value: concurrency } })}</label
-            >
+            <label for="concurrency-slider" class="text-sm font-medium">
+              {$t('admin.storage_migration_concurrency', { values: { value: concurrency } })}
+            </label>
             <input
               id="concurrency-slider"
               type="range"
@@ -296,9 +296,9 @@
               bind:value={concurrency}
               class="w-full max-w-xs accent-primary"
             />
-            <span class="text-xs text-gray-500 dark:text-gray-400"
-              >{$t('admin.storage_migration_concurrency_help')}</span
-            >
+            <span class="text-xs text-gray-500 dark:text-gray-400">
+              {$t('admin.storage_migration_concurrency_help')}
+            </span>
           </div>
         </div>
       </section>
@@ -314,9 +314,9 @@
             {starting ? $t('admin.storage_migration_starting') : $t('admin.storage_migration_start_heading')}
           </Button>
           {#if status?.isActive}
-            <span class="text-sm font-medium text-yellow-600 dark:text-yellow-400"
-              >{$t('admin.storage_migration_active')}</span
-            >
+            <span class="text-sm font-medium text-yellow-600 dark:text-yellow-400">
+              {$t('admin.storage_migration_active')}
+            </span>
           {:else if (estimate?.fileCounts.total ?? 0) === 0}
             <span class="text-sm text-gray-500 dark:text-gray-400">{$t('admin.storage_migration_no_files')}</span>
           {/if}

@@ -28,7 +28,7 @@ describe('requireElevatedPermission', () => {
         quotaUsageInBytes: 0,
         quotaSizeInBytes: null,
       },
-      session: { id: newUuid(), hasElevatedPermission: false },
+      session: { id: newUuid(), hasElevatedPermission: false, explicit: true },
     };
 
     expect(() => requireElevatedPermission(auth)).toThrow(UnauthorizedException);
@@ -60,7 +60,7 @@ describe('requireElevatedPermission', () => {
         quotaUsageInBytes: 0,
         quotaSizeInBytes: null,
       },
-      session: { id: newUuid(), hasElevatedPermission: true },
+      session: { id: newUuid(), hasElevatedPermission: true, explicit: true },
     };
 
     expect(() => requireElevatedPermission(auth)).not.toThrow();

@@ -369,7 +369,7 @@ test.describe.serial('Face Cleanup', () => {
     // post-undo assertion below) means this test's outcome never depends on running first/alone.
     const verdictRow = page
       .locator('[data-testid="resolution-row"][data-source="cleanup"]')
-      .filter({ hasText: owner.name });
+      .filter({ hasText: owner.name! });
     await expect(verdictRow.first()).toBeVisible({ timeout: 10_000 });
 
     await verdictRow.first().locator('[data-testid="undo-button"]').click();
@@ -868,7 +868,7 @@ test.describe.serial('Face Cleanup', () => {
     // assert a thumbnail on some other test's row and pass while this one's rendered nothing. Filtered on the
     // SUSPECTED OWNER, not the cluster: a "keep here" records "this face is not <owner>", so the owner's name
     // is what the row renders (the undo test above scopes the same way).
-    const row = page.locator('[data-testid="resolution-row"]').filter({ hasText: owner.name }).first();
+    const row = page.locator('[data-testid="resolution-row"]').filter({ hasText: owner.name! }).first();
     await expect(row).toBeVisible({ timeout: 15_000 });
     const rowImg = row.locator('img').first();
     await expect(rowImg).toHaveAttribute('src', /.+/);

@@ -1,4 +1,8 @@
+import { queryClient } from '#lib/queries/client.ts';
+import { getFacesQuery } from '#lib/queries/face.query.ts';
+import { QueryKeys } from '#lib/queries/query-keys.ts';
 import { renderWithTooltips } from '#test/unit/helpers.ts';
+import type { AssetFaceResponseDto } from '@immich/sdk';
 import { createRawSnippet } from 'svelte';
 import { addMessages } from 'svelte-i18n';
 import { expect } from 'vitest';
@@ -55,8 +59,6 @@ vi.mock('@immich/ui', async (importOriginal) => ({
   modalManager: { show: showModal, showDialog },
 }));
 vi.mock('#lib/utils/handle-error.ts', () => ({ handleError }));
-const faceManagerMock = vi.hoisted(() => ({ facesByPersonId: new Map<string, { id: string }[]>() }));
-vi.mock('#lib/stores/face.svelte.ts', () => ({ faceManager: faceManagerMock }));
 
 const seekViewerVideo = vi.hoisted(() => vi.fn());
 vi.mock('#lib/gallery/asset-viewer/video-seek.ts', async (importOriginal) => ({
@@ -402,7 +404,10 @@ describe('VideoFaceSightings', () => {
     describe('moving to a person who already has a face in the video', () => {
       beforeEach(() => {
         getAssetFaceSightings.mockResolvedValue({ sightings: [early, late] });
-        faceManagerMock.facesByPersonId = new Map([['person-bob', [{ id: 'face-bob' }]]]);
+        queryClient.setQueryData(getFacesQuery('asset-1').queryKey, [
+          { id: 'face-1', person: { id: 'person-alice' } },
+          { id: 'face-bob', person: { id: 'person-bob' } },
+        ] as AssetFaceResponseDto[]);
         showModal.mockResolvedValue([{ id: 'person-bob', name: 'Bob' }]);
         sdk.moveAssetFaceSighting.mockResolvedValue({ sightings: [early], targetSightings: [late] });
         sdk.splitAssetFaceSighting.mockResolvedValue({ faceId: 'new-face', sightings: [early] });
@@ -410,7 +415,7 @@ describe('VideoFaceSightings', () => {
       });
 
       afterEach(() => {
-        faceManagerMock.facesByPersonId = new Map();
+        queryClient.removeQueries({ queryKey: QueryKeys.faces() });
       });
 
       it('joins that face instead of making one, and moves it back on undo', async () => {

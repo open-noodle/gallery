@@ -6,6 +6,8 @@ use native_core::image::{self, Decode, Transform};
 use native_core::io::{Dimensions, Encode, Source};
 use native_core::vips;
 
+pub mod gallery;
+
 #[napi]
 pub fn version() -> &'static str {
     native_core::version()

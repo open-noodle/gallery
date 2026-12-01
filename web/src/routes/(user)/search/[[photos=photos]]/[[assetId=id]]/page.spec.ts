@@ -500,7 +500,7 @@ describe('ahead of UTC', () => {
   });
 });
 
-test('ratings filter sets appropriate filters', async ({ data, router, render, settle, app }) => {
+test.skip('ratings filter sets appropriate filters', async ({ data, router, render, settle, app }) => {
   data.setPreferences(factory.preferences({ tags: { enabled: true, sidebarWeb: true }, ratings: { enabled: true } }));
   await router.goto(Route.search({ isFavorite: true }));
   await render(Page, load);

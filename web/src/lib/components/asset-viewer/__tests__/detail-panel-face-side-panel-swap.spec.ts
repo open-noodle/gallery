@@ -1,3 +1,4 @@
+import { assetFacesOf } from '#lib/gallery/__mocks__/asset-faces.ts';
 import { renderInViewerSpace } from '#lib/gallery/viewer-space.test-helpers.ts';
 import { factory } from '#test/unit/factories.ts';
 import { renderWithTooltips } from '#test/unit/helpers.ts';
@@ -56,8 +57,6 @@ vi.mock('@immich/sdk', async (importOriginal) => {
 });
 
 vi.mock('#lib/utils/people-utils.js', () => ({ zoomImageToBase64: zoomImageToBase64Mock }));
-
-vi.mock('#lib/stores/face.svelte.js', () => ({ faceManager: faceManagerMock }));
 
 vi.mock('#lib/managers/auth-manager.svelte.js', () => ({ authManager: authManagerMock }));
 
@@ -136,7 +135,11 @@ describe('DetailPanel face side-panel wiring (Slice 8 gap closure)', () => {
       type: AssetTypeEnum.Image,
     });
 
-    await renderInViewerSpace(DetailPanel, { asset, currentAlbum: null }, { spaceId: 'space-1' });
+    await renderInViewerSpace(
+      DetailPanel,
+      { assetFaces: assetFacesOf(faceManagerMock), asset, currentAlbum: null },
+      { spaceId: 'space-1' },
+    );
 
     await expect.element(page.getByTestId('space-person-side-panel-stub')).toBeInTheDocument();
     expect(page.getByTestId('person-side-panel-stub').query()).toBeNull();
@@ -149,7 +152,11 @@ describe('DetailPanel face side-panel wiring (Slice 8 gap closure)', () => {
   it('renders PersonSidePanel and NOT SpacePersonSidePanel for the asset owner, even inside a space', async () => {
     const asset = factory.asset({ id: 'asset-1', ownerId: 'owner-1', canEdit: true, type: AssetTypeEnum.Image });
 
-    await renderInViewerSpace(DetailPanel, { asset, currentAlbum: null }, { spaceId: 'space-1' });
+    await renderInViewerSpace(
+      DetailPanel,
+      { assetFaces: assetFacesOf(faceManagerMock), asset, currentAlbum: null },
+      { spaceId: 'space-1' },
+    );
 
     await expect.element(page.getByTestId('person-side-panel-stub')).toBeInTheDocument();
     expect(page.getByTestId('space-person-side-panel-stub').query()).toBeNull();
@@ -166,7 +173,7 @@ describe('DetailPanel face side-panel wiring (Slice 8 gap closure)', () => {
       type: AssetTypeEnum.Image,
     });
 
-    await renderWithTooltips(DetailPanel, { asset, currentAlbum: null });
+    await renderWithTooltips(DetailPanel, { assetFaces: assetFacesOf(faceManagerMock), asset, currentAlbum: null });
 
     await expect.element(page.getByTestId('person-side-panel-stub')).toBeInTheDocument();
     expect(page.getByTestId('space-person-side-panel-stub').query()).toBeNull();
