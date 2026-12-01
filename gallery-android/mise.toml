@@ -26,3 +26,15 @@ run = [
 [tasks."smoke:managed"]
 description = "The smoke test on Android 11, 14 and 16 emulators that Gradle creates"
 run = "./gradlew :bench:allGroupBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.bench.SmokeTest"
+
+[tasks.bench]
+description = "Run the in-app benchmark three times on devices: mise bench TAG SERIAL [SERIAL...]"
+run = "python3 tools/bench.py"
+
+[tasks."bench:check"]
+description = "Hold a benchmark's results to the budgets and the baseline: mise bench:check TAG"
+run = "python3 tools/compare.py check"
+
+[tasks.startup]
+description = "Measure cold start of the release build on the connected device"
+run = "./gradlew :bench:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.bench.StartupBenchmark"

@@ -1,0 +1,448 @@
+#!/usr/bin/env python3
+"""The performance gate (specs/2026-12-01-native-android-app-design.md, section 9).
+
+  compare.py check TAG [--baseline TAG]   medians against bench/budgets.toml and against the baseline beyond the noise
+  compare.py noise TAG                    measures the noise of ten runs of one build into bench/noise.toml
+  compare.py ci --base REF                what CI runs: a branch that touches watched paths has results, and they pass
+
+Exits with 0 when everything passes, 1 when something fails, 2 when there is nothing to compare.
+"""
+import argparse
+import fnmatch
+import hashlib
+import itertools
+import json
+import math
+import pathlib
+import re
+import statistics
+import subprocess
+import sys
+import tomllib
+
+BENCH = pathlib.Path(__file__).resolve().parent.parent / 'bench'
+CLASSES = ('phone', 'tablet')
+ENOUGH = 3
+
+# What a scene is compared by. gap: longest time without a frame, ms. over33: percent of frames over 33 ms. total, ui and
+# issue: 95th percentiles, ms. stalls: main-thread stalls. objects: allocations per frame in our drawing code.
+TIMED = ('gap', 'over33', 'total', 'ui', 'issue')
+COUNTED = ('stalls', 'objects')
+UNITS = {'gap': 'ms', 'over33': '%', 'total': 'ms', 'ui': 'ms', 'issue': 'ms', 'stalls': '', 'objects': '/frame', 'pss': 'MB', 'wait': 'ms'}
+
+
+class Unusable(Exception):
+    """Nothing to compare: not a pass, not a regression."""
+
+
+def load_toml(path):
+    try:
+        return tomllib.loads(pathlib.Path(path).read_text())
+    except (OSError, tomllib.TOMLDecodeError) as e:
+        raise Unusable(f'{path}: {e}')
+
+
+# ---- reading runs -----------------------------------------------------------------------------------------------------
+
+
+class Run:
+    def __init__(self, path):
+        self.path = path
+        self.name = f'{path.parent.parent.name}/{path.parent.name}/{path.name}'
+        try:
+            records = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+        except (OSError, ValueError) as e:
+            raise Unusable(f'{path}: {e}')
+        self.records = records
+        self.complete = bool(records) and records[-1] == {'type': 'result', 'ok': True}
+        self.device = next((r for r in records if r['type'] == 'device'), {})
+        self.facts = next((r['facts'] for r in records if r['type'] == 'start'), {})
+        self.kind = self.device.get('class', '?')
+        self.screen = {k: self.facts.get(k) for k in ('window', 'density', 'hz')}
+        self.kinds = {r['name']: r['kind'] for r in records if r['type'] == 'scene'}
+        self.metrics = self._metrics()
+
+    def _metrics(self):
+        """{scene: {metric: value}}, the worse of the timed passes."""
+        out = {}
+
+        def worst(scene, metric, value):
+            m = out.setdefault(scene, {})
+            m[metric] = max(m.get(metric, -math.inf), value)
+
+        for r in self.records:
+            if r['type'] == 'scene' and r['counted']:
+                d = r.get('drawing')
+                if d and d['frames']:
+                    worst(r['name'], 'objects', d['objects'] / d['frames'])
+            elif r['type'] == 'scene':
+                worst(r['name'], 'gap', r['gap'])
+                worst(r['name'], 'over33', 100 * r['over33'] / max(1, r['frames']))
+                for stage in ('total', 'ui', 'issue'):
+                    worst(r['name'], stage, r[stage][1])
+                worst(r['name'], 'stalls', len(r['stalls']))
+            elif r['type'] == 'wait':
+                worst(f"wait: {r['name']}", 'wait', math.inf if r['timedOut'] else r['ms'])
+            elif r['type'] == 'meminfo':
+                worst('(whole run)', 'pss', r['pssMb'])
+            elif r['type'] == 'memory':
+                worst('(whole run)', 'pss', r['pssMb'])
+        return out
+
+
+class Results:
+    """One device's runs of one tag."""
+
+    def __init__(self, runs):
+        self.runs = runs
+        self.kind = runs[0].kind
+        self.model = runs[0].device.get('model', '?')
+        self.kinds = {}
+        for r in runs:
+            self.kinds.update(r.kinds)
+        names = list(dict.fromkeys(name for r in runs for name in r.metrics))
+        # A scene that one run lacks is missing: a median of the rest would hide what made it disappear.
+        self.missing = [n for n in names if any(n not in r.metrics for r in runs)]
+        self.median = {
+            n: {m: statistics.median(r.metrics[n].get(m, math.inf) for r in runs) for m in runs[0].metrics[n]}
+            for n in names if n not in self.missing
+        }
+
+
+def read_tag(results, tag):
+    """{class: Results}, whatever the devices are called."""
+    root = pathlib.Path(results) / tag
+    out, broken = {}, []
+    for device in sorted(p for p in root.iterdir() if p.is_dir()) if root.is_dir() else []:
+        runs = [Run(p) for p in sorted(device.glob('run-*.jsonl'), key=number)]
+        broken += [f'{r.name} is not a finished run' for r in runs if not r.complete]
+        runs = [r for r in runs if r.complete]
+        if not runs:
+            continue
+        if len({r.kind for r in runs}) > 1 or runs[0].kind in out:
+            raise Unusable(f'{tag}: two devices of one class in {device.name}')
+        out[runs[0].kind] = Results(runs)
+    if not out:
+        raise Unusable(f'no results for {tag} in {results}')
+    return out, broken
+
+
+def number(path):
+    return int(re.search(r'(\d+)', path.stem).group(1))
+
+
+# ---- judging ----------------------------------------------------------------------------------------------------------
+
+
+class Verdict:
+    def __init__(self):
+        self.failures, self.notes = [], []
+
+    def fail(self, device, scene, text):
+        self.failures.append(f'FAIL {device:6} {scene:18} {text}')
+
+    def note(self, text):
+        self.notes.append(text)
+
+
+def budget(budgets, device, scene, kind, metric):
+    own = budgets.get(device, {}).get('scenes', {}).get(scene, {})
+    limit = own.get(metric, budgets['kinds'][kind].get(metric) if kind else None)
+    return limit
+
+
+def misses(metric, value, limit):
+    """Percentages stay under their budget. Gaps come in whole frames, four of which are 33.3 ms: they count in whole ms."""
+    if metric == 'over33':
+        return value >= limit
+    return (round(value) if metric == 'gap' else value) > limit
+
+
+def noise_of(noise, budgets, device, scene, metric):
+    return max(budgets.get('floors', {}).get(metric, 0), noise.get(device, {}).get(scene, {}).get(metric, 0))
+
+
+def judge(new, old, budgets, noise, verdict, classes=CLASSES):
+    """Both are {class: Results}; `old` may lack a device."""
+    for device in classes:
+        if device not in new:
+            verdict.fail(device, '', f'no results from a {device}')
+            continue
+        n = new[device]
+        if len(n.runs) < ENOUGH:
+            verdict.fail(device, '', f'{len(n.runs)} runs, the gate takes the median of {ENOUGH}')
+            continue
+        for kind in set(n.kinds.values()):
+            if kind not in budgets['kinds']:
+                raise Unusable(f'no budget for scenes of kind {kind}')
+        for r in n.runs:
+            if r.facts.get('debuggable') != 'false':
+                verdict.fail(device, '', f'{r.name} measured a debuggable build')
+        o = old.get(device)
+        if o:
+            comparable(device, n, o, verdict)
+        for scene in dict.fromkeys([*(o.median if o else {}), *(o.missing if o else []), *n.missing]):
+            if scene not in n.median:
+                verdict.fail(device, scene, 'missing' if scene not in n.missing else 'missing from at least one run')
+        for scene, metrics in n.median.items():
+            judge_scene(device, scene, metrics, n, o, budgets, noise, verdict)
+
+
+def comparable(device, n, o, verdict):
+    screens = {tuple(r.screen.items()) for r in n.runs + o.runs}
+    if len(screens) > 1 or n.model != o.model:
+        shown = ', '.join(sorted({f"{r.device.get('model')} {r.screen['window']} {r.screen['hz']} Hz" for r in n.runs + o.runs}))
+        verdict.fail(device, '', f'not the same device and screen as the baseline: {shown}')
+    if {r.device.get('fingerprint') for r in n.runs} != {r.device.get('fingerprint') for r in o.runs}:
+        verdict.note(f'{device}: the system was updated since the baseline')
+    variants = {r.facts.get('variant') for r in n.runs} - {r.facts.get('variant') for r in o.runs}
+    if variants:
+        verdict.note(f'{device}: variant {", ".join(map(str, variants))}, which the baseline is not')
+
+
+def judge_scene(device, scene, metrics, n, o, budgets, noise, verdict):
+    kind = n.kinds.get(scene)
+    old = o.median.get(scene) if o else None
+    for metric, value in metrics.items():
+        unit = UNITS[metric]
+        if metric == 'wait' and value == math.inf:
+            verdict.fail(device, scene, 'gave up waiting')
+            continue
+        limit = budgets.get(device, {}).get('pss') if metric == 'pss' else budget(budgets, device, scene, kind, metric)
+        if limit is not None and misses(metric, value, limit):
+            verdict.fail(device, scene, f'{metric} {value:.4g}{unit}, budget {limit:g}{unit}')
+        if old is None or metric not in old or metric in COUNTED:
+            continue
+        room = noise_of(noise, budgets, device, scene, metric)
+        if value > old[metric] + room:
+            verdict.fail(device, scene, f'{metric} {value:.4g}{unit}, baseline {old[metric]:.4g} and noise {room:.3g}')
+
+
+# ---- showing ----------------------------------------------------------------------------------------------------------
+
+
+def table(new, old, noise, budgets):
+    """One row a scene. Each cell: value, and in brackets how far from the baseline in units of what noise explains."""
+    for device in CLASSES:
+        if device not in new:
+            continue
+        n, o = new[device], old.get(device)
+        print(f'\n{device}: {n.model}, {len(n.runs)} runs' + (f', baseline {len(o.runs)} runs' if o else ', no baseline'))
+        print(f"  {'scene':20}" + ''.join(f'{m + " " + UNITS[m]:>17}' for m in TIMED) + f"{'stalls':>8}{'objects':>9}")
+        for scene, metrics in n.median.items():
+            was = o.median.get(scene, {}) if o else {}
+            if 'gap' not in metrics:
+                for m, v in metrics.items():
+                    room = noise_of(noise, budgets, device, scene, m)
+                    print(f'  {scene:20}{cell(v, was.get(m), room):>17} {m} {UNITS[m]}')
+                continue
+            row = ''.join(f'{cell(metrics[m], was.get(m), noise_of(noise, budgets, device, scene, m)):>17}' for m in TIMED)
+            new_scene = '  new' if o and not was else ''
+            objects = f"{metrics['objects']:.2f}" if 'objects' in metrics else '-'
+            print(f"  {scene:20}{row}{metrics['stalls']:>8g}{objects:>9}{new_scene}")
+
+
+def cell(value, was, room):
+    if was is None:
+        return f'{value:.1f}'
+    return f'{value:.1f} ({value - was:+.1f}/{room:.1f})'
+
+
+def show(verdict):
+    print()
+    for line in verdict.notes:
+        print(f'note {line}')
+    for line in verdict.failures:
+        print(line)
+    print('FAIL' if verdict.failures else 'PASS')
+    return 1 if verdict.failures else 0
+
+
+# ---- commands ---------------------------------------------------------------------------------------------------------
+
+
+def check(bench, tag, baseline=None):
+    budgets = load_toml(bench / 'budgets.toml')
+    noise = load_toml(bench / 'noise.toml') if (bench / 'noise.toml').exists() else {}
+    baseline = baseline or budgets['gate']['baseline']
+    verdict = Verdict()
+    new, broken = read_tag(bench / 'results', tag)
+    old, _ = read_tag(bench / 'results', baseline)
+    for b in broken:
+        verdict.fail('', '', b)
+    judge(new, old, budgets, noise, verdict)
+    print(f'{tag} against {baseline}. Each cell: median of the runs, and (change from the baseline/what noise explains).')
+    table(new, old, noise, budgets)
+    return show(verdict)
+
+
+def spread(values, pick=ENOUGH):
+    """How much worse the median of `pick` runs can look than that of `pick` others of the same build: the 99th percentile
+    over every two disjoint picks."""
+    differences = []
+    indices = range(len(values))
+    for a in itertools.combinations(indices, pick):
+        rest = [k for k in indices if k not in a]
+        ma = statistics.median(values[k] for k in a)
+        for b in itertools.combinations(rest, pick):
+            differences.append(abs(ma - statistics.median(values[k] for k in b)))
+    differences.sort()
+    return differences[math.ceil(.99 * len(differences)) - 1]
+
+
+def noise_command(bench, tag):
+    results, broken = read_tag(bench / 'results', tag)
+    lines = [f'# Written by `tools/compare.py noise {tag}`. How far two medians of {ENOUGH} of one build are apart, 99th percentile.']
+    counts = {len(r.runs) for r in results.values()}
+    if broken or min(counts) < 2 * ENOUGH:
+        raise Unusable(f'{tag}: the noise needs at least {2 * ENOUGH} finished runs, better ten. {" ".join(broken)}')
+    lines += [f'tag = "{tag}"', f'runs = {min(counts)}']
+    for device in CLASSES:
+        if device not in results:
+            continue
+        r = results[device]
+        if r.missing:
+            raise Unusable(f'{tag}: {", ".join(r.missing)} missing from at least one run')
+        print(f'\n{device}: {r.model}, {len(r.runs)} runs. median, lowest to highest, noise')
+        for scene, metrics in r.median.items():
+            lines += ['', f'[{device}."{scene}"]']
+            row = []
+            for m in metrics:
+                if m in COUNTED:
+                    continue
+                values = [run.metrics[scene][m] for run in r.runs]
+                if math.inf in values:
+                    raise Unusable(f'{tag}: {scene} gave up waiting in {values.count(math.inf)} runs')
+                s = spread(values)
+                # Rounded up, so that rounding never makes the measured noise a regression.
+                lines.append(f'{m} = {math.ceil(s * 100) / 100:g}')
+                row.append(f'{m} {metrics[m]:.1f}, {min(values):.1f} to {max(values):.1f}, {s:.2f}')
+            print(f'  {scene:20} ' + ' | '.join(row))
+    (bench / 'noise.toml').write_text('\n'.join(lines) + '\n')
+    return 0
+
+
+# ---- CI ---------------------------------------------------------------------------------------------------------------
+
+
+def git(root, *args):
+    r = subprocess.run(['git', *args], cwd=root, capture_output=True, text=True)
+    if r.returncode:
+        raise Unusable(f'git {" ".join(args)}: {r.stderr.strip()}')
+    return r.stdout
+
+
+def watched(path, globs):
+    """`path` from the repository's root; globs from gallery-android. `**` is any depth."""
+    prefix = 'gallery-android/'
+    return path.startswith(prefix) and any(fnmatch.fnmatchcase(path[len(prefix):], g.replace('**', '*')) for g in globs)
+
+
+def sources_digest(root, ref, globs):
+    """What the watched files hold. Unlike a commit id it survives a rebase."""
+    h = hashlib.sha256()
+    for line in git(root, 'ls-tree', '-r', '-z', ref, '--', 'gallery-android').split('\0'):
+        if line and watched(line.split('\t', 1)[1], globs):
+            h.update(line.encode() + b'\0')
+    return h.hexdigest()[:16]
+
+
+def ci(bench, base, head='HEAD'):
+    root = pathlib.Path(git(bench, 'rev-parse', '--show-toplevel').strip())
+    budgets = load_toml(bench / 'budgets.toml')
+    noise = load_toml(bench / 'noise.toml') if (bench / 'noise.toml').exists() else {}
+    globs = budgets['ci']['watch']
+    fork = git(root, 'merge-base', base, head).strip()
+    changed = [p for p in git(root, 'diff', '--name-only', '-z', fork, head).split('\0') if p]
+    touched = [p for p in changed if watched(p, globs)]
+    if not touched:
+        print('No drawing, image, database, motion or background code changed: no results needed.')
+        return 0
+    results = bench.resolve().relative_to(root.resolve()) / 'results'
+    digest = sources_digest(root, head, globs)
+    tags = {pathlib.PurePath(p).relative_to(results).parts[0] for p in changed if p.startswith(f'{results}/') and p.endswith('.jsonl')}
+    tags = {t for t in tags if (bench / 'results' / t).is_dir()}
+    print('Changed:', *touched[:8], *(['and more'] if len(touched) > 8 else []), sep='\n  ')
+
+    verdict = Verdict()
+    baseline = base_baseline(root, fork, bench)
+    if baseline:
+        edited = [p for p in changed if p.startswith(f'{results}/{baseline}/')]
+        if edited:
+            verdict.fail('', '', f'the baseline {baseline} was edited: {edited[0]}')
+    else:
+        baseline = budgets['gate']['baseline']
+    old = read_tag(bench / 'results', baseline)[0]
+
+    current = {}
+    for tag in sorted(tags):
+        found, broken = read_tag(bench / 'results', tag)
+        why = unfit(found, digest)
+        if why:
+            print(f'{tag} does not count: {why}')
+        else:
+            current[tag] = found
+            for b in broken:
+                verdict.fail('', '', b)
+    if not current:
+        verdict.fail('', '', 'no committed results of the code as it is now, from both devices. '
+                     'Run tools/bench.py on each after the last change and commit the results.')
+    for tag, found in current.items():
+        print(f'\n{tag} against {baseline}')
+        table(found, old, noise, budgets)
+        judge(found, old, budgets, noise, verdict)
+    return show(verdict)
+
+
+def unfit(found, digest):
+    for results in found.values():
+        for r in results.runs:
+            d = r.device
+            if d.get('sources') != digest:
+                return f'{r.name} measured other sources'
+            if d.get('dirty'):
+                return f'{r.name} measured uncommitted changes'
+            if not d.get('built'):
+                return f'{r.name} measured an APK built elsewhere'
+            if d.get('extras') or d.get('only'):
+                return f'{r.name} was not a plain run'
+    return None
+
+
+def base_baseline(root, fork, bench):
+    """The baseline of the base: a branch may propose a new one, but is held to the old."""
+    path = bench.resolve().relative_to(root.resolve()) / 'budgets.toml'
+    try:
+        name = tomllib.loads(git(root, 'show', f'{fork}:{path}'))['gate']['baseline']
+        git(root, 'cat-file', '-e', f'{fork}:{path.parent}/results/{name}')
+        return name
+    except Unusable:
+        return None
+
+
+def main(argv):
+    p = argparse.ArgumentParser(prog='compare.py', description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument('--bench', type=pathlib.Path, default=BENCH, help=argparse.SUPPRESS)
+    sub = p.add_subparsers(dest='command', required=True)
+    c = sub.add_parser('check')
+    c.add_argument('tag')
+    c.add_argument('--baseline')
+    c = sub.add_parser('noise')
+    c.add_argument('tag')
+    c = sub.add_parser('ci')
+    c.add_argument('--base', required=True)
+    c.add_argument('--head', default='HEAD')
+    a = p.parse_args(argv)
+    try:
+        if a.command == 'check':
+            return check(a.bench, a.tag, a.baseline)
+        if a.command == 'noise':
+            return noise_command(a.bench, a.tag)
+        return ci(a.bench, a.base, a.head)
+    except Unusable as e:
+        print(e, file=sys.stderr)
+        return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

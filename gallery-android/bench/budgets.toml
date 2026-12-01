@@ -1,0 +1,99 @@
+# Section 9 of specs/2026-12-01-native-android-app-design.md, for tools/compare.py. A median of three runs, each the worse of
+# its two timed passes, must stay within these.
+#   gap      longest time without a frame, ms
+#   over33   percent of frames over 33 ms, to stay under
+#   stalls   main-thread stalls over 120 ms
+#   objects  allocations per frame in our drawing code
+#   pss      peak memory in front, MB
+
+[gate]
+# The results every other tag is compared with. Moving it takes a reason: CI holds a branch to its base's baseline.
+baseline = "slice-3"
+
+[ci]
+# A branch that changes one of these, seen from gallery-android, commits results from both devices.
+watch = [
+  "ui/timeline/src/main/**",
+  "ui/motion/src/main/**",
+  "ui/design/src/main/**",
+  "core/image/src/main/**",
+  "core/db/src/main/**",
+  "core/sync/src/main/**",
+  "core/backup/src/main/**",
+  "core/media/src/main/**",
+  "feature/*/src/main/**",
+  "bench/probe/src/main/**",
+  "bench/host/src/main/**",
+]
+
+[kinds.grid]
+gap = 50
+over33 = 1.0
+stalls = 0
+objects = 0
+
+[kinds.transition]
+gap = 33
+over33 = 1.0
+stalls = 0
+objects = 0
+
+[kinds.viewer]
+gap = 33
+stalls = 0
+objects = 0
+
+# Years and Months: no worse than the prototype's 6-months-density run, per scene below, until slice 14 improves on them.
+[kinds.overview]
+gap = 50
+stalls = 0
+objects = 0
+
+[phone]
+pss = 600
+
+[phone.scenes."fling months"]
+gap = 25
+over33 = 5.1
+[phone.scenes."pinch months"]
+gap = 42
+over33 = 5.4
+[phone.scenes."fling years"]
+gap = 25
+over33 = 5.1
+[phone.scenes."pinch years"]
+gap = 33
+over33 = 2.3
+[phone.scenes."switching"]
+gap = 42
+over33 = 5.6
+
+[tablet]
+pss = 800
+
+[tablet.scenes."fling months"]
+gap = 25
+over33 = 4.2
+[tablet.scenes."pinch months"]
+gap = 50
+over33 = 12.4
+[tablet.scenes."fling years"]
+gap = 25
+over33 = 5.5
+[tablet.scenes."pinch years"]
+gap = 42
+over33 = 7.0
+[tablet.scenes."switching"]
+gap = 50
+over33 = 4.6
+
+# The least a difference has to be before it can be a regression, whatever the ten runs of one build say. One frame at 120 Hz
+# for gaps, which only come in whole frames.
+[floors]
+gap = 8.4
+over33 = 0.3
+total = 1.0
+ui = 0.5
+issue = 0.5
+pss = 25
+wait = 100

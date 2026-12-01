@@ -6,7 +6,7 @@ Flutter app as `de.opennoodle.gallery.preview` (`.debug` for debug builds).
 
 ## Build
 
-Needs JDK 21, Node and `jq` on the PATH (mise provides the first two), and an Android SDK in `ANDROID_HOME`.
+Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first two), and an Android SDK in `ANDROID_HOME`.
 
 | | |
 | --- | --- |
@@ -14,10 +14,31 @@ Needs JDK 21, Node and `jq` on the PATH (mise provides the first two), and an An
 | `./gradlew check assembleDebug assembleRelease` | the full gate, what CI runs |
 | `mise //gallery-android:smoke` | smoke test on the connected device |
 | `./gradlew :app:generateReleaseBaselineProfile` | refresh the Baseline and Startup Profiles on a device |
+| `mise //gallery-android:startup` | cold start of the release build on the connected device (Macrobenchmark) |
 | `./gradlew :app:recordApkSize -Plabel=slice-N` | add the release size to `bench/apk-size.tsv` |
 
 A release build is signed with `GALLERY_PREVIEW_KEYSTORE`, `GALLERY_PREVIEW_KEYSTORE_PASSWORD`, `GALLERY_PREVIEW_KEY_ALIAS`
 and `GALLERY_PREVIEW_KEY_PASSWORD`, or with the debug key when the first is unset.
+
+## Performance gate (spec section 9)
+
+```bash
+tools/bench.py slice-N SERIAL [SERIAL...]   # three runs on each device, after the last commit that changes code
+tools/compare.py check slice-N              # budgets, and regressions beyond the noise
+git add bench/results/slice-N               # CI checks them: tools/compare.py ci --base main
+```
+
+- Devices are plugged in, unlocked and left alone. A locked screen, a touch, a crash, a missing scene or a throttling device
+  is an error (`run-N.failed.txt`), never a result. The run counts allocations in a third pass, which says nothing about time.
+- `bench/budgets.toml` holds the budgets and the paths that make results necessary, `bench/noise.toml` how far two medians
+  of three of one build are apart (`tools/compare.py noise TAG`, ten runs), `bench/results/TAG/MODEL/` the runs.
+- Results are tied to the content of the watched paths, so they survive a rebase and not a change to the code. Builds with
+  uncommitted changes, `--apk`, `--only` and `--extra` are for looking and do not count in CI.
+- `bench/probe` is the harness and knows no screen: a screen gives it a `SceneProvider`. `bench/host` is the sample it
+  measures until slice 13. `adb shell am start -n de.opennoodle.gallery.bench.host/.HostActivity` opens it to play with.
+- `bench/pure`: `PureBenchmark` times pure code in JVM tests, in CI (example: `RedactionBenchmark`).
+- JankStats logs one line per visit to an activity under `gallery-jank`, in debug builds and in
+  `:app:installBenchmarkRelease -Pgallery.probe`. Nothing is stored or sent, and no release contains it.
 
 ## Rules the build enforces
 
@@ -25,6 +46,7 @@ and `GALLERY_PREVIEW_KEY_PASSWORD`, or with the debug key when the first is unse
   `core:http`, `core:db` and `core:sync` hold no Android code.
 - **Motion** (`motionCheck`): springs, durations and haptics come from `ui:motion`.
 - **Android 11** (`androidApiCheck`): the plain modules compile against a JDK; nothing they call may be missing on API 30.
+- **No harness in a release** (`releaseContentsCheckRelease`): neither the benchmark harness nor JankStats.
 - **16 KB pages** (`nativeAlignmentCheckRelease`), Android lint and compiler warnings as errors.
 - **Strings**: `tr(S.some_key)`. `S` is generated from the merged and branded `i18n/`, so a missing key does not compile.
   New strings go in `i18n/gallery/` (see `AGENTS.md`, i18n), never in `res/values`.
