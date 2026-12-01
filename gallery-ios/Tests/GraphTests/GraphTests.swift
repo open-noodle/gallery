@@ -1,0 +1,71 @@
+import Foundation
+import Testing
+
+/// Holds every import to modules.json, and the plain modules to Foundation and the like (spec 4.1). SwiftPM alone lets a
+/// target import what a target it sees depends on.
+struct GraphTests {
+  struct Graph: Decodable {
+    let modules: [String: [String]]
+    let plain: [String]
+    let appleInPlain: [String]
+  }
+
+  static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+  static let graph = try! JSONDecoder().decode(Graph.self, from: Data(contentsOf: root.appendingPathComponent("modules.json")))
+
+  static func imports(_ source: String) -> [String] {
+    let kinds: Set<Substring> = ["struct", "class", "enum", "protocol", "func", "typealias", "var", "let"]
+    return source.split(separator: "\n").compactMap { line in
+      let words = line.split { $0 == " " || $0 == "\t" }
+      guard let at = words.firstIndex(of: "import"), at + 1 < words.count,
+            words[..<at].allSatisfy({ $0.hasPrefix("@") || ["public", "package", "internal", "fileprivate", "private"].contains($0) })
+      else { return nil }
+      let name = kinds.contains(words[at + 1]) && at + 2 < words.count ? words[at + 2] : words[at + 1]
+      return String(name.prefix { $0 != "." && $0 != ";" })
+    }
+  }
+
+  static func violations(module: String, source: String) -> [String] {
+    let allowed = Set(graph.modules[module] ?? [])
+    return imports(source).filter { name in
+      if graph.modules[name] != nil { return !allowed.contains(name) }
+      return graph.plain.contains(module) && !graph.appleInPlain.contains(name)
+    }
+  }
+
+  @Test func everyImportIsAllowed() throws {
+    let sources = Self.root.appendingPathComponent("Sources")
+    let modules = try FileManager.default.contentsOfDirectory(atPath: sources.path).filter { !$0.hasPrefix(".") }
+    #expect(Set(modules) == Set(Self.graph.modules.keys))
+    var files = 0
+    for module in modules {
+      let walk = FileManager.default.enumerator(at: sources.appendingPathComponent(module), includingPropertiesForKeys: nil)
+      for case let file as URL in try #require(walk) where file.pathExtension == "swift" {
+        files += 1
+        let found = Self.violations(module: module, source: try String(contentsOf: file, encoding: .utf8))
+        #expect(found.isEmpty, "\(module)/\(file.lastPathComponent) imports \(found)")
+      }
+    }
+    #expect(files >= modules.count)
+  }
+
+  @Test func aFeatureNeverSeesAnotherFeatureOrAnImplementation() {
+    let implementations: Set<String> = ["CoreDB", "CoreSync", "CoreDevice", "GalleryPhotos", "CoreHTTP"]
+    for (module, sees) in Self.graph.modules where module.hasPrefix("Feature") {
+      #expect(sees.allSatisfy { !$0.hasPrefix("Feature") && !implementations.contains($0) }, "\(module)")
+    }
+    for module in Self.graph.plain {
+      #expect((Self.graph.modules[module] ?? ["?"]).allSatisfy { Self.graph.plain.contains($0) }, "\(module)")
+    }
+  }
+
+  @Test func theCheckCanFail() {
+    #expect(Self.violations(module: "CoreModel", source: "import UIKit") == ["UIKit"])
+    #expect(Self.violations(module: "CoreDevice", source: "import Foundation\nimport Photos\n") == ["Photos"])
+    #expect(Self.violations(module: "FeatureConnect", source: "@testable import CoreDB") == ["CoreDB"])
+    #expect(Self.violations(module: "FeatureConnect", source: "public import struct CoreSync.Engine") == ["CoreSync"])
+    #expect(Self.violations(module: "CoreAPI", source: "  internal import CoreHTTP") == ["CoreHTTP"])
+    #expect(Self.violations(module: "FeatureConnect", source: "import SwiftUI\nimport CoreAPI").isEmpty)
+    #expect(Self.violations(module: "CoreModel", source: "// import UIKit").isEmpty)
+  }
+}

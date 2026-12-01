@@ -1,0 +1,21 @@
+{
+  "modules": {
+    "CoreModel": [],
+    "CoreAPI": ["CoreModel"],
+    "CoreHTTP": ["CoreModel", "CoreAPI"],
+    "CoreREST": ["CoreModel", "CoreAPI", "CoreHTTP"],
+    "CoreDB": ["CoreModel", "CoreAPI"],
+    "CoreSync": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreDB"],
+    "CoreDevice": ["CoreModel", "CoreAPI"],
+    "CoreBackup": ["CoreModel", "CoreAPI", "CoreHTTP"],
+    "GalleryPhotos": ["CoreModel", "CoreAPI", "CoreDevice"],
+    "GalleryImages": ["CoreModel", "CoreAPI", "CoreHTTP"],
+    "UIMotion": [],
+    "UIDesign": ["UIMotion"],
+    "UITimeline": ["CoreModel", "CoreAPI", "GalleryImages", "UIDesign", "UIMotion"],
+    "FeatureConnect": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "UIDesign", "UIMotion"],
+    "FeatureSettings": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "UIDesign", "UIMotion"]
+  },
+  "plain": ["CoreModel", "CoreAPI", "CoreHTTP", "CoreREST", "CoreDB", "CoreSync", "CoreDevice", "CoreBackup"],
+  "appleInPlain": ["Foundation", "CryptoKit", "Security", "Network", "Synchronization", "os"]
+}

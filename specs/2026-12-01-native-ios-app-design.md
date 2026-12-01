@@ -16,6 +16,7 @@ A native iOS and iPadOS app for Gallery (SwiftUI shell, our own timeline and vie
 | Owner | iOS-native shell, our own timeline, viewer and motion (approach A) |
 | Owner | The prototype is a solid thing to build upon |
 | Owner | One large spec that lists all features, in the Android order, so it can be implemented in one very long session. Not a copy of the Android spec, but nothing missing |
+| Owner | Goal: implement all slices; one that absolutely needs the owner's input is skipped for now |
 | Owner | Every decision in the prototype report's "Owner decisions" is a requirement |
 
 Goals and anti-goals are Android section 1, with VoiceOver for TalkBack. Two are worth repeating because they decide designs here: **no photo is ever lost or silently left behind**, and **a check mark always means "backed up"**.
@@ -141,7 +142,7 @@ Android 4.3 (index snapshots, never rows). The prototype's `Store` reads paralle
 
 Android 4.4, all ten rules, as changed by its slice 6b (`b2402c2e81d`):
 
-- A type or line that cannot be read is held back: not acked, no pruning, `SyncCompleteV1` not acked. **While something is held the sync does not count as complete for backup** (open on Android).
+- A type or line that cannot be read is held back: not acked, no pruning, `SyncCompleteV1` not acked. **While an asset type is held the sync does not count as complete for backup, and a reset's sweep never removes rows of a type that was held** (Android confirmed both as bugs of its own, 2026-12-01).
 - Space albums are requested from 5.2.0 on where declared, hidden ones from 5.6.0; Flutter's rule makes 5.1.0 to 5.2.2 answer 400 for the whole stream. Only the old test server shows this, no fixture does.
 - `reset: true` while nothing of this session is stored. The sweep runs in steps.
 - Declared sync types are remembered per account, because a failed `features` call would fall back to version rules and a reset would drop fork rows.

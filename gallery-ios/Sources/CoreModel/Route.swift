@@ -1,0 +1,17 @@
+/// Destinations, saved as ids so a stack survives the app being ended. Later slices add theirs.
+public enum Route: Hashable, Codable, Sendable {
+  case connect
+  case settings
+  case languageSettings
+  case advancedSettings
+  case headerSettings(origin: String)
+  case logs
+  /// `album` carries the likes and comments of an album link.
+  case asset(RemoteId, album: RemoteId? = nil)
+  case album(RemoteId)
+  case albumActivity(RemoteId)
+  case space(RemoteId)
+  case person(RemoteId)
+  /// Nil is today's lane.
+  case memory(RemoteId? = nil)
+}
