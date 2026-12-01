@@ -630,7 +630,7 @@ On `main`: 372 test files, about 3,170 cases (v4.0 has slightly more). Dart cann
 **New scenes:** viewer open, close, close after scrolling away; swipe; zoom; details drag; back preview and cancel; dock fold; tab cycle; drag select; remove 24 with reflow; search cycle; album open; sheet drag; deck throw; first wave; favorite burst; add-to flight; undo; upload ring and pop; shelves; memory open; widget open. Each idle and under load.
 
 1. Slice 3 ports the harness and measures noise (ten runs of one build) on the prototype's grid; it moves to the real grid in 13.
-2. Slices touching drawing, images, database, motion or background work commit before and after results from both devices. `bench/compare.py` takes the median of three and fails on a missed budget or a regression beyond the noise.
+2. Slices touching drawing, images, database, motion or background work commit before and after results from both devices. `tools/compare.py` takes the median of three and fails on a missed budget or a regression beyond the noise.
 3. CI cannot host real devices, and the emulator passed the design that hung them. CI checks the results exist and pass, and runs the device-independent part.
 4. Macrobenchmark and profiles for startup; JankStats local only. Injected touches skip the input pipeline, so touch latency is checked with a high-speed camera once per milestone.
 
