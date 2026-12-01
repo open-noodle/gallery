@@ -38,6 +38,7 @@ sealed interface Surface {
       is TimelineScope.DeviceAlbum -> DeviceAlbum
       is TimelineScope.Person -> Photos(Origin.Person)
       is TimelineScope.Place -> Photos(Origin.Place)
+      is TimelineScope.Map -> Photos(Origin.Map)
       is TimelineScope.Other -> Photos(if (scope.kind == "search") Origin.Search else Origin.Other)
       TimelineScope.Videos, TimelineScope.RecentlyAdded, TimelineScope.RecentlyTaken, is TimelineScope.RemoteAssets -> Photos(Origin.Other)
     }

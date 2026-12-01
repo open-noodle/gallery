@@ -3,7 +3,9 @@ package de.opennoodle.gallery.core.db
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.LibraryView
+import de.opennoodle.gallery.core.api.MapFilter
 import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.model.GeoBounds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -37,6 +39,7 @@ class LeavingTest {
         TimelineScope.Favorites, TimelineScope.Archive, TimelineScope.Trash, TimelineScope.Videos, TimelineScope.RecentlyTaken, TimelineScope.RecentlyAdded,
         TimelineScope.Partner(id("partner")), TimelineScope.Album(id("album 1")), TimelineScope.SpaceAlbum(id("space 0"), id("linked 1")),
         TimelineScope.Space(id("space 0")), TimelineScope.Person(id("person 0")), TimelineScope.Place("Berlin"), TimelineScope.RemoteAssets(List(15) { id("asset $it") }),
+        TimelineScope.Map(GeoBounds.World), TimelineScope.Map(GeoBounds.World, MapFilter(archived = true)), TimelineScope.Map(GeoBounds.World, MapFilter(onlyFavorites = true)),
       )
       val feeds = scopes.associateWith { IndexFeed(db, indexQuery(it, world.session.account, world.zone)!!, Pace(time = testScheduler.timeSource)) }
       val latest = HashMap<TimelineScope, IndexSnapshot>()

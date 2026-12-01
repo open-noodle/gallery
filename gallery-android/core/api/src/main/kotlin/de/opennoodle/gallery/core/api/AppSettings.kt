@@ -16,6 +16,9 @@ data class AppSettings(
   val readOnly: Boolean = false,
   val peopleSort: PeopleSort = PeopleSort.PhotoCount,
   val peopleFilter: PeopleFilter = PeopleFilter.All,
+  val map: MapSettings = MapSettings(),
+  /** Android says whether it may ask for the location, but not whether it was ever asked. */
+  val askedForLocation: Boolean = false,
 )
 
 @Serializable

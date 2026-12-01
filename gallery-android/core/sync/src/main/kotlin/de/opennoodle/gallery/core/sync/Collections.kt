@@ -17,6 +17,11 @@ import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.Partners
 import de.opennoodle.gallery.core.api.PendingUpload
+import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.MapFilter
+import de.opennoodle.gallery.core.api.MapMarkers
+import de.opennoodle.gallery.core.api.Place
+import de.opennoodle.gallery.core.api.PlacesCollection
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonEdit
 import de.opennoodle.gallery.core.api.RemovableSpace
@@ -67,6 +72,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.DeviceKey
+import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
@@ -146,6 +152,13 @@ class Collections(
   override val partners: Flow<Partners> = ofAccount(Partners.None) { read.partners(it) }
 
   override val people = People(scope, account, read, lists, registry, sync, ::peopleOn)
+
+  override val places = object : PlacesCollection {
+    override val list: Flow<List<Place>> = ofAccount(emptyList()) { read.places(it) }
+    override fun markers(filter: MapFilter): Flow<MapMarkers> = ofAccount(MapMarkers.None) { read.markers(it, filter, now) }
+    override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> = accountNow()?.let { read.details(it, rows) }.orEmpty()
+    override suspend fun locationOf(asset: RemoteId): GeoPoint? = accountNow()?.let { read.locationOf(it, asset) }
+  }
 
   private suspend fun peopleOn(asset: RemoteId, owner: RemoteId?): List<Person> {
     val session = (sessions.state.value as? SessionState.Active)?.session ?: return emptyList()
