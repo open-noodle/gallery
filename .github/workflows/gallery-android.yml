@@ -10,6 +10,8 @@ on:
       - 'i18n/**'
       - 'branding/**'
       - 'mobile/lib/constants/locales.dart'
+      # The recorded HTTP contracts and the Dart fixture exporters feed the Kotlin tests; every Dart test is a ledger row.
+      - 'mobile/test/**'
       - '.github/workflows/gallery-android.yml'
   push:
     branches: [main]
@@ -19,6 +21,8 @@ on:
       - 'i18n/**'
       - 'branding/**'
       - 'mobile/lib/constants/locales.dart'
+      # The recorded HTTP contracts and the Dart fixture exporters feed the Kotlin tests; every Dart test is a ledger row.
+      - 'mobile/test/**'
       - '.github/workflows/gallery-android.yml'
 
 concurrency:
@@ -28,6 +32,35 @@ concurrency:
 permissions: {}
 
 jobs:
+  # Fast, Node only. `check` warns when the CSVs lag the Dart tests (a Dart-only PR never fails on it); the slice gate fails
+  # when a closed row claims a fixture that no Kotlin test class replays.
+  ledger:
+    name: Parity ledger
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          token: ${{ github.token }}
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          package-manager-cache: false
+
+      - name: Ledger generator tests
+        run: node --test gallery-android/parity/ledger.test.mjs
+
+      - name: Ledger check and slice 4 gate
+        run: |
+          node gallery-android/parity/ledger.mjs check
+          node gallery-android/parity/ledger.mjs check --slice 4
+
   check:
     name: Check and build
     runs-on: ubuntu-latest
@@ -57,7 +90,9 @@ jobs:
           node-version-file: '.nvmrc'
           package-manager-cache: false
 
-      - name: Unit tests, lint, module graph, motion rules, 16 KB pages, APKs
+      # Includes :testing:fixtures: it replays gallery-android/fixtures and the recorded search and cleanup contracts, and
+      # fails when a fixture file holds a case, function or suite no runner consumes.
+      - name: Unit tests, fixtures, lint, module graph, motion rules, 16 KB pages, APKs
         run: ./gradlew check assembleDebug assembleRelease --continue --no-daemon
 
       - name: Summarize sizes

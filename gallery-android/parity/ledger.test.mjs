@@ -10,6 +10,7 @@ import {
   classifyFile,
   globToRegExp,
   hashText,
+  kotlinClasses,
   mergeRows,
   parseCsv,
   run,
@@ -195,6 +196,43 @@ test('given any todo anywhere, when checked for milestone 3, then it fails; remo
 
 test('given an unknown status, when checked, then it fails', () => {
   assert.deepEqual(checkLedger({ files: [row({ status: 'done' })], cases: [] }, {}), ['p: unknown status "done"']);
+});
+
+test('given a fixture row with no kotlin_test in its note, when the gate knows the Kotlin tests, then it fails', () => {
+  const ledger = { files: [row({ status: 'fixture', slice: '13', note: 'Dart exporter in native_fixtures' })], cases: [] };
+  assert.deepEqual(checkLedger(ledger, { slice: 4, kotlinTests: new Set(['XTest']) }), ['p: status fixture needs "kotlin_test: ClassName" in its note']);
+});
+
+test('given a fixture row naming a class that does not exist, when checked, then the failure names the class', () => {
+  const ledger = { files: [row({ status: 'fixture', slice: '13', note: 'kotlin_test: GoneTest' })], cases: [] };
+  assert.deepEqual(checkLedger(ledger, { slice: 4, kotlinTests: new Set(['XTest']) }), ['p: kotlin_test GoneTest does not exist']);
+});
+
+test('given a fixture row naming existing classes, when checked, then it passes, whatever its slice', () => {
+  const ledger = {
+    files: [row({ status: 'fixture', slice: '19', note: 'kotlin_test: AFixtureTest, BFixtureTest; more text' })],
+    cases: [row({ key: 'f > g > n', status: 'fixture', slice: '6', note: 'kotlin_test: AFixtureTest' })],
+  };
+  assert.deepEqual(checkLedger(ledger, { slice: 4, kotlinTests: new Set(['AFixtureTest', 'BFixtureTest']) }), []);
+  assert.deepEqual(checkLedger(ledger, { slice: 4, kotlinTests: new Set(['AFixtureTest']) }), ['p: kotlin_test BFixtureTest does not exist']);
+});
+
+test('given the Kotlin tests are unknown, when checked, then a fixture row is not judged', () => {
+  const ledger = { files: [row({ status: 'fixture', slice: '13' })], cases: [] };
+  assert.deepEqual(checkLedger(ledger, { slice: 4 }), []);
+});
+
+test('given a Kotlin tree, when scanned, then classes are found, a comment is not, and build output is not', () => {
+  const root = mkdtempSync(path.join(tmpdir(), 'ledger-kt-'));
+  try {
+    mkdirSync(path.join(root, 'gallery-android/core/src/test/kotlin'), { recursive: true });
+    mkdirSync(path.join(root, 'gallery-android/core/build/generated'), { recursive: true });
+    writeFileSync(path.join(root, 'gallery-android/core/src/test/kotlin/A.kt'), 'package a\n@RunWith(Parameterized::class)\nclass AFixtureTest(private val c: Int) {}\n// class InComment\nprivate class Hidden\n');
+    writeFileSync(path.join(root, 'gallery-android/core/build/generated/B.kt'), 'class FromBuild');
+    assert.deepEqual([...kotlinClasses(root)].sort(), ['AFixtureTest', 'Hidden']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 // ---- end to end on a throwaway repo

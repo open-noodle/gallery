@@ -32,17 +32,14 @@ reads groups and names in milliseconds in a plain checkout, tracks nested group 
 `test(`, `testWidgets(` and `testGoldens(` calls (3,169 on this branch). Node `.mjs` with `node --test` is how `i18n/gallery/merge.mjs`
 already ships.
 
-## CI step (not wired yet)
+## CI
 
-The Android workflow lives on another branch. When it exists, add this to a job that has Node (`.nvmrc`) and runs on pull requests
-that touch `gallery-android/**` or any `*_test.dart` under `mobile/`:
-
-```yaml
-      - name: Parity ledger
-        run: |
-          node --test gallery-android/parity/ledger.test.mjs
-          node gallery-android/parity/ledger.mjs check
-```
+`.github/workflows/gallery-android.yml` has a `Parity ledger` job (Node only) that runs `node --test gallery-android/parity/ledger.test.mjs`,
+`ledger.mjs check` and `ledger.mjs check --slice 4`, on pull requests that touch `gallery-android/**` or anything under `mobile/test/`.
 
 `check` only warns when the CSVs are out of sync, so a Dart-only pull request never fails on it. In the pull request that closes slice N
 use `node gallery-android/parity/ledger.mjs check --require-sync --slice N`, and `--milestone 3` for the parity milestone.
+
+**A `fixture` row names its Kotlin test.** Its `note` holds `kotlin_test: ClassName` (several, comma separated), and a slice or milestone
+gate fails when the class is not declared under `gallery-android/`, in any slice. `ClassName` is the parameterized test of the fixtures
+module (`CollectionSortFixtureTest`, `ScrollDrainFixtureTest`), one named JUnit test per fixture case.

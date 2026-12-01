@@ -118,17 +118,26 @@ combination whose mixed-radix digits over `inputs` (first input most significant
   exporter checks that no two orders are equal, so a comparator reading the wrong field is caught.
 - **Actions**: see above. Fixture-only cases have ids starting `[fixture-only]`; they have no Dart test behind them.
 
-## Kotlin runner (to build in slices 4 to 6; nothing here yet)
+## Kotlin runner
 
-The Android Gradle project is built on `feat/native-android`, so no runner is committed from here. What it needs:
+`gallery-android/testing/fixtures` (`:testing:fixtures`, test support, plain JVM, seen by other modules only through `testImplementation`):
 
-1. A JVM test task (no Android needed) that reads every `*.json` under `gallery-android/fixtures/{scroll_drain,collection_sort,actions}` and
-   dispatches each step on `fn` to the Kotlin implementation, comparing with `expected` (JSON equality, key order ignored).
-2. A second task for `sync/*/scenario.json`: for each scenario, build the app's sync stack on an in-memory database with the
-   scenario's `server` profile and `currentUserId`, serve `streams` to the stream requests, then compare `requests`, `ackDeletes` and the
-   canonical table export (mapping in `sync/README.md`) after every sync call. Skip `tables` of a sync tagged `flutter-only`; report a
-   sync tagged `native-differs` against its `note`.
-3. Mark a ledger row `fixture` (`gallery-android/parity/files.csv`, `cases.csv`) when its case passes in both apps, then run
-   `node gallery-android/parity/ledger.mjs check --slice 4`.
-4. CI: run the Dart exporters (`mobile/test/gallery/native_fixtures/`, already part of `mise //mobile:test`) and the Kotlin task in the same
-   workflow so a re-recorded fixture breaks the Kotlin side in the same PR.
+- `Fixtures.load` reads every `*.json` under this folder, resolves `{"dataset": name}` and rejects a format other than 1, an unknown
+  dataset and a repeated case id.
+- A `SuiteRunner` per suite (`CollectionSortRunner`, `ScrollDrainRunner`) maps a step's `fn` and `input` onto the Kotlin code and returns JSON;
+  `check` compares it with `expected` (object key order ignored) and names the case, step, function and both values on a difference.
+  `CollectionSortFixtureTest` and `ScrollDrainFixtureTest` run one JUnit test per case, named by the case id.
+- `FixtureCoverageTest` fails when a file has a suite no runner consumes and `Suites.pending` does not list, a step whose `fn` the runner lacks,
+  a tag the runner does not handle (a tag is never skipped silently), or a `pending` entry that has a runner or no file by now.
+  A slice that adds a runner (sync scenarios in 6, the action matrix and viewer table in 15 and 16) removes its `pending` line.
+- Re-recording a fixture in Dart therefore fails the Kotlin build in the same PR until the Kotlin side agrees.
+- `ContractServer` (also in that module) serves `mobile/test/fixtures/{search,cleanup}_contract` over MockWebServer with the strict rule of
+  those READMEs; see `Contract.kt`.
+
+Still to build: the `sync/*/scenario.json` task (build the sync stack on an in-memory database with the scenario's `server` profile and
+`currentUserId`, serve `streams`, compare `requests`, `ackDeletes` and the canonical export after every sync call; skip `tables` of a sync tagged
+`flutter-only`, report one tagged `native-differs` against its `note`) and the actions runners.
+
+Marking a ledger row `fixture` (`gallery-android/parity/files.csv`, `cases.csv`) happens when its case passes in both apps, with
+`kotlin_test: ClassName` in the note; then run `node gallery-android/parity/ledger.mjs check --slice N`. CI runs the Dart exporters
+(`mobile/test/gallery/native_fixtures/`, part of `mise //mobile:test`) and the Gradle `check` in separate workflows that both trigger on `mobile/test/**`.

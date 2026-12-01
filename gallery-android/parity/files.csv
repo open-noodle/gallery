@@ -177,7 +177,7 @@ mobile/test/modules/utils/url_helper_test.dart,07df01d8380d,pure,5,todo,,
 mobile/test/modules/utils/version_compatibility_test.dart,48f3d7ea685f,pure,5,todo,,
 mobile/test/openapi/person_update_dto_test.dart,9a163bc5a257,pure,2,na,Generated Dart OpenAPI client patches,
 mobile/test/pages/common/download_panel_test.dart,1fbb67339f11,widget,16,todo,,
-mobile/test/pages/library/spaces/collection_sort_test.dart,d41fd55390ba,pure,19,fixture,,Dart exporter in native_fixtures; Kotlin runner pending
+mobile/test/pages/library/spaces/collection_sort_test.dart,d41fd55390ba,pure,19,fixture,,Dart exporter in native_fixtures; kotlin_test: CollectionSortFixtureTest; rules in core:model collections
 mobile/test/pages/shared_link_edit_consent_test.dart,b83d88fc8196,database,26,todo,,
 mobile/test/pages/spaces/space_album_folder_errors_test.dart,3e9f52536a62,pure,19,todo,,
 mobile/test/pages/spaces/spaces_i18n_keys_test.dart,7a4c31475ab4,pure,18,todo,,
@@ -249,7 +249,7 @@ mobile/test/presentation/widgets/timeline/fixed_segment_builder_test.dart,9d9621
 mobile/test/presentation/widgets/timeline/fixed_segment_row_test.dart,35532b5bf635,widget,13,todo,,
 mobile/test/presentation/widgets/timeline/overview/overview_segment_builder_test.dart,8273a026fbb5,database,14,todo,,
 mobile/test/presentation/widgets/timeline/overview/timeline_overview_card_test.dart,77b4f6baf472,database,14,todo,,
-mobile/test/presentation/widgets/timeline/scroll_drain_test.dart,bbec0ecd17e0,pure,13,fixture,,Dart exporter in native_fixtures; Kotlin runner pending
+mobile/test/presentation/widgets/timeline/scroll_drain_test.dart,bbec0ecd17e0,pure,13,fixture,,Dart exporter in native_fixtures; kotlin_test: ScrollDrainFixtureTest; rules in core:model timeline
 mobile/test/presentation/widgets/timeline/scrubber_segments_test.dart,07df5f1d6b72,pure,14,todo,,
 mobile/test/presentation/widgets/timeline/timeline_args_test.dart,e2868b85740b,widget,13,todo,,
 mobile/test/presentation/widgets/timeline/timeline_empty_state_integration_test.dart,70c4c941d4dd,database,13,todo,,

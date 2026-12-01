@@ -405,7 +405,7 @@ export const serialize = ({ files, cases }) => ({
 // ---------------------------------------------------------------- checks
 
 /** Returns the list of failures for the requested gate. `slice` and `milestone` are optional numbers. */
-export function checkLedger({ files, cases }, { slice, milestone } = {}) {
+export function checkLedger({ files, cases }, { slice, milestone, kotlinTests } = {}) {
   const errors = [];
   const rows = [...files.map((r) => ({ id: r.path, ...r })), ...cases.map((r) => ({ id: r.key, ...r }))];
   for (const r of rows) {
@@ -416,10 +416,39 @@ export function checkLedger({ files, cases }, { slice, milestone } = {}) {
     if (r.status === 'todo') errors.push(`${r.id}: still todo`);
     if (NEEDS_REASON.has(r.status) && !String(r.reason).trim()) errors.push(`${r.id}: status ${r.status} needs a reason`);
   }
+  // A `fixture` row says the Kotlin side replays the same file, so it names the test class that does, in any slice.
+  if (kotlinTests) {
+    for (const r of rows.filter((x) => x.status === 'fixture')) {
+      const named = /kotlin_test:\s*([\w, ]+)/.exec(r.note ?? '')?.[1].split(',').map((n) => n.trim()).filter(Boolean) ?? [];
+      if (!named.length) errors.push(`${r.id}: status fixture needs "kotlin_test: ClassName" in its note`);
+      for (const name of named) if (!kotlinTests.has(name)) errors.push(`${r.id}: kotlin_test ${name} does not exist`);
+    }
+  }
   if (milestone !== undefined && Number(milestone) === 3) {
     for (const r of rows.filter((x) => x.slice === '' && x.status !== 'removed')) errors.push(`${r.id}: has no slice`);
   }
   return errors;
+}
+
+// ---------------------------------------------------------------- Kotlin tests
+
+/** Names of the classes declared in the Kotlin sources under gallery-android (build output left out). */
+export function kotlinClasses(repoRoot) {
+  const names = new Set();
+  const visit = (dir) => {
+    if (!existsSync(dir)) return;
+    for (const name of readdirSync(dir)) {
+      if (name === 'build' || name === 'node_modules' || name.startsWith('.')) continue;
+      const full = path.join(dir, name);
+      if (statSync(full).isDirectory()) visit(full);
+      else if (name.endsWith('.kt')) {
+        const text = readFileSync(full, 'utf8');
+        for (const m of text.matchAll(/^[ \t]*(?:(?:private|internal|public|abstract|open|final|data)\s+)*class\s+(\w+)/gm)) names.add(m[1]);
+      }
+    }
+  };
+  visit(path.join(repoRoot, 'gallery-android'));
+  return names;
 }
 
 // ---------------------------------------------------------------- CLI
@@ -475,7 +504,7 @@ export function run(argv, { repoRoot, out = console.log, err = console.error } =
   const slice = opt('--slice');
   const milestone = opt('--milestone');
   if (slice !== undefined || milestone !== undefined) {
-    const errors = checkLedger(ledger, { slice, milestone });
+    const errors = checkLedger(ledger, { slice, milestone, kotlinTests: kotlinClasses(repoRoot) });
     for (const e of errors.slice(0, 50)) err(`error: ${e}`);
     if (errors.length > 50) err(`error: ... and ${errors.length - 50} more`);
     if (errors.length) code = 1;
