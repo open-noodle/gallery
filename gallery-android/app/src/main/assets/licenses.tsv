@@ -47,6 +47,7 @@ androidx.concurrent:concurrent-futures	1.1.0	The Apache Software License, Versio
 androidx.core:core	1.18.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.core:core-ktx	1.18.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.core:core-viewtree	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.customview:customview	1.2.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.customview:customview-poolingcontainer	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.documentfile:documentfile	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.dynamicanimation:dynamicanimation	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt

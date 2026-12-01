@@ -102,7 +102,8 @@ fun TimelineLayers(
     shownList = list
     state.startOver()
   }
-  remember(index) { state.submit(index?.snapshot) }
+  // Before anything below is composed: what is read is known by then.
+  remember(state, index) { index.also { state.submit(it?.snapshot) } }
   DisposableEffect(state, allPhotos) {
     state.attach(allPhotos)
     onDispose { state.attach(null) }

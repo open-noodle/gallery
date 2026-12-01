@@ -15,6 +15,10 @@ import android.graphics.Typeface
 import android.text.TextPaint
 import android.text.TextUtils
 import android.util.SparseArray
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withTranslation
+import androidx.core.util.isNotEmpty
+import androidx.core.util.size
 import de.opennoodle.gallery.core.image.Tile
 import de.opennoodle.gallery.core.image.TileTier
 import de.opennoodle.gallery.core.image.Tiles
@@ -203,14 +207,13 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
       }
       if (tile == null || alpha < 1f) paintBack(c, left, top)
       tile?.let {
-        val save = c.save()
-        c.clipRect(left, top, left + w, top + h)
-        c.translate(0f, shift)
-        c.scale(zoom, zoom, left + w / 2, top + h / 2)
-        picture.alpha = (255 * alpha).toInt()
-        paintPicture(c, it.picture, left, top)
-        picture.alpha = 255
-        c.restoreToCount(save)
+        c.withClip(left, top, left + w, top + h) {
+          translate(0f, shift)
+          scale(zoom, zoom, left + w / 2, top + h / 2)
+          picture.alpha = (255 * alpha).toInt()
+          paintPicture(this, it.picture, left, top)
+          picture.alpha = 255
+        }
       }
     }
 
@@ -442,11 +445,10 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
       if (!hasBars) return
       paintInitials(c)
       if (c.isHardwareAccelerated) c.drawRenderNode(bars) else {
-        val save = c.save()
-        c.translate(0f, barsTop)
-        c.scale(1f, grow.value, 0f, barsHeight - barsFoot)
-        paintBars(c)
-        c.restoreToCount(save)
+        c.withTranslation(0f, barsTop) {
+          scale(1f, grow.value, 0f, barsHeight - barsFoot)
+          paintBars(this)
+        }
       }
     }
 
@@ -657,7 +659,7 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
     if (places == null || !scroll.hasCards) {
       first = 0
       last = -1
-      if (faces.size() > 0) forget()
+      if (faces.isNotEmpty()) forget()
       return
     }
     val y = scroll.y
@@ -675,9 +677,9 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
     val ahead = AHEAD + places.columns
     val a = max(0, if (down) first - 1 else first - ahead)
     val b = min(places.cards.size - 1, if (down) last + ahead else last + 1)
-    for (k in 0 until faces.size()) faces.valueAt(k).isNeeded = false
+    for (k in 0 until faces.size) faces.valueAt(k).isNeeded = false
     for (k in a..b) faces.get(places.cards[k].key)?.isNeeded = true
-    var k = faces.size() - 1
+    var k = faces.size - 1
     while (k >= 0) {
       val face = faces.valueAt(k)
       if (!face.isNeeded) {
@@ -763,11 +765,10 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
         if (root.alpha != alpha) root.alpha = alpha
         canvas.drawRenderNode(root)
       } else {
-        val save = canvas.save()
-        canvas.translate(x, y)
-        canvas.scale(face.press.value, face.press.value, card.w / 2, card.h / 2)
-        face.paint(canvas)
-        canvas.restoreToCount(save)
+        canvas.withTranslation(x, y) {
+          scale(face.press.value, face.press.value, card.w / 2, card.h / 2)
+          face.paint(this)
+        }
       }
     }
   }
@@ -833,12 +834,12 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
 
   /** What is drawn is let go, with the pictures in it. */
   fun forget() {
-    for (k in 0 until faces.size()) faces.valueAt(k).forget()
+    for (k in 0 until faces.size) faces.valueAt(k).forget()
     faces.clear()
     pool.clear()
   }
 
-  val held: Int get() = faces.size()
+  val held: Int get() = faces.size
 
   private companion object {
     const val DRIFT_ZOOM = 1.22f

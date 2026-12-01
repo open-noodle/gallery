@@ -15,6 +15,9 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.OverScroller
+import androidx.core.graphics.withClip
+import androidx.core.graphics.withRotation
+import androidx.core.graphics.withSave
 import androidx.core.view.ViewCompat
 import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -403,44 +406,37 @@ class CardsView(context: Context, val yearly: Boolean, fontScale: Float = contex
     val now = clock()
     val seconds = (now - lastFrame).coerceIn(0, 64) / 1000f
     lastFrame = now
-    val save = canvas.save()
-    canvas.clipRect(0, 0, width, height)
+    canvas.withClip(0, 0, width, height) { drawFrame(this, now, seconds) }
+  }
+
+  private fun drawFrame(canvas: Canvas, now: Long, seconds: Float) {
     canvas.drawColor(colors.surface)
-    if (index == null) {
-      painter.paintSkeleton(canvas, columnsFor(), inner, head, height)
-    } else {
-      scroll.step(seconds, policy.reduced)
-      painter.plan(now, seconds, height)
-      val more = scrubber.plan(now, seconds, mode == Mode.Pinch, policy.reduced)
-      topStretch = ends[0].advance()
-      bottomStretch = ends[1].advance()
-      this.canvas = canvas
-      frameHook?.draw(painting) ?: paint()
-      this.canvas = null
-      if (painter.isAnimating || scroll.isMoving || more || !ends[0].isFinished || !ends[1].isFinished) postInvalidateOnAnimation()
-      else if (scrubber.wakeIn >= 0) postInvalidateDelayed(scrubber.wakeIn)
-      afterFrame()
-    }
-    canvas.restoreToCount(save)
+    if (index == null) return painter.paintSkeleton(canvas, columnsFor(), inner, head, height)
+    scroll.step(seconds, policy.reduced)
+    painter.plan(now, seconds, height)
+    val more = scrubber.plan(now, seconds, mode == Mode.Pinch, policy.reduced)
+    topStretch = ends[0].advance()
+    bottomStretch = ends[1].advance()
+    this.canvas = canvas
+    frameHook?.draw(painting) ?: paint()
+    this.canvas = null
+    if (painter.isAnimating || scroll.isMoving || more || !ends[0].isFinished || !ends[1].isFinished) postInvalidateOnAnimation()
+    else if (scrubber.wakeIn >= 0) postInvalidateDelayed(scrubber.wakeIn)
+    afterFrame()
   }
 
   private fun paint() {
     val canvas = canvas ?: return
-    val save = canvas.save()
-    if (topStretch != 1f) canvas.scale(1f, topStretch)
-    if (bottomStretch != 1f) canvas.scale(1f, bottomStretch, 0f, height.toFloat())
-    val zoom = scroll.zoom
-    if (zoom != 1f) canvas.scale(zoom, zoom, scroll.focusX, scroll.focusY)
-    painter.paint(canvas)
-    canvas.restoreToCount(save)
+    canvas.withSave {
+      if (topStretch != 1f) scale(1f, topStretch)
+      if (bottomStretch != 1f) scale(1f, bottomStretch, 0f, height.toFloat())
+      val zoom = scroll.zoom
+      if (zoom != 1f) scale(zoom, zoom, scroll.focusX, scroll.focusY)
+      painter.paint(this)
+    }
     scrubber.paint(canvas)
     ends[0].paintGlow(canvas)
-    if (!ends[1].isFinished) {
-      val turned = canvas.save()
-      canvas.rotate(180f, width / 2f, height / 2f)
-      ends[1].paintGlow(canvas)
-      canvas.restoreToCount(turned)
-    }
+    if (!ends[1].isFinished) canvas.withRotation(180f, width / 2f, height / 2f) { ends[1].paintGlow(this) }
   }
 
   private fun afterFrame() {
