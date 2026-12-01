@@ -68,6 +68,12 @@ fun Transaction.noteAck(type: String, ack: String) = execute(
 
 fun Transaction.ackSent(type: String, ack: String) = execute("UPDATE sync_ack SET sent = 1 WHERE type = ?1 AND ack = ?2", type, ack)
 
+/**
+ * Whether anything of this session's stream is here. If not, whatever checkpoints the server has for it are of rows this
+ * database never had or no longer has.
+ */
+fun Sql.hasReceived(): Boolean = long("SELECT EXISTS (SELECT 1 FROM sync_ack)") != 0L
+
 fun Sql.unsentAcks(): Map<String, String> =
   query("SELECT type, ack FROM sync_ack WHERE sent = 0 ORDER BY type") { it.text(0) to it.text(1) }.toMap()
 

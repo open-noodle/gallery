@@ -133,3 +133,15 @@ fun Transaction.upsertExif(vararg values: Any?) {
     values[0], if (turned) height else width, if (turned) width else height,
   )
 }
+
+/** What was read in the picture of [asset]. */
+fun Transaction.deleteOcr(asset: RemoteId) = execute("DELETE FROM asset_ocr WHERE asset_id = ?1", asset)
+
+/** The server sends all of it again. */
+fun Transaction.clearOcr() = execute("DELETE FROM asset_ocr")
+
+/** [edits] in the order of the columns. */
+fun Transaction.replaceEdits(asset: RemoteId, edits: List<Array<Any?>>) {
+  execute("DELETE FROM asset_edit WHERE asset_id = ?1", asset)
+  for (edit in edits) upsert(RemoteTable.AssetEdit, *edit)
+}

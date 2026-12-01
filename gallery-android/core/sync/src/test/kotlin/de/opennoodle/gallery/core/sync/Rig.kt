@@ -1,0 +1,117 @@
+package de.opennoodle.gallery.core.sync
+
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import de.opennoodle.gallery.core.api.SessionEnd
+import de.opennoodle.gallery.core.api.SessionEndHook
+import de.opennoodle.gallery.core.api.SessionSecret
+import de.opennoodle.gallery.core.api.SignedInUser
+import de.opennoodle.gallery.core.api.SessionStore
+import de.opennoodle.gallery.core.api.StoredSession
+import de.opennoodle.gallery.core.db.CoreDatabase
+import de.opennoodle.gallery.core.db.RawJson
+import de.opennoodle.gallery.core.db.canonicalExport
+import de.opennoodle.gallery.core.db.wipeRemote
+import de.opennoodle.gallery.core.http.ClientIdentity
+import de.opennoodle.gallery.core.http.FileLog
+import de.opennoodle.gallery.core.http.NetworkState
+import de.opennoodle.gallery.core.http.Redactor
+import de.opennoodle.gallery.core.http.ServerConnection
+import de.opennoodle.gallery.core.http.SessionManager
+import de.opennoodle.gallery.core.http.galleryHttpClient
+import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.Session
+import de.opennoodle.gallery.core.model.SessionState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import okhttp3.HttpUrl
+import java.io.File
+import java.time.ZoneId
+
+/**
+ * A core over [folder], as the app wires it up to the coordinator. A new one over the same folder is the process starting again;
+ * [stored] is what the session store would have kept.
+ */
+internal class Rig(
+  folder: File,
+  address: HttpUrl,
+  user: RemoteId,
+  var stored: StoredSession = StoredSession(),
+  val faults: Faults = Faults { },
+  limits: SyncServer.Limits = SyncServer.Limits(),
+) : AutoCloseable {
+  private val network = object : NetworkState {
+    override val changes = MutableSharedFlow<Unit>()
+    override fun isConnected() = true
+    override fun fingerprint() = "home"
+  }
+  val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+  val file = File(folder, "core.sqlite")
+  val db = runBlocking { CoreDatabase.open(BundledSQLiteDriver(), file.path) }
+  val logged = java.util.concurrent.CopyOnWriteArrayList<String>()
+  private val store = object : SessionStore {
+    override suspend fun load() = stored
+    override suspend fun save(stored: StoredSession) {
+      this@Rig.stored = stored
+    }
+  }
+  val ended = java.util.concurrent.CopyOnWriteArrayList<SessionEnd>()
+  val sessions = runBlocking {
+    SessionManager.restore(
+      scope, store,
+      listOf(SessionEndHook { _, why ->
+        db.write { wipeRemote() }
+        ended += why
+      }),
+    ) { throw it }
+  }
+  val foreground = MutableStateFlow(false)
+  val connection = ServerConnection(
+    scope, sessions, galleryHttpClient(ClientIdentity("5.12.0", "test"), FileLog({ File(folder, "log") }, Redactor())), { emptyList() },
+    network, foreground, FileLog({ File(folder, "log") }, Redactor()),
+  )
+  var now = 1_767_225_600_000L
+  val engine = SyncEngine(db, { now }, { ZoneId.of("UTC") }, { level, text -> logged += "$level $text" }, faults, steps = 3)
+
+  val session: Session = (sessions.state.value as? SessionState.Active)?.session ?: runBlocking { signIn(user, address) }
+
+  suspend fun signIn(user: RemoteId, address: HttpUrl): Session =
+    sessions.signIn(AccountKey(user, "here"), SessionSecret("$address", "token", SignedInUser("Viewer", "viewer@test.local")))
+
+  val server = SyncServer(connection, session, { level, text -> logged += "$level $text" }, limits)
+
+  /** The engine alone, without the coordinator around it. */
+  suspend fun sync(): SyncResult {
+    val features = runCatching { server.features() }.getOrNull()
+    return engine.sync(session, server, SyncServer.facts(server.version(), features)!!)
+  }
+
+  suspend fun tables(id: (RemoteId) -> String = RemoteId::toString, bytes: ((ByteArray) -> String)? = null): JsonObject {
+    val export = db.read { if (bytes == null) canonicalExport(id) else canonicalExport(id, bytes) }
+    return JsonObject(export.mapValues { (_, rows) -> JsonArray(rows.map { row -> JsonObject(row.mapValues { json(it.value) }) }) })
+  }
+
+  private fun json(value: Any?): JsonElement = when (value) {
+    null -> JsonNull
+    is Boolean -> JsonPrimitive(value)
+    is Number -> JsonPrimitive(value)
+    is RawJson -> Json.parseToJsonElement(value.text)
+    else -> JsonPrimitive(value.toString())
+  }
+
+  override fun close() {
+    scope.cancel()
+    runBlocking { db.close() }
+  }
+}
