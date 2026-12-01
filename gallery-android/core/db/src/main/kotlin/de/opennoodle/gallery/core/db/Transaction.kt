@@ -57,9 +57,9 @@ class Transaction internal constructor(internal val sql: Sql) {
 
   private fun totalChanges() = sql.long("SELECT total_changes()")
 
-  internal fun changes(): Changes {
+  internal fun changes(urgent: Boolean): Changes {
     note(null)
-    return Changes(touched.toSet(), retiled?.toSet())
+    return Changes(touched.toSet(), retiled?.toSet(), urgent)
   }
 
   private companion object {

@@ -191,9 +191,6 @@ data class UnverifiedNetwork(val id: String) {
   override fun toString() = "UnverifiedNetwork"
 }
 
-/** Scopes, snapshots, details in batches. Slice 13. */
-interface TimelinePort
-
 /** Favorite, archive, trash and the rest. Slice 16. */
 interface AssetMutationsPort
 

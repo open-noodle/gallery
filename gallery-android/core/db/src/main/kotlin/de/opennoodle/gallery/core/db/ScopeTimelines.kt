@@ -1,0 +1,268 @@
+package de.opennoodle.gallery.core.db
+
+import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.TileFlags
+import de.opennoodle.gallery.core.api.TimelineOrder
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.model.AccountKey
+import kotlinx.coroutines.ensureActive
+import java.time.Instant
+import java.time.ZoneId
+import kotlin.coroutines.coroutineContext
+
+/**
+ * The timelines that are one query, with the rules of mobile/lib/infrastructure/repositories/shared_space_timeline.repository.dart.
+ *
+ * Nothing here shows a locked photo (spec 7). Where the Flutter query asks for no visibility, which are the trash and albums,
+ * this one takes what its server shows there: the timeline and the archive. The order is day, instant, row key, as everywhere;
+ * Flutter orders some of these by the instant alone and then counts them into days.
+ */
+internal fun indexQuery(scope: TimelineScope, account: AccountKey?, zone: ZoneId): IndexQuery? {
+  if (scope is TimelineScope.Main) return MainTimeline(account, scope.view)
+  if (scope is TimelineScope.DeviceAlbum) return DeviceAlbumTimeline(account, scope)
+  if (account == null) return null
+  return when (scope) {
+    TimelineScope.Favorites -> Listed(FAVORITES, account, isPatchable = false)
+    TimelineScope.Archive -> Listed(ARCHIVE, account)
+    TimelineScope.Trash -> Listed(TRASH, account)
+    // A row that changes its kind is only retiled.
+    TimelineScope.Videos -> Listed(VIDEOS, account, isPatchable = false)
+    TimelineScope.RecentlyTaken -> Listed(OWNED, account, account.userId)
+    is TimelineScope.Partner -> Listed(OWNED, account, scope.user)
+    is TimelineScope.Album -> Listed(ALBUM, account, scope.album, orderedBy = ALBUM_ORDER)
+    is TimelineScope.SpaceAlbum -> Listed(SPACE_ALBUM, account, scope.album)
+    is TimelineScope.Space -> Listed(SPACE, account, scope.space)
+    is TimelineScope.Person -> Listed(PERSON, account, scope.person)
+    is TimelineScope.Place -> Listed(PLACE, account, scope.city)
+    is TimelineScope.RemoteAssets -> Listed(NAMED, account, scope.assets.joinToString("\",\"", "[\"", "\"]") { it.toString().replace("-", "") })
+    TimelineScope.RecentlyAdded -> RecentlyAdded(account, zone)
+    is TimelineScope.Main, is TimelineScope.DeviceAlbum, is TimelineScope.Other -> null
+  }
+}
+
+/** Row key, tile and whether the phone has a copy, in the order of the timeline. */
+private class Listed(
+  private val sql: String,
+  private val account: AccountKey,
+  private val argument: Any? = null,
+  override val isPatchable: Boolean = true,
+  /** Says whether the list is there at all, and 'asc' or 'desc'. */
+  private val orderedBy: String? = null,
+) : IndexQuery {
+  override val statements: List<String> get() = listOfNotNull(sql.replace(DIRECTION, "DESC"), orderedBy)
+
+  override suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot {
+    val out = IndexBuilder(version, 1024)
+    val order = if (orderedBy == null) TimelineOrder.NewestFirst else when (sql.single(orderedBy, argument) { it.text(0) }) {
+      null -> return out.build()
+      "asc" -> TimelineOrder.OldestFirst
+      else -> TimelineOrder.NewestFirst
+    }
+    val query = this.sql.replace(DIRECTION, if (order == TimelineOrder.OldestFirst) "ASC" else "DESC")
+    sql.use(query, if ("?2" in query) arrayOf(account.userId, argument) else arrayOf<Any?>(account.userId)) {
+      var row = 0
+      while (step()) {
+        if (row++ and 0xfff == 0) coroutineContext.ensureActive()
+        out.add(getLong(0), getLong(1))
+      }
+    }
+    return out.build(order)
+  }
+}
+
+/** By the day of the upload, as the phone's clock has it. Those the server has no time for are left out. */
+private class RecentlyAdded(private val account: AccountKey, private val zone: ZoneId) : IndexQuery {
+  override val statements get() = listOf(RECENTLY_ADDED)
+
+  // The time of the upload is not part of a tile.
+  override val isPatchable get() = false
+
+  override suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot {
+    val out = IndexBuilder(version, 1024)
+    var day = 0L
+    // Nearly every photo is of the same day as the one before, and none of a later one.
+    var from = Long.MAX_VALUE
+    sql.use(RECENTLY_ADDED, arrayOf(account.userId)) {
+      var row = 0
+      while (step()) {
+        if (row++ and 0xfff == 0) coroutineContext.ensureActive()
+        val at = getLong(2)
+        if (at < from) {
+          val date = Instant.ofEpochMilli(clampTime(at)).atZone(zone).toLocalDate()
+          day = date.toEpochDay()
+          from = date.atStartOfDay(zone).toInstant().toEpochMilli()
+        }
+        out.add(getLong(0), (day shl 32) or (getLong(1) and 0xffffffffL))
+      }
+    }
+    return out.build(TimelineOrder.LastAddedFirst)
+  }
+}
+
+/** What the media store has in one bucket, every file on its own. Whether the server has it is a match of the viewer's own. */
+private class DeviceAlbumTimeline(private val account: AccountKey?, private val scope: TimelineScope.DeviceAlbum) : IndexQuery {
+  override val statements get() = listOf(DEVICE_ALBUM)
+  override val isPatchable get() = false
+
+  override suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot {
+    val out = IndexBuilder(version, 1024)
+    sql.use(DEVICE_ALBUM, arrayOf(account?.userId ?: MainTimeline.NOBODY, scope.volume, scope.bucketId)) {
+      while (step()) out.add(getLong(0), getLong(1))
+    }
+    return out.build()
+  }
+}
+
+private const val DIRECTION = "/*direction*/"
+private const val SHOWN = "r.deleted_at IS NULL AND r.visibility IN ('timeline', 'archive')"
+private const val IN_TIMELINE = "r.deleted_at IS NULL AND r.visibility = 'timeline'"
+
+// A tile's bits are fixed (TileFlags), so the copy on this phone is one more of them.
+private const val COLUMNS = "r.row_key, r.tile | (EXISTS (SELECT 1 FROM device_asset d WHERE d.checksum = r.checksum) * ${TileFlags.ON_DEVICE})"
+private const val ORDER = "ORDER BY r.group_day $DIRECTION, r.created_at $DIRECTION, r.row_key $DIRECTION"
+
+/** Partners in the viewer's timeline. */
+private const val OWNERS = MainTimeline.OWNERS
+
+private const val ALL_PARTNERS = "(SELECT shared_by_id FROM partner WHERE shared_with_id = ?1)"
+
+// Favorites ignore that a space is hidden from the timeline, and respect that the viewer hid an album of it.
+private const val IN_ANY_SPACE = """(
+  EXISTS (
+    SELECT 1 FROM shared_space_asset sa JOIN shared_space_member m ON m.space_id = sa.space_id AND m.user_id = ?1
+    WHERE sa.asset_id = r.id
+  ) OR EXISTS (
+    SELECT 1 FROM shared_space_library sl JOIN shared_space_member m ON m.space_id = sl.space_id AND m.user_id = ?1
+    WHERE sl.library_id = r.library_id
+  ) OR EXISTS (
+    SELECT 1 FROM shared_space_album_asset aa
+    JOIN shared_space_album_link l ON l.album_id = aa.album_id
+    JOIN shared_space_member m ON m.space_id = l.space_id AND m.user_id = ?1
+    WHERE aa.asset_id = r.id AND NOT EXISTS (
+      SELECT 1 FROM shared_space_album_hidden h WHERE h.space_id = l.space_id AND h.album_id = l.album_id AND h.user_id = ?1
+    )
+  )
+)"""
+
+// `viewer_visibility.dart`: here it is the album's own flag that counts, not the viewer's hide, as in the server's search.
+private const val VISIBLE_TO_VIEWER = """(
+  r.owner_id = ?1 OR r.owner_id IN $OWNERS OR EXISTS (
+    SELECT 1 FROM shared_space_asset sa
+    JOIN shared_space_member m ON m.space_id = sa.space_id AND m.user_id = ?1 AND m.show_in_timeline = 1
+    WHERE sa.asset_id = r.id
+  ) OR EXISTS (
+    SELECT 1 FROM shared_space_library sl
+    JOIN shared_space_member m ON m.space_id = sl.space_id AND m.user_id = ?1 AND m.show_in_timeline = 1
+    WHERE sl.library_id = r.library_id
+  ) OR EXISTS (
+    SELECT 1 FROM shared_space_album_asset aa
+    JOIN shared_space_album_link l ON l.album_id = aa.album_id AND l.show_in_timeline = 1
+    JOIN shared_space_member m ON m.space_id = l.space_id AND m.user_id = ?1 AND m.show_in_timeline = 1
+    WHERE aa.asset_id = r.id
+  )
+)"""
+
+/**
+ * Of the viewer's own stacks an album shows one photo: the cover if the album has it, else the earliest the album has. Other
+ * people's stay apart (`album_stack_collapse.dart`).
+ */
+private fun ownStacks(members: String) = """(
+  r.stack_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM remote_asset ahead JOIN stack s ON s.id = ahead.stack_id
+    WHERE ahead.stack_id = r.stack_id AND ahead.id <> r.id AND s.owner_id = ?1
+    AND ahead.deleted_at IS NULL AND ahead.visibility IN ('timeline', 'archive')
+    AND EXISTS (SELECT 1 FROM $members member WHERE member.album_id = ?2 AND member.asset_id = ahead.id)
+    AND (
+      ahead.id = s.primary_asset_id OR (
+        r.id <> s.primary_asset_id AND (ahead.created_at < r.created_at OR (ahead.created_at = r.created_at AND ahead.id < r.id))
+      )
+    )
+  )
+)"""
+
+private const val FAVORITES = """
+SELECT $COLUMNS FROM remote_asset r
+WHERE r.is_favorite = 1 AND $SHOWN
+AND (r.owner_id = ?1 OR (r.visibility = 'timeline' AND r.owner_id IN $OWNERS) OR $IN_ANY_SPACE)
+$ORDER"""
+
+private const val ARCHIVE = """
+SELECT $COLUMNS FROM remote_asset r
+WHERE r.deleted_at IS NULL AND r.visibility = 'archive' AND r.owner_id = ?1
+$ORDER"""
+
+private const val TRASH = """
+SELECT $COLUMNS FROM remote_asset r
+WHERE r.deleted_at IS NOT NULL AND r.visibility IN ('timeline', 'archive') AND r.owner_id = ?1
+$ORDER"""
+
+private const val VIDEOS = """
+SELECT $COLUMNS FROM remote_asset r
+WHERE r.type = 'video' AND $IN_TIMELINE AND $VISIBLE_TO_VIEWER
+$ORDER"""
+
+private const val OWNED = """
+SELECT $COLUMNS FROM remote_asset r
+WHERE $IN_TIMELINE AND r.owner_id = ?2 AND ?1 IS NOT NULL
+$ORDER"""
+
+private const val RECENTLY_ADDED = """
+SELECT $COLUMNS, r.uploaded_at FROM remote_asset r
+WHERE r.uploaded_at IS NOT NULL AND $SHOWN AND r.owner_id = ?1
+ORDER BY r.uploaded_at DESC, r.row_key DESC"""
+
+private const val ALBUM_ORDER = "SELECT asset_order FROM remote_album WHERE id = ?1"
+
+private val ALBUM = """
+SELECT $COLUMNS FROM remote_album_asset a CROSS JOIN remote_asset r ON r.id = a.asset_id
+WHERE a.album_id = ?2 AND $SHOWN AND ${ownStacks("remote_album_asset")}
+$ORDER"""
+
+private val SPACE_ALBUM = """
+SELECT $COLUMNS FROM shared_space_album_asset a CROSS JOIN remote_asset r ON r.id = a.asset_id
+WHERE a.album_id = ?2 AND $SHOWN AND ${ownStacks("shared_space_album_asset")}
+$ORDER"""
+
+// Everyone's stacks collapse to their cover, or lie flat when the cover did not come along.
+private const val SPACE = """
+WITH path (row_key) AS (
+  SELECT r.row_key FROM shared_space_asset sa CROSS JOIN remote_asset r ON r.id = sa.asset_id WHERE sa.space_id = ?2
+  UNION
+  SELECT r.row_key FROM shared_space_library sl CROSS JOIN remote_asset r ON r.library_id = sl.library_id WHERE sl.space_id = ?2
+  UNION
+  SELECT r.row_key FROM shared_space_album_link l
+  CROSS JOIN shared_space_album_asset aa ON aa.album_id = l.album_id
+  CROSS JOIN remote_asset r ON r.id = aa.asset_id
+  WHERE l.space_id = ?2 AND l.show_in_timeline = 1
+)
+SELECT $COLUMNS FROM path CROSS JOIN remote_asset r ON r.row_key = path.row_key LEFT JOIN stack s ON s.id = r.stack_id
+WHERE ?1 IS NOT NULL AND $SHOWN AND (
+  r.stack_id IS NULL OR r.id = s.primary_asset_id
+  OR NOT EXISTS (SELECT 1 FROM remote_asset cover WHERE cover.id = s.primary_asset_id)
+)
+$ORDER"""
+
+// As far as faces are synced: the viewer's own photos and those of every partner, in the timeline or not (immich-32675).
+private const val PERSON = """
+SELECT $COLUMNS FROM remote_asset r
+WHERE r.id IN (SELECT f.asset_id FROM asset_face f WHERE f.person_id = ?2 AND f.is_visible = 1 AND f.deleted_at IS NULL)
+AND $IN_TIMELINE AND (r.owner_id = ?1 OR r.owner_id IN $ALL_PARTNERS)
+$ORDER"""
+
+private const val PLACE = """
+SELECT $COLUMNS FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
+WHERE e.city = ?2 AND $IN_TIMELINE AND $VISIBLE_TO_VIEWER
+$ORDER"""
+
+private const val NAMED = """
+SELECT $COLUMNS FROM remote_asset r
+WHERE r.id IN (SELECT unhex(value) FROM json_each(?2)) AND $SHOWN AND ?1 IS NOT NULL
+$ORDER"""
+
+private const val DEVICE_ALBUM = """
+SELECT d.row_key, d.tile | (EXISTS (
+  SELECT 1 FROM remote_asset r WHERE r.checksum = d.checksum AND r.owner_id = ?1
+) * ${TileFlags.ON_SERVER})
+FROM device_asset d JOIN device_album a ON a.album_key = d.album_key
+WHERE a.volume = ?2 AND a.bucket_id = ?3
+ORDER BY d.group_day DESC, d.created_at DESC, d.row_key DESC"""
