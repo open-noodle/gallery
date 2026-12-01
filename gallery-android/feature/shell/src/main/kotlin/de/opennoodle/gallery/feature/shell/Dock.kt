@@ -213,10 +213,10 @@ private fun BoxScope.DockPlace(
   }
 }
 
-/** One line that shrinks before it is cut, and never grows out of its place, however large the font. The place says its name. */
+/** One line that shrinks before it is cut, and never grows out of its place, however large the font. */
 @Composable
 internal fun Label(text: String, size: Float, weight: FontWeight, ink: ColorProducer, modifier: Modifier = Modifier) {
-  Box(modifier.height(22.dp).clearAndSetSemantics { }, Alignment.Center) {
+  Box(modifier.height(22.dp), Alignment.Center) {
     BasicText(
       text, style = LocalTextStyle.current.copy(fontSize = size.sp, fontWeight = weight, lineHeight = 1.2.em), color = ink,
       maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(6.sp, size.sp, .5.sp),

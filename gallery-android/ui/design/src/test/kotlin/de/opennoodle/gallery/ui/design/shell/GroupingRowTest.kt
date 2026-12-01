@@ -1,6 +1,5 @@
 package de.opennoodle.gallery.ui.design.shell
 
-import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,6 +34,7 @@ import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.ui.design.Host
 import de.opennoodle.gallery.ui.design.lastHaptic
+import de.opennoodle.gallery.ui.motion.Haptic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -77,7 +77,7 @@ class GroupingRowTest {
     part(Grouping.All).assertIsSelected()
     part(Grouping.Years).performClick().assertIsSelected()
     part(Grouping.All).assertIsNotSelected()
-    assertEquals(HapticFeedbackConstants.SEGMENT_TICK, view.lastHaptic)
+    assertEquals(Haptic.Tick.constant(), view.lastHaptic)
     part(Grouping.Years).performClick()
     assertEquals("not again", listOf(Grouping.Years), control.chosen)
   }

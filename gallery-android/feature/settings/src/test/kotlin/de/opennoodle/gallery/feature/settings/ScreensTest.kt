@@ -1,6 +1,5 @@
 package de.opennoodle.gallery.feature.settings
 
-import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
@@ -37,6 +36,7 @@ import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 import de.opennoodle.gallery.ui.design.theme.ThemeMode
 import de.opennoodle.gallery.ui.motion.Haptics
 import de.opennoodle.gallery.ui.motion.LocalHaptics
+import de.opennoodle.gallery.ui.motion.Haptic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -131,7 +131,7 @@ class ScreensTest {
     assertFalse(settings.themeSettings.colorful)
     node("haptics").assertIsOn().performClick()
     assertFalse(settings.haptics)
-    assertEquals(HapticFeedbackConstants.TOGGLE_OFF, shadowOf(view).lastHapticFeedbackPerformed())
+    assertEquals(Haptic.ToggleOff.constant(), shadowOf(view).lastHapticFeedbackPerformed())
   }
 
   @Test

@@ -121,7 +121,7 @@ class ShellTest(private val variant: String, private val server: Int, private va
     tap("tab:Photos")
     tap("tab:Library")
     tag("page:Library")
-    assertFalse(device.hasObject(By.res("page:Photos")))
+    assertGone("page:Photos")
     device.pressBack()
     tag("page:Photos")
     tap("tab:$slot")

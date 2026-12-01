@@ -74,6 +74,26 @@ private class Entry(val shown: ShownPage, open: Float) {
   val covers by derivedStateOf { !closing && this.open.value > .995f && soft.value > .995f && pull.amount.value == 0f }
 }
 
+/** The pages there are, and the one that is leaving. */
+@Stable
+private class Stack(private var pages: List<ShownPage>) {
+  val entries = mutableStateListOf<Entry>().apply { addAll(pages.map { Entry(it, 1f) }) }
+
+  fun follow(now: List<ShownPage>, onGone: (Any) -> Unit) {
+    if (now == pages) return
+    pages = now
+    val wanted = now.mapTo(HashSet()) { it.page.id }
+    val gone = entries.filter { it.shown.page.id !in wanted && !it.closing }
+    // Of several that go at once only the one on top is seen.
+    for (entry in gone.dropLast(1)) {
+      entries -= entry
+      onGone(entry.shown.page.id)
+    }
+    gone.lastOrNull()?.closing = true
+    for (page in now) if (entries.none { it.shown.page.id == page.page.id }) entries += Entry(page, 0f)
+  }
+}
+
 /**
  * The pages above the tabs. A page comes in from its end and leaves the same way, at once and from wherever it is; what it
  * covers is not drawn. Only the upper two are composed, the others keep their state.
@@ -90,20 +110,11 @@ internal fun PageStack(
   val scope = rememberCoroutineScope()
   val states = rememberSaveableStateHolder()
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-  val entries = remember { mutableStateListOf<Entry>().apply { addAll(pages.map { Entry(it, 1f) }) } }
+  val stack = remember { Stack(pages) }
+  // In the same frame, so that a page starts to move at once.
+  stack.follow(pages, states::removeState)
+  val entries = stack.entries
   var width by remember { mutableFloatStateOf(0f) }
-  // Known in the same frame, so that a page starts to move at once.
-  remember(pages) {
-    val wanted = pages.mapTo(HashSet()) { it.page.id }
-    val gone = entries.filter { it.shown.page.id !in wanted && !it.closing }
-    // Of several that go at once only the one on top is seen.
-    for (entry in gone.dropLast(1)) {
-      entries -= entry
-      states.removeState(entry.shown.page.id)
-    }
-    gone.lastOrNull()?.closing = true
-    for (page in pages) if (entries.none { it.shown.page.id == page.page.id }) entries += Entry(page, 0f)
-  }
   for (entry in entries) key(entry) {
     LaunchedEffect(entry.closing) {
       if (!entry.closing) {

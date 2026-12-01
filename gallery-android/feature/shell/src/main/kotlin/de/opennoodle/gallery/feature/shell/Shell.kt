@@ -75,7 +75,7 @@ import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flow
 
 class ShellState(
   val navigation: Navigation,
@@ -123,7 +123,9 @@ fun Pages(
 ) {
   val order = remember { BackOrder() }
   CompositionLocalProvider(LocalBackOrder provides order, LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-    PredictiveBackHandler(order.isWaited) { events -> order.go(events.map { BackGesture(it.progress, it.swipeEdge == BackEventCompat.EDGE_RIGHT) }) }
+    PredictiveBackHandler(order.isWaited) { events ->
+      order.go(flow { events.collect { emit(BackGesture(it.progress, it.swipeEdge == BackEventCompat.EDGE_RIGHT)) } })
+    }
     BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
       val beside = maxWidth >= TWO_PANES
       val shown = remember(navigation, beside) { navigation.shown(beside) }

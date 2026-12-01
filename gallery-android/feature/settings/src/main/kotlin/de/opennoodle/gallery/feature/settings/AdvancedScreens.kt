@@ -77,7 +77,6 @@ interface AdvancedActions {
 @Composable
 fun AdvancedScreen(state: AdvancedState, actions: AdvancedActions, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
   FormPage(modifier, tr(S.advanced), onBack) {
-    Toggle(tr(S.advanced_settings_readonly_mode_title), state.readOnly, "read-only-switch", tr(S.advanced_settings_readonly_mode_subtitle), actions::setReadOnly)
     Text(
       tr(S.advanced_settings_log_level_title, "level" to state.level.name),
       Modifier.semantics { heading() },
@@ -101,6 +100,7 @@ fun AdvancedScreen(state: AdvancedState, actions: AdvancedActions, onBack: (() -
       { origin?.let(actions::openHeaders) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("headers"), enabled = origin != null,
     ) { Text(tr(S.headers_settings_tile_title) + state.headers[origin]?.let { " (${it.size})" }.orEmpty()) }
     Certificate(state, origin, actions)
+    Toggle(tr(S.advanced_settings_readonly_mode_title), state.readOnly, "read-only-switch", tr(S.advanced_settings_readonly_mode_subtitle), actions::setReadOnly)
   }
 }
 

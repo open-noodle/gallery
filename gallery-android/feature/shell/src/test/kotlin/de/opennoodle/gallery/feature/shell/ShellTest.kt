@@ -1,10 +1,13 @@
 package de.opennoodle.gallery.feature.shell
 
-import android.view.HapticFeedbackConstants
 import android.view.View
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -41,6 +44,7 @@ import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.ui.design.shell.Grouping
 import de.opennoodle.gallery.ui.design.shell.TabTap
 import de.opennoodle.gallery.ui.design.shell.TabTitle
+import de.opennoodle.gallery.ui.motion.Haptic
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -167,7 +171,7 @@ class ShellTest {
     compose.onNodeWithTag("list:Photos").assertIsNotDisplayed()
     tab(Tab.Library).assertIsSelected()
     tab(Tab.Photos).assertIsNotSelected()
-    assertEquals(HapticFeedbackConstants.SEGMENT_TICK, view.lastHaptic)
+    assertEquals(Haptic.Tick.constant(), view.lastHaptic)
     compose.onNodeWithTag("title").assertContentDescriptionEquals("Library")
     compose.runOnIdle {
       assertTrue(stage.hosts.getValue(Tab.Library).isShown)
@@ -331,6 +335,17 @@ class ShellTest {
     tab(Tab.Photos).performClick()
     stage.display = null
     assertGone("display-options")
+  }
+
+  @Test
+  fun `what a page writes is readable in both themes`() {
+    var dark by mutableStateOf(false)
+    compose.setContent { Window(dark = dark) { stage.Show() } }
+    for (night in listOf(false, true)) {
+      dark = night
+      compose.waitForIdle()
+      assertEquals("dark $night", night, stage.ink!!.luminance() > .5f)
+    }
   }
 
   // Other windows
@@ -514,8 +529,15 @@ class ShellTest {
     assertNear(412f, seen("list:Library").width)
     compose.onNodeWithTag("list:Photos").assertIsNotDisplayed()
     assertEquals(Tab.Library, stage.navigation.tab)
-    back()
+    compose.runOnIdle {
+      dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 400f, 0f, BackEventCompat.EDGE_LEFT))
+      dispatcher.dispatchOnBackProgressed(BackEventCompat(100f, 400f, .6f, BackEventCompat.EDGE_LEFT))
+      dispatcher.onBackPressed()
+    }
+    compose.waitForIdle()
+    assertEquals(Tab.Photos, stage.navigation.tab)
     tab(Tab.Library).performClick()
+    compose.waitForIdle()
     assertNear(412f, seen("list:Library").width)
   }
 

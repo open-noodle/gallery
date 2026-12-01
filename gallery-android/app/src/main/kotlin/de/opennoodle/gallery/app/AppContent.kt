@@ -107,7 +107,7 @@ private fun SignedIn(
   val link by core.connection.link.collectAsStateWithLifecycle()
   val facts by core.facts.state.collectAsStateWithLifecycle()
   // Not its progress, which would draw the shell anew with every few lines.
-  val syncing by remember(core) { core.sync.status.map { it.isRunning }.distinctUntilChanged() }.collectAsStateWithLifecycle(core.sync.status.value.isRunning)
+  val syncing by remember(core) { core.sync.status.map { it.isRunning }.distinctUntilChanged() }.collectAsStateWithLifecycle(false)
   val known by core.account.facts.collectAsStateWithLifecycle()
   val file by core.account.picture.collectAsStateWithLifecycle()
   var account by rememberSaveable { mutableStateOf(false) }
