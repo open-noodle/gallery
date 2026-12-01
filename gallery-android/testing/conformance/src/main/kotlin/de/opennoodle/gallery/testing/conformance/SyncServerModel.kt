@@ -192,7 +192,7 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
 
   /**
    * The server's bookkeeping: every row has a number that grows, a session has one checkpoint per entity type, a stream is
-   * what lies behind the checkpoints.
+   * what lies behind the checkpoints. Of one session, unless who asks says of which.
    */
   class Model : Streams {
     private class Row(val type: String, val key: String, val data: JsonObject, val number: Int)
@@ -200,6 +200,7 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
     private val rows = ArrayList<Row>()
     private var next = 1
     val checkpoints = LinkedHashMap<String, Int>()
+    private val sessions = HashMap<String, LinkedHashMap<String, Int>>().apply { put("", checkpoints) }
     var pendingReset = false
 
     /** As if the last acknowledged end of a sync were always more than 30 days ago. */
@@ -232,8 +233,13 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
       rows.removeAll { it.key.startsWith("deletion ") }
     }
 
+    override fun stream(types: List<String>, reset: Boolean): MockResponse = stream("", reset)
+
+    override fun acked(acks: List<String>) = acked("", acks)
+
     @Synchronized
-    override fun stream(types: List<String>, reset: Boolean): MockResponse {
+    fun stream(session: String, reset: Boolean): MockResponse {
+      val checkpoints = sessions.getOrPut(session, ::LinkedHashMap)
       if (reset) {
         checkpoints.clear()
         pendingReset = false
@@ -247,7 +253,8 @@ class SyncServerModel(val userId: String = id("viewer")) : Dispatcher(), AutoClo
     }
 
     @Synchronized
-    override fun acked(acks: List<String>) {
+    fun acked(session: String, acks: List<String>) {
+      val checkpoints = sessions.getOrPut(session, ::LinkedHashMap)
       for (ack in acks) {
         val (type, number) = ack.split('|')
         if (type == "SyncResetV1") {

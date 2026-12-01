@@ -10,6 +10,7 @@ import de.opennoodle.gallery.core.model.AccountKey
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestDispatcher
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -80,11 +82,13 @@ class HasherTest {
     hashing = Hashing(this, hasher, parallel, told.times)
     coroutineScope {
       hashing.job = launch(context) { hasher.run(account) }
-      hashing.block()
-      // On a clock that stands still nothing would end it.
-      hashing.job.cancel()
-      (context as? TestDispatcher)?.scheduler?.until { hashing.job.isCompleted }
-      hashing.job.join()
+      try {
+        hashing.block()
+      } finally {
+        hashing.job.cancel()
+        // On a clock that stands still nothing else would end it.
+        withContext(NonCancellable) { (context as? TestDispatcher)?.scheduler?.until { hashing.job.isCompleted } }
+      }
     }
   }
 
