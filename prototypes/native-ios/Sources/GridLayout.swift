@@ -9,8 +9,12 @@ final class GridLayout {
   let starts: [Int], tops: [Double], height: Double
   /// Where each day, month or year starts, when they are labels and not sections.
   let marks: [Int]
+  /// Headings only between sections: the first one starts straight at the top.
+  let gaps: Bool
+  /// Where the first photo row begins, or its heading when it has one.
+  var first: Double { (tops.first ?? 0) + (gaps ? header : 0) }
 
-  init(_ lib: Library, width: Double, cols: Int, gap: Double, group: Group, header: Double, top: Double, bottom: Double, rtl: Bool, flow: Bool = false) {
+  init(_ lib: Library, width: Double, cols: Int, gap: Double, group: Group, header: Double, top: Double, bottom: Double, rtl: Bool, flow: Bool = false, gaps: Bool = false) {
     self.lib = lib
     self.width = width
     self.cols = cols
@@ -19,6 +23,7 @@ final class GridLayout {
     self.header = header
     self.rtl = rtl
     self.flow = flow
+    self.gaps = gaps
     cell = (width - gap * Double(cols - 1)) / Double(cols)
     pitch = cell + gap
     var s: [Int] = []
@@ -39,7 +44,7 @@ final class GridLayout {
     starts = s
     var t: [Double] = []
     t.reserveCapacity(s.count)
-    var y = top
+    var y = gaps ? top - header : top
     for k in 0..<s.count {
       t.append(y)
       let n = (k + 1 < s.count ? s[k + 1] : lib.size) - s[k]

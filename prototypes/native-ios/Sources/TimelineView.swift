@@ -74,7 +74,7 @@ final class LevelLayer: Still {
   /// While pinching: its own background, rows running on past the edges, and no dates.
   func pinching(_ on: Bool, calm: Bool) {
     back.isHidden = !(on && calm)
-    lid.isHidden = !(on && g.flow)
+    lid.isHidden = !(on && (g.flow || g.gaps))
     pageBox.instanceCount = on ? 3 : 1
     pageBox.instanceTransform = CATransform3DMakeTranslation(Double(g.cols) * g.pitch, -g.pitch, 0)
     pageBox.sublayerTransform = on ? CATransform3DMakeTranslation(-Double(g.cols) * g.pitch, g.pitch, 0) : CATransform3DIdentity
@@ -116,7 +116,9 @@ final class LevelLayer: Still {
     var y = oy + base * s
     if s == 1 { y = (y * view.look.scale).rounded() / view.look.scale }
     setAffineTransform(CGAffineTransform(a: s, b: 0, c: 0, d: s, tx: ox, ty: y))
-    if !lid.isHidden, let t = g.tops.first { lid.frame = CGRect(x: -g.width * 2, y: t - g.pitch * 1.5 - base, width: g.width * 5, height: g.pitch * 1.5 - g.gap) }
+    if !lid.isHidden {
+      let t = g.first
+      lid.frame = CGRect(x: -g.width * 2, y: t - g.pitch * 1.5 - base, width: g.width * 5, height: g.pitch * 1.5 - g.gap) }
     if !back.isHidden { back.frame = CGRect(x: -ox / s - width, y: (-y) / s - height, width: width * 3 / s + width, height: height * 3 / s) }
     fill(lo, hi, Int((-ox / s / g.pitch).rounded(.down)), Int(((width - ox - 0.5) / s / g.pitch).rounded(.down)), fast)
   }
@@ -140,7 +142,7 @@ final class LevelLayer: Still {
     var s = g.sectionAt(lo)
     while s < g.sections && g.tops[s] < hi {
       let top = g.tops[s] + g.header, start = g.starts[s], end = g.end(s)
-      if top > lo && !g.flow {
+      if top > lo && !g.flow && !(g.gaps && s == 0) {
         keepH.insert(s)
         if heads[s] == nil {
           let h = headPool.popLast() ?? HeadLayer()
@@ -322,7 +324,9 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
   /// 0 headings, 1 labels when dense, 2 labels everywhere.
   var dates = 1
   private var calm: Bool { dates > 0 }
-  func flows(_ l: Int) -> Bool { dates == 2 || (dates == 1 && l >= 3) }
+  func flows(_ l: Int) -> Bool { l < last && (dates == 2 || (dates == 1 && l >= 3)) }
+  /// The furthest out, years are blocks with a gap between them: a label would turn up anywhere.
+  func gaps(_ l: Int) -> Bool { calm && l == last }
   var dayLabels: Bool { flows(settled) && settled < 3 }
   var rtl = false
   var head: Double = 60 { didSet { if head != oldValue { relayout() } } }
@@ -441,10 +445,10 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
 
   func layout(_ l: Int) -> GridLayout {
     if let g = layouts[l] { return g }
-    let group: Group = always ? .day : mixed[l]
+    let group: Group = gaps(l) ? .year : always ? .day : mixed[l]
     let g = GridLayout(
       lib!, width: bounds.width, cols: max(2, Int((bounds.width / cells[l]).rounded())), gap: l >= 4 ? 1 : 2, group: group,
-      header: flows(l) ? 0 : group == .day ? 54 : group == .month ? 62 : 88, top: padTop, bottom: foot, rtl: rtl, flow: flows(l)
+      header: flows(l) ? 0 : gaps(l) ? 68 : group == .day ? 54 : group == .month ? 62 : 88, top: padTop, bottom: foot, rtl: rtl, flow: flows(l), gaps: gaps(l)
     )
     layouts[l] = g
     return g
@@ -468,6 +472,9 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     for l in levels.values { l.clear() }
     levels = [:]
     zooming = false
+    // A pinch this interrupts must not leave scrolling off.
+    scroll.isScrollEnabled = true
+    pair = -1
     zoomSpring.snap(Double(settled))
     zoom = Double(settled)
     slip = 0
@@ -725,13 +732,13 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
       // Neither end of the list comes away from the edge of the screen, so nothing has to snap back afterwards.
       func pin(_ g: GridLayout, _ s: Double) -> Double {
         let oy = anchorY - (g.top(anchor) + g.cell / 2) * s
-        let top = g.tops[0] * (1 - s)
+        let top = g.first * (1 - s)
         return oy.clamped(min(top, h - foot * (1 - s) - g.height * s), top) - oy
       }
       let shiftA = calm ? pin(la, sa) : 0, shiftB = calm ? pin(lb, sb) : 0
       // The banner keeps its size and rides on top of the first section.
       if let n = banner {
-        let ya = anchorY + (la.tops[0] - la.top(anchor) - la.cell / 2) * sa, yb = anchorY + (lb.tops[0] - lb.top(anchor) - lb.cell / 2) * sb
+        let ya = anchorY + (la.first - la.top(anchor) - la.cell / 2) * sa, yb = anchorY + (lb.first - lb.top(anchor) - lb.cell / 2) * sb
         n.transform = CGAffineTransform(translationX: 0, y: ya + shiftA + (yb + shiftB - ya - shiftA) * f - bannerHeight - (head - offset))
       }
       for (k, l) in levels where k != a && k != b {
@@ -1043,6 +1050,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     let g = layout(settled), y = offset + slip + p.y
     if g.flow || y < g.tops[0] { return -1 }
     let s = g.sectionAt(y), d = y - g.tops[s]
+    if g.gaps && s == 0 { return -1 }
     return d > g.header * 0.25 && d < g.header ? s : -1
   }
 

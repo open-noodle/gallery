@@ -217,10 +217,10 @@ struct TimelineHost: UIViewRepresentable {
     v.setData(s.lib, app.thumbs)
     if s.surface == .photos {
       let z = UserDefaults.standard.integer(forKey: "zoom")
-      DispatchQueue.main.async {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
         if UserDefaults.standard.object(forKey: "zoom") != nil { v.zoomTo(z) }
-        v.wave()
       }
+      DispatchQueue.main.async { v.wave() }
     }
     return v
   }

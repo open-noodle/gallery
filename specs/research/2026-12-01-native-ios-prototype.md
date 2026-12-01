@@ -23,7 +23,8 @@ stack as theirs, and screens that do not depend on what sits under them.
 | A memory opens full screen | One photo at a time, moving on by itself every few seconds or on a tap, as today's viewer works; animations may improve |
 | The tab bar stays at the bottom on a tablet | So photos get the room. Photos, Albums, Spaces, Library and Search all fit there |
 | Opening and closing a photo is as energetic as today's app, memories too | Today: gentle spring squeezed into 300 ms, there in 82 ms, 7.6% over. Now a real spring of 1100 / .635, there in 88 ms |
-| Zooming in All must not jump around | Two grids blending, dates over photos and gaps opening were distracting. Being tried: see Zooming |
+| Zooming in All must not jump around | Two grids blending, dates over photos and gaps opening were distracting. Owner likes the calmer zooming below |
+| The furthest out, a gap between years and no label | A year label was hard to see and turned up in the middle of the screen |
 | Long-press selects photos | Over the iOS preview with a menu, so it stays as in today's app |
 
 The timeline decisions from the Android report apply unchanged.
@@ -63,10 +64,11 @@ opening wave, video and motion photos, stack strip, pinching together, reduced m
 
 ## Zooming in All
 
-Panel, "Dates and zooming": headings as before, **labels when dense** (default, not yet reviewed by the owner), labels everywhere. In the two label modes:
+Panel, "Dates and zooming": headings as before, **labels when dense** (default), labels everywhere. In the two label modes:
 
-- A dense level is one unbroken flow without headings or half-empty rows. The first photo of each month or year carries a small label; a
-  long press on it selects the span.
+- The two middle dense levels are one unbroken flow without headings or half-empty rows. The first photo of each month carries a label; a
+  long press on it selects the month (not tested).
+- The furthest level is a block per year with a gap and the year in it. The newest year has no heading, so nothing shifts on the way out.
 - Dates of either kind fade out when a pinch starts and return when it settles.
 - The two grids swap in a 150 ms dissolve past the middle, on its own clock, and only once the incoming one has pictures (at most 0.5 s).
   The outgoing one has an opaque background, so there is no double exposure.

@@ -411,17 +411,17 @@ final class LabelLayer: Still {
     case .month: "\(Day.shortMonths[c.m - 1])" + (c.m == 1 || k == 0 ? " \(c.y)" : "")
     case .year: "\(c.y)"
     }
-    let pt: CGFloat = switch g.group { case .day: g.cell > 110 ? 13 : 11.5; case .month: 12; case .year: 15 }
-    let t = NSAttributedString(string: text, attributes: [.font: UIFont.systemFont(ofSize: pt, weight: .semibold), .foregroundColor: UIColor.white])
+    let pt: CGFloat = switch g.group { case .day: g.cell > 110 ? 14 : 12.5; case .month: 14; case .year: 15 }
+    let t = NSAttributedString(string: text, attributes: [.font: UIFont.systemFont(ofSize: pt, weight: .bold), .foregroundColor: UIColor.white])
     let ts = t.size()
     let size = CGSize(width: ceil(ts.width) + 14, height: ceil(ts.height) + 6)
-    contents = Marks.image("l\(text)|\(pt)", size, look.scale) { x in
+    contents = Marks.image("m\(text)|\(pt)", size, look.scale) { x in
       let p = UIBezierPath(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: size.height / 2)
-      UIColor(white: 0.06, alpha: 0.62).setFill()
+      UIColor(white: 0.05, alpha: 0.86).setFill()
       p.fill()
-      UIColor(white: 1, alpha: 0.16).setStroke()
+      UIColor(white: 1, alpha: 0.55).setStroke()
       let q = UIBezierPath(roundedRect: CGRect(x: 0.5, y: 0.5, width: size.width - 1, height: size.height - 1), cornerRadius: size.height / 2)
-      q.lineWidth = 0.75
+      q.lineWidth = 1
       q.stroke()
       t.draw(at: CGPoint(x: 7, y: 3))
     }
@@ -459,7 +459,7 @@ final class HeadLayer: Still {
       sub = n.formatted()
     }
     let size = CGSize(width: g.width, height: g.header)
-    let pt: CGFloat = switch g.group { case .day: 18; case .month: 25; case .year: 48 }
+    let pt: CGFloat = switch g.group { case .day: 18; case .month: 25; case .year: g.gaps ? 34 : 48 }
     let f = UIGraphicsImageRendererFormat()
     f.scale = look.scale
     f.preferredRange = .standard
@@ -467,7 +467,7 @@ final class HeadLayer: Still {
     let subFont = UIFont.systemFont(ofSize: 13, weight: .medium)
     let t = NSAttributedString(string: title, attributes: [.font: font, .foregroundColor: look.ink, .kern: -0.2])
     let u = NSAttributedString(string: sub, attributes: [.font: subFont, .foregroundColor: look.ink.withAlphaComponent(0.55)])
-    let base = g.header - 13
+    let base = g.header - (g.gaps ? 12 : 13)
     contents = UIGraphicsImageRenderer(size: size, format: f).image { _ in
       let tw = t.size().width, uw = u.size().width
       t.draw(at: CGPoint(x: g.rtl ? size.width - 16 - tw : 16, y: base - font.ascender))
