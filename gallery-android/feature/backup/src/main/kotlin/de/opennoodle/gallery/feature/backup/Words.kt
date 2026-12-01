@@ -160,18 +160,18 @@ internal class ProblemWords(val title: StringKey, val text: StringKey, val butto
 
 internal val Problem.words: ProblemWords
   get() = when (this) {
-    Problem.SignedOut -> ProblemWords(S.backup_problem_signed_out, S.backup_problem_signed_out_text, S.login)
+    Problem.SignedOut -> ProblemWords(S.backup_detail_signed_out, S.backup_problem_signed_out_text, S.login)
     Problem.NoPhotos -> ProblemWords(S.backup_problem_no_photos, S.backup_problem_no_photos_text, S.backup_allow_photos)
-    Problem.Location -> ProblemWords(S.backup_problem_location, S.backup_problem_location_text, S.backup_allow_location)
-    Problem.StorageFull -> ProblemWords(S.backup_problem_storage, S.backup_problem_storage_text, S.backup_open_storage)
+    Problem.Location -> ProblemWords(S.backup_problem_location, S.backup_detail_location, S.backup_allow_location)
+    Problem.StorageFull -> ProblemWords(S.backup_say_phone_full, S.backup_problem_storage_text, S.backup_open_storage)
     Problem.LocalNetwork -> ProblemWords(S.backup_problem_local_network, S.backup_problem_local_network_text, S.backup_open_permissions)
-    Problem.NewNetwork -> ProblemWords(S.backup_problem_new_network, S.backup_problem_new_network_text, S.connect_approve_network)
+    Problem.NewNetwork -> ProblemWords(S.backup_say_new_network, S.backup_problem_new_network_text, S.connect_approve_network)
     Problem.WrongServer -> ProblemWords(S.connect_other_server, S.backup_problem_wrong_server_text, null)
     Problem.Server -> ProblemWords(S.backup_problem_server, S.backup_problem_server_text, S.backup_try_now)
     Problem.UpdateApp -> ProblemWords(S.backup_problem_update, S.backup_problem_update_text, S.backup_get_update)
     Problem.Quota -> ProblemWords(S.backup_problem_quota, S.backup_problem_quota_text, S.backup_see_storage)
     Problem.OnlyPicked -> ProblemWords(S.backup_problem_picked, S.backup_problem_picked_text, S.backup_allow_all_photos)
-    Problem.HeldPart -> ProblemWords(S.backup_problem_held, S.backup_problem_held_text, S.backup_get_update)
+    Problem.HeldPart -> ProblemWords(S.backup_say_cannot_read, S.backup_problem_held_text, S.backup_get_update)
     Problem.Index -> ProblemWords(S.backup_say_index_failed, S.backup_detail_index_failed, S.backup_try_now)
     Problem.CardOut -> ProblemWords(S.backup_problem_card, S.backup_problem_card_text, null)
     Problem.Interrupted -> ProblemWords(S.backup_problem_interrupted, S.backup_problem_interrupted_text, S.backup_understood)

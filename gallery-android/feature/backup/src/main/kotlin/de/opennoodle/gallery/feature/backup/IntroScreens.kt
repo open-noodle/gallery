@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,10 +32,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.DeviceAccess
 import de.opennoodle.gallery.core.api.DeviceAlbum
@@ -114,7 +115,7 @@ fun IntroScreen(state: IntroState, actions: IntroActions, modifier: Modifier = M
   LaunchedEffect(step, state.access.media) { if (step == IntroStep.Photos && state.access.media == MediaAccess.Full) advance() }
   val before = IntroStep.entries.take(step.ordinal).lastOrNull { it in introSteps(state.access, state.notifications) }
   OnBack(BackLayer.Page, before != null) { before?.let { step = it } }
-  Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).testTag("intro:$step")) {
+  Surface(modifier.fillMaxSize().testTag("intro:$step"), color = MaterialTheme.colorScheme.surface) { Box(Modifier.fillMaxSize()) {
     StepSlide(step, { it.ordinal }) { shown ->
       when (shown) {
         IntroStep.Photos -> StepColumn(0.dp) { Photos(state, actions) { advance() } }
@@ -142,7 +143,7 @@ fun IntroScreen(state: IntroState, actions: IntroActions, modifier: Modifier = M
       }
     }
     Arriving(state.arriving, Modifier.align(Alignment.TopCenter))
-  }
+  } }
 }
 
 /** Nothing waits for this; it only tells that the library is already on its way. */
@@ -161,7 +162,7 @@ private fun Arriving(arriving: Boolean, modifier: Modifier) {
       drawRoundRect(colors.surfaceContainerHighest, size = size, cornerRadius = radius)
       drawRoundRect(colors.primary, size = Size(size.width * .3f, size.height), cornerRadius = radius)
     }
-    Text(tr(S.backup_intro_arriving), Modifier.padding(top = 6.dp), color = colors.onSurfaceVariant, fontSize = 12.sp)
+    Text(tr(S.backup_intro_arriving), Modifier.padding(top = 6.dp), color = colors.onSurfaceVariant, fontSize = with(LocalDensity.current) { 12.dp.toSp() })
   }
 }
 

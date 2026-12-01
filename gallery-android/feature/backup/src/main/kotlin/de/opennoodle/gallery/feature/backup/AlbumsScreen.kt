@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -98,8 +99,8 @@ data class AlbumsState(val albums: List<DeviceAlbum>?, val turnsOn: Boolean, val
 internal fun DeviceAlbum.title(): String = name ?: tr(S.backup_root_folder)
 
 private enum class Choice(val selection: AlbumSelection, val icon: ImageVector, val label: StringKey, val state: StringKey, val long: StringKey) {
-  Off(AlbumSelection.None, StatusIcons.Remove, S.backup_album_off, S.backup_album_is_off, S.backup_album_off_long),
-  On(AlbumSelection.Selected, Icons.Check, S.backup_album_on, S.backup_album_is_on, S.backup_album_on_long),
+  Off(AlbumSelection.None, StatusIcons.Remove, S.backup_album_off, S.backup_album_is_off, S.backup_album_is_off),
+  On(AlbumSelection.Selected, Icons.Check, S.backup_album_on, S.backup_album_is_on, S.backup_album_on),
   Out(AlbumSelection.Excluded, StatusIcons.Block, S.backup_album_out, S.backup_album_is_out, S.backup_album_out_long),
   ;
 
@@ -289,13 +290,13 @@ private fun Total(albums: List<DeviceAlbum>, button: String, needsOne: Boolean, 
       val words = tr(S.backup_photos, "count" to photos)
       Column(Modifier.padding(end = 12.dp).semantics(mergeDescendants = true) { }) {
         // As the sentence: only the number rolls.
-        Row(Modifier.clearAndSetSemantics { contentDescription = words }) {
+        CompositionLocalProvider(LocalLayoutDirection provides directionOf(words, LocalLayoutDirection.current)) { Row(Modifier.clearAndSetSemantics { contentDescription = words }) {
           val style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold)
           words.split(' ').forEachIndexed { i, word ->
             val text = if (i == 0) word else " $word"
             if (word.any { it.isDigit() }) Rolling(text, style, colors.onSurface) else Text(text, style = style, maxLines = 1)
           }
-        }
+        } }
         Text(
           if (chosen.isEmpty()) tr(S.backup_pick_one)
           else tr(S.backup_total_albums, "count" to chosen.size, "size" to Formatter.formatShortFileSize(LocalContext.current, chosen.filter { it.mounted }.sumOf { it.bytes })),

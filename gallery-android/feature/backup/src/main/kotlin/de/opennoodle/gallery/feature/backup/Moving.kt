@@ -105,6 +105,15 @@ fun Rolling(text: String, style: TextStyle, color: Color, modifier: Modifier = M
   }
 }
 
+/** That of its first letter. */
+internal fun directionOf(text: String, otherwise: LayoutDirection): LayoutDirection {
+  for (char in text) when (Character.getDirectionality(char)) {
+    Character.DIRECTIONALITY_LEFT_TO_RIGHT -> return LayoutDirection.Ltr
+    Character.DIRECTIONALITY_RIGHT_TO_LEFT, Character.DIRECTIONALITY_RIGHT_TO_LEFT_ARABIC -> return LayoutDirection.Rtl
+  }
+  return otherwise
+}
+
 private fun String.isNumber() = any { it.isDigit() } && all { it.isDigit() || !it.isLetter() }
 
 /**
@@ -136,7 +145,8 @@ fun Sentence(text: String, case: Any, modifier: Modifier = Modifier, center: Boo
   ) { shown ->
     val kept = remember(shown) { mutableStateOf(text) }
     if (shown == case) kept.value = text
-    FlowRow(
+    // Words that are not translated go their own way, also where the page goes the other.
+    CompositionLocalProvider(LocalLayoutDirection provides directionOf(kept.value, LocalLayoutDirection.current)) { FlowRow(
       Modifier.layout { measurable, constraints ->
         // As it is laid out below: word by word, and digit by digit.
         val words = kept.value.split(' ')
@@ -169,7 +179,7 @@ fun Sentence(text: String, case: Any, modifier: Modifier = Modifier, center: Boo
         val placeable = measurable.measure(constraints.copy(minWidth = width, maxWidth = width))
         layout(constraints.maxWidth, placeable.height) { placeable.place(if (center) (constraints.maxWidth - width) / 2 else if (rtl) constraints.maxWidth - width else 0, 0) }
       },
-      horizontalArrangement = if (center) Arrangement.Center else Arrangement.Start,
+      horizontalArrangement = if (center) Arrangement.Center else if (rtl) Arrangement.Absolute.Right else Arrangement.Absolute.Left,
     ) {
       val words = kept.value.split(' ')
       words.forEachIndexed { k, word ->
@@ -179,7 +189,7 @@ fun Sentence(text: String, case: Any, modifier: Modifier = Modifier, center: Boo
           Text(space, style = style)
         } else Text(word + space, color = color, style = style)
       }
-    }
+    } }
   }
 }
 

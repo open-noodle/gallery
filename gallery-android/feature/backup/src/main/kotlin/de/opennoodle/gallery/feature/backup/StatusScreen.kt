@@ -76,6 +76,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -248,7 +249,7 @@ private fun Hero(state: StatusState, said: Said, celebrated: Int, ring: Dp, acti
     ) { (_, text) ->
       Text(
         text, Modifier.fillMaxWidth().testTag("detail"), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 21.sp, lineBreak = LineBreak.Heading),
+        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 21.sp, lineBreak = LineBreak.Heading, textDirection = TextDirection.Content),
       )
     }
     val remedy = said.remedy?.takeIf { it != Remedy.BackUpNow || state.canBackUpNow }
@@ -418,7 +419,7 @@ private fun waitsFor(said: Said, hashing: Boolean): String? = when (said.cause ?
   Case.Away, Case.AwayWaiting, Case.AwaySince, Case.ServerTrouble, Case.WrongServer -> tr(S.backup_waits_server)
   Case.NeedsLocation, Case.LocalNetwork, Case.NewNetwork -> tr(S.backup_waits_permission)
   Case.Off -> tr(S.backup_say_off)
-  Case.Preparing -> if (hashing) tr(S.backup_waits_preparing) else null
+  Case.Preparing -> if (hashing) tr(S.backup_why_preparing) else null
   Case.Unread -> tr(S.backup_waits_readable)
   else -> null
 }

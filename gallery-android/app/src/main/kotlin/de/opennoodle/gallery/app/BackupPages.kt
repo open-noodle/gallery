@@ -19,8 +19,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import de.opennoodle.gallery.app.platform.SettingsLinks
-import de.opennoodle.gallery.app.platform.openSettings
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.BackupCursor
@@ -71,6 +69,7 @@ import de.opennoodle.gallery.feature.backup.PhotosScreen
 import de.opennoodle.gallery.feature.backup.PhotosState
 import de.opennoodle.gallery.feature.backup.Problem
 import de.opennoodle.gallery.feature.backup.Remedy
+import de.opennoodle.gallery.feature.backup.SettingsLinks
 import de.opennoodle.gallery.feature.backup.Situation
 import de.opennoodle.gallery.feature.backup.StatusActions
 import de.opennoodle.gallery.feature.backup.StatusState
@@ -80,6 +79,7 @@ import de.opennoodle.gallery.feature.backup.VerifyScreen
 import de.opennoodle.gallery.feature.backup.VerifyState
 import de.opennoodle.gallery.feature.backup.albumsLine
 import de.opennoodle.gallery.feature.backup.mark
+import de.opennoodle.gallery.feature.backup.openSettings
 import de.opennoodle.gallery.feature.backup.say
 import de.opennoodle.gallery.feature.backup.sentence
 import de.opennoodle.gallery.feature.backup.suggestion

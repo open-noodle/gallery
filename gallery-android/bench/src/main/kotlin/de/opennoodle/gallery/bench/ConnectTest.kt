@@ -21,6 +21,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
 import java.net.InetAddress
 import java.net.Socket
+import java.util.regex.Pattern
 
 /**
  * The build that ships against real servers: `tools/testserver.sh up`, `tools/testserver.sh reverse`, then run with the
@@ -82,6 +83,14 @@ class ConnectTest(private val variant: String, private val version: String, priv
 
   private fun text(text: String, timeout: Long = TIMEOUT) = find(By.text(text), timeout)
 
+  /** After the first sign-in the app asks for what backup needs. Not what is tested here. */
+  private fun signedIn(timeout: Long = TIMEOUT) {
+    val shown = device.wait(Until.findObject(By.res(Pattern.compile("signed-in|not-now"))), timeout)
+    assertNotNull("signed in", shown)
+    if (shown.resourceName == "not-now") shown.click()
+    tag("signed-in", timeout)
+  }
+
   private fun type(tag: String, text: String) {
     tag(tag).click()
     tag(tag).text = text
@@ -114,7 +123,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
   private fun signIn(email: String = "alice@test.local") {
     toLogin()
     password(email, "password", warned = false)
-    tag("signed-in")
+    signedIn()
   }
 
   /** Who is signed in and how the server is, is in the account sheet. */
@@ -146,7 +155,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
 
   private fun assertSignedIn(name: String) {
     closeAccount()
-    tag("signed-in")
+    signedIn()
     find(By.desc("Logged in as $name"))
     assertFalse("no sign-in screen", device.hasObject(By.res("address")))
   }
@@ -281,7 +290,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     assertFalse("no error", device.hasObject(By.res("problem")))
     tap("oauth")
     find(By.text("Allow oliver"), 60_000).click()
-    tag("signed-in", 30_000)
+    signedIn(30_000)
     find(By.desc("Logged in as OAuth oliver"))
     assertFalse("the scheme is given back", claims())
   }
@@ -299,7 +308,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
       Thread.sleep(300)
     }
     find(By.text("Allow oliver")).click()
-    tag("signed-in", 30_000)
+    signedIn(30_000)
     find(By.desc("Logged in as OAuth oliver"))
   }
 
@@ -340,7 +349,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     assertTrue("GET /.well-known/immich" in asked && "GET /api/server/ping" in asked)
     // Warned once is enough.
     password("alice@test.local", "password")
-    tag("signed-in")
+    signedIn()
     assertTrue("the token is a cookie", "immich_access_token=" in forwarder.sent.joinToString("\n"))
     val token = Regex("immich_access_token=([^;]+)").find(forwarder.sent.joinToString("\n"))!!.groupValues[1]
     account()

@@ -143,7 +143,7 @@ private val BackupGroup.lead: StringKey?
     BackupGroup.Failed -> S.backup_lead_failed
     BackupGroup.NeedsAttention -> S.backup_lead_attention
     BackupGroup.Waiting -> null
-    BackupGroup.Confirming -> S.backup_lead_confirming
+    BackupGroup.Confirming -> S.backup_detail_confirming
     BackupGroup.KeptAsDuplicate -> S.backup_lead_kept
     BackupGroup.InServerTrash -> S.backup_lead_trash
     BackupGroup.NotSupported -> S.backup_lead_unsupported
@@ -203,7 +203,7 @@ private fun Lead(state: PhotosState, photos: List<BackupPhoto>?, actions: PhotoA
     if (canTryAll) QuietButton(tr(S.backup_try_all), "try-all", enabled = !state.away) { actions.retry(photos.orEmpty()) }
   }
   if (state.away && state.group in setOf(BackupGroup.InServerTrash, BackupGroup.NeedsAttention)) {
-    Text(tr(S.backup_offline_restore), Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 6.dp, bottom = 10.dp).testTag("offline"), style = MaterialTheme.typography.bodyMedium)
+    Text(tr(S.backup_verify_offline), Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 6.dp, bottom = 10.dp).testTag("offline"), style = MaterialTheme.typography.bodyMedium)
   }
 }
 

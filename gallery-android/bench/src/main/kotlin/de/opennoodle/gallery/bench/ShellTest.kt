@@ -18,6 +18,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
+import java.util.regex.Pattern
 
 /**
  * The shell of the build that ships, signed in to a real server, through what Android does to an app: rotation, another window
@@ -51,6 +52,14 @@ class ShellTest(private val variant: String, private val server: Int, private va
 
   private fun assertGone(tag: String) = assertTrue(tag, device.wait(Until.gone(By.res(tag)), TIMEOUT))
 
+  /** After the first sign-in the app asks for what backup needs. Not what is tested here. */
+  private fun arrive() {
+    val shown = device.wait(Until.findObject(By.res(Pattern.compile("signed-in|not-now"))), TIMEOUT)
+    assertNotNull("signed in", shown)
+    if (shown.resourceName == "not-now") shown.click()
+    tag("signed-in")
+  }
+
   private fun type(tag: String, text: String) {
     tap(tag)
     tag(tag).text = text
@@ -70,7 +79,7 @@ class ShellTest(private val variant: String, private val server: Int, private va
     type("password", "password")
     device.pressEnter()
     tap("confirm")
-    tag("signed-in")
+    arrive()
     tag("page:Photos")
   }
 

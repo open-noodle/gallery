@@ -214,7 +214,7 @@ private fun Running(progress: VerifyProgress, page: VerifyPage) {
       LinearProgressIndicator(Modifier.padding(top = 24.dp).widthIn(max = 420.dp).fillMaxWidth().height(8.dp), gapSize = 0.dp)
     }
     Text(
-      tr(if (page.away) S.backup_verify_waits else S.backup_verify_leave), Modifier.padding(top = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+      tr(if (page.away) S.backup_say_away else S.backup_verify_leave), Modifier.padding(top = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
       style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
     )
   }
@@ -224,7 +224,7 @@ private class ResultWords(val icon: ImageVector, val title: StringKey, val sub: 
 
 private val VerifyGroup.words: ResultWords
   get() = when (this) {
-    VerifyGroup.BackedUp -> ResultWords(Icons.Check, S.backup_result_safe, S.backup_result_safe_sub, Tone.Good)
+    VerifyGroup.BackedUp -> ResultWords(Icons.Check, S.backup_album_is_on, S.backup_result_safe_sub, Tone.Good)
     VerifyGroup.BackedUpNotCheckable -> ResultWords(StatusIcons.Lock, S.backup_result_locked, S.backup_result_locked_sub, null)
     VerifyGroup.Missing -> ResultWords(Icons.CloudOff, S.backup_result_missing, S.backup_result_missing_sub, Tone.Bad)
     VerifyGroup.NeedsAttention -> ResultWords(Icons.Important, S.backup_group_attention, S.backup_group_attention_sub, Tone.Warn)

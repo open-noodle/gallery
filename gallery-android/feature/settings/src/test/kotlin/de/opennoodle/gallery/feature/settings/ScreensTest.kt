@@ -146,6 +146,7 @@ class ScreensTest {
 
   private var section by mutableStateOf<Route?>(null)
   private var beside by mutableStateOf(false)
+  private var signedIn by mutableStateOf(true)
   private val opened = mutableListOf<Route>()
 
   private fun list() = compose.setContent {
@@ -153,16 +154,24 @@ class ScreensTest {
       SettingsScreen({}, {
         opened += it
         section = it
-      }, beside = beside, section = section) { androidx.compose.material3.Text("detail $it") }
+      }, beside = beside, section = section, signedIn = signedIn) { androidx.compose.material3.Text("detail $it") }
     }
   }
 
   @Test
   fun `in one pane an entry opens its page`() {
     list()
-    for (tag in listOf("preferences", "language", "advanced", "device-index", "logs")) node(tag).performClick()
+    for (tag in listOf("preferences", "backup", "notifications", "language", "advanced", "device-index", "logs")) node(tag).performClick()
     assertGone("detail")
     assertEquals("every page has an entry", Route.sections, opened.toSet())
+  }
+
+  @Test
+  fun `before sign-in there is nobody's backup to choose`() {
+    signedIn = false
+    list()
+    assertGone("backup")
+    node("notifications").assertExists()
   }
 
   @Test

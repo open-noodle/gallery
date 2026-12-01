@@ -338,17 +338,20 @@ class ConnectModel(
       message = config?.loginPageMessage?.ifBlank { null },
       mismatch = server.facts.version?.let { VersionMismatch.of(it, speaks) },
       unknown = features == null,
-      kind = server.facts.capabilities().let { can ->
-        val version = server.facts.version
-        when {
-          !can.loaded || version == null -> ServerKind.Same
-          Capability.SharedSpaces !in can -> ServerKind.Immich
-          version.differenceTo(speaks) in setOf(ServerVersion.Part.Major, ServerVersion.Part.Minor) && version < speaks -> ServerKind.Older
-          else -> ServerKind.Same
-        }
-      },
-      version = server.facts.version?.toString(),
+      kind = kind(server),
+      version = server.facts.version?.toString().takeIf { kind(server) == ServerKind.Older },
     )
+  }
+
+  private fun kind(server: FoundServer): ServerKind {
+    val can = server.facts.capabilities()
+    val version = server.facts.version
+    return when {
+      !can.loaded || version == null -> ServerKind.Same
+      Capability.SharedSpaces !in can -> ServerKind.Immich
+      version < speaks && version.differenceTo(speaks) in setOf(ServerVersion.Part.Major, ServerVersion.Part.Minor) -> ServerKind.Older
+      else -> ServerKind.Same
+    }
   }
 
   private fun finish(result: SignInResult, refused: Problem) {

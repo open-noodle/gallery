@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -135,7 +136,7 @@ fun largePageBottom(): Dp = WindowInsets.safeDrawing.asPaddingValues().calculate
 @Composable
 fun LargePage(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifier, actions: @Composable RowScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit) {
   val surface = MaterialTheme.colorScheme.surface
-  Box(modifier.fillMaxSize().background(surface)) {
+  Surface(modifier.fillMaxSize(), color = surface) { Box(Modifier.fillMaxSize()) {
     content()
     Box(Modifier.fillMaxWidth().height(largePageTop() + 10.dp).background(Brush.verticalGradient(0f to surface, .8f to surface, 1f to surface.copy(alpha = 0f))))
     Row(
@@ -152,5 +153,5 @@ fun LargePage(title: String, onBack: (() -> Unit)?, modifier: Modifier = Modifie
       )
       actions()
     }
-  }
+  } }
 }

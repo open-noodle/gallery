@@ -29,10 +29,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -134,7 +136,7 @@ fun ConnectScreen(frame: ConnectFrame, state: ConnectState, actions: ConnectActi
   val policy = LocalMotionPolicy.current
   val haptics = LocalHaptics.current
   LaunchedEffect(state.problem) { if (state.problem != null) haptics.play(Haptic.Reject) }
-  BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { BoxWithConstraints(Modifier.fillMaxSize()) {
     val side = maxWidth >= 720.dp || maxWidth > maxHeight && maxHeight < 520.dp
     val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     // Large text needs the room.
@@ -154,7 +156,7 @@ fun ConnectScreen(frame: ConnectFrame, state: ConnectState, actions: ConnectActi
     if (state.step != Step.Address) Box(corner) { RoundButton(Icons.Back, tr(S.back), "back", backdrop, onClick = actions::back) }
     // Reachable before signing in, too.
     if (state.step == Step.Address && !typing) Box(corner.align(Alignment.TopEnd)) { RoundButton(Icons.Settings, tr(S.settings), "settings", backdrop, onClick = actions::openSettings) }
-  }
+  } }
   when (val question = state.question) {
     is Question.Redirect -> Confirm(
       tr(S.warning), tr(S.connect_redirect, "from" to question.from, "to" to question.to), tr(S.`continue`),
@@ -191,7 +193,12 @@ private fun Tiles(modifier: Modifier, side: Boolean) {
   val wave = remember { Animatable(0f) }
   LaunchedEffect(Unit) { policy.fading { wave.animateTo(1f, policy.fade(Duration.Wave)) } }
   // In the order of the rainbow, so the grid glows instead of looking like noise.
-  val pool = remember(dark) { List(24) { k -> Color.hsv((190f + k * 10.5f) % 360f, .22f + .28f * ((k * 7) % 9) / 9f, if (dark) .64f else .93f) } }
+  val pool = remember(dark) {
+    List(24) { k ->
+      val hue = if (k < 10) 190f + k * 4.5f else if (k < 14) 240f + (k - 10) * 25f else (335f + (k - 14) * 6f) % 360f
+      Color.hsv(hue, .2f + .26f * ((k * 7) % 9) / 9f, if (dark) .64f else .94f)
+    }
+  }
   Canvas(modifier.graphicsLayer { clip = true }.clearAndSetSemantics { }) {
     val columns = (size.width / 100.dp.toPx()).roundToInt().coerceAtLeast(2)
     val gap = 2.5.dp.toPx()
@@ -260,7 +267,7 @@ private fun PlainHttp(state: ConnectState, actions: ConnectActions, other: Strin
   Appearing((state.question as? Question.PlainHttp)?.server) { server ->
     AnswerCard(StatusIcons.LockOpen, MaterialTheme.colorScheme.caution, tr(S.connect_http_title), tr(S.connect_http_warning, "server" to server), Modifier.padding(bottom = 12.dp).testTag("plain-http")) {
       QuietButton(other, "other", onClick = onOther)
-      BigButton(tr(S.connect_go_anyway), { actions.answer(true) }, Modifier.testTag("confirm"), tonal = true)
+      FilledTonalButton({ actions.answer(true) }, Modifier.heightIn(min = 48.dp).testTag("confirm")) { Text(tr(S.connect_go_anyway), fontWeight = FontWeight.SemiBold) }
     }
   }
 }

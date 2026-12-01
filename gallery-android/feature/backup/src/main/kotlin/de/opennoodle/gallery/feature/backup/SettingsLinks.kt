@@ -1,4 +1,4 @@
-package de.opennoodle.gallery.app.platform
+package de.opennoodle.gallery.feature.backup
 
 import android.app.Activity
 import android.content.ActivityNotFoundException
@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.storage.StorageManager
 import android.provider.Settings
 import androidx.core.content.IntentCompat
-import de.opennoodle.gallery.feature.backup.NoticeChannel
 
 /** Pages of Android's settings. Each has another one to fall back on: not every phone has every page. */
 object SettingsLinks {
