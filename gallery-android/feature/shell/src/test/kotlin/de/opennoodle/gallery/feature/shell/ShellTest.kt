@@ -1,0 +1,690 @@
+package de.opennoodle.gallery.feature.shell
+
+import android.view.HapticFeedbackConstants
+import android.view.View
+import androidx.activity.BackEventCompat
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasClickAction
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.model.Capabilities
+import de.opennoodle.gallery.core.model.Navigation
+import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.ui.design.shell.Grouping
+import de.opennoodle.gallery.ui.design.shell.TabTap
+import de.opennoodle.gallery.ui.design.shell.TabTitle
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import kotlin.math.abs
+
+/** `gallery_bottom_nav_test.dart`, `gallery_tab_shell_test.dart`, `gallery_dock_test.dart`, `immich_sliver_app_bar_logo_test.dart`. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w1400dp-h1400dp-mdpi")
+class ShellTest {
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+  private val stage = ShellStage()
+  private lateinit var view: View
+
+  private fun show(size: DpSize = Phone, fontScale: Float = 1f, language: String = "en") {
+    compose.setContent { Window(size, fontScale = fontScale, language = language, onView = { view = it }) { stage.Show() } }
+    compose.waitForIdle()
+  }
+
+  private fun tab(tab: Any) = compose.onNodeWithTag("tab:$tab")
+
+  private fun bounds(tag: String): DpRect = compose.onNodeWithTag(tag, useUnmergedTree = true).getUnclippedBoundsInRoot()
+
+  /** As it is seen, scaled and all. */
+  private fun seen(tag: String): DpRect = compose.onNodeWithTag(tag, useUnmergedTree = true).getBoundsInRoot()
+
+  private fun assertGone(tag: String) = compose.onAllNodesWithTag(tag).assertCountEquals(0)
+
+  private fun drag(tab: Tab, by: Float) =
+    compose.onNodeWithTag("list:$tab").performTouchInput { swipe(center, center + Offset(0f, by), 400) }
+
+  private fun back() {
+    compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    compose.waitForIdle()
+  }
+
+  private fun canGoBack() = compose.runOnIdle { compose.activity.onBackPressedDispatcher.hasEnabledCallbacks() }
+
+  private fun assertNear(expected: Float, actual: androidx.compose.ui.unit.Dp) = assertTrue("$expected $actual", abs(expected - actual.value) < 1.5f)
+
+  /** Frame by frame, with the clock stopped: what is written in one is seen in the next. */
+  private fun pass(ms: Int) = repeat(ms / 16) {
+    compose.mainClock.advanceTimeByFrame()
+    compose.waitForIdle()
+  }
+
+  // Places
+
+  @Test
+  fun `a phone has three places, and search once there is one`() {
+    show()
+    for (tab in listOf(Tab.Photos, Tab.Spaces, Tab.Library)) tab(tab).assertIsDisplayed().assertHasClickAction()
+    tab(Tab.Photos).assertIsSelected().assertContentDescriptionEquals("Photos")
+    assertGone("tab:Albums")
+    assertGone("tab:Search")
+    stage.hasSearch = true
+    tab("Search").assertIsDisplayed().assertIsNotSelected()
+  }
+
+  @Test
+  fun `the bar takes the width between its sides, and the grouping row lies above it`() {
+    show()
+    val bar = bounds("dock-tabs")
+    assertNear(20f, bar.left)
+    assertNear(412f - 20, bar.right)
+    assertNear(64f, bar.height)
+    assertNear(915f - 26, bar.bottom)
+    val row = bounds("dock-row")
+    assertNear(bar.top.value - 10, row.bottom)
+    assertNear(46f, row.height)
+    assertNear(372f, row.width)
+  }
+
+  @Test
+  fun `the setting and the server decide about Spaces and Albums`() {
+    show()
+    stage.spacesInDock = false
+    tab(Tab.Albums).assertIsDisplayed()
+    assertGone("tab:Spaces")
+    stage.spacesInDock = true
+    stage.capabilities = Stock
+    tab(Tab.Albums).assertIsDisplayed()
+    assertGone("tab:Spaces")
+  }
+
+  @Test
+  fun `swapping Spaces and Albums keeps the place, on it and off it`() {
+    show()
+    tab(Tab.Spaces).performClick()
+    compose.onNodeWithTag("list:Spaces").assertIsDisplayed()
+    stage.spacesInDock = false
+    compose.onNodeWithTag("list:Albums").assertIsDisplayed()
+    compose.onNodeWithTag("list:Spaces").assertIsNotDisplayed()
+    tab(Tab.Albums).assertIsSelected()
+    stage.spacesInDock = true
+    compose.onNodeWithTag("list:Spaces").assertIsDisplayed()
+    tab(Tab.Library).performClick()
+    stage.spacesInDock = false
+    compose.onNodeWithTag("list:Library").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a swap while a page covers the shell is there when it goes`() {
+    show()
+    tab(Tab.Spaces).performClick()
+    stage.navigation = stage.navigation.push(Route.Settings)
+    compose.waitForIdle()
+    stage.spacesInDock = false
+    back()
+    compose.onNodeWithTag("list:Albums").assertIsDisplayed()
+  }
+
+  // Taps
+
+  @Test
+  fun `a tap shows the tab, ticks, and tells its page`() {
+    show()
+    tab(Tab.Library).performClick()
+    compose.onNodeWithTag("list:Library").assertIsDisplayed()
+    compose.onNodeWithTag("list:Photos").assertIsNotDisplayed()
+    tab(Tab.Library).assertIsSelected()
+    tab(Tab.Photos).assertIsNotSelected()
+    assertEquals(HapticFeedbackConstants.SEGMENT_TICK, view.lastHaptic)
+    compose.onNodeWithTag("title").assertContentDescriptionEquals("Library")
+    compose.runOnIdle {
+      assertTrue(stage.hosts.getValue(Tab.Library).isShown)
+      assertFalse(stage.hosts.getValue(Tab.Photos).isShown)
+    }
+  }
+
+  @Test
+  fun `the tab tapped again scrolls to the top, and every tap refreshes`() {
+    show()
+    tab(Tab.Photos).performClick()
+    tab(Tab.Spaces).performClick()
+    compose.waitForIdle()
+    tab(Tab.Photos).performClick()
+    tab(Tab.Spaces).performClick()
+    tab(Tab.Spaces).performClick()
+    compose.waitForIdle()
+    assertEquals(
+      "a page asks by itself when it comes",
+      listOf(Tab.Photos to TabTap(true), Tab.Photos to TabTap(false), Tab.Spaces to TabTap(false), Tab.Spaces to TabTap(true)), stage.taps,
+    )
+  }
+
+  @Test
+  fun `a server that has not said it has spaces is not asked for them`() {
+    stage.capabilities = Capabilities.Unknown
+    show()
+    repeat(3) { tab(Tab.Spaces).performClick() }
+    tab(Tab.Library).performClick()
+    tab(Tab.Library).performClick()
+    compose.waitForIdle()
+    assertTrue(stage.taps.none { it.first == Tab.Spaces })
+    assertEquals(Tab.Library to TabTap(true), stage.taps.last())
+  }
+
+  @Test
+  fun `tabs are composed when first shown, and kept`() {
+    show()
+    assertEquals(setOf(Tab.Photos), stage.composed)
+    tab(Tab.Library).performClick()
+    compose.waitForIdle()
+    drag(Tab.Library, -300f)
+    compose.onNodeWithText("Library 0").assertIsNotDisplayed()
+    compose.onNodeWithTag("tab:Library").performClick() // unfolds
+    tab(Tab.Photos).performClick()
+    tab(Tab.Library).performClick()
+    compose.onNodeWithText("Library 0").assertIsNotDisplayed()
+  }
+
+  // Folding
+
+  @Test
+  fun `scrolling folds to a circle, the row and nothing else`() {
+    show()
+    drag(Tab.Photos, -200f)
+    val circle = bounds("dock-tabs")
+    assertNear(56f, circle.width)
+    assertNear(56f, circle.height)
+    assertNear(20f, circle.left)
+    val row = bounds("dock-row")
+    assertNear(20f + 56 + 10, row.left)
+    assertNear(392f, row.right)
+    assertGone("tab:Library")
+    tab(Tab.Photos).assertIsSelected()
+    val room = compose.runOnIdle { stage.hosts.getValue(Tab.Photos).room }
+    drag(Tab.Photos, 100f)
+    assertNear(372f, bounds("dock-tabs").width)
+    assertEquals("the room under it never changes", room, compose.runOnIdle { stage.hosts.getValue(Tab.Photos).room })
+  }
+
+  @Test
+  fun `with search the row lies between the two circles`() {
+    stage.hasSearch = true
+    show()
+    drag(Tab.Photos, -200f)
+    assertNear(392f - 56, bounds("dock-search").left)
+    assertNear(392f - 56 - 10, bounds("dock-row").right)
+    tab("Search").performClick()
+    assertTrue(stage.navigation.searching)
+    compose.onNodeWithTag("search").assertIsDisplayed()
+    assertNear(392f, bounds("dock-row").right)
+    assertGone("tab:Search")
+    tab(Tab.Photos).performClick()
+    assertFalse("the circle leaves the search", stage.navigation.searching)
+  }
+
+  @Test
+  fun `the circle unfolds and never changes the tab`() {
+    show()
+    tab(Tab.Library).performClick()
+    drag(Tab.Library, -200f)
+    assertNear(56f, bounds("dock-tabs").width)
+    tab(Tab.Library).performClick()
+    assertNear(372f, bounds("dock-tabs").width)
+    assertEquals(Tab.Library, stage.navigation.tab)
+    assertTrue("nor counts as a tap on it", stage.taps.none { it.second.again })
+  }
+
+  @Test
+  fun `another tab unfolds, and back on the first it is unfolded`() {
+    show()
+    drag(Tab.Photos, -200f)
+    back()
+    drag(Tab.Photos, 60f)
+    tab(Tab.Library).performClick()
+    assertNear(372f, bounds("dock-tabs").width)
+    drag(Tab.Library, -200f)
+    back()
+    assertNear(372f, bounds("dock-tabs").width)
+  }
+
+  @Test
+  fun `a tab without grouping has only the bar, and less room under it`() {
+    show()
+    val photos = compose.runOnIdle { stage.hosts.getValue(Tab.Photos).room.bottom }
+    tab(Tab.Library).performClick()
+    compose.onNodeWithTag("dock-row", useUnmergedTree = true).assertIsNotDisplayed()
+    val library = compose.runOnIdle { stage.hosts.getValue(Tab.Library).room.bottom }
+    assertEquals(photos, library + 56.dp)
+    assertEquals(26.dp + 64.dp + 24.dp, library)
+  }
+
+  @Test
+  fun `selection and the keyboard hide the dock`() {
+    show()
+    stage.selecting = true
+    compose.waitForIdle()
+    assertGone("dock")
+    stage.selecting = false
+    compose.onNodeWithTag("dock").assertIsDisplayed()
+    for ((height, shown) in listOf(79 to true, 81 to false, 0 to true)) {
+      compose.runOnIdle {
+        val insets = android.view.WindowInsets.Builder().setInsets(android.view.WindowInsets.Type.ime(), android.graphics.Insets.of(0, 0, 0, height)).build()
+        compose.activity.window.decorView.dispatchApplyWindowInsets(insets)
+      }
+      compose.waitForIdle()
+      compose.onAllNodesWithTag("dock").assertCountEquals(if (shown) 1 else 0)
+    }
+  }
+
+  @Test
+  fun `display options open from the row, and go with it`() {
+    stage.display = stage.options()
+    show()
+    compose.onNodeWithTag("display-options").assertContentDescriptionEquals("Display options").performClick()
+    compose.onNodeWithTag("display:Everything").assertIsSelected()
+    compose.onNodeWithTag("display:Mine").assertIsNotSelected().performClick()
+    drag(Tab.Photos, -200f)
+    assertGone("display-options")
+    tab(Tab.Photos).performClick()
+    stage.display = null
+    assertGone("display-options")
+  }
+
+  // Other windows
+
+  @Test
+  fun `a tablet has both, at the bottom, 480 wide, and it does not fold`() {
+    show(Tablet)
+    for (tab in Tab.entries) tab(tab).assertIsDisplayed()
+    assertTrue(bounds("tab:Albums").left < bounds("tab:Spaces").left)
+    val bar = bounds("dock-tabs")
+    assertNear(480f, bar.width)
+    assertNear(400f, (bar.left + bar.right) / 2)
+    assertNear(1280f - 26, bar.bottom)
+    drag(Tab.Photos, -300f)
+    assertEquals(bar, bounds("dock-tabs"))
+    assertNear(bar.top.value - 10, bounds("dock-row").bottom)
+    tab(Tab.Library).performClick()
+    assertEquals("one size on every tab", bar, bounds("dock-tabs"))
+    assertGone("rail")
+  }
+
+  @Test
+  fun `on a tablet search is a place like the others`() {
+    stage.hasSearch = true
+    show(Tablet)
+    tab("Search").performClick()
+    tab("Search").assertIsSelected()
+    tab(Tab.Photos).assertIsNotSelected()
+    compose.onNodeWithTag("dock-row", useUnmergedTree = true).assertIsNotDisplayed()
+    tab(Tab.Library).performClick()
+    assertFalse(stage.navigation.searching)
+    compose.onNodeWithTag("list:Library").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a phone lying down has a rail with grouping and display options`() {
+    stage.display = stage.options()
+    show(PhoneLying)
+    assertGone("dock")
+    val rail = bounds("rail")
+    assertNear(0f, rail.left)
+    assertNear(92f, rail.width)
+    for (grouping in Grouping.entries) compose.onNodeWithTag("grouping:$grouping").assertIsDisplayed()
+    compose.onNodeWithTag("grouping:Years").performClick().assertIsSelected()
+    compose.onNodeWithTag("display-options").assertIsDisplayed()
+    assertNear(92f, bounds("list:Photos").left)
+    tab(Tab.Library).performClick()
+    compose.onNodeWithTag("list:Library").assertIsDisplayed()
+    assertGone("grouping:Years")
+    assertGone("display-options")
+    for (tab in listOf(Tab.Photos, Tab.Spaces, Tab.Library)) assertNear(48f, bounds("tab:$tab").height)
+  }
+
+  @Test
+  fun `the rail follows the same places`() {
+    stage.spacesInDock = false
+    stage.hasSearch = true
+    show(PhoneLying)
+    tab(Tab.Albums).assertIsDisplayed()
+    assertGone("tab:Spaces")
+    tab("Search").performClick()
+    tab("Search").assertIsSelected()
+    tab(Tab.Photos).performClick()
+    assertFalse(stage.navigation.searching)
+  }
+
+  @Test
+  fun `right to left mirrors the dock and the rail`() {
+    stage.hasSearch = true
+    show(language = "ar")
+    assertTrue(bounds("tab:Photos").left > bounds("tab:Library").left)
+    drag(Tab.Photos, -200f)
+    assertNear(392f, bounds("dock-tabs").right)
+    assertNear(20f, bounds("dock-search").left)
+  }
+
+  @Test
+  fun `the rail stands at the start`() {
+    show(PhoneLying, language = "ar")
+    assertNear(915f, bounds("rail").right)
+  }
+
+  @Test
+  fun `the largest font stays in its place`() {
+    stage.hasSearch = true
+    show(DpSize(320.dp, 640.dp), fontScale = 2f, language = "de")
+    for (text in listOf("Fotos", "Bibliothek", "Suche")) {
+      for (node in compose.onAllNodesWithTextIn(text)) {
+        val box = node.getUnclippedBoundsInRoot()
+        if (box.top > 320.dp) assertTrue("$text $box", box.width <= 70.dp && box.left >= 20.dp && box.right <= 300.dp)
+      }
+    }
+    for (tab in listOf(Tab.Photos, Tab.Library, "Search")) assertTrue(bounds("tab:$tab").right <= 301.dp)
+    tab("Search").assertIsDisplayed()
+  }
+
+  private fun androidx.compose.ui.test.junit4.ComposeTestRule.onAllNodesWithTextIn(text: String): List<SemanticsNodeInteraction> {
+    val all = onAllNodes(androidx.compose.ui.test.hasText(text), useUnmergedTree = true)
+    return all.fetchSemanticsNodes().indices.map { all[it] }
+  }
+
+  // Back
+
+  @Test
+  fun `back goes from another tab to Photos, and from Photos out`() {
+    show()
+    assertFalse(canGoBack())
+    tab(Tab.Library).performClick()
+    assertTrue(canGoBack())
+    back()
+    compose.onNodeWithTag("list:Photos").assertIsDisplayed()
+    assertFalse(canGoBack())
+  }
+
+  @Test
+  fun `back leaves selection, then search, then the tab, and a page before all of them`() {
+    stage.hasSearch = true
+    show()
+    stage.selecting = true
+    stage.navigation = stage.navigation.push(Route.Settings)
+    compose.waitForIdle()
+    back()
+    assertEquals(emptyList<Any>(), stage.navigation.pages)
+    assertTrue("what lies under the page stays", stage.selecting)
+    back()
+    assertFalse(stage.selecting)
+    stage.navigation = Navigation(Tab.Library, searching = true)
+    back()
+    assertEquals(Navigation(Tab.Library), stage.navigation)
+    back()
+    assertEquals(Tab.Photos, stage.navigation.tab)
+    assertFalse(canGoBack())
+  }
+
+  @Test
+  fun `a back gesture follows the finger, comes back when let go, and leaves when done`() {
+    show()
+    stage.navigation = stage.navigation.push(Route.Settings).push(Route.Logs)
+    compose.waitForIdle()
+    compose.onNodeWithTag("page:Logs").assertIsDisplayed()
+    compose.onNodeWithTag("page:Settings").assertIsNotDisplayed()
+    val dispatcher = compose.activity.onBackPressedDispatcher
+    compose.runOnIdle {
+      dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 400f, 0f, BackEventCompat.EDGE_LEFT))
+      dispatcher.dispatchOnBackProgressed(BackEventCompat(100f, 400f, .5f, BackEventCompat.EDGE_LEFT))
+    }
+    compose.waitForIdle()
+    val pulled = seen("page:Logs").width
+    assertTrue("$pulled", pulled < 412.dp && pulled > 370.dp)
+    compose.onNodeWithTag("page:Settings").assertIsDisplayed()
+    compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+    compose.waitForIdle()
+    assertNear(412f, seen("page:Logs").width)
+    assertEquals(2, stage.navigation.pages.size)
+    compose.runOnIdle {
+      dispatcher.dispatchOnBackStarted(BackEventCompat(412f, 400f, 0f, BackEventCompat.EDGE_RIGHT))
+      dispatcher.dispatchOnBackProgressed(BackEventCompat(300f, 400f, .4f, BackEventCompat.EDGE_RIGHT))
+      dispatcher.onBackPressed()
+    }
+    compose.waitForIdle()
+    assertEquals(listOf(Route.Settings), stage.navigation.pages.map { it.route })
+    assertGone("page:Logs")
+    compose.onNodeWithTag("page:Settings").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a back gesture on a tab shows Photos under it`() {
+    stage.navigation = Navigation(Tab.Library)
+    show()
+    assertEquals(setOf(Tab.Library), stage.composed)
+    val dispatcher = compose.activity.onBackPressedDispatcher
+    compose.runOnIdle {
+      dispatcher.dispatchOnBackStarted(BackEventCompat(0f, 400f, 0f, BackEventCompat.EDGE_LEFT))
+      dispatcher.dispatchOnBackProgressed(BackEventCompat(100f, 400f, .6f, BackEventCompat.EDGE_LEFT))
+    }
+    compose.waitForIdle()
+    assertTrue(seen("list:Library").width < 412.dp)
+    compose.onNodeWithTag("list:Photos").assertIsDisplayed()
+    compose.runOnIdle { dispatcher.dispatchOnBackCancelled() }
+    compose.waitForIdle()
+    assertNear(412f, seen("list:Library").width)
+    compose.onNodeWithTag("list:Photos").assertIsNotDisplayed()
+    assertEquals(Tab.Library, stage.navigation.tab)
+    back()
+    tab(Tab.Library).performClick()
+    assertNear(412f, seen("list:Library").width)
+  }
+
+  @Test
+  fun `back twice while a page still leaves does not leave the app`() {
+    show()
+    stage.navigation = stage.navigation.push(Route.Settings)
+    compose.waitForIdle()
+    compose.mainClock.autoAdvance = false
+    compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    compose.mainClock.advanceTimeBy(64)
+    assertTrue(compose.runOnUiThread { compose.activity.onBackPressedDispatcher.hasEnabledCallbacks() })
+    compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    compose.mainClock.autoAdvance = true
+    compose.waitForIdle()
+    assertFalse(canGoBack())
+    compose.onNodeWithTag("list:Photos").assertIsDisplayed()
+  }
+
+  // Pages
+
+  @Test
+  fun `a page covers the tabs, which are neither drawn nor shown`() {
+    show()
+    stage.navigation = stage.navigation.push(Route.Logs)
+    compose.waitForIdle()
+    compose.onNodeWithTag("list:Photos").assertIsNotDisplayed()
+    compose.onNodeWithTag("dock").assertIsNotDisplayed()
+    assertFalse(compose.runOnIdle { stage.hosts.getValue(Tab.Photos).isShown })
+    back()
+    compose.onNodeWithTag("list:Photos").assertIsDisplayed()
+    assertTrue(compose.runOnIdle { stage.hosts.getValue(Tab.Photos).isShown })
+  }
+
+  @Test
+  fun `a wide window gives settings two panes`() {
+    show(Tablet)
+    stage.navigation = stage.navigation.push(Route.Settings).openSection(Route.Logs, beside = true)
+    compose.onNodeWithText("Settings Logs true").assertIsDisplayed()
+    back()
+    assertEquals(emptyList<Any>(), stage.navigation.pages)
+  }
+
+  // Read-only
+
+  @Test
+  fun `holding the picture toggles read-only mode, which leaves Photos alone`() {
+    stage.hasSearch = true
+    show()
+    tab(Tab.Library).performClick()
+    stage.navigation = stage.navigation.push(Route.Settings)
+    back()
+    compose.onNodeWithTag("account").performTouchInput { longClick() }
+    compose.waitForIdle()
+    assertTrue(stage.readOnly)
+    compose.onNodeWithTag("list:Photos").assertIsDisplayed()
+    for (tab in listOf(Tab.Spaces, Tab.Library, "Search")) tab(tab).assertIsNotEnabled().performClick()
+    tab(Tab.Photos).assertIsEnabled()
+    assertEquals(Navigation(nextPage = 1), stage.navigation)
+    compose.onNodeWithText("Read-only mode enabled. Long-press the user avatar icon to exit.").assertIsDisplayed()
+    assertEquals(false, compose.runOnIdle { stage.hosts.getValue(Tab.Photos).policy.canSelect })
+    compose.onNodeWithTag("account").performTouchInput { longClick() }
+    compose.mainClock.autoAdvance = false
+    compose.mainClock.advanceTimeBy(600)
+    compose.onNodeWithText("Read-only mode disabled").assertIsDisplayed()
+    compose.mainClock.autoAdvance = true
+    compose.mainClock.advanceTimeBy(3000)
+    assertGone("read-only")
+    tab(Tab.Library).assertIsEnabled()
+  }
+
+  @Test
+  fun `read-only disables the same places on the rail and on a tablet, whichever holds the place`() {
+    stage.readOnly = true
+    stage.hasSearch = true
+    show(PhoneLying)
+    for (spaces in listOf(true, false)) {
+      stage.spacesInDock = spaces
+      tab(Tab.Photos).assertIsEnabled()
+      for (tab in listOf(if (spaces) Tab.Spaces else Tab.Albums, Tab.Library, "Search")) tab(tab).assertIsNotEnabled()
+    }
+  }
+
+  @Test
+  fun `a start in read-only mode shows Photos, wherever it was left`() {
+    stage.navigation = Navigation(Tab.Library, searching = true)
+    stage.readOnly = true
+    stage.hasSearch = true
+    show()
+    compose.onNodeWithTag("list:Photos").assertIsDisplayed()
+    assertGone("search")
+    assertFalse("and back leaves", canGoBack())
+  }
+
+  // Header
+
+  @Test
+  fun `the header names the tab, or says what its page says`() {
+    show()
+    compose.onNodeWithTag("title").assertContentDescriptionEquals("Photos").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+    compose.runOnIdle { stage.hosts.getValue(Tab.Photos).title = TabTitle("3 March", "2025", order = 5, kind = 1) }
+    compose.onNodeWithTag("title").assertContentDescriptionEquals("3 March, 2025")
+    assertEquals("pages start under it", 8.dp + 60.dp + 24.dp, compose.runOnIdle { stage.hosts.getValue(Tab.Photos).room.top })
+  }
+
+  @Test
+  fun `a larger font makes the header higher, and pages start lower`() {
+    show(fontScale = 2f)
+    val room = compose.runOnIdle { stage.hosts.getValue(Tab.Photos).room.top }
+    assertTrue("$room", room > 100.dp)
+    compose.runOnIdle { stage.hosts.getValue(Tab.Photos).title = TabTitle("Wednesday, 30 September to 2 October", "2025") }
+    compose.waitForIdle()
+    val title = bounds("title")
+    assertTrue("$title $room", title.bottom <= room)
+  }
+
+  @Test
+  fun `offline is one quiet mark, and the server coming back says nothing`() {
+    show()
+    assertGone("offline")
+    stage.connection = Connection.Offline
+    compose.onNodeWithText("Offline").assertIsDisplayed()
+    stage.connection = Connection.Fine
+    compose.waitForIdle()
+    assertGone("offline")
+  }
+
+  @Test
+  fun `a connection that needs the user leads to the account`() {
+    stage.connection = Connection.NeedsAttention
+    show()
+    compose.onNodeWithTag("attention").assertContentDescriptionEquals("The connection needs your attention").performClick()
+    assertEquals(1, stage.accounts)
+  }
+
+  @Test
+  fun `the account says who it is, how backup is doing and that there is news`() {
+    stage.backup = BackupSlot(BackupBadge.Waiting, "Waiting for Wi-Fi") { }
+    stage.hasNotice = true
+    show()
+    compose.onNodeWithTag("account").assertContentDescriptionEquals("Logged in as Anna")
+      .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Waiting for Wi-Fi. NEW VERSION AVAILABLE")).performClick()
+    assertEquals(1, stage.accounts)
+    val touch = bounds("account")
+    assertTrue(touch.width >= 48.dp && touch.height >= 48.dp)
+  }
+
+  @Test
+  fun `every backup badge can be shown`() {
+    show()
+    for (badge in listOf(BackupBadge.Off, BackupBadge.Working(null), BackupBadge.Working(.4f), BackupBadge.Waiting, BackupBadge.Attention, BackupBadge.Failing, BackupBadge.Done)) {
+      stage.backup = BackupSlot(badge, "$badge") { }
+      compose.onNodeWithTag("account").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "$badge"))
+    }
+  }
+
+  @Test
+  fun `the sync line comes late, at the top, and moves nothing`() {
+    show()
+    val before = listOf("title", "account", "list:Photos", "dock-tabs").map(::bounds)
+    compose.mainClock.autoAdvance = false
+    fun sync(on: Boolean) {
+      compose.runOnIdle { stage.syncing = on }
+      pass(32)
+    }
+    sync(true)
+    pass(340)
+    assertGone("sync-line")
+    pass(400)
+    compose.onNodeWithTag("sync-line").assertIsDisplayed()
+    assertNear(0f, bounds("sync-line").top)
+    assertNear(2f, bounds("sync-line").height)
+    assertEquals(before, listOf("title", "account", "list:Photos", "dock-tabs").map(::bounds))
+    sync(false)
+    pass(1000)
+    assertGone("sync-line")
+    sync(true)
+    pass(200)
+    sync(false)
+    pass(1000)
+    assertGone("sync-line")
+  }
+}

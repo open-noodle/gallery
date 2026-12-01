@@ -145,7 +145,7 @@ internal fun PageStack(
             drawRect(Color.Black, alpha = (.28f * entry.open.value * (1 - entry.pull.amount.value * .5f)).coerceIn(0f, 1f))
           }
           Box(
-            Modifier.fillMaxSize().testTag("page:${page.page.route}").graphicsLayer {
+            Modifier.fillMaxSize().graphicsLayer {
               val pull = entry.pull.amount.value
               val open = entry.open.value
               scaleX = entry.pull.scale()
@@ -156,7 +156,7 @@ internal fun PageStack(
                 shape = RoundedCornerShape((30 * pull).dp)
                 clip = true
               }
-            }.pointerInput(Unit) { },
+            }.pointerInput(Unit) { }.testTag("page:${page.page.route}"),
           ) {
             CompositionLocalProvider(LocalBackDepth provides index + 1) {
               OnBackGesture(BackLayer.Page, !entry.closing) { gesture ->

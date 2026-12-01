@@ -134,7 +134,7 @@ internal val HeaderGap = 24.dp
 
 /** The header's own height, without the status bar. Known before it is drawn, so that pages never move for it. */
 @Composable
-internal fun headerHeight(): Dp = with(LocalDensity.current) { HeaderTop + ((TitleSize * LINE).toDp() + (LineSize * LINE).toDp()).coerceAtLeast(60.dp) }
+internal fun headerHeight(): Dp = with(LocalDensity.current) { HeaderTop + ((TitleSize.toDp() + LineSize.toDp()) * LINE).coerceAtLeast(60.dp) }
 
 @Composable
 internal fun topInset(): Dp = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
@@ -299,9 +299,10 @@ internal fun SyncLine(syncing: Boolean, modifier: Modifier = Modifier) {
   }
   val label = tr(S.sync)
   AnimatedVisibility(syncing && late, modifier, enter = fadeIn(policy.fade(Duration.Base)), exit = fadeOut(policy.fade(Duration.Slow))) {
-    LinearProgressIndicator(
-      Modifier.fillMaxWidth().height(2.dp).testTag("sync-line").semantics { contentDescription = label }, trackColor = Color.Transparent, gapSize = 0.dp,
-    )
+    // Material makes a progress bar larger for screen readers; this one lies over the page and takes no room.
+    Box(Modifier.fillMaxWidth().height(2.dp).testTag("sync-line").semantics(mergeDescendants = true) { contentDescription = label }) {
+      LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), trackColor = Color.Transparent, gapSize = 0.dp)
+    }
   }
 }
 
