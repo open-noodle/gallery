@@ -112,10 +112,11 @@ fun Transaction.patchAlbumCover(album: RemoteId, cover: RemoteId, at: Long) {
   if (patched(ALBUM, album, at, "thumbnail_asset_id")) execute("UPDATE remote_album SET thumbnail_asset_id = ?2 WHERE id = ?1", album, cover)
 }
 
+/** Also where it is an album of a space. */
 fun Transaction.patchRemovedFromAlbum(album: RemoteId, assets: Collection<RemoteId>, at: Long) {
   for (id in assets) {
-    delete(RemoteTable.RemoteAlbumAsset, album, id)
-    remember(ALBUM_ASSET, album.toBytes() + id.toBytes(), LINK, at)
+    patchGone(RemoteTable.RemoteAlbumAsset, at, album, id)
+    patchGone(RemoteTable.SharedSpaceAlbumAsset, at, album, id)
   }
 }
 
@@ -145,12 +146,12 @@ private data class Moving(val row: Long, val inTimeline: Boolean, val visibility
 /** Remembers that [fields] of a row were changed. False when there is no such row, and so nothing to change. */
 private fun Transaction.patched(entity: String, id: RemoteId, at: Long, vararg fields: String): Boolean {
   val bytes = id.toBytes()
-  if (long("SELECT count(*) FROM $entity WHERE ${KEYS.getValue(entity)} = ?1", bytes) == 0L) return false
+  if (long("SELECT count(*) FROM $entity WHERE ${tableOf(entity).byKey}", bytes) == 0L) return false
   for (field in fields) remember(entity, bytes, field, at)
   return true
 }
 
-private fun Transaction.remember(entity: String, id: ByteArray, field: String, at: Long) {
+internal fun Transaction.remember(entity: String, id: ByteArray, field: String, at: Long) {
   execute(
     "INSERT INTO patch VALUES (?1, ?2, ?3, (SELECT stream FROM sync_state), ?4, 0, NULL) ON CONFLICT (entity, id, field) " +
       "DO UPDATE SET stream = excluded.stream, at = excluded.at, held = 0, value = NULL",
@@ -170,6 +171,9 @@ private fun patch(row: Row) = Patch(row.text(0), row.blob(1), row.text(2), row.l
 
 private fun Transaction.hold(patch: Patch, value: Any?) =
   execute("UPDATE patch SET held = 1, value = ?4 WHERE entity = ?1 AND id = ?2 AND field = ?3", patch.entity, patch.id, patch.field, value)
+
+private fun Transaction.release(patch: Patch) =
+  execute("UPDATE patch SET held = 0, value = NULL WHERE entity = ?1 AND id = ?2 AND field = ?3", patch.entity, patch.id, patch.field)
 
 private fun Transaction.drop(patch: Patch) =
   execute("DELETE FROM patch WHERE entity = ?1 AND id = ?2 AND field = ?3", patch.entity, patch.id, patch.field)
@@ -236,19 +240,24 @@ internal fun Transaction.mayFavorite(asset: RemoteId, favorite: Boolean): Boolea
 
 /** [values] with what is here, where they may be from before a change; null when the row is to stay away. */
 internal fun Transaction.afterPatches(table: RemoteTable, values: Array<Any?>): Array<Any?>? {
-  if (!hasPatches || table.table !in KEYS && table != RemoteTable.RemoteAlbumAsset) return values
+  if (!hasPatches || !table.isPatched) return values
   val id = table.key.map { name -> (values[table.columns.indexOfFirst { it.name == name }] as RemoteId).toBytes() }.reduce(ByteArray::plus)
   var out = values
   for (patch in patchesOf(table.table, id)) {
     val isNewer = stream > patch.stream
     if (patch.field == LINK) {
       if (isNewer) drop(patch) else {
-        hold(patch, null)
+        hold(patch, heldRow(out))
         return null
       }
       continue
     }
-    val here = if (isNewer) null else single("SELECT ${patch.field} FROM ${patch.entity} WHERE ${KEYS.getValue(patch.entity)} = ?1", id) { it.value(0) to Unit }
+    if (patch.field == ADDED) {
+      // It is there for the server too: a removal that comes after this is one.
+      if (isNewer) drop(patch) else if (patch.held) release(patch)
+      continue
+    }
+    val here = if (isNewer) null else single("SELECT ${patch.field} FROM ${patch.entity} WHERE ${table.byKey}", *parts(id)) { it.value(0) to Unit }
     if (here == null) {
       drop(patch)
       continue
@@ -258,6 +267,15 @@ internal fun Transaction.afterPatches(table: RemoteTable, values: Array<Any?>): 
     out = out.copyOf().also { it[column] = here.first }
   }
   return out
+}
+
+/** Whether a stream's removal of a row may be from before the user added it. */
+internal fun Transaction.holdsRemoval(table: RemoteTable, id: ByteArray): Boolean {
+  if (!table.isPatched) return false
+  val added = patchesOf(table.table, id).firstOrNull { it.field == ADDED } ?: return false
+  if (stream > added.stream) return false
+  hold(added, null)
+  return true
 }
 
 /** The row is gone, and what was changed about it. */
@@ -282,11 +300,20 @@ internal fun Transaction.settlePatches(now: Long) {
 private fun Transaction.apply(patch: Patch) {
   when (patch.field) {
     LINK -> {
-      val (album, asset) = listOf(0, 16).map { remoteId(patch.id.copyOfRange(it, it + 16)) }
-      upsert(RemoteTable.RemoteAlbumAsset, album, asset)
+      // Forgotten first, or it would hold itself back.
+      drop(patch)
+      upsert(tableOf(patch.entity), *rowHeld(patch.value as String))
+    }
+    ADDED -> {
+      drop(patch)
+      delete(tableOf(patch.entity), *parts(patch.id))
     }
     DELETED -> execute("UPDATE remote_asset SET visibility = ?2 WHERE id = ?1", patch.id, patch.value)
-    else -> execute("UPDATE ${patch.entity} SET ${patch.field} = ?2 WHERE ${KEYS.getValue(patch.entity)} = ?1", patch.id, patch.value)
+    else -> {
+      val table = tableOf(patch.entity)
+      val parts = parts(patch.id)
+      execute("UPDATE ${patch.entity} SET ${patch.field} = ?${parts.size + 1} WHERE ${table.byKey}", *parts, patch.value)
+    }
   }
   if (patch.field == "local_date_time" && patch.value is Long) {
     execute("UPDATE remote_asset SET group_day = ?2 WHERE id = ?1", patch.id, wallDay(patch.value))
@@ -297,10 +324,13 @@ private const val ASSET = "remote_asset"
 private const val EXIF = "remote_exif"
 private const val STACK = "stack"
 private const val ALBUM = "remote_album"
-private const val ALBUM_ASSET = "remote_album_asset"
 private const val DELETED = "deleted"
-private const val LINK = ""
-private val KEYS = mapOf(ASSET to "id", EXIF to "asset_id", STACK to "id", ALBUM to "id")
+
+/** The row was removed: what a stream says of it waits, in [Patch.value]. */
+internal const val LINK = ""
+
+/** The row was added: a stream's removal of it waits. */
+internal const val ADDED = "+"
 
 /** How long the server may take to delete what it said it would. */
 const val DELETION_TAKES = 10 * 60_000L
