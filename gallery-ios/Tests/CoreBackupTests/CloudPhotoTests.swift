@@ -207,6 +207,45 @@ struct CloudPhotoTests {
     #expect(throws: Staging.Refused.full) { try large.write(Data([1])) }
   }
 
+  @Test func allTogetherStayUnderTheCapAndOneAloneOrWithItsMateMayBeLarger() throws {
+    let folder = Folder()
+    let staging = Staging(
+      folder.url.appendingPathComponent("s"), cap: 100, reserve: 0, localReserve: 0, inMemory: 4, freeSpace: { .max })
+    staging.sweep()
+    let first = try staging.create(fromCloud: false)
+    try first.write(Data(count: 150))
+    let photo = try first.finish()
+    let video = try staging.create(fromCloud: false, mates: [photo])
+    try video.write(Data(count: 150))
+    let other = try staging.create(fromCloud: false)
+    #expect(throws: Staging.Refused.full) { try other.write(Data([1])) }
+    other.cancel()
+    video.cancel()
+    photo.delete()
+    let next = try staging.create(fromCloud: false), another = try staging.create(fromCloud: false)
+    try next.write(Data(count: 60))
+    try another.write(Data(count: 40))
+    #expect(throws: Staging.Refused.full) { try another.write(Data([1])) }
+    next.cancel()
+    another.cancel()
+    #expect(staging.isEmpty)
+  }
+
+  @Test func whatIsKeptIsOfOneVersion() throws {
+    let folder = Folder()
+    let staging = Staging(folder.url.appendingPathComponent("s")) { .max }
+    staging.sweep()
+    func version(_ n: Int64) -> DeviceVersion {
+      DeviceVersion(adjustedAt: n, createdAt: 1, width: 1, height: 1, resourceName: "a")
+    }
+    let writer = try staging.create(fromCloud: true)
+    try writer.write(Data([1]))
+    let kept = Kept(), key = DeviceKey("a")
+    kept.put(key, StagedPhoto(version: version(1), files: [.photo: try writer.finish()]))
+    #expect(kept.get(key, version(1)) != nil)
+    #expect(kept.get(key, version(2)) == nil && kept.get(key, version(1)) == nil && staging.isEmpty)
+  }
+
   @Test func theReserveIsTwoGigabytesAndTheCapOne() {
     #expect(Staging.reserve == 2 << 30 && Staging.cap == 1 << 30 && DeviceHasher.reserve == Staging.reserve)
   }

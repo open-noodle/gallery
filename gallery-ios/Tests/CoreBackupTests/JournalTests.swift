@@ -196,6 +196,7 @@ struct JournalTests {
         #expect(try await journal.attempts(account).isEmpty)
         #expect(try await journal.accepted(account).isEmpty)
         #expect(try await journal.manual(account).isEmpty)
+        #expect(try await !journal.isRequested(account, key))
         #expect(try await journal.followups(account).isEmpty)
         #expect(try await journal.settings(account) == BackupSettings())
       }

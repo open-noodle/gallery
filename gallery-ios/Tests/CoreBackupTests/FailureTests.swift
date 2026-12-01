@@ -195,6 +195,18 @@ struct FailureTests {
     }
   }
 
+  @Test func aFullQuotaStopsAlsoWhenTheServerDoesNotSayWhatIsLeft() async throws {
+    try await app((0..<12).map { "\($0).HEIC" }) { app, cloud async throws in
+      cloud.change { $0.quotas["anna"] = 0 }
+      cloud.after.value = { [cloud] request, reply in
+        let isFull = cloud.events.contains(.rejected("Quota has been exceeded!"))
+        return request.path == "/api/users/me" && isFull ? .json(#"{"message":"x"}"#, 500) : reply
+      }
+      #expect(try await app.run().stop == .blocked(.quotaFull))
+      #expect(cloud.server.sent("/api/assets").count <= 4, "those that were on their way")
+    }
+  }
+
   @Test func whatIsTooLargeForTheRoomThatIsLeftLetsSmallerOnesGo() async throws {
     try await app { app, cloud async throws in
       app.phone.add("small.HEIC", content: "s")
@@ -240,6 +252,22 @@ struct FailureTests {
       app.later(Backoff.longest)
       try await app.run()
       #expect(cloud.of("anna").map(\.sha1) == [sha1("edited")])
+    }
+  }
+
+  /// It was read before that, and the index has not heard of it.
+  @Test(arguments: ["edited", "deleted"])
+  func whatChangesBetweenReadingAndTheLastByteIsNeverWholeOnTheServer(_ how: String) async throws {
+    try await app(["a.HEIC"]) { app, cloud async throws in
+      let photo = try id(app, "a.HEIC")
+      app.onStep.value = { [phone = app.phone, onStep = app.onStep] step in
+        guard step == "upload photo: before" else { return }
+        onStep.value = { _ in }
+        if how == "edited" { phone.edit(photo, "edited") } else { phone.purge(photo) }
+      }
+      try await app.run()
+      #expect(cloud.of("anna").isEmpty && cloud.server.sent("/api/assets").isEmpty)
+      #expect(try await app.attempts().allSatisfy { $0.error == (how == "edited" ? .changed : .gone) })
     }
   }
 

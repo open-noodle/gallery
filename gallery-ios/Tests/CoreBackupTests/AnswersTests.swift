@@ -337,6 +337,40 @@ struct AnswersTests {
     }
   }
 
+  /// The answer to the upload is another asset's id, and nobody has looked at it yet.
+  @Test func whatTheServerKeepsInsteadOfAnEditIsOnTopOfNothing() async throws {
+    try await app(["a.HEIC"]) { app, cloud async throws in
+      try await app.run()
+      let other = cloud.store("anna", "other"), edited = app.sha1("edited")
+      app.sync.isBroken.value = true
+      app.onStep.value = { step in
+        if step == "upload photo: before" { cloud.change { $0.tombstones["anna" + edited] = other.id } }
+      }
+      try await edit(app, "edited")
+      try await app.run()
+      #expect(stacks(cloud).isEmpty)
+      app.sync.isBroken.value = false
+      for _ in 0..<3 { try await app.run() }
+      #expect(stacks(cloud).isEmpty)
+      #expect(try await app.standings() == ["a.HEIC": .keptAsDuplicate])
+    }
+  }
+
+  /// immich-31851, whatever the two sides believe.
+  @Test func oneAssetIsNeverBothHalvesOfAStack() async throws {
+    try await app(["a.HEIC"]) { app, cloud async throws in
+      try await app.run()
+      let asset = try id(cloud, app, bytes("a.HEIC")), before = CoreBackupTests.sha1(Data(bytes("a.HEIC").utf8))
+      let accepted = Accepted(
+        sha1: sha1("edited"), id: asset, relation: .same, isTrashed: false, acceptedAt: 0, syncedAt: nil, absentAt: nil
+      )
+      try await app.journal.accept(app.account, accepted, [], [.stack(previous: before)])
+      try await app.run()
+      #expect(cloud.server.sent("/api/stacks").isEmpty)
+      #expect(try await app.journal.followups(app.account).isEmpty)
+    }
+  }
+
   @Test func anEditThatTheServerKeepsAsADuplicateIsOnTopOfNothing() async throws {
     try await app(["a.HEIC"]) { app, cloud async throws in
       try await app.run()
