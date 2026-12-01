@@ -106,6 +106,16 @@ class ConnectTest(private val variant: String, private val version: String, priv
     }
   }
 
+  /** The page may be drawn anew between finding and reading. */
+  private fun textOf(tag: String): String? {
+    device.waitForIdle()
+    return try {
+      tag(tag).text
+    } catch (_: StaleObjectException) {
+      tag(tag).text
+    }
+  }
+
   private fun toLogin() {
     type("address", address)
     tap("next")
@@ -129,6 +139,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
   /** Who is signed in and how the server is, is in the account sheet. */
   private fun account() {
     if (!device.hasObject(By.res("account-sheet"))) {
+      signedIn()
       tap("account")
       tag("account-sheet")
     }
@@ -251,7 +262,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     leave()
     launch()
     tag("address", 20_000)
-    find(By.textContains("session has ended"))
+    find(By.textContains("ended this session"))
   }
 
   @Test
@@ -367,7 +378,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     type("password", "password")
     try {
       device.setOrientationLandscape()
-      assertEquals("alice@test.local", tag("email").text)
+      assertEquals("alice@test.local", textOf("email"))
     } finally {
       device.setOrientationNatural()
       device.unfreezeRotation()
@@ -375,7 +386,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     kill()
     forwarder.mode = Forwarder.Mode.Refuse
     launch()
-    assertEquals("alice@test.local", tag("email").text)
+    assertEquals("alice@test.local", textOf("email"))
     forwarder.mode = Forwarder.Mode.Forward
     password("alice@test.local", "password", warned = false)
     assertSignedIn("Alice")

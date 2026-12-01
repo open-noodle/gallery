@@ -99,6 +99,18 @@ of what cannot be derived (schema: `schema/N.sql`, as in `core:db`). The plan is
 does everything at once. A new write or request needs no change there. `Cloud` is the server both run against, `App` all of the app
 but its screens. Before there are screens: `BackupReceiver` in debug builds.
 
+## Backup screens
+
+`feature:backup` says what backup does. `say(Situation)` is the one sentence, a pure function over what the engine, the device index
+and Android report; `SayTest` goes through every combination and holds that nothing pending is ever called backed up, and
+`src/test/resources/said.txt` is every state in words. `problems` are the cards, `mark` the account picture, `notice` and
+`staleNotice` what is told outside the app. Strings are chosen in `Words.kt`.
+
+A new state is an entry in `src/debug`'s `States` or `Pages`: it is then in the gallery of states
+(`adb shell am start -n de.opennoodle.gallery.preview.debug/de.opennoodle.gallery.app.BackupGalleryActivity`), in the
+pictures of every setup and, for the status, in `said.txt`. The app gathers the situation in `BackupScreens` and does
+what the pages ask for in `BackupPages`. Sign-in (`feature:connect`) is drawn from the same steps (`ui:design`'s `Steps`).
+
 ## Shell
 
 `feature:shell` shows what the slices register and knows none of it. A slice changes `app/Registry.kt` and `Destination` in

@@ -8,7 +8,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -25,6 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -101,6 +102,7 @@ import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
@@ -123,6 +125,9 @@ interface ConnectActions {
   fun back()
   fun openSettings()
 }
+
+/** Until the keyboard has gone and the card has its height. */
+private const val SETTLES = 350L
 
 private val Step.order: Int
   get() = when (this) {
@@ -264,7 +269,17 @@ private fun Pending(frame: ConnectFrame) {
 /** Asked where the answer is given: nothing covers the address it is about. */
 @Composable
 private fun PlainHttp(state: ConnectState, actions: ConnectActions, other: String, onOther: () -> Unit) {
-  Appearing((state.question as? Question.PlainHttp)?.server) { server ->
+  val view = remember { BringIntoViewRequester() }
+  val focus = LocalFocusManager.current
+  val asked = state.question is Question.PlainHttp
+  // The keyboard would cover what is asked.
+  LaunchedEffect(asked) {
+    if (!asked) return@LaunchedEffect
+    focus.clearFocus()
+    delay(SETTLES)
+    view.bringIntoView()
+  }
+  Appearing((state.question as? Question.PlainHttp)?.server, Modifier.bringIntoViewRequester(view)) { server ->
     AnswerCard(StatusIcons.LockOpen, MaterialTheme.colorScheme.caution, tr(S.connect_http_title), tr(S.connect_http_warning, "server" to server), Modifier.padding(bottom = 12.dp).testTag("plain-http")) {
       QuietButton(other, "other", onClick = onOther)
       FilledTonalButton({ actions.answer(true) }, Modifier.heightIn(min = 48.dp).testTag("confirm")) { Text(tr(S.connect_go_anyway), fontWeight = FontWeight.SemiBold) }
@@ -289,7 +304,7 @@ private fun About(step: Step.Login) {
 }
 
 @Composable
-private fun ColumnScope.Login(frame: ConnectFrame, state: ConnectState, step: Step.Login, actions: ConnectActions) {
+private fun Login(frame: ConnectFrame, state: ConnectState, step: Step.Login, actions: ConnectActions) {
   if (frame.expired) StepTitle(tr(S.connect_again), tr(S.connect_again_text)) else StepTitle(tr(S.connect_sign_in), tr(S.connect_sign_in_text))
   Pending(frame)
   ServerChip(step.address, actions::back)
@@ -299,7 +314,6 @@ private fun ColumnScope.Login(frame: ConnectFrame, state: ConnectState, step: St
   if (step.unknown) AnswerCard(StatusIcons.Info, MaterialTheme.colorScheme.caution, tr(S.connect_sign_in_options_unknown), null, Modifier.padding(bottom = 12.dp)) {
     QuietButton(tr(S.retry), "retry", enabled = state.busy == null, onClick = actions::retryOptions)
   }
-  PlainHttp(state, actions, tr(S.cancel), actions::dismiss)
   // Its own wording, and before the password: whoever has it will want it.
   step.oauth?.let { BigButton(it, actions::oauth, Modifier.testTag("oauth"), state.busy == null, state.busy == Busy.OAuth, icon = StatusIcons.Key) }
   if (step.password && step.oauth != null) Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -307,7 +321,12 @@ private fun ColumnScope.Login(frame: ConnectFrame, state: ConnectState, step: St
     Text(tr(S.connect_or_password), Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     HorizontalDivider(Modifier.weight(1f))
   }
-  if (step.password) PasswordForm(state, step, actions) else Problem(state, actions)
+  if (step.password) {
+    PasswordForm(state, step, actions)
+  } else {
+    PlainHttp(state, actions, tr(S.cancel), actions::dismiss)
+    Problem(state, actions)
+  }
   if (!step.password && step.oauth == null) AnswerCard(StatusIcons.Lock, MaterialTheme.colorScheme.caution, tr(S.login_disabled), null, Modifier.testTag("disabled"))
 }
 
@@ -330,8 +349,9 @@ private fun PasswordForm(state: ConnectState, step: Step.Login, actions: Connect
     type = KeyboardType.Email, content = ContentType.EmailAddress + ContentType.Username,
   )
   Password(password, { password = it }, tr(S.password), "password", ContentType.Password, ImeAction.Go, submit)
+  PlainHttp(state, actions, tr(S.cancel), actions::dismiss)
   Problem(state, actions)
-  BigButton(tr(S.login), submit, Modifier.testTag("login"), state.busy == null && problem == null, state.busy == Busy.Password, tonal = step.oauth != null)
+  if (state.question !is Question.PlainHttp) BigButton(tr(S.login), submit, Modifier.testTag("login"), state.busy == null && problem == null, state.busy == Busy.Password, tonal = step.oauth != null)
 }
 
 /** Which server, and whether what is said to it is private. Leads back to its address. */

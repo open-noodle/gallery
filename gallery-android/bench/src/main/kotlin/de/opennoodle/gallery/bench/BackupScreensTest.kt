@@ -80,7 +80,8 @@ class BackupScreensTest {
   private fun signIn() {
     launch()
     type("address", "http://127.0.0.1:$FRONT")
-    tap("next")
+    // The keyboard's own key: the button moves while the keyboard comes.
+    device.pressEnter()
     type("email", "alice@test.local")
     type("password", "password")
     device.pressEnter()
