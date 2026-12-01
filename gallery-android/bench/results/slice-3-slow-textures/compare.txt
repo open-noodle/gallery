@@ -1,0 +1,151 @@
+slice-3-slow-textures against slice-3. Each cell: median of the runs, and (change from the baseline/what noise explains).
+
+phone: SM-A526U1, 3 runs, baseline 10 runs
+  scene                          gap ms         over33 %         total ms            ui ms         issue ms  stalls  objects
+  fling days          216.6 (+208.2/8.4)   0.7 (+0.7/0.5)  10.8 (+2.4/1.0)   0.7 (+0.1/0.5)   4.8 (+2.2/0.5)       1     0.00
+  (whole run)         379.0 (-23.0/25.0) pss MB
+  scrub days             8.4 (+0.0/8.4)   0.0 (+0.0/0.5)   7.5 (-0.0/1.0)   0.7 (+0.0/0.5)   1.6 (+0.0/0.5)       0     0.00
+  open and back          8.8 (+0.3/8.4)   0.0 (+0.0/0.5)   9.5 (+0.0/1.0)   0.6 (+0.0/0.5)   1.7 (+0.0/0.5)       0     0.00
+  drag select            8.4 (-0.0/8.4)   0.0 (+0.0/0.5)   8.0 (+0.0/1.0)   0.6 (+0.0/0.5)   1.7 (+0.0/0.5)       0     0.00
+  pinch out            33.3 (+24.9/8.4) 20.6 (+20.6/0.5) 38.5 (+26.0/3.5)   1.1 (+0.3/0.5) 14.6 (+12.0/0.5)       0     0.00
+  fling dense          33.3 (+24.9/8.4) 26.5 (+26.5/0.5) 43.8 (+35.7/1.0)   1.4 (+0.7/0.5) 19.6 (+18.4/0.5)       0     0.00
+  dwell dense          66.6 (+58.3/8.4) 31.4 (+31.4/0.5) 42.4 (+35.9/1.0)   1.2 (+0.6/0.5) 15.9 (+15.1/0.5)       0     0.00
+  scrub sweep         108.2 (+99.8/8.4)   6.2 (+6.2/0.5) 35.9 (+28.5/1.0)   1.0 (+0.2/0.5) 13.4 (+11.4/0.5)       1     0.00
+  scrub shake          25.0 (+16.6/8.4)   1.1 (+1.1/0.5)  11.1 (+4.6/1.0)   1.0 (+0.1/0.5)   3.8 (+3.0/0.5)       0     0.00
+  scrub steps         149.9 (+141.5/8.4)   0.9 (+0.9/0.5)  11.5 (+2.5/3.9)   0.8 (-0.1/0.5)   5.6 (+3.7/0.8)       1     0.00
+  wait: screen full   3206.0 (+2934.0/100.0) wait ms
+  dense drag           25.0 (+16.6/8.4) 56.6 (+56.6/0.5) 40.7 (+33.8/1.0)   1.2 (+0.6/0.5) 15.9 (+15.1/0.5)       0     0.00
+  pinch in            258.3 (+225.0/8.4)   3.9 (+3.4/0.5) 27.0 (+16.1/2.7)   1.0 (+0.2/0.5)   8.5 (+5.8/2.1)       1     0.00
+
+tablet: 25099RP13G, 3 runs, baseline 10 runs
+  scene                          gap ms         over33 %         total ms            ui ms         issue ms  stalls  objects
+  fling days          1083.4 (+941.8/58.3)   0.8 (+0.0/0.5)  14.9 (-0.4/1.2)   2.1 (-0.1/0.5)   4.9 (+0.1/0.5)       1     0.00
+  (whole run)         551.0 (-41.0/29.0) pss MB
+  scrub days             8.4 (-8.3/8.4)   0.0 (+0.0/0.5)  11.9 (-0.6/1.1)   2.0 (-0.0/0.5)   2.8 (-0.1/0.5)       0     0.00
+  open and back         16.7 (-0.0/8.4)   0.0 (+0.0/0.5)  19.1 (-0.6/1.1)   2.3 (-0.1/0.5)   5.5 (-0.2/0.5)       0     0.00
+  drag select           34.5 (+0.0/8.4)   0.0 (+0.0/0.5)  20.3 (-0.4/1.8)   2.0 (-0.1/0.5)   5.8 (-0.1/0.5)       0     0.00
+  pinch out           175.0 (+91.7/16.7) 44.6 (+43.7/0.5) 68.9 (+47.6/6.9)   2.8 (+0.6/0.5) 26.5 (+18.9/4.8)       1     0.00
+  fling dense          50.0 (+41.7/8.4) 60.8 (+60.8/0.5) 87.5 (+67.9/1.2)   9.9 (+7.9/0.5) 30.9 (+28.2/0.8)       0     0.00
+  dwell dense         233.4 (+225.0/8.4) 92.2 (+92.2/0.5) 64.3 (+52.0/1.0)   2.6 (+0.4/0.5) 24.7 (+22.9/0.6)       1     0.00
+  scrub sweep         775.1 (+766.7/8.4)   6.5 (+6.5/0.5) 63.8 (+52.4/1.0)   2.3 (+0.2/0.5) 24.2 (+21.9/0.5)       2     0.00
+  scrub shake         2058.5 (+2050.1/8.4)   7.2 (+7.2/0.5) 62.1 (+50.4/1.3)   2.0 (-0.0/0.5) 23.8 (+22.0/0.5)       1     0.00
+  scrub steps         1325.1 (+1316.7/8.4)   0.9 (+0.9/0.5)  11.6 (-2.3/1.2)   1.0 (-0.5/0.5)   3.7 (+1.2/0.5)       2     0.00
+  wait: screen full   4733.0 (+4249.5/100.0) wait ms
+  dense drag           50.0 (+41.7/8.4)100.0 (+100.0/0.5) 88.0 (+76.7/2.8)  11.3 (+9.6/0.5) 33.2 (+31.7/0.5)       0     0.00
+  pinch in            233.4 (+204.2/33.3)   6.9 (+6.3/0.6) 38.8 (+15.6/7.3)   2.0 (+0.2/0.5)  12.5 (+9.0/4.1)       1     0.00
+
+note phone: variant textures, which the baseline is not
+note tablet: variant textures, which the baseline is not
+KNOWN MISS tablet fling days         stalls 1, budget 0, up to 2 until slice 13
+FAIL phone  fling days         gap 216.6ms, budget 50ms
+FAIL phone  fling days         gap 216.6ms, baseline 8.44 and noise 8.4
+FAIL phone  fling days         over33 0.6908%, baseline 0 and noise 0.5
+FAIL phone  fling days         total 10.77ms, baseline 8.351 and noise 1
+FAIL phone  fling days         issue 4.777ms, baseline 2.617 and noise 0.5
+FAIL phone  fling days         stalls 1, budget 0
+FAIL phone  pinch out          gap 33.33ms, baseline 8.395 and noise 8.4
+FAIL phone  pinch out          over33 20.56%, budget 1%
+FAIL phone  pinch out          over33 20.56%, baseline 0 and noise 0.5
+FAIL phone  pinch out          total 38.48ms, baseline 12.47 and noise 3.5
+FAIL phone  pinch out          issue 14.58ms, baseline 2.537 and noise 0.5
+FAIL phone  fling dense        gap 33.32ms, baseline 8.4 and noise 8.4
+FAIL phone  fling dense        over33 26.49%, budget 1%
+FAIL phone  fling dense        over33 26.49%, baseline 0 and noise 0.5
+FAIL phone  fling dense        total 43.76ms, baseline 8.05 and noise 1
+FAIL phone  fling dense        ui 1.448ms, baseline 0.7075 and noise 0.5
+FAIL phone  fling dense        issue 19.56ms, baseline 1.125 and noise 0.5
+FAIL phone  dwell dense        gap 66.65ms, budget 50ms
+FAIL phone  dwell dense        gap 66.65ms, baseline 8.375 and noise 8.4
+FAIL phone  dwell dense        over33 31.4%, budget 1%
+FAIL phone  dwell dense        over33 31.4%, baseline 0 and noise 0.5
+FAIL phone  dwell dense        total 42.44ms, baseline 6.507 and noise 1
+FAIL phone  dwell dense        ui 1.158ms, baseline 0.601 and noise 0.5
+FAIL phone  dwell dense        issue 15.89ms, baseline 0.81 and noise 0.5
+FAIL phone  scrub sweep        gap 108.2ms, budget 50ms
+FAIL phone  scrub sweep        gap 108.2ms, baseline 8.428 and noise 8.4
+FAIL phone  scrub sweep        over33 6.2%, budget 1%
+FAIL phone  scrub sweep        over33 6.2%, baseline 0 and noise 0.5
+FAIL phone  scrub sweep        total 35.94ms, baseline 7.491 and noise 1
+FAIL phone  scrub sweep        issue 13.42ms, baseline 2.018 and noise 0.5
+FAIL phone  scrub sweep        stalls 1, budget 0
+FAIL phone  scrub shake        gap 24.99ms, baseline 8.372 and noise 8.4
+FAIL phone  scrub shake        over33 1.111%, budget 1%
+FAIL phone  scrub shake        over33 1.111%, baseline 0 and noise 0.5
+FAIL phone  scrub shake        total 11.14ms, baseline 6.554 and noise 1
+FAIL phone  scrub shake        issue 3.793ms, baseline 0.842 and noise 0.5
+FAIL phone  scrub steps        gap 149.9ms, budget 50ms
+FAIL phone  scrub steps        gap 149.9ms, baseline 8.41 and noise 8.4
+FAIL phone  scrub steps        over33 0.9056%, baseline 0 and noise 0.5
+FAIL phone  scrub steps        issue 5.639ms, baseline 1.942 and noise 0.78
+FAIL phone  scrub steps        stalls 1, budget 0
+FAIL phone  wait: screen full  wait 3206ms, baseline 272 and noise 100
+FAIL phone  dense drag         gap 25ms, baseline 8.394 and noise 8.4
+FAIL phone  dense drag         over33 56.59%, budget 1%
+FAIL phone  dense drag         over33 56.59%, baseline 0 and noise 0.5
+FAIL phone  dense drag         total 40.72ms, baseline 6.97 and noise 1
+FAIL phone  dense drag         ui 1.203ms, baseline 0.603 and noise 0.5
+FAIL phone  dense drag         issue 15.87ms, baseline 0.7985 and noise 0.5
+FAIL phone  pinch in           gap 258.3ms, budget 50ms
+FAIL phone  pinch in           gap 258.3ms, baseline 33.3 and noise 8.4
+FAIL phone  pinch in           over33 3.892%, budget 1%
+FAIL phone  pinch in           over33 3.892%, baseline 0.5208 and noise 0.5
+FAIL phone  pinch in           total 27.02ms, baseline 10.87 and noise 2.7
+FAIL phone  pinch in           issue 8.454ms, baseline 2.636 and noise 2.09
+FAIL phone  pinch in           stalls 1, budget 0
+FAIL tablet fling days         gap 1083ms, budget 50ms
+FAIL tablet fling days         gap 1083ms, baseline 141.7 and noise 58.3
+FAIL tablet pinch out          gap 175ms, budget 50ms
+FAIL tablet pinch out          gap 175ms, baseline 83.34 and noise 16.7
+FAIL tablet pinch out          over33 44.57%, budget 1%
+FAIL tablet pinch out          over33 44.57%, baseline 0.9037 and noise 0.5
+FAIL tablet pinch out          total 68.93ms, baseline 21.31 and noise 6.93
+FAIL tablet pinch out          ui 2.761ms, baseline 2.172 and noise 0.51
+FAIL tablet pinch out          issue 26.48ms, baseline 7.591 and noise 4.77
+FAIL tablet pinch out          stalls 1, budget 0
+FAIL tablet fling dense        gap 50.01ms, baseline 8.335 and noise 8.4
+FAIL tablet fling dense        over33 60.78%, budget 1%
+FAIL tablet fling dense        over33 60.78%, baseline 0 and noise 0.5
+FAIL tablet fling dense        total 87.49ms, baseline 19.58 and noise 1.24
+FAIL tablet fling dense        ui 9.945ms, baseline 2.036 and noise 0.5
+FAIL tablet fling dense        issue 30.95ms, baseline 2.764 and noise 0.77
+FAIL tablet dwell dense        gap 233.4ms, budget 50ms
+FAIL tablet dwell dense        gap 233.4ms, baseline 8.335 and noise 8.4
+FAIL tablet dwell dense        over33 92.17%, budget 1%
+FAIL tablet dwell dense        over33 92.17%, baseline 0 and noise 0.5
+FAIL tablet dwell dense        total 64.33ms, baseline 12.32 and noise 1
+FAIL tablet dwell dense        issue 24.68ms, baseline 1.8 and noise 0.56
+FAIL tablet dwell dense        stalls 1, budget 0
+FAIL tablet scrub sweep        gap 775.1ms, budget 50ms
+FAIL tablet scrub sweep        gap 775.1ms, baseline 8.398 and noise 8.4
+FAIL tablet scrub sweep        over33 6.526%, budget 1%
+FAIL tablet scrub sweep        over33 6.526%, baseline 0 and noise 0.5
+FAIL tablet scrub sweep        total 63.77ms, baseline 11.38 and noise 1
+FAIL tablet scrub sweep        issue 24.2ms, baseline 2.322 and noise 0.5
+FAIL tablet scrub sweep        stalls 2, budget 0
+FAIL tablet scrub shake        gap 2059ms, budget 50ms
+FAIL tablet scrub shake        gap 2059ms, baseline 8.387 and noise 8.4
+FAIL tablet scrub shake        over33 7.212%, budget 1%
+FAIL tablet scrub shake        over33 7.212%, baseline 0 and noise 0.5
+FAIL tablet scrub shake        total 62.12ms, baseline 11.67 and noise 1.28
+FAIL tablet scrub shake        issue 23.8ms, baseline 1.843 and noise 0.5
+FAIL tablet scrub shake        stalls 1, budget 0
+FAIL tablet scrub steps        gap 1325ms, budget 50ms
+FAIL tablet scrub steps        gap 1325ms, baseline 8.378 and noise 8.4
+FAIL tablet scrub steps        over33 0.8765%, baseline 0 and noise 0.5
+FAIL tablet scrub steps        issue 3.673ms, baseline 2.431 and noise 0.5
+FAIL tablet scrub steps        stalls 2, budget 0
+FAIL tablet wait: screen full  wait 4733ms, baseline 483.5 and noise 100
+FAIL tablet dense drag         gap 50.01ms, baseline 8.334 and noise 8.4
+FAIL tablet dense drag         over33 100%, budget 1%
+FAIL tablet dense drag         over33 100%, baseline 0 and noise 0.5
+FAIL tablet dense drag         total 88.04ms, baseline 11.35 and noise 2.82
+FAIL tablet dense drag         ui 11.29ms, baseline 1.701 and noise 0.5
+FAIL tablet dense drag         issue 33.2ms, baseline 1.539 and noise 0.5
+FAIL tablet pinch in           gap 233.4ms, budget 50ms
+FAIL tablet pinch in           gap 233.4ms, baseline 29.17 and noise 33.3
+FAIL tablet pinch in           over33 6.884%, budget 1%
+FAIL tablet pinch in           over33 6.884%, baseline 0.5548 and noise 0.57
+FAIL tablet pinch in           total 38.78ms, baseline 23.19 and noise 7.27
+FAIL tablet pinch in           issue 12.52ms, baseline 3.524 and noise 4.12
+FAIL tablet pinch in           stalls 1, budget 0
+FAIL

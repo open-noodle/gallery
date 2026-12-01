@@ -57,6 +57,36 @@ class ModuleGraphTest {
   }
 
   @Test
+  fun `the harness reaches the app in debug and benchmark builds only`() {
+    for (configuration in listOf("debugImplementation", "benchmarkReleaseImplementation")) {
+      assertEquals(emptyList<String>(), ModuleGraph.check(":app", listOf(Edge(":bench:probe", configuration))))
+    }
+    for (configuration in listOf("implementation", "releaseImplementation", "nonMinifiedReleaseImplementation", "runtimeOnly", "api")) {
+      assertEquals(
+        listOf(":app must not depend on :bench:probe ($configuration)"),
+        ModuleGraph.check(":app", listOf(Edge(":bench:probe", configuration))),
+      )
+    }
+    assertEquals(1, ModuleGraph.check(":app", listOf(Edge(":bench:host", "debugImplementation"))).size)
+    assertEquals(1, problems(":feature:connect", ":bench:probe").size)
+    assertEquals(emptyList<String>(), problems(":bench:host", ":bench:probe"))
+  }
+
+  @Test
+  fun `any module may time its pure code in its own tests, and only there`() {
+    for (module in listOf(":core:http", ":ui:timeline", ":feature:connect", ":app")) {
+      assertEquals(emptyList<String>(), ModuleGraph.check(module, listOf(Edge(":bench:pure", "testImplementation"))))
+      assertEquals(1, ModuleGraph.check(module, listOf(Edge(":bench:pure", "implementation"))).size)
+    }
+  }
+
+  @Test
+  fun `a benchmark may measure the modules that draw`() {
+    assertEquals(emptyList<String>(), problems(":bench:host", ":bench:probe", ":ui:timeline", ":ui:design", ":ui:motion"))
+    assertEquals(1, problems(":bench:host", ":core:db").size)
+  }
+
+  @Test
   fun `the fixture module is test support, seen only from test configurations and seeing only core model`() {
     assertEquals(emptyList<String>(), problems(":testing:fixtures", ":core:model"))
     for (hidden in listOf(":core:sync", ":core:http", ":ui:timeline", ":app")) {

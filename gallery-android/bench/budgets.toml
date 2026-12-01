@@ -1,0 +1,109 @@
+# Section 9 of specs/2026-12-01-native-android-app-design.md, for tools/compare.py. A median of three runs, each the worse of
+# its two timed passes, must stay within these.
+#   gap      longest time without a frame, ms
+#   over33   percent of frames over 33 ms, to stay under
+#   stalls   main-thread stalls over 120 ms
+#   objects  allocations per frame in our drawing code
+#   pss      peak memory in front, MB
+
+[gate]
+# The results every other tag is compared with. Moving it takes a reason: CI holds a branch to its base's baseline.
+baseline = "slice-3"
+
+# A branch that changes one of these paths, seen from gallery-android, commits results from both devices with these scenes.
+# Code joins the list together with the scene that covers it (bench/README.md); what no scene covers needs no results.
+[[ci.covered]]
+paths = [
+  "bench/probe/src/main/**",
+  "bench/host/src/main/**",
+  "ui/timeline/src/main/**",
+  "ui/motion/src/main/**",
+  "core/image/src/main/**",
+]
+scenes = ["fling days", "scrub days", "open and back", "drag select", "pinch out", "fling dense", "dwell dense", "scrub sweep",
+  "scrub shake", "scrub steps", "dense drag", "pinch in"]
+
+[kinds.grid]
+gap = 50
+over33 = 1.0
+stalls = 0
+objects = 0
+
+[kinds.transition]
+gap = 33
+over33 = 1.0
+stalls = 0
+objects = 0
+
+[kinds.viewer]
+gap = 33
+stalls = 0
+objects = 0
+
+# Years and Months: no worse than the prototype's 6-months-density run, per scene below, until slice 14 improves on them.
+[kinds.overview]
+gap = 50
+stalls = 0
+objects = 0
+
+[phone]
+pss = 600
+
+[phone.scenes."fling months"]
+gap = 25
+over33 = 5.1
+[phone.scenes."pinch months"]
+gap = 42
+over33 = 5.4
+[phone.scenes."fling years"]
+gap = 25
+over33 = 5.1
+[phone.scenes."pinch years"]
+gap = 33
+over33 = 2.3
+[phone.scenes."switching"]
+gap = 42
+over33 = 5.6
+
+[tablet]
+pss = 800
+
+[tablet.scenes."fling months"]
+gap = 25
+over33 = 4.2
+[tablet.scenes."pinch months"]
+gap = 50
+over33 = 12.4
+[tablet.scenes."fling years"]
+gap = 25
+over33 = 5.5
+[tablet.scenes."pinch years"]
+gap = 42
+over33 = 7.0
+[tablet.scenes."switching"]
+gap = 50
+over33 = 4.6
+
+# Misses of the sample, which has the prototype's one texture per photo on the large levels: their first upload holds up the
+# RenderThread. Shown on every run, and no worse than this. Slice 13 removes them with the sample.
+[tablet.known."fling days"]
+until = "slice 13"
+gap = 180
+stalls = 2
+[tablet.known."pinch out"]
+until = "slice 13"
+gap = 100
+[tablet.known."pinch in"]
+until = "slice 13"
+gap = 67
+
+# The least a difference has to be before it can be a regression, whatever the ten runs of one build say. Gaps and slow
+# frames come in whole frames: one at 120 Hz is 8.4 ms, and 0.5% of the 200 a short scene has.
+[floors]
+gap = 8.4
+over33 = 0.5
+total = 1.0
+ui = 0.5
+issue = 0.5
+pss = 25
+wait = 100
