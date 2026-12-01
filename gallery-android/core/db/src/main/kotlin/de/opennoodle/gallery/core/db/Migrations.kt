@@ -26,7 +26,9 @@ class Migrations internal constructor(internal val scripts: List<() -> String>) 
     val Core = Migrations(
       (1..LATEST).map { version ->
         {
-          checkNotNull(Migrations::class.java.getResource("schema/$version.sql")) { "no schema/$version.sql" }.readText()
+          // From the root: in a release build this class is in another package, and a relative name would be looked up there.
+          val name = "de/opennoodle/gallery/core/db/schema/$version.sql"
+          checkNotNull(Migrations::class.java.getResource("/$name")) { "no $name" }.readText()
         }
       },
     )

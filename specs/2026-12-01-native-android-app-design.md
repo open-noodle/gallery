@@ -126,14 +126,14 @@ A new database on a **bundled** SQLite. It keeps Flutter's entity vocabulary (th
   │
  core:backup  core:media  core:image      above core:api; media implements its ports
   │
- core:api     ports and value types ◄── core:db, core:sync (implementations)
+ core:api     ports and value types ◄── core:db, core:sync, core:device (implementations)
  core:model
  core:http    session, transport, endpoints (Android key store and network state injected);
               seen by rest, sync, image, backup, feature:viewer's video player
  core:rest    plain server features (shared links, activity, cleanup, search options, …)
 ```
 
-`core:model`, `core:api`, `core:http`, `core:db` and `core:sync` hold no Android code. A module-graph test fails the build on any other edge.
+`core:model`, `core:api`, `core:http`, `core:db`, `core:device` and `core:sync` hold no Android code. `core:device` is the device index and the hasher: what to scan, what may go, what to hash; reading the phone is `core:media`'s and storing `core:db`'s, both behind ports. A module-graph test fails the build on any other edge.
 
 `core:api` is six ports, not one large interface: **Session, Timeline, AssetMutations, Collections** (albums, spaces, people), **DeviceCatalog, SyncStatus**. Features that only call the server use `core:rest` directly; a core swap would not touch them.
 
@@ -210,6 +210,9 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 - A null cursor or failed query is an error, never "empty". Lost permission or a missing volume freezes rows; nothing is deleted or rehashed.
 - Under partial photo access, every resume and every picker result compares the full visible set, because newly allowed photos keep their old generation (measured). Partial access is its own status ("only the photos you selected"), never "all backed up".
 - Moving a photo between albums never deletes and re-adds it. Pending and trashed items are skipped.
+- A scan ends by comparing the ids of all there is with what is indexed: what is missing here is read whatever its generation, and what is missing there goes only under full access, after version, volume and access were read again and had not changed. Otherwise the row is **unavailable**: kept with its checksum, not planned, not hashed, not counted. So is a row whose file is not on the disk (kept in a cloud), and a file whose card is out. Under partial access no generation is stored.
+- The store keeps no path that survives a rebuild except folder and name, and a folder's bucket id is made from its path: that is the match. Another size or time at the same place is an edit, so the row and its previous checksum stay.
+- The **previous checksum** is the one the server may hold: an edit of an edit that was never uploaded does not replace it.
 
 **Hash and upload**
 

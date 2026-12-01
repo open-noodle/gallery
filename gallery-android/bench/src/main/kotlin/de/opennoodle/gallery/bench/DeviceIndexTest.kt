@@ -134,7 +134,7 @@ class DeviceIndexTest {
     pick(1)
     assertFact("access: Partial")
     assertFact("files: 1")
-    tap("grant")
+    allow("permission_allow_selected_button")
     pick(2)
     assertFact("files: 2", SOON)
     // Only with everything in sight is what is missing gone.
@@ -148,13 +148,15 @@ class DeviceIndexTest {
     shell("pm revoke $APP android.permission.READ_MEDIA_IMAGES")
     shell("pm revoke $APP android.permission.READ_MEDIA_VIDEO")
     shell("pm revoke $APP android.permission.READ_MEDIA_VISUAL_USER_SELECTED")
-    open()
+    // Which killed it.
+    shell("am force-stop $APP")
+    openIndex()
     assertFact("access: None")
     assertFact("files: 3")
   }
 
   private fun pick(which: Int) {
-    val photos = checkNotNull(device.wait(Until.findObjects(By.descStartsWith("Photo taken").clickable(true)), TIMEOUT)) { "no picker" }
+    val photos = checkNotNull(device.wait(Until.findObjects(By.descStartsWith("Photo taken")), TIMEOUT)) { "no picker" }
     photos[which - 1].click()
     find(By.text(Pattern.compile("(Add|Allow|Done).*"))).click()
   }

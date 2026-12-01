@@ -193,6 +193,17 @@ class HasherTest {
     settled { it.hashed == 9 }
   }
 
+  @Test
+  fun `a failed file is tried again when its time has come, with nothing else happening`() = hashing(prepare = {
+    phone.add("a.jpg")
+    phone.faults["a.jpg"] = Phone.broken
+  }) {
+    settled { it.failed == mapOf(HashFailure.Unreadable to 1) }
+    rig.phone.faults.clear()
+    now = 5_000
+    settled { it.hashed == 1 }
+  }
+
   private suspend fun Rig.failure(name: String): Pair<Int, Long>? = db.read {
     single("SELECT attempts, retry_at FROM device_hash_failure f JOIN device_asset d USING (row_key) WHERE d.name = ?1", name) { it.int(0) to it.long(1) }
   }
@@ -295,9 +306,10 @@ class HasherTest {
       assertTrue(index().all { it.checksum == null || it.checksum == hex("bytes of ${it.name}") })
     }
     coroutineScope {
-      val job = launch(Dispatchers.Default) { DeviceHasher(store, phone, MutableStateFlow(4)).run(account) }
+      val job = launch(Dispatchers.Default) { DeviceHasher(mortal, phone, MutableStateFlow(4)).run(account) }
       store.hashCounts(account).first { it.hashed == 400 }
       job.cancelAndJoin()
     }
+    assertTrue("${mortal.writes}", mortal.writes < 40)
   }
 }
