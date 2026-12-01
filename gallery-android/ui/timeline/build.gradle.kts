@@ -16,4 +16,7 @@ dependencies {
   implementation(libs.coroutines.android)
   testImplementation(project(":bench:pure"))
   testImplementation(libs.coroutines.test)
+  androidTestImplementation(libs.activity.compose)
+  androidTestImplementation(libs.androidx.junit)
+  androidTestImplementation(libs.test.runner)
 }

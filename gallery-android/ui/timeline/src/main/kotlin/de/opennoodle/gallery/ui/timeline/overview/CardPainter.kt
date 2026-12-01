@@ -206,7 +206,7 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
         return
       }
       if (tile == null || alpha < 1f) paintBack(c, left, top)
-      tile?.let {
+      tile?.takeIf { !it.picture.isRecycled }?.let {
         c.withClip(left, top, left + w, top + h) {
           translate(0f, shift)
           scale(zoom, zoom, left + w / 2, top + h / 2)
@@ -650,12 +650,11 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
   /** Before a frame: what comes in is made, what is there moved on. */
   fun plan(now: Long, seconds: Float, viewHeight: Int) {
     val places = scroll.places
-    val more = covers?.endFrame(MOST_PICTURES) ?: false
     if (shownIndex !== scroll.index) {
       shownIndex = scroll.index
       covers?.indexChanged()
     }
-    isAnimating = more
+    isAnimating = false
     toUpload = null
     if (places == null || !scroll.hasCards) {
       first = 0
@@ -707,6 +706,8 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
       faces.get(card.key)?.let { ahead -> for (p in 0 until ahead.used) uploadLater(ahead.pics[p]) }
     }
     if (toUpload != null) isAnimating = true
+    // After the asking: what was asked for is looked up now and not in a frame that may never come.
+    if (covers?.endFrame(MOST_PICTURES) == true) isAnimating = true
   }
 
   private fun update(card: Card, now: Long, seconds: Float, asks: Boolean): Boolean {
@@ -803,7 +804,7 @@ internal class CardPainter(private val scroll: CardScroll, private val sizes: Ca
 
   private fun drawUpload(c: Canvas) {
     val pic = toUpload ?: return
-    val bitmap = pic.tile?.picture ?: return
+    val bitmap = pic.tile?.picture?.takeIf { !it.isRecycled } ?: return
     picture.alpha = 1
     rect.set(0f, 0f, 4f, 4f)
     c.drawBitmap(bitmap, null, rect, picture)

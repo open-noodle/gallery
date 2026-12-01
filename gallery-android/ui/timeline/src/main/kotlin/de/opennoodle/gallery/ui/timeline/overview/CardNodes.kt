@@ -32,7 +32,8 @@ internal class CardNodes(private val view: CardsView) : ExploreByTouchHelper(vie
     val places = scroll.places ?: return
     if (!scroll.hasCards) return
     if (view.scrubber.isUseful) out += SCRUBBER
-    var k = places.firstEndingAfter(scroll.y + scroll.head * .5f)
+    // What the header covers wholly is not to be read.
+    var k = places.firstEndingAfter(scroll.y + scroll.head)
     while (k < places.cards.size && places.cards[k].y < scroll.y + view.height) out += idOf(places.cards[k++])
   }
 

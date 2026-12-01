@@ -37,9 +37,12 @@ internal enum class Serving { Photos, Nothing, Failing }
 internal class FakeCovers(var serving: Serving = Serving.Photos, var now: () -> Long = { 0 }) {
   private val scope = CoroutineScope(Job())
   val requested = ArrayList<Pair<Long, Int>>()
+
+  /** Rows that were looked up. */
+  var asked = 0
   val tiles = OverviewTiles { onReady ->
     Tiles(
-      scope, SoftwareGraphics, { rows -> rows.map { ImageSubject.Photo(AssetRef(it, RemoteId(1, it.low)), 1) } },
+      scope, SoftwareGraphics, { rows -> asked += rows.size; rows.map { ImageSubject.Photo(AssetRef(it, RemoteId(1, it.low)), 1) } },
       { photo, side ->
         requested += photo.ref.row.low to side
         when (serving) {

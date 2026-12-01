@@ -394,6 +394,23 @@ class CardsViewTest {
     }
   }
 
+  @Test fun `covers come also when nothing else asks for a frame`() {
+    make()
+    var frames = 0
+    // Only those frames the view itself wants.
+    while (frames < 60 && !view.isComplete) {
+      view.draw(canvas)
+      frames++
+      time += 16
+    }
+    assertTrue(view.isComplete)
+    fake.requested.clear()
+    val other = FakeCovers(now = { time })
+    view.covers = other.tiles
+    view.draw(canvas)
+    assertFalse("asked for in the first frame", other.requested.isEmpty() && other.asked == 0)
+  }
+
   @Test fun `covered, no covers are asked for`() {
     fake.serving = Serving.Photos
     make(yearly = true)
@@ -563,6 +580,11 @@ class CardsViewTest {
     assertTrue(nodes[2].isClickable)
     nodes[2].let { assertTrue(view.accessibilityNodeProvider.performAction(view.nodes.visible()[2], AccessibilityNodeInfo.ACTION_CLICK, null)) }
     assertEquals(listOf(0), opened)
+  }
+
+  @Test fun `what the header covers is not read first`() {
+    make(position = index.months[20].start)
+    assertTrue(node(view.nodes.visible()[1]).contentDescription.startsWith(PlainOverviewWords.monthAndYear(index.months[20])))
   }
 
   @Test fun `every bar of a year is an action of its card`() {
