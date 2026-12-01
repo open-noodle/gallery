@@ -1,10 +1,10 @@
 package de.opennoodle.gallery.feature.backup
 
-import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
+import androidx.core.graphics.createBitmap
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.BackupCursor
 import de.opennoodle.gallery.core.api.BackupItem
@@ -28,7 +28,7 @@ import kotlinx.coroutines.awaitCancellation
 
 /** Plain colors instead of photos. */
 internal val PlainPictures = DevicePictures { picture, side ->
-  val bitmap = Bitmap.createBitmap(side.coerceAtLeast(1), side.coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+  val bitmap = createBitmap(side.coerceAtLeast(1), side.coerceAtLeast(1))
   bitmap.eraseColor(Color.hsv(((picture.key.id * 47) % 360 + 360) % 360f, .35f, .8f).toArgb())
   bitmap.asImageBitmap()
 }
