@@ -28,6 +28,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
@@ -100,13 +101,13 @@ fun GroupingPart(control: GroupingControl, grouping: Grouping, size: TextUnit, m
         haptics.play(Haptic.Tick)
         control.choose(grouping)
       }
-    }.focusRing(source, CircleShape).pressed(source, Press.Control).padding(horizontal = 6.dp),
+    }.focusRing(source, CircleShape).pressed(source, Press.Control).padding(horizontal = 4.dp),
     Alignment.Center,
   ) {
     BasicText(
-      tr(grouping.label), style = LocalTextStyle.current.copy(fontSize = size, fontWeight = FontWeight.SemiBold),
+      tr(grouping.label), style = LocalTextStyle.current.copy(fontSize = size, lineHeight = 1.2.em, fontWeight = FontWeight.SemiBold),
       color = ColorProducer { lerp(colors.onSurfaceVariant, colors.onPrimary, on.value) },
-      maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(8.sp, size, 1.sp),
+      maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(5.sp, size, .5.sp),
     )
   }
 }

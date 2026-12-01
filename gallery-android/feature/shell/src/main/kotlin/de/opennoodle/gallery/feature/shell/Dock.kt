@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.ui.design.components.Press
@@ -217,7 +218,7 @@ private fun BoxScope.DockPlace(
 internal fun Label(text: String, size: Float, weight: FontWeight, ink: ColorProducer, modifier: Modifier = Modifier) {
   Box(modifier.height(22.dp).clearAndSetSemantics { }, Alignment.Center) {
     BasicText(
-      text, style = LocalTextStyle.current.copy(fontSize = size.sp, fontWeight = weight, lineHeight = size.sp * 1.2f), color = ink,
+      text, style = LocalTextStyle.current.copy(fontSize = size.sp, fontWeight = weight, lineHeight = 1.2.em), color = ink,
       maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(6.sp, size.sp, .5.sp),
     )
   }

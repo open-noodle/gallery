@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -67,13 +68,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.ServerState
@@ -174,6 +178,8 @@ private fun Rolling(text: String, title: TabTitle, size: TextUnit, weight: FontW
   val policy = LocalMotionPolicy.current
   // Words of the app's language read its way, dates in another one theirs.
   val direction = if (LocalStrings.current.locale.isRightToLeft) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr
+  // The page's side, whichever way the words read: a name that is not translated stands there too.
+  val align = if (LocalLayoutDirection.current == LayoutDirection.Rtl) TextAlign.Right else TextAlign.Left
   AnimatedContent(
     title.copy(text = text),
     contentKey = { it.text to it.kind },
@@ -194,7 +200,7 @@ private fun Rolling(text: String, title: TabTitle, size: TextUnit, weight: FontW
     BasicText(
       it.text.ifEmpty { " " }, Modifier.fillMaxWidth(),
       style = LocalTextStyle.current.merge(
-        TextStyle(color = color, fontSize = size, fontWeight = weight, letterSpacing = spacing, lineHeight = size * LINE, textDirection = direction),
+        TextStyle(color = color, fontSize = size, fontWeight = weight, letterSpacing = spacing, lineHeight = LINE.em, textDirection = direction, textAlign = align),
       ),
       maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(size * .5f, size, 1.sp),
     )

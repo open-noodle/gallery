@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -121,7 +122,7 @@ fun Pages(
   beneath: @Composable () -> Unit,
 ) {
   val order = remember { BackOrder() }
-  CompositionLocalProvider(LocalBackOrder provides order) {
+  CompositionLocalProvider(LocalBackOrder provides order, LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
     PredictiveBackHandler(order.isWaited) { events -> order.go(events.map { BackGesture(it.progress, it.swipeEdge == BackEventCompat.EDGE_RIGHT) }) }
     BoxWithConstraints(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
       val beside = maxWidth >= TWO_PANES

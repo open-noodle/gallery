@@ -69,7 +69,7 @@ fun Avatar(name: String, color: String, picture: ImageBitmap?, size: Dp, modifie
       val letter = name.firstOrNull()?.toString()?.uppercase().orEmpty()
       // Part of a picture, so it does not follow the font size.
       val fontSize = with(LocalDensity.current) { (size * .42f).toSp() }
-      Text(letter, color = ink, fontSize = fontSize, fontWeight = FontWeight.Bold)
+      Text(letter, color = ink, fontSize = fontSize, lineHeight = fontSize, fontWeight = FontWeight.Bold)
     }
   }
 }

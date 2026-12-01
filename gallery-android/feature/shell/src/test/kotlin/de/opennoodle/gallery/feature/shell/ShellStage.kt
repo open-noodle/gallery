@@ -87,7 +87,7 @@ fun Window(
     onView(view)
     ProvideStrings(rememberStringsLoader()) {
       CompositionLocalProvider(LocalMotionPolicy provides if (reduced) MotionPolicy.Reduced else MotionPolicy.Full, LocalHaptics provides Haptics(view)) {
-        GalleryTheme(ThemeSettings(preset = ColorPreset.Indigo)) { content() }
+        GalleryTheme(ThemeSettings(preset = ColorPreset.Indigo)) { Box(Modifier.testTag("window")) { content() } }
       }
     }
   }
