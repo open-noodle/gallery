@@ -112,6 +112,9 @@ internal fun otherSizes(photo: ImageSubject.Photo, location: ImageLocation.Serve
 /** The server's thumbnail is 250 pixels on its shorter side; drawn larger than this it is visibly soft. */
 internal const val THUMBNAIL_REACHES = 375
 
+/** A photo on a card: the server's thumbnail where that reaches, and the whole of the preview where it does not. */
+internal fun coverPurpose(side: Int) = if (side <= THUMBNAIL_REACHES) ImagePurpose.Cell else ImagePurpose.Preview
+
 private fun sizeFor(request: ImageRequest) = when (request.purpose) {
   ImagePurpose.Cell -> if (request.side <= THUMBNAIL_REACHES) ServerSize.Thumbnail else ServerSize.Preview
   ImagePurpose.Preview -> ServerSize.Preview
