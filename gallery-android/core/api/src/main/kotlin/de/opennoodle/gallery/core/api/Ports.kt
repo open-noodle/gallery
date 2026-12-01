@@ -41,7 +41,28 @@ enum class Outcome { Committed, Dropped }
 @Serializable
 enum class SessionEnd { SignedOut, Expired, Replaced }
 
-/** Clears one thing that belongs to [account] (tables, token, widget credentials) after its work has stopped. */
+/** What a session's end may clear (spec 4.4, rule 9). What the user chose is not in it, whoever signs in next. */
+enum class AccountData {
+  Token, Cookies, RemoteTables, Pin, WidgetCredentials, EndpointSwitching, BackupSwitch, Caches,
+
+  /** Belong to the account and wait for it. */
+  AlbumChoices, DeviceAlbumLinks, Journal,
+
+  /** Belong to the device. */
+  Hashes, ServerAddress, Headers, Certificate,
+}
+
+/** An [SessionEndHook] clears only what this says. After a 401 backup stays on, for the same account to resume. */
+val SessionEnd.clears: Set<AccountData>
+  get() = buildSet {
+    addAll(listOf(AccountData.Token, AccountData.Cookies, AccountData.RemoteTables, AccountData.Pin, AccountData.WidgetCredentials, AccountData.Caches))
+    if (this@clears != SessionEnd.Expired) addAll(listOf(AccountData.EndpointSwitching, AccountData.BackupSwitch))
+  }
+
+/**
+ * Clears one thing that belongs to [account] after its work has stopped, if the reason [clears] it. May run again for the
+ * same end.
+ */
 fun interface SessionEndHook {
   suspend fun onEnd(account: AccountKey, reason: SessionEnd)
 }
@@ -123,8 +144,8 @@ interface SessionStore {
   /** A session without a secret has none on disk either, before anything else is written. */
   suspend fun save(stored: StoredSession)
 
-  /** Works where [save] does not, such as on a full disk. */
-  suspend fun destroySecret()
+  /** Works where [save] does not, such as on a full disk. The next [load] knows that the session ended, and why. */
+  suspend fun destroySecret(reason: SessionEnd)
 }
 
 /**
@@ -153,10 +174,18 @@ data class ServerLink(
   val offline: Boolean = false,
   /** Something answers at the address, but not as this account's server. Nothing is sent to it. */
   val notThisServer: Boolean = false,
-  /** The address is a plain http one on a private network, and this network is new. Nothing is sent before the user says yes. */
-  val unverifiedNetwork: Boolean = false,
+  /**
+   * The address is a plain http one on a private network, and this network is new. Nothing is sent before the user says
+   * yes, which counts for this network alone.
+   */
+  val unverifiedNetwork: UnverifiedNetwork? = null,
 ) {
-  val isAvailable: Boolean get() = state != ServerState.Unreachable && !notThisServer && !unverifiedNetwork
+  val isAvailable: Boolean get() = state != ServerState.Unreachable && !notThisServer && unverifiedNetwork == null
+}
+
+/** Which network a question is about. */
+data class UnverifiedNetwork(val id: String) {
+  override fun toString() = "UnverifiedNetwork"
 }
 
 /** Scopes, snapshots, details in batches. Slice 13. */

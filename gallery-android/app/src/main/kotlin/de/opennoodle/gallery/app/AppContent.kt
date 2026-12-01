@@ -91,6 +91,7 @@ private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel
       override fun retryOptions() = connect.retryOptions()
       override fun changePassword(current: String, new: String) = connect.changePassword(current, new)
       override fun answer(yes: Boolean) = connect.answer(yes)
+      override fun dismiss() = connect.dismiss()
       override fun back() {
         connect.back()
       }
@@ -114,7 +115,9 @@ private fun Connected(graph: AppGraph, core: AppCore, model: MainViewModel) {
     onApproveNetwork = {
       approving = true
       graph.scope.launch {
-        (core.sessions.state.value as? SessionState.Active)?.let { core.connection.approveNetwork(it.session) }
+        val session = (core.sessions.state.value as? SessionState.Active)?.session
+        val shown = link?.unverifiedNetwork
+        if (session != null && shown != null) core.connection.approveNetwork(session, shown)
         approving = false
       }
     },

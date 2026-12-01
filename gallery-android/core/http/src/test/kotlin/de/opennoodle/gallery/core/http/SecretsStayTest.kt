@@ -67,7 +67,7 @@ class SecretsStayTest {
       value = stored
     }
 
-    override suspend fun destroySecret() {
+    override suspend fun destroySecret(reason: de.opennoodle.gallery.core.api.SessionEnd) {
       value = value.copy(secret = null)
     }
   }
@@ -298,6 +298,51 @@ class SecretsStayTest {
     })
     assertTrue(failed.await(5, TimeUnit.SECONDS))
     assertEquals(0, server.requests.size)
+  }
+
+  @Test
+  fun `a socket goes by where it really connects, not by where it was asked for`() {
+    val go = CountDownLatch(1)
+    val waiting = CountDownLatch(1)
+    var moves = false
+    val client = http().newBuilder()
+      .dns {
+        if (moves) network.place = "cafe"
+        listOf(InetAddress.getByName("127.0.0.1"))
+      }
+      .addInterceptor { chain ->
+        if (chain.request().header("Upgrade") != null) {
+          waiting.countDown()
+          go.await(5, TimeUnit.SECONDS)
+        }
+        chain.proceed(chain.request())
+      }.build()
+    connect(client)
+    val session = signIn(endpoint = server.at("old.test").newBuilder().scheme("https").build())
+    val failed = CountDownLatch(1)
+    connection.openSocket(session, listOf("socket.io"), emptyList(), object : WebSocketListener() {
+      override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = failed.countDown()
+    })
+    waiting.await()
+    val lan = server.at("nas.lan")
+    runBlocking { sessions.update(session) { it.copy(endpoint = "$lan", verified = setOf("${lan.origin} home")) } }
+    moves = true
+    go.countDown()
+    assertTrue(failed.await(5, TimeUnit.SECONDS))
+    assertEquals(0, server.requests.size)
+  }
+
+  @Test
+  fun `a name that resolves to something public and then to something private gets nothing`() {
+    var lookups = 0
+    val client = http().newBuilder().dns {
+      if (lookups++ % 2 == 0) listOf(InetAddress.getByAddress(it, byteArrayOf(8, 8, 8, 8))) else listOf(InetAddress.getByName("127.0.0.1"))
+    }.build()
+    connect(client)
+    val session = signIn(endpoint = server.at("photos.example.org"), on = "x")
+    call(session)
+    runBlocking { connection.check() }
+    assertEquals(emptyList<String>(), secretsAt(server))
   }
 
   @Test

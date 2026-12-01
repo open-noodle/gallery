@@ -65,8 +65,9 @@ class ServerAddressTest {
     for (host in listOf(
       "192.168.1.5", "10.0.0.1", "172.16.0.1", "172.31.255.1", "169.254.1.1", "100.64.0.1", "100.127.0.1", "fe80::1", "fd00::5", "fc00::1",
       "nas", "nas.local", "photos.lan", "server.home.arpa", "immich.internal", "127.0.0.2", "0.0.0.0",
+      "nas.", "photos.lan.", "server.local.",
     )) assertTrue(host, isPrivateHost(host))
-    for (host in listOf("172.32.0.1", "100.63.0.1", "100.128.0.1", "8.8.8.8", "2001:db8::1", "photos.example.org", "local.example.org", "192.168.1.5.example.org")) {
+    for (host in listOf("172.32.0.1", "100.63.0.1", "100.128.0.1", "8.8.8.8", "2001:db8::1", "photos.example.org", "local.example.org", "192.168.1.5.example.org", "127.999.1.1", "300.168.1.5")) {
       assertFalse(host, isPrivateHost(host))
     }
   }
@@ -74,7 +75,7 @@ class ServerAddressTest {
   @Test
   fun `loopback is this device and not a name that looks like it`() {
     for (host in listOf("localhost", "127.0.0.1", "127.1.2.3", "[::1]")) assertTrue(host, "http://$host/".toHttpUrl().isLoopback)
-    for (host in listOf("127.evil.test", "127.0.0.1.evil.test", "localhost.evil.test", "nas")) assertFalse(host, "http://$host/".toHttpUrl().isLoopback)
+    for (host in listOf("127.evil.test", "127.0.0.1.evil.test", "localhost.evil.test", "nas", "127.999.1.1")) assertFalse(host, "http://$host/".toHttpUrl().isLoopback)
   }
 
   @Test

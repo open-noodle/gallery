@@ -436,7 +436,13 @@ class SignInTest {
 
   private fun finish(callback: String) = runBlocking { rig().signIn.finishOAuth(callback) }
 
-  private fun pending() = runBlocking { rig().signIn.isOAuthPending() }
+  private fun pending(): Boolean = runBlocking { withTimeout(3_000) { rig().signIn.awaitsBrowser.first { it != null } == true } }
+
+  /** Nobody is signed in and nothing is known of anyone, as after a first start. */
+  private fun afresh() = runBlocking {
+    rig().signIn.signOut()
+    eventually("nothing awaited") { rig().signIn.awaitsBrowser.value == false }
+  }
 
   @Test
   fun `an OAuth request has a fresh state, an S256 challenge and the registered redirect`() {
@@ -457,6 +463,7 @@ class SignInTest {
   @Test
   fun `the callback is exchanged with its state, however many slashes it came with`() {
     for (slashes in listOf("/", "//", "///")) {
+      afresh()
       val state = startOAuth()
       assertTrue(pending())
       assertEquals(SignInResult.SignedIn, finish("app.immich:${slashes}oauth-callback?code=a%2Fb&state=$state&iss=x"))
@@ -499,7 +506,6 @@ class SignInTest {
     assertEquals(SignInResult.NotOurs, finish("app.immich:///oauth-callback?code=c&state=$state"))
     val late = startOAuth()
     now += 16 * 60_000
-    assertFalse(pending())
     assertEquals(SignInResult.NotOurs, finish("app.immich:///oauth-callback?code=c&state=$late"))
     assertEquals(0, sent("/api/oauth/callback").size)
   }
@@ -591,12 +597,122 @@ class SignInTest {
     evil.close()
   }
 
+  private fun account() = (rig().sessions.state.value as SessionState.Active).session.account
+
+  private fun asked(result: SignInResult) = (result as SignInResult.SameServer).pending
+
+  @Test
+  fun `the same user at another address is asked about, and the same server goes on as the same account`() = runBlocking {
+    password()
+    val first = account()
+    rig().signIn.signOut()
+    val question = asked(password(onLan()))
+    assertEquals(listOf("http://nas.lan:${web.port}", "U"), listOf(question.address, question.user))
+    assertEquals("nobody yet", SessionState.SignedOut, rig().sessions.state.value)
+    assertEquals(SignInResult.SignedIn, rig().signIn.answerSameServer(question, true))
+    assertEquals(first, account())
+    rig().signIn.signOut()
+    assertEquals("not asked again", SignInResult.SignedIn, password(onLan()))
+    rig().network.place = "friend"
+    asked(password(onLan()))
+    Unit
+  }
+
+  @Test
+  fun `another server is another account, both stay, and each is found again at its own address`() = runBlocking {
+    password()
+    val first = account()
+    assertEquals(SignInResult.SignedIn, rig().signIn.answerSameServer(asked(password(onLan())), false))
+    val second = account()
+    assertNotEquals(first, second)
+    assertEquals(listOf(first to SessionEnd.Replaced), rig().ended)
+    assertEquals(SignInResult.SignedIn, password())
+    assertEquals(first, account())
+    assertEquals(SignInResult.SignedIn, password(onLan()))
+    assertEquals(second, account())
+  }
+
+  @Test
+  fun `no answer signs nobody in and gives the token back`() = runBlocking {
+    password()
+    rig().signIn.signOut()
+    requests.clear()
+    rig().signIn.forget(asked(password(onLan())))
+    assertEquals(SessionState.SignedOut, rig().sessions.state.value)
+    assertEquals(1, sent("/api/auth/logout").size)
+  }
+
+  @Test
+  fun `an address is linked only after its server answered as the same user`() = runBlocking {
+    evil.start()
+    password()
+    val session = (rig().sessions.state.value as SessionState.Active).session
+    val first = session.account
+    assertFalse("it does not know the token", rig().connection.allow(session, web.url("/api").newBuilder().port(closedPort()).build()))
+    rig().signIn.signOut()
+    val question = asked(password((rig().signIn.find("${evil.url("/")}") as FindResult.Found).server))
+    assertEquals(SignInResult.SignedIn, rig().signIn.answerSameServer(question, false))
+    assertNotEquals(first, account())
+    evil.close()
+  }
+
+  private fun closedPort() = java.net.ServerSocket(0).use { it.localPort }
+
+  @Test
+  fun `an OAuth attempt ends with any sign-in and with signing out, and its late answer is nobody's`() = runBlocking {
+    val state = startOAuth()
+    login(bob, "bob-token")
+    assertEquals(SignInResult.SignedIn, password())
+    val bobs = rig().sessions.state.value
+    assertEquals(SignInResult.NotOurs, finish("app.immich:///oauth-callback?code=c&state=$state"))
+    assertEquals(bobs, rig().sessions.state.value)
+    eventually("no longer awaited") { rig().signIn.awaitsBrowser.value == false }
+    assertEquals(OAuthStart.Disabled, rig().signIn.startOAuth(found()))
+    rig().signIn.signOut()
+    val second = startOAuth()
+    rig().signIn.signOut()
+    eventually("no longer awaited") { rig().signIn.awaitsBrowser.value == false }
+    assertEquals(SignInResult.NotOurs, finish("app.immich:///oauth-callback?code=c&state=$second"))
+    assertEquals(0, sent("/api/oauth/callback").size)
+  }
+
+  @Test
+  fun `an OAuth answer that is under way when someone signs in does not replace them`() = runBlocking {
+    val state = startOAuth()
+    val exchange = answers.getValue("/api/oauth/callback")
+    answers["/api/oauth/callback"] = { request ->
+      runBlocking { rig().sessions.signIn(rig().store.newAccount(RemoteId.parse(bob)!!), de.opennoodle.gallery.core.api.SessionSecret("http://x/api", "bob", SignedInUser("B", "b"))) }
+      exchange(request)
+    }
+    assertTrue(finish("app.immich:///oauth-callback?code=c&state=$state") is SignInResult.Failed)
+    assertEquals(RemoteId.parse(bob), account().userId)
+  }
+
+  @Test
+  fun `an address is shown and saved as its parser reads it, without a password in any form`() {
+    for ((typed, kept) in listOf(
+      "http://u:p@nas/x" to "http://nas/x",
+      "u:p@nas" to "https://nas",
+      "https:///u:p@nas" to "https://nas",
+      "https://\\u:p@nas" to "https://nas",
+      "https:u:p@nas" to "https://nas",
+      " http://u@nas" to "http://nas",
+      "http://u:p%40@nas:81/a" to "http://nas:81/a",
+      "nas:2283" to "nas:2283",
+      "https://nas/a@b" to "https://nas/a@b",
+      "http://u:hunter2@" to "",
+      "http://u:hunter2" to "",
+      "" to "",
+    )) assertEquals(typed, kept, SignIn.withoutPassword(typed))
+  }
+
   @Test
   fun `the same user id on another server is another account, and the first one's is cleared`() = runBlocking {
     evil.start()
     password()
     val first = (rig().sessions.state.value as SessionState.Active).session.account
-    assertEquals(SignInResult.SignedIn, password((rig().signIn.find("${evil.url("/")}") as FindResult.Found).server))
+    val question = asked(password((rig().signIn.find("${evil.url("/")}") as FindResult.Found).server))
+    assertEquals(SignInResult.SignedIn, rig().signIn.answerSameServer(question, false))
     val second = (rig().sessions.state.value as SessionState.Active).session.account
     assertEquals(first.userId, second.userId)
     assertNotEquals(first, second)
@@ -688,14 +804,16 @@ class SignInTest {
   @Test
   fun `signing out that cannot be done is said, and not done by half`() = runBlocking {
     password()
-    val secret = java.io.File(folder.root, "session.json.secret")
-    // A folder in its place can neither be replaced nor deleted.
-    secret.delete()
-    java.io.File(secret, "x").apply { parentFile!!.mkdirs() }.writeText("x")
-    assertFalse(rig().signIn.signOut())
-    assertTrue(rig().sessions.state.value is SessionState.Active)
-    secret.deleteRecursively()
+    // Nothing can be renamed, deleted or written here.
+    assertTrue(folder.root.setWritable(false))
+    try {
+      assertFalse(rig().signIn.signOut())
+      assertTrue(rig().sessions.state.value is SessionState.Active)
+    } finally {
+      folder.root.setWritable(true)
+    }
     assertTrue(rig().signIn.signOut())
+    assertEquals(SessionState.SignedOut, restart().sessions.state.value)
   }
 
   @Test

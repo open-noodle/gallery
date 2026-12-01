@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SessionStore
 import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.StoredSession
+import de.opennoodle.gallery.core.api.UnverifiedNetwork
 import de.opennoodle.gallery.core.http.FakeServer.Companion.json
 import de.opennoodle.gallery.core.http.FakeServer.Companion.page
 import de.opennoodle.gallery.core.http.FakeServer.Companion.redirect
@@ -62,7 +63,7 @@ class ServerConnectionTest {
       value = stored
     }
 
-    override suspend fun destroySecret() {
+    override suspend fun destroySecret(reason: de.opennoodle.gallery.core.api.SessionEnd) {
       value = value.copy(secret = null)
     }
   }
@@ -261,15 +262,15 @@ class ServerConnectionTest {
     server.requests.clear()
     assertEquals(AppError.UnverifiedNetwork, get())
     assertEquals("not even who it is", emptyList<String>(), server.paths)
-    assertEquals("said", true, runBlocking { withTimeoutOrNull(2_000) { connection.link.first { it?.unverifiedNetwork == true } } }?.unverifiedNetwork)
+    assertEquals("said", true, runBlocking { withTimeoutOrNull(2_000) { connection.link.first { it?.unverifiedNetwork != null } } }?.let { true })
     assertFalse(connection.link.value!!.isAvailable)
     assertTrue("it answers, though", runBlocking { connection.check() })
     val probe = server.requests.single()
     assertEquals(listOf("/api/server/ping", null, null, null), listOf(probe.url.encodedPath) + listOf("X-Proxy", "Authorization", "Cookie").map { probe.headers[it] })
-    assertTrue(runBlocking { connection.approveNetwork(session) })
+    assertTrue(runBlocking { connection.approveNetwork(session, connection.link.value!!.unverifiedNetwork!!) })
     assertNull(get())
     eventually("kept") { store.value.secret?.verified.orEmpty().any { it.endsWith(" friend") } }
-    eventually("no longer asked") { connection.link.value?.unverifiedNetwork == false }
+    eventually("no longer asked") { connection.link.value?.let { it.unverifiedNetwork == null } == true }
     network.moveTo("home")
     assertNull("and home is not forgotten", get())
   }
@@ -280,7 +281,7 @@ class ServerConnectionTest {
     val session = signIn(endpoint = server.lan())
     network.moveTo("friend")
     server.endNow()
-    assertFalse(runBlocking { connection.approveNetwork(session) })
+    assertFalse(runBlocking { connection.approveNetwork(session, UnverifiedNetwork("friend")) })
     assertFalse("/api/x" in server.paths)
     assertStaysSignedIn(session)
     eventually("said") { connection.link.value?.notThisServer == true }
@@ -314,8 +315,14 @@ class ServerConnectionTest {
     other.me("a-token", alice)
     assertFalse("the user did not add it", connection.use(session, other.web.url("/api")))
     assertEquals("so it is not even asked", emptyList<String>(), other.paths)
-    connection.allow(session, other.web.url("/api"))
+    other.me("a-token", bob)
+    assertFalse("another user's is not added", connection.allow(session, other.web.url("/api")))
+    assertEquals(emptyList<String>(), origins)
+    assertFalse(connection.use(session, other.web.url("/api")))
+    other.me("a-token", alice)
+    assertTrue(connection.allow(session, other.web.url("/api")))
     assertEquals(listOf(other.web.url("/").origin), origins)
+    other.requests.clear()
     other.me("a-token", bob)
     assertFalse(connection.use(session, other.web.url("/api")))
     assertNull(get())
@@ -336,9 +343,32 @@ class ServerConnectionTest {
     connect()
     val session = signIn()
     other.me("a-token", alice)
-    connection.allow(session, other.lan())
+    assertTrue("added on this one", connection.allow(session, other.lan()))
+    assertEquals(listOf("${other.lan().origin} home"), origins)
+    assertTrue(connection.use(session, other.lan()))
+    assertTrue(connection.use(session, server.web.url("/api")))
+    network.moveTo("friend")
+    other.requests.clear()
     assertFalse(connection.use(session, other.lan()))
     assertEquals(emptyList<String>(), other.paths)
+  }
+
+  @Test
+  fun `a yes counts for the network that was shown`() = runBlocking {
+    connect()
+    val session = signIn(endpoint = server.lan())
+    network.moveTo("friend")
+    get()
+    eventually("asked") { connection.link.value?.unverifiedNetwork != null }
+    val shown = connection.link.value!!.unverifiedNetwork!!
+    server.requests.clear()
+    // Nobody has told the app yet.
+    network.place = "cafe"
+    assertFalse(connection.approveNetwork(session, shown))
+    assertEquals("not a word of the token", emptyList<String>(), server.requests.filter { it.headers["Cookie"] != null }.map { it.url.encodedPath })
+    get()
+    eventually("asked again") { connection.link.value?.unverifiedNetwork == UnverifiedNetwork("cafe") }
+    assertTrue(connection.approveNetwork(session, UnverifiedNetwork("cafe")))
   }
 
   // 401

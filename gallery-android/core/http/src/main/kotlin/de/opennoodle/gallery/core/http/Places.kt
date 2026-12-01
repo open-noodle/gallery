@@ -44,6 +44,22 @@ class Places(private val network: NetworkState, private val dns: Dns) {
   /** How a verified address is remembered; null where it cannot be verified. */
   fun entry(url: HttpUrl, place: String?): String? = if (isSafe(url)) url.origin else place?.let { "${url.origin} $it" }
 
+  /**
+   * By what a server is known for the accounts on it: a private address only together with its network. Null where that is
+   * not known, and the address says nothing.
+   */
+  @Throws(IOException::class)
+  fun accountKey(url: HttpUrl, place: String?): String? = if (isPrivate(url)) place?.let { "${url.origin} $it" } else url.origin
+
+  /** The keys of the same address before it had https. */
+  @Throws(IOException::class)
+  fun accountKeysBefore(url: HttpUrl, place: String?): List<String> {
+    if (!url.isHttps) return emptyList()
+    val plain = url.newBuilder().scheme("http")
+    return listOfNotNull(plain.port(url.port).build(), plain.port(80).build().takeIf { url.port == 443 })
+      .flatMap { listOfNotNull(it.origin, place?.let { here -> "${it.origin} $here" }) }
+  }
+
   fun unavailable(why: String, cause: Throwable? = null) =
     ServerUnavailable(if (network.isConnected()) AppError.Unreachable else AppError.Offline, why, cause)
 
@@ -69,18 +85,31 @@ class Places(private val network: NetworkState, private val dns: Dns) {
     return if (isPrivate && !allowPrivate) Refused(ServerUnavailable(AppError.UnverifiedNetwork, "a new network")) else null
   }
 
-  /** For a web socket, which no network interceptor sees: connects on [place] alone, and to a private address only if allowed. */
-  fun pinned(url: HttpUrl, place: String?, allowPrivate: Boolean): SocketFactory = object : SocketFactory() {
+  /** What a web socket may connect to, said once it is known where it goes. */
+  class Pin {
+    internal class Where(val url: HttpUrl, val place: String?, val allowPrivate: Boolean)
+
+    @Volatile internal var where: Where? = null
+  }
+
+  /** For a web socket, which no network interceptor sees: connects where [pin] says, on its network, or not at all. */
+  fun pinned(pin: Pin): SocketFactory = object : SocketFactory() {
     override fun createSocket(): Socket = object : Socket() {
       override fun connect(endpoint: SocketAddress?, timeout: Int) {
-        if (!isSafe(url)) {
-          if (place == null || place() != place) throw Refused(unavailable("the network changed"))
+        val where = pin.where ?: throw Refused(unavailable("not said where to"))
+        if (!isSafe(where.url)) {
+          if (where.place == null || place() != where.place) throw Refused(unavailable("the network changed"))
           val address = (endpoint as? InetSocketAddress)?.address
-          if (!allowPrivate && (address == null || isPrivate(address))) {
+          if (!where.allowPrivate && (address == null || isPrivate(address) || isPrivateHost(where.url.host))) {
             throw Refused(ServerUnavailable(AppError.UnverifiedNetwork, "a new network"))
           }
         }
         super.connect(endpoint, timeout)
+        // Only now is it known which network it was opened on.
+        if (!isSafe(where.url) && place() != where.place) {
+          close()
+          throw Refused(unavailable("the network changed"))
+        }
       }
     }
 

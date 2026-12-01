@@ -17,16 +17,22 @@ import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.forDisplay
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.ApiCaller
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import de.opennoodle.gallery.core.http.origin
@@ -37,6 +43,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
+import java.io.IOException
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Duration
@@ -63,6 +70,8 @@ class ServerSignIn(
     internal val verifier: String,
     internal val place: String?,
     internal val startedAt: Long,
+    /** Who signed in last when it started. */
+    internal val after: Long,
   )
 
   private val places = Places(network, base.dns)
@@ -133,7 +142,9 @@ class ServerSignIn(
       // It is opened in a browser, so it must be a page and not a command to another app.
       if (answer.url.toHttpUrlOrNull() == null) return OAuthStart.Disabled
       listOf(state, verifier, challenge).forEach(redactor::remember)
-      withContext(Dispatchers.IO) { pendingOAuth.write(PendingOAuth("${server.url}", state, verifier, place, now())) }
+      if (sessions.state.value is SessionState.Active) return OAuthStart.Disabled
+      withContext(Dispatchers.IO) { pendingOAuth.write(PendingOAuth("${server.url}", state, verifier, place, now(), sessions.generation)) }
+      waiting.value = true
       OAuthStart.Ready(answer.url)
     } catch (e: AppException) {
       if (e.error is AppError.Validation) OAuthStart.Disabled else OAuthStart.Failed(e.error)
@@ -144,12 +155,30 @@ class ServerSignIn(
     }
   }
 
-  override suspend fun isOAuthPending() = pending() != null
+  private val waiting = MutableStateFlow<Boolean?>(null)
+  override val awaitsBrowser: StateFlow<Boolean?> = waiting.asStateFlow()
 
-  private suspend fun pending(): PendingOAuth? =
-    withContext(Dispatchers.IO) { pendingOAuth.read() }?.takeIf { now() - it.startedAt in 0..OAUTH_MINUTES * 60_000L }
+  init {
+    scope.launch {
+      val pending = pending() != null
+      waiting.compareAndSet(null, pending)
+      // Signed in by whatever means, or out: the attempt of before is over.
+      var last = sessions.state.value
+      sessions.state.collect {
+        if (it != last) cancelOAuth()
+        last = it
+      }
+    }
+  }
 
-  override suspend fun cancelOAuth() = withContext(Dispatchers.IO) { pendingOAuth.delete() }
+  private suspend fun pending(): PendingOAuth? = withContext(Dispatchers.IO) { pendingOAuth.read() }?.takeIf {
+    now() - it.startedAt in 0..OAUTH_MINUTES * 60_000L && it.after == sessions.generation && sessions.state.value !is SessionState.Active
+  }
+
+  override suspend fun cancelOAuth() {
+    withContext(Dispatchers.IO) { pendingOAuth.delete() }
+    waiting.value = false
+  }
 
   override suspend fun finishOAuth(callback: String): SignInResult {
     val request = pending() ?: return SignInResult.NotOurs
@@ -167,7 +196,7 @@ class ServerSignIn(
           val endpoint = request.endpoint.toHttpUrl()
           val body = ApiCaller.json.encodeToString(Callback(url, request.state, request.verifier))
           val login: Login = decode(transport(endpoint, request.place).execute(ApiRequest("POST", listOf("oauth", "callback"), body = body)))
-          complete(endpoint, request.place, login)
+          complete(endpoint, request.place, login, request.after)
         }
       }
     }
@@ -198,6 +227,7 @@ class ServerSignIn(
   override suspend fun forget(pending: PendingPassword) = logOut(pending.server.url, pending.place, pending.token)
 
   override suspend fun signOut(): Boolean {
+    cancelOAuth()
     val secret = sessions.secret
     val told = secret?.let {
       scope.launch {
@@ -217,22 +247,65 @@ class ServerSignIn(
     return done
   }
 
-  private suspend fun complete(endpoint: HttpUrl, place: String?, login: Login): SignInResult {
+  private suspend fun complete(endpoint: HttpUrl, place: String?, login: Login, after: Long? = null): SignInResult {
     redactor.remember(login.accessToken)
-    try {
-      val text = transport(endpoint, place, login.accessToken).execute(ApiRequest("GET", listOf("users", "me")))
-      val me: Me = decode(text)
+    return orLogOut(endpoint, place, login.accessToken) {
+      val me: Me = decode(transport(endpoint, place, login.accessToken).execute(ApiRequest("GET", listOf("users", "me"))))
       val id = RemoteId.parse(me.id)
       if (id == null || !me.id.equals(login.userId, ignoreCase = true)) throw AppException(AppError.Bug(IllegalStateException("another user")))
-      // On this network this address is this account's server, if it still is this network.
-      val entry = places.entry(endpoint, place)?.takeIf { places.isSafe(endpoint) || places.place() == place }
-      val user = SignedInUser(me.name, me.email, me.isAdmin)
-      val secret = SessionSecret("$endpoint", login.accessToken, user, setOf(endpoint.origin), setOfNotNull(entry))
-      sessions.signIn(store.accountOf(id, "$endpoint"), secret)
-    } catch (e: Exception) {
-      scope.launch { logOut(endpoint, place, login.accessToken) }
-      throw e
+      // A private address says which server it is only on this network, if it still is this network.
+      val key = if (isStill(endpoint, place)) onDisk { places.accountKey(endpoint, place) } else null
+      val known = store.lookUp(id, key ?: "", if (key == null) emptyList() else onDisk { places.accountKeysBefore(endpoint, place) })
+      val account = known.account
+      val last = known.last
+      when {
+        account != null -> activate(endpoint, place, login, me, account, key, after)
+        last == null -> activate(endpoint, place, login, me, store.newAccount(id), key, after)
+        else -> SignInResult.SameServer(
+          PendingAccount(
+            endpoint.forDisplay(), me.name.ifEmpty { me.email },
+            complete = { same ->
+              orLogOut(endpoint, place, login.accessToken) {
+                activate(endpoint, place, login, me, if (same) last else store.newAccount(id), key.takeIf { isStill(endpoint, place) }, after)
+              }
+            },
+            forget = { logOut(endpoint, place, login.accessToken) },
+          ),
+        )
+      }
     }
+  }
+
+  private fun isStill(endpoint: HttpUrl, place: String?) = places.isSafe(endpoint) || places.place() == place
+
+  private suspend fun <T> onDisk(block: () -> T): T = runInterruptible(Dispatchers.IO) {
+    try {
+      block()
+    } catch (e: IOException) {
+      throw AppException(AppError.Unreachable, e)
+    }
+  }
+
+  private suspend fun orLogOut(endpoint: HttpUrl, place: String?, token: String, block: suspend () -> SignInResult): SignInResult = try {
+    block()
+  } catch (e: Exception) {
+    scope.launch { logOut(endpoint, place, token) }
+    throw e
+  }
+
+  private suspend fun activate(
+    endpoint: HttpUrl,
+    place: String?,
+    login: Login,
+    me: Me,
+    account: AccountKey,
+    key: String?,
+    after: Long?,
+  ): SignInResult {
+    key?.let { store.link(account, it) }
+    val entry = places.entry(endpoint, place)?.takeIf { isStill(endpoint, place) }
+    val user = SignedInUser(me.name, me.email, me.isAdmin)
+    sessions.signIn(account, SessionSecret("$endpoint", login.accessToken, user, setOf(endpoint.origin), setOfNotNull(entry)), after)
     // It only saves typing the address next time.
     scope.launch {
       try {
@@ -244,6 +317,10 @@ class ServerSignIn(
     }
     return SignInResult.SignedIn
   }
+
+  override suspend fun answerSameServer(pending: PendingAccount, same: Boolean): SignInResult = attempt { pending.complete(same) }
+
+  override suspend fun forget(pending: PendingAccount) = pending.forget()
 
   /** Best effort. The session ends here whatever the server says. */
   private suspend fun logOut(endpoint: HttpUrl, place: String?, token: String) {

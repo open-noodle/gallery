@@ -2,20 +2,14 @@ package de.opennoodle.gallery.app.platform
 
 import android.content.Context
 import android.net.ConnectivityManager
-import android.net.LinkAddress
 import android.net.LinkProperties
 import android.net.Network
-import android.net.NetworkCapabilities.TRANSPORT_CELLULAR
-import android.net.NetworkCapabilities.TRANSPORT_ETHERNET
-import android.net.NetworkCapabilities.TRANSPORT_VPN
-import android.net.NetworkCapabilities.TRANSPORT_WIFI
+import android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
+import android.net.NetworkRequest
 import de.opennoodle.gallery.core.http.NetworkState
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import java.net.Inet4Address
-import java.net.InetAddress
-import java.security.MessageDigest
 
 class AndroidNetworkState(context: Context) : NetworkState {
   private val manager = context.getSystemService(ConnectivityManager::class.java)
@@ -26,6 +20,12 @@ class AndroidNetworkState(context: Context) : NetworkState {
   @Volatile private var known: String? = fingerprint()
 
   init {
+    // What lies below a VPN changes without the VPN changing.
+    val real = NetworkRequest.Builder().addCapability(NET_CAPABILITY_INTERNET).build()
+    manager.registerNetworkCallback(real, object : ConnectivityManager.NetworkCallback() {
+      override fun onLinkPropertiesChanged(of: Network, properties: LinkProperties) = look()
+      override fun onLost(lost: Network) = look()
+    })
     manager.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
       override fun onAvailable(available: Network) {
         if (available != network) {
@@ -35,13 +35,7 @@ class AndroidNetworkState(context: Context) : NetworkState {
         }
       }
 
-      override fun onLinkPropertiesChanged(of: Network, properties: LinkProperties) {
-        val now = fingerprint()
-        if (now != known) {
-          known = now
-          emitted.tryEmit(Unit)
-        }
-      }
+      override fun onLinkPropertiesChanged(of: Network, properties: LinkProperties) = look()
 
       override fun onLost(lost: Network) {
         if (lost != network) return
@@ -52,40 +46,40 @@ class AndroidNetworkState(context: Context) : NetworkState {
     })
   }
 
-  override fun isConnected() = network != null
-
-  /**
-   * Asked anew each time: the sockets are on the new network before a callback says so. Kind of network, gateways (a
-   * router's IPv6 link-local address is its own), DHCP server, subnet, private name servers and search domains, none of
-   * which needs the location permission. Two IPv4-only networks with the same router defaults look alike; then an address
-   * verified on one counts on the other. Addresses a provider changes daily are left out.
-   */
-  override fun fingerprint(): String? {
-    val network = manager.activeNetwork ?: return null
-    val link = manager.getLinkProperties(network) ?: return null
-    val kinds = manager.getNetworkCapabilities(network)
-    val parts = buildList {
-      link.routes.filter { it.isDefaultRoute }.mapNotNull { it.gateway }.filter(::isStable).forEach { add("gw ${it.hostAddress}") }
-      link.dnsServers.filter(::isStable).forEach { add("dns ${it.hostAddress}") }
-      link.linkAddresses.filter { it.address is Inet4Address }.forEach { add("net ${subnet(it)}") }
-      link.dhcpServerAddress?.let { add("dhcp ${it.hostAddress}") }
-      link.domains?.let { add("domains $it") }
-      for (kind in listOf(TRANSPORT_WIFI, TRANSPORT_CELLULAR, TRANSPORT_ETHERNET, TRANSPORT_VPN)) {
-        if (kinds?.hasTransport(kind) == true) add("kind $kind")
-      }
+  private fun look() {
+    val now = fingerprint()
+    if (now != known) {
+      known = now
+      emitted.tryEmit(Unit)
     }
-    // Nothing but the kind of network tells no two apart.
-    if (parts.none { !it.startsWith("kind") }) return null
-    return MessageDigest.getInstance("SHA-256").digest(parts.sorted().joinToString("|").encodeToByteArray())
-      .take(16).joinToString("") { "%02x".format(it) }
   }
 
-  private fun isStable(address: InetAddress) =
-    address is Inet4Address || address.isLinkLocalAddress || (address.address[0].toInt() and 0xfe) == 0xfc
+  override fun isConnected() = network != null
 
-  private fun subnet(link: LinkAddress): String {
-    val bits = link.address.address.fold(0L) { all, byte -> (all shl 8) or (byte.toLong() and 0xff) }
-    val mask = (0xffffffffL shl (32 - link.prefixLength)) and 0xffffffffL
-    return "${bits and mask}/${link.prefixLength}"
+  /** Asked anew each time: the sockets are on the new network before a callback says so. */
+  override fun fingerprint(): String? {
+    val active = manager.activeNetwork ?: return null
+    val facts = facts(active) ?: return null
+    return NetworkFacts.fingerprint(facts, if (facts.isVpn) below() else emptyList())
+  }
+
+  /** Where a VPN runs over. */
+  private fun below(): List<NetworkFacts> {
+    @Suppress("DEPRECATION") // Its replacement is a callback, which comes too late.
+    val all = manager.allNetworks
+    return all.filter { manager.getNetworkCapabilities(it)?.hasCapability(NET_CAPABILITY_INTERNET) == true }.mapNotNull(::facts)
+  }
+
+  private fun facts(network: Network): NetworkFacts? {
+    val link = manager.getLinkProperties(network) ?: return null
+    val has = manager.getNetworkCapabilities(network) ?: return null
+    return NetworkFacts(
+      kinds = NetworkFacts.Kind.entries.filter { has.hasTransport(it.transport) }.toSet(),
+      gateways = link.routes.filter { it.isDefaultRoute }.mapNotNull { it.gateway },
+      nameServers = link.dnsServers,
+      addresses = link.linkAddresses.map { it.address to it.prefixLength },
+      dhcpServer = link.dhcpServerAddress,
+      domains = link.domains,
+    )
   }
 }

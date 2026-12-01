@@ -4,6 +4,7 @@ import de.opennoodle.gallery.core.api.CustomHeader
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.ServerState
+import de.opennoodle.gallery.core.api.UnverifiedNetwork
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Session
@@ -57,8 +58,8 @@ class ServerConnection(
   private val foreground: StateFlow<Boolean>,
   private val log: FileLog,
   private val cookies: ProxyCookies? = null,
-  /** Another address became one of the account's. */
-  private val onOrigin: suspend (AccountKey, String) -> Unit = { _, _ -> },
+  /** Another address became one of the account's server; by its key of [Places.accountKey]. */
+  private val onServer: suspend (AccountKey, String) -> Unit = { _, _ -> },
   now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
   private val places = Places(network, base.dns)
@@ -80,17 +81,19 @@ class ServerConnection(
 
   private enum class Kind { NotThisServer, UnverifiedNetwork }
 
-  private data class Trouble(val session: Session, val endpoint: String, val kind: Kind)
+  /** [place] is where it was found. */
+  private data class Trouble(val session: Session, val endpoint: String, val kind: Kind, val place: String?)
 
   val client: OkHttpClient = base.newBuilder().socketFactory(places.sockets).addInterceptor(Gate()).build()
 
   /** Null while nobody is signed in. */
   val link: StateFlow<ServerLink?> = combine(sessions.state, reachability.state, trouble, connected) { _, state, trouble, connected ->
     sessions.active?.let { active ->
-      val kind = trouble?.takeIf { it.session == active.session && it.endpoint == active.secret.endpoint }?.kind
+      val found = trouble?.takeIf { it.session == active.session && it.endpoint == active.secret.endpoint }
       ServerLink(
         active.secret.endpoint.toHttpUrl().forDisplay(), state, offline = !connected,
-        notThisServer = kind == Kind.NotThisServer, unverifiedNetwork = kind == Kind.UnverifiedNetwork,
+        notThisServer = found?.kind == Kind.NotThisServer,
+        unverifiedNetwork = found?.takeIf { it.kind == Kind.UnverifiedNetwork }?.let { UnverifiedNetwork(it.place.orEmpty()) },
       )
     }
   }.stateIn(scope, SharingStarted.Eagerly, null)
@@ -136,24 +139,31 @@ class ServerConnection(
 
   /** The only way to open a socket: it needs the credentials on its handshake and has no network interceptors to guard them. */
   fun openSocket(session: Session, path: List<String>, query: List<Pair<String, String>>, listener: WebSocketListener): WebSocket {
-    val active = sessions.active?.takeIf { it.session == session }
-    val endpoint = active?.secret?.endpoint?.toHttpUrl() ?: PLACEHOLDER
-    val place = places.place()
-    val pinned = client.newBuilder()
-      .socketFactory(places.pinned(endpoint, place, active != null && isVerified(active, place)))
-      .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
-      .build()
-    return pinned.newWebSocket(request(session, path, query).tag(Socket::class.java, Socket).build(), listener)
+    val pin = Places.Pin()
+    val pinned = client.newBuilder().socketFactory(places.pinned(pin)).connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS)).build()
+    return pinned.newWebSocket(request(session, path, query).tag(Places.Pin::class.java, pin).build(), listener)
   }
 
   /** Asks the server now, for work that runs without a screen. */
   suspend fun check(): Boolean = reachability.check()
 
-  /** The user made [endpoint] another address of this account's server. Only then [use] accepts it. */
-  suspend fun allow(session: Session, endpoint: HttpUrl) {
-    val active = sessions.active?.takeIf { it.session == session } ?: return
-    onOrigin(active.session.account, endpoint.origin)
-    sessions.update(session) { it.copy(origins = it.origins + endpoint.origin) }
+  /**
+   * The user, here and now, made [endpoint] another address of this account's server. It becomes one, for [use] too, only
+   * if this account's server answers there.
+   */
+  suspend fun allow(session: Session, endpoint: HttpUrl): Boolean {
+    val active = sessions.active?.takeIf { it.session == session } ?: return false
+    val place = places.place()
+    val entry = places.entry(endpoint, place) ?: return false
+    if (identify(active, endpoint, place, allowPrivate = true) != Identity.Same || !isStill(endpoint, place)) return false
+    link(active.session.account, endpoint, place)
+    return sessions.update(session) { it.copy(origins = it.origins + endpoint.origin, verified = remembered(it.verified, entry)) }
+  }
+
+  private fun isStill(endpoint: HttpUrl, place: String?) = places.isSafe(endpoint) || places.place() == place
+
+  private suspend fun link(account: AccountKey, endpoint: HttpUrl, place: String?) {
+    runInterruptible(Dispatchers.IO) { places.accountKey(endpoint, place) }?.let { onServer(account, it) }
   }
 
   /**
@@ -170,16 +180,22 @@ class ServerConnection(
     if (!verified && runInterruptible(Dispatchers.IO) { isPrivate(endpoint) }) return false
     if (identify(active, endpoint, place, verified) != Identity.Same) return false
     val entry = places.entry(endpoint, place) ?: return false
-    if (secured) onOrigin(active.session.account, endpoint.origin)
+    if (secured) link(active.session.account, endpoint, place)
     return sessions.update(session) {
       it.copy(endpoint = endpoint.toString(), origins = it.origins + endpoint.origin, verified = remembered(it.verified, entry))
     }
   }
 
-  /** The user says that the server is this account's on the present network. True when its answer agrees. */
-  suspend fun approveNetwork(session: Session): Boolean {
+  /** The user says that the server is this account's on [shown], the network the question was about. True when it agrees. */
+  suspend fun approveNetwork(session: Session, shown: UnverifiedNetwork): Boolean {
     val active = sessions.active?.takeIf { it.session == session } ?: return false
-    val place = places.place() ?: return false
+    val place = places.place()?.takeIf { it == shown.id }
+    if (place == null) {
+      // Another network, and another question.
+      trouble.value = null
+      reachability.networkChanged()
+      return false
+    }
     val answer = identify(active, active.secret.endpoint.toHttpUrl(), place, allowPrivate = true)
     verified(active, answer, place)
     reachability.check()
@@ -199,8 +215,6 @@ class ServerConnection(
 
   private object Media
 
-  private object Socket
-
   private inner class Gate : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
       val request = chain.request()
@@ -208,7 +222,8 @@ class ServerConnection(
       val active = current() ?: throw ServerUnavailable(AppError.Unauthorized, "signed out")
       if (request.tag(Session::class.java) != active.session) throw ServerUnavailable(AppError.Unauthorized, "the session is over")
       val isSocket = request.header("Upgrade") != null
-      if (isSocket && request.tag(Socket::class.java) == null) throw ServerUnavailable(AppError.Unauthorized, "not through openSocket")
+      val pin = request.tag(Places.Pin::class.java)
+      if (isSocket && pin == null) throw ServerUnavailable(AppError.Unauthorized, "not through openSocket")
       if (!reachability.mayTry()) throw places.unavailable("the server did not answer a moment ago")
       val endpoint = active.secret.endpoint.toHttpUrl()
       val place = if (places.isSafe(endpoint)) null else places.place()
@@ -224,6 +239,7 @@ class ServerConnection(
         .header("Cache-Control", "no-store")
         .build()
       if (isSocket) scope.guard.objection(url, null)?.let { throw it }
+      pin?.where = Places.Pin.Where(url, place, isVerified(active, place))
       var response = proceed(chain, if (isSocket) scope.apply(scoped) else scoped)
       if (response.isRedirect && request.tag(Media::class.java) != null) response = follow(chain, request, response, endpoint)
       if (response.code in 502..504 || response.isPage()) {
@@ -301,7 +317,7 @@ class ServerConnection(
       throw places.unavailable("no such host", e)
     }
     if (isPrivate) {
-      report(active, Kind.UnverifiedNetwork)
+      report(active, Kind.UnverifiedNetwork, place)
       throw ServerUnavailable(AppError.UnverifiedNetwork, "a new network")
     }
     synchronized(identifying) {
@@ -318,10 +334,10 @@ class ServerConnection(
     }
   }
 
-  private fun report(active: SessionManager.Current, kind: Kind?) {
+  private fun report(active: SessionManager.Current, kind: Kind?, place: String?) {
     // A late answer says nothing about the session, or the address, that came after.
     if (sessions.active?.session != active.session) return
-    val next = kind?.let { Trouble(active.session, active.secret.endpoint, it) }
+    val next = kind?.let { Trouble(active.session, active.secret.endpoint, it, place) }
     // What it was found to be is more than not knowing it.
     if (next?.kind == Kind.UnverifiedNetwork && trouble.value == next.copy(kind = Kind.NotThisServer)) return
     trouble.value = next
@@ -332,14 +348,14 @@ class ServerConnection(
     if (answer == Identity.Unknown) return
     if (answer != Identity.Same) {
       log.write(LogLevel.Warning, "session", "the server's identity: $answer")
-      return report(active, Kind.NotThisServer)
+      return report(active, Kind.NotThisServer, place)
     }
     val url = endpoint.toHttpUrl()
     // Over plain http the answer proves something about the network it came from, if it came from one.
     val entry = places.entry(url, place)?.takeIf { places.isSafe(url) || places.place() == place } ?: return
     if (sessions.active?.session != active.session) return
     seen = seen + "${active.session.generation} $entry"
-    report(active, null)
+    report(active, null, place)
     scope.launch {
       try {
         sessions.update(active.session) { if (it.endpoint == endpoint) it.copy(verified = remembered(it.verified, entry)) else it }
@@ -414,7 +430,7 @@ class ServerConnection(
     if (answer.code != 200 || answer.json?.text("res") != "pong") return false
     if (verified) return true
     if (isPrivate) {
-      report(active, Kind.UnverifiedNetwork)
+      report(active, Kind.UnverifiedNetwork, place)
       return true
     }
     val who = identify(active, endpoint, place, allowPrivate = false)

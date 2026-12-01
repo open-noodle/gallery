@@ -77,7 +77,7 @@ class SecretsTest {
     val store = FileSessionStore(File(folder, "session"), KeystoreCipher(alias), log)
     val ended = mutableListOf<SessionEnd>()
     suspend fun start() = SessionManager.restore(scope, store, listOf(SessionEndHook { _, why -> ended += why })) { throw it }
-    val account = store.accountOf(RemoteId(1, 2), "https://photos.test/api")
+    val account = store.newAccount(RemoteId(1, 2))
     val secret = SessionSecret("https://photos.test/api", "t0ken", SignedInUser("Alice", "a@test"))
     val session = start().signIn(account, secret)
     assertEquals(SessionState.Active(session), start().state.value)

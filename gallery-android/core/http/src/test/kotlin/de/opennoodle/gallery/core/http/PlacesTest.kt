@@ -111,7 +111,7 @@ class PlacesTest {
   @Test
   fun `a socket connects on its network, and to a private address only when allowed`() {
     fun connect(url: okhttp3.HttpUrl, place: String?, allowed: Boolean): AppError? = try {
-      places.pinned(url, place, allowed).createSocket().use { it.connect(listening.localSocketAddress, 1_000) }
+      places.pinned(Places.Pin().apply { where = Places.Pin.Where(url, place, allowed) }).createSocket().use { it.connect(listening.localSocketAddress, 1_000) }
       null
     } catch (e: Refused) {
       e.unavailable.error
@@ -121,6 +121,43 @@ class PlacesTest {
     assertEquals(AppError.Unreachable, connect(lan, "cafe", true))
     assertTrue(connect(lan, null, true) is AppError)
     assertNull(connect("https://nas.lan/".toHttpUrl(), null, false))
+    try {
+      places.pinned(Places.Pin()).createSocket().use { it.connect(listening.localSocketAddress, 1_000) }
+      fail("nobody said where to")
+    } catch (_: Refused) {
+    }
+  }
+
+  @Test
+  fun `a socket during whose opening the network changed is closed`() {
+    var asked = 0
+    val moving = object : NetworkState {
+      override val changes = network.changes
+      override fun isConnected() = true
+      override fun fingerprint() = if (asked++ == 0) "home" else "cafe"
+    }
+    val socket = Places(moving, Dns.SYSTEM).pinned(Places.Pin().apply { where = Places.Pin.Where(lan, "home", true) }).createSocket()
+    try {
+      socket.connect(listening.localSocketAddress, 1_000)
+      fail("connected")
+    } catch (e: Refused) {
+      assertTrue(socket.isClosed)
+    }
+  }
+
+  @Test
+  fun `a private address names a server only together with its network`() {
+    assertEquals("https://nas.lan:443", places.accountKey("https://nas.lan/api".toHttpUrl(), "home"))
+    assertEquals("http://nas.lan:80 home", places.accountKey(lan, "home"))
+    assertNull(places.accountKey(lan, null))
+    assertEquals("http://photos.example.org:80", places.accountKey(public, "home"))
+    assertEquals("http://localhost:2283", places.accountKey("http://localhost:2283/".toHttpUrl(), null))
+    assertEquals(
+      listOf("http://nas.lan:443", "http://nas.lan:443 home", "http://nas.lan:80", "http://nas.lan:80 home"),
+      places.accountKeysBefore("https://nas.lan/api".toHttpUrl(), "home"),
+    )
+    assertEquals(listOf("http://nas.lan:8443"), places.accountKeysBefore("https://nas.lan:8443/api".toHttpUrl(), null))
+    assertEquals(emptyList<String>(), places.accountKeysBefore(lan, "home"))
   }
 
   @Test

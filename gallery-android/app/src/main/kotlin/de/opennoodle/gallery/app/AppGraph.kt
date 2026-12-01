@@ -106,7 +106,7 @@ class AppCore(
   }
 
   val connection =
-    ServerConnection(scope, sessions, base, { stored.state.value.headersFor(it) }, network, foreground, log, cookies, store::addOrigin)
+    ServerConnection(scope, sessions, base, { stored.state.value.headersFor(it) }, network, foreground, log, cookies, store::link)
   val facts = LiveServerFacts(scope, sessions, connection.link, connection::transport)
   val signIn: SignIn = ServerSignIn(
     scope, sessions, store, base, stored, network, redactor, cookies,

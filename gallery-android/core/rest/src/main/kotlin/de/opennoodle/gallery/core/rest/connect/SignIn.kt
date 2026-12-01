@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.rest.connect
 
 import de.opennoodle.gallery.core.api.SessionPort
+import de.opennoodle.gallery.core.http.ServerAddress
 import de.opennoodle.gallery.core.http.forDisplay
 import de.opennoodle.gallery.core.model.AppError
 import kotlinx.coroutines.flow.StateFlow
@@ -62,6 +63,9 @@ sealed interface SignInResult {
   /** The user stopped at the identity provider. */
   data object Cancelled : SignInResult
 
+  /** The user is known from another address, and only the user can say whether it is the same server. */
+  class SameServer(val pending: PendingAccount) : SignInResult
+
   /** An OAuth answer to something this app did not ask. Nothing happened. */
   data object NotOurs : SignInResult
 
@@ -69,6 +73,17 @@ sealed interface SignInResult {
 }
 
 class PendingPassword(internal val server: FoundServer, internal val token: String, val name: String, internal val place: String? = null)
+
+/** Signed in, and waiting to know whose data it is. */
+class PendingAccount internal constructor(
+  val address: String,
+  val user: String,
+  internal val complete: suspend (sameServer: Boolean) -> SignInResult,
+  internal val forget: suspend () -> Unit,
+) {
+  /** For screens and their tests. */
+  constructor(address: String, user: String) : this(address, user, { SignInResult.SignedIn }, { })
+}
 
 sealed interface OAuthStart {
   /** [url] is the page to open. The rest of the attempt is kept, sealed, until it ends. */
@@ -104,13 +119,21 @@ interface SignIn {
 
   suspend fun startOAuth(server: FoundServer): OAuthStart
 
-  /** An attempt is under way, perhaps since before this process. */
-  suspend fun isOAuthPending(): Boolean
+  /**
+   * An attempt is under way, perhaps since before this process; null until that is known. Whatever signs in or out ends it,
+   * and its answer, if one still comes, is nobody's.
+   */
+  val awaitsBrowser: StateFlow<Boolean?>
 
   /** [callback] is the whole URL the browser came back with. */
   suspend fun finishOAuth(callback: String): SignInResult
 
   suspend fun cancelOAuth()
+
+  suspend fun answerSameServer(pending: PendingAccount, same: Boolean): SignInResult
+
+  /** Gives up [pending]; nobody is signed in. */
+  suspend fun forget(pending: PendingAccount)
 
   /** Null when it worked. */
   suspend fun changePassword(pending: PendingPassword, current: String, new: String): AppError?
@@ -122,6 +145,13 @@ interface SignIn {
   suspend fun signOut(): Boolean
 
   companion object {
+    /** [address] as it may be shown and saved, by the parser that decides where it goes. Empty for what is no address (yet). */
+    fun withoutPassword(address: String): String {
+      val url = ServerAddress.parse(address)?.url ?: return ""
+      if (url.username.isEmpty() && url.password.isEmpty()) return address
+      return url.newBuilder().username("").password("").build().toString().removeSuffix("/")
+    }
+
     const val DEMO = "https://demo.opennoodle.de"
 
     /**

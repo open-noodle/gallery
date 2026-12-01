@@ -58,7 +58,7 @@ fun ConnectedScreen(
       Fact(tr(S.server_info_box_server_url), link.address)
       val status = when {
         link.notThisServer -> tr(S.connect_other_server)
-        link.unverifiedNetwork -> null
+        link.unverifiedNetwork != null -> null
         link.state == ServerState.Reachable -> tr(S.server_online)
         link.state == ServerState.Unknown -> null
         link.offline -> tr(S.offline)
@@ -66,7 +66,7 @@ fun ConnectedScreen(
       }
       status?.let { Text(it, Modifier.testTag("link:${link.state}"), style = MaterialTheme.typography.bodyLarge) }
     }
-    if (state.link?.unverifiedNetwork == true && state.link.state != ServerState.Unreachable) {
+    if (state.link?.unverifiedNetwork != null && state.link.state != ServerState.Unreachable) {
       Notice(tr(S.connect_unverified_network, "server" to state.link.address))
       MainButton(tr(S.connect_approve_network), onApproveNetwork, Modifier.testTag("approve"), busy = state.approving)
     }

@@ -41,15 +41,16 @@ internal fun HttpUrl.isUpgradedBy(to: HttpUrl): Boolean =
 internal fun HttpUrl.upgraded(): HttpUrl = newBuilder().scheme("https").apply { if (this@upgraded.port == 80) port(443) }.build()
 
 /** This machine by definition, not by what a name server says. */
-internal val HttpUrl.isLoopback get() = host == "localhost" || host == "::1" || Regex("""127(\.\d{1,3}){3}""").matches(host)
+internal val HttpUrl.isLoopback get() = host == "localhost" || host == "::1" || (ipv4.matches(host) && host.startsWith("127."))
+
+private val ipv4 = Regex("""((25[0-5]|2[0-4]\d|1?\d?\d)(\.(?!$)|$)){4}""")
 
 private val privateSuffixes = listOf(".local", ".localdomain", ".lan", ".home", ".internal", ".home.arpa", ".localhost", ".fritz.box")
 
 /** A name that only means something on one network, or an address of one. */
 internal fun isPrivateHost(host: String): Boolean = when {
-  ':' in host || Regex("""\d{1,3}(\.\d{1,3}){3}""").matches(host) -> isPrivate(InetAddress.getByName(host))
-  '.' !in host -> true
-  else -> privateSuffixes.any { host.endsWith(it) }
+  ':' in host || ipv4.matches(host) -> isPrivate(InetAddress.getByName(host))
+  else -> host.removeSuffix(".").let { name -> '.' !in name || privateSuffixes.any(name::endsWith) }
 }
 
 /** Reachable on one network only: RFC 1918, carrier-grade NAT, link-local, unique local, loopback. */

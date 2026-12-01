@@ -62,20 +62,43 @@ class SessionManager private constructor(
 
   override val state: StateFlow<SessionState> = current.asStateFlow()
 
-  override suspend fun signIn(account: AccountKey, secret: SessionSecret): Session {
+  /** Grows with every sign-in. */
+  val generation: Long get() = stored.lastGeneration
+
+  override suspend fun signIn(account: AccountKey, secret: SessionSecret): Session = signIn(account, secret, after = null)
+
+  /** With [after], only if nobody signed in since that [generation]. */
+  suspend fun signIn(account: AccountKey, secret: SessionSecret, after: Long?): Session {
     val step = AtomicReference(Step.Pending)
     var signedIn: Session? = null
+    var waited = false
     try {
-      return scope.async { transitions.withLock { activate(account, secret, step).also { signedIn = it } } }.await()
+      return scope.async {
+        transitions.withLock {
+          check(after == null || after == stored.lastGeneration) { "someone signed in meanwhile" }
+          waited = accountOf(current.value) == account
+          activate(account, secret, step).also { signedIn = it }
+        }
+      }.await()
     } catch (e: CancellationException) {
       // A caller that was cancelled never learns of the session, so there is none.
       if (!step.compareAndSet(Step.Pending, Step.Cancelled)) {
         withContext(NonCancellable) {
-          transition { signedIn?.let { if (isCurrent(it)) end(it.account, SessionEnd.SignedOut, SessionState.SignedOut) } }
+          transition {
+            // An account that was there before waits for its next sign-in, as it did.
+            val (reason, state) = if (waited) SessionEnd.Expired to SessionState.Expired(account) else SessionEnd.SignedOut to SessionState.SignedOut
+            signedIn?.let { if (isCurrent(it)) end(it.account, reason, state) }
+          }
         }
       }
       throw e
     }
+  }
+
+  private fun accountOf(state: SessionState): AccountKey? = when (state) {
+    is SessionState.Active -> state.session.account
+    is SessionState.Expired -> state.account
+    SessionState.SignedOut -> null
   }
 
   private enum class Step { Pending, Cancelled, Active }
@@ -91,6 +114,7 @@ class SessionManager private constructor(
       SessionState.SignedOut -> Unit
     }
     check(stored.unfinished == null) { "the previous account is not cleared yet" }
+    val before = stored
     val session = Session(account, stored.lastGeneration + 1)
     val next = StoredSession(SessionState.Active(session), session.generation, secret = secret)
     try {
@@ -98,7 +122,7 @@ class SessionManager private constructor(
       store.save(next)
       if (!step.compareAndSet(Step.Pending, Step.Active)) throw CancellationException("cancelled")
     } catch (e: Throwable) {
-      withContext(NonCancellable) { forget(session, e) }
+      withContext(NonCancellable) { forget(before, session, e) }
       throw e
     }
     live = newLive(session)
@@ -106,8 +130,14 @@ class SessionManager private constructor(
     return session
   }
 
-  private suspend fun forget(session: Session, cause: Throwable) {
-    val none = StoredSession(lastGeneration = session.generation)
+  /** The account that was there is left for its next sign-in, and for whoever signs in instead to clear. */
+  private suspend fun forget(before: StoredSession, session: Session, cause: Throwable) {
+    val account = accountOf(before.state)
+    val none = when {
+      account == null -> StoredSession(lastGeneration = session.generation)
+      before.state is SessionState.Expired -> before.copy(lastGeneration = session.generation)
+      else -> StoredSession(SessionState.Expired(account), session.generation, UnfinishedEnd(account, SessionEnd.Expired))
+    }
     set(none)
     stopWork()
     try {
@@ -115,11 +145,12 @@ class SessionManager private constructor(
     } catch (e: Exception) {
       cause.addSuppressed(e)
       try {
-        store.destroySecret()
+        store.destroySecret(none.unfinished?.reason ?: if (account == null) SessionEnd.SignedOut else SessionEnd.Expired)
       } catch (undone: Exception) {
         cause.addSuppressed(undone)
       }
     }
+    finishEnd()
   }
 
   /**
@@ -204,7 +235,7 @@ class SessionManager private constructor(
     } catch (e: Exception) {
       onFailure(e)
       try {
-        store.destroySecret()
+        store.destroySecret(reason)
       } catch (undone: Exception) {
         set(before)
         throw IllegalStateException("the token can neither be removed nor destroyed", undone)
@@ -264,11 +295,11 @@ class SessionManager private constructor(
     ): SessionManager =
       SessionManager(scope, store, hooks, onFailure, whole(store.load())).also { manager -> manager.transition { manager.finishEnd() } }
 
-    /** A session whose token is lost has ended, as after a 401: backup stays on and waits for the same account. */
+    /** A session without a secret that nobody explains was signed out, or the process died on the way. */
     private fun whole(stored: StoredSession): StoredSession {
       val account = (stored.state as? SessionState.Active)?.session?.account
       if (account == null || stored.secret != null) return stored
-      return stored.copy(state = SessionState.Expired(account), unfinished = UnfinishedEnd(account, SessionEnd.Expired))
+      return stored.copy(state = SessionState.SignedOut, unfinished = UnfinishedEnd(account, SessionEnd.SignedOut))
     }
   }
 }

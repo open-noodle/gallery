@@ -62,7 +62,7 @@ internal class Rig(
   private val base = galleryHttpClient(ClientIdentity("5.11.1", "test"), log).newBuilder().dns(hosts).build()
   val cookies = ProxyCookies(SealedFile(File(folder, "cookies"), cipher, ProxyCookies.serializer) { })
   val foreground = MutableStateFlow(false)
-  val connection = ServerConnection(scope, sessions, base, { settings.state.value.headersFor(it) }, network, foreground, log, cookies, store::addOrigin)
+  val connection = ServerConnection(scope, sessions, base, { settings.state.value.headersFor(it) }, network, foreground, log, cookies, store::link)
   val facts = LiveServerFacts(scope, sessions, connection.link, connection::transport)
   val signIn: SignIn = ServerSignIn(
     scope, sessions, store, base, settings, network, redactor, cookies,
