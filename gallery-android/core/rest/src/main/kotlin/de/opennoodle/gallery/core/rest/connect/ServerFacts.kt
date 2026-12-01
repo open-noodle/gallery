@@ -12,15 +12,23 @@ import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 
+/** [prerelease] is the number of a release candidate, which comes before its release. */
 @Serializable
-data class ServerVersion(val major: Int, val minor: Int, val patch: Int) : Comparable<ServerVersion> {
-  override fun compareTo(other: ServerVersion) = compareValuesBy(this, other, { it.major }, { it.minor }, { it.patch })
-  override fun toString() = "$major.$minor.$patch"
+data class ServerVersion(val major: Int, val minor: Int, val patch: Int, val prerelease: Int? = null) : Comparable<ServerVersion> {
+  override fun compareTo(other: ServerVersion) =
+    compareValuesBy(this, other, { it.major }, { it.minor }, { it.patch }, { it.prerelease ?: Int.MAX_VALUE })
+
+  override fun toString() = "$major.$minor.$patch" + prerelease?.let { "-rc.$it" }.orEmpty()
 
   companion object {
+    private val form = Regex("""v?(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?(?:[-+].*)?""", RegexOption.IGNORE_CASE)
+
     fun parse(text: String): ServerVersion? {
-      val parts = text.substringBefore('-').substringBefore('+').split('.').map { it.toIntOrNull() ?: return null }
-      return if (parts.size == 3) ServerVersion(parts[0], parts[1], parts[2]) else null
+      val parts = form.matchEntire(text)?.groupValues?.drop(1) ?: return null
+      return ServerVersion(
+        parts[0].toIntOrNull() ?: return null, parts[1].toIntOrNull() ?: return null, parts[2].toIntOrNull() ?: return null,
+        parts[3].toIntOrNull(),
+      )
     }
   }
 }

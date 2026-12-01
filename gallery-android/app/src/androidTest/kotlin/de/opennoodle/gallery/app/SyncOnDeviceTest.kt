@@ -4,6 +4,7 @@ import android.content.Intent
 import android.util.Log
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.test.platform.app.InstrumentationRegistry
+import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SessionStore
 import de.opennoodle.gallery.core.api.SignedInUser
@@ -175,6 +176,7 @@ class SyncOnDeviceTest {
     val store = object : SessionStore {
       override suspend fun load() = StoredSession()
       override suspend fun save(stored: StoredSession) = Unit
+      override suspend fun destroySecret(reason: SessionEnd) = Unit
     }
     val network = object : NetworkState {
       override val changes = MutableSharedFlow<Unit>()

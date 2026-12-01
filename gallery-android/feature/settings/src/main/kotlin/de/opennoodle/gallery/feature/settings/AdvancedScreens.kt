@@ -52,7 +52,9 @@ import de.opennoodle.gallery.ui.design.strings.tr
 
 data class AdvancedState(
   val level: LogLevel,
-  val headers: List<CustomHeader>,
+  /** The one in use or about to be, to start from. */
+  val server: String,
+  val headers: Map<String, List<CustomHeader>>,
   val certificate: ClientCertificate?,
   val message: CertificateMessage? = null,
 )
@@ -61,9 +63,12 @@ enum class CertificateMessage { Imported, Invalid, Removed }
 
 interface AdvancedActions {
   fun setLevel(level: LogLevel)
-  fun openHeaders()
-  fun importCertificate(file: Uri, password: String)
-  fun useInstalledCertificate(alias: String)
+
+  /** Null for what is no address. */
+  fun originOf(address: String): String?
+  fun openHeaders(origin: String)
+  fun importCertificate(origin: String, file: Uri, password: String)
+  fun useInstalledCertificate(origin: String, alias: String)
   fun removeCertificate()
 }
 
@@ -78,31 +83,46 @@ fun AdvancedScreen(state: AdvancedState, actions: AdvancedActions, onBack: () ->
     Column(Modifier.selectableGroup()) {
       for (level in LogLevel.entries) Choice(level.name, level == state.level, "level:$level") { actions.setLevel(level) }
     }
-    Entry(
-      tr(S.advanced_settings_proxy_headers_title), "headers", tr(S.advanced_settings_proxy_headers_subtitle), actions::openHeaders,
+    var server by rememberSaveable { mutableStateOf(state.server) }
+    val origin = actions.originOf(server)
+    Text(tr(S.settings_server_only), style = MaterialTheme.typography.bodyMedium)
+    OutlinedTextField(
+      server, { server = it }, Modifier.fillMaxWidth().testTag("for-server"),
+      label = { Text(tr(S.login_form_endpoint_url)) },
+      isError = server.isNotBlank() && origin == null,
+      singleLine = true,
+      textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
+      keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
     )
-    Certificate(state, actions)
+    OutlinedButton(
+      { origin?.let(actions::openHeaders) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("headers"), enabled = origin != null,
+    ) { Text(tr(S.headers_settings_tile_title) + state.headers[origin]?.let { " (${it.size})" }.orEmpty()) }
+    Certificate(state, origin, actions)
   }
 }
 
 @Composable
-private fun Certificate(state: AdvancedState, actions: AdvancedActions) {
+private fun Certificate(state: AdvancedState, origin: String?, actions: AdvancedActions) {
   val activity: Activity? = LocalActivity.current
   var file by rememberSaveable { mutableStateOf<Uri?>(null) }
   val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { file = it }
   Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     Text(tr(S.client_cert_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     Text(tr(S.client_cert_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    state.certificate?.let { Text(it.name, Modifier.testTag("certificate"), style = MaterialTheme.typography.bodyLarge) }
-    OutlinedButton({ open.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("import")) {
+    state.certificate?.let { Text("${it.name}\n${it.origin}", Modifier.testTag("certificate"), style = MaterialTheme.typography.bodyLarge) }
+    OutlinedButton({ open.launch(arrayOf("*/*")) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("import"), enabled = origin != null) {
       Text(tr(S.client_cert_import))
     }
     OutlinedButton(
       {
         // Answers on a thread of its own, with null when the user cancels.
-        activity?.let { KeyChain.choosePrivateKeyAlias(it, { alias -> alias?.let(actions::useInstalledCertificate) }, null, null, null, null) }
+        if (activity != null && origin != null) {
+          val done = { alias: String? -> if (alias != null) actions.useInstalledCertificate(origin, alias) }
+          KeyChain.choosePrivateKeyAlias(activity, { done(it) }, null, null, null, null)
+        }
       },
       Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("installed"),
+      enabled = origin != null,
     ) { Text(tr(S.settings_certificate_installed)) }
     OutlinedButton(
       actions::removeCertificate,
@@ -122,7 +142,7 @@ private fun Certificate(state: AdvancedState, actions: AdvancedActions) {
     CertificatePassword(
       onDone = {
         file = null
-        actions.importCertificate(chosen, it)
+        origin?.let { server -> actions.importCertificate(server, chosen, it) }
       },
       onDismiss = { file = null },
     )
@@ -175,7 +195,7 @@ enum class HeaderProblem { Empty, Invalid;
 }
 
 @Composable
-fun HeadersScreen(headers: List<CustomHeader>, onSave: (List<CustomHeader>) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun HeadersScreen(origin: String, headers: List<CustomHeader>, onSave: (List<CustomHeader>) -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier) {
   val rows = rememberSaveable(
     saver = listSaver({ list -> list.flatMap { listOf(it.name, it.value) } }, { saved ->
       mutableStateListOf<CustomHeader>().apply { addAll(saved.chunked(2).map { CustomHeader(it[0], it[1]) }) }
@@ -183,6 +203,7 @@ fun HeadersScreen(headers: List<CustomHeader>, onSave: (List<CustomHeader>) -> U
   ) { mutableStateListOf<CustomHeader>().apply { addAll(headers.ifEmpty { listOf(CustomHeader("", "")) }) } }
   val problems = rows.map(HeaderProblem::of)
   FormPage(modifier, tr(S.headers_settings_tile_title), onBack) {
+    Text(origin, Modifier.testTag("headers-for"), style = MaterialTheme.typography.titleMedium.copy(textDirection = TextDirection.Ltr))
     rows.forEachIndexed { i, row ->
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {

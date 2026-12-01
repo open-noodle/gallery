@@ -67,6 +67,10 @@ internal class Rig(
     override suspend fun save(stored: StoredSession) {
       this@Rig.stored = stored
     }
+
+    override suspend fun destroySecret(reason: SessionEnd) {
+      stored = stored.copy(secret = null)
+    }
   }
   val ended = CopyOnWriteArrayList<SessionEnd>()
   val sessions = runBlocking {

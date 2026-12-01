@@ -30,7 +30,6 @@ internal class ServerEvent(val name: String, val data: JsonElement?)
 internal class EventSocket(private val connection: ServerConnection) {
   /** Events until the connection ends, first of all [CONNECTED]. The caller opens the next one. */
   fun events(session: Session): Flow<ServerEvent> = callbackFlow {
-    val request = connection.request(session, listOf("socket.io", ""), listOf("EIO" to "4", "transport" to "websocket")).build()
     val listener = object : WebSocketListener() {
       @Volatile private var heard = 0L
 
@@ -76,7 +75,7 @@ internal class EventSocket(private val connection: ServerConnection) {
         close()
       }
     }
-    val socket = connection.client.newWebSocket(request, listener)
+    val socket = connection.openSocket(session, listOf("socket.io", ""), listOf("EIO" to "4", "transport" to "websocket"), listener)
     awaitClose { socket.cancel() }
   }.buffer(KEPT)
 

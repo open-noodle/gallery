@@ -5,8 +5,8 @@ import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.rest.connect.FindResult
 import de.opennoodle.gallery.core.rest.connect.FoundServer
-import de.opennoodle.gallery.core.rest.connect.OAuthRequest
 import de.opennoodle.gallery.core.rest.connect.OAuthStart
+import de.opennoodle.gallery.core.rest.connect.PendingAccount
 import de.opennoodle.gallery.core.rest.connect.PendingPassword
 import de.opennoodle.gallery.core.rest.connect.ServerConfig
 import de.opennoodle.gallery.core.rest.connect.ServerFacts
@@ -48,7 +48,8 @@ class ConnectModelTest {
     val calls = mutableListOf<String>()
     var found: FindResult = FindResult.Failed(FindResult.Reason.Unreachable)
     var result: SignInResult = SignInResult.SignedIn
-    var oauth: OAuthStart = OAuthStart.Ready(OAuthRequest("https://idp.test/x", "state", "verifier"))
+    var oauth: OAuthStart = OAuthStart.Ready("https://idp.test/x")
+    override val awaitsBrowser = MutableStateFlow<Boolean?>(false)
     var changeError: AppError? = null
     var secrets = false
     var refreshed: FoundServer? = null
@@ -64,14 +65,21 @@ class ConnectModelTest {
     override suspend fun findDemo() = found.also { calls += "findDemo" }
     override suspend fun withPassword(server: FoundServer, email: String, password: String) =
       result.also { calls += "password ${server.address} $email $password"; onCall() }
-    override suspend fun withDemo(server: FoundServer) = result.also { calls += "demo" }
-    override suspend fun startOAuth(server: FoundServer) = oauth.also { calls += "startOAuth"; onCall() }
-    override suspend fun finishOAuth(server: FoundServer, request: OAuthRequest, callback: String) =
-      result.also { calls += "finishOAuth ${server.address} ${request.url} $callback"; onCall() }
+    override suspend fun withDemo(server: FoundServer) = result.also { calls += "demo"; onCall() }
+    override suspend fun startOAuth(server: FoundServer) = oauth.also { calls += "startOAuth"; if (it is OAuthStart.Ready) awaitsBrowser.value = true; onCall() }
+    override suspend fun cancelOAuth() { calls += "cancelOAuth"; awaitsBrowser.value = false }
+    override suspend fun answerSameServer(pending: PendingAccount, same: Boolean) = SignInResult.SignedIn.also { calls += "sameServer ${pending.address} $same" }
+    override suspend fun forget(pending: PendingAccount) { calls += "forgetAccount" }
+    override suspend fun finishOAuth(callback: String): SignInResult {
+      if ("state=state" !in callback) return SignInResult.NotOurs
+      calls += "finishOAuth $callback"
+      onCall()
+      return result
+    }
     override suspend fun changePassword(pending: PendingPassword, current: String, new: String) =
       changeError.also { calls += "change $current $new" }
     override suspend fun forget(pending: PendingPassword) { calls += "forget" }
-    override suspend fun signOut() { calls += "signOut" }
+    override suspend fun signOut() = true.also { calls += "signOut" }
   }
 
   private val fake = Fake()
@@ -203,7 +211,7 @@ class ConnectModelTest {
     val model = model()
     model.setAddress("http://u:pw@nas.local")
     model.find()
-    assertEquals("without the password itself", Question.PlainHttp("nas.local"), model.now.question)
+    assertEquals("without the password itself", Question.PlainHttp("http://nas.local"), model.now.question)
     assertEquals(emptyList<String>(), fake.calls)
     fake.found = FindResult.Found(http)
     model.answer(true)
@@ -337,16 +345,35 @@ class ConnectModelTest {
     assertEquals(Problem.Demo, model.now.problem)
   }
 
+  @Test
+  fun `the demo finishes while the form changes under it, and only once`() = runTest {
+    fake.found = FindResult.Found(https)
+    val answer = CompletableDeferred<Unit>()
+    fake.onCall = { answer.await() }
+    val model = model()
+    model.demo()
+    assertEquals(Busy.Demo, model.now.busy)
+    model.setAddress("typed meanwhile")
+    model.demo()
+    answer.complete(Unit)
+    assertEquals(listOf("findDemo", "demo"), fake.calls)
+    assertNull(model.now.busy)
+  }
+
   // OAuth
+
+  private val ours = "app.immich:///oauth-callback?code=c&state=state"
 
   @Test
   fun `OAuth opens the provider's page and finishes with what comes back`() = runTest {
     val model = atLogin()
+    assertEquals(false, model.awaitsBrowser.first())
     model.oauth()
     assertEquals("https://idp.test/x", model.pages.first())
+    assertEquals(true, model.awaitsBrowser.first())
     assertNull("the form is free while the browser is open", model.now.busy)
-    model.oauthAnswered("app.immich:///oauth-callback?code=c&state=state")
-    assertEquals("finishOAuth https://photos.test https://idp.test/x app.immich:///oauth-callback?code=c&state=state", fake.calls.last())
+    model.oauthAnswered(ours)
+    assertEquals("finishOAuth $ours", fake.calls.last())
     assertEquals(Step.Address, model.now.step)
   }
 
@@ -356,30 +383,101 @@ class ConnectModelTest {
     model.oauth()
     model.oauthAnswered(null)
     assertNull(model.now.problem)
-    model.oauthAnswered("app.immich:///oauth-callback?code=c&state=state")
+    assertEquals(true, model.awaitsBrowser.first())
+    model.oauthAnswered(ours)
     assertTrue(fake.calls.last().startsWith("finishOAuth"))
   }
 
   @Test
-  fun `an answer nobody waits for is ignored, and one that is not ours does not end the attempt`() = runTest {
+  fun `what another app sends changes nothing, neither the attempt nor the form`() = runTest {
     val model = atLogin()
-    model.oauthAnswered("app.immich:///oauth-callback?code=c&state=x")
-    assertEquals(emptyList<String>(), fake.calls)
     model.oauth()
-    fake.result = SignInResult.Failed(AppError.Validation(null))
+    val before = model.now
+    for (callback in listOf("app.immich:///oauth-callback?code=c&state=x", "app.immich:///oauth-callback", "")) {
+      model.oauthAnswered(callback)
+      assertEquals(before, model.now)
+      assertEquals(true, model.awaitsBrowser.first())
+    }
+    fake.onCall = { awaitCancellation() }
+    model.password("pw")
     model.oauthAnswered("app.immich:///oauth-callback?code=c&state=x")
-    assertEquals(Problem.OAuth(null), model.now.problem)
-    fake.result = SignInResult.SignedIn
-    model.oauthAnswered("app.immich:///oauth-callback?code=c&state=state")
-    assertEquals(Step.Address, model.now.step)
+    assertEquals("nor what is under way", Busy.Password, model.now.busy)
+  }
+
+  @Test
+  fun `leaving, or having no browser, ends the attempt`() = runTest {
+    val model = atLogin()
+    model.oauth()
+    model.back()
+    assertEquals(false, model.awaitsBrowser.first())
+    assertEquals("cancelOAuth", fake.calls.last())
+    val second = atLogin()
+    second.oauth()
+    second.noBrowser()
+    assertEquals(Problem.NoBrowser, second.now.problem)
+    assertEquals(false, second.awaitsBrowser.first())
+    assertEquals("cancelOAuth", fake.calls.last())
   }
 
   @Test
   fun `an OAuth attempt survives the process`() = runTest {
     atLogin().oauth()
     val again = model(SavedStateHandle(saved.keys().associateWith { saved.get<String>(it) }))
-    again.oauthAnswered("app.immich:///oauth-callback?code=c&state=state")
-    assertTrue(fake.calls.last().startsWith("finishOAuth https://photos.test https://idp.test/x"))
+    assertEquals(true, again.awaitsBrowser.first())
+    again.oauthAnswered(ours)
+    assertEquals("finishOAuth $ours", fake.calls.last())
+    assertEquals(Step.Address, again.now.step)
+  }
+
+  @Test
+  fun `nothing of a proxy's password is saved or shown`() = runTest {
+    val model = model()
+    model.setAddress("http://me:hunter2@nas.local/photos")
+    assertFalse(saved.keys().any { "hunter2" in saved.get<String>(it).orEmpty() || "me:" in saved.get<String>(it).orEmpty() })
+    fake.secrets = true
+    model.find()
+    assertFalse("hunter2" in "${model.now.question}")
+    for (typing in listOf("http://me:hunter2", "http://me:hunter2@", "https:///me:hunter2@nas")) {
+      model.setAddress(typing)
+      assertFalse(typing, "hunter2" in saved.get<String>("connect.address").orEmpty())
+    }
+  }
+
+  // Whose data
+
+  private fun TestScope.atSameServer(): ConnectModel = atLogin().apply {
+    fake.result = SignInResult.SameServer(PendingAccount("https://photos.test", "Alice"))
+    password("pw")
+    fake.calls.clear()
+  }
+
+  @Test
+  fun `the user says whether it is the same server`() = runTest {
+    for (same in listOf(true, false)) {
+      val model = atSameServer()
+      assertEquals(Question.SameServer("https://photos.test", "Alice"), model.now.question)
+      model.answer(same)
+      assertEquals(listOf("sameServer https://photos.test $same"), fake.calls)
+      assertEquals(Step.Address, model.now.step)
+    }
+  }
+
+  @Test
+  fun `closing the question is no answer`() = runTest {
+    val model = atSameServer()
+    model.dismiss()
+    assertEquals(listOf("forgetAccount"), fake.calls)
+    assertTrue(model.now.step is Step.Login)
+    assertNull(model.now.question)
+    model.answer(true)
+    assertEquals("and it cannot be given any more", listOf("forgetAccount"), fake.calls)
+  }
+
+  @Test
+  fun `a server whose proxy password was lost with the process is asked for again`() = runTest {
+    val text = """{"endpoint":"http://nas/api","address":"http://nas","isPlainHttp":true,"facts":{},"hasUserInfo":true}"""
+    val again = model(SavedStateHandle(mapOf("connect.server" to text, "connect.address" to "http://nas")))
+    assertEquals(Step.Address, again.now.step)
   }
 
   @Test
@@ -394,7 +492,7 @@ class ConnectModelTest {
       model.oauth()
       assertEquals(problem, model.now.problem)
     }
-    fake.oauth = OAuthStart.Ready(OAuthRequest("https://idp.test/x", "state", "verifier"))
+    fake.oauth = OAuthStart.Ready("https://idp.test/x")
     model.oauth()
     fake.result = SignInResult.Failed(AppError.Validation("Not today"))
     model.oauthAnswered("app.immich:///oauth-callback?error=x&state=state")
@@ -403,7 +501,5 @@ class ConnectModelTest {
     fake.result = SignInResult.Cancelled
     model.oauthAnswered("app.immich:///oauth-callback?error=access_denied&state=state")
     assertNull(model.now.problem)
-    model.noBrowser()
-    assertEquals(Problem.NoBrowser, model.now.problem)
   }
 }

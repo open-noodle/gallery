@@ -77,7 +77,7 @@ class SecretsTest {
     val store = FileSessionStore(File(folder, "session"), KeystoreCipher(alias), log)
     val ended = mutableListOf<SessionEnd>()
     suspend fun start() = SessionManager.restore(scope, store, listOf(SessionEndHook { _, why -> ended += why })) { throw it }
-    val account = store.accountOf(RemoteId(1, 2))
+    val account = store.newAccount(RemoteId(1, 2))
     val secret = SessionSecret("https://photos.test/api", "t0ken", SignedInUser("Alice", "a@test"))
     val session = start().signIn(account, secret)
     assertEquals(SessionState.Active(session), start().state.value)
@@ -116,10 +116,12 @@ class SecretsTest {
       }
 
       assertThrows(IOException::class.java) { client.get(server) }
-      assertFalse("a wrong password", certificates.import(pkcs12(ofUser, "right"), "wrong"))
-      assertFalse("not a certificate", certificates.import("hello".toByteArray(), ""))
+      assertFalse("a wrong password", certificates.import("https://localhost:${server.port}", pkcs12(ofUser, "right"), "wrong"))
+      assertFalse("not a certificate", certificates.import("https://localhost:${server.port}", "hello".toByteArray(), ""))
       assertNull(settings.state.value.certificate)
-      assertTrue(certificates.import(pkcs12(ofUser, "right"), "right"))
+      assertTrue(certificates.import("https://elsewhere.test:443", pkcs12(ofUser, "right"), "right"))
+      assertThrows("it is another server's", IOException::class.java) { client.get(server) }
+      assertTrue(certificates.import("https://localhost:${server.port}", pkcs12(ofUser, "right"), "right"))
       assertEquals("CN=alice", settings.state.value.certificate?.name)
       assertEquals("$kind in", "$kind " + client.get(server))
       assertEquals("CN=alice", (server.takeRequest().handshake!!.peerCertificates.first() as X509Certificate).subjectX500Principal.name)

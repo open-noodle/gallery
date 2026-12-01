@@ -16,10 +16,13 @@ import java.io.OutputStream
 interface SessionPort {
   val state: StateFlow<SessionState>
 
-  /** When [secret] cannot be kept, nobody is signed in and this fails. */
+  /** When [secret] cannot be kept, or the caller is cancelled, nobody is signed in. */
   suspend fun signIn(account: AccountKey, secret: SessionSecret): Session
 
-  /** Returns when the session's work has ended and every [SessionEndHook] has run. */
+  /**
+   * Returns when the session's work has ended and every [SessionEndHook] has run. Fails when the token can neither be
+   * removed nor destroyed; then the session goes on, rather than come back by itself at the next start.
+   */
   suspend fun signOut()
 
   /**
@@ -41,21 +44,44 @@ enum class Outcome { Committed, Dropped }
 @Serializable
 enum class SessionEnd { SignedOut, Expired, Replaced }
 
-/** Clears one thing that belongs to [account] (tables, token, widget credentials) after its work has stopped. */
+/** What a session's end may clear (spec 4.4, rule 9). What the user chose is not in it, whoever signs in next. */
+enum class AccountData {
+  Token, Cookies, RemoteTables, Pin, WidgetCredentials, EndpointSwitching, BackupSwitch, Caches,
+
+  /** Belong to the account and wait for it. */
+  AlbumChoices, DeviceAlbumLinks, Journal,
+
+  /** Belong to the device. */
+  Hashes, ServerAddress, Headers, Certificate,
+}
+
+/** An [SessionEndHook] clears only what this says. After a 401 backup stays on, for the same account to resume. */
+val SessionEnd.clears: Set<AccountData>
+  get() = buildSet {
+    addAll(listOf(AccountData.Token, AccountData.Cookies, AccountData.RemoteTables, AccountData.Pin, AccountData.WidgetCredentials, AccountData.Caches))
+    if (this@clears != SessionEnd.Expired) addAll(listOf(AccountData.EndpointSwitching, AccountData.BackupSwitch))
+  }
+
+/**
+ * Clears one thing that belongs to [account] after its work has stopped, if the reason [clears] it. May run again for the
+ * same end.
+ */
 fun interface SessionEndHook {
   suspend fun onEnd(account: AccountKey, reason: SessionEnd)
 }
 
 /**
  * What a session needs to talk to its server. [endpoint] ends in `/api` and may hold the user name and password of a proxy.
- * [verifiedOn] is the network on which [endpoint] last answered as this account's server, see `ServerConnection`.
+ * [origins] are the servers the user confirmed as this account's; nothing else ever becomes its address. [verified] says
+ * where one of them answered as this account's server: an origin alone for https, with the network for plain http.
  */
 @Serializable
 data class SessionSecret(
   val endpoint: String,
   val token: String,
   val user: SignedInUser,
-  val verifiedOn: String? = null,
+  val origins: Set<String> = emptySet(),
+  val verified: Set<String> = emptySet(),
 ) {
   override fun toString() = "SessionSecret(…)"
 }
@@ -69,26 +95,33 @@ data class CustomHeader(val name: String, val value: String) {
   override fun toString() = "CustomHeader($name)"
 }
 
-/** How this device reaches servers. Survives sign-out and can be changed before sign-in. */
+/**
+ * How this device reaches servers. Survives sign-out and can be changed before sign-in. Headers and certificate belong to
+ * one server each, by its origin (scheme, host and port), and are shown to no other.
+ */
 interface ConnectionSettings {
-  val headers: StateFlow<List<CustomHeader>>
+  /** Null for what is no address. */
+  fun originOf(address: String): String?
 
-  suspend fun setHeaders(headers: List<CustomHeader>)
+  /** By origin. */
+  val headers: StateFlow<Map<String, List<CustomHeader>>>
+
+  suspend fun setHeaders(origin: String, headers: List<CustomHeader>)
 
   /** Null when the user has chosen none. */
   val certificate: StateFlow<ClientCertificate?>
 
   /** A PKCS12 file. False when it, or its password, is wrong. */
-  suspend fun importCertificate(pkcs12: ByteArray, password: String): Boolean
+  suspend fun importCertificate(origin: String, pkcs12: ByteArray, password: String): Boolean
 
   /** One installed in Android, by the name Android's own picker returned. */
-  suspend fun useInstalledCertificate(alias: String)
+  suspend fun useInstalledCertificate(origin: String, alias: String)
 
   suspend fun removeCertificate()
 }
 
 @Serializable
-data class ClientCertificate(val name: String, val installed: Boolean)
+data class ClientCertificate(val name: String, val installed: Boolean, val origin: String = "")
 
 enum class LogLevel { Debug, Info, Warning, Error }
 
@@ -107,11 +140,15 @@ interface AppLog {
   suspend fun clear()
 }
 
-/** Remembers the session across process death. A [load] that cannot read the secret ends the session instead. */
+/** Remembers the session across process death. A [load] that cannot read the secret leaves it out. */
 interface SessionStore {
   suspend fun load(): StoredSession
 
+  /** A session without a secret has none on disk either, before anything else is written. */
   suspend fun save(stored: StoredSession)
+
+  /** Works where [save] does not, such as on a full disk. The next [load] knows that the session ended, and why. */
+  suspend fun destroySecret(reason: SessionEnd)
 }
 
 /**
@@ -140,8 +177,18 @@ data class ServerLink(
   val offline: Boolean = false,
   /** Something answers at the address, but not as this account's server. Nothing is sent to it. */
   val notThisServer: Boolean = false,
+  /**
+   * The address is a plain http one on a private network, and this network is new. Nothing is sent before the user says
+   * yes, which counts for this network alone.
+   */
+  val unverifiedNetwork: UnverifiedNetwork? = null,
 ) {
-  val isAvailable: Boolean get() = state != ServerState.Unreachable && !notThisServer
+  val isAvailable: Boolean get() = state != ServerState.Unreachable && !notThisServer && unverifiedNetwork == null
+}
+
+/** Which network a question is about. */
+data class UnverifiedNetwork(val id: String) {
+  override fun toString() = "UnverifiedNetwork"
 }
 
 /** Scopes, snapshots, details in batches. Slice 13. */

@@ -22,6 +22,8 @@ Columns you edit by hand: `slice`, `status`, `reason`, `note`. Generated: `hash`
   hash covers that `test(...)` call only, so editing one test does not reopen its neighbours.
 - **class** is a guess from the file: `pure`, `service` (mocks), `database` (Drift), `widget`, `integration`, `contract`.
 - **slice** comes from the directory rules in `config.json` (first match wins). New rows take it from there; fix it by hand.
+- **A file that two slices share** is added to `caseAreas`, so each case has its own slice. The file row then takes the slice and status
+  of the part that is done, and its note says where the rest went.
 - Case keys are `file > group path > name`. A name with `$` is a template (a loop or interpolation) and is one row; a group with
   more than `collapseOverPerGroup` distinct cases collapses to one `<N cases>` row.
 

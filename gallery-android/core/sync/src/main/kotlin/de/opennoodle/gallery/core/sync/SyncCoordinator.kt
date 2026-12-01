@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.sync
 
+import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.ServerCache
@@ -9,6 +10,7 @@ import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SyncStatus
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.api.UserPreferences
+import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.db.COMPLETED_AT
 import de.opennoodle.gallery.core.db.CoreDatabase
 import de.opennoodle.gallery.core.db.PREFERENCES
@@ -58,9 +60,9 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 /** Clears what belongs to an account when its session ends (4.4, rule 9). Device rows, hashes and choices stay. */
-fun clearSyncedData(db: CoreDatabase, cache: ServerCache) = SessionEndHook { account, _ ->
-  db.write { wipeRemote() }
-  cache.clear(account)
+fun clearSyncedData(db: CoreDatabase, cache: ServerCache) = SessionEndHook { account, reason ->
+  if (AccountData.RemoteTables in reason.clears) db.write { wipeRemote() }
+  if (AccountData.Caches in reason.clears) cache.clear(account)
 }
 
 /** Where a sync may come from, and when. */
