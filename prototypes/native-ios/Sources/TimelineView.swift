@@ -899,6 +899,17 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
   @objc private func pinched(_ r: UIPinchGestureRecognizer) {
     switch r.state {
     case .began:
+      unpress()
+      if selFrom >= 0 {
+        // What the first finger started to select was not meant.
+        for u in chosen.symmetricDifference(selBase) { set(u, selBase.contains(u)) }
+        changed()
+        endSweep()
+      }
+      for g in [holder, sweeper, tapper] as [UIGestureRecognizer] {
+        g.isEnabled = false
+        g.isEnabled = true
+      }
       beginZoom(r.location(in: self))
     case .changed:
       guard zooming else { return }
@@ -1025,7 +1036,11 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
     scroll.panGestureRecognizer.require(toFail: sweeper)
   }
 
-  func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool { a === presser || b === presser }
+  func gestureRecognizer(_ a: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith b: UIGestureRecognizer) -> Bool {
+    // A pinch may start after one finger already began to scroll, hold or sweep; it then takes over.
+    if a === pincher || b === pincher { return true }
+    return a === presser || b === presser
+  }
 
   override func gestureRecognizerShouldBegin(_ r: UIGestureRecognizer) -> Bool {
     guard let lib, lib.size > 0 else { return false }
@@ -1034,6 +1049,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
       let v = sweeper.velocity(in: self)
       return !chosen.isEmpty && abs(v.x) > abs(v.y) * 1.4 && index(sweeper.location(in: self)) >= 0
     }
+    if r === holder || r === sweeper { if Fingers.several { return false } }
     if r === holder { return selectable && !zooming }
     return true
   }
@@ -1078,7 +1094,7 @@ final class TimelineView: UIView, UIScrollViewDelegate, UIGestureRecognizerDeleg
   }
 
   @objc private func tapped(_ r: UITapGestureRecognizer) {
-    guard !zooming, let lib else { return }
+    guard !zooming, !Fingers.several, let lib else { return }
     let p = r.location(in: self), i = index(p)
     if chosen.isEmpty {
       if i >= 0, let f = rect(i) { onOpen(i, f) }

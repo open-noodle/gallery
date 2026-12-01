@@ -38,6 +38,9 @@ final class Drive: XCTestCase {
         p(a[1], a[2]).press(forDuration: 0.3, thenDragTo: p(a[3], a[4]), withVelocity: 260, thenHoldForDuration: 1.2)
         q.sync {}
       case "pinch": app.pinch(withScale: Double(a[1])!, velocity: Double(a[1])! > 1 ? 2 : -2)
+      case "two":
+        let e = app.scrollViews.allElementsBoundByIndex.last { $0.isHittable && $0.frame.height > 500 }
+        if let e { e.tap(withNumberOfTaps: 1, numberOfTouches: 2) } else { print("DRIVE no scroll view") }
       case "type": app.typeText(a.dropFirst().joined(separator: " "))
       case "rotate": XCUIDevice.shared.orientation = a[1] == "l" ? .landscapeLeft : .portrait
       case "tree": print(app.debugDescription)

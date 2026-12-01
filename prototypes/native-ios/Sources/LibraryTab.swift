@@ -93,7 +93,7 @@ struct Card<V: View>: View {
   @ViewBuilder let content: V
   @Environment(\.zoom) private var ns
   var body: some View {
-    Button { app.push(route) } label: { content.clipShape(.rect(cornerRadius: radius, style: .continuous)).contentShape(.rect(cornerRadius: radius)) }
+    Button { if !Fingers.several { app.push(route) } } label: { content.clipShape(.rect(cornerRadius: radius, style: .continuous)).contentShape(.rect(cornerRadius: radius)) }
       .buttonStyle(Press())
       .modifier(Source(id: route, ns: ns, radius: radius))
   }

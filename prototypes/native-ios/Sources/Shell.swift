@@ -432,8 +432,15 @@ struct ToastView: View {
 
 struct Overlay: UIViewRepresentable {
   let app: Model
+  final class V: UIView {
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      if let w = window { Fingers.watch(w) }
+    }
+  }
+
   func makeUIView(context: Context) -> UIView {
-    let v = UIView()
+    let v = V()
     app.overlay = v
     return v
   }

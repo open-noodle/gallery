@@ -553,7 +553,7 @@ final class ViewerController: UIViewController, UIPageViewControllerDataSource, 
   }
 
   @objc private func single(_ r: UITapGestureRecognizer) {
-    guard landed, !closing else { return }
+    guard landed, !closing, !Fingers.several else { return }
     if info.value > 0.5 {
       openInfo(false)
       return

@@ -130,6 +130,7 @@ func unit(_ p: CGPoint) -> UnitPoint {
 /// Pinch changes how many cards share a row, the same way round as in All: together for more, apart for bigger.
 private struct Pinchable: ViewModifier {
   let cols: Int, most: Int
+  @Binding var active: Bool
   let set: (Int) -> Void
   @State private var base: CGFloat = 1
   @State private var pull: CGFloat = 1
@@ -141,6 +142,7 @@ private struct Pinchable: ViewModifier {
       .simultaneousGesture(
         MagnifyGesture(minimumScaleDelta: 0.02)
           .onChanged { v in
+            if !active { active = true }
             at = v.startAnchor
             let g = v.magnification / base
             let more = Proto.shared.pinchInForMore ? g < 0.8 : g > 1.25, fewer = Proto.shared.pinchInForMore ? g > 1.25 : g < 0.8
@@ -157,6 +159,7 @@ private struct Pinchable: ViewModifier {
             }
           }
           .onEnded { _ in
+            active = false
             base = 1
             withAnimation(Policy.move(Motion.recoil)) { pull = 1 }
           }
@@ -181,6 +184,7 @@ private struct CardScroll<V: View>: View {
   @State private var y: CGFloat
   @State private var view: CGFloat
   @State private var byHand = false
+  @State private var pinching = false
 
   init(
     s: SurfaceState, mode: Int, slots: [CardSlot], height: CGFloat, head: CGFloat, viewport: CGFloat, cols: Int, most: Int,
@@ -221,9 +225,10 @@ private struct CardScroll<V: View>: View {
         }
       }
       .frame(maxWidth: .infinity, alignment: .topLeading)
-      .modifier(Pinchable(cols: cols, most: most, set: change))
+      .modifier(Pinchable(cols: cols, most: most, active: $pinching, set: change))
     }
     .scrollPosition($pos)
+    .scrollDisabled(pinching)
     .onScrollGeometryChange(for: CGSize.self) { CGSize(width: ($0.contentOffset.y / 60).rounded() * 60, height: $0.containerSize.height) } action: { _, v in
       y = v.width
       view = max(400, v.height)
@@ -330,7 +335,7 @@ struct PressTap: ViewModifier {
   let act: (UnitPoint) -> Void
   @State private var mid = CGPoint.zero
   func body(content: Content) -> some View {
-    Button { act(unit(mid)) } label: { content }
+    Button { if !Fingers.several { act(unit(mid)) } } label: { content }
       .buttonStyle(Press())
       .onGeometryChange(for: CGPoint.self) { CGPoint(x: $0.frame(in: .global).midX, y: $0.frame(in: .global).midY) } action: { mid = $0 }
   }
@@ -349,6 +354,7 @@ private struct Rhythm: View {
       }, labels: Day.initials)
         .contentShape(Rectangle())
         .gesture(SpatialTapGesture(coordinateSpace: .local).onEnded { v in
+          if Fingers.several { return }
           let m = Int(v.location.x / geo.size.width * 12).clamped(0, 11)
           guard let p = months.first(where: { $0.month % 12 == m }) else { return }
           Haptics.tick()
@@ -542,6 +548,7 @@ private struct Days: View {
       }
       .contentShape(Rectangle())
       .gesture(SpatialTapGesture().onEnded { v in
+        if Fingers.several { return }
         let d = Int(v.location.x / geo.size.width * CGFloat(n)) + 1
         guard let hit = (1...n).filter({ starts[$0] >= 0 }).min(by: { abs($0 - d) < abs($1 - d) }) else { return }
         Haptics.tick()

@@ -33,6 +33,7 @@ final class MemoryLane: UIView, UIScrollViewDelegate {
     cards = l.enumerated().map { k, m in
       let c = Card(m)
       c.addAction(UIAction { [weak self] _ in
+        if Fingers.several { return }
         Haptics.tick()
         self?.open(k)
       }, for: .touchUpInside)
@@ -396,7 +397,7 @@ struct MemoryViewer: View {
         withAnimation(Policy.fade()) { play.held = false }
         if closing { return }
         if was == 0 {
-          if quick && !play.ended { if g.location.x < s.width * 0.33 { play.previous() } else { play.next() } }
+          if quick && !play.ended && !Fingers.several { if g.location.x < s.width * 0.33 { play.previous() } else { play.next() } }
           return
         }
         let v = g.velocity, t = g.translation
