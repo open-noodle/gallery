@@ -20,23 +20,23 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   /// It is gone from the screen.
   public var onClosed: (ViewerController) -> Void = { _ in }
 
-  private let backdrop = UIView()
+  let backdrop = UIView()
   private(set) var pager: Pager!
   let flyer = UIView()
   private let flyImage = UIImageView(), flyOver = UIImageView()
-  private let chrome: Chrome
-  private let strip: Filmstrip
-  private let stackStrip: StackStrip
-  private let videoControls: VideoControls
+  let chrome: Chrome
+  let strip: Filmstrip
+  let stackStrip: StackStrip
+  let videoControls: VideoControls
   private let facts: DetailsModel
   private let text: DetailsText
-  private var panel: UIHostingController<DetailsView>?
+  var panel: UIHostingController<DetailsView>?
   private var link: CADisplayLink?
   private var last = 0.0
   private var index: TimelineIndex
 
   private(set) var flight = Flight()
-  private var info = SpringMotion(Motion.photo)
+  var info = SpringMotion(Motion.photo)
   private(set) var controls = ViewerControls()
   private var opened = false, landed = false, closing = false, finished = false
   private var landings = 0
@@ -53,7 +53,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
 
   /// `rect` is where the photo's tile is in the window; nil when it has none.
   public init(
-    _ services: ViewerServices, over surface: any ViewerSurface, at key: RowKey, from rect: CGRect?, kind: ViewerSurfaceKind = .normal,
+    _ services: ViewerServices, over surface: any ViewerSurface, at key: RowKey, from rect: CGRect?,
+    kind: ViewerSurfaceKind = .normal,
     details: Bool = false
   ) {
     self.services = services
@@ -76,8 +77,10 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
 
   required init?(coder: NSCoder) { nil }
 
-  public override var prefersStatusBarHidden: Bool { !controls.visible && opened && !closing }
-  public override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+  /// Only what the user chose hides it: zoom and details do not.
+  public override var prefersStatusBarHidden: Bool { opened && !closing && !controls.wanted && !controls.assisted }
+  /// On its way home the grid's own comes back.
+  public override var preferredStatusBarStyle: UIStatusBarStyle { closing ? .default : .lightContent }
   public override var preferredStatusBarUpdateAnimation: UIStatusBarAnimation { .fade }
   public override var prefersHomeIndicatorAutoHidden: Bool { !controls.visible }
   public override var canBecomeFirstResponder: Bool { true }
@@ -86,7 +89,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   public var place: ViewerPlace { ViewerPlace(key: key, details: info.target > 0.5) }
 
   private var position: Int? { index.find(key) }
-  private var page: PhotoPage? { pager.page }
+  var page: PhotoPage? { pager.page }
   private var rtl: Bool { view.effectiveUserInterfaceLayoutDirection == .rightToLeft }
 
   // MARK: building
@@ -137,21 +140,19 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     surface.onChange = { [weak self] in self?.refresh() }
     gestures()
     let center = NotificationCenter.default
-    center.addObserver(self, selector: #selector(assistanceChanged), name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil)
-    center.addObserver(self, selector: #selector(assistanceChanged), name: UIAccessibility.switchControlStatusDidChangeNotification, object: nil)
+    center.addObserver(
+      self, selector: #selector(assistanceChanged), name: UIAccessibility.voiceOverStatusDidChangeNotification, object: nil)
+    center.addObserver(
+      self, selector: #selector(assistanceChanged), name: UIAccessibility.switchControlStatusDidChangeNotification, object: nil)
     center.addObserver(self, selector: #selector(wentAway), name: UIApplication.willResignActiveNotification, object: nil)
     center.addObserver(self, selector: #selector(cameBack), name: UIApplication.didBecomeActiveNotification, object: nil)
     center.addObserver(self, selector: #selector(memory), name: UIApplication.didReceiveMemoryWarningNotification, object: nil)
     assistanceChanged()
-    registerForTraitChanges([UITraitLayoutDirection.self]) { (c: ViewerController, _) in
-      c.pager.rtl = c.rtl
-      c.strip.rtl = c.rtl
-      c.view.setNeedsLayout()
-    }
+    registerForTraitChanges([UITraitLayoutDirection.self]) { (c: ViewerController, _) in c.view.setNeedsLayout() }
   }
 
-  private var pan: UIPanGestureRecognizer!
-  private var edge: UIScreenEdgePanGestureRecognizer!
+  var pan: UIPanGestureRecognizer!
+  var edge: UIScreenEdgePanGestureRecognizer!
   private var catcher: UILongPressGestureRecognizer!
 
   private func gestures() {
@@ -183,6 +184,9 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     super.viewDidLayoutSubviews()
     let size = view.bounds.size
     backdrop.frame = view.bounds
+    pager.rtl = rtl
+    strip.rtl = rtl
+    if edge.edges != (rtl ? .right : .left) { edge.edges = rtl ? .right : .left }
     let moved = pager.transform
     pager.transform = .identity
     pager.frame = view.bounds
@@ -520,6 +524,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     for (k, p) in pager.pages where k != pager.key { p.rest() }
     videoControls.set(nil)
     motionOn = false
+    controls.zoomed = false
+    pager.scroll.isScrollEnabled = info.target < 0.5
     timers.removeValue(forKey: "controls")?()
     timers.removeValue(forKey: "play")?()
   }
@@ -645,13 +651,15 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
 
   // MARK: video and what moves
 
-  private var session: VideoSession? { page?.session }
-  private var motionOn = false
+  var session: VideoSession? { page?.session }
+  var motionOn = false
 
   /// Plays what is in front, if it plays by itself.
   private func activate(after seconds: Double) {
     page?.resumeMoving()
-    guard page?.shown?.isVideo == true || (page?.shown == nil && position.map { index.tile($0).contains(.video) } == true) else { return }
+    guard page?.shown?.isVideo == true || (page?.shown == nil && position.map { index.tile($0).contains(.video) } == true) else {
+      return
+    }
     after(max(seconds, 0.001), "play") { [weak self] in
       guard let self, let p = page, let row = p.shown, row.isVideo, p.session == nil, !closing else { return }
       let s = services.settings()
@@ -668,7 +676,9 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       player, services.surroundings, clock: services.clock, autoplay: autoplay, loops: loops, sound: services.sound)
     p.attach(session, (player as? SystemPlayer)?.layer)
     if info.target > 0.5 { session.hold(.details) }
-    if flight.isMoving || presentedViewController != nil || UIApplication.shared.applicationState == .background { session.hold(.hidden) }
+    if flight.isMoving || presentedViewController != nil || UIApplication.shared.applicationState == .background {
+      session.hold(.hidden)
+    }
     let videos = services.videos
     Task { [weak session] in
       let video = await videos.video(row)
@@ -687,7 +697,9 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     guard landed, !closing, let p = page, let row = p.shown, row.isMotion, !motionOn else { return }
     motionOn = true
     update(strip: false)
-    guard let live = services.livePhoto, row.isDeviceLive, row.ref.device != nil, !row.isInCloud else { return playMotionVideo(row, p) }
+    guard let live = services.livePhoto, row.isDeviceLive, row.ref.device != nil, !row.isInCloud else {
+      return playMotionVideo(row, p)
+    }
     let k = traitCollection.displayScale, box = CGSize(width: view.bounds.width * k, height: view.bounds.height * k)
     Task { [weak self, weak p] in
       let photo = await live(row, box)
@@ -702,7 +714,9 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   }
 
   private func watchEnd(_ s: VideoSession) {
-    withObservationTracking { _ = s.status } onChange: { [weak self] in
+    withObservationTracking {
+      _ = s.status
+    } onChange: { [weak self] in
       DispatchQueue.main.async {
         MainActor.assumeIsolated {
           guard let self, self.session === s, self.motionOn else { return }
@@ -758,13 +772,13 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     if opened { showChrome() }
   }
 
-  @objc private func wentAway() { session?.hold(.hidden) }
-  @objc private func cameBack() { if presentedViewController == nil, !flight.isMoving { session?.release(.hidden) } }
+  @objc func wentAway() { session?.hold(.hidden) }
+  @objc func cameBack() { if presentedViewController == nil, !flight.isMoving { session?.release(.hidden) } }
   @objc private func memory() {
     for p in pager.pages.values { p.release() }
   }
 
-  @objc private func single(_ r: UITapGestureRecognizer) {
+  @objc func single(_ r: UITapGestureRecognizer) {
     guard landed, !closing, !flight.isMoving, !Fingers.several else { return }
     controls.details = info.value
     let navigates = services.settings().tapToNavigate
@@ -782,12 +796,12 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     _ = pager.step(by, animated: animated && !policy.reduced)
   }
 
-  @objc private func doubled(_ r: UITapGestureRecognizer) {
+  @objc func doubled(_ r: UITapGestureRecognizer) {
     guard landed, !closing, info.value < 0.01, let p = page else { return }
     p.toggleZoom(r.location(in: p), policy)
   }
 
-  @objc private func held(_ r: UILongPressGestureRecognizer) {
+  @objc func held(_ r: UILongPressGestureRecognizer) {
     guard landed, !closing, page?.shown?.isMotion == true else { return }
     if r.state == .began {
       Haptics.shared.play(.longPress)
@@ -819,7 +833,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     if r === catcher { return flight.isFlying }
     if r === edge { return landed && !closing && !flight.isMoving }
     guard r === pan else { return true }
-    if flight.isMoving { return true } // a finger on the flying photo takes it back
+    if flight.isMoving { return true }  // a finger on the flying photo takes it back
     let v = pan.velocity(in: view)
     return landed && !closing && page?.zoomed != true && !pager.isSwiping && abs(v.y) > abs(v.x) * 1.1
   }
@@ -833,7 +847,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   private var panelW: CGFloat { side ? min(420, view.bounds.width * 0.42) : view.bounds.width }
 
   /// A finger on a photo that flies: it stays where it is, until the finger moves it or lets go.
-  @objc private func caught(_ r: UILongPressGestureRecognizer) {
+  @objc func caught(_ r: UILongPressGestureRecognizer) {
     switch r.state {
     case .began: if flight.isFlying { grab() }
     case .ended, .cancelled:
@@ -864,7 +878,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     applyFlight()
   }
 
-  @objc private func panned(_ r: UIPanGestureRecognizer) {
+  @objc func panned(_ r: UIPanGestureRecognizer) {
     let t = r.translation(in: view), v = r.velocity(in: view)
     let height = Double(view.bounds.height), over = height * ViewerShape.detailsOver
     switch r.state {
@@ -896,7 +910,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     case .ended, .cancelled, .failed:
       if infoDrag {
         infoDrag = false
-        let on = v.y < -Approved.Viewer.detailsSpeed || (info.value > Approved.Viewer.detailsAt && v.y < Approved.Viewer.detailsSpeed)
+        let on =
+          v.y < -Approved.Viewer.detailsSpeed || (info.value > Approved.Viewer.detailsAt && v.y < Approved.Viewer.detailsSpeed)
         info.speed = Double(-v.y) / over
         openInfo(r.state == .ended ? on : startInfo > 0.5)
       } else if dragging {
@@ -910,7 +925,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   }
 
   /// Back, from the leading edge (4.8): what a pull down does, sideways.
-  @objc private func edged(_ r: UIScreenEdgePanGestureRecognizer) {
+  @objc func edged(_ r: UIScreenEdgePanGestureRecognizer) {
     let t = r.translation(in: view), v = r.velocity(in: view)
     let width = Double(view.bounds.width), along = Double(rtl ? -t.x : t.x), speed = Double(rtl ? -v.x : v.x)
     switch r.state {
@@ -919,7 +934,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       case .close:
         lift()
         dragging = true
-          grab()
+        grab()
       default:
         back()
       }
@@ -929,7 +944,9 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     case .ended, .cancelled, .failed:
       guard dragging else { return }
       dragging = false
-      end(r.state == .ended && (along > width * ViewerShape.edgeAt || speed > Approved.Viewer.closeSpeed), CGVector(dx: v.x, dy: v.y))
+      end(
+        r.state == .ended && (along > width * ViewerShape.edgeAt || speed > Approved.Viewer.closeSpeed),
+        CGVector(dx: v.x, dy: v.y))
     default: break
     }
   }
@@ -978,7 +995,10 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     if h.rootView.side != side { h.rootView = details }
     d.transform = .identity
     let b = view.bounds
-    d.frame = side ? CGRect(x: rtl ? 0 : b.width - panelW, y: 0, width: panelW, height: b.height) : CGRect(x: 0, y: b.height - panelH, width: b.width, height: panelH)
+    d.frame =
+      side
+      ? CGRect(x: rtl ? 0 : b.width - panelW, y: 0, width: panelW, height: b.height)
+      : CGRect(x: 0, y: b.height - panelH, width: b.width, height: panelH)
     applyInfo()
   }
 
@@ -1096,12 +1116,12 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     ]
   }
 
-  @objc private func leftKey() { step(rtl ? 1 : -1, animated: true) }
-  @objc private func rightKey() { step(rtl ? -1 : 1, animated: true) }
-  @objc private func upKey() { showDetails() }
-  @objc private func downKey() { back() }
-  @objc private func escapeKey() { back() }
-  @objc private func spaceKey() {
+  @objc func leftKey() { step(rtl ? 1 : -1, animated: true) }
+  @objc func rightKey() { step(rtl ? -1 : 1, animated: true) }
+  @objc func upKey() { showDetails() }
+  @objc func downKey() { back() }
+  @objc func escapeKey() { back() }
+  @objc func spaceKey() {
     guard landed, !closing else { return }
     if page?.shown?.isMotion == true {
       toggleMotion()

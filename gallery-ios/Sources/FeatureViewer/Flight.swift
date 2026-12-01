@@ -22,6 +22,7 @@ public struct Flight: Sendable {
   private var width = SpringMotion(Motion.flight), height = SpringMotion(Motion.flight)
   private var round = SpringMotion(Motion.flight), dim = SpringMotion(Motion.flight)
   private var grabbed = CGRect.zero
+  private var grabbedCorner = 0.0, grabbedDark = 1.0
 
   public init() {}
 
@@ -100,6 +101,8 @@ public struct Flight: Sendable {
   public mutating func hold() {
     each { $0.hold(at: $0.value) }
     grabbed = rect
+    grabbedCorner = round.value
+    grabbedDark = dark
     phase = .held
   }
 
@@ -110,8 +113,8 @@ public struct Flight: Sendable {
     y.hold(at: grabbed.midY + t.y)
     width.hold(at: grabbed.width * k)
     height.hold(at: grabbed.height * k)
-    round.hold(at: ViewerShape.pullCorner * min(1, pull * 3))
-    dim.hold(at: 1 - pull * ViewerShape.pullFade)
+    round.hold(at: max(grabbedCorner, ViewerShape.pullCorner * min(1, pull * 3)))
+    dim.hold(at: grabbedDark * (1 - pull * ViewerShape.pullFade))
   }
 
   /// How far down of `height` is how far towards closing.

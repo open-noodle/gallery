@@ -80,27 +80,37 @@ struct DetailsView: View {
     let s = text.strings, moment = DetailsText.moment(row, f)
     var all: [Part] = more.map { section in Part(id: section.id, order: section.order, view: section.content(row, f)) }
     func add(_ id: String, _ order: Int, _ view: some View) { all.append(Part(id: id, order: order, view: AnyView(view))) }
-    add("when", 0, Section {
-      VStack(alignment: .leading, spacing: 4) {
-        Text(text.date(moment)).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
-        if let f, let place = DetailsText.place(f) { Text(place).foregroundStyle(.secondary) }
-        if let f, let at = text.coordinates(f) { Text(at).font(.footnote).foregroundStyle(.secondary) }
-        if let name = f?.ownerName { Text(s(S.shared_by_user, ["user": .text(name)])).font(.footnote).foregroundStyle(.secondary) }
-      }
-    })
+    add(
+      "when", 0,
+      Section {
+        VStack(alignment: .leading, spacing: 4) {
+          Text(text.date(moment)).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
+          if let f, let place = DetailsText.place(f) { Text(place).foregroundStyle(.secondary) }
+          if let f, let at = text.coordinates(f) { Text(at).font(.footnote).foregroundStyle(.secondary) }
+          if let name = f?.ownerName {
+            Text(s(S.shared_by_user, ["user": .text(name)])).font(.footnote).foregroundStyle(.secondary)
+          }
+        }
+      })
     if let words = f?.description, !words.isEmpty { add("description", 200, Section { Text(words).textSelection(.enabled) }) }
-    add("details", 300, Section(s(S.details)) {
-      if let f {
-        let camera = DetailsText.camera(f.make, f.model), exposure = text.exposure(f), lens = text.lens(f)
-        if let camera { line("camera", camera, exposure) } else if !exposure.isEmpty { line("camera", exposure, "") }
-        if let name = f.lens, !name.isEmpty { line("camera.aperture", name, lens) } else if !lens.isEmpty { line("camera.aperture", lens, "") }
-      }
-      line(row.isVideo ? "video" : "photo", row.name, text.file(row, f))
-      line(
-        row.ref.remote != nil ? "checkmark.icloud" : "icloud.slash",
-        s(row.ref.remote != nil ? S.viewer_backed_up : S.viewer_not_backed_up),
-        s(row.isInCloud ? S.viewer_in_icloud : row.ref.device != nil ? S.viewer_also_here : S.viewer_not_here))
-    })
+    add(
+      "details", 300,
+      Section(s(S.details)) {
+        if let f {
+          let camera = DetailsText.camera(f.make, f.model), exposure = text.exposure(f), lens = text.lens(f)
+          if let camera { line("camera", camera, exposure) } else if !exposure.isEmpty { line("camera", exposure, "") }
+          if let name = f.lens, !name.isEmpty {
+            line("camera.aperture", name, lens)
+          } else if !lens.isEmpty {
+            line("camera.aperture", lens, "")
+          }
+        }
+        line(row.isVideo ? "video" : "photo", row.name, text.file(row, f))
+        line(
+          row.ref.remote != nil ? "checkmark.icloud" : "icloud.slash",
+          s(row.ref.remote != nil ? S.viewer_backed_up : S.viewer_not_backed_up),
+          s(row.isInCloud ? S.viewer_in_icloud : row.ref.device != nil ? S.viewer_also_here : S.viewer_not_here))
+      })
     return all.sorted { ($0.order, $0.id) < ($1.order, $1.id) }
   }
 

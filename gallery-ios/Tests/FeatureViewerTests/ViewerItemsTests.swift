@@ -64,6 +64,7 @@ struct ViewerBarsTests {
     let b = bars(.locked, context { $0.isInLockedView = true; $0.origin = .locked })
     #expect(b.bar == [.item(.action(.share))] && b.add.isEmpty)
     #expect(b.menu.contains(.action(.removeFromLockFolder)) && b.menu.contains(.action(.delete)) && !b.menu.contains(.edit))
+    #expect(!b.menu.contains(.addTo))
     for gone in [ViewerAction.shareLink, .download, .moveToLockFolder, .archive, .setProfilePicture, .openInBrowser] {
       #expect(!b.menu.contains(.action(gone)), "\(gone)")
     }

@@ -49,7 +49,10 @@ struct PageWindow: Equatable {
     let slot = slot(of: from)
     new.first = rtl ? to + slot : to - slot
     // Nothing stands left of the first slot.
-    new.range = rtl ? new.range.lowerBound..<min(new.range.upperBound, new.first + 1) : max(new.range.lowerBound, new.first)..<new.range.upperBound
+    new.range =
+      rtl
+      ? new.range.lowerBound..<min(new.range.upperBound, new.first + 1)
+      : max(new.range.lowerBound, new.first)..<new.range.upperBound
     return new
   }
 }

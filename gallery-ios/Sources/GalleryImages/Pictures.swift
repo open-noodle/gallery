@@ -39,7 +39,8 @@ public struct PicturePlan: Hashable, Sendable {
     let wantsOriginal = !row.isVideo && (settings.loadOriginal || row.isAnimated)
     let server: [PicturePlace] = !remote ? [] : offline ? [.keptPreview] : wantsOriginal ? [.preview, .original] : [.preview]
     let copy: [PicturePlace] = row.ref.device == nil || (row.isInCloud && offline) ? [] : [.device(network: row.isInCloud)]
-    missing = row.isInCloud && !remote ? .inICloud : row.isInCloud && row.ref.device != nil ? .inICloud : offline ? .notHere : .unreadable
+    missing =
+      row.isInCloud && !remote ? .inICloud : row.isInCloud && row.ref.device != nil ? .inICloud : offline ? .notHere : .unreadable
     if device && !row.isInCloud {
       first = copy
       otherwise = server
@@ -118,7 +119,9 @@ public struct PictureLoader: ViewerPictures {
   }
 
   /// True when it gave a picture.
-  private func take(_ place: PicturePlace, _ row: ViewerRow, _ box: CGSize, _ out: AsyncStream<PictureStep>.Continuation) async -> Bool {
+  private func take(_ place: PicturePlace, _ row: ViewerRow, _ box: CGSize, _ out: AsyncStream<PictureStep>.Continuation) async
+    -> Bool
+  {
     let bytes: PictureBytes?
     switch place {
     case .device(let network):

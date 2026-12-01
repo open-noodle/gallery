@@ -106,7 +106,9 @@ struct FlightTests {
     f.hold()
     #expect(close(f.rect, rect) && f.dark == dark && f.velocity == .zero && f.phase == .held)
     #expect(f.step(Self.frame) == nil && close(f.rect, rect), "it stays in the hand")
+    let corner = f.corner
     f.pull(by: CGPoint(x: 10, y: 20), 0)
+    #expect(f.dark == dark && f.corner == corner && dark < 1 && corner > 0, "nor does the backdrop jump")
     #expect(abs(f.rect.midX - rect.midX - 10) < 0.01 && abs(f.rect.midY - rect.midY - 20) < 0.01 && abs(f.rect.width - rect.width) < 0.01)
     f.release(to: Self.full, thrown: CGVector(dx: 50, dy: -60))
     #expect(f.velocity == CGVector(dx: 50, dy: -60) && f.phase == .opening)
@@ -123,22 +125,21 @@ struct FlightTests {
     #expect(Self.run(&f).1 == .open && close(f.rect, Self.full) && f.corner == 0)
   }
 
-  @Test func theThrowGoesOn() {
-    var f = Flight()
-    f.put(Self.full, dark: 1)
-    f.hold()
-    f.pull(by: CGPoint(x: 0, y: 100), 0.25)
-    let y = f.center.y
-    f.close(to: CGRect(x: 100, y: 100, width: 130, height: 130), corner: 8, thrown: CGVector(dx: 0, dy: 1500))
-    var lowest = y
-    Self.run(&f) { lowest = max(lowest, $0.center.y) }
-    var still = Flight()
-    still.put(Self.full, dark: 1)
-    still.close(to: CGRect(x: 100, y: 100, width: 130, height: 130), corner: 8)
-    var before = 0.0
-    Self.run(&still) { before = max(before, $0.center.y) }
-    #expect(before <= Self.full.midY)
-    #expect(lowest > y + 2, "downwards first, although its tile is above")
+  @Test func theThrowGoesOnWhileTheTilePullsItHome() {
+    let cell = CGRect(x: 100, y: 100, width: 130, height: 130)
+    func flown(_ thrown: CGVector?) -> Flight {
+      var f = Flight()
+      f.put(Self.full, dark: 1)
+      f.hold()
+      f.pull(by: CGPoint(x: 0, y: 100), 0.25)
+      f.close(to: cell, corner: 8, thrown: thrown)
+      _ = f.step(Self.frame)
+      return f
+    }
+    let still = flown(nil)
+    var thrown = flown(CGVector(dx: 300, dy: 3000))
+    #expect(thrown.center.y > still.center.y + 10 && thrown.center.x > still.center.x + 1)
+    #expect(Self.run(&thrown).1 == .home && close(thrown.rect, cell))
   }
 
   @Test func pulledDownHalfTheHeightItIsSmallerAndTheBackdropLighter() {

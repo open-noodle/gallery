@@ -141,7 +141,8 @@ final class Filmstrip: UIView, UICollectionViewDataSource, UICollectionViewDeleg
     }
   }
 
-  func scrollViewWillEndDragging(_ s: UIScrollView, withVelocity v: CGPoint, targetContentOffset t: UnsafeMutablePointer<CGPoint>) {
+  func scrollViewWillEndDragging(_ s: UIScrollView, withVelocity v: CGPoint, targetContentOffset t: UnsafeMutablePointer<CGPoint>)
+  {
     let slot = ((t.pointee.x + s.contentInset.left) / StripLayout.pitch).rounded()
     t.pointee.x = slot * StripLayout.pitch - s.contentInset.left
   }

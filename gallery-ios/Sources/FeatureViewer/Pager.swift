@@ -33,6 +33,8 @@ final class Pager: UIView, UIScrollViewDelegate {
     scroll.scrollsToTop = false
     scroll.semanticContentAttribute = .forceLeftToRight
     scroll.delegate = self
+    // Shrunk beside the details, it shows one photo and not those beside it.
+    clipsToBounds = true
     addSubview(scroll)
   }
 
@@ -120,12 +122,14 @@ final class Pager: UIView, UIScrollViewDelegate {
       pages[k] = nil
     }
     for (k, i) in wanted {
-      let p = pages[k] ?? {
-        let p = make(k)
-        pages[k] = p
-        scroll.addSubview(p)
-        return p
-      }()
+      let p =
+        pages[k]
+        ?? {
+          let p = make(k)
+          pages[k] = p
+          scroll.addSubview(p)
+          return p
+        }()
       let frame = CGRect(x: part.x(of: i, pitch: pitch), y: 0, width: bounds.width, height: bounds.height)
       if p.frame != frame { p.frame = frame }
     }

@@ -39,7 +39,9 @@ import UITimeline
   }
 
   private func watch() {
-    withObservationTracking { _ = model.index } onChange: { [weak self] in
+    withObservationTracking {
+      _ = model.index
+    } onChange: { [weak self] in
       DispatchQueue.main.async {
         MainActor.assumeIsolated {
           guard let self else { return }

@@ -45,7 +45,8 @@ public struct ViewerItem {
 
   public init(
     _ id: ViewerItemID, _ title: StringKey, symbol: String, needsServer: Bool = true, isDestructive: Bool = false,
-    shows: @escaping @MainActor (ViewerSubject) -> Bool = { _ in true }, isOn: @escaping @MainActor (ViewerSubject) -> Bool = { _ in false },
+    shows: @escaping @MainActor (ViewerSubject) -> Bool = { _ in true },
+    isOn: @escaping @MainActor (ViewerSubject) -> Bool = { _ in false },
     onTitle: StringKey? = nil, held: (@MainActor (ViewerSubject, any ViewerStage) -> Void)? = nil,
     perform: @escaping @MainActor (ViewerSubject, any ViewerStage) -> Void
   ) {
@@ -110,7 +111,7 @@ struct ViewerBars: Equatable {
     case .locked: wanted = [.item(.action(.share))]
     }
     // Trash and locked have no Add; what a locked photo needs of it is in its menu.
-    let all = Self.underAdd.filter { offered($0) && kind != .trash }
+    let all = Self.underAdd.filter { offered($0) && kind != .trash && (kind != .locked || $0 != .addTo) }
     add = kind == .normal ? all : []
     let hidden: Set<ViewerItemID> = kind == .trash ? [.edit, .action(.upload)] : kind == .locked ? [.edit] : []
     bar = wanted.filter {
@@ -120,9 +121,10 @@ struct ViewerBars: Equatable {
       case .item(let id): offered(id)
       }
     }
-    menu = Self.inMenu.filter { id in
-      if id == .action(.openInfo) { return true }
-      return offered(id) && !bar.contains(.item(id)) && !hidden.contains(id)
-    } + (kind == .locked ? all : [])
+    menu =
+      Self.inMenu.filter { id in
+        if id == .action(.openInfo) { return true }
+        return offered(id) && !bar.contains(.item(id)) && !hidden.contains(id)
+      } + (kind == .locked ? all : [])
   }
 }

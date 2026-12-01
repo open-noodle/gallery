@@ -70,13 +70,15 @@ import UITimeline
   private func stand() -> [ViewerItem] {
     func item(
       _ id: ViewerItemID, _ title: StringKey, _ symbol: String, server: Bool = true, red: Bool = false, on: StringKey? = nil,
-      isOn: @escaping @MainActor (ViewerSubject) -> Bool = { _ in false }, _ f: @escaping @MainActor (ViewerSubject, any ViewerStage) -> Void = { _, _ in }
+      isOn: @escaping @MainActor (ViewerSubject) -> Bool = { _ in false },
+      _ f: @escaping @MainActor (ViewerSubject, any ViewerStage) -> Void = { _, _ in }
     ) -> ViewerItem {
       ViewerItem(id, title, symbol: symbol, needsServer: server, isDestructive: red, isOn: isOn, onTitle: on, perform: f)
     }
     return [
       item(.action(.share), S.share, "square.and.arrow.up", server: false),
-      item(.favorite, S.to_favorite, "heart", on: S.unfavorite, isOn: { [weak self] s in self?.isFavorite(s) ?? false }) { [weak self] s, stage in
+      item(.favorite, S.to_favorite, "heart", on: S.unfavorite, isOn: { [weak self] s in self?.isFavorite(s) ?? false }) {
+        [weak self] s, stage in
         guard let self else { return }
         let on = !isFavorite(s)
         state.withLock { $0.favorites[s.key] = on }
@@ -105,8 +107,10 @@ import UITimeline
     let n = Int(key.low)
     let flags = n < account.flags.count ? Int(account.flags[n]) : Account.Bits.remote
     let remote = flags & Account.Bits.remote != 0, local = flags & Account.Bits.local != 0 || !remote
-    guard let ref = AssetRef(
-      row: key, remote: remote ? RemoteId(high: 7, low: UInt64(bitPattern: key.low)) : nil, device: local ? DeviceKey("\(key.low)") : nil)
+    guard
+      let ref = AssetRef(
+        row: key, remote: remote ? RemoteId(high: 7, low: UInt64(bitPattern: key.low)) : nil,
+        device: local ? DeviceKey("\(key.low)") : nil)
     else { return nil }
     let days = Int64(day ?? (n < account.day.count ? account.day[n] : Int32(Account.today)))
     let wall = days * 86_400_000 + Int64(fx.minute) * 60_000
@@ -156,25 +160,28 @@ import UITimeline
     let key = RowKey(low: Int64(bitPattern: id.low))
     guard let cover = make(key) else { return [] }
     let burst = Fixtures.photos[state.withLock { $0.account }.source(key)].burst
-    return [cover] + burst.compactMap { k in
-      let member = RowKey(high: 1, low: Int64(k))
-      guard let ref = AssetRef(row: member, remote: RemoteId(high: 10, low: UInt64(k))) else { return nil }
-      var row = cover
-      row.ref = ref
-      row.stack = id
-      row.width = Fixtures.photos[k].width
-      row.height = Fixtures.photos[k].height
-      row.name = Fixtures.photos[k].file
-      row.thumbHash = Fixtures.photos[k].hash.map { Data($0) }
-      return row
-    }
+    return [cover]
+      + burst.compactMap { k in
+        let member = RowKey(high: 1, low: Int64(k))
+        guard let ref = AssetRef(row: member, remote: RemoteId(high: 10, low: UInt64(k))) else { return nil }
+        var row = cover
+        row.ref = ref
+        row.stack = id
+        row.width = Fixtures.photos[k].width
+        row.height = Fixtures.photos[k].height
+        row.name = Fixtures.photos[k].file
+        row.thumbHash = Fixtures.photos[k].hash.map { Data($0) }
+        return row
+      }
   }
 
   nonisolated func space(with asset: RemoteId, for user: RemoteId) async throws -> RemoteId? { nil }
 
   // MARK: pictures and videos
 
-  nonisolated private func source(_ key: RowKey) -> Int { key.high == 1 ? Int(key.low) : state.withLock { $0.account }.source(key) }
+  nonisolated private func source(_ key: RowKey) -> Int {
+    key.high == 1 ? Int(key.low) : state.withLock { $0.account }.source(key)
+  }
 
   nonisolated func pictures(_ row: ViewerRow, box: CGSize) -> AsyncStream<PictureStep> {
     let k = source(row.ref.row), (offline, wait) = state.withLock { ($0.offline, $0.slow) }
@@ -195,7 +202,8 @@ import UITimeline
   }
 
   nonisolated func video(_ row: ViewerRow) async -> PlayableVideo? {
-    guard let url = Fixtures.root?.appendingPathComponent("v/\(source(row.ref.row)).mp4"), FileManager.default.fileExists(atPath: url.path),
+    guard let url = Fixtures.root?.appendingPathComponent("v/\(source(row.ref.row)).mp4"),
+      FileManager.default.fileExists(atPath: url.path),
       !(state.withLock { $0.offline } && row.ref.device == nil)
     else { return nil }
     return PlayableVideo(AVURLAsset(url: url))

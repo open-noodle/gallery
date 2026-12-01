@@ -54,7 +54,8 @@ import UIKit
         }
       }
     ]
-    ends = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main) { [weak self] _ in
+    ends = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification, object: item, queue: .main)
+    { [weak self] _ in
       MainActor.assumeIsolated { self?.ended() }
     }
     ticks = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 10), queue: .main) { [weak self] time in

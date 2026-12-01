@@ -103,8 +103,9 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     if chosen == nil, old?.ratio != new.ratio { shape() }
     describe()
     // Another version of it, or it came to be somewhere else.
-    if isAwake, chosen == nil, old == nil || old?.thumbHash != new.thumbHash || old?.ref.remote != new.ref.remote
-      || old?.isInCloud != new.isInCloud || (missing != nil && old?.ref.device != new.ref.device)
+    if isAwake, chosen == nil,
+      old == nil || old?.thumbHash != new.thumbHash || old?.ref.remote != new.ref.remote
+        || old?.isInCloud != new.isInCloud || (missing != nil && old?.ref.device != new.ref.device)
     {
       loaded = nil
       load()
@@ -236,12 +237,13 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
 
   private func showNote() {
     let s = services.strings
-    note.text = switch missing {
-    case .notHere: s(S.viewer_full_size_not_here)
-    case .inICloud: s(S.viewer_in_icloud)
-    case .unreadable: s(S.viewer_photo_unreadable)
-    case nil: nil
-    }
+    note.text =
+      switch missing {
+      case .notHere: s(S.viewer_full_size_not_here)
+      case .inICloud: s(S.viewer_in_icloud)
+      case .unreadable: s(S.viewer_photo_unreadable)
+      case nil: nil
+      }
     note.isHidden = missing == nil
     image.accessibilityValue = note.text
     layoutNote()
@@ -263,7 +265,9 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
       var due = ContinuousClock.now
       while !Task.isCancelled {
         let at = frame
-        let (picture, delay) = await Task.detached(priority: .userInitiated) { (a.image(at).map { UIImage(cgImage: $0) }, a.delay(at)) }.value
+        let (picture, delay) = await Task.detached(priority: .userInitiated) {
+          (a.image(at).map { UIImage(cgImage: $0) }, a.delay(at))
+        }.value
         try? await Task.sleep(until: due, clock: .continuous)
         guard let self, !Task.isCancelled else { return }
         if let picture { image.image = picture }
@@ -398,7 +402,9 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     guard let file, let fitted, sharp == nil, !isSharp, animation == nil else { return }
     let wanted = Int(Double(max(fitted.width, fitted.height)) * Double(zoom.maximumZoomScale))
     sharp = Task { [weak self] in
-      let picture = await Task.detached(priority: .userInitiated) { file.decode(long: wanted, hdr: true).map { UIImage(cgImage: $0) } }.value
+      let picture = await Task.detached(priority: .userInitiated) {
+        file.decode(long: wanted, hdr: true).map { UIImage(cgImage: $0) }
+      }.value
       guard let self, !Task.isCancelled, let picture, zoomed else { return }
       sharp = nil
       isSharp = true

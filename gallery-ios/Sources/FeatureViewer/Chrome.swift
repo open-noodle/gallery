@@ -27,14 +27,14 @@ final class Chrome: UIView {
 
   private let strings: Strings
   private let items: [ViewerItemID: ViewerItem]
-  private let backButton = UIButton(configuration: .glass())
+  let backButton = UIButton(configuration: .glass())
   private let menu = UIButton(configuration: .glass())
-  private let motionButton = UIButton(configuration: .glass())
+  let motionButton = UIButton(configuration: .glass())
   private let title = UILabel(), sub = UILabel()
-  private let titleGlass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
+  let titleGlass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
   private let bar = UIStackView()
   private var buttons: [ViewerBars.Button: UIButton] = [:]
-  private var state: ChromeState?
+  var state: ChromeState?
 
   init(_ strings: Strings, _ items: [ViewerItem]) {
     self.strings = strings
@@ -52,6 +52,8 @@ final class Chrome: UIView {
       l.font = UIFontMetrics(forTextStyle: .subheadline).scaledFont(for: font, maximumPointSize: size * 1.6)
       l.adjustsFontForContentSizeCategory = true
       l.textAlignment = .center
+      l.adjustsFontSizeToFitWidth = true
+      l.minimumScaleFactor = 0.6
       titleGlass.contentView.addSubview(l)
     }
     sub.textColor = .secondaryLabel
@@ -65,10 +67,12 @@ final class Chrome: UIView {
 
   required init?(coder: NSCoder) { nil }
 
+  // Their names grow, in the large content viewer; a symbol that did would leave its button.
   private static let symbol = UIImage.SymbolConfiguration(pointSize: 17, weight: .semibold)
+  private static let light = UIImage.SymbolConfiguration(pointSize: 17, weight: .regular)
 
   private func plain(_ b: UIButton, _ symbol: String, _ label: String) {
-    b.configuration?.image = UIImage(systemName: symbol)
+    b.configuration?.image = UIImage(systemName: symbol, withConfiguration: Self.light)
     b.configuration?.cornerStyle = .capsule
     b.accessibilityLabel = label
     b.showsLargeContentViewer = true
@@ -124,7 +128,7 @@ final class Chrome: UIView {
     motionButton.isHidden = s.motion == nil
     if let on = s.motion {
       let text = strings(on ? S.stop_motion_photo : S.play_motion_photo)
-      motionButton.configuration?.image = UIImage(systemName: on ? "stop.fill" : "play.fill")
+      motionButton.configuration?.image = UIImage(systemName: on ? "stop.fill" : "play.fill", withConfiguration: Self.light)
       motionButton.accessibilityLabel = text
       motionButton.largeContentTitle = text
     }
@@ -220,7 +224,7 @@ final class VideoControls: UIView {
   private let strings: Strings
   private let glass = UIVisualEffectView(effect: UIGlassEffect(style: .regular))
   private let play = UIButton(type: .system), sound = UIButton(type: .system)
-  private let slider = UISlider()
+  let slider = UISlider()
   private let now = UILabel(), total = UILabel()
   private var session: VideoSession?
   /// Touched, so the controls stay.
@@ -252,16 +256,20 @@ final class VideoControls: UIView {
       b.showsLargeContentViewer = true
       b.isPointerInteractionEnabled = true
     }
-    play.addAction(UIAction { [weak self] _ in
-      self?.session?.toggle()
-      self?.onUse()
-    }, for: .touchUpInside)
-    sound.addAction(UIAction { [weak self] _ in
-      guard let self, let s = session else { return }
-      s.sound = s.sound.toggled
-      onSound(s.sound)
-      onUse()
-    }, for: .touchUpInside)
+    play.addAction(
+      UIAction { [weak self] _ in
+        self?.session?.toggle()
+        self?.onUse()
+      }, for: .touchUpInside)
+    sound.addAction(
+      UIAction { [weak self] _ in
+        guard let self, let s = session else { return }
+        s.sound = s.sound.toggled
+        onSound(s.sound)
+        onUse()
+      }, for: .touchUpInside)
+    play.accessibilityLabel = strings(S.play)
+    sound.accessibilityLabel = strings(S.viewer_sound_off)
     for v in [play, now, slider, total, sound] as [UIView] { glass.contentView.addSubview(v) }
     isHidden = true
   }
@@ -277,7 +285,9 @@ final class VideoControls: UIView {
   /// Follows the session for as long as it is the one.
   private func watch() {
     guard let s = session else { return }
-    withObservationTracking { show(s) } onChange: { [weak self] in
+    withObservationTracking {
+      show(s)
+    } onChange: { [weak self] in
       DispatchQueue.main.async {
         MainActor.assumeIsolated { if self?.session === s { self?.watch() } }
       }
@@ -286,11 +296,12 @@ final class VideoControls: UIView {
 
   private func show(_ s: VideoSession) {
     let status = s.status
-    let (symbol, label) = switch status {
-    case .completed: ("arrow.counterclockwise", strings(S.viewer_play_again))
-    case .playing, .buffering: ("pause.fill", strings(S.pause))
-    default: ("play.fill", strings(S.play))
-    }
+    let (symbol, label) =
+      switch status {
+      case .completed: ("arrow.counterclockwise", strings(S.viewer_play_again))
+      case .playing, .buffering: ("pause.fill", strings(S.pause))
+      default: ("play.fill", strings(S.play))
+      }
     play.setImage(UIImage(systemName: symbol), for: .normal)
     play.accessibilityLabel = label
     play.largeContentTitle = label

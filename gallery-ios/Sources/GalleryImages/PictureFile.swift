@@ -43,7 +43,8 @@ public struct PictureFile: Sendable {
   public var info: Info? { source.flatMap(Self.info) }
 
   private static func info(_ s: CGImageSource) -> Info? {
-    guard let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any], let w = p[kCGImagePropertyPixelWidth] as? Int,
+    guard let p = CGImageSourceCopyPropertiesAtIndex(s, 0, nil) as? [CFString: Any],
+      let w = p[kCGImagePropertyPixelWidth] as? Int,
       let h = p[kCGImagePropertyPixelHeight] as? Int, w > 0, h > 0
     else { return nil }
     let turned = (p[kCGImagePropertyOrientation] as? Int ?? 1) > 4
@@ -53,7 +54,8 @@ public struct PictureFile: Sendable {
     let inParts = (type == "public.jpeg" && !progressive) || type == "public.heic" || type == "public.heif"
     let count = CGImageSourceGetCount(s)
     let frames = count > 1 && isSequence(type) ? count : 1
-    return Info(width: turned ? h : w, height: turned ? w : h, frames: frames, isSafe: isSafe(w, h, inParts: inParts, frames: frames))
+    return Info(
+      width: turned ? h : w, height: turned ? w : h, frames: frames, isSafe: isSafe(w, h, inParts: inParts, frames: frames))
   }
 
   static func isSafe(_ w: Int, _ h: Int, inParts: Bool, frames: Int) -> Bool {
@@ -122,10 +124,22 @@ public final class PictureAnimation: @unchecked Sendable {
 
   private static var families: [(CFString, CFString, CFString, CFString)] {
     [
-      (kCGImagePropertyGIFDictionary, kCGImagePropertyGIFLoopCount, kCGImagePropertyGIFUnclampedDelayTime, kCGImagePropertyGIFDelayTime),
-      (kCGImagePropertyPNGDictionary, kCGImagePropertyAPNGLoopCount, kCGImagePropertyAPNGUnclampedDelayTime, kCGImagePropertyAPNGDelayTime),
-      (kCGImagePropertyWebPDictionary, kCGImagePropertyWebPLoopCount, kCGImagePropertyWebPUnclampedDelayTime, kCGImagePropertyWebPDelayTime),
-      (kCGImagePropertyHEICSDictionary, kCGImagePropertyHEICSLoopCount, kCGImagePropertyHEICSUnclampedDelayTime, kCGImagePropertyHEICSDelayTime)
+      (
+        kCGImagePropertyGIFDictionary, kCGImagePropertyGIFLoopCount, kCGImagePropertyGIFUnclampedDelayTime,
+        kCGImagePropertyGIFDelayTime
+      ),
+      (
+        kCGImagePropertyPNGDictionary, kCGImagePropertyAPNGLoopCount, kCGImagePropertyAPNGUnclampedDelayTime,
+        kCGImagePropertyAPNGDelayTime
+      ),
+      (
+        kCGImagePropertyWebPDictionary, kCGImagePropertyWebPLoopCount, kCGImagePropertyWebPUnclampedDelayTime,
+        kCGImagePropertyWebPDelayTime
+      ),
+      (
+        kCGImagePropertyHEICSDictionary, kCGImagePropertyHEICSLoopCount, kCGImagePropertyHEICSUnclampedDelayTime,
+        kCGImagePropertyHEICSDelayTime
+      )
     ]
   }
 
