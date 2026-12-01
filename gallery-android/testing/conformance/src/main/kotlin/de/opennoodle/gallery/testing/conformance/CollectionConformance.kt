@@ -9,13 +9,13 @@ import de.opennoodle.gallery.core.api.PeopleFilter
 import de.opennoodle.gallery.core.api.ServerList
 import de.opennoodle.gallery.core.api.ServerListState
 import de.opennoodle.gallery.core.api.ServerMember
+import de.opennoodle.gallery.core.api.ServerPerson
 import de.opennoodle.gallery.core.api.ServerSpace
 import de.opennoodle.gallery.core.api.ServerUser
 import de.opennoodle.gallery.core.api.SessionPort
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.SpaceActivity
-import de.opennoodle.gallery.core.api.SpacePerson
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AlbumRole
@@ -75,7 +75,9 @@ class SaidLists : CollectionLists {
   override fun space(id: RemoteId): Said<ServerSpace> = of("space $id")
   override fun members(space: RemoteId): Said<List<ServerMember>> = of("members $space")
   override fun activity(space: RemoteId): Said<List<SpaceActivity>> = of("activity $space")
-  override fun people(space: RemoteId, filter: PeopleFilter): Said<List<SpacePerson>> = of("people $space $filter")
+  override fun people(space: RemoteId?, filter: PeopleFilter): Said<List<ServerPerson>> = of("people $space $filter")
+  override fun person(space: RemoteId, id: RemoteId): Said<ServerPerson> = of("person $space $id")
+  override fun photosOf(space: RemoteId, person: RemoteId): Said<List<RemoteId>> = of("photos $space $person")
   override fun albumLinks(album: RemoteId): Said<List<AlbumLink>> = of("links $album")
 }
 

@@ -9,6 +9,7 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SpaceRole
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.Flow
+import java.time.LocalDate
 
 // Albums and spaces. What is read here is what was synced, so it is all there without the server (4.12); what only the server
 // knows is added where it has said it, see [CollectionLists]. Times are epoch milliseconds.
@@ -245,6 +246,12 @@ sealed interface CollectionChange {
   /** What is in it moves one level up. */
   data class DeleteFolder(val space: RemoteId, val folder: RemoteId) : CollectionChange
 
+  /**
+   * Null leaves a thing as it is; an empty [name] takes it away. The viewer's own person is theirs to edit, one of a space its
+   * editors': each has its endpoint, and neither takes the other's.
+   */
+  data class EditPerson(val person: PersonRef, val name: String? = null, val birthDate: LocalDate? = null) : CollectionChange
+
   /** Null is the space itself. */
   data class MoveSpaceAlbum(val space: RemoteId, val album: RemoteId, val folder: RemoteId?) : CollectionChange
 }
@@ -277,8 +284,10 @@ fun folderProblem(error: AppError?): FolderProblem? {
   }
 }
 
-/** Albums and spaces; people come with slice 22. */
+/** Albums, spaces and people. */
 interface CollectionsPort {
+  val people: PeopleCollection
+
   /**
    * Every album the viewer owns or is a member of. [sortAlbums] orders them. Opened again it begins with what it was last, as does
    * [spaces], unless the user has changed something since.
@@ -366,8 +375,14 @@ interface CollectionLists {
   /** Newest first, in pages. */
   fun activity(space: RemoteId): ServerList<List<SpaceActivity>>
 
-  /** In pages of the server's order. */
-  fun people(space: RemoteId, filter: PeopleFilter = PeopleFilter.All): ServerList<List<SpacePerson>>
+  /** All of them: the lists of people are sorted here, and half of one cannot be. With a [space] its own. */
+  fun people(space: RemoteId?, filter: PeopleFilter = PeopleFilter.All): ServerList<List<ServerPerson>>
+
+  /** One of a space. */
+  fun person(space: RemoteId, id: RemoteId): ServerList<ServerPerson>
+
+  /** The photos of one of a space. */
+  fun photosOf(space: RemoteId, person: RemoteId): ServerList<List<RemoteId>>
 
   /** The spaces an album of the viewer's own is in. The server tells nobody else. */
   fun albumLinks(album: RemoteId): ServerList<List<AlbumLink>>
@@ -381,6 +396,12 @@ object CollectionTopics {
   const val SPACES = "spaces"
   const val USERS = "users"
 
+  /** Every list of people: one name may show in several, because spaces share them. */
+  const val PEOPLE = "people"
+
+  /** The list of everybody, which spaces are part of. */
+  const val EVERYBODY = "everybody"
+
   fun space(id: RemoteId) = "space:$id"
   fun members(space: RemoteId) = "members:$space"
   fun activity(space: RemoteId) = "activity:$space"
@@ -393,24 +414,26 @@ object CollectionTopics {
     is CollectionChange.RemoveAlbumUser,
     -> emptySet()
     is CollectionChange.DeleteAlbum -> setOf(SPACES)
-    is CollectionChange.CreateSpace, is CollectionChange.DeleteSpace, is CollectionChange.LeaveSpace, is CollectionChange.SpaceViewed -> setOf(SPACES)
+    is CollectionChange.CreateSpace, is CollectionChange.SpaceViewed -> setOf(SPACES)
+    is CollectionChange.DeleteSpace, is CollectionChange.LeaveSpace -> setOf(SPACES, EVERYBODY)
     is CollectionChange.EditSpace -> setOf(SPACES, space(change.space), activity(change.space))
-    is CollectionChange.ShowSpaceInTimeline -> setOf(members(change.space))
+    is CollectionChange.ShowSpaceInTimeline -> setOf(members(change.space), EVERYBODY)
     is CollectionChange.AddSpaceMembers -> membership(change.space)
     is CollectionChange.RemoveSpaceMember -> membership(change.space)
     is CollectionChange.SetSpaceRole -> membership(change.space)
     is CollectionChange.SetMemberPermission -> setOf(SPACES, space(change.space))
-    is CollectionChange.LinkAlbums -> setOf(SPACES, space(change.space), activity(change.space)) + change.albums.map(::albumLinks)
-    is CollectionChange.UnlinkAlbum -> setOf(SPACES, space(change.space), activity(change.space), albumLinks(change.album))
+    is CollectionChange.LinkAlbums -> photosOf(change.space) + change.albums.map(::albumLinks)
+    is CollectionChange.UnlinkAlbum -> photosOf(change.space) + albumLinks(change.album)
     is CollectionChange.CreateSpaceAlbum -> setOf(SPACES, space(change.space), activity(change.space))
     is CollectionChange.ShowAlbumInSpace -> setOf(SPACES, space(change.space), albumLinks(change.album))
+    is CollectionChange.EditPerson -> setOfNotNull(PEOPLE, change.person.space?.let(::activity))
     is CollectionChange.HideAlbumFromMyTimeline, is CollectionChange.CreateFolder, is CollectionChange.RenameFolder, is CollectionChange.MoveFolder,
     is CollectionChange.DeleteFolder, is CollectionChange.MoveSpaceAlbum,
     -> emptySet()
   }
 
   /** Photos came or went. */
-  fun photosOf(space: RemoteId) = setOf(SPACES, space(space), members(space), activity(space), people(space))
+  fun photosOf(space: RemoteId) = setOf(SPACES, space(space), members(space), activity(space), people(space), EVERYBODY)
 
   private fun membership(space: RemoteId) = setOf(SPACES, space(space), members(space), activity(space))
 }

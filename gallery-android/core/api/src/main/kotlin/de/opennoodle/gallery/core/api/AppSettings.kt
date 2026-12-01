@@ -14,6 +14,8 @@ data class AppSettings(
   val spacesInDock: Boolean = true,
   val haptics: Boolean = true,
   val readOnly: Boolean = false,
+  val peopleSort: PeopleSort = PeopleSort.PhotoCount,
+  val peopleFilter: PeopleFilter = PeopleFilter.All,
 )
 
 @Serializable

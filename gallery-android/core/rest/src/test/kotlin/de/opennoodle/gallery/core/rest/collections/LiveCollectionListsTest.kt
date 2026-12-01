@@ -215,7 +215,7 @@ class LiveCollectionListsTest {
       200 to when {
         "members" in call -> """[{"userId":"$id"},{"name":"x"},{"userId":"$id","role":"archivist","joinedAt":"then","contributionCount":"many","showInTimeline":"yes","avatarColor":null},7,null]"""
         "activities" in call -> """[{"id":"$id"},{"type":"x"},{"id":"$id","type":"later_kind","createdAt":"2026-01-01T00:00:00.000Z","data":[1]}]"""
-        "people" in call -> """[{"id":"$id"},{"name":"x"},{"id":"$id","name":"Rex","type":"pet","birthDate":"2020-02-03","assetCount":4,"isFavorite":true,"updatedAt":"2026-01-01T00:00:00.000Z"}]"""
+        "people" in call -> """[{"id":"00000000-0000-4000-8000-0000000000aa"},{"name":"x"},{"id":"$id","name":"Rex","type":"pet","birthDate":"2020-02-03","assetCount":4,"isFavorite":true,"updatedAt":"2026-01-01T00:00:00.000Z"}]"""
         "albums" in call -> """{"sharedSpaceLinks":[{"spaceId":"$id"},{"spaceName":"x"}]}"""
         "users" in call -> """[{"id":"$id"},{"name":"x"}]"""
         call.endsWith("shared-spaces") -> """[{"id":"$id","createdById":"$id"},{"id":"$id"},{"createdById":"$id"},{"id":"$id","createdById":"$id","name":null,"members":"none","recentAssetIds":["x",1],"memberManagement":{},"lastContributor":{"id":"x"},"later":{"a":1}}]"""
@@ -268,8 +268,8 @@ class LiveCollectionListsTest {
       val lists = test.answering { call -> 200 to (offset(call) until minOf(offset(call) + 100, total)).joinToString(",", "[", "]") { person(it) } }
       val list = lists.people(RemoteId(1, 2), PeopleFilter.People)
       list.read()
-      while (list.state.value.hasMore) assertNull(list.loadMore())
       assertEquals(total, list.state.value.value!!.size)
+      assertFalse(list.state.value.hasMore)
       assertEquals("$total", pages, test.calls.size)
       for (call in test.calls) assertTrue(call, "limit=100" in call && "withHidden=false" in call && "type=person" in call)
       test.close()
@@ -283,6 +283,108 @@ class LiveCollectionListsTest {
     lists.people(RemoteId(1, 2), PeopleFilter.Pets).read()
     assertEquals(listOf(false, true), calls.map { "type=pet" in it })
     assertFalse("type" in calls[0])
+  }
+
+  @Test
+  fun `a server that never ends its pages is left after a hundred, and one that repeats itself lists nobody twice`() = runBlocking {
+    val lists = answering { call -> 200 to (0 until 100).joinToString(",", "[", "]") { person(offset(call) / 200 * 200 + it) } }
+    val people = lists.people(RemoteId(1, 2)).read()
+    assertEquals(100, calls.size)
+    assertEquals(people.map { it.id }.distinct(), people.map { it.id })
+    assertEquals(5_000, people.size)
+  }
+
+  // Everybody (`person_api_repository_test.dart`)
+
+  private fun everybody(vararg people: String, more: Boolean? = false) = """{"people":${people.joinToString(",", "[", "]")},"total":1,"hidden":0${if (more == null) "" else ",\"hasNextPage\":$more"}}"""
+  private fun page(call: String) = call.substringAfter("page=").substringBefore("&").toInt()
+  private val rex = "00000000-0000-4000-8000-0000000000aa"
+  private val space = "00000000-0000-4000-8000-0000000000bb"
+
+  @Test
+  fun `everybody is asked for with the people of spaces and without the hidden, a thousand at a time, until there are no more`() = runBlocking {
+    val lists = answering { call -> 200 to everybody(person(page(call)), more = page(call) < 3) }
+    assertEquals(listOf("p1", "p2", "p3"), lists.people(null).read().map { it.name })
+    assertEquals((1..3).map { "/people?withSharedSpaces=true&withHidden=false&page=$it&size=1000" }, calls.toList())
+  }
+
+  @Test
+  fun `the filter is on every page, and what an older server lists all the same is left out`() = runBlocking {
+    for ((filter, names) in listOf(PeopleFilter.Pets to listOf("Rex"), PeopleFilter.People to listOf("p1", "p2"))) {
+      val test = LiveCollectionListsTest()
+      val lists = test.answering { call -> 200 to everybody(person(page(call)), """{"id":"$rex","name":"Rex","type":"pet"}""", more = page(call) < 2) }
+      assertEquals(names, lists.people(null, filter).read().map { it.name })
+      assertEquals(listOf(true, true), test.calls.map { "type=${if (filter == PeopleFilter.Pets) "pet" else "person"}" in it })
+      test.close()
+      val ofSpace = LiveCollectionListsTest()
+      val rows = ofSpace.answering { 200 to """[${person(1)},{"id":"$rex","name":"Rex","type":"pet"}]""" }.people(RemoteId(1, 2), filter).read()
+      assertEquals(names.take(1), rows.map { it.name })
+      ofSpace.close()
+    }
+  }
+
+  @Test
+  fun `an empty page ends it, whatever it says, and so does one that does not say`() = runBlocking {
+    for ((body, count) in listOf(everybody(more = true) to 1, everybody(person(1), more = null) to 1, everybody(person(1), more = true) to 100)) {
+      val test = LiveCollectionListsTest()
+      test.answering { 200 to body }.people(null).read()
+      assertEquals(body, count, test.calls.size)
+      test.close()
+    }
+  }
+
+  @Test
+  fun `a profile of a space says so, anything else is the viewer's own, and nobody hidden is listed`() = runBlocking {
+    val lists = answering {
+      200 to everybody(
+        """{"id":"$rex","name":"Rex","type":"pet","isFavorite":true,"numberOfAssets":7,"birthDate":"2020-02-03","updatedAt":"2026-01-01T00:00:00.000Z","primaryProfile":{"type":"space-person","id":"$rex","spaceId":"$space"}}""",
+        """{"id":"00000000-0000-4000-8000-000000000001","name":"own","primaryProfile":{"type":"user-person","id":"00000000-0000-4000-8000-000000000001"}}""",
+        """{"id":"00000000-0000-4000-8000-000000000002","name":null,"primaryProfile":null,"isHidden":false}""",
+        """{"id":"00000000-0000-4000-8000-000000000003","name":"hidden","isHidden":true}""",
+        """{"name":"nobody"}""",
+      )
+    }
+    val people = lists.people(null).read()
+    assertEquals(listOf("Rex", "own", ""), people.map { it.name })
+    assertEquals(listOf(RemoteId.parse(space), null, null), people.map { it.space })
+    assertEquals(listOf(7, null, null), people.map { it.photos })
+    assertEquals(listOf(true, false, false), people.map { it.isFavorite })
+    assertEquals(listOf(Instant.parse("2026-01-01T00:00:00Z").toEpochMilli(), null, null), people.map { it.updatedAt })
+    assertEquals("2020-02-03", people[0].toPerson().birthDate.toString())
+  }
+
+  // One of a space
+
+  @Test
+  fun `one of a space is read by both its ids, and is gone where the server has no such person`() = runBlocking {
+    val lists = answering { call -> if ("assets" in call) 200 to """["$rex",1,"x"]""" else 200 to """{"id":"$rex","name":"Rex","assetCount":2}""" }
+    val id = RemoteId.parse(rex)!!
+    val of = RemoteId.parse(space)!!
+    assertEquals(listOf("Rex", of, 2), lists.person(of, id).read().run { listOf(name, this.space, photos) })
+    assertEquals(listOf(id), lists.photosOf(of, id).read())
+    assertEquals(listOf("/shared-spaces/$space/people/$rex", "/shared-spaces/$space/people/$rex/assets"), calls.toList())
+
+    for ((code, error) in listOf(400 to AppError.Gone, 404 to AppError.Gone, 403 to AppError.Forbidden, 500 to AppError.Unreachable)) {
+      val test = LiveCollectionListsTest()
+      val refusing = test.answering { code to """{"message":"Person not found"}""" }
+      assertEquals("$code", error, refusing.person(of, id).refresh())
+      assertEquals("$code", error, refusing.photosOf(of, id).refresh())
+      test.close()
+    }
+    val test = LiveCollectionListsTest()
+    assertEquals("hidden since", AppError.Gone, test.answering { 200 to """{"id":"$rex","isHidden":true}""" }.person(of, id).refresh())
+    test.close()
+  }
+
+  @Test
+  fun `a server without spaces has people, and none of a space`() = runBlocking {
+    everything = Capabilities(Capability.entries.toSet() - Capability.SharedSpaces, true)
+    val lists = answering { 200 to everybody(person(1)) }
+    assertEquals(1, lists.people(null).read().size)
+    for (list in listOf(lists.people(RemoteId(1, 2)), lists.person(RemoteId(1, 2), RemoteId(1, 3)), lists.photosOf(RemoteId(1, 2), RemoteId(1, 3)))) {
+      assertEquals(AppError.Unsupported, list.refresh())
+    }
+    assertEquals(1, calls.size)
   }
 
   @Test
