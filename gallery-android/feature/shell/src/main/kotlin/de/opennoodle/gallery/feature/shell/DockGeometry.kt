@@ -1,0 +1,60 @@
+package de.opennoodle.gallery.feature.shell
+
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.unit.dp
+
+internal val DockSide = 20.dp
+internal val TabHeight = 64.dp
+internal val RowHeight = 46.dp
+internal val RowGap = 10.dp
+internal val FoldSize = 56.dp
+
+/** A phone's dock on a wide screen, and a tablet's, which is small enough to stay. */
+internal val DockWidth = 560.dp
+internal val SteadyDockWidth = 480.dp
+
+/**
+ * Where the dock's pieces are, in pixels of its box, from its start. All of it hangs on three values: [fold] from the two
+ * rows (0) to one (1), and [searching] while search has the row to itself. [places] counts the search button.
+ */
+internal class DockGeometry(val width: Float, val places: Int, private val hasSearch: Boolean, density: Float) {
+  private val tabHeight = TabHeight.value * density
+  private val rowHeight = RowHeight.value * density
+  private val gap = RowGap.value * density
+  private val circle = FoldSize.value * density
+  private val inset = 6 * density
+
+  val height = tabHeight + gap + rowHeight
+  val slot = width / places
+
+  private fun barHeight(fold: Float) = mix(tabHeight, circle, fold)
+
+  /** The pill of the tabs, and the circle it becomes. */
+  fun tabs(fold: Float) = Rect(0f, height - barHeight(fold), mix(width, circle, fold), height)
+
+  /** The last place, which leaves the pill and becomes a circle of its own. In search it goes. */
+  fun search(fold: Float, searching: Float) = Rect(
+    mix(width - slot, width - circle + searching * circle, fold), height - barHeight(fold), width + searching * circle * .4f, height,
+  )
+
+  /** Years, Months, All. Without a search button it reaches the end of the dock, as it does in search. */
+  fun row(fold: Float, searching: Float): Rect {
+    val top = mix(0f, height - circle / 2 - rowHeight / 2, fold)
+    val end = mix(width - circle - gap, width, if (hasSearch) searching else 1f)
+    return Rect(mix(0f, circle + gap, fold), top, mix(width, end, fold), top + rowHeight)
+  }
+
+  /** What a finger can press of one place. The tabs meet in the circle. */
+  fun place(index: Int, fold: Float): Rect {
+    val last = hasSearch && index == places - 1
+    val center = mix(slot * (index + .5f), if (last) width - circle / 2 else circle / 2, fold)
+    val half = mix(slot, circle, fold) / 2
+    return Rect(center - half, height - barHeight(fold), center + half, height)
+  }
+
+  /** The highlight under the selected tab, [at] a place or between two. It shrinks away into the circle. */
+  fun highlight(at: Float, fold: Float) =
+    Rect(at * slot * (1 - fold) + inset, height - tabHeight + inset, at * slot * (1 - fold) + slot - inset, height - inset)
+}
+
+internal fun mix(a: Float, b: Float, f: Float) = a + (b - a) * f

@@ -1,0 +1,180 @@
+package de.opennoodle.gallery.feature.shell
+
+import android.view.View
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.DarkMode
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
+import androidx.compose.ui.test.ForcedSize
+import androidx.compose.ui.test.LayoutDirection
+import androidx.compose.ui.test.Locales
+import androidx.compose.ui.test.then
+import androidx.compose.ui.text.intl.LocaleList
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.core.model.Capabilities
+import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.model.Navigation
+import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.shell.BackLayer
+import de.opennoodle.gallery.ui.design.shell.DisplayGroup
+import de.opennoodle.gallery.ui.design.shell.DisplayOption
+import de.opennoodle.gallery.ui.design.shell.DisplayOptions
+import de.opennoodle.gallery.ui.design.shell.Grouping
+import de.opennoodle.gallery.ui.design.shell.GroupingControl
+import de.opennoodle.gallery.ui.design.shell.OnBack
+import de.opennoodle.gallery.ui.design.shell.TabHost
+import de.opennoodle.gallery.ui.design.shell.TabPage
+import de.opennoodle.gallery.ui.design.shell.TabTap
+import de.opennoodle.gallery.ui.design.shell.foldsDock
+import de.opennoodle.gallery.ui.design.strings.ProvideStrings
+import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
+import de.opennoodle.gallery.ui.design.theme.ColorPreset
+import de.opennoodle.gallery.ui.design.theme.GalleryTheme
+import de.opennoodle.gallery.ui.design.theme.ThemeSettings
+import de.opennoodle.gallery.ui.motion.Haptics
+import de.opennoodle.gallery.ui.motion.LocalHaptics
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.MotionPolicy
+import org.robolectric.Shadows.shadowOf
+
+val Phone = DpSize(412.dp, 915.dp)
+val PhoneLying = DpSize(915.dp, 412.dp)
+val Tablet = DpSize(800.dp, 1280.dp)
+
+val Gallery = Capabilities(setOf(Capability.SharedSpaces), loaded = true)
+val Stock = Capabilities(emptySet(), loaded = true)
+
+/** A window, as a person may have set it up. */
+@Composable
+fun Window(
+  size: DpSize = Phone,
+  dark: Boolean = false,
+  fontScale: Float = 1f,
+  language: String = "en",
+  reduced: Boolean = false,
+  onView: (View) -> Unit = {},
+  content: @Composable () -> Unit,
+) {
+  val rtl = language in setOf("ar", "he")
+  DeviceConfigurationOverride(
+    DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.FontScale(fontScale) then
+      DeviceConfigurationOverride.DarkMode(dark) then DeviceConfigurationOverride.Locales(LocaleList(language)) then
+      DeviceConfigurationOverride.LayoutDirection(if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr),
+  ) {
+    val view = LocalView.current
+    onView(view)
+    ProvideStrings(rememberStringsLoader()) {
+      CompositionLocalProvider(LocalMotionPolicy provides if (reduced) MotionPolicy.Reduced else MotionPolicy.Full, LocalHaptics provides Haptics(view)) {
+        GalleryTheme(ThemeSettings(preset = ColorPreset.Indigo)) { Box(Modifier.testTag("window")) { content() } }
+      }
+    }
+  }
+}
+
+val View.lastHaptic: Int get() = shadowOf(this).lastHapticFeedbackPerformed()
+
+class FakeGrouping : GroupingControl {
+  override var current by mutableStateOf(Grouping.All)
+  override fun choose(grouping: Grouping) {
+    current = grouping
+  }
+}
+
+/** The shell with pages that only count. What a test changes is seen at once. */
+class ShellStage {
+  var navigation by mutableStateOf(Navigation())
+  var capabilities by mutableStateOf(Gallery)
+  var readOnly by mutableStateOf(false)
+  var spacesInDock by mutableStateOf(true)
+  var connection by mutableStateOf(Connection.Fine)
+  var syncing by mutableStateOf(false)
+  var backup by mutableStateOf<BackupSlot?>(null)
+  var hasNotice by mutableStateOf(false)
+  var hasSearch by mutableStateOf(false)
+  var selecting by mutableStateOf(false)
+  var grouping by mutableStateOf<FakeGrouping?>(FakeGrouping())
+  var display by mutableStateOf<DisplayOptions?>(null)
+  var accounts = 0
+
+  /** What a page's text is drawn with. */
+  var ink: Color? = null
+  val taps = mutableListOf<Pair<Tab, TabTap>>()
+  val hosts = mutableMapOf<Tab, TabHost>()
+  val composed = mutableSetOf<Tab>()
+
+  val actions = object : ShellActions {
+    override fun navigate(change: (Navigation) -> Navigation) {
+      navigation = change(navigation)
+    }
+    override fun openAccount() {
+      accounts++
+    }
+    override fun toggleReadOnly() {
+      readOnly = !readOnly
+      if (readOnly) navigation = navigation.readOnly()
+    }
+  }
+
+  private val pages = Tab.entries.map { tab -> TabPage(tab) { Page(it) } }
+
+  @Composable
+  private fun Page(host: TabHost) {
+    hosts[host.tab] = host
+    composed += host.tab
+    ink = LocalContentColor.current
+    LaunchedEffect(host) { host.taps.collect { taps += host.tab to it } }
+    if (host.tab == Tab.Photos) LaunchedEffect(grouping, display, selecting) {
+      host.grouping = grouping
+      host.display = display
+      host.selecting = selecting
+    }
+    OnBack(BackLayer.Selection, host.tab == Tab.Photos && selecting && host.isShown) { selecting = false }
+    val list = rememberLazyListState()
+    LazyColumn(Modifier.fillMaxSize().testTag("list:${host.tab}").foldsDock(host.dock, list), list) {
+      item { Spacer(Modifier.height(host.room.top)) }
+      items(60) { Box(Modifier.fillMaxWidth().height(80.dp).background(if (it % 2 == 0) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.surface)) { Text("${host.tab} $it") } }
+      item { Spacer(Modifier.height(host.room.bottom)) }
+    }
+  }
+
+  @Composable
+  fun Show() = Shell(
+    ShellState(navigation, capabilities, Policy(readOnly = readOnly), spacesInDock, connection, syncing, AccountMark("Anna", "pink", null, backup, hasNotice)),
+    ShellContent(pages, if (hasSearch) SearchPage { Box(Modifier.fillMaxSize().testTag("search").background(MaterialTheme.colorScheme.surface)) } else null) { shown, beside ->
+      Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { Text("${shown.page.route} ${shown.section?.route} $beside") }
+    },
+    actions,
+  )
+
+  fun options(narrowed: Boolean = false) = DisplayOptions(
+    listOf(
+      DisplayGroup("Shown", listOf(DisplayOption("Everything", Icons.Photos, !narrowed, true) { }, DisplayOption("Mine", Icons.Person, narrowed, true) { })),
+      DisplayGroup(null, listOf(DisplayOption("Headings", Icons.Albums, false, false) { })),
+    ),
+    narrowed = narrowed,
+  )
+}

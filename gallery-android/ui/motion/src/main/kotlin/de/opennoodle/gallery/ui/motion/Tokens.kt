@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.ui.motion
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.spring
@@ -7,7 +9,10 @@ import androidx.compose.animation.core.tween
 
 /** A spring of spec 6.2. Views read [damping] and [stiffness]; Compose asks [MotionPolicy] for a spec. */
 enum class Spring(val damping: Float, val stiffness: Float) {
-  /** Viewer open and close, double-tap zoom, details, album and space open. */
+  /** A photo opening and closing. */
+  Flight(.64f, 1050f),
+
+  /** Double-tap zoom, details, album and space open. */
   Photo(.82f, 380f),
 
   /** Pinch settle, scrubber. */
@@ -61,3 +66,6 @@ enum class Duration(val millis: Int) {
 
 /** Between two copies of a [Duration.Send]. */
 const val SEND_STAGGER_MILLIS = 28
+
+/** How a predictive back gesture's progress becomes movement: the platform's curve. */
+val BackCurve: Easing = CubicBezierEasing(.1f, .1f, 0f, 1f)

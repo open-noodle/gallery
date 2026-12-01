@@ -84,6 +84,24 @@ Gallery needs. Streams recorded from the Flutter app: `fixtures/sync`.
 `core:db` keeps the rows, both behind ports of `core:api`. Its tests run on the JVM against the real database and `Phone`, which has
 the media store's habits as they were measured. A rule about the store itself is tested in `core:media` on an emulator.
 
+## Shell
+
+`feature:shell` shows what the slices register and knows none of it. A slice changes `app/Registry.kt` and `Destination` in
+`AppContent.kt`, not the shell:
+
+- **A tab's page** is a `TabPage(Tab.X) { host -> … }` in `Registry.tabs()`, built on `ui:design`'s `shell` package only. It leaves
+  `host.room` free, reports its scrolling (`Modifier.foldsDock`, or `host.dock` from a view of its own), and may set `host.title`,
+  `actions`, `grouping`, `display` and `selecting`. `host.taps`: `again` scrolls to the top, every tap asks server lists again.
+  `host.isShown` pauses what nobody sees. `host.policy` says what read-only mode leaves.
+- **A page** is a `Route` (listed in `Registry.canOpen`, so that links to it open) and a branch of `Destination`; `host.open(route)`.
+- **Back**: `OnBack` or `OnBackGesture` with the layer (4.8). Never `BackHandler`: the order would be the order of composition.
+- Search: `Registry.search()`. Backup: `BackupSlot` for the header's picture and the account sheet; other rows there: `AccountRow`.
+- **A setting of the device** is a field of `AppSettings` with its default; a wide window's settings show `Route.sections` beside
+  their list.
+- Screens are tested on the JVM (`gallery.ui-test`): semantics, motion with a stopped clock, and pictures in `src/test/pictures`,
+  drawn anew with `./gradlew :feature:x:testDebugUnitTest -Pgallery.recordPictures`. `bench`'s `ShellTest` is the rest, on an emulator of one's own.
+- `app/src/main/assets/licenses.tsv` is what the release contains: `./gradlew :app:recordLicenses` after a change of dependencies.
+
 ## Timelines and pictures
 
 `TimelinePort` opens a `TimelineSource` per `TimelineScope`; `core:db`'s `ScopeTimelines` holds one query per scope and

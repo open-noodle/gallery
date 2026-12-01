@@ -24,6 +24,8 @@ uiautomator = "2.4.1"
 baselineProfile = "1.5.0"
 profileInstaller = "1.4.1"
 metrics = "1.0.0"
+robolectric = "4.18.1"
+roborazzi = "1.80.0"
 
 [libraries]
 agp = { module = "com.android.tools.build:gradle", version.ref = "agp" }
@@ -63,6 +65,9 @@ icu4j = { module = "com.ibm.icu:icu4j", version.ref = "icu4j" }
 
 junit = { module = "junit:junit", version.ref = "junit" }
 androidx-junit = { module = "androidx.test.ext:junit", version.ref = "androidxJunit" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
+roborazzi = { module = "io.github.takahirom.roborazzi:roborazzi", version.ref = "roborazzi" }
+roborazzi-compose = { module = "io.github.takahirom.roborazzi:roborazzi-compose", version.ref = "roborazzi" }
 test-runner = { module = "androidx.test:runner", version.ref = "testRunner" }
 uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
 metrics-performance = { module = "androidx.metrics:metrics-performance", version.ref = "metrics" }
