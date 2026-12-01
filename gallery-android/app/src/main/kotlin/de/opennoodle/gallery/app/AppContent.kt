@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -14,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -43,6 +45,8 @@ import de.opennoodle.gallery.feature.connect.ConnectFrame
 import de.opennoodle.gallery.feature.connect.ConnectModel
 import de.opennoodle.gallery.feature.connect.ConnectScreen
 import de.opennoodle.gallery.feature.connect.Step
+import de.opennoodle.gallery.feature.memories.LocalMemoryStage
+import de.opennoodle.gallery.feature.memories.MemoryPlayer
 import de.opennoodle.gallery.feature.people.PeopleModel
 import de.opennoodle.gallery.feature.people.PeoplePage
 import de.opennoodle.gallery.feature.people.PersonModel
@@ -125,6 +129,7 @@ private fun SignedIn(
   val known by core.account.facts.collectAsStateWithLifecycle()
   val file by core.account.picture.collectAsStateWithLifecycle()
   var account by rememberSaveable { mutableStateOf(false) }
+  val isAccountOpen by rememberUpdatedState(account)
   val picture = rememberAvatar(file)
   val user = core.sessions.secret?.user
   val name = known.user?.name?.ifEmpty { null } ?: user?.name.orEmpty()
@@ -132,7 +137,13 @@ private fun SignedIn(
   val policy = Policy(readOnly = settings.readOnly)
   val capabilities = remember(facts) { facts.capabilities() }
   val notice = VersionNotice.of(facts, APP_VERSIONS, known.user?.isAdmin ?: user?.isAdmin ?: false)
-  val content = remember(page) { ShellContent(Registry.tabs { core }, Registry.search(), page) }
+  val stage = rememberMemories(core, model, activity)
+  val content = remember(page, stage) {
+    ShellContent(
+      Registry.tabs { core }, Registry.search(),
+      over = { host -> MemoryPlayer(stage, covered = isAccountOpen) { host.covers = it } }, page,
+    )
+  }
   val toggleReadOnly = remember(core, model) { { setReadOnly(core, model, !core.appSettings.state.value.readOnly) } }
   val actions = remember(model) {
     object : ShellActions {
@@ -143,13 +154,13 @@ private fun SignedIn(
       override fun toggleReadOnly() = toggleReadOnly()
     }
   }
-  Shell(
+  CompositionLocalProvider(LocalMemoryStage provides stage) { Shell(
     ShellState(
       navigation, capabilities, policy, settings.spacesInDock, Connection.of(link), syncing,
       AccountMark(name, color, picture, backup = null, hasNotice = notice != null),
     ),
     content, actions, modifier,
-  )
+  ) }
   LaunchedEffect(core) { core.linkPhotos.keepOnly(navigation) }
   val sheet = remember(core, activity) { AccountSheetModel(graph, core, model, activity, toggleReadOnly) }
   if (account) {
@@ -297,8 +308,9 @@ private fun Destination(
       val person = remember(core, route) { PersonModel(scope, core.collections, core.timelines, core.collectionContext, PersonRef(route.id, route.space)) }
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave)
     }
+    Route.Memories, is Route.Memory -> MemoryDestination(route, core, leave)
     // Destinations arrive with their slices.
-    Route.Connect, is Route.Asset, is Route.Album, is Route.Space, is Route.Memory ->
+    Route.Connect, is Route.Asset, is Route.Album, is Route.Space ->
       LaunchedEffect(id) { leave() }
   }
 }

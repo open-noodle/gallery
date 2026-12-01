@@ -108,7 +108,7 @@ class OverHost {
 }
 
 /** What the slices have registered. Back reaches [over] first. */
-class ShellContent(val tabs: List<TabPage>, val search: SearchPage?, val page: DrawPage, val over: (@Composable (OverHost) -> Unit)? = null)
+class ShellContent(val tabs: List<TabPage>, val search: SearchPage?, val over: (@Composable (OverHost) -> Unit)? = null, val page: DrawPage)
 
 /** Everything of a session: tabs, bar, header, and the pages above them. Keyed by the session, so nothing of one outlives it. */
 @Composable

@@ -93,15 +93,22 @@ class MemoryStage(
     if (play === one) play = null
   }
 
-  /** What a link or a widget leads to: one that was synced, or with no [id] today's. */
-  suspend fun follow(id: RemoteId?) {
-    val found = if (id == null) withTimeoutOrNull(LINK_MS) { memories.lane.filterNotNull().first() }.orEmpty() else listOfNotNull(memories.one(id))
+  /** The same, whatever becomes of the caller. */
+  fun openLink(id: RemoteId?) {
+    scope.launch { follow(id) }
+  }
+
+  /** What a link or a widget leads to: one that was synced or is in today's lane, or with no [id] today's. */
+  internal suspend fun follow(id: RemoteId?) {
+    val found = if (id == null) lane() else listOfNotNull(memories.one(id) ?: lane().firstOrNull { it.id == id })
     if (found.isEmpty()) isMissing = true else {
       // Whatever else was open gives way to it.
       play = null
       open(found, 0, null)
     }
   }
+
+  private suspend fun lane() = withTimeoutOrNull(LINK_MS) { memories.lane.filterNotNull().first() }.orEmpty()
 
   internal fun preload(memory: Memory) {
     scope.launch { pictures.loadFull(memory.cover.details, PRELOAD) }

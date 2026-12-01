@@ -6,12 +6,20 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.exponentialDecay
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,8 +27,8 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
@@ -28,7 +36,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -57,6 +67,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -76,14 +87,15 @@ import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.MEMORY_STAY_MILLIS
 import de.opennoodle.gallery.ui.motion.MotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
+import kotlin.math.abs
+import kotlin.math.hypot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.math.abs
-import kotlin.math.hypot
 
 /** The running state of the player, read by what draws it. */
 @Stable
@@ -345,9 +357,29 @@ internal class PlayerState(val play: MemoryPlay, val stage: MemoryStage, val sco
  */
 @Composable
 fun MemoryPlayer(stage: MemoryStage, modifier: Modifier = Modifier, covered: Boolean = false, onCovers: (Boolean) -> Unit = {}) {
+  Missing(stage)
   val play = stage.play ?: return
   key(play) { Player(stage, play, covered, modifier, onCovers) }
 }
+
+/** A link led to nothing. */
+@Composable
+private fun Missing(stage: MemoryStage) {
+  if (!stage.isMissing) return
+  LaunchedEffect(Unit) {
+    delay(MISSING_MS)
+    stage.isMissing = false
+  }
+  Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 20.dp, end = 20.dp, bottom = 110.dp), Alignment.BottomCenter) {
+    Text(
+      tr(S.memories_not_found), Modifier.clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.inverseSurface).padding(horizontal = 20.dp, vertical = 14.dp)
+        .testTag("memory-missing").semantics { liveRegion = LiveRegionMode.Polite },
+      color = MaterialTheme.colorScheme.inverseOnSurface,
+    )
+  }
+}
+
+private const val MISSING_MS = 4_000L
 
 @Composable
 private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modifier: Modifier, onCovers: (Boolean) -> Unit) {

@@ -168,16 +168,17 @@ class ShellStage {
   @Composable
   fun Show() = Shell(
     ShellState(navigation, capabilities, Policy(readOnly = readOnly), spacesInDock, connection, syncing, AccountMark("Anna", "pink", null, backup, hasNotice)),
-    ShellContent(pages, if (hasSearch) SearchPage { Box(Modifier.fillMaxSize().testTag("search").background(MaterialTheme.colorScheme.surface)) } else null) { shown, beside ->
-      Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { Text("${shown.page.route} ${shown.section?.route} $beside") }
-    }.let { content ->
-      ShellContent(content.tabs, content.search, content.page) { host ->
+    ShellContent(
+      pages, if (hasSearch) SearchPage { Box(Modifier.fillMaxSize().testTag("search").background(MaterialTheme.colorScheme.surface)) } else null,
+      over = { host ->
         over = host
         if (hasOver) {
           OnBack(BackLayer.Viewer) { hasOver = false }
           Box(Modifier.fillMaxSize().testTag("over"))
         }
-      }
+      },
+    ) { shown, beside ->
+      Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) { Text("${shown.page.route} ${shown.section?.route} $beside") }
     },
     actions,
   )
