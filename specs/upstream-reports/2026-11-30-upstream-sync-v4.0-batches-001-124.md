@@ -123,7 +123,7 @@ Backup `backup/rolling-v40-pre-172-1130`. The viewer's archive, delete, restore 
 Backup `backup/rolling-v40-pre-195`.
 
 - **Search response** (immich-33591): `SearchAssetResponseDto.total` stays (decided 2026-11-30), from a Gallery extension shape.
-- **Sync**: `PendingResetV1` is requested only from a server that declares it.
+- **Sync**: `PendingResetV1` follows upstream's feature level, which an older Gallery server does not send (read as 0).
 - `SharedLinkCreateModal.spec.ts` is upstream's; Gallery's moved to `SharedLinkCreateModal.gallery.spec.ts`.
 
 ## Chunk 6: immich-33598 to immich-33728 (30 commits, up to `24f34078cf6`)
