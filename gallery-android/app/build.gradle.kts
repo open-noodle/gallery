@@ -117,6 +117,7 @@ dependencies {
   implementation(libs.lifecycle.viewmodel.savedstate)
   implementation(libs.profileinstaller)
   implementation(libs.serialization.json)
+  implementation(libs.sqlite.bundled)
   baselineProfile(project(":bench"))
   testImplementation(libs.junit)
   testImplementation(libs.coroutines.test)
