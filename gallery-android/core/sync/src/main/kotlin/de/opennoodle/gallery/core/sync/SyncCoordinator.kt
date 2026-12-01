@@ -52,6 +52,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import java.io.IOException
 import java.time.ZoneId
@@ -93,6 +94,8 @@ class SyncCoordinator(
   private val log: (LogLevel, String, Throwable?) -> Unit,
   private val timings: SyncTimings = SyncTimings(),
   private val now: () -> Long = System::currentTimeMillis,
+  /** The newest release the server has heard of, as it sent it. */
+  private val onRelease: suspend (JsonElement) -> Unit = {},
   /** The server's config or features may have changed. */
   private val onServerChanged: suspend () -> Unit = {},
 ) : SyncStatusPort {
@@ -284,6 +287,7 @@ class SyncCoordinator(
       UPLOAD_READY_V1, UPLOAD_READY_V2 -> uploads.add(event)
       EDIT_READY_V1, EDIT_READY_V2 -> edit(session, event)
       "on_config_update" -> onServerChanged()
+      "on_new_release" -> (event.data as? JsonObject)?.get("releaseVersion")?.let { onRelease(it) }
       in CHANGES -> request()
     }
   }

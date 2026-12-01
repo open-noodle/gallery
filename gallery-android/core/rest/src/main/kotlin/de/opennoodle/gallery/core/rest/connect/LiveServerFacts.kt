@@ -17,8 +17,10 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.JsonElement
 
 /**
  * What the signed-in server says about itself, read whenever it starts to answer. Until then it is what it said last, from
@@ -52,9 +54,19 @@ class LiveServerFacts(
     (sessions.state.value as? SessionState.Active)?.let { read(it.session) }
   }
 
+  /** As the server sent it. What is no version is nothing. */
+  fun released(version: JsonElement) {
+    val latest = try {
+      ApiCaller.json.decodeFromJsonElement(ServerVersion.serializer(), version)
+    } catch (_: SerializationException) {
+      return
+    }
+    current.update { it.copy(latest = latest) }
+  }
+
   private suspend fun read(session: Session) {
     sessions.run(session, { ServerFacts.load(transport(session)) }) {
-      current.value = current.value.updatedBy(it)
+      current.update { known -> known.updatedBy(it) }
       cache?.write(session.account, FACTS, ApiCaller.json.encodeToString(current.value))
     }
   }

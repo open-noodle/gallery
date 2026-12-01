@@ -25,6 +25,7 @@ import org.junit.Test
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
+import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
 
@@ -38,9 +39,11 @@ class SyncCoordinatorTest : SyncConformance() {
     val rig = Rig(folder, server, stored = stored[folder] ?: StoredSession())
     val zone = MutableStateFlow(ZoneId.of("UTC"))
     val serverChanges = AtomicInteger()
+    val releases = CopyOnWriteArrayList<String>()
     override val session get() = rig.sessions
     override val sync = SyncCoordinator(
       rig.scope, rig.sessions, rig.connection, rig.db, rig.cache, rig.foreground, zone, { level, text, e -> rig.logged += "$level $text $e" }, timings,
+      onRelease = { releases += "$it" },
     ) { serverChanges.incrementAndGet() }
 
     override fun front(visible: Boolean) {
@@ -67,6 +70,19 @@ class SyncCoordinatorTest : SyncConformance() {
     until("connected") { server.sockets.isNotEmpty() }
     server.emit("on_config_update", data())
     until("config") { own.serverChanges.get() == 2 }
+  }
+
+  @Test
+  fun `the newest release the server has heard of is passed on, and nothing else of the event`() = scene {
+    signIn()
+    core.front(true)
+    until("connected") { server.sockets.isNotEmpty() }
+    val version = data("major" to 5, "minor" to 13, "patch" to 0)
+    server.emit("on_new_release", data("isAvailable" to true))
+    server.emit("on_new_release", JsonPrimitive("5.13.0"))
+    server.emit("on_new_release", data("serverVersion" to data("major" to 5), "releaseVersion" to version))
+    until("the release") { own.releases.isNotEmpty() }
+    assertEquals(listOf("$version"), own.releases)
   }
 
   @Test

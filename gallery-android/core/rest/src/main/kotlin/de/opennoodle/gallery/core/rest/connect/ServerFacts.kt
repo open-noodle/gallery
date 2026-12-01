@@ -11,6 +11,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.DeserializationStrategy
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
+import kotlinx.serialization.Transient
 
 /** [prerelease] is the number of a release candidate, which comes before its release. */
 @Serializable
@@ -19,6 +20,17 @@ data class ServerVersion(val major: Int, val minor: Int, val patch: Int, val pre
     compareValuesBy(this, other, { it.major }, { it.minor }, { it.patch }, { it.prerelease ?: Int.MAX_VALUE })
 
   override fun toString() = "$major.$minor.$patch" + prerelease?.let { "-rc.$it" }.orEmpty()
+
+  enum class Part { Major, Minor, Patch, Prerelease }
+
+  /** The first part the two differ in. */
+  fun differenceTo(other: ServerVersion): Part? = when {
+    major != other.major -> Part.Major
+    minor != other.minor -> Part.Minor
+    patch != other.patch -> Part.Patch
+    prerelease != other.prerelease -> Part.Prerelease
+    else -> null
+  }
 
   companion object {
     private val form = Regex("""v?(\d+)\.(\d+)\.(\d+)(?:-rc\.(\d+))?(?:[-+].*)?""", RegexOption.IGNORE_CASE)
@@ -63,12 +75,18 @@ data class ServerConfig(
 
 /** What a server says about itself. A part that could not be read is null, which is not the same as "no". */
 @Serializable
-data class ServerFacts(val version: ServerVersion? = null, val features: ServerFeatures? = null, val config: ServerConfig? = null) {
+data class ServerFacts(
+  val version: ServerVersion? = null,
+  val features: ServerFeatures? = null,
+  val config: ServerConfig? = null,
+  /** The newest release the server has heard of. Not kept: it only says so while its administrator lets it look. */
+  @Transient val latest: ServerVersion? = null,
+) {
   val isComplete: Boolean get() = version != null && features != null && config != null
 
   /** Keeps what was known where [newer] could not be read. */
   fun updatedBy(newer: ServerFacts) =
-    ServerFacts(newer.version ?: version, newer.features ?: features, newer.config ?: config)
+    ServerFacts(newer.version ?: version, newer.features ?: features, newer.config ?: config, newer.latest ?: latest)
 
   fun capabilities(): Capabilities {
     val features = features
@@ -118,6 +136,25 @@ enum class VersionMismatch {
       app.major < server.major -> AppTooOld
       app.major > server.major + 1 -> ServerTooOld
       else -> null
+    }
+  }
+}
+
+/** What the account sheet says about versions (`server_info.provider.dart`). */
+enum class VersionNotice {
+  AppOutOfDate, ServerOutOfDate, Unknown;
+
+  companion object {
+    /** [answered]: the server answers, so a version that is missing could not be read. */
+    fun of(facts: ServerFacts, app: ServerVersion, isAdmin: Boolean, answered: Boolean): VersionNotice? {
+      val server = facts.version ?: return if (answered) Unknown else null
+      val latest = facts.latest
+      return when {
+        // Only who can update the server is told, and only of a release there is.
+        server < app || (latest != null && server < latest) -> ServerOutOfDate.takeIf { isAdmin && latest != null }
+        app < server && app.differenceTo(server) != ServerVersion.Part.Patch -> AppOutOfDate
+        else -> null
+      }
     }
   }
 }
