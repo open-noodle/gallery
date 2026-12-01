@@ -474,6 +474,7 @@ class BackupEngine(
       }
       journal.sending(account, job.source, job.version, job.sha1, UUID.randomUUID().toString())
       steps.at("upload: before")
+      reasonToStop(job)?.let { return Sent.GivenUp(it) }
       val progress = AtomicLong(-1)
       val withdrawn = AtomicBoolean()
       var read = 0L
@@ -496,7 +497,7 @@ class BackupEngine(
       )
       val sent = coroutineScope {
         val sending = async { server.upload(request) }
-        val stopping = async { reasonToStop(job) }
+        val stopping = async { untilStopped(job) }
         val hanging = async { stall(job, progress) }
         select<Sent> {
           sending.onAwait { it }
@@ -511,24 +512,29 @@ class BackupEngine(
       return sent
     }
 
-    /** Returns once [job] must not go on: nobody wants it any more, or its file is another one. Deselecting its album is no reason. */
-    private suspend fun reasonToStop(job: UploadJob): GaveUp {
-      val key = (job.source as? Source.Device)?.key
+    /** Returns once [job] must not go on. */
+    private suspend fun untilStopped(job: UploadJob): GaveUp {
       var why: GaveUp? = null
-      combine(gates.facts, facts.changes, journal.changes) { now, _, _ -> now }.first { now ->
-        val asked = journal.manual(account).any { it.source == job.source && !it.failed }
-        val reason = if (asked) null else globalReason(now, UploadKind.Automatic, job.type)
-        val item = key?.let { facts.find(it) }
-        why = when {
-          !asked && job.kind != UploadKind.Automatic -> GaveUp.Withdrawn
-          reason == GlobalReason.Off || reason == GlobalReason.NoUnmeteredNetwork -> GaveUp.Withdrawn
-          key != null && item == null -> GaveUp.Gone
-          item != null && (item.size != job.version.size || item.modifiedAt != job.version.modifiedAt) -> GaveUp.Changed
-          else -> null
-        }
+      combine(gates.facts, facts.changes, journal.changes) { _, _, _ -> }.first {
+        why = reasonToStop(job)
         why != null
       }
       return checkNotNull(why)
+    }
+
+    /** Nobody wants it any more, or its file is another one. That its album was deselected is no reason. */
+    private suspend fun reasonToStop(job: UploadJob): GaveUp? {
+      val key = (job.source as? Source.Device)?.key
+      val asked = journal.manual(account).any { it.source == job.source && !it.failed }
+      val reason = if (asked) null else globalReason(gates.now(), UploadKind.Automatic, job.type)
+      val item = key?.let { facts.find(it) }
+      return when {
+        !asked && job.kind != UploadKind.Automatic -> GaveUp.Withdrawn
+        reason == GlobalReason.Off || reason == GlobalReason.NoUnmeteredNetwork -> GaveUp.Withdrawn
+        key != null && item == null -> GaveUp.Gone
+        item != null && (item.size != job.version.size || item.modifiedAt != job.version.modifiedAt) -> GaveUp.Changed
+        else -> null
+      }
     }
 
     /** Returns when the file gave no bytes for too long. Afterwards it is the server's turn, which has its own limits. */

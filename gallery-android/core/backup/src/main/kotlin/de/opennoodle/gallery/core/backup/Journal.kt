@@ -320,7 +320,7 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     val id = known(account)
     val (volume, store, media) = source.columns()
     val where = "WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4 AND state = 'waiting'"
-    query("$MANUAL $where", id, volume, store, media) { manual(it) }
+    query("$MANUAL $where", id, volume, store, media) { manual(it) }.map { it.copy(failed = true, error = error, detail = detail) }
       .also { execute("UPDATE manual SET state = 'failed', error = ?5, detail = ?6 $where", id, volume, store, media, error, detail) }
   }
 
