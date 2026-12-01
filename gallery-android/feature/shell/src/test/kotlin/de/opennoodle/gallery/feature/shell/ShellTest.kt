@@ -280,6 +280,17 @@ class ShellTest {
   }
 
   @Test
+  fun `another page in the same place starts unfolded`() {
+    show()
+    tab(Tab.Spaces).performClick()
+    drag(Tab.Spaces, -200f)
+    assertNear(56f, bounds("dock-tabs").width)
+    stage.spacesInDock = false
+    compose.waitForIdle()
+    assertNear(372f, bounds("dock-tabs").width)
+  }
+
+  @Test
   fun `a tab without grouping has only the bar, and less room under it`() {
     show()
     val photos = compose.runOnIdle { stage.hosts.getValue(Tab.Photos).room.bottom }

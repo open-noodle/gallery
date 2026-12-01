@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import kotlinx.coroutines.Dispatchers
@@ -64,7 +65,7 @@ fun Avatar(name: String, color: String, picture: ImageBitmap?, size: Dp, modifie
   if (picture != null) {
     Image(picture, null, modifier.size(size).clip(CircleShape), contentScale = ContentScale.Crop)
   } else {
-    Box(modifier.size(size).background(back, CircleShape), Alignment.Center) {
+    Box(modifier.size(size).background(back, CircleShape).clearAndSetSemantics { }, Alignment.Center) {
       val ink = if (avatarColor(color) == null) MaterialTheme.colorScheme.onPrimary else if (back.luminance() > .5f) Color.Black else Color.White
       val letter = name.firstOrNull()?.toString()?.uppercase().orEmpty()
       // Part of a picture, so it does not follow the font size.

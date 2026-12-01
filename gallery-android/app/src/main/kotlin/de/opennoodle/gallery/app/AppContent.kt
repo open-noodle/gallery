@@ -64,6 +64,8 @@ import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -104,7 +106,8 @@ private fun SignedIn(
 ) {
   val link by core.connection.link.collectAsStateWithLifecycle()
   val facts by core.facts.state.collectAsStateWithLifecycle()
-  val sync by core.sync.status.collectAsStateWithLifecycle()
+  // Not its progress, which would draw the shell anew with every few lines.
+  val syncing by remember(core) { core.sync.status.map { it.isRunning }.distinctUntilChanged() }.collectAsStateWithLifecycle(core.sync.status.value.isRunning)
   val known by core.account.facts.collectAsStateWithLifecycle()
   val file by core.account.picture.collectAsStateWithLifecycle()
   var account by rememberSaveable { mutableStateOf(false) }
@@ -128,13 +131,14 @@ private fun SignedIn(
   }
   Shell(
     ShellState(
-      navigation, capabilities, policy, settings.spacesInDock, Connection.of(link), sync.isRunning,
+      navigation, capabilities, policy, settings.spacesInDock, Connection.of(link), syncing,
       AccountMark(name, color, picture, backup = null, hasNotice = notice != null),
     ),
     content, actions, modifier,
   )
+  val sheet = remember(core, activity) { AccountSheetModel(graph, core, model, activity, toggleReadOnly) }
   if (account) {
-    val sheet = rememberAccountSheet(graph, core, model, activity, toggleReadOnly)
+    LaunchedEffect(core) { core.account.refresh() }
     AccountSheet(
       AccountState(
         name, known.user?.email?.ifEmpty { null } ?: user?.email.orEmpty(), color, picture, policy, link, known.usage,
@@ -205,12 +209,6 @@ private class AccountSheetModel(
       signingOut = false
     }
   }
-}
-
-@Composable
-private fun rememberAccountSheet(graph: AppGraph, core: AppCore, model: MainViewModel, activity: Activity, onReadOnly: () -> Unit): AccountSheetModel {
-  LaunchedEffect(core) { core.account.refresh() }
-  return remember(core, activity) { AccountSheetModel(graph, core, model, activity, onReadOnly) }
 }
 
 private val APP_VERSION = checkNotNull(ServerVersion.parse(BuildConfig.GALLERY_VERSION))

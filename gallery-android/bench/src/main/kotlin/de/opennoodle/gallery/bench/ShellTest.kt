@@ -231,6 +231,8 @@ class ShellTest(private val variant: String, private val server: Int, private va
     device.swipe((out + out.reversed() + List(5) { android.graphics.Point(0, y) }).toTypedArray(), 5)
     tag("page:Logs")
     assertEquals("whole again", device.displayWidth, width("page:Logs"))
+    // The system lets the edge rest between two gestures, longer on a busy machine.
+    Thread.sleep(2_000)
     device.swipe(0, y, device.displayWidth / 2, y, 20)
     assertGone("page:Logs")
     tag("page:Photos")

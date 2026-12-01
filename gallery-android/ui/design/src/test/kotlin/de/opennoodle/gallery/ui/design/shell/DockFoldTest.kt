@@ -138,10 +138,8 @@ class DockFoldTest {
   @Test
   fun `pulling down at the top unfolds, though nothing scrolls`() {
     show()
-    drag(-200f)
+    compose.runOnIdle { fold.scrolled(100f, 1000f) }
     compose.runOnIdle { assertTrue(fold.folded) }
-    compose.runOnIdle { fold.scrolled(-1000f, 2000f); fold.scrolled(100f, 2000f) }
-    drag(2000f)
     drag(200f)
     compose.runOnIdle { assertFalse(fold.folded) }
   }

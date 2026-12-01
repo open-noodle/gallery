@@ -147,7 +147,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
   private fun assertSignedIn(name: String) {
     closeAccount()
     tag("signed-in")
-    find(By.res("account").descContains(name))
+    find(By.desc("Logged in as $name"))
     assertFalse("no sign-in screen", device.hasObject(By.res("address")))
   }
 
@@ -282,7 +282,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     tap("oauth")
     find(By.text("Allow oliver"), 60_000).click()
     tag("signed-in", 30_000)
-    find(By.res("account").descContains("OAuth oliver"))
+    find(By.desc("Logged in as OAuth oliver"))
     assertFalse("the scheme is given back", claims())
   }
 
@@ -300,7 +300,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     }
     find(By.text("Allow oliver")).click()
     tag("signed-in", 30_000)
-    find(By.res("account").descContains("OAuth oliver"))
+    find(By.desc("Logged in as OAuth oliver"))
   }
 
   @Test

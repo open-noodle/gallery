@@ -128,6 +128,8 @@ class NavigationTest {
     assertEquals(deep.pages.map { ShownPage(it) }, deep.shown(beside = false))
     val bare = Navigation().push(Route.Settings)
     assertEquals(listOf(ShownPage(bare.pages.single())), bare.shown(beside = true))
+    val both = Navigation().push(Route.Settings).push(Route.PreferenceSettings).push(Route.Logs)
+    assertEquals("one beside the list, the next above it", listOf(Route.PreferenceSettings, null), both.shown(beside = true).map { it.section?.route })
     val logs = Navigation().push(Route.Logs)
     assertEquals("a section without its list", listOf(ShownPage(logs.pages.single())), logs.shown(beside = true))
   }
