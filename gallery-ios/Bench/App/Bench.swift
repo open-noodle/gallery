@@ -21,6 +21,8 @@ import UIKit
     var label = ""
     var device = "", os = "", hz = 0, simulator = false, build = "", slowed = false
     var photos = 0, lowPower = false, thermalStart = 0, thermalEnd = 0
+    /// How busy the machine was with everything else, and how many processors it has. A simulator shares the Mac's.
+    var load = 0.0, cores = 0
     var width = 0.0, height = 0.0
     var started = "", seconds = 0.0
     var scenes: [Scene] = []
@@ -84,6 +86,8 @@ import UIKit
     out.photos = t.index.size
     out.lowPower = p.isLowPowerModeEnabled
     out.thermalStart = p.thermalState.rawValue
+    out.cores = p.activeProcessorCount
+    out.load = Bench.load()
     out.started = ISO8601DateFormatter().string(from: Date())
     UIApplication.shared.isIdleTimerDisabled = true
     defer { UIApplication.shared.isIdleTimerDisabled = false }
@@ -103,6 +107,7 @@ import UIKit
       }
     }
     out.thermalEnd = p.thermalState.rawValue
+    out.load = max(out.load, Bench.load())
     out.seconds = CACurrentMediaTime() - began
     out.done = true
     save()
@@ -288,6 +293,11 @@ import UIKit
     }
   }
   #endif
+
+  private static func load() -> Double {
+    var l = [0.0, 0, 0]
+    return getloadavg(&l, 3) > 0 ? l[0] : 0
+  }
 
   private static var model: String {
     var s = utsname()

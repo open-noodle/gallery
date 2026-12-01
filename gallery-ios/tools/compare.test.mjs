@@ -54,6 +54,8 @@ test('what cannot be compared is refused', () => {
   assert.throws(bad({ width: 834 }), /another width/);
   assert.throws(bad({ lowPower: true }), /low power/);
   assert.throws(bad({ thermalEnd: 2 }), /warm/);
+  assert.throws(bad({ load: 60, cores: 18 }), /busy/);
+  assert.equal(unusable(run({ load: 60, cores: 18, simulator: false })), undefined);
   assert.throws(() => compare(n, base.slice(1), base), /three runs/);
   assert.throws(() => compare({ ...n, device: 'iPad' }, base, base), /noise is of another device/);
   assert.equal(unusable(run()), undefined);

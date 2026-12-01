@@ -127,6 +127,40 @@ struct SnapshotTests {
     #expect(abs(q.offset - end - 33) < 0.001)
   }
 
+  /// The photo at the top goes: its neighbor in the same row keeps its own cell, one from further down takes the place.
+  @Test func theHeldPhotoGoes() {
+    let s = Screen.all[0], d = Density()
+    func layout(_ i: TimelineIndex, _ lead: Int) -> GridLayout { d.layout(2, i, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead) }
+    let old = layout(Self.big, 3), offset = old.height * 0.5, top = old.at(0, offset + s.head)
+    for (n, cell) in [(1, top + 1), (old.cols * 3, top)] {
+      var keys = Self.big.snapshot.keysLow, days = Self.big.snapshot.days
+      keys.removeSubrange(top..<top + n)
+      days.removeSubrange(top..<top + n)
+      let new = Make.index(keys, days, version: 2)
+      let p = Place.plan(old, new, offset: offset, head: s.head, height: s.height) { layout(new, $0) }
+      let g = layout(new, p.lead), i = new.find(Self.big.key(top + n))!
+      #expect(p.held == Self.big.key(top + n))
+      #expect(abs(g.left(i) - old.left(cell)) < 0.001 && abs(g.top(i) - p.offset - (old.top(cell) - offset)) < 0.001, "\(n)")
+    }
+    // Nothing after it is left: the one before stays where it is.
+    let keys = Array(Self.big.snapshot.keysLow.prefix(top)), days = Array(Self.big.snapshot.days.prefix(top))
+    let new = Make.index(keys, days, version: 2)
+    let p = Place.plan(old, new, offset: offset, head: s.head, height: s.height) { layout(new, $0) }
+    #expect(p.held == Self.big.key(top - 1))
+  }
+
+  /// The same photos shifted by a cell are another picture.
+  @Test func aPageIsItsPhotosInTheirCells() {
+    let s = Screen.all[0], small = Make.days([400])
+    func layout(_ lead: Int) -> GridLayout { Density().layout(3, small, width: s.width, top: s.head, bottom: s.foot, rtl: false, lead: lead) }
+    let g = layout(2), page = Page(g, g.page(section: 0, 0), 3)
+    let same = g.page(section: 0, 0)
+    #expect(page.shows(small, same))
+    #expect(!page.shows(small, .init(first: same.first, until: same.until, skip: 1, top: same.top)))
+    #expect(!page.shows(small, .init(first: same.first, until: same.until - 1, skip: same.skip, top: same.top)))
+    #expect(!page.shows(small, .init(first: same.first + 1, until: same.until + 1, skip: same.skip, top: same.top)))
+  }
+
   /// A photo whose date changes leaves the screen; the screen does not go with it.
   @Test func theHeldPhotoLeavesAlone() {
     let s = Screen.all[0], d = Density()

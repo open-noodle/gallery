@@ -53,6 +53,7 @@ struct Root: View {
   private func start() async {
     if o.reduced { GridView.motion = MotionPolicy(reduced: true) }
     try? await Task.sleep(for: .seconds(0.6))
+    if let z = o.zoom { t.model.view?.zoomTo(z) }
     if let j = o.jump { t.model.view?.jump(j) }
     if !o.moves.isEmpty {
       monitor.t = t

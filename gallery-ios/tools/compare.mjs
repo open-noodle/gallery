@@ -34,6 +34,8 @@ export function unusable(run) {
   if (!run.done) return 'not finished';
   if (!run.scenes?.length) return 'no scenes';
   if (run.lowPower) return 'low power mode';
+  // On a busy Mac a simulator measures the others. BUSY=1 looks anyway, and says so in the noise it makes.
+  if (run.simulator && run.load > run.cores && !process.env.BUSY) return `the Mac was busy (load ${run.load.toFixed(0)} on ${run.cores} processors)`;
   if (run.thermalStart > 0 || run.thermalEnd > 1) return `too warm (${run.thermalStart}, ${run.thermalEnd})`;
   return undefined;
 }
@@ -55,6 +57,8 @@ export function noise(runs) {
   if (runs.length < 10) throw new Error(`ten runs, not ${runs.length}`);
   assertAlike(runs);
   const out = { runs: runs.length, scenes: {} };
+  const busiest = Math.max(...runs.map((r) => r.load ?? 0));
+  if (busiest > runs[0].cores) out.busy = busiest;
   for (const k of SAME) out[k] = runs[0][k];
   for (const { name } of runs[0].scenes) {
     const rows = runs.map((r) => scene(r, name));

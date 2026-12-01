@@ -125,6 +125,8 @@ struct Options {
   var reduced = d.bool(forKey: "reduced")
   var lane = d.bool(forKey: "lane")
   var density: Int? = d.object(forKey: "density") == nil ? nil : d.integer(forKey: "density")
+  /// Zooms there once it is up, as the prototype's argument does.
+  var zoom: Int? = d.object(forKey: "zoom") == nil ? nil : d.integer(forKey: "zoom")
   var bench: String? = d.string(forKey: "bench")
   var scenes: String? = d.string(forKey: "scenes")
   var moves: [Move] = (d.string(forKey: "moves") ?? "").split(separator: ",").compactMap { Move(rawValue: String($0)) }

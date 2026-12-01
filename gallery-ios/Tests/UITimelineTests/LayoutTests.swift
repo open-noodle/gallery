@@ -98,6 +98,12 @@ struct LayoutTests {
     let t = TimelineIndex(high)
     #expect(t.find(RowKey(high: 2, low: 7)) == 1 && t.find(RowKey(high: 1, low: 8)) == nil)
     #expect(high.position(of: RowKey(high: 2, low: 8)) == 2 && high.position(of: RowKey(low: 7)) == nil)
+    // The same low word under many high ones, as after a reset.
+    let alike = TimelineIndex(IndexSnapshot(
+      version: 1, keysHigh: (1...8).map { $0 }, keysLow: [Int64](repeating: 5, count: 8), days: [Int32](repeating: 1, count: 8),
+      colors: [UInt32](repeating: 0, count: 8), flags: [UInt32](repeating: 0, count: 8)
+    ))
+    for h in 1...400 { #expect(alike.find(RowKey(high: Int64(h), low: 5)) == (h <= 8 ? h - 1 : nil)) }
     let big = Make.index(200_000)
     for i in stride(from: 0, to: 200_000, by: 1371) { #expect(big.find(big.key(i)) == i) }
     #expect(big.find(RowKey(low: 200_001)) == nil && big.find(RowKey(high: 1, low: 1)) == nil)
