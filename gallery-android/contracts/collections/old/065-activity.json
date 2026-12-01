@@ -1,0 +1,146 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/activities",
+    "query": {
+      "limit": "50",
+      "offset": "0"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "id": "00000000-0000-4000-8000-000000000015",
+        "type": "asset_add",
+        "data": {
+          "count": 1,
+          "assetIds": [
+            "00000000-0000-4000-8000-000000000007"
+          ]
+        },
+        "createdAt": "2026-12-01T18:35:06.783Z",
+        "userId": "00000000-0000-4000-8000-000000000002",
+        "userName": "Ben",
+        "userEmail": "ben@test.local",
+        "userProfileImagePath": "",
+        "userAvatarColor": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000016",
+        "type": "asset_remove",
+        "data": {
+          "count": 2
+        },
+        "createdAt": "2026-12-01T18:35:06.757Z",
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "userName": "Me",
+        "userEmail": "me@test.local",
+        "userProfileImagePath": "",
+        "userAvatarColor": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000017",
+        "type": "album_link",
+        "data": {
+          "albumId": "00000000-0000-4000-8000-00000000000a",
+          "albumName": "Empty"
+        },
+        "createdAt": "2026-12-01T18:35:06.707Z",
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "userName": "Me",
+        "userEmail": "me@test.local",
+        "userProfileImagePath": "",
+        "userAvatarColor": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000018",
+        "type": "album_link",
+        "data": {
+          "albumId": "00000000-0000-4000-8000-000000000009",
+          "albumName": "Alps 2024"
+        },
+        "createdAt": "2026-12-01T18:35:06.650Z",
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "userName": "Me",
+        "userEmail": "me@test.local",
+        "userProfileImagePath": "",
+        "userAvatarColor": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000019",
+        "type": "asset_add",
+        "data": {
+          "count": 2,
+          "assetIds": [
+            "00000000-0000-4000-8000-000000000004",
+            "00000000-0000-4000-8000-000000000005"
+          ]
+        },
+        "createdAt": "2026-12-01T18:35:06.616Z",
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "userName": "Me",
+        "userEmail": "me@test.local",
+        "userProfileImagePath": "",
+        "userAvatarColor": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000001a",
+        "type": "member_role_change",
+        "data": {
+          "newRole": "editor",
+          "oldRole": "viewer",
+          "targetUserId": "00000000-0000-4000-8000-000000000002"
+        },
+        "createdAt": "2026-12-01T18:35:06.592Z",
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "userName": "Me",
+        "userEmail": "me@test.local",
+        "userProfileImagePath": "",
+        "userAvatarColor": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000001b",
+        "type": "member_join",
+        "data": {
+          "role": "viewer",
+          "invitedById": "00000000-0000-4000-8000-000000000001"
+        },
+        "createdAt": "2026-12-01T18:35:06.564Z",
+        "userId": "00000000-0000-4000-8000-000000000002",
+        "userName": "Ben",
+        "userEmail": "ben@test.local",
+        "userProfileImagePath": "",
+        "userAvatarColor": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000001c",
+        "type": "space_color_change",
+        "data": {
+          "newColor": "green",
+          "oldColor": "primary"
+        },
+        "createdAt": "2026-12-01T18:35:06.479Z",
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "userName": "Me",
+        "userEmail": "me@test.local",
+        "userProfileImagePath": "",
+        "userAvatarColor": null
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000001d",
+        "type": "space_rename",
+        "data": {
+          "newName": "The family",
+          "oldName": "Family"
+        },
+        "createdAt": "2026-12-01T18:35:06.463Z",
+        "userId": "00000000-0000-4000-8000-000000000001",
+        "userName": "Me",
+        "userEmail": "me@test.local",
+        "userProfileImagePath": "",
+        "userAvatarColor": null
+      }
+    ]
+  }
+}

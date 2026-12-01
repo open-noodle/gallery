@@ -1,0 +1,305 @@
+package de.opennoodle.gallery.testing.conformance
+
+import de.opennoodle.gallery.core.api.AlbumLink
+import de.opennoodle.gallery.core.api.CollectionChange
+import de.opennoodle.gallery.core.api.CollectionLists
+import de.opennoodle.gallery.core.api.CollectionTarget
+import de.opennoodle.gallery.core.api.CollectionsPort
+import de.opennoodle.gallery.core.api.PeopleFilter
+import de.opennoodle.gallery.core.api.ServerList
+import de.opennoodle.gallery.core.api.ServerListState
+import de.opennoodle.gallery.core.api.ServerMember
+import de.opennoodle.gallery.core.api.ServerSpace
+import de.opennoodle.gallery.core.api.ServerUser
+import de.opennoodle.gallery.core.api.SessionPort
+import de.opennoodle.gallery.core.api.SessionSecret
+import de.opennoodle.gallery.core.api.SignedInUser
+import de.opennoodle.gallery.core.api.SpaceActivity
+import de.opennoodle.gallery.core.api.SpacePerson
+import de.opennoodle.gallery.core.api.SyncStatusPort
+import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.AlbumRole
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.AssetRef
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.core.model.SpaceRole
+import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.data
+import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.id
+import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.json
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import mockwebserver3.MockResponse
+import okhttp3.HttpUrl
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.experimental.categories.Category
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+interface CollectionCoreUnderTest : AutoCloseable {
+  val session: SessionPort
+  val sync: SyncStatusPort
+  val collections: CollectionsPort
+}
+
+/** A server's lists, as a test says them. */
+class SaidLists : CollectionLists {
+  class Said<T> : ServerList<T> {
+    val current = MutableStateFlow(ServerListState<T>())
+    override val state: StateFlow<ServerListState<T>> = current
+    override suspend fun refresh(): AppError? = null
+    override suspend fun loadMore(): AppError? = null
+  }
+
+  private val all = HashMap<String, Said<*>>()
+
+  @Suppress("UNCHECKED_CAST")
+  private fun <T> of(key: String) = all.getOrPut(key) { Said<T>() } as Said<T>
+
+  override val spaces = Said<List<ServerSpace>>()
+  override val users = Said<List<ServerUser>>()
+  override fun space(id: RemoteId): Said<ServerSpace> = of("space $id")
+  override fun members(space: RemoteId): Said<List<ServerMember>> = of("members $space")
+  override fun activity(space: RemoteId): Said<List<SpaceActivity>> = of("activity $space")
+  override fun people(space: RemoteId, filter: PeopleFilter): Said<List<SpacePerson>> = of("people $space $filter")
+  override fun albumLinks(album: RemoteId): Said<List<AlbumLink>> = of("links $album")
+}
+
+/** Albums and spaces: what a stream brings is listed, what the user changes shows once the server has confirmed it, and stays. */
+abstract class CollectionConformance {
+  @get:Rule val folder = TemporaryFolder()
+
+  protected abstract fun core(folder: File, server: HttpUrl, lists: SaidLists): CollectionCoreUnderTest
+
+  protected class Scene(val server: SyncServerModel, val core: CollectionCoreUnderTest, val lists: SaidLists) {
+    private val model get() = server.streams as SyncServerModel.Model
+    private val at = "2024-01-01T12:00:00.000Z"
+    val collections get() = core.collections
+    var answer: (String) -> MockResponse = { json(JsonObject(emptyMap())) }
+
+    init {
+      server.other = { request -> answer("${request.method} ${request.url.encodedPath.removePrefix("/api")}") }
+    }
+
+    fun ref(name: String) = RemoteId.parse(id(name))!!
+    fun photo(name: String) = AssetRef(RowKey(0, name.hashCode().toLong()), ref(name))
+
+    suspend fun signIn() = core.session.signIn(AccountKey(ref("viewer"), "here"), SessionSecret("${server.address}", "token", SignedInUser("viewer", "v@test.local")))
+
+    fun user(name: String) = model.put("UserV1", data("id" to id(name), "name" to name, "email" to "$name@test.local", "hasProfileImage" to false, "profileChangedAt" to at))
+
+    fun photoOf(name: String, owner: String = "viewer", visibility: String = "timeline") = model.put(
+      if (owner == "viewer") "AssetV2" else "SharedSpaceAlbumAssetCreateV1",
+      data(
+        "id" to id(name), "checksum" to java.util.Base64.getEncoder().encodeToString(name.toByteArray()), "originalFileName" to name, "type" to "IMAGE", "visibility" to visibility,
+        "ownerId" to id(owner), "isFavorite" to false, "isEdited" to false, "fileCreatedAt" to at, "fileModifiedAt" to at, "localDateTime" to at, "createdAt" to at,
+      ),
+    )
+
+    fun album(name: String, title: String = name, owner: String = "viewer", vararg photos: String) {
+      model.put("AlbumV2", data("id" to id(name), "name" to title, "description" to "", "createdAt" to at, "updatedAt" to at, "isActivityEnabled" to true, "order" to "desc"))
+      model.put("AlbumUserV1", data("albumId" to id(name), "userId" to id(owner), "role" to "owner"), "albumId", "userId")
+      for (photo in photos) model.put("AlbumToAssetV1", data("albumId" to id(name), "assetId" to id(photo)), "albumId", "assetId")
+    }
+
+    fun space(name: String, createdBy: String, role: String) {
+      model.put(
+        "SharedSpaceV1",
+        data("id" to id(name), "name" to name, "createdById" to id(createdBy), "faceRecognitionEnabled" to true, "petsEnabled" to true, "createdAt" to at, "updatedAt" to at),
+      )
+      model.put("SharedSpaceMemberV1", data("spaceId" to id(name), "userId" to id("viewer"), "role" to role, "joinedAt" to at, "showInTimeline" to true), "spaceId", "userId")
+    }
+
+    fun inSpace(space: String, photo: String) = model.put("SharedSpaceToAssetV1", data("spaceId" to id(space), "assetId" to id(photo)), "spaceId", "assetId")
+
+    fun linked(space: String, album: String, folder: String? = null) {
+      model.put("SharedSpaceAlbumV1", data("id" to id(album), "name" to album, "createdAt" to at, "updatedAt" to at, "isActivityEnabled" to true, "order" to "desc"))
+      model.put(
+        "SharedSpaceAlbumLinkV1",
+        data("spaceId" to id(space), "albumId" to id(album), "showInTimeline" to true, "folderId" to folder?.let { id(it) }, "createdAt" to at, "updatedAt" to at), "spaceId", "albumId",
+      )
+    }
+
+    fun folder(name: String, space: String, parent: String? = null) = model.put(
+      "SharedSpaceAlbumFolderV1", data("id" to id(name), "spaceId" to id(space), "parentId" to parent?.let { id(it) }, "name" to name, "createdAt" to at, "updatedAt" to at),
+    )
+
+    fun gone(type: String, data: JsonObject, vararg of: String) = model.remove(type, data) { _, row -> of.all { name -> row.values.any { it == data("x" to id(name)).getValue("x") } } }
+
+    /** Opens a stream, changes something, and lets the stream speak: what it says is from before. */
+    suspend fun duringSync(change: suspend () -> Unit) = coroutineScope {
+      val latch = server.holdStreams()
+      val sync = async { core.sync.sync() }
+      while (server.held == 0) delay(5)
+      change()
+      server.holdStreams(null)
+      latch.countDown()
+      sync.await()
+    }
+
+    suspend fun <T> Flow<T>.until(what: (T) -> Boolean): T = withTimeout(15_000) { first(what) }
+  }
+
+  private fun scene(block: suspend Scene.() -> Unit) = runBlocking {
+    SyncServerModel().start().use { server ->
+      val lists = SaidLists()
+      core(folder.newFolder(), server.address, lists).use { withTimeout(60_000) { Scene(server, it, lists).block() } }
+    }
+  }
+
+  @Test
+  fun `an album is listed as it was synced, and its locked photos count for nothing`() = scene {
+    for (name in listOf("viewer", "ben")) user(name)
+    photoOf("a")
+    photoOf("secret", visibility = "locked")
+    album("mine", "Alps", "viewer", "a", "secret")
+    album("theirs", "Ben's", "ben")
+    signIn()
+    assertTrue(core.sync.sync())
+    val albums = collections.albums.until { it.size == 2 }.associateBy { it.name }
+    assertEquals(1, albums.getValue("Alps").photos)
+    assertEquals(AlbumRole.Owner, albums.getValue("Alps").role)
+    assertNull("not a member", albums.getValue("Ben's").role)
+    assertEquals("ben", albums.getValue("Ben's").owner?.name)
+    assertEquals(ref("a"), albums.getValue("Alps").cover?.ref?.remote)
+  }
+
+  @Test
+  fun `a confirmed change shows at once, a refused one never`() = scene {
+    album("album", "before")
+    signIn()
+    core.sync.sync()
+    answer = { json(JsonObject(emptyMap()), 403) }
+    assertEquals(AppError.Forbidden, collections.start(CollectionChange.EditAlbum(ref("album"), name = "no")).await().error)
+    assertEquals("before", collections.albums.first().single().name)
+    answer = { json(JsonObject(emptyMap())) }
+    assertTrue(collections.start(CollectionChange.EditAlbum(ref("album"), name = "after")).await().isSuccess)
+    collections.albums.until { it.single().name == "after" }
+  }
+
+  @Test
+  fun `a sync under way takes nothing back, and the next one says how it is`() = scene {
+    album("album", "before")
+    signIn()
+    core.sync.sync()
+    album("album", "from before the change")
+    duringSync { collections.start(CollectionChange.EditAlbum(ref("album"), name = "mine")).await() }
+    assertEquals("mine", collections.albums.first().single().name)
+    album("album", "theirs, later")
+    core.sync.sync()
+    collections.albums.until { it.single().name == "theirs, later" }
+  }
+
+  @Test
+  fun `a deleted album does not come back with a sync that began before`() = scene {
+    album("album")
+    signIn()
+    core.sync.sync()
+    album("album", "again")
+    answer = { MockResponse.Builder().code(204).build() }
+    duringSync { assertTrue(collections.start(CollectionChange.DeleteAlbum(ref("album"))).await().isSuccess) }
+    assertEquals(0, collections.albums.first().size)
+    gone("AlbumDeleteV1", data("albumId" to id("album")), "album")
+    core.sync.sync()
+    assertEquals(0, collections.albums.first().size)
+  }
+
+  @Test
+  fun `photos the server adds are in, those it refuses stay selected`() = scene {
+    for (name in listOf("a", "b")) photoOf(name)
+    album("album")
+    signIn()
+    core.sync.sync()
+    answer = {
+      json(JsonArray(listOf(data("id" to id("a"), "success" to true), data("id" to id("b"), "success" to false, "error" to "no_permission"))))
+    }
+    val result = collections.add(CollectionTarget.Album(ref("album")), listOf(photo("a"), photo("b"))).await()
+    assertEquals(listOf(ref("a")), result.added)
+    assertEquals(listOf(photo("b")), result.left)
+    assertFalse(result.isSuccess)
+    collections.albums.until { it.single().photos == 1 }
+  }
+
+  @Test
+  fun `without the server everything is there to look at, and nothing is changed or kept for later`() = scene {
+    album("album")
+    signIn()
+    core.sync.sync()
+    server.web.close()
+    assertEquals("album", collections.albums.first().single().name)
+    val result = collections.start(CollectionChange.EditAlbum(ref("album"), name = "x")).await()
+    assertEquals(AppError.Unreachable, result.error)
+    assertEquals("album", collections.albums.first().single().name)
+  }
+
+  @Test
+  fun `nothing is listed after signing out`() = scene {
+    album("album")
+    signIn()
+    core.sync.sync()
+    collections.albums.until { it.size == 1 }
+    core.session.signOut()
+    collections.albums.until { it.isEmpty() }
+  }
+
+  @Test
+  @Category(Fork::class)
+  fun `a space is listed with its members, photos, albums and folders`() = scene {
+    for (name in listOf("viewer", "ben")) user(name)
+    photoOf("a")
+    space("space", "ben", "editor")
+    inSpace("space", "a")
+    linked("space", "trip", "italy")
+    folder("italy", "space", "2024")
+    server.syncRequestTypes = null
+    signIn()
+    core.sync.sync()
+    val space = collections.spaces.until { it.singleOrNull()?.albums == 1 }.single()
+    assertEquals(listOf("space", 1, 1, SpaceRole.Editor, true), space.run { listOf(name, photos, albums, role, showsInTimeline) })
+    val trip = collections.spaceAlbums(ref("space")).until { it.albums.isNotEmpty() }
+    assertEquals("trip" to ref("italy"), trip.albums.single().let { it.name to it.folder })
+    lists.spaces.current.value = ServerListState(listOf(ServerSpace(ref("space"), "x", ref("ben"), newPhotos = 2)), 1)
+    assertEquals(2, collections.spaces.until { it.single().newPhotos != null }.single().newPhotos)
+  }
+
+  @Test
+  @Category(Fork::class)
+  fun `a space that is left is gone, whatever a sync under way still brings`() = scene {
+    space("space", "ben", "viewer")
+    signIn()
+    core.sync.sync()
+    collections.spaces.until { it.size == 1 }
+    space("space", "ben", "editor")
+    answer = { MockResponse.Builder().code(204).build() }
+    duringSync { assertTrue(collections.start(CollectionChange.LeaveSpace(ref("space"))).await().isSuccess) }
+    assertEquals(0, collections.spaces.first().size)
+    gone("SharedSpaceDeleteV1", data("spaceId" to id("space")), "space")
+    core.sync.sync()
+    assertEquals(0, collections.spaces.first().size)
+  }
+
+  @Test
+  @Category(Fork::class)
+  fun `hiding a space from the timeline is not undone by a sync that began before`() = scene {
+    space("space", "ben", "viewer")
+    signIn()
+    core.sync.sync()
+    space("space", "ben", "viewer")
+    duringSync { assertTrue(collections.start(CollectionChange.ShowSpaceInTimeline(ref("space"), false)).await().isSuccess) }
+    assertEquals(false, collections.spaces.first().single().showsInTimeline)
+  }
+}
