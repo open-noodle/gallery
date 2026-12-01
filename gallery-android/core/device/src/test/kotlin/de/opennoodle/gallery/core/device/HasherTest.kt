@@ -200,6 +200,8 @@ class HasherTest {
   }) {
     settled { it.failed == mapOf(HashFailure.Unreadable to 1) }
     rig.phone.faults.clear()
+    // Whatever that failure woke has looked again.
+    delay(500)
     now = 5_000
     settled { it.hashed == 1 }
   }

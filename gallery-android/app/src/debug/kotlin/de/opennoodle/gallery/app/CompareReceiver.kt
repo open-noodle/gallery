@@ -8,6 +8,7 @@ import de.opennoodle.gallery.core.db.FlutterDatabase
 import de.opennoodle.gallery.core.db.compare
 import de.opennoodle.gallery.core.db.takeChoices
 import de.opennoodle.gallery.core.model.SessionState
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -25,7 +26,7 @@ class CompareReceiver : BroadcastReceiver() {
         val database = checkNotNull(core.database.await()) { "no database" }
         FlutterDatabase.open(BundledSQLiteDriver(), context.filesDir.resolve("flutter.sqlite").path).use {
           if (intent.getBooleanExtra("choices", false)) database.takeChoices(it, checkNotNull(account) { "sign in first" })
-          "${database.compare(it, account)}hashing: ${core.device.await()?.hashing?.value?.phase}\n"
+          "${database.compare(it, account)}hashing: ${core.device.await()?.hashing?.first()?.phase}\n"
         }
       } catch (e: Exception) {
         "FAILED $e\n"

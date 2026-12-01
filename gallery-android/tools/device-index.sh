@@ -18,7 +18,7 @@ wants() { [[ "$part" == all || "$part" == "$1" ]]; }
 # A run that ends in a crash of the instrumentation is what some phases are for.
 run() {
   local out
-  out=$(adb shell am instrument -w -e class "$1" -e phase "${2:-}" -e count "$count" "$package/androidx.test.runner.AndroidJUnitRunner" || true)
+  out=$(adb shell am instrument -w -e class "$1" -e phase "${2:--}" -e count "$count" "$package/androidx.test.runner.AndroidJUnitRunner" || true)
   if [[ "${3:-}" == dies ]]; then
     grep -q 'Process crashed' <<<"$out" || { echo "$out"; echo "phase $2 should have died"; exit 1; }
   else

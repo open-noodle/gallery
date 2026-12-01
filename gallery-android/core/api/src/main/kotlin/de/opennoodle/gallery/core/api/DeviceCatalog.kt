@@ -97,7 +97,7 @@ data class HashStatus(val phase: HashPhase, val counts: HashCounts)
 interface DeviceCatalogPort {
   val access: StateFlow<DeviceAccess>
   val index: StateFlow<IndexStatus>
-  val hashing: StateFlow<HashStatus>
+  val hashing: Flow<HashStatus>
 
   /** Null before anyone signed in. */
   fun albums(account: AccountKey?): Flow<List<DeviceAlbum>>

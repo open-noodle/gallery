@@ -75,8 +75,7 @@ class DeviceIndex(
   @OptIn(ExperimentalCoroutinesApi::class)
   private val counts = account.flatMapLatest { if (it == null) flowOf(HashCounts.None) else store.hashCounts(it) }
 
-  override val hashing: StateFlow<HashStatus> = combine(blocked, hasher.phase, counts) { blocked, phase, counts -> HashStatus(blocked ?: phase, counts) }
-    .stateIn(scope, SharingStarted.WhileSubscribed(5_000), HashStatus(HashPhase.SignedOut, HashCounts.None))
+  override val hashing: Flow<HashStatus> = combine(blocked, hasher.phase, counts) { blocked, phase, counts -> HashStatus(blocked ?: phase, counts) }
 
   fun start() {
     scope.launch { signals.resumes.collect { requests.trySend(Unit) } }
