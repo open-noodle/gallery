@@ -455,6 +455,13 @@ struct ScannerTests {
         for try await result in group { #expect(result.isComplete) }
       }
       #expect(try await r.names().count == 20)
+      _ = r.phone.asked()
+      let scanner = r.scanner
+      try await withThrowingTaskGroup(of: ScanResult.self) { group in
+        for _ in 0..<8 { group.addTask { try await scanner.scan() } }
+        for try await result in group { #expect(result.isComplete) }
+      }
+      #expect(r.phone.asked() == (0..<8).flatMap { _ in ["token", "changes", "albums"] })
     }
   }
 }

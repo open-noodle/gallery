@@ -350,6 +350,40 @@ struct HasherTests {
     }
   }
 
+  @Test func aPhotoThatStopsGivingBytesIsAStuckOne() async throws {
+    try await rig { r in
+      r.phone.add("1.jpg")
+      try await r.scanned()
+      let door = Door()
+      let files = PhotoFiles(r.phone, StoppingReader(door: door), r.clock, stall: .seconds(30))
+      let job = try await r.store.hashQueue(r.account, .local, now: 0, limit: 1, except: [])[0]
+      let isDone = Mutex(false)
+      let reading = Task {
+        defer { isDone.withLock { $0 = true } }
+        return await files.read(job, network: false) { _ in }
+      }
+      for _ in 0..<2_000 where !isDone.withLock({ $0 }) {
+        r.clock.advance(.seconds(30))
+        try await Task.sleep(for: .milliseconds(2))
+      }
+      #expect(isDone.withLock { $0 })
+      door.open()
+      if isDone.withLock({ $0 }) { #expect(await reading.value == .failed(.stalled)) }
+    }
+  }
+
+  private struct StoppingReader: PhotoReader {
+    let door: Door
+
+    func read(
+      _: DeviceKey, _: PhotoPart, network _: Bool, progress _: @escaping @Sendable (Double) -> Void,
+      take: @escaping @Sendable (Data) throws -> Void
+    ) async throws {
+      try take(Data([1]))
+      await door.pass()
+    }
+  }
+
   private struct SlowReader: PhotoReader {
     let clock: ManualClock
 
@@ -445,8 +479,14 @@ struct HasherTests {
       let all = ids.withLock { $0 }
       try await eventually { h.hasher.progress.value.fetching?.key == DeviceKey(all[2]) }
       #expect(h.hasher.progress.value.fetching?.name == "3.jpg")
+      // Something else happens meanwhile.
+      let other = h.rig.phone.add("5.jpg")
+      try await h.rig.scanned()
+      try await eventually { h.rig.phone.opened.contains(other) }
+      try await Task.sleep(for: .milliseconds(50))
+      #expect(h.rig.phone.opened.filter { $0.hasSuffix("network") }.count == 1)
       door.open()
-      try await h.settled { $0.hashed == 3 && $0.inCloud == 1 }
+      try await h.settled { $0.hashed == 4 && $0.inCloud == 1 }
       #expect(running.withLock { $0.most } == 1)
       #expect(!h.rig.phone.opened.contains("\(all[3]) network"))
       #expect(try await h.rig.row(all[0])?.checksum == sha1("bytes of 1.jpg"))

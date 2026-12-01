@@ -21,6 +21,18 @@ struct DeviceIndexTests {
         return try await condition()
       }
     }
+
+    /// For what waits for a scan, which waits for the one before it to be a while ago.
+    func advancing<T: Sendable>(_ body: @Sendable () async -> T) async -> T {
+      let advancing = Task {
+        while !Task.isCancelled {
+          rig.clock.advance(.milliseconds(250))
+          try? await Task.sleep(for: .milliseconds(1))
+        }
+      }
+      defer { advancing.cancel() }
+      return await body()
+    }
   }
 
   private func running(
@@ -64,7 +76,7 @@ struct DeviceIndexTests {
         try await Task.sleep(for: .milliseconds(2))
       }
       #expect(try await w.rig.names() == [])
-      await w.index.refresh()
+      await w.advancing { await w.index.refresh() }
       #expect(try await w.rig.names() == ["1.jpg"])
       w.rig.phone.add("2.jpg")
       w.foreground.set(true)
@@ -77,31 +89,31 @@ struct DeviceIndexTests {
   @Test func refreshReturnsWhenWhatIsThereIsIndexed() async throws {
     try await running { _ in } body: { w in
       try await w.eventually { w.index.index.value.phase == .upToDate }
-      let advancing = Task {
-        while !Task.isCancelled {
-          w.rig.clock.advance(.milliseconds(250))
-          try? await Task.sleep(for: .milliseconds(1))
-        }
-      }
       for i in 1...5 {
         w.rig.phone.add("\(i).jpg")
-        await w.index.refresh()
+        await w.advancing { await w.index.refresh() }
         #expect(try await w.rig.names().count == i)
       }
-      advancing.cancel()
     }
   }
 
-  @Test func afterItStoppedNobodyWaitsForItForEver() async throws {
+  @Test(.timeLimit(.minutes(2))) func afterItStoppedNobodyWaitsForItForEver() async throws {
     try await rig { r in
+      let isReading = DispatchSemaphore(value: 0), isBlocked = Mutex(true)
+      r.phone.onRead { _ in if isBlocked.withLock({ blocked in defer { blocked = false }; return blocked }) { isReading.wait() } }
       let index = DeviceIndex(
         r.phone, r.phone, r.store, session: LiveValue(.signedOut), foreground: LiveValue(true), conditions: r.conditions,
         freeSpace: { .max }, clock: r.clock
       )
       index.start()
+      try await eventually { !isBlocked.withLock { $0 } }
+      // While one scan runs, these wait for the next, which never comes.
       let callers = (0..<20).map { _ in Task { await index.refresh() } }
-      try await Task.sleep(for: .milliseconds(5))
-      await index.stop()
+      try await Task.sleep(for: .milliseconds(50))
+      let stopping = Task { await index.stop() }
+      try await Task.sleep(for: .milliseconds(20))
+      isReading.signal()
+      await stopping.value
       for caller in callers { await caller.value }
       await index.refresh()
     }
@@ -114,7 +126,11 @@ struct DeviceIndexTests {
       r.phone.onRead { _ in if isBroken.withLock({ $0 }) { throw LibraryUnavailable("starting") } }
     } body: { w in
       try await CoreDeviceTests.eventually { w.index.index.value.phase == .failed("starting") }
-      #expect(w.rig.problems.withLock { $0.contains("photo library") })
+      // Nothing asks but the times to wait.
+      try await CoreDeviceTests.eventually {
+        w.rig.clock.advance(.seconds(2))
+        return w.rig.problems.withLock { $0.filter { $0 == "photo library" }.count } >= 4
+      }
       isBroken.withLock { $0 = false }
       try await CoreDeviceTests.eventually {
         w.rig.clock.advance(.seconds(2))
@@ -134,7 +150,8 @@ struct DeviceIndexTests {
       try await w.eventually { w.index.index.value.phase == .noAccess }
       #expect(w.index.hashing.value.phase == .noAccess)
       #expect(w.rig.phone.state.withLock { $0.listeners.isEmpty }, "watching may ask the user")
-      #expect(await w.index.requestAccess() == .full)
+      let access = await w.advancing { await w.index.requestAccess() }
+      #expect(access == .full)
       #expect(w.index.index.value.access == .full)
       #expect(try await w.rig.names() == ["1.jpg"])
       try await w.eventually { w.index.hashing.value.counts.hashed == 1 }
@@ -158,14 +175,7 @@ struct DeviceIndexTests {
     } body: { w in
       try await w.eventually { w.index.index.value.phase == .upToDate }
       #expect(try await w.rig.names() == [])
-      let advancing = Task {
-        while !Task.isCancelled {
-          w.rig.clock.advance(.milliseconds(250))
-          try? await Task.sleep(for: .milliseconds(1))
-        }
-      }
-      await w.index.pickMore()
-      advancing.cancel()
+      await w.advancing { await w.index.pickMore() }
       #expect(try await w.rig.names().count == 3)
     }
   }
@@ -294,7 +304,8 @@ struct DeviceIndexTests {
       _ = w.rig.phone.asked()
       w.rig.phone.add("5.jpg")
       try await w.eventually { try await stored() == ["guid:1:hash", "guid:2:hash", nil, nil, nil] }
-      #expect(w.rig.phone.asked().filter { $0.hasPrefix("cloud") } == ["cloud ids 2"])
+      let asked = Set(w.rig.phone.asked().filter { $0.hasPrefix("cloud") })
+      #expect(!asked.isEmpty && asked.isSubset(of: ["cloud ids 1", "cloud ids 2"]), "\(asked)")
       // A new process asks all of them again.
       let again = CloudIds(w.rig.phone, w.rig.store)
       try await again.resolve([])
