@@ -55,7 +55,7 @@ beforeAll(async () => {
     .withStartupTimeout(120_000)
     .start();
 
-  const url = `postgres://postgres:postgres@localhost:${container.getMappedPort(5432)}/test`;
+  const url = `postgres://postgres:postgres@${container.getHost()}:${container.getMappedPort(5432)}/test`;
   db = new Kysely<DB>(getKyselyConfig({ connectionType: 'url', url }));
 
   for (let attempt = 0; ; attempt++) {
