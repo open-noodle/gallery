@@ -2,7 +2,7 @@
 
 Counterpart of the native Android prototype (`2026-12-01-native-android-prototype.md` and `2026-12-01-native-android-app-design.md`, on
 branch `worktree-native-android-prototype`). Throwaway code in `prototypes/native-ios/`. Checked on simulators with scripted touches. On the owner's
-iPhone 17 Pro Max and iPad Air M4 it "feels really smooth"; no device was measured yet.
+iPhone 17 Pro Max and iPad Air M4 it "feels really smooth"; the iPad grid was measured.
 
 ## Why
 
@@ -90,21 +90,33 @@ of small decoded thumbnails is the likely answer, as the Android report also sug
 
 ## Our pages against UICollectionView
 
-Simulator, M5 Max, 200,000 photos, 60 Hz, scripted positions. Scenes: scroll, fling, scrub at four densities, two passes.
+iPad Air 11 (M4), 60 Hz, iOS 27.2.1, release build, 200,000 photos, filled grid. Scenes: scroll, fling, scrub at four densities, plus
+zooming for ours; two passes of one run each. Raw: `prototypes/native-ios/bench/`.
 
 | | Ours | UICollectionView |
 | --- | --- | --- |
-| All scenes except the densest level | 60 fps, no gap over 17 ms | 60 fps, one gap of 25 ms |
-| Densest level, scrub | 60 fps | 33 to 34 fps, 49 to 51% of frames over 33 ms |
-| Memory | 45 to 69 MB | up to 1,158 MB |
+| All 26 of our scenes, and theirs outside the densest level | 60 fps, no gap over 16.7 ms | 60 fps, one gap of 17.6 ms |
+| Densest level, fling | 60 fps | 57 and 52 fps, gap up to 50 ms |
+| Densest level, scrub | 60 fps | 9 and 6 fps, gaps of 166 and 250 ms |
+| Memory | 98 to 285 MB | 65 to 936 MB |
+| Thermal state, start and end | nominal | nominal |
 
-Read with care: the collection view version has none of our load gating and never cancels requests, so part of the gap, and most of the
-memory, is that and not the view class. `IOSurface` memory may not be in our number. The two are equal at the large levels.
+Read with care:
+
+- The gaps are between display-link ticks, so they show a blocked main thread. A frame the render server drops on its own is not counted.
+- The content is moved by the benchmark, so touch handling is not measured, nor are the viewer, memories, scrubber glass or Years and Months.
+- The collection view version has none of our load gating and never cancels requests. Part of the gap, and most of the memory, is that and
+  not the view class. They are equal outside the densest level.
+- Our memory is higher on the device than on the simulator (45 to 69 MB there). `IOSurface` pages may not all be in the number.
+- The Android memory budget is 600 MB phone, 800 MB tablet.
+- The iPhone was not measured: the run was stopped. So there is no 120 Hz result.
+
+Run it: `xcrun devicectl device process launch --device <id> --terminate-existing -- de.opennoodle.gallery.proto -big 1 -bench 1 -dates 2`
+(the `--` matters, or the arguments are taken by `devicectl` and nothing runs), then copy `Documents/bench.txt` from the app's container.
 
 ## Not yet known
 
-1. Frame rate, memory and touch latency on a device, and any of it on an older iPhone. The two devices at hand are fast. One benchmark
-   run on the iPad wrote no result.
+1. Anything at 120 Hz, touch latency, dropped frames in the render server, and any of it on an older iPhone.
 2. Whether glass over a moving grid, and the scrubber's glass in particular, holds 120 Hz.
 3. Memory pressure, a real library, long sessions. VoiceOver: labels exist for the large levels only, never tried.
 4. The oldest iOS version. The prototype needs 26.1; today's app supports older ones.

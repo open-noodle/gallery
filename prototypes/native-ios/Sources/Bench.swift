@@ -32,10 +32,15 @@ import UIKit
   }
 
   static func run(_ app: Model) async {
+    UIApplication.shared.isIdleTimerDisabled = true
+    defer { UIApplication.shared.isIdleTimerDisabled = false }
     try? await Task.sleep(for: .seconds(2.5))
     guard let v = app.photos.view else { return }
     let p = Probe()
-    var out: [String] = ["device \(UIDevice.current.name) ios \(UIDevice.current.systemVersion) photos \(app.photos.lib.size)"]
+    var out: [String] = ["\(UIDevice.current.model) ios \(UIDevice.current.systemVersion) photos \(app.photos.lib.size) max \(UIScreen.main.maximumFramesPerSecond) Hz thermal \(ProcessInfo.processInfo.thermalState.rawValue) low power \(ProcessInfo.processInfo.isLowPowerModeEnabled)"]
+    let collection = UserDefaults.standard.bool(forKey: "collection")
+    func save() { try? out.joined(separator: "\n").write(to: URL.documentsDirectory.appendingPathComponent(collection ? "bench-collection.txt" : "bench.txt"), atomically: true, encoding: .utf8) }
+    save()
     func scene(_ name: String, _ s: Double, _ f: @escaping (Double) -> Void) async {
       await p.run(s, f)
       let g = p.gaps.sorted()
@@ -43,10 +48,10 @@ import UIKit
       let n = Double(g.count), total = g.reduce(0, +)
       let line = String(format: "%-22@ %5.0f fps  p99 %5.1f ms  gap %5.1f ms  >33 %4.1f%%  mem %d MB", name as NSString, n / total, g[Int(n * 0.99)] * 1000, g.last! * 1000, 100 * Double(g.filter { $0 > 0.033 }.count) / n, memory())
       out.append(line)
-      print("BENCH \(line)")
+      save()
+      if UIApplication.shared.applicationState != .active { out.append("^ not in front") }
       try? await Task.sleep(for: .seconds(0.6))
     }
-    let collection = UserDefaults.standard.bool(forKey: "collection")
     for pass in 1...2 where collection {
       for z in [2, 0, 3, 5] {
         let c = CollectionGrid(v.layout(z), app.thumbs, v.bounds.size, scale: v.look.scale)
@@ -72,10 +77,9 @@ import UIKit
         if Int(t * 2) % 2 == 0 { v.zoomTo(2) } else { v.zoomTo(5) }
       }
     }
+    out.append("thermal \(ProcessInfo.processInfo.thermalState.rawValue)")
     out.append("done")
-    let text = out.joined(separator: "\n")
-    try? text.write(to: URL.documentsDirectory.appendingPathComponent("bench.txt"), atomically: true, encoding: .utf8)
-    print("BENCH done")
+    save()
   }
 
   private static func memory() -> Int {

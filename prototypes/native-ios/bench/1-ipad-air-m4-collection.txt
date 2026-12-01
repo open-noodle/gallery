@@ -1,0 +1,27 @@
+iPad ios 27.2.1 photos 200000 max 60 Hz thermal 0 low power false
+1 coll scroll z2    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 65 MB
+1 coll fling z2    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 103 MB
+1 coll scrub z2    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 334 MB
+1 coll scroll z0    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 352 MB
+1 coll fling z0    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 215 MB
+1 coll scrub z0    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 291 MB
+1 coll scroll z3    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 330 MB
+1 coll fling z3    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 367 MB
+1 coll scrub z3    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 423 MB
+1 coll scroll z5    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 413 MB
+1 coll fling z5    57 fps  p99  31.3 ms  gap  41.3 ms  >33  0.6%  mem 524 MB
+1 coll scrub z5     9 fps  p99 166.0 ms  gap 166.0 ms  >33 100.0%  mem 783 MB
+2 coll scroll z2    60 fps  p99  16.7 ms  gap  17.6 ms  >33  0.0%  mem 684 MB
+2 coll fling z2    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 599 MB
+2 coll scrub z2    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 936 MB
+2 coll scroll z0    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 434 MB
+2 coll fling z0    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 365 MB
+2 coll scrub z0    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 347 MB
+2 coll scroll z3    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 384 MB
+2 coll fling z3    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 366 MB
+2 coll scrub z3    60 fps  p99  16.7 ms  gap  16.7 ms  >33  0.0%  mem 449 MB
+2 coll scroll z5    60 fps  p99  16.7 ms  gap  17.1 ms  >33  0.0%  mem 406 MB
+2 coll fling z5    52 fps  p99  50.0 ms  gap  50.3 ms  >33  7.1%  mem 448 MB
+2 coll scrub z5     6 fps  p99 250.3 ms  gap 250.3 ms  >33 94.7%  mem 633 MB
+thermal 0
+done
