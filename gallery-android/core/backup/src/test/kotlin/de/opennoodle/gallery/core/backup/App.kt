@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceSignals
 import de.opennoodle.gallery.core.api.HashResult
+import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SessionStore
@@ -38,6 +39,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -57,7 +59,8 @@ class Killed(step: String) : Error("killed at $step")
 class Install(val root: File) {
   val phone = Phone()
   var stored = StoredSession()
-  var clock = 1_767_225_600_000L
+  @Volatile var clock = 1_767_225_600_000L
+  val system = Android { clock }
   private var generation = 0
   var folder = File(root, "0").apply { mkdirs() }
     private set
@@ -103,6 +106,7 @@ class App(
   inner class Conditions : BackupConditions {
     override val network = MutableStateFlow(NetworkKind.Unmetered)
     override val batteryLow = MutableStateFlow(false)
+    override val charging = MutableStateFlow(true)
     override val foreground = MutableStateFlow(true)
     override val localNetworkAllowed = MutableStateFlow(true)
   }
@@ -160,6 +164,52 @@ class App(
     log = { text, e -> logged += "$text ${e?.stackTraceToString() ?: ""}" },
   )
 
+  /** What runs without a screen, begun as the app begins it. Off unless a test wants it. */
+  val background by lazy {
+    val system = install.system
+    conditions.network.value = system.network
+    conditions.foreground.value = system.visible
+    BackgroundBackup(
+      scope, engine, sessions, device, sync, conditions, system, clock = { install.clock },
+      pause = { millis ->
+        install.clock += millis
+        delay(20)
+      },
+      steps = watch, log = { text, e -> logged += "$text ${e?.stackTraceToString() ?: ""}" },
+    ).also { backgroundIsOn = true }
+  }
+  private var backgroundIsOn = false
+
+  /** The process of the app is there; [visible] is its screen. */
+  fun begin(visible: Boolean = false) {
+    install.system.visible = visible
+    install.system.app = background
+    device.start()
+    ForegroundBackup(scope, engine, sessions, facts, conditions.foreground) { install.clock }.start()
+    background.start()
+  }
+
+  fun show(visible: Boolean) {
+    install.system.visible = visible
+    signals.foreground.value = visible
+    conditions.foreground.value = visible
+  }
+
+  fun network(kind: NetworkKind) {
+    install.system.network = kind
+    conditions.network.value = kind
+  }
+
+  fun charging(on: Boolean) {
+    install.system.charging = on
+    conditions.charging.value = on
+  }
+
+  fun batteryLow(on: Boolean) {
+    install.system.batteryLow = on
+    conditions.batteryLow.value = on
+  }
+
   val session: Session get() = (sessions.state.value as SessionState.Active).session
   val account: AccountKey get() = session.account
 
@@ -193,7 +243,7 @@ class App(
   }
 
   suspend fun scan() {
-    DeviceScanner(phone, deviceStore).scan().let { check(it.isComplete) { "$it" } }
+    DeviceScanner(phone, deviceStore).scan().let { check(it.isComplete || phone.media == MediaAccess.None) { "$it" } }
   }
 
   /** As the hasher does: only of a file that is what the index says it is. */
@@ -221,6 +271,7 @@ class App(
   suspend fun status() = engine.status()
 
   override fun close() {
+    if (backgroundIsOn) install.system.killed()
     scope.cancel()
     runBlocking {
       journal.close()

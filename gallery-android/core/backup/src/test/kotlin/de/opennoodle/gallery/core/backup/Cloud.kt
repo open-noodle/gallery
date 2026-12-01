@@ -138,6 +138,7 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
   @Synchronized
   fun restore(keep: (Asset) -> Boolean) {
     for (asset in assets.values.toList()) if (!keep(asset)) assets -= asset.id
+    tombstones.values.removeAll { it !in assets }
   }
 
   private fun find(owner: String, sha1: String): Pair<String, Boolean>? =
@@ -282,7 +283,8 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
 
     fun bytes(hex: String) = ByteArray(hex.length / 2) { hex.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
 
-    fun error(code: Int, message: String) = json(data("message" to message), code)
+    /** Numbered, as the server does and no proxy. */
+    fun error(code: Int, message: String) = json(data("message" to message), code).newBuilder().addHeader("X-Correlation-ID", "x").build()
 
     private fun ok(vararg values: Pair<String, Any?>) = json(data(*values))
 

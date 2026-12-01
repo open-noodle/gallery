@@ -173,4 +173,15 @@ class PlacesTest {
     } catch (_: java.net.UnknownHostException) {
     }
   }
+
+  @Test
+  fun `a server is on the local network by its name or by what its name means, with https too, and this device is not`() {
+    val lanDns = Places(network, Dns { listOf(InetAddress.getByAddress(it, byteArrayOf(10, 0, 0, 5))) })
+    val noDns = Places(network, Dns { throw java.net.UnknownHostException(it) })
+    val urls = listOf("http://nas.lan/api", "https://nas.lan/api", "http://192.168.1.5/api", "https://photos.example.org/api", "http://127.0.0.1:1/api", "http://localhost/api")
+      .map { it.toHttpUrl() }
+    assertEquals(listOf(true, true, true, false, false, false), urls.map(places::isLocal))
+    assertEquals(listOf(true, true, true, true, false, false), urls.map(lanDns::isLocal))
+    assertEquals("a name nobody knows is no reason to ask", listOf(true, true, true, false, false, false), urls.map(noDns::isLocal))
+  }
 }

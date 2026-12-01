@@ -96,4 +96,40 @@ class ManifestTest {
     val paths = xml("res/xml/shared_files.xml").childNodes.elements()
     assertEquals(listOf("cache-path" to "shared/", "cache-path" to "outgoing/"), paths.map { it.tagName to it.getAttribute("path") })
   }
+
+  private fun permissions() = xml("AndroidManifest.xml").getElementsByTagName("uses-permission").elements()
+    .associate { it.getAttribute("android:name").removePrefix("android.permission.") to it.getAttribute("android:maxSdkVersion") }
+
+  @Test
+  fun `no service in the foreground where there are transfer jobs, so nothing to declare at Play`() {
+    val declared = permissions()
+    assertEquals("33", declared["FOREGROUND_SERVICE"])
+    assertEquals(emptyList<String>(), declared.keys.filter { it.startsWith("FOREGROUND_SERVICE_") })
+    val service = application.getElementsByTagName("service").elements().single { it.getAttribute("android:foregroundServiceType").isNotEmpty() }
+    assertEquals("@bool/backup_service", service.getAttribute("android:enabled"))
+    assertEquals("dataSync", service.getAttribute("android:foregroundServiceType"))
+    assertEquals(listOf("true", "false"), listOf("values", "values-v34").map { xml("res/$it/background.xml").getElementsByTagName("bool").elements().single().textContent })
+  }
+
+  @Test
+  fun `background backup has the permissions it needs and no exact alarm, no wake lock, no exemption from the battery's rules`() {
+    val declared = permissions().keys
+    assertTrue(declared.containsAll(listOf("RECEIVE_BOOT_COMPLETED", "RUN_USER_INITIATED_JOBS", "POST_NOTIFICATIONS", "ACCESS_LOCAL_NETWORK")))
+    assertEquals(emptyList<String>(), declared.filter { it in setOf("WAKE_LOCK", "SCHEDULE_EXACT_ALARM", "USE_EXACT_ALARM", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS") })
+  }
+
+  @Test
+  fun `one process has the one uploader, and only Android reaches what runs without a screen`() {
+    for (tag in listOf("activity", "service", "receiver", "provider")) for (component in application.getElementsByTagName(tag).elements()) {
+      assertEquals(component.getAttribute("android:name"), "", component.getAttribute("android:process"))
+      if (tag == "service" || tag == "receiver") assertEquals("false", component.getAttribute("android:exported"))
+    }
+    val job = application.getElementsByTagName("service").elements().single { "JobService" in it.getAttribute("android:name") }
+    assertEquals("android.permission.BIND_JOB_SERVICE", job.getAttribute("android:permission"))
+    val receiver = application.getElementsByTagName("receiver").elements().single()
+    assertEquals(
+      setOf("BOOT_COMPLETED", "MY_PACKAGE_REPLACED", "TIME_SET", "TIMEZONE_CHANGED"),
+      receiver.getElementsByTagName("action").elements().map { it.getAttribute("android:name").substringAfterLast('.') }.toSet(),
+    )
+  }
 }

@@ -74,6 +74,9 @@ class ScaleTest : BackupTest() {
     assertEquals(95_000, planned)
     val status = timed("the totals", 10_000) { status() }
     assertEquals(listOf(100_000, 5_000, 95_000), status.totals!!.let { listOf(it.total, it.keptAsDuplicate, it.waiting) })
+    begin()
+    background.wokenUp()
+    timed("which jobs there should be", 10_000) { background.wokenUp() }
     timed("the first photos of a run", 10_000) {
       cloud.before = { if (it.isCheck()) Cloud.error(500, "x") else null }
       assertEquals(Stop.Blocked(GlobalReason.ServerUnreachable), run().stop)
