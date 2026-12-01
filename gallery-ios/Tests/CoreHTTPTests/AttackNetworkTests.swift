@@ -183,6 +183,17 @@ struct AttackNetworkTests {
     await eventually("ended") { rig.sessions.state.value == .expired(rig.alice) }
   }
 
+  /// How Immich marks what it says: by this header up to 2.7, by the other one since. The words are no known ones here.
+  @Test(arguments: ["x-immich-cid", "X-Correlation-ID"]) func theServersOwn401EndsTheSessionWhateverItsWords(_ header: String) async throws {
+    let rig = try await ConnectionRig()
+    let session = try await rig.signIn()
+    let reply = Reply(code: 401, headers: [("Content-Type", "application/json"), (header, "abc")], body: Data(#"{"message":"Other words"}"#.utf8))
+    rig.server.set("/api/x", reply)
+    rig.server.set("/api/users/me", reply)
+    _ = await rig.get(of: session)
+    await eventually("ended") { rig.sessions.state.value == .expired(rig.alice) }
+  }
+
   @Test func aFloodOf401sAsksAboutTheTokenAFewTimes() async throws {
     let rig = try await ConnectionRig()
     let session = try await rig.signIn()

@@ -64,6 +64,15 @@ struct ServerFactsTests {
     #expect(warning("1.200.0", "2.0.0") == nil)
   }
 
+  /// Gallery and Immich number on their own: 3.4.2 is not two majors behind 5.11.1.
+  @Test func aStockServerIsComparedWithTheImmichThisAppIsBasedOn() {
+    let speaks = SpokenVersions(gallery: ServerVersion(5, 11, 1), immich: ServerVersion(3, 4, 2))
+    func warning(_ server: String) -> VersionMismatch? { VersionMismatch(server: ServerVersion(server)!, speaks: speaks) }
+    for fine in ["3.4.2", "3.9.0", "2.7.5", "5.0.0", "5.12.0"] { #expect(warning(fine) == nil, "\(fine)") }
+    #expect(warning("1.140.0") == .serverTooOld)
+    #expect(warning("4.0.0") == .appTooOld && warning("6.0.0") == .appTooOld)
+  }
+
   @Test func versionsAreReadAndComparedAsTheFlutterAppDoes() throws {
     for text in ["1.2.3", "v1.2.3", "V1.2.3", "1.2.3-debug", "1.2.3+build.5", "1.2.3-rc4"] { #expect(ServerVersion(text) == ServerVersion(1, 2, 3), "\(text)") }
     for text in ["1.2.3-rc.2", "v1.2.3-rc.2", "1.2.3-rc.2+build.5"] { #expect(ServerVersion(text) == ServerVersion(1, 2, 3, prerelease: 2), "\(text)") }

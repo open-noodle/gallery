@@ -53,7 +53,7 @@ final class Attack2ConnectTests {
   private let fake = Fake(FoundServer(endpoint: "http://nas.lan/api", address: "http://nas.lan", isPlainHTTP: true, facts: ServerFacts()))
   private var saved = ConnectModel.Saved()
 
-  private func model() -> ConnectModel { ConnectModel(fake, speaks: ServerVersion(5, 11, 1), saved: saved) { [unowned self] in saved = $0 } }
+  private func model() -> ConnectModel { ConnectModel(fake, speaks: SpokenVersions(gallery: ServerVersion(5, 11, 1), immich: ServerVersion(3, 4, 2)), saved: saved) { [unowned self] in saved = $0 } }
 
   private func settle(_ model: ConnectModel) async {
     for _ in 1...500 where model.busy != nil { try? await Task.sleep(for: .milliseconds(2)) }

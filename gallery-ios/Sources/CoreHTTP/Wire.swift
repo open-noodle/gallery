@@ -93,11 +93,12 @@ public struct Answer: Sendable {
   var json: [String: Any]? { isForeign ? nil : parsedJSON(body) as? [String: Any] }
   func text(_ name: String) -> String? { json?[name] as? String }
 
-  /// A 401 of the server itself, which numbers what it answers: in a header, before 5.0 in the body. A gateway's in front of it
+  /// A 401 of the server itself, which numbers what it answers: in a header (`x-immich-cid` on Immich 2), before 5.0 in the body. A gateway's in front of it
   /// may be JSON with a message, too, and one that takes the header away leaves the server's own words.
   var isServersRefusal: Bool {
     guard code == 401, let json, let message = json["message"] as? String else { return false }
-    return message == "Invalid user token" || response.value(forHTTPHeaderField: "X-Correlation-ID") != nil || json["correlationId"] is String
+    return message == "Invalid user token" || ["X-Correlation-ID", "x-immich-cid"].contains { response.value(forHTTPHeaderField: $0) != nil }
+      || json["correlationId"] is String
   }
 }
 

@@ -3,6 +3,15 @@ import Testing
 @testable import GalleryStrings
 
 struct BundleLocalizationsTests {
+  @Test func theAppKnowsTheImmichItIsBasedOn() throws {
+    var root = URL(fileURLWithPath: #filePath)
+    for _ in 1...3 { root.deleteLastPathComponent() }
+    let project = try String(contentsOf: root.appendingPathComponent("project.yml"), encoding: .utf8)
+    let branding = try String(contentsOf: root.deletingLastPathComponent().appendingPathComponent("branding/config.json"), encoding: .utf8)
+    let based = try #require(branding.firstMatch(of: /"upstream": \{[^}]*?"version": "([0-9.]+)"/)?.output.1)
+    #expect(project.contains("ImmichVersion: \"\(based)\""), "\(based)")
+  }
+
   /// Without them the system lays nothing out from right to left and offers no language for the app in Settings.
   @Test func theAppNamesTheLocalesItShipsToTheSystem() throws {
     var root = URL(fileURLWithPath: #filePath)
