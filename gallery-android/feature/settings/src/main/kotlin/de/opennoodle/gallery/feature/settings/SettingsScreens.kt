@@ -47,6 +47,7 @@ fun SettingsScreen(onBack: () -> Unit, onOpen: (Route) -> Unit, modifier: Modifi
     Column {
       Entry(tr(S.language), "language") { onOpen(Route.LanguageSettings) }
       Entry(tr(S.advanced), "advanced") { onOpen(Route.AdvancedSettings) }
+      Entry(tr(S.on_this_device), "device-index") { onOpen(Route.DeviceIndex) }
       Entry(tr(S.logs), "logs") { onOpen(Route.Logs) }
     }
   }

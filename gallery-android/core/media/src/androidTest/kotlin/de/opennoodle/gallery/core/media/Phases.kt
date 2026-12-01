@@ -26,6 +26,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -211,20 +212,18 @@ class Phases {
     Device.log("$what: ${(System.nanoTime() - from) / 1_000_000} ms")
   }
 
-  private fun content(name: String): ByteArray = jpeg.copyOf(SIZE).also { name.toByteArray().copyInto(it, SIZE - 40) }
+  private fun content(name: String): ByteArray = jpeg.copyOf(SIZE).also { name.padEnd(40).toByteArray().copyInto(it, SIZE - 40) }
   private val jpeg by lazy { jpeg("", 16) }
 
-  private suspend fun Device.make(count: Int) = coroutineScope {
-    val next = AtomicInteger()
-    repeat(8) {
-      launch(Dispatchers.IO) {
-        while (true) {
-          val i = next.getAndIncrement()
-          if (i >= count) break
-          add("IMG_$i.jpg", content("IMG_$i.jpg"))
-        }
-      }
-    }
+  /** Through the shell and one scan: inserting them one by one takes a quarter of an hour. */
+  private suspend fun Device.make(count: Int) {
+    val base = File(context.getExternalFilesDir(null), "base").apply { writeBytes(jpeg.copyOf(SIZE - 40)) }
+    val camera = "/sdcard/DCIM/Camera"
+    script(
+      "mkdir -p $camera; i=0; while [ \$i -lt $count ]; do n=IMG_\$i.jpg; cp ${base.path} $camera/\$n; printf '%-40s' \$n >> $camera/\$n; i=\$((i+1)); done; " +
+        "content call --uri content://media --method scan_volume --arg external_primary",
+    )
+    until("the store has them", 900_000) { source.ids(PRIMARY).size == count }
   }
 
   private suspend fun Device.key(name: String) = db.read {

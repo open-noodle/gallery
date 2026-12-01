@@ -84,7 +84,6 @@ class DeviceScanner(
     suspend fun read(next: (Long) -> RowQuery, from: Long, pass: Checkpoint?) {
       var id = from
       while (true) {
-        currentCoroutineContext().ensureActive()
         val rows = source.rows(volume, next(id))
         if (rows.isEmpty()) return
         id = rows.last().id
@@ -106,7 +105,6 @@ class DeviceScanner(
     val known = store.known(volume, head.version).available
     val unseen = visible.filter { known.binarySearch(it) < 0 }
     for (ids in unseen.asReversed().chunked(LOOK)) {
-      currentCoroutineContext().ensureActive()
       put(volume, head.version, source.rows(volume, RowQuery.Ids(ids)))
     }
     if (source.access() != access || volume !in source.volumes() || source.head(volume).version != head.version) {

@@ -34,6 +34,7 @@ rebooted() { adb wait-for-device; until [[ "$(adb shell getprop sys.boot_complet
 adb uninstall "$package" >/dev/null 2>&1 || true
 adb install -t core/media/build/outputs/apk/androidTest/debug/media-debug-androidTest.apk >/dev/null
 adb shell settings put global verifier_verify_adb_installs 0
+adb logcat -G 32M
 adb logcat -c
 permission grant "${media[@]}" ACCESS_MEDIA_LOCATION
 ((sdk >= 34)) && permission grant "$selected"

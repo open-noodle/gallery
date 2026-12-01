@@ -16,7 +16,12 @@ import de.opennoodle.gallery.core.api.Pass
 import de.opennoodle.gallery.core.api.PlaybackStyle
 import de.opennoodle.gallery.core.db.World.Companion.sha1
 import de.opennoodle.gallery.core.model.DeviceKey
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -120,6 +125,19 @@ class DeviceStoreTest {
     store.finish(volume, Checkpoint(v1, 1), longArrayOf(1), MediaAccess.Full)
     assertEquals(listOf("camera 1", "trip 0"), albums().map { "${it.name} ${it.count}" })
     assertEquals(null, albums()[1].newest)
+  }
+
+  @Test
+  fun `whoever watches the albums learns when one loses its files`() = store {
+    store.put(volume, v1, listOf(file(1), file(2)))
+    val counts = Channel<List<Int>>(Channel.UNLIMITED)
+    coroutineScope {
+      val watching = launch(Dispatchers.Default) { store.albums(account).collect { albums -> counts.send(albums.map { it.count }) } }
+      assertEquals(listOf(2), counts.receive())
+      store.finish(volume, Checkpoint(v1, 1), longArrayOf(1), MediaAccess.Full)
+      assertEquals(listOf(1), counts.receive())
+      watching.cancelAndJoin()
+    }
   }
 
   @Test

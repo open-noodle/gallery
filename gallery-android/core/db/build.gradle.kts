@@ -16,6 +16,12 @@ dependencies {
 // Scenarios recorded from the Flutter app, shared with it.
 tasks.test {
   systemProperty("gallery.fixtures", layout.settingsDirectory.dir("fixtures").asFile.path)
+  // Drift's description of the Flutter app's database.
+  systemProperty("gallery.drift", layout.settingsDirectory.dir("../mobile/drift_schemas/main").asFile.path)
+  for (name in listOf("flutter", "ours")) providers.gradleProperty(name).orNull?.let {
+    systemProperty("gallery.$name", it)
+    testLogging.showStandardStreams = true
+  }
   if (providers.gradleProperty("benchmark").isPresent) {
     systemProperty("gallery.benchmark", "true")
     outputs.upToDateWhen { false }
