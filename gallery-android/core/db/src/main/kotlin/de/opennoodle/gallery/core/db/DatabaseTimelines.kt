@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.db
 
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.Inspected
 import de.opennoodle.gallery.core.api.RowChange
 import de.opennoodle.gallery.core.api.SnapshotDiff
 import de.opennoodle.gallery.core.api.TimelineCapability
@@ -71,6 +72,8 @@ class DatabaseTimelines internal constructor(
   override suspend fun rowOf(asset: RemoteId): RowKey? = db.read {
     single("SELECT row_key FROM remote_asset WHERE id = ?1 AND visibility <> 'locked'", asset) { RowKey(0, it.long(0)) }
   }
+
+  override suspend fun inspect(row: RowKey): Inspected? = db.read { inspect(row.low) }
 
   private inner class Handle(private val source: Source) : TimelineSource by source {
     private var isOpen = true

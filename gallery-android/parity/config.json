@@ -24,6 +24,7 @@
     "mobile/test/gallery/shared_space_timeline_drift_test.dart",
     "mobile/test/unit/presentation/actions/*",
     "mobile/test/services/action.service_test.dart",
+    "mobile/test/domain/models/config/app_config_test.dart",
     "mobile/test/utils/selection_targets_test.dart",
     "mobile/test/utils_legacy/action_button_utils_test.dart",
     "mobile/test/unit/services/gallery_permission_service_test.dart",

@@ -23,6 +23,20 @@ sealed interface Route {
   @Serializable
   data class HeaderSettings(val origin: String) : Route
 
+  /** Which address of the server is used where. */
+  @Serializable
+  data object NetworkingSettings : Route
+
+  @Serializable
+  data object SyncStatus : Route
+
+  @Serializable
+  data object WhatsNew : Route
+
+  /** What is stored of a photo, for whoever looks into a problem. */
+  @Serializable
+  data class Troubleshoot(val row: RowKey) : Route
+
   @Serializable
   data object Logs : Route
 
@@ -87,7 +101,9 @@ sealed interface Route {
 
   companion object {
     /** Pages of the settings, which a wide window shows beside their list. */
-    val sections: Set<Route> = setOf(PreferenceSettings, LanguageSettings, AdvancedSettings, DeviceIndex, Logs)
+    val sections: Set<Route> = setOf(
+      PreferenceSettings, LanguageSettings, NetworkingSettings, AdvancedSettings, SyncStatus, DeviceIndex, Logs, WhatsNew,
+    )
   }
 }
 

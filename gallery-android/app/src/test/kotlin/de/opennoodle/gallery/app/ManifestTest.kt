@@ -80,6 +80,13 @@ class ManifestTest {
   }
 
   @Test
+  fun `the precise location is only for the name of the Wi-Fi, and nothing is done in its name`() {
+    val declared = xml("AndroidManifest.xml").getElementsByTagName("uses-permission").elements().map { it.getAttribute("android:name").substringAfterLast('.') }
+    assertTrue(declared.containsAll(listOf("ACCESS_WIFI_STATE", "ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION")))
+    assertEquals(emptyList<String>(), declared.filter { it == "NEARBY_WIFI_DEVICES" || it == "FOREGROUND_SERVICE_LOCATION" || it == "CHANGE_WIFI_STATE" })
+  }
+
+  @Test
   fun `WorkManager is made when a widget wants it, not at every start`() {
     val startup = application.getElementsByTagName("meta-data").elements().single { it.getAttribute("android:name") == "androidx.work.WorkManagerInitializer" }
     assertEquals("remove", startup.getAttribute("tools:node"))

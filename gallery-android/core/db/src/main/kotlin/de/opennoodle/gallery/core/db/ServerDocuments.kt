@@ -31,3 +31,9 @@ const val PREFERENCES = "SELECT value FROM user_metadata WHERE user_id = ?1 AND 
 
 /** The user's preferences as the server sent them. */
 fun Sql.preferences(user: RemoteId): String? = single(PREFERENCES, user) { it.text(0) }
+
+/** What [storedCounts] reads. */
+const val SYNCED_COUNTS = "SELECT (SELECT count(*) FROM remote_asset), (SELECT count(*) FROM remote_album), (SELECT count(*) FROM memory WHERE deleted_at IS NULL)"
+
+/** Photos, albums and memories of the server's. */
+fun Sql.storedCounts(): Triple<Int, Int, Int> = single(SYNCED_COUNTS) { Triple(it.int(0), it.int(1), it.int(2)) }!!

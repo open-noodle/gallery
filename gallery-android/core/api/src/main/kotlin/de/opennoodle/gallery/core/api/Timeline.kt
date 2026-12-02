@@ -168,12 +168,23 @@ interface TimelineSource : AutoCloseable {
   override fun close() = Unit
 }
 
+/** What is stored of one photo in one place, under the names the app uses. In English, like the log. */
+class StoredFacts(val place: StoredIn, val facts: List<Pair<String, String?>>)
+
+enum class StoredIn { Device, Server }
+
+/** [own] is the photo itself, on the phone, the server or both. [matching] are others with its bytes. */
+class Inspected(val name: String, val hasChecksum: Boolean, val own: List<StoredFacts>, val matching: List<StoredFacts>)
+
 interface TimelinePort {
   /** Null when nothing shows this [scope] yet. */
   fun open(scope: TimelineScope): TimelineSource?
 
   /** The row of a server's photo, to find it in a timeline. Null when it is not here. */
   suspend fun rowOf(asset: RemoteId): RowKey?
+
+  /** For whoever looks into a problem. Null when it is not here, or locked; a locked photo is not among the others either. */
+  suspend fun inspect(row: RowKey): Inspected? = null
 }
 
 /** Shows what is not in the database: server search, memories, folders. */
