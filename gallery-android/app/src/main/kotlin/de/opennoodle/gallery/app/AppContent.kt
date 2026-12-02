@@ -61,6 +61,7 @@ import de.opennoodle.gallery.feature.settings.LicensesScreen
 import de.opennoodle.gallery.feature.settings.PhotoGridScreen
 import de.opennoodle.gallery.feature.settings.PreferencesScreen
 import de.opennoodle.gallery.feature.settings.SettingsScreen
+import de.opennoodle.gallery.feature.settings.ViewerSettingsScreen
 import de.opennoodle.gallery.feature.shell.AccountMark
 import de.opennoodle.gallery.feature.shell.Connection
 import de.opennoodle.gallery.feature.shell.DrawPage
@@ -279,7 +280,8 @@ private fun Destination(
       leave, { to -> model.navigate { it.openSection(to, beside) } }, beside = beside, section = shown.section?.route,
       signedIn = core.sessions.state.collectAsStateWithLifecycle().value is SessionState.Active,
     ) { Section(it, null, graph, core, model, connect, settings, activity) }
-    Route.PreferenceSettings, Route.PhotoGridSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew ->
+    Route.PreferenceSettings, Route.PhotoGridSettings, Route.ViewerSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs,
+    Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew ->
       Section(route, leave, graph, core, model, connect, settings, activity)
     is Route.HeaderSettings -> {
       val headers by core.settings.headers.collectAsStateWithLifecycle()
@@ -351,6 +353,7 @@ private fun Section(
         settings.photoGrid, Capability.SharedSpaces in facts.capabilities(), { edit -> core.appSettings.change { it.copy(photoGrid = edit(it.photoGrid)) } }, onBack,
       )
     }
+    Route.ViewerSettings -> ViewerSettingsScreen(settings.viewer, { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, onBack)
     Route.LanguageSettings -> LanguageScreen(graph.strings.shipped, graph.language.current(), { graph.language.choose(it, activity) }, onBack)
     Route.AdvancedSettings -> Advanced(graph, core, model, connect, settings, activity, onBack)
     Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, Route.Logs -> SettingsSection(route, onBack, graph, core, model, activity)

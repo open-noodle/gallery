@@ -26,6 +26,11 @@ scenes = ["fling days", "scrub days", "open and back", "drag select", "pinch out
   "scrub shake", "scrub steps", "dense drag", "pinch in", "pinch large", "remove 24", "first wave", "fling days, syncing",
   "pinch out, syncing", "fling dense, syncing", "scrub, syncing"]
 
+# Slice 15: the viewer over the grid.
+[[ci.covered]]
+paths = ["feature/viewer/src/main/**"]
+scenes = ["open and back", "viewer open", "viewer page", "viewer zoom", "viewer close"]
+
 [[ci.covered]]
 paths = ["feature/shell/src/main/**", "ui/design/src/main/kotlin/de/opennoodle/gallery/ui/design/shell/**"]
 scenes = ["dock fold", "tab first", "tab cycle"]
