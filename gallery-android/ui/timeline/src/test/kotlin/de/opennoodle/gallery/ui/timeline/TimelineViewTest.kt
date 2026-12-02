@@ -506,6 +506,26 @@ class TimelineViewTest {
     }
   }
 
+  @Test fun `in the dark, and with no color known, as in a first sync, no cell is a hole either`() {
+    view.colors = GridColors(0xFFEEEEEE.toInt(), 0xFF101014.toInt(), 0xFF8090FF.toInt(), android.graphics.Color.BLACK, 0xFF2A2A30.toInt())
+    for (some in listOf(false, true)) {
+      fake.arrives = { some && it % 7 == 0L }
+      val list = photos(20_000)
+      view.submit(list.with(2, IntArray(list.size), list.flags), afresh = true)
+      frames(3)
+      for (level in 0..5) {
+        view.snapTo(level)
+        frames(30)
+        assertEquals("level $level", 0, blank())
+        for (k in 1..10) {
+          view.jumpTo(19_000 * k / 11)
+          frames(if (k % 3 == 0) 25 else 1)
+          assertEquals("level $level, jump $k", 0, blank())
+        }
+      }
+    }
+  }
+
   // ---- the scrubber
 
   private fun scrubTo(fraction: Float) {

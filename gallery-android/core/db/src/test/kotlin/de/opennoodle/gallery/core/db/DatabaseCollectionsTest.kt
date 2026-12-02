@@ -425,7 +425,7 @@ class DatabaseCollectionsTest {
   private suspend fun <T> World.following(flow: Flow<T>, block: suspend (next: suspend () -> T, isQuiet: suspend () -> Boolean) -> Unit) = coroutineScope {
     val seen = Channel<T>(Channel.UNLIMITED)
     val job = launch(Dispatchers.Default) { flow.collect { seen.send(it) } }
-    block({ withTimeout(5_000) { seen.receive() } }, { withTimeoutOrNull(300) { seen.receive() } == null })
+    block({ withTimeout(LONG) { seen.receive() } }, { withTimeoutOrNull(300) { seen.receive() } == null })
     job.cancel()
   }
 
@@ -546,6 +546,60 @@ class DatabaseCollectionsTest {
       }.toInt(), album.photos)
       for (space in spaces()) assertEquals("$seed ${space.name}", index(TimelineScope.Space(space.id)).size, space.photos)
     }
+  }
+
+  // Partners (`partner_repository_test.dart`)
+
+  private suspend fun World.partners() = read.partners(session.account).first()
+  private suspend fun World.shares(by: String, with: String, shown: Boolean = false) = db.write { upsert(RemoteTable.Partner, id(by), id(with), shown) }
+  private suspend fun World.account(name: String) = db.write { upsert(RemoteTable.User, id(name), name, "$name@test.local", false, 0L, "blue") }
+
+  @Test
+  fun `who shares with whom, each way apart, by name`() = world {
+    for (name in listOf(viewer, "zoe", "Ann", "ben", "strangers", "strangers' friend")) account(name)
+    shares(viewer, "zoe")
+    shares(viewer, "Ann")
+    shares("ben", viewer, shown = true)
+    shares("zoe", viewer)
+    shares("strangers", "strangers' friend")
+    assertEquals(listOf("Ann", "zoe"), partners().sharedWith.map { it.user.name })
+    assertEquals(listOf("ben" to true, "zoe" to false), partners().sharedBy.map { it.user.name to it.inTimeline })
+    assertEquals("blue" to "ben@test.local", partners().sharedBy[0].user.let { it.avatarColor to it.email })
+  }
+
+  @Test
+  fun `one whose account has not arrived is not listed, nor oneself`() = world {
+    account(viewer)
+    shares(viewer, "unknown")
+    shares(viewer, viewer)
+    assertEquals(0 to 0, partners().let { it.sharedWith.size to it.sharedBy.size })
+    account("unknown")
+    assertEquals(listOf("unknown"), partners().sharedWith.map { it.user.name })
+  }
+
+  @Test
+  fun `the list follows what the user does at once, and the timeline what it shows`() = world {
+    for (name in listOf(viewer, "ben")) account(name)
+    shares("ben", viewer)
+    asset("theirs", owner = "ben")
+    assertEquals(emptyList<String>(), shows(TimelineScope.Main()))
+    coroutineScope {
+      val seen = Channel<List<Boolean>>(Channel.UNLIMITED)
+      val job = launch(Dispatchers.Default) { read.partners(session.account).collect { partners -> seen.send(partners.sharedBy.map { it.inTimeline }) } }
+      assertEquals(listOf(false), withTimeout(LONG) { seen.receive() })
+      db.write(urgent = true) { patchPartnerShown(id("ben"), id(viewer), true, 1) }
+      assertEquals(listOf(true), withTimeout(LONG) { seen.receive() })
+      job.cancel()
+    }
+    assertEquals(listOf("theirs"), shows(TimelineScope.Main()))
+    assertEquals(listOf("theirs"), shows(TimelineScope.Partner(id("ben"))))
+  }
+
+  @Test
+  fun `another account's are not shown`() = world {
+    for (name in listOf(viewer, "ben")) account(name)
+    shares(viewer, "ben")
+    assertEquals(0, read.partners(AccountKey(id(viewer), "elsewhere")).first().sharedWith.size)
   }
 
   // Size

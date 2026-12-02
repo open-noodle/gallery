@@ -10,6 +10,8 @@
 #
 # Two sessions on one machine do not share them: GNA_SET=name makes a set of its own and GNA_PORT_OFFSET=100 moves its ports.
 #
+# GNA_BIND=0.0.0.0 lets a phone on the same network reach the server (tools/overnight.sh): its passwords are known, so change them.
+#
 # "up" also creates the accounts below. "stop" and "start" take the server away and bring it back with its data. "reverse"
 # makes the same addresses work on the emulator $ANDROID_SERIAL names, and lets its Chrome skip the welcome screens. "down" removes this script's projects and nothing else.
 #

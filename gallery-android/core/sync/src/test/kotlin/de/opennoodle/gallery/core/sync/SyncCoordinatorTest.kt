@@ -28,6 +28,7 @@ import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /** This core against the suite every core has to pass, and what is only its own. */
 class SyncCoordinatorTest : SyncConformance() {
@@ -60,6 +61,10 @@ class SyncCoordinatorTest : SyncConformance() {
 
   override fun core(folder: File, server: HttpUrl): CoreUnderTest = Core(folder, server)
 
+  override fun gather(millis: Long) {
+    timings = SyncTimings(eventsQuiet = millis.milliseconds, eventsLongest = (millis * 10).milliseconds)
+  }
+
   private val Scene.own get() = core as Core
 
   @Test
@@ -91,8 +96,11 @@ class SyncCoordinatorTest : SyncConformance() {
     signIn()
     core.front(true)
     until("connected") { server.sockets.isNotEmpty() }
-    server.sockets.forEach { it.send("2") }
-    until("pong") { "3" in server.received }
+    // Silent for so short a time it is made anew, and the ping was for the one before.
+    until("pong") {
+      server.sockets.forEach { it.send("2") }
+      "3" in server.received
+    }
     val connections = { server.received.count { it.startsWith("40") } }
     val before = connections()
     until("a new connection") { connections() > before }
@@ -119,7 +127,8 @@ class SyncCoordinatorTest : SyncConformance() {
     mine("a")
     signIn()
     core.front(true)
-    until("a") { names() == listOf("a") && !status().isRunning }
+    settled()
+    assertEquals(listOf("a"), names())
     val hold = server.holdStreams()
     val running = CoroutineScope(Dispatchers.Default).async { core.sync.sync() }
     until("hanging") { server.held > 0 }
@@ -127,6 +136,23 @@ class SyncCoordinatorTest : SyncConformance() {
     assertFalse(running.await())
     assertNull(status().error)
     assertFalse(status().isRunning)
+    hold.countDown()
+  }
+
+  /** Found on an emulator: a job that synced ended, as if it had been cancelled, when the app was opened. */
+  @Test
+  fun `whoever waits for a sync that is stopped goes on without it`() = scene {
+    mine("a")
+    signIn()
+    core.front(true)
+    until("a") { names() == listOf("a") && !status().isRunning }
+    core.front(false)
+    val hold = server.holdStreams()
+    val waiting = CoroutineScope(Dispatchers.Default).async { core.sync.sync() }
+    until("hanging") { server.held > 0 }
+    server.holdStreams(null)
+    core.front(true)
+    assertFalse(waiting.await())
     hold.countDown()
   }
 

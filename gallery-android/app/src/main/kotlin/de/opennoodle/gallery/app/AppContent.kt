@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -17,11 +19,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.app.background.AndroidHealth
 import de.opennoodle.gallery.app.platform.profilePhoto
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.PeopleQuery
 import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.backup.NotificationAccess
 import de.opennoodle.gallery.core.media.mediaPermissions
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.Navigation
@@ -54,7 +58,6 @@ import de.opennoodle.gallery.feature.settings.HeadersScreen
 import de.opennoodle.gallery.feature.settings.LanguageScreen
 import de.opennoodle.gallery.feature.settings.License
 import de.opennoodle.gallery.feature.settings.LicensesScreen
-import de.opennoodle.gallery.feature.settings.LogsScreen
 import de.opennoodle.gallery.feature.settings.PhotoGridScreen
 import de.opennoodle.gallery.feature.settings.PreferencesScreen
 import de.opennoodle.gallery.feature.settings.SettingsScreen
@@ -73,15 +76,15 @@ import de.opennoodle.gallery.feature.shell.account.AccountState
 import de.opennoodle.gallery.ui.design.components.rememberAvatar
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
 
 /** The first screen, which the session decides, and the pages above it. */
 @Composable
@@ -147,6 +150,8 @@ private fun SignedIn(
     ),
     content, actions, modifier,
   )
+  LaunchedEffect(core) { core.linkPhotos.keepOnly(navigation) }
+  (core.sessions.state.collectAsStateWithLifecycle().value as? SessionState.Active)?.let { News(core, it.session, navigation, settings, capabilities) }
   val sheet = remember(core, activity) { AccountSheetModel(graph, core, model, activity, toggleReadOnly) }
   if (account) {
     LaunchedEffect(core) { core.account.refresh() }
@@ -268,8 +273,9 @@ private fun Destination(
   when (val route = shown.page.route) {
     Route.Settings -> SettingsScreen(
       leave, { to -> model.navigate { it.openSection(to, beside) } }, beside = beside, section = shown.section?.route,
+      signedIn = core.sessions.state.collectAsStateWithLifecycle().value is SessionState.Active,
     ) { Section(it, null, graph, core, model, connect, settings, activity) }
-    Route.PreferenceSettings, Route.PhotoGridSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs ->
+    Route.PreferenceSettings, Route.PhotoGridSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew ->
       Section(route, leave, graph, core, model, connect, settings, activity)
     is Route.HeaderSettings -> {
       val headers by core.settings.headers.collectAsStateWithLifecycle()
@@ -281,6 +287,7 @@ private fun Destination(
       }
       LicensesScreen(licenses, activity::view, leave)
     }
+    Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> SharingDestination(route, core, model, activity, leave)
     Route.People, is Route.SpacePeople -> {
       val open = { person: PersonRef -> model.navigate { it.push(Route.Person(person.id, person.space)) } }
       val people = rememberPeople(core, (route as? Route.SpacePeople)?.space)
@@ -292,8 +299,9 @@ private fun Destination(
       val person = remember(core, route) { PersonModel(scope, core.collections, core.timelines, core.collectionContext, PersonRef(route.id, route.space)) }
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave)
     }
+    is Route.Troubleshoot -> if (settings.readOnly) LaunchedEffect(id) { leave() } else Troubleshoot(core, route.row, leave)
     // Destinations arrive with their slices.
-    Route.Connect, is Route.Asset, is Route.Album, is Route.AlbumActivity, is Route.Space, is Route.Memory ->
+    Route.Connect, is Route.Asset, is Route.Album, is Route.Space, is Route.Memory ->
       LaunchedEffect(id) { leave() }
   }
 }
@@ -326,7 +334,6 @@ private fun Section(
   settings: AppSettings,
   activity: Activity,
 ) {
-  val scope = rememberCoroutineScope()
   when (route) {
     Route.PreferenceSettings -> {
       val facts by core.facts.state.collectAsStateWithLifecycle()
@@ -340,22 +347,8 @@ private fun Section(
     }
     Route.LanguageSettings -> LanguageScreen(graph.strings.shipped, graph.language.current(), { graph.language.choose(it, activity) }, onBack)
     Route.AdvancedSettings -> Advanced(graph, core, model, connect, settings, activity, onBack)
-    Route.Logs -> {
-      var lines by remember { mutableStateOf<List<String>?>(null) }
-      LaunchedEffect(Unit) { lines = core.appLog.read(LOG_LINES) }
-      LogsScreen(
-        lines,
-        onShare = { scope.launch { shareLog(activity) { core.appLog.export(it) } } },
-        onClear = {
-          scope.launch {
-            core.appLog.clear()
-            lines = core.appLog.read(LOG_LINES)
-          }
-        },
-        onBack = onBack,
-      )
-    }
-    Route.DeviceIndex -> Device(graph, core, onBack)
+    Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, Route.Logs -> SettingsSection(route, onBack, graph, core, model, activity)
+    Route.DeviceIndex -> Device(graph, core, activity, onBack)
     else -> Unit
   }
 }
@@ -369,6 +362,10 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
   val link by core.connection.link.collectAsStateWithLifecycle()
   // What headers and certificate are for: the server in use, or the one about to be.
   val server = link?.address ?: SignIn.withoutPassword(connect.state.collectAsStateWithLifecycle().value.address)
+  val cache = remember(core, activity) { ImageCache(graph.scope, core, activity) }
+  val preferRemote by core.imageSettings.preferRemote.collectAsStateWithLifecycle()
+  val thumbnails by core.imageSettings.thumbnailBytes.collectAsStateWithLifecycle()
+  val previews by core.imageSettings.previewBytes.collectAsStateWithLifecycle()
   val actions = remember(core) {
     object : AdvancedActions {
       override fun setLevel(level: LogLevel) {
@@ -400,6 +397,17 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
       }
 
       override fun setReadOnly(on: Boolean) = setReadOnly(core, model, on)
+      override fun setTroubleshooting(on: Boolean) = core.appSettings.change { it.copy(troubleshooting = on) }
+      override fun setPreferRemote(on: Boolean) {
+        graph.scope.launch { core.imageSettings.setPreferRemote(on) }
+      }
+
+      override fun setCache(thumbnails: Long, previews: Long) {
+        graph.scope.launch { core.imageSettings.setCacheBytes(thumbnails, previews) }
+      }
+
+      override fun clearImageCache() = cache.clear()
+      override fun sizeOf(bytes: Long) = ImageCache.sizeOf(bytes)
 
       override fun removeCertificate() {
         graph.scope.launch {
@@ -409,23 +417,43 @@ private fun Advanced(graph: AppGraph, core: AppCore, model: MainViewModel, conne
       }
     }
   }
-  AdvancedScreen(AdvancedState(level, server, headers, certificate, message, settings.readOnly), actions, onBack)
+  AdvancedScreen(
+    AdvancedState(
+      level, server, headers, certificate, message, settings.readOnly, settings.troubleshooting, preferRemote, cache.state.copy(thumbnails = thumbnails, previews = previews),
+    ),
+    actions, onBack,
+  )
 }
 
 @Composable
-private fun Device(graph: AppGraph, core: AppCore, onBack: (() -> Unit)?) {
+private fun Device(graph: AppGraph, core: AppCore, activity: Activity, onBack: (() -> Unit)?) {
   val state by produceState<DeviceIndexState?>(null, core) {
     val port = core.device
     val account = (core.sessions.state.value as? SessionState.Active)?.session?.account
-    combine(port.index, port.hashing, port.albums(account), ::DeviceIndexState).collect { value = it }
+    core.health.shownBy(activity)
+    combine(port.index, port.hashing, port.albums(account), core.background.changes, core.health.state) { index, hashing, albums, _, health ->
+      DeviceIndexState(index, hashing, albums, core.background.report(), health)
+    }.collect { value = it }
+  }
+  val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+    core.health.notificationsAsked()
+    core.health.shownBy(activity)
   }
   DeviceIndexScreen(
-    state, mediaPermissions(),
+    state, mediaPermissions() + listOfNotNull(AndroidHealth.LOCAL_NETWORK.takeIf { state?.health?.localNetworkAllowed == false }),
     onRefresh = { graph.scope.launch { core.device.refresh() } },
     onRetry = { graph.scope.launch { core.device.retryFailed() } },
+    onBackUpNow = { graph.scope.launch { core.background.backUpNow() } },
+    onNotifications = {
+      if (core.health.state.value.notifications == NotificationAccess.CanAsk) ask.launch(AndroidHealth.NOTIFICATIONS) else activity.openNotificationSettings()
+    },
     onBack = onBack,
   )
 }
+
+private fun Activity.openNotificationSettings() = startActivity(
+  Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName),
+)
 
 private fun InputStream.readAtMost(limit: Int): ByteArray {
   val buffer = ByteArray(limit)
@@ -451,5 +479,4 @@ suspend fun shareLog(activity: Activity, export: suspend (OutputStream) -> Unit)
   activity.startActivity(Intent.createChooser(send, null))
 }
 
-private const val LOG_LINES = 2_000
 private const val MAX_CERTIFICATE = 1_000_000

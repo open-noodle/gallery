@@ -15,6 +15,10 @@ data class AppSettings(
   val haptics: Boolean = true,
   val readOnly: Boolean = false,
   val photoGrid: PhotoGridSettings = PhotoGridSettings(),
+  /** Offers what helps to look into a problem, such as what is stored of a photo. */
+  val troubleshooting: Boolean = false,
+  /** The last "What's new" that was shown, or came with a sign-in. Empty: none. */
+  val seenRelease: String = "",
   val peopleSort: PeopleSort = PeopleSort.PhotoCount,
   val peopleFilter: PeopleFilter = PeopleFilter.All,
 )

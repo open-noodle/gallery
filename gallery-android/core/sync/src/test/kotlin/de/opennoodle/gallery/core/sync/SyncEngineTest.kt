@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.db.unsentAcks
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.testing.conformance.LONGEST
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.data
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.id
@@ -24,7 +25,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
@@ -62,7 +62,7 @@ class SyncEngineTest {
     SyncServerModel().start().use { server ->
       server.syncRequestTypes = SyncRequest.entries.map { it.name }
       Rig(folder.root, server.address, RemoteId.parse(server.userId)!!, faults = faults).use { rig ->
-        withTimeout(60_000) { World(server, rig).block() }
+        withTimeout(LONGEST) { World(server, rig).block() }
       }
     }
   }
