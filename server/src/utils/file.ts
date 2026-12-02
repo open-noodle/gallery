@@ -28,8 +28,13 @@ export function getLivePhotoMotionFilename(stillName: string, motionName: string
 
 export type ContentDisposition = 'inline' | 'attachment';
 
+// RFC 8187 ext-value: encodeURIComponent leaves ' ( ) * unescaped, but they are not attr-chars.
+// Backblaze B2 cannot serve a presigned URL whose response-content-disposition contains them.
+const encodeRfc8187 = (value: string): string =>
+  encodeURIComponent(value).replaceAll(/['()*]/g, (char) => `%${char.codePointAt(0)!.toString(16).toUpperCase()}`);
+
 export const getContentDispositionHeader = (disposition: ContentDisposition, fileName: string): string => {
-  return `${disposition}; filename*=UTF-8''${encodeURIComponent(fileName)}`;
+  return `${disposition}; filename*=UTF-8''${encodeRfc8187(fileName)}`;
 };
 
 export class ImmichFileResponse {
