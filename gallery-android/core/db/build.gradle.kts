@@ -5,6 +5,7 @@ plugins {
 
 dependencies {
   implementation(project(":core:api"))
+  implementation(libs.serialization.json)
   // Only the interface: which SQLite runs is passed in. On the JVM the tests run the same version the app bundles.
   api(libs.sqlite)
   testFixturesImplementation(project(":core:api"))
@@ -12,7 +13,6 @@ dependencies {
   testImplementation(project(":bench:pure"))
   testImplementation(libs.sqlite.bundled)
   testImplementation(libs.coroutines.test)
-  testImplementation(libs.serialization.json)
 }
 
 // Scenarios recorded from the Flutter app, shared with it.

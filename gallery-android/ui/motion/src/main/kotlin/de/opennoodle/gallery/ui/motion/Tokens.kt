@@ -67,5 +67,8 @@ enum class Duration(val millis: Int) {
 /** Between two copies of a [Duration.Send]. */
 const val SEND_STAGGER_MILLIS = 28
 
+/** A photo of a memory stays this long, and then it is the next one's turn. */
+const val MEMORY_STAY_MILLIS = 5_000
+
 /** How a predictive back gesture's progress becomes movement: the platform's curve. */
 val BackCurve: Easing = CubicBezierEasing(.1f, .1f, 0f, 1f)

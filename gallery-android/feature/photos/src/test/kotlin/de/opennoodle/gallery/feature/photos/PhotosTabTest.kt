@@ -84,6 +84,8 @@ import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.MutableSharedFlow
+import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -219,6 +221,21 @@ class PhotosTabTest {
     compose.waitForIdle()
     frames()
     assertFalse(dock.folded)
+  }
+
+  @Test fun `a photo that is asked for from elsewhere is shown, as All, and where it is can be asked`() {
+    val asked = MutableSharedFlow<RowKey>(extraBufferCapacity = 1)
+    var places: () -> PhotoPlaces? = { null }
+    hooks = PhotosHooks(show = asked, places = { places = it })
+    show()
+    compose.runOnIdle { host.grouping!!.choose(Grouping.Years) }
+    compose.waitForIdle()
+    compose.runOnIdle { asked.tryEmit(RowKey(0, 1000)) }
+    compose.waitForIdle()
+    frames(5)
+    assertEquals(Grouping.All, host.grouping!!.current)
+    assertNotNull(compose.runOnIdle { places()!!.rectOf(RowKey(0, 1000)) })
+    assertNull("one that is not here", compose.runOnIdle { asked.tryEmit(RowKey(0, 99_999)); places()!!.rectOf(RowKey(0, 99_999)) })
   }
 
   // ---- selecting

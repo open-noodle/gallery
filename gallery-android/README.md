@@ -234,6 +234,20 @@ a change invalidated its topic (`CollectionTopics`), or with `eachVisit`. Later 
 - **Partners** are in `CollectionsPort`. `TimelineHost` draws a partner's photos: `PlainTimeline` until the grid takes its place.
 - **Rows of Library** are `LibraryRows` in `Registry.library`; `LibraryTab.kt` draws them alone until slice 20.
 
+## Memories
+
+`CollectionsPort.memories`: the lane of the day, the list, and what a link finds. The server's answer comes first, since memories sync
+for their owner only; `laneOf` says what is shown without it, and photos are as they are known here (`KnownPhotos`), or not at all where
+they may not be shown any more. `MemoryWords` makes titles of the server's facts.
+
+`feature:memories`: `MemoryStage` opens the player over everything and keeps it across rotation and process death; it is the session's
+(`LocalMemoryStage`). `MemoryLane(memories, stage)` is for a grid's `lane` slot, `MemoryRow` for a shelf; whatever opens a memory gives it
+`MemoryCards`, which it flies out of and back into. `MemoryPlay` is the order of things without a screen, `PlayerState` what moves. Moving
+pictures are `ClipSources`: the app's go through the session's connection (`MemoryClips`), which slice 15 can use too.
+
+The player is drawn by `ShellContent.over`, above the bar and all pages: back reaches it first, and while `OverHost.covers` nothing beneath
+it is drawn. The photo viewer can lie there as well.
+
 ## Widgets
 
 `feature:widget`: `WidgetRefresher` chooses a photo from what was synced (`WidgetPhotos`), asks the server whether it may still be

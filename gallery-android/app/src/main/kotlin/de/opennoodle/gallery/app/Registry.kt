@@ -2,6 +2,7 @@ package de.opennoodle.gallery.app
 
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.feature.memories.memoryRows
 import de.opennoodle.gallery.feature.photos.PhotosTab
 import de.opennoodle.gallery.feature.sharing.sharingRows
 import de.opennoodle.gallery.feature.shell.SearchPage
@@ -24,7 +25,7 @@ object Registry {
   }
 
   /** Rows of Library's quiet group, in their order. */
-  fun library(core: AppCore): List<LibraryRows> = listOf(sharingRows(core.collections.partners, core.sharingPictures))
+  fun library(core: AppCore): List<LibraryRows> = listOf(memoryRows(core.collections.memories), sharingRows(core.collections.partners, core.sharingPictures))
 
   /** Slice 21. Null: no search button. */
   fun search(): SearchPage? = null
@@ -36,6 +37,7 @@ object Registry {
     is Route.HeaderSettings -> true
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> true
     Route.People, is Route.SpacePeople, is Route.Person -> true
-    Route.Connect, is Route.Asset, is Route.Album, is Route.Space, is Route.Memory -> false
+    Route.Memories, is Route.Memory -> true
+    Route.Connect, is Route.Asset, is Route.Album, is Route.Space -> false
   }
 }
