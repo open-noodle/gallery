@@ -129,21 +129,22 @@ struct StreamedVideoTests {
   }
 
   @Test func aConnectionThatBreaksOffGoesOnWhereItWas() async throws {
+    // Which requests the player makes, and how long they are, is its own affair: every one after the probe breaks after its
+    // first piece, three in all, so the test does not depend on it. Parts of 256 KB are four pieces.
     let broken = Mutex(0)
     let movies = Movies(try await Movies.movie.value) { number, part in
-      guard number > 1, number % 2 == 0 else { return part }
+      guard number > 1 else { return part }
       var short = part
-      let left = Mutex(2)
+      let pieces = Mutex(0)
       short.next = {
-        if left.withLock({ $0 -= 1; return $0 < 0 }) {
-          broken.withLock { $0 += 1 }
-          throw URLError(.networkConnectionLost)
-        }
+        let isBreak = pieces.withLock { $0 += 1; return $0 == 2 } && broken.withLock { $0 += 1; return $0 <= 3 }
+        if isBreak { throw URLError(.networkConnectionLost) }
         return try await part.next()
       }
       return short
     }
-    #expect(try await pictures(try asset(movies)) == 30)
+    #expect(movies.data.count > 1 << 18)
+    #expect(try await pictures(try asset(movies, slice: 1 << 18)) == 30)
     #expect(broken.withLock { $0 } > 0)
   }
 
