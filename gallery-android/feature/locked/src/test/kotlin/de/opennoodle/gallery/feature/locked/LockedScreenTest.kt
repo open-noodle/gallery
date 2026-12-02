@@ -258,13 +258,12 @@ class LockedScreenTest {
 
   @Test
   fun `the window stays secret while nobody sees what it shows instead`() {
-    var here by mutableStateOf(true)
-    val locked = FakeLocked(scope)
-    compose.setContent { Stage { if (here) LockedScreen(locked.model, PlainLockedGrid(PaintedPictures, {}), {}) else Text("elsewhere") } }
-    compose.waitForIdle()
+    compose.setContent { Stage { Text("elsewhere") } }
+    val window = compose.runOnIdle { SecureWindows.of(compose.activity).also { it.hold() } }
+    assertTrue(isSecure)
     compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-    here = false
-    org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    compose.activityRule.scenario.onActivity { window.release() }
+    repeat(5) { org.robolectric.shadows.ShadowLooper.idleMainLooper(20, java.util.concurrent.TimeUnit.MILLISECONDS) }
     assertTrue("what it last showed may still be pictured", isSecure)
     compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
     compose.waitUntil(5_000) { !isSecure }

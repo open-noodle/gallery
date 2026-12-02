@@ -414,6 +414,18 @@ class DatabaseTimelinesTest {
   }
 
   @Test
+  fun `what a page showed last is not kept for one that comes back`() = scene {
+    world.asset("secret", visibility = "locked")
+    lockedFolder.value = true
+    val source = open(TimelineScope.Locked)
+    source.until("secret")
+    // Longer than any other timeline is kept up to date without a page.
+    kotlinx.coroutines.delay(5_500)
+    lockedFolder.value = false
+    withTimeout(5_000) { while (source.state.value != TimelineState.Loading) kotlinx.coroutines.delay(10) }
+  }
+
+  @Test
   fun `it closes with the session, also after a 401`() = scene {
     world.asset("secret", visibility = "locked")
     lockedFolder.value = true

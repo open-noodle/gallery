@@ -286,6 +286,9 @@ class LockedFolderTest {
     opened()
     wait(2.minutes)
     assertTrue(isOpen && elevated && marked)
+    folder.close()
+    run()
+    assertFalse("and is locked when it is left for good", elevated || marked)
   }
 
   @Test
