@@ -166,13 +166,46 @@ class SearchRulesTest {
     assertEquals("null", LiveSearchServer.optionsBody(p, emptySet())["tagIds"].toString())
   }
 
+  @Test
+  fun `Oldest and upload order go out on the timeline, Newest is not sent`() {
+    val p = SearchParams(city = "Kyoto")
+    assertEquals("asc", LiveSearchServer.timelineQuery(p, SearchOrder.Oldest, false).toMap()["order"])
+    assertNull(LiveSearchServer.timelineQuery(p, SearchOrder.Newest, false).toMap()["order"])
+    assertEquals("createdAt", LiveSearchServer.timelineQuery(p, SearchOrder.Newest, true).toMap()["orderBy"])
+    assertNull(LiveSearchServer.timelineQuery(p, SearchOrder.Newest, false).toMap()["orderBy"])
+  }
+
+  @Test
+  fun `an older server's people are their profile's token, and in a space its bare id`() {
+    val profile = Json.parseToJsonElement("""{"id":"p1","type":"space-person"}""") as kotlinx.serialization.json.JsonObject
+    assertEquals("space-person:p1", LiveSearchServer.fallbackFilterId("identity", profile, space = false))
+    assertEquals("p1", LiveSearchServer.fallbackFilterId("identity", profile, space = true))
+    assertEquals("identity", LiveSearchServer.fallbackFilterId("identity", null, space = false))
+  }
+
   // ---- the engine
+
+  @Test
+  fun `the whole scope's availability is the unfiltered answer, kept while filters are set`() = runTest {
+    val server = Fake()
+    val core = SearchCore(SearchScope.Photos(), server, CoroutineScope(StandardTestDispatcher(testScheduler)), today = { day })
+    advanceUntilIdle()
+    val whole = core.scopeAvailability.value
+    assertTrue(whole!!.hasVideos)
+    server.narrow = true
+    core.update { it.place(PlacePick("Japan")) }
+    advanceUntilIdle()
+    assertFalse(core.options.value.availability!!.hasVideos)
+    assertEquals(whole, core.scopeAvailability.value)
+    core.close()
+  }
 
   private class Fake : SearchServer {
     val asked = mutableListOf<String>()
     var capabilities = SearchCapabilities(isGallery = true, searchOptions = true, localTakenRange = true)
     var stale = false
     var failAvailability = false
+    var narrow = false
     val hold = mutableMapOf<String, CompletableDeferred<Unit>>()
 
     override suspend fun capabilities(): SearchCapabilities = capabilities.also { asked += "capabilities" }
@@ -181,7 +214,7 @@ class SearchRulesTest {
       asked += name
       hold[params.city]?.await()
       if (failAvailability && dimensions.isEmpty()) throw AppException(AppError.Unreachable)
-      val availability = SearchAvailability(true, true, true, true, true, true, true, true, true, true, true)
+      val availability = SearchAvailability(true, true, true, true, true, true, true, !narrow, true, true, true)
       return when {
         dimensions.isEmpty() -> OptionsPart(stale = stale, availability = availability)
         SearchDimension.Places in dimensions -> OptionsPart(stale = stale, countries = listOf(CountryOption(params.city ?: "all", 1, emptyList())))
