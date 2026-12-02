@@ -35,6 +35,8 @@ data class ViewerSettings(
   val loop: Boolean = true,
   /** The file as it was uploaded, instead of the server's copy for playing. */
   val originalVideo: Boolean = false,
+  /** The server's smaller copy of a video off unmetered networks, where it has one. */
+  val dataSaver: Boolean = true,
 )
 
 /** How photos are laid out and marked. */

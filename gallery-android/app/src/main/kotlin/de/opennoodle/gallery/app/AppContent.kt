@@ -353,7 +353,12 @@ private fun Section(
         settings.photoGrid, Capability.SharedSpaces in facts.capabilities(), { edit -> core.appSettings.change { it.copy(photoGrid = edit(it.photoGrid)) } }, onBack,
       )
     }
-    Route.ViewerSettings -> ViewerSettingsScreen(settings.viewer, { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, onBack)
+    Route.ViewerSettings -> {
+      val facts by core.facts.state.collectAsStateWithLifecycle()
+      ViewerSettingsScreen(
+        settings.viewer, Capability.DataSaverVideo in facts.capabilities(), { edit -> core.appSettings.change { it.copy(viewer = edit(it.viewer)) } }, onBack,
+      )
+    }
     Route.LanguageSettings -> LanguageScreen(graph.strings.shipped, graph.language.current(), { graph.language.choose(it, activity) }, onBack)
     Route.AdvancedSettings -> Advanced(graph, core, model, connect, settings, activity, onBack)
     Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, Route.Logs -> SettingsSection(route, onBack, graph, core, model, activity)

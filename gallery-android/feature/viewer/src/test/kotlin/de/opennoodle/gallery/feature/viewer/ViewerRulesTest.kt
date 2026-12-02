@@ -122,3 +122,35 @@ class ViewerRulesTest {
     assertNull(OpenPhoto.restore("not json"))
   }
 }
+
+/** `data_saver_video_test.dart`, `data_saver_video_viewer_test.dart`. */
+class DataSaverTest {
+  @Test
+  fun `the smaller copy plays off unmetered networks, where the server has it and the switch is on`() {
+    assertEquals(VideoPath.DataSaver, videoPath(offered = true, on = true, original = false) { false })
+    assertEquals(VideoPath.Playback, videoPath(offered = true, on = true, original = false) { true })
+    assertEquals(VideoPath.Playback, videoPath(offered = true, on = false, original = false) { false })
+    assertEquals("the network unreadable", VideoPath.Playback, videoPath(offered = true, on = true, original = false) { error("no") })
+    assertEquals(VideoPath.Original, videoPath(offered = true, on = false, original = true) { true })
+  }
+
+  @Test
+  fun `a server without the copy never has the network read`() {
+    var read = false
+    assertEquals(VideoPath.Playback, videoPath(offered = false, on = true, original = false) { read = true; false })
+    assertFalse(read)
+  }
+
+  @Test
+  fun `the switch is on until it is turned off`() {
+    assertTrue(de.opennoodle.gallery.core.api.ViewerSettings().dataSaver)
+  }
+
+  @Test
+  fun `each path is the server's`() {
+    val id = RemoteId(1, 2)
+    assertEquals(listOf("assets", "$id", "video", "data-saver"), VideoPath.DataSaver.of(id))
+    assertEquals(listOf("assets", "$id", "video", "playback"), VideoPath.Playback.of(id))
+    assertEquals(listOf("assets", "$id", "original"), VideoPath.Original.of(id))
+  }
+}

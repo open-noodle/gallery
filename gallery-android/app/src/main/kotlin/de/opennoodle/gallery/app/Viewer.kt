@@ -63,6 +63,9 @@ import de.opennoodle.gallery.feature.viewer.ViewerActions
 import de.opennoodle.gallery.feature.viewer.ViewerPicture
 import de.opennoodle.gallery.feature.viewer.ViewerPictures
 import de.opennoodle.gallery.feature.viewer.ViewerStage
+import de.opennoodle.gallery.feature.viewer.VideoPath
+import de.opennoodle.gallery.feature.viewer.videoPath
+import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
@@ -137,7 +140,9 @@ class SessionClips(private val context: Context, private val core: AppCore) {
     val id = (if (photo.kind == AssetKind.Video) photo.ref.remote else photo.motionVideo) ?: return null
     val session = (core.sessions.state.value as? SessionState.Active)?.session
     if (session == null || core.connection.link.value?.isAvailable != true) return null
-    val path = if (original && photo.kind == AssetKind.Video) listOf("assets", "$id", "original") else listOf("assets", "$id", "video", "playback")
+    val path = if (photo.kind != AssetKind.Video) VideoPath.Playback.of(id) else videoPath(
+      Capability.DataSaverVideo in core.facts.state.value.capabilities(), core.appSettings.state.value.viewer.dataSaver, original,
+    ) { unmetered(context) }.of(id)
     val address = core.connection.media(session, path).build().url
     return source(OkHttpDataSource.Factory(callsOf(core.connection, session, path)), "$address".toUri())
   }
@@ -148,6 +153,12 @@ class SessionClips(private val context: Context, private val core: AppCore) {
   }
 
   private fun source(data: DataSource.Factory, uri: Uri) = ProgressiveMediaSource.Factory(data).createMediaSource(MediaItem.fromUri(uri))
+}
+
+private fun unmetered(context: Context): Boolean {
+  val manager = context.getSystemService(android.net.ConnectivityManager::class.java)
+  val capabilities = manager.getNetworkCapabilities(manager.activeNetwork) ?: return true
+  return capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
 }
 
 /** The player asks for parts of a file; where it is and with what credentials is the connection's. */

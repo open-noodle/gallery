@@ -120,3 +120,30 @@ data class OpenPhoto(val scope: TimelineScope, val row: RowKey, val origin: View
     fun restore(saved: String): OpenPhoto? = runCatching { Json.decodeFromString<OpenPhoto>(saved) }.getOrNull()
   }
 }
+
+/** Which of the server's files a video plays from. */
+enum class VideoPath {
+  Playback, Original, DataSaver;
+
+  fun of(id: de.opennoodle.gallery.core.model.RemoteId): List<String> = when (this) {
+    Playback -> listOf("assets", "$id", "video", "playback")
+    Original -> listOf("assets", "$id", "original")
+    DataSaver -> listOf("assets", "$id", "video", "data-saver")
+  }
+}
+
+/**
+ * The server's smaller copy where it has one ([offered]), the switch is [on] and the network costs; the uploaded file where
+ * [original] is asked for; else the copy for playing. [unmetered] is read only when it decides, and a network that cannot be read
+ * plays the usual copy (`data_saver_video.dart`).
+ */
+fun videoPath(offered: Boolean, on: Boolean, original: Boolean, unmetered: () -> Boolean): VideoPath {
+  if (original) return VideoPath.Original
+  if (!offered || !on) return VideoPath.Playback
+  val free = try {
+    unmetered()
+  } catch (_: Exception) {
+    true
+  }
+  return if (free) VideoPath.Playback else VideoPath.DataSaver
+}

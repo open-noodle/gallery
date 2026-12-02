@@ -12,6 +12,8 @@ import de.opennoodle.gallery.ui.design.strings.tr
 @Composable
 fun ViewerSettingsScreen(
   settings: ViewerSettings,
+  /** The server keeps a smaller copy of each video. */
+  hasDataSaver: Boolean,
   onChange: ((ViewerSettings) -> ViewerSettings) -> Unit,
   onBack: (() -> Unit)?,
   modifier: Modifier = Modifier,
@@ -33,6 +35,11 @@ fun ViewerSettingsScreen(
       Toggle(
         tr(S.setting_video_viewer_original_video_title), settings.originalVideo, "original-video", tr(S.setting_video_viewer_original_video_subtitle),
       ) { on -> onChange { it.copy(originalVideo = on) } }
+      if (hasDataSaver) {
+        Toggle(
+          tr(S.setting_video_viewer_data_saver_title), settings.dataSaver, "data-saver", tr(S.setting_video_viewer_data_saver_subtitle),
+        ) { on -> onChange { it.copy(dataSaver = on) } }
+      }
     }
   }
 }
