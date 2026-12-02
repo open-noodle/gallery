@@ -13,6 +13,7 @@ import de.opennoodle.gallery.app.background.BackupNotices
 import de.opennoodle.gallery.app.background.BackupNotifications
 import de.opennoodle.gallery.app.platform.AndroidBackupConditions
 import de.opennoodle.gallery.app.platform.AndroidNetworkState
+import de.opennoodle.gallery.app.platform.AndroidWifi
 import de.opennoodle.gallery.app.platform.AppForeground
 import de.opennoodle.gallery.app.platform.ClientCertificates
 import de.opennoodle.gallery.app.platform.DeviceZone
@@ -37,6 +38,7 @@ import de.opennoodle.gallery.core.api.DeviceSignals
 import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.SelectionFiles
+import de.opennoodle.gallery.core.api.ServerAddresses
 import de.opennoodle.gallery.core.api.ServerLists
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SyncStatusPort
@@ -58,6 +60,7 @@ import de.opennoodle.gallery.core.db.DatabaseServerCache
 import de.opennoodle.gallery.core.db.DatabaseTimelines
 import de.opennoodle.gallery.core.db.DeviceStore
 import de.opennoodle.gallery.core.device.DeviceIndex
+import de.opennoodle.gallery.core.http.AddressSwitcher
 import de.opennoodle.gallery.core.http.ClientIdentity
 import de.opennoodle.gallery.core.http.ClientTls
 import de.opennoodle.gallery.core.http.FileLog
@@ -72,6 +75,7 @@ import de.opennoodle.gallery.core.http.ServerAddress
 import de.opennoodle.gallery.core.http.ServerConnection
 import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.StoredNetwork
+import de.opennoodle.gallery.core.http.clearAddresses
 import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.http.origin
 import de.opennoodle.gallery.core.image.Images
@@ -83,6 +87,7 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.ApiCaller
 import de.opennoodle.gallery.core.rest.account.Account
@@ -129,6 +134,7 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /** Wires everything by hand. The only place that sees implementations. */
@@ -235,8 +241,13 @@ class AppCore(
   }
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearSyncedData(database, serverCache), clearPicture, clearImages, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearImages, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
+
+  /** Who was signed in when the process started. */
+  val restored: Session? = session
+
+  val session: Session? get() = (sessions.state.value as? SessionState.Active)?.session
 
   init {
     sessions.secret?.let { secret ->
@@ -248,6 +259,8 @@ class AppCore(
 
   val connection =
     ServerConnection(scope, sessions, base, { stored.state.value.headersFor(it) }, network, foreground.state, log, cookies, store::link)
+  val wifi = AndroidWifi(app)
+  val addresses: ServerAddresses = AddressSwitcher(scope, sessions, connection, stored, network, foreground.state, wifi, redactor, log)
   val facts = LiveServerFacts(scope, sessions, connection.link, connection::transport, serverCache)
   val sync: SyncStatusPort = SyncCoordinator(
     scope, sessions, connection, database, serverCache, foreground.state, zone.state,
@@ -389,6 +402,12 @@ class AppCore(
     { link -> Intent(app, MainActivity::class.java).apply { if (link != null) setAction(Intent.ACTION_VIEW).setData(link.toUri()) } },
     { connection.check() }, ::widgetProblem,
   ).also { it.start() }
+
+  /** Copies made for other apps, but for those of this process, which they may still be reading. False when some stay. */
+  suspend fun clearFileCache(): Boolean {
+    shares.clearLeftovers()
+    return withContext(Dispatchers.IO) { app.cacheDir.resolve("shared").deleteRecursively() }
+  }
 
   val settings = object : ConnectionSettings {
     override fun originOf(address: String) = ServerAddress.parse(address)?.url?.origin

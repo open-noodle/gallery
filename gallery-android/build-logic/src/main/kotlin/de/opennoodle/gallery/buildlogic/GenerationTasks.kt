@@ -67,3 +67,18 @@ abstract class GenerateApiClient : DefaultTask() {
     }
   }
 }
+
+/** Files of another part of the repository, as assets in [folder]. */
+@CacheableTask
+abstract class CopyAssets : DefaultTask() {
+  @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val files: ConfigurableFileCollection
+  @get:Input abstract val folder: Property<String>
+  @get:OutputDirectory abstract val output: DirectoryProperty
+
+  @TaskAction
+  fun run() {
+    val root = output.get().asFile
+    root.deleteRecursively()
+    for (file in files) file.copyTo(root.resolve(folder.get()).resolve(file.name))
+  }
+}

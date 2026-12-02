@@ -66,6 +66,9 @@ class ServerConnection(
   private val places = Places(network, base.dns)
   private val plain = base.newBuilder().socketFactory(places.sockets)
     .callTimeout(Duration.ofMillis(waits.probe)).build()
+
+  /** Finds other addresses of the server. Its connections say which network they are of, and may be used again. */
+  internal val discovery = Discovery(plain, cookies, waits, headers)
   private val uploads = AtomicInteger()
   private val reachability = Reachability(scope, foreground, now, busy = { uploads.get() > 0 }, waits) { probe() }
   private val trouble = MutableStateFlow<Trouble?>(null)
@@ -87,8 +90,11 @@ class ServerConnection(
 
   val client: OkHttpClient = base.newBuilder().socketFactory(places.sockets).addInterceptor(Gate()).build()
 
+  /** Counts the moves to another address, which none of the rest says. */
+  private val moves = MutableStateFlow(0)
+
   /** Null while nobody is signed in. */
-  val link: StateFlow<ServerLink?> = combine(sessions.state, reachability.state, trouble, connected) { _, state, trouble, connected ->
+  val link: StateFlow<ServerLink?> = combine(sessions.state, reachability.state, trouble, connected, moves) { _, state, trouble, connected, _ ->
     sessions.active?.let { active ->
       val found = trouble?.takeIf { it.session == active.session && it.endpoint == active.secret.endpoint }
       ServerLink(
@@ -162,17 +168,50 @@ class ServerConnection(
   /** Asks the server now, for work that runs without a screen. */
   suspend fun check(): Boolean = reachability.check()
 
+  /** What came of asking an address. */
+  enum class Asked { Yes, AnotherServer, NoAnswer }
+
   /**
    * The user, here and now, made [endpoint] another address of this account's server. It becomes one, for [use] too, only
    * if this account's server answers there.
    */
-  suspend fun allow(session: Session, endpoint: HttpUrl): Boolean {
-    val active = sessions.active?.takeIf { it.session == session } ?: return false
+  suspend fun allow(session: Session, endpoint: HttpUrl): Asked {
+    val active = sessions.active?.takeIf { it.session == session } ?: return Asked.NoAnswer
     val place = places.place()
-    val entry = places.entry(endpoint, place) ?: return false
-    if (identify(active, endpoint, place, allowPrivate = true) != Identity.Same || !isStill(endpoint, place)) return false
+    val entry = places.entry(endpoint, place) ?: return Asked.NoAnswer
+    val answer = identify(active, endpoint, place, allowPrivate = true)
+    if (answer != Identity.Same) return asked(answer)
+    if (!isStill(endpoint, place)) return Asked.NoAnswer
     link(active.session.account, endpoint, place)
-    return sessions.update(session) { it.copy(origins = it.origins + endpoint.origin, verified = remembered(it.verified, entry)) }
+    val kept = sessions.update(session) { it.copy(origins = it.origins + endpoint.origin, verified = remembered(it.verified, entry)) }
+    return if (kept) Asked.Yes else Asked.NoAnswer
+  }
+
+  private fun asked(answer: Identity) = if (answer == Identity.Unknown) Asked.NoAnswer else Asked.AnotherServer
+
+  /** Whether an address can be moved to without the user. */
+  enum class Standing {
+    Usable,
+
+    /** A private plain http address that was never verified on this network. */
+    NewNetwork,
+
+    /** Not one of the account's. */
+    Unconfirmed,
+  }
+
+  suspend fun standing(session: Session, endpoint: HttpUrl): Standing {
+    val active = sessions.active?.takeIf { it.session == session } ?: return Standing.Unconfirmed
+    val secured = active.secret.endpoint.toHttpUrl().isSecuredBy(endpoint)
+    if (!secured && endpoint.origin !in active.secret.origins) return Standing.Unconfirmed
+    val verified = places.entry(endpoint, places.place()).let { it != null && it in active.secret.verified }
+    val isPrivate = try {
+      !verified && runInterruptible(Dispatchers.IO) { isPrivate(endpoint) }
+    } catch (_: IOException) {
+      // No such host from here; asking it says so.
+      false
+    }
+    return if (isPrivate) Standing.NewNetwork else Standing.Usable
   }
 
   private fun isStill(endpoint: HttpUrl, place: String?) = places.isSafe(endpoint) || places.place() == place
@@ -186,19 +225,30 @@ class ServerConnection(
    * server answers there. Until then, and otherwise, everything keeps using the old address. A private plain http address
    * is not asked on a network where it was never verified.
    */
-  suspend fun use(session: Session, endpoint: HttpUrl): Boolean {
-    val active = sessions.active?.takeIf { it.session == session } ?: return false
+  suspend fun use(session: Session, endpoint: HttpUrl): Boolean = move(session, endpoint) == Asked.Yes
+
+  /** [use], with what came of it. */
+  suspend fun move(session: Session, endpoint: HttpUrl): Asked {
+    val active = sessions.active?.takeIf { it.session == session } ?: return Asked.NoAnswer
     val place = places.place()
     val secured = active.secret.endpoint.toHttpUrl().isSecuredBy(endpoint)
-    if (!secured && endpoint.origin !in active.secret.origins) return false
+    if (!secured && endpoint.origin !in active.secret.origins) return Asked.NoAnswer
     val verified = places.entry(endpoint, place).let { it != null && it in active.secret.verified }
-    if (!verified && runInterruptible(Dispatchers.IO) { isPrivate(endpoint) }) return false
-    if (identify(active, endpoint, place, verified) != Identity.Same) return false
-    val entry = places.entry(endpoint, place) ?: return false
+    val isPrivate = try {
+      !verified && runInterruptible(Dispatchers.IO) { isPrivate(endpoint) }
+    } catch (_: IOException) {
+      return Asked.NoAnswer
+    }
+    if (isPrivate) return Asked.NoAnswer
+    val answer = identify(active, endpoint, place, verified)
+    if (answer != Identity.Same) return asked(answer)
+    val entry = places.entry(endpoint, place) ?: return Asked.NoAnswer
     if (secured) link(active.session.account, endpoint, place)
-    return sessions.update(session) {
+    val moved = sessions.update(session) {
       it.copy(endpoint = endpoint.toString(), origins = it.origins + endpoint.origin, verified = remembered(it.verified, entry))
     }
+    if (moved) moves.value++
+    return if (moved) Asked.Yes else Asked.NoAnswer
   }
 
   /** The user says that the server is this account's on [shown], the network the question was about. True when it agrees. */

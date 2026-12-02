@@ -66,9 +66,12 @@ private enum class Section(val route: Route, val title: StringKey, val subtitle:
   Backup(Route.BackupOptions, S.backup, S.backup_settings_subtitle, "backup", StatusIcons.CloudUpload),
   Notifications(Route.NotificationSettings, S.notifications, null, "notifications", StatusIcons.Notifications),
   Language(Route.LanguageSettings, S.language, S.setting_languages_subtitle, "language", Icons.Language),
+  Networking(Route.NetworkingSettings, S.networking_settings, S.networking_subtitle, "networking", SettingsIcons.Wifi),
   Advanced(Route.AdvancedSettings, S.advanced, S.advanced_settings_tile_subtitle, "advanced", Icons.Wrench),
+  Sync(Route.SyncStatus, S.sync_status, S.sync_status_subtitle, "sync-status", SettingsIcons.Sync),
   Device(Route.DeviceIndex, S.on_this_device, null, "device-index", Icons.Photos),
   Logs(Route.Logs, S.logs, null, "logs", Icons.Logs),
+  WhatsNew(Route.WhatsNew, S.whats_new, S.whats_new_settings_subtitle, "whats-new", SettingsIcons.News),
 }
 
 /**
@@ -85,8 +88,8 @@ fun SettingsScreen(
   signedIn: Boolean = true,
   detail: @Composable (Route) -> Unit = { },
 ) {
-  // Whose backup there would be is not known before.
-  val sections = Section.entries.filter { signedIn || it != Section.Backup }
+  // Whose backup there would be is not known before, nor is there a server whose addresses these would be.
+  val sections = Section.entries.filter { signedIn || (it != Section.Backup && it != Section.Networking) }
   if (!beside) {
     FormPage(modifier, tr(S.settings), onBack) {
       Column { for (one in sections) Entry(one, null) { onOpen(one.route) } }

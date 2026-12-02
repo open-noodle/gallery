@@ -251,6 +251,16 @@ without the system's network constraint, which asks for the internet. The names 
 `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.app.WidgetOnDeviceTest`
 binds them as a launcher does, on an emulator where nobody is signed in.
 
+## Addresses, and the rest of the settings
+
+`AddressSwitcher` (`core:http`, as `ServerAddresses`) moves the session between the addresses of its server. A Wi-Fi's name only says
+what is tried first: where anything secret may go is `ServerConnection.standing`, `move` and `allow`, and an address that was only
+typed is asked by itself over https alone. It looks at every start of the process, so background work needs no call of its own.
+
+- **Troubleshoot** (appendix B) is offered where `AppSettings.troubleshooting`; it opens `Route.Troubleshoot(ref.row)`.
+- **A section of the settings** is an entry of `Section`, in `Route.sections`, drawn in `AppContent`'s `Section` or `SettingsPages.kt`.
+- **What's new** is `WhatsNew`: the Flutter app's batch and release, which `WhatsNewTest` compares, with its pictures copied by the build.
+
 ## Generated, never committed
 
 - `core:rest`: models and calls from `open-api/immich-openapi-specs.json`, by `build-logic`'s `OpenApi` (its comment says

@@ -84,7 +84,8 @@ class ServerSignIn(
 
   private val places = Places(network, base.dns)
   private val client = base.newBuilder().socketFactory(places.sockets).callTimeout(Duration.ofMillis(waits.signIn)).build()
-  private val discovery = Discovery(base, cookies, waits, ::headers)
+  // Its connections are used again for what comes after it, where they have to say which network they are of.
+  private val discovery = Discovery(client, cookies, waits, ::headers)
   private val random = SecureRandom()
   private val isOffline = { !network.isConnected() }
 
