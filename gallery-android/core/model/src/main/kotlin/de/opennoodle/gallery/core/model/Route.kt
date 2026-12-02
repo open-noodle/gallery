@@ -18,6 +18,9 @@ sealed interface Route {
   data object PreferenceSettings : Route
 
   @Serializable
+  data object PhotoGridSettings : Route
+
+  @Serializable
   data object AdvancedSettings : Route
 
   @Serializable
@@ -103,6 +106,10 @@ sealed interface Route {
   @Serializable
   data class Memory(val id: RemoteId? = null) : Route
 
+  /** Every memory there is. */
+  @Serializable
+  data object Memories : Route
+
   @Serializable
   data object SharedLinks : Route
 
@@ -125,7 +132,8 @@ sealed interface Route {
   companion object {
     /** Pages of the settings, which a wide window shows beside their list. */
     val sections: Set<Route> = setOf(
-      PreferenceSettings, BackupOptions, NotificationSettings, LanguageSettings, NetworkingSettings, AdvancedSettings, SyncStatus, DeviceIndex, Logs, WhatsNew,
+      PreferenceSettings, PhotoGridSettings, BackupOptions, NotificationSettings, LanguageSettings, NetworkingSettings, AdvancedSettings, SyncStatus, DeviceIndex,
+      Logs, WhatsNew,
     )
   }
 }

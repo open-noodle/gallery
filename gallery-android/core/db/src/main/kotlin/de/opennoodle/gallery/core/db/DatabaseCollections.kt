@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.AlbumMember
 import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.CollectionUser
+import de.opennoodle.gallery.core.api.KnownPhotos
 import de.opennoodle.gallery.core.api.Partner
 import de.opennoodle.gallery.core.api.Partners
 import de.opennoodle.gallery.core.api.Person
@@ -16,6 +17,7 @@ import de.opennoodle.gallery.core.api.SpaceAlbum
 import de.opennoodle.gallery.core.api.SpaceAlbums
 import de.opennoodle.gallery.core.api.SpaceFolder
 import de.opennoodle.gallery.core.api.SpaceMember
+import de.opennoodle.gallery.core.api.SyncedMemory
 import de.opennoodle.gallery.core.api.spaceRole
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AlbumRole
@@ -33,7 +35,7 @@ import kotlin.time.Duration
 import kotlin.time.TimeMark
 
 /**
- * Albums, spaces and people as they were synced. Every read is one snapshot, and is done again when something it reads changed: at once
+ * Albums, spaces, people and memories as they were synced. Every read is one snapshot, and is done again when something it reads changed: at once
  * for what the user did, and otherwise no sooner than [Pace] says, so that a sync cannot keep a core busy with it.
  *
  * A photo counts, and stands for a collection, where that collection's page shows it: never a locked one or one in the trash.
@@ -108,6 +110,32 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
   /** The last commit, and whether what came after [version] may have changed a list of people. */
   fun peopleChangedSince(version: Long?): Pair<Long, Boolean> =
     db.version.value.let { now -> now to (version == null || db.changesSince(version).touch(PEOPLE_TABLES)) }
+
+  // Memories
+
+  /** Those to be shown on the day that begins [at], midnight in UTC. */
+  fun lane(account: AccountKey, at: Long): Flow<List<SyncedMemory>> = observe(MEMORY_STATEMENTS + HOLDS) {
+    if (!holds(account)) emptyList() else memories(account, at, lasting = true, saved = false)
+  }
+
+  /** All that were shown by then. */
+  fun memories(account: AccountKey, at: Long, saved: Boolean): Flow<List<SyncedMemory>> = observe(MEMORY_STATEMENTS + HOLDS) {
+    if (!holds(account)) emptyList() else memories(account, at, lasting = false, saved)
+  }
+
+  /** Whatever its day. */
+  suspend fun memory(account: AccountKey, id: RemoteId): SyncedMemory? = db.read { if (holds(account)) memory(account, id) else null }
+
+  fun memoryPhotos(account: AccountKey, ids: Collection<RemoteId>): Flow<KnownPhotos> = observe(MEMORY_PHOTO_STATEMENTS + HOLDS) { memoryPhotosOf(account, ids) }
+
+  suspend fun memoryPhotosNow(account: AccountKey, ids: Collection<RemoteId>): KnownPhotos = db.read { memoryPhotosOf(account, ids) }
+
+  private fun Sql.memoryPhotosOf(account: AccountKey, ids: Collection<RemoteId>) =
+    if (holds(account)) memoryPhotos(account, ids) else KnownPhotos(emptyMap(), emptySet())
+
+  /** The last commit, and whether what came after [version] changed a memory. */
+  fun memoriesChangedSince(version: Long?): Pair<Long, Boolean> =
+    db.version.value.let { now -> now to (version == null || db.changesSince(version).touch(MEMORY_TABLES)) }
 
   private fun Row.person(photos: Int?) = Person(
     PersonRef(id(0)), ServerText.line(text(1)), longOrNull(2)?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY)) }, long(3), photos, boolean(4),

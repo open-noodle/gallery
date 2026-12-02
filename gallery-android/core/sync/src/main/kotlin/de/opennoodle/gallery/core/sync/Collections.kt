@@ -13,6 +13,8 @@ import de.opennoodle.gallery.core.api.CollectionsPort
 import de.opennoodle.gallery.core.api.HidePreview
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.core.api.MAX_SPACE_ASSETS
+import de.opennoodle.gallery.core.api.Memories
+import de.opennoodle.gallery.core.api.MemoryLists
 import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.Outcome
 import de.opennoodle.gallery.core.api.Partners
@@ -100,6 +102,7 @@ class Collections(
   private val log: (LogLevel, String, Throwable?) -> Unit = { _, _, _ -> },
   private val now: () -> Long = System::currentTimeMillis,
   private val step: Int = STEP,
+  memories: MemoryLists? = null,
 ) : CollectionsPort {
   private val read = DatabaseCollections(db)
   private val account: Flow<AccountKey?> = sessions.state.map { it.account }.distinctUntilChanged()
@@ -146,6 +149,8 @@ class Collections(
   override val partners: Flow<Partners> = ofAccount(Partners.None) { read.partners(it) }
 
   override val people = People(scope, account, read, lists, registry, sync, ::peopleOn)
+
+  override val memories: Memories = if (memories == null) Memories.None else LiveMemories(scope, account, read, memories, registry, sync)
 
   private suspend fun peopleOn(asset: RemoteId, owner: RemoteId?): List<Person> {
     val session = (sessions.state.value as? SessionState.Active)?.session ?: return emptyList()

@@ -11,6 +11,7 @@ import androidx.compose.runtime.saveable.LocalSaveableStateRegistry
 import androidx.compose.runtime.saveable.SaveableStateRegistry
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.DarkMode
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.assert
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -185,7 +187,7 @@ class ScreensTest {
   @Test
   fun `in one pane an entry opens its page`() {
     list()
-    for (tag in listOf("preferences", "backup", "notifications", "language", "networking", "advanced", "sync-status", "device-index", "logs", "whats-new")) node(tag).performClick()
+    for (tag in listOf("preferences", "photo-grid", "backup", "notifications", "language", "networking", "advanced", "sync-status", "device-index", "logs", "whats-new")) node(tag).performClick()
     assertGone("detail")
     assertEquals("every page has an entry", Route.sections, opened.toSet())
   }
@@ -565,5 +567,41 @@ class ScreensTest {
     compose.onNodeWithText("a:b 1").performClick()
     compose.onNodeWithText("c:d 2").performClick()
     assertEquals(listOf("https://a"), seen)
+  }
+
+  // Photo grid (`asset_list_settings`)
+
+  private fun photoGrid() = compose.setContent {
+    Host { PhotoGridScreen(settings.photoGrid, hasSpaces, { edit -> settings = settings.copy(photoGrid = edit(settings.photoGrid)) }, {}) }
+  }
+
+  @Test
+  fun `the grid's switches are what appendix C says, and each changes its own`() {
+    photoGrid()
+    node("storage-indicator").assertIsOn().performClick().assertIsOff()
+    node("space-badges").assertIsOn().performClick().assertIsOff()
+    node("smooth-scrubbing").assertIsOff().performClick().assertIsOn()
+    node("day-headings").assertIsOff().performClick().assertIsOn()
+    val grid = settings.photoGrid
+    assertEquals(listOf(false, false, true, true), listOf(grid.storageIndicator, grid.spaceBadges, grid.smoothScrubbing, grid.dayHeadings))
+    assertEquals(4, grid.tilesPerRow)
+  }
+
+  @Test
+  fun `tiles per row is two to six and forgets the density two fingers chose`() {
+    settings = settings.copy(photoGrid = settings.photoGrid.copy(density = 5))
+    photoGrid()
+    node("tiles-per-row").performSemanticsAction(SemanticsActions.SetProgress) { it(6f) }
+    assertEquals(6, settings.photoGrid.tilesPerRow)
+    assertEquals(null, settings.photoGrid.density)
+    node("tiles-per-row").performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+    assertEquals(2, settings.photoGrid.tilesPerRow)
+  }
+
+  @Test
+  fun `a server without spaces has no icons to switch`() {
+    hasSpaces = false
+    photoGrid()
+    assertGone("space-badges")
   }
 }

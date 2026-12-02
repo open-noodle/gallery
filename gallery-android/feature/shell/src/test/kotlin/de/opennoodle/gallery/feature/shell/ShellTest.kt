@@ -587,6 +587,26 @@ class ShellTest {
   }
 
   @Test
+  fun `what lies over everything is left first, and what it covers is neither drawn nor told`() {
+    show()
+    stage.navigation = stage.navigation.push(Route.Logs)
+    stage.hasOver = true
+    compose.waitForIdle()
+    compose.onNodeWithTag("over").assertIsDisplayed()
+    compose.onNodeWithText("Logs null false").assertIsDisplayed()
+    compose.runOnIdle { stage.over!!.covers = true }
+    compose.onNodeWithText("Logs null false").assertIsNotDisplayed()
+    compose.runOnIdle { stage.over!!.covers = false }
+    back()
+    assertGone("over")
+    assertEquals("the page stays", 1, stage.navigation.pages.size)
+    back()
+    stage.hasOver = true
+    compose.runOnIdle { stage.over!!.covers = true }
+    compose.onNodeWithTag("list:Photos").assertIsNotDisplayed()
+  }
+
+  @Test
   fun `a wide window gives settings two panes`() {
     show(Tablet)
     stage.navigation = stage.navigation.push(Route.Settings).openSection(Route.Logs, beside = true)

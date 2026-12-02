@@ -2,6 +2,8 @@ package de.opennoodle.gallery.app
 
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.feature.memories.memoryRows
+import de.opennoodle.gallery.feature.photos.PhotosTab
 import de.opennoodle.gallery.feature.sharing.sharingRows
 import de.opennoodle.gallery.feature.shell.SearchPage
 import de.opennoodle.gallery.feature.shell.skeletonPage
@@ -14,22 +16,29 @@ import de.opennoodle.gallery.ui.design.shell.TabPage
  */
 object Registry {
   /** Slice 13: Photos. 17: Albums. 18: Spaces. 20: Library. Built once per session. */
-  fun tabs(core: () -> AppCore): List<TabPage> = Tab.entries.map { tab -> if (tab == Tab.Library) libraryTab { core().libraryRows } else skeletonPage(tab) }
+  fun tabs(core: () -> AppCore): List<TabPage> = Tab.entries.map { tab ->
+    when (tab) {
+      Tab.Photos -> TabPage(tab) { PhotosTab(it, core().photos, core().photoPictures, hooks = core().photosHooks) }
+      Tab.Library -> libraryTab { core().libraryRows }
+      else -> skeletonPage(tab)
+    }
+  }
 
   /** Rows of Library's quiet group, in their order. */
-  fun library(core: AppCore): List<LibraryRows> = listOf(sharingRows(core.collections.partners, core.sharingPictures))
+  fun library(core: AppCore): List<LibraryRows> = listOf(memoryRows(core.collections.memories), sharingRows(core.collections.partners, core.sharingPictures))
 
   /** Slice 21. Null: no search button. */
   fun search(): SearchPage? = null
 
   /** Whether a link to [route] leads somewhere yet. A slice adds its pages. */
   fun canOpen(route: Route): Boolean = when (route) {
-    Route.Settings, Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
+    Route.Settings, Route.PreferenceSettings, Route.PhotoGridSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
     Route.Backup, Route.BackupAlbums, Route.BackupOptions, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked, Route.NotificationSettings, is Route.DeviceAlbum -> true
     Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, is Route.Troubleshoot -> true
     is Route.HeaderSettings -> true
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> true
     Route.People, is Route.SpacePeople, is Route.Person -> true
-    Route.Connect, is Route.Asset, is Route.Album, is Route.Space, is Route.Memory -> false
+    Route.Memories, is Route.Memory -> true
+    Route.Connect, is Route.Asset, is Route.Album, is Route.Space -> false
   }
 }

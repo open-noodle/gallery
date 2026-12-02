@@ -28,6 +28,7 @@ import de.opennoodle.gallery.core.http.ServerConnection
 import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.image.Images
+import de.opennoodle.gallery.core.image.serverPictures
 import de.opennoodle.gallery.core.image.Page
 import de.opennoodle.gallery.core.image.PageGeometry
 import de.opennoodle.gallery.core.image.Pages
@@ -141,7 +142,7 @@ class TimelineOnDeviceTest {
       ServerConnection(scope, sessions, galleryHttpClient(ClientIdentity("5.12.0", "test"), log), { emptyList() }, network, MutableStateFlow(false), log)
     val sync = SyncCoordinator(scope, sessions, connection, db, DatabaseServerCache(db), MutableStateFlow(false), zone, { _, _, _ -> })
     val timelines = DatabaseTimelines(scope, db, sessions.state, zone)
-    val pictures = Images(context, scope, Settings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images = it }
+    val pictures = serverPictures(context, scope, Settings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images = it }
 
     override fun close() {
       scope.cancel()

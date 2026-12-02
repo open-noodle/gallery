@@ -80,6 +80,11 @@ class IndexSnapshot(
     return IndexSnapshot(version, size, keysHigh, keysLow, days, colors, flags, sectionStarts, order, successors)
   }
 
+  /** The same photos in the same places, whatever their tiles show. */
+  fun hasSamePlaces(other: IndexSnapshot): Boolean = this === other || size == other.size && order == other.order &&
+    (keysLow === other.keysLow || keysLow.contentEquals(other.keysLow)) && (days === other.days || days.contentEquals(other.days)) &&
+    (keysHigh === other.keysHigh || keysHigh contentEquals other.keysHigh || (0 until size).all { keyHigh(it) == other.keyHigh(it) })
+
   /** The same without [rows], which are low halves of keys that have no high one. */
   fun without(version: Long, rows: Set<Long>): IndexSnapshot {
     val gone = RowKeys().also { set -> rows.forEach { set.add(RowKey(0, it)) } }
