@@ -208,7 +208,17 @@ struct UploadTests {
     let session = try await rig.signIn(nil, raw.endpoint)
     let body = UploadBody(length: 500_000_000)
     let fed = feed(body, pieces(5000, 100_000))
-    #expect(try await send(rig, session, body).code == 413)
+    if drains {
+      #expect(try await send(rig, session, body).code == 413)
+    } else {
+      // Closing with bytes unread makes the system reset the connection, and a reset may destroy the answer before it is read:
+      // then nothing was heard, and that is what is said. Real proxies linger for this reason; the other case is one of them.
+      do {
+        #expect(try await send(rig, session, body).code == 413)
+      } catch let failure as UploadFailure {
+        guard case .unreachable = failure.error else { Issue.record("\(failure)"); return }
+      }
+    }
     #expect(try await fed.value() == "over")
   }
 
