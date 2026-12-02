@@ -249,6 +249,7 @@ class AppCore(
   }
 
   val sessions: SessionManager = runBlocking {
+    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearImages, clearPin, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   /** Who was signed in when the process started. */
