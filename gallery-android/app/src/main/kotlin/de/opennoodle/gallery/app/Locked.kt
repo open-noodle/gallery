@@ -17,6 +17,7 @@ import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.clears
+import de.opennoodle.gallery.core.api.withoutDevice
 import de.opennoodle.gallery.core.db.DatabaseLockedPhotos
 import de.opennoodle.gallery.core.http.HttpTransport
 import de.opennoodle.gallery.core.image.ImageError
@@ -25,7 +26,6 @@ import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.image.ImageRequest
 import de.opennoodle.gallery.core.image.ImageSubject
 import de.opennoodle.gallery.core.model.AppError
-import de.opennoodle.gallery.core.model.AssetRef
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
@@ -149,7 +149,8 @@ class AppLockedTransfers(
   private val downloads: Downloads,
 ) : LockedTransfers {
   override suspend fun share(photos: List<AssetDetails>): AppError? {
-    val preparing = shares.prepare(photos.map { it.onServerOnly() }, ShareQuality.Original)
+    val preparing = shares.prepare(// The phone's own file would be pictured in the list of apps, which reads it without asking us.
+      photos.map { it.withoutDevice() }, ShareQuality.Original)
     val prepared = try {
       preparing.await()
     } catch (e: Throwable) {
@@ -169,12 +170,6 @@ class AppLockedTransfers(
     val download = downloads.start(photos)
     return scope.async { download.await().let { it.failed.size + it.cancelled.size } }
   }
-
-  /** The phone's own file would be pictured in the list of apps, which reads it without asking us. */
-  private fun AssetDetails.onServerOnly() = AssetDetails(
-    AssetRef(ref.row, ref.remote), owner, kind, name, createdAt, localDateTime, width, height, durationMs, isFavorite, isEdited, motionVideo, isMotion, isAnimated, visibility, deletedAt,
-    uploadedAt, stack, library, thumbHash, null, orientation,
-  )
 
   private companion object {
     val KEPT = 10.minutes

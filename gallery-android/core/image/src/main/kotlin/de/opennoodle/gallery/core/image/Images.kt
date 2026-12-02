@@ -7,6 +7,7 @@ import android.os.Process
 import android.os.SystemClock
 import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.withoutDevice
 import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.SessionEnd
@@ -142,11 +143,13 @@ class Images(
     withContext(disk) { squares.wipe() }
   }
 
-  /** They were locked: neither on the disk nor in memory. Main thread, for what is in memory. */
+  /** They were locked: neither on the disk nor in memory. */
   suspend fun forget(photos: Collection<AssetDetails>) {
     if (photos.isEmpty()) return
-    loader.forget(photos.map(ImageSubject.Photo::of))
-    squares.clear()
+    // Small copies were made with the phone's copy there or not: each is another version.
+    val all = photos.flatMap { listOf(ImageSubject.Photo.of(it), ImageSubject.Photo.of(it.withoutDevice())) }
+    loader.forget(all)
+    withContext(disk) { squares.forget(all) }
   }
 
   /** Bytes on the disk. Blocking. */

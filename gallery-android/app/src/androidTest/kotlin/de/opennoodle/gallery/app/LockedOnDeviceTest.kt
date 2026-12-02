@@ -79,7 +79,7 @@ class LockedOnDeviceTest {
     override suspend fun setCacheBytes(thumbnails: Long, previews: Long) = Unit
   }
 
-  private fun kept() = pictures.walk().count { it.isFile }
+  private fun kept() = listOf("thumbnails", "previews").sumOf { File(pictures, it).walk().count { file -> file.isFile } }
 
   private val png = ByteArrayOutputStream().also { Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
 
@@ -109,11 +109,16 @@ class LockedOnDeviceTest {
       images.loader.load(ImageRequest(photo, ImagePurpose.Preview, 900))
     }
     assertEquals(4, kept())
+    val square = ImageSubject.Photo.of(main.details(List(2, both::key)).single { it.ref.remote == RemoteId(5, 0) })
+    images.squares.put(square, Bitmap.createBitmap(64, 64, Bitmap.Config.RGB_565))
+    withTimeout(10_000) { while (!images.squares.has(square)) kotlinx.coroutines.delay(20) }
 
     db.write(urgent = true) { patchVisibility(listOf(RemoteId(5, 0)), "locked", 1) }
     ready(1)
     withTimeout(10_000) { while (kept() > 2) kotlinx.coroutines.delay(20) }
     assertEquals("the other photo's", 2, kept())
+    images.squares.clear()
+    assertFalse("nor its small copy, which was on the disk", images.squares.has(square))
 
     val locked = timelines.open(TimelineScope.Locked)!!
     open.value = true

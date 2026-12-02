@@ -29,5 +29,11 @@ class Locking(val mutation: Mutation, val question: LockQuestion?) {
   }
 }
 
+/** The same photo as if the phone had no copy of it. */
+fun AssetDetails.withoutDevice(): AssetDetails = AssetDetails(
+  de.opennoodle.gallery.core.model.AssetRef(ref.row, ref.remote ?: return this), owner, kind, name, createdAt, localDateTime, width, height, durationMs, isFavorite,
+  isEdited, motionVideo, isMotion, isAnimated, visibility, deletedAt, uploadedAt, stack, library, thumbHash, null, orientation,
+)
+
 /** Names of photos are written where others look: notifications, lists of what is under way. Not those behind the PIN. */
 val AssetDetails.nameForOthers: String get() = if (visibility == AssetVisibility.Locked) "" else name

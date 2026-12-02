@@ -113,6 +113,21 @@ class SquareStoreTest {
     folder.delete()
   }
 
+  @Test fun `one that is removed is gone from the disk, and its bytes with it, the others stay`() {
+    store().apply {
+      put(id(1), square(1))
+      put(id(2), square(2))
+      remove(id(1))
+      remove(id(9))
+      assertNull(read(id(1)))
+    }
+    val again = store()
+    assertFalse(id(1) in again)
+    assertArrayEquals(square(2), again.read(id(2)))
+    val bytes = folder.resolve("squares").readBytes()
+    assertTrue("nothing of its picture is left", bytes.toList().windowed(BYTES, BYTES).none { it.toByteArray().contentEquals(square(1)) })
+  }
+
   @Test fun `cleared, nothing of it is left on the disk`() {
     val store = store()
     store.put(id(1), square(1))
