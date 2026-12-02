@@ -321,7 +321,10 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   }
 
   private func layoutChrome() {
-    let size = view.bounds.size, safe = view.safeAreaInsets
+    let size = view.bounds.size, inset = view.safeAreaInsets
+    // The prototype the owner approved lays its controls out without the top and bottom safe areas: beside the island, and over
+    // the home indicator, which is hidden here. Sideways they stay clear of a notch.
+    let safe = UIEdgeInsets(top: 0, left: inset.left, bottom: 0, right: inset.right)
     backdrop.frame = view.bounds
     chromeFade.frame = view.bounds
     chrome.bounds.size = size
