@@ -18,7 +18,11 @@ class UploadRepository {
   void Function(TaskStatusUpdate)? onUploadStatus;
   void Function(TaskProgressUpdate)? onTaskProgress;
 
-  UploadRepository() {
+  /// How long to wait before resending an upload the server failed with a 5xx; long enough for a storage backend's
+  /// brief outage (seconds of TLS timeouts or refused connections) to pass.
+  final Duration serverErrorRetryDelay;
+
+  UploadRepository({this.serverErrorRetryDelay = const Duration(seconds: 30)}) {
     FileDownloader().registerCallbacks(
       group: kBackupGroup,
       taskStatusCallback: (update) => onUploadStatus?.call(update),
@@ -83,12 +87,27 @@ class UploadRepository {
     try {
       final client = httpClient ?? NetworkRepository.client;
       StreamedResponse response;
+      var resent = false;
       try {
         response = await client.send(buildRequest());
       } on RequestAbortedException {
         rethrow;
       } on ClientException catch (error) {
         logger.warning("Upload $logContext failed before a response, resending once", error);
+        resent = true;
+        response = await client.send(buildRequest());
+      }
+
+      // Without this the file waits for the next backup run, and on iOS a video may have to come from iCloud again
+      if (!resent && _isTransientServerError(response.statusCode)) {
+        final body = await response.stream.bytesToString();
+        logger.warning(
+          "Upload $logContext failed with ${response.statusCode}, resending once in ${serverErrorRetryDelay.inSeconds}s: $body",
+        );
+        await Future.any([Future<void>.delayed(serverErrorRetryDelay), if (cancelToken != null) cancelToken.future]);
+        if (cancelToken?.isCompleted == true) {
+          throw RequestAbortedException();
+        }
         response = await client.send(buildRequest());
       }
 
@@ -129,6 +148,8 @@ class UploadRepository {
     }
   }
 }
+
+bool _isTransientServerError(int statusCode) => const [500, 502, 503, 504].contains(statusCode);
 
 class ProgressMultipartRequest extends MultipartRequest with Abortable {
   ProgressMultipartRequest(super.method, super.url, {this.abortTrigger, this.onProgress});

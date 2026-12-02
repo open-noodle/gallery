@@ -13,6 +13,10 @@ import 'package:logging/logging.dart';
 
 const String _kHashCancelledCode = "HASH_CANCELLED";
 
+/// Fork: the error the iOS side gives a file that is only in iCloud when hashing without network access. Matches
+/// onlyInICloudError in MessagesImpl.swift.
+const String kHashErrorOnlyInICloud = "Only in iCloud";
+
 class HashService {
   final int _batchSize;
   final LocalAlbumRepository _localAlbumRepository;
@@ -21,6 +25,8 @@ class HashService {
   final NativeSyncApi _nativeSyncApi;
   final Completer<void>? _cancellation;
   final _log = Logger('HashService');
+  bool _allowNetworkAccess = true;
+  int _onlyInICloud = 0;
 
   HashService({
     required this._localAlbumRepository,
@@ -37,10 +43,18 @@ class HashService {
 
   bool get isCancelled => _cancellation?.isCompleted ?? false;
 
-  Future<void> hashAssets() async {
-    _log.info("Starting hashing of assets");
+  /// [allowNetworkAccess] false hashes only files on the phone. Fork: the continued backup leaves files that are only in
+  /// iCloud to the upload, which fingerprints them from its own download instead of downloading each one twice.
+  Future<void> hashAssets({bool allowNetworkAccess = true}) async {
+    _log.info("Starting hashing of assets${allowNetworkAccess ? '' : ' on the phone'}");
     final Stopwatch stopwatch = Stopwatch()..start();
+    _allowNetworkAccess = allowNetworkAccess;
+    _onlyInICloud = 0;
     try {
+      final rechecked = await _localAssetRepository.recheckHashesFromTrashedCloudIdMatches();
+      if (rechecked > 0) {
+        _log.info("Hashing $rechecked assets again: the server copy their checksum came from is in the trash");
+      }
       // Migrate hashes from cloud ID to local ID so we don't have to re-hash them
       await _localAssetRepository.reconcileHashesFromCloudId();
 
@@ -77,6 +91,9 @@ class HashService {
     }
 
     stopwatch.stop();
+    if (_onlyInICloud > 0) {
+      _log.info("Left $_onlyInICloud files that are only in iCloud for the upload to fingerprint");
+    }
     _log.info("Hashing took - ${stopwatch.elapsedMilliseconds}ms");
   }
 
@@ -113,7 +130,7 @@ class HashService {
     final hashed = <String, String>{};
     final hashResults = await _nativeSyncApi.hashAssets(
       toHash.keys.toList(),
-      allowNetworkAccess: album.backupSelection == BackupSelection.selected,
+      allowNetworkAccess: _allowNetworkAccess && album.backupSelection == BackupSelection.selected,
     );
     assert(
       hashResults.length == toHash.length,
@@ -129,6 +146,8 @@ class HashService {
       final hashResult = hashResults[i];
       if (hashResult.hash != null) {
         hashed[hashResult.assetId] = hashResult.hash!;
+      } else if (hashResult.error == kHashErrorOnlyInICloud) {
+        _onlyInICloud++;
       } else {
         final asset = toHash[hashResult.assetId];
         _log.warning(

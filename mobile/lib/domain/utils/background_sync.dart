@@ -157,15 +157,27 @@ class BackgroundSyncManager {
     return RemoteThenLocalSync(remoteSync: remoteSync, deferredLocalSync: deferredLocalSync);
   }
 
+  /// Fork: while true, hashing leaves files that are only in iCloud alone, and an upload pass fingerprints them from its
+  /// own download. The continued backup sets it for its run, so hashing the app starts meanwhile does not download them.
+  bool hashOnlyOnPhone = false;
+  bool _hashTaskOnlyOnPhone = false;
+
   Future<void> hashAssets() {
-    if (_hashTask != null) {
-      return _hashTask!.future.catchError((_) {}, test: (error) => error is CanceledError);
+    final current = _hashTask;
+    if (current != null) {
+      if (_hashTaskOnlyOnPhone || !hashOnlyOnPhone) {
+        return current.future.catchError((_) {}, test: (error) => error is CanceledError);
+      }
+      // a hash that downloads from iCloud would hold the upload pass back for hours, so start one that does not
+      _hashTask = null;
+      current.cancel();
     }
 
     onHashingStart?.call();
 
+    final onlyOnPhone = _hashTaskOnlyOnPhone = hashOnlyOnPhone;
     final task = _hashTask = runInIsolateGentle(
-      computation: (ref) => ref.read(hashServiceProvider).hashAssets(),
+      computation: (ref) => ref.read(hashServiceProvider).hashAssets(allowNetworkAccess: !onlyOnPhone),
       debugLabel: 'hash-assets',
     );
 

@@ -8,6 +8,7 @@
     <array>
       <string>app.alextran.immich.background.refreshUpload</string>
       <string>app.alextran.immich.background.processingUpload</string>
+      <string>$(PRODUCT_BUNDLE_IDENTIFIER).continuedBackup.*</string>
     </array>
     <key>CADisableMinimumFrameDurationOnPhone</key>
     <true />

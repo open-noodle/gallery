@@ -122,7 +122,20 @@ class BackupNotifier extends StateNotifier<BackupState> {
     state = state.copyWith(isSyncing: isSyncing);
   }
 
-  Future<void> startForegroundBackup(String userId) async {
+  /// Fork: files uploaded since the app started. backupCount cannot show this: a recount replaces it with the local
+  /// database, which only learns of an upload from a remote sync, and none runs while the app is in the background.
+  int completedUploads = 0;
+
+  Future<void>? _activeRun;
+
+  /// Fork: waits for the backup already running, or starts one. Restarting abandons iCloud downloads that keep going
+  /// natively, and asking iOS for the same file again while they do fails with PHPhotosErrorDomain -1.
+  Future<void> joinForegroundBackup(String userId, {bool includeUnhashed = false, int concurrentWorkers = 3}) =>
+      _activeRun ??
+      startForegroundBackup(userId, includeUnhashed: includeUnhashed, concurrentWorkers: concurrentWorkers);
+
+  /// [includeUnhashed] and [concurrentWorkers]: see [ForegroundUploadService.uploadCandidates].
+  Future<void> startForegroundBackup(String userId, {bool includeUnhashed = false, int concurrentWorkers = 3}) async {
     // Cancel any existing backup before starting a new one
     if (_cancelToken != null) {
       stopForegroundBackup(reason: "restarting the backup");
@@ -144,7 +157,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
     // otherwise a resume counts duplicate successes against the old baseline (#26215).
     await getBackupStatus(userId);
 
-    return _foregroundUploadService.uploadCandidates(
+    final run = _foregroundUploadService.uploadCandidates(
       userId,
       cancelToken,
       callbacks: UploadCallbacks(
@@ -153,7 +166,17 @@ class BackupNotifier extends StateNotifier<BackupState> {
         onError: _handleForegroundBackupError,
         onICloudProgress: _handleICloudProgress,
       ),
+      includeUnhashed: includeUnhashed,
+      concurrentWorkers: concurrentWorkers,
     );
+    _activeRun = run;
+    try {
+      await run;
+    } finally {
+      if (identical(_activeRun, run)) {
+        _activeRun = null;
+      }
+    }
   }
 
   void stopForegroundBackup({required String reason}) {
@@ -162,6 +185,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
     }
     _cancelToken?.complete();
     _cancelToken = null;
+    _activeRun = null;
     _uploadSpeedManager.clear();
     state = state.copyWith(uploadItems: {}, iCloudDownloadProgress: {});
   }
@@ -219,6 +243,7 @@ class BackupNotifier extends StateNotifier<BackupState> {
       _logger.warning("Skip _handleForegroundBackupSuccess: notifier disposed");
       return;
     }
+    completedUploads++;
     state = state.copyWith(backupCount: state.backupCount + 1, remainderCount: state.remainderCount - 1);
     _uploadSpeedManager.removeTask(localAssetId);
 

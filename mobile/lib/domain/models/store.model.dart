@@ -31,6 +31,8 @@ enum StoreKey<T> {
   dataSaverVideoOnMobileData<bool>._(90009),
   // The timeline's space icons switch (lib/gallery/space_badge_setting.dart).
   showSpaceBadges<bool>._(90010),
+  // Files background runs recently failed to prepare (lib/gallery/backup/failed_upload_cooldown.dart).
+  backgroundUploadCooldown<String>._(90011),
   manageLocalMediaAndroid<bool>._(137),
   // Read-only Mode settings
   readonlyModeEnabled<bool>._(138),

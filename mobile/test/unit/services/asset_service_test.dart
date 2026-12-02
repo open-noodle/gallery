@@ -126,6 +126,7 @@ void main() {
 
     setUp(() {
       when(() => mocks.localAsset.repo.updatePreviousChecksum(any(), any())).thenAnswer((_) async {});
+      when(() => mocks.localAsset.repo.updateHashes(any())).thenAnswer((_) async {});
     });
 
     test('stacks over the previous version, then records the uploaded checksum', () async {
@@ -177,6 +178,23 @@ void main() {
 
       verify(() => apiRepository.stack(['remote', 'previous'])).called(1);
       verify(() => mocks.localAsset.repo.updatePreviousChecksum('local', 'srv')).called(1);
+    });
+
+    test('takes the server\'s checksum as the fingerprint of a file uploaded before it was hashed', () async {
+      when(() => mocks.localAsset.repo.getPreviousRemoteId('local')).thenAnswer((_) async => null);
+      when(() => apiRepository.getChecksum('remote')).thenAnswer((_) async => 'srv');
+
+      await sut.stackEditedUpload('local', 'remote', null);
+
+      verify(() => mocks.localAsset.repo.updateHashes({'local': 'srv'})).called(1);
+    });
+
+    test('keeps the fingerprint of a file that was hashed before the upload', () async {
+      when(() => mocks.localAsset.repo.getPreviousRemoteId('local')).thenAnswer((_) async => null);
+
+      await sut.stackEditedUpload('local', 'remote', 'sha');
+
+      verifyNever(() => mocks.localAsset.repo.updateHashes(any()));
     });
   });
 }

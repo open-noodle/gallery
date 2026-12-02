@@ -5,6 +5,7 @@ import 'package:immich_mobile/domain/models/store.model.dart';
 import 'package:immich_mobile/domain/services/log.service.dart';
 import 'package:immich_mobile/entities/store.entity.dart';
 import 'package:immich_mobile/extensions/platform_extensions.dart';
+import 'package:immich_mobile/gallery/backup/continued_backup.provider.dart';
 import 'package:immich_mobile/providers/auth.provider.dart';
 import 'package:immich_mobile/providers/background_sync.provider.dart';
 import 'package:immich_mobile/providers/backup/backup.provider.dart';
@@ -177,7 +178,7 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
   Future<void> _resumeBackup() async {
     final isEnableBackup = _ref.read(appConfigProvider).backup.enabled;
 
-    if (isEnableBackup) {
+    if (isEnableBackup && !_ref.read(continuedBackupProvider.notifier).isActive) {
       final currentUser = Store.tryGet(StoreKey.currentUser);
       if (currentUser != null) {
         await _safeRun(
@@ -232,7 +233,9 @@ class AppLifeCycleNotifier extends StateNotifier<AppLifeCycleEnum> {
 
   Future<void> _performPause() {
     if (_ref.read(authProvider).isAuthenticated) {
-      _ref.read(backupProvider.notifier).stopForegroundBackup(reason: "the app being sent to the background");
+      if (!_ref.read(continuedBackupProvider.notifier).isActive) {
+        _ref.read(backupProvider.notifier).stopForegroundBackup(reason: "the app being sent to the background");
+      }
       _ref.read(websocketProvider.notifier).disconnect();
     }
 
