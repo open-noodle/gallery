@@ -36,8 +36,7 @@ _MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 _STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 # A static-shape provider compiles one graph per shape, so a photo snaps to the canvas nearest its aspect ratio:
-# square, 4:3, 3:2 and 16:9, both ways round. The CPU provider takes any size and gets the photo's own aspect. Only one
-# canvas graph stays open at a time: see DepthEstimator._infer.
+# square, 4:3, 3:2 and 16:9, both ways round. The CPU provider takes any size and gets the photo's own aspect.
 CANVASES = tuple(
     Shape(batch=1, height=h, width=w)
     for long in (518, 686, 770, 924)
@@ -147,18 +146,18 @@ class DepthEstimator(GalleryHostedModel[DepthEstimationOptions]):
 
     def _infer(self, shape: Shape, blob: NDArray[np.float32]) -> NDArray[Any]:
         session = self.session
-        if not isinstance(session, OrtSession) or session.dynamic:
-            graph = session.for_shape(shape)
-            return graph.run(None, {graph.get_inputs()[0].name: blob})[0]
-        # A static provider keeps a graph per canvas, and on an integrated GPU each pins 2-6 GB of shared memory, so
-        # all seven open at once outgrow most hosts (issue #1282). Only the canvas this photo needs stays open:
-        # reopening one from the compile cache takes a second or two. Photos run one at a time here, so a graph is never
-        # dropped mid-run, and OpenVINO runs each graph it imports before importing the next (see OrtSession.warm).
-        with self._switch:
-            for other in [open_shape for open_shape in session.graphs if open_shape != shape]:
-                del session.graphs[other]
-            graph = session.for_shape(shape)
-            return graph.run(None, {graph.get_inputs()[0].name: blob})[0]
+        if isinstance(session, OrtSession) and session.providers[0] == "OpenVINOExecutionProvider":
+            spec = GraphSpec(session.model_path, {}, (), session.providers, [])
+            if spec.openvino_device.startswith("GPU"):
+                # On an OpenVINO iGPU each canvas pins 2-6 GB of shared memory (issue #1282). Hold the lock through
+                # inference so a graph finishes running before another request can evict it and import the next one.
+                with self._switch:
+                    for other in [open_shape for open_shape in session.graphs if open_shape != shape]:
+                        del session.graphs[other]
+                    openvino_graph = session.for_shape(shape)
+                    return openvino_graph.run(None, {openvino_graph.get_inputs()[0].name: blob})[0]
+        graph = session.for_shape(shape)
+        return graph.run(None, {graph.get_inputs()[0].name: blob})[0]
 
     def _input_size(self, height: int, width: int) -> tuple[int, int]:
         canvases = [(shape.height, shape.width) for shape in self.session.shapes if shape.height and shape.width]

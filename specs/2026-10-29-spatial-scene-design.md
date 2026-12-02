@@ -97,10 +97,13 @@ runs all of them. Each is published in Gallery's Hugging Face org as `open-noodl
   memory pinned by the driver: charged to the container, never reclaimed, and growing with the square of the token
   count. Measured on an Intel HD 630 (Gen9, 24 EUs), small model, fp32: 518×518 2.0–2.6 GB, 4:3 3.3–3.9 GB, 16:9
   5.9 GB, so all seven open came to about 28 GB and OOM-killed the shared ML container. The large model's compile alone
-  passed 12 GB. Requests open canvases lazily (`warm()` runs only for preloaded models), so a library run ended with
-  all seven open. `DepthEstimator._infer` therefore drops the other open graphs before opening the one a photo needs,
-  and runs photos one at a time on a static provider. Dropping a graph frees its memory fully; reopening it from the
-  compile cache takes 1–2 s (a first compile about 20 s). With it, 16 photos across six canvases peaked at 7.6 GB, in the 10 GB limit the report OOMed at.
+  passed 12 GB. Requests open canvases lazily, so a library run ended with all seven open. `DepthEstimator._infer`
+  drops the previous canvas and holds a lock through inference only when the primary provider is OpenVINO and
+  `GraphSpec.openvino_device` selects a GPU. The GPU rule includes discrete Intel Arc cards, where its performance
+  impact is unmeasured. OpenVINO on CPU and other static providers retain their per-canvas graph cache and their
+  own concurrency rules. On the HD 630, dropping a graph freed its memory fully. Reopening it from the compile cache
+  took 1–2 s (a first compile took about 20 s). With the one-canvas rule, 16 photos across six canvases peaked at
+  7.6 GB under the 10 GB limit from the report. A single large-model canvas can still exceed the container's limit.
 - **`MACHINE_LEARNING_DEPTH_CPU`.** Runs depth on the CPU provider, with a small model's int8 copy, while the other
   models keep the accelerator. On the HD 630 the CPU (i7-7700K, two threads) took 1.1–3.9 s a photo at 1.5 GB, as fast
   as the GPU, while a newer iGPU is likely faster on the GPU, so it is the operator's choice. An ML environment

@@ -152,17 +152,19 @@ An integrated GPU, such as the Intel graphics built into many desktop, laptop an
 processors, has no memory of its own and borrows the server's. There, the depth model needs far
 more memory than it does on the processor. On an Intel HD Graphics 630 (the GPU in a Core
 i7-7700K), the default model took 2 to 6 GB while a photo was processed, depending on its shape,
-against about 1.5 GB on the processor. Gallery keeps only one photo shape ready at a time, so
-allow the machine learning service at least 8 GB if Spatial Scene runs on an integrated GPU.
-Moving between shapes, for example from a landscape photo to a portrait one, adds a second or two.
+against about 1.5 GB on the processor. With OpenVINO running on a GPU, Gallery keeps only one
+photo shape ready at a time and processes one photo at a time. Switching photo shapes took one
+to two seconds on the HD Graphics 630. Allow the machine learning service at least 8 GB on a
+similar setup. This OpenVINO policy also covers discrete Intel GPUs such as Arc. CUDA, TensorRT-RTX,
+MIGraphX and CoreML can keep several photo shapes ready.
 
 On an older integrated GPU like that one, the processor is just as fast. To run Spatial Scene on
 the processor while smart search, face recognition and OCR keep the GPU, set
 `MACHINE_LEARNING_DEPTH_CPU=true` on the machine learning container. A small model then also
 downloads its smaller copy.
 
-`distill-any-depth-large` does not fit on an integrated GPU: preparing it for a single photo shape
-needed more than 12 GB.
+On the tested integrated GPU, preparing `distill-any-depth-large` for a single photo shape needed
+more than 12 GB and could cause the ML container to run out of memory.
 
 ## Limitations
 
