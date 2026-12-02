@@ -284,6 +284,7 @@ class BackupEngine(
         withTimeoutOrNull(limits.settlesMillis) { sync.status.first { it.completedAt != null || it.holdsBackup } }
       }
       refreshTypes()
+      settler.adopt(session)
       tidy()
     }
 
