@@ -9,6 +9,7 @@ import androidx.core.net.toUri
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import de.opennoodle.gallery.app.background.AndroidHealth
 import de.opennoodle.gallery.app.background.AndroidJobs
+import de.opennoodle.gallery.app.background.BackupNotices
 import de.opennoodle.gallery.app.background.BackupNotifications
 import de.opennoodle.gallery.app.platform.AndroidBackupConditions
 import de.opennoodle.gallery.app.platform.AndroidNetworkState
@@ -50,6 +51,7 @@ import de.opennoodle.gallery.core.backup.BackupNotifier
 import de.opennoodle.gallery.core.backup.ForegroundBackup
 import de.opennoodle.gallery.core.backup.GlobalReason
 import de.opennoodle.gallery.core.backup.Journal
+import de.opennoodle.gallery.core.backup.NetworkKind
 import de.opennoodle.gallery.core.backup.UploadsIntoCollections
 import de.opennoodle.gallery.core.backup.endBackup
 import de.opennoodle.gallery.core.db.CoreDatabase
@@ -341,32 +343,6 @@ class AppCore(
     log = { text, error -> log.write(LogLevel.Warning, "backup", text, error) },
   ).also { ForegroundBackup(scope, it, sessions, backupFacts, foreground.state).start() }
 
-  val health = AndroidHealth(app, conditions.localNetworkAllowed)
-  val background = BackgroundBackup(
-    scope, backup, sessions, device, sync, conditions, AndroidJobs(app) { text, error -> log.write(LogLevel.Warning, "background", text, error) },
-    object : BackupNotifier {
-      // Its notice is slice 10's.
-      override fun onStale(since: Long, reason: GlobalReason?) = log.write(LogLevel.Warning, "background", "nothing whole since $since: $reason")
-    },
-    log = { text, error -> log.write(LogLevel.Warning, "background", text, error) },
-  ).also { it.start() }
-
-  init {
-    val chosen = sessions.state.flatMapLatest { state -> (state as? SessionState.Active)?.let { backup.settings(it.session.account) } ?: flowOf(null) }
-    scope.launch(Dispatchers.IO) {
-      notifications.channels()
-      notifications.follow(scope, backup, background, chosen, foreground.state)
-    }
-    scope.launch { connection.link.map { it?.address }.distinctUntilChanged().collect { conditions.checkLocalNetwork(connection.isLocal()) } }
-    // Nobody announces that a permission or a restriction changed.
-    scope.launch {
-      merge(foreground.resumes, background.running.map { }).collect {
-        conditions.checkLocalNetwork()
-        health.refresh()
-      }
-    }
-  }
-
   /** Device files stay: no [de.opennoodle.gallery.core.api.DeviceDeletion] but the one that is off is handed to anything. */
   val mutations: AssetMutationsPort = AssetMutations(
     scope, sessions, connection, database, { facts.state.value.capabilities() }, tasks, onChanged = sync::request,
@@ -410,6 +386,39 @@ class AppCore(
   val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
   val selections = SelectionFiles(app.noBackupFilesDir.resolve("selections"))
+
+  val networkKind: StateFlow<NetworkKind> = conditions.network
+  val health = AndroidHealth(app, conditions.localNetworkAllowed)
+  val background = BackgroundBackup(
+    scope, backup, sessions, device, sync, conditions, AndroidJobs(app) { text, error -> log.write(LogLevel.Warning, "background", text, error) },
+    object : BackupNotifier {
+      override fun onStale(since: Long, reason: GlobalReason?) {
+        log.write(LogLevel.Warning, "background", "nothing whole since $since: $reason")
+        scope.launch(Dispatchers.IO) { notices.stale() }
+      }
+    },
+    log = { text, error -> log.write(LogLevel.Warning, "background", text, error) },
+  ).also { it.start() }
+
+  val screens = BackupScreens(scope, sessions, backup, background, device, sync, connection.link)
+  private val notices: BackupNotices = BackupNotices(app, strings, backup, screens, appSettings.state, foreground.state)
+
+  init {
+    scope.launch(Dispatchers.IO) { notices.follow(this@AppCore.scope, tasks, background) }
+    val chosen = sessions.state.flatMapLatest { state -> (state as? SessionState.Active)?.let { backup.settings(it.session.account) } ?: flowOf(null) }
+    scope.launch(Dispatchers.IO) {
+      notifications.channels()
+      notifications.follow(scope, backup, background, chosen, foreground.state)
+    }
+    scope.launch { connection.link.map { it?.address }.distinctUntilChanged().collect { conditions.checkLocalNetwork(connection.isLocal()) } }
+    // Nobody announces that a permission or a restriction changed.
+    scope.launch {
+      merge(foreground.resumes, background.running.map { }).collect {
+        conditions.checkLocalNetwork()
+        health.refresh()
+      }
+    }
+  }
 
   /** The Photos tab's, kept while the app runs: a window that turns finds them as they were. Nothing is read while it is not shown. */
   val photos = PhotosModel(

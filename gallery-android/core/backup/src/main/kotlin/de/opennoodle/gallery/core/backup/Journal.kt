@@ -122,6 +122,11 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     )
   }
 
+  /** When every photo was asked about. */
+  suspend fun verifiedAt(account: AccountKey): Long? = db.read { single("SELECT verified_at FROM account WHERE id = ?1", known(account)) { it.longOrNull(0) } }
+
+  suspend fun verified(account: AccountKey, now: Long) = write("verified") { execute("UPDATE account SET verified_at = ?2 WHERE id = ?1", account(account), now) }
+
   /** Null ends it. */
   suspend fun pause(account: AccountKey, until: Long?) =
     write("pause") { execute("UPDATE account SET paused_until = ?2 WHERE id = ?1", account(account), until) }
@@ -217,9 +222,9 @@ class Journal private constructor(private val db: JournalDatabase, private val s
   suspend fun sending(account: AccountKey, source: Source, version: FileVersion, sha1: Sha1, requestId: String) = write("sending") {
     val (volume, store, media) = source.columns()
     execute(
-      "INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'sending', 0, 0, 0, 0, NULL, NULL) " +
+      "INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'sending', 0, 0, 0, 0, NULL, NULL, 0) " +
         "ON CONFLICT (account, volume, store_version, media_id) DO UPDATE SET size = ?5, modified_at = ?6, sha1 = ?7, request_id = ?8, " +
-        "phase = 'sending', tries = CASE WHEN $SAME_VERSION THEN tries ELSE 0 END",
+        "phase = 'sending', ignored = 0, tries = CASE WHEN $SAME_VERSION THEN tries ELSE 0 END",
       account(account), volume, store, media, version.size, version.modifiedAt, sha1, requestId,
     )
   }
@@ -236,7 +241,7 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     val changes = (before?.changes ?: 0) + if (error == AttemptError.Changed) 1 else 0
     val attempt = Attempt(source, version, sha1, before?.requestId.orEmpty(), phase, tries, changes, now, now + wait(tries, changes), error, detail)
     execute(
-      "INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15) " +
+      "INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, 0) " +
         "ON CONFLICT (account, volume, store_version, media_id) DO UPDATE SET size = ?5, modified_at = ?6, sha1 = ?7, phase = ?9, tries = ?10, " +
         "changes = ?11, failed_at = ?12, next_at = ?13, error = ?14, detail = ?15",
       id, volume, store, media, version.size, version.modifiedAt, sha1, attempt.requestId, phase, tries, changes, now, attempt.nextAt, error,
@@ -256,14 +261,42 @@ class Journal private constructor(private val db: JournalDatabase, private val s
 
   /** Tries of long ago, of files that are gone or have another id since. One that still waits begins anew. */
   suspend fun prune(account: AccountKey, before: Long) = write("prune") {
-    execute("DELETE FROM attempt WHERE account = ?1 AND phase <> 'sending' AND failed_at < ?2 AND next_at < ?2", known(account), before)
+    execute("DELETE FROM attempt WHERE account = ?1 AND phase <> 'sending' AND ignored = 0 AND failed_at < ?2 AND next_at < ?2", known(account), before)
   }
 
   suspend fun forget(account: AccountKey, source: Source) = write("forget") { deleteAttempt(known(account), source) }
 
   /** The user wants them tried again now. */
   suspend fun retryFailed(account: AccountKey) = write("retry") {
-    execute("UPDATE attempt SET next_at = 0, failed_at = 0, tries = 0, changes = 0 WHERE account = ?1", known(account))
+    execute("UPDATE attempt SET next_at = 0, failed_at = 0, tries = 0, changes = 0 WHERE account = ?1 AND ignored = 0", known(account))
+  }
+
+  /** The same for some of them, also for those that were left out. */
+  suspend fun retry(account: AccountKey, sources: List<Source>) = write("retry some") {
+    val id = known(account)
+    for (source in sources) {
+      val (volume, store, media) = source.columns()
+      execute(
+        "UPDATE attempt SET next_at = 0, failed_at = 0, tries = 0, changes = 0, ignored = 0 " +
+          "WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4",
+        id, volume, store, media,
+      )
+    }
+  }
+
+  /** The user leaves these versions out. Another version is a photo like any other, and so is one that is asked for. */
+  suspend fun ignore(account: AccountKey, files: List<Pair<Source, FileVersion>>, now: Long) = write("ignore") {
+    val id = account(account)
+    for ((source, version) in files) {
+      val (volume, store, media) = source.columns()
+      execute(
+        "INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, ?6, NULL, '', 'failed', 1, 0, ?7, ?7, 'Unreadable', NULL, 1) " +
+          "ON CONFLICT (account, volume, store_version, media_id) DO UPDATE SET ignored = 1, " +
+          // Nobody else tries another version of it for this.
+          "tries = CASE WHEN $SAME_VERSION THEN tries ELSE 0 END, size = ?5, modified_at = ?6",
+        id, volume, store, media, version.size, version.modifiedAt, now,
+      )
+    }
   }
 
   private fun JournalSql.deleteAttempt(account: Long, source: Source) {
@@ -384,7 +417,7 @@ class Journal private constructor(private val db: JournalDatabase, private val s
       }
       if (key == null) execute("UPDATE manual SET media_id = id WHERE id = ?1", row)
       // A photo that waits for another try is tried now.
-      key?.let { execute("UPDATE attempt SET next_at = 0, failed_at = 0 WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4", id, it.volume, it.storeVersion, it.id) }
+      key?.let { execute("UPDATE attempt SET next_at = 0, failed_at = 0, ignored = 0 WHERE account = ?1 AND volume = ?2 AND store_version = ?3 AND media_id = ?4", id, it.volume, it.storeVersion, it.id) }
       single("$MANUAL WHERE id = ?1", row) { manual(it) }!!
     }
   }
@@ -424,7 +457,7 @@ class Journal private constructor(private val db: JournalDatabase, private val s
 
   private fun attempt(row: SQLiteStatement) = Attempt(
     source(row, 0), FileVersion(row.getLong(3), row.getLong(4), 0), if (row.isNull(5)) null else row.sha1(5), row.getText(6), enumNamed(row.getText(7)), row.int(8), row.int(9),
-    row.getLong(10), row.getLong(11), row.textOrNull(12)?.let { enumNamed<AttemptError>(it) }, row.textOrNull(13),
+    row.getLong(10), row.getLong(11), row.textOrNull(12)?.let { enumNamed<AttemptError>(it) }, row.textOrNull(13), row.boolean(14),
   )
 
   private fun accepted(row: SQLiteStatement) = Accepted(
@@ -447,7 +480,7 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     private const val KEEP_RUNS = 500
 
     private const val ATTEMPT = "SELECT volume, store_version, media_id, size, modified_at, sha1, request_id, phase, tries, changes, failed_at, " +
-      "next_at, error, detail FROM attempt"
+      "next_at, error, detail, ignored FROM attempt"
     private const val ACCEPTED = "SELECT sha1, remote_id, relation, trashed, accepted_at, synced_at, absent_at FROM accepted"
     private const val MANUAL = "SELECT id, volume, store_version, media_id, path, name, video, created_at, destinations, state, error, detail FROM manual"
 

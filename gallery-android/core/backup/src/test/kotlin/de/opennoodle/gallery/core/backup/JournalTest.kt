@@ -50,10 +50,10 @@ class JournalTest {
     val connection = driver.open(file.path)
     val sql = connection.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name").use { buildList { while (it.step()) add(it.getText(0)) } }
     assertEquals(listOf("accepted", "account", "attempt", "followup", "install", "manual", "run", "watch"), sql)
-    assertEquals(2L, connection.prepare("PRAGMA user_version").use { it.step(); it.getLong(0) })
+    assertEquals(3L, connection.prepare("PRAGMA user_version").use { it.step(); it.getLong(0) })
     connection.close()
     // Editing a script that has shipped leaves installations behind: add another one.
-    for ((i, shipped) in listOf(SCHEMA_1, SCHEMA_2).withIndex()) {
+    for ((i, shipped) in listOf(SCHEMA_1, SCHEMA_2, SCHEMA_3).withIndex()) {
       val digest = Sha1(Sha1.digest().digest(JournalDatabase.script(i + 1).encodeToByteArray())).hex
       assertEquals("schema/${i + 1}.sql was changed", shipped, digest)
     }
@@ -348,5 +348,6 @@ class JournalTest {
   private companion object {
     const val SCHEMA_1 = "e2c82eb367d406d0411601e5640b1c3a25cdf103"
     const val SCHEMA_2 = "ff0088dde1d11b5964490c00cf1d48d15c90484f"
+    const val SCHEMA_3 = "865a26de785c3135d76a98db3184acde62f9654e"
   }
 }

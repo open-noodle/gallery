@@ -1,7 +1,10 @@
 package de.opennoodle.gallery.core.backup
 
+import de.opennoodle.gallery.core.api.BackupCursor
 import de.opennoodle.gallery.testing.conformance.LONG
 import de.opennoodle.gallery.testing.conformance.LONGEST
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -11,8 +14,6 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
-import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /** A phone, a server and the app between them. */
 abstract class BackupTest {
@@ -66,6 +67,32 @@ abstract class BackupTest {
       check(System.nanoTime() < end) { "never: $what" }
       delay(5)
     }
+  }
+
+  /** In pages that are as small as they can be. */
+  suspend fun App.all(group: BackupGroup, limit: Int = 1): List<BackupPhoto> = buildList {
+    var cursor: BackupCursor? = null
+    do {
+      val page = engine.photos(group, cursor, limit)
+      addAll(page.photos)
+      cursor = page.next
+    } while (cursor != null)
+  }
+
+  /** Each list is as long as its count says. */
+  suspend fun App.lists(): Map<BackupGroup, List<String>> {
+    val totals = totals()
+    val lists = BackupGroup.entries.associateWith { group -> all(group).map { it.item.name } }
+    val failing = totals.failing.values.sum()
+    assertEquals(
+      mapOf(
+        BackupGroup.Waiting to totals.waiting - failing, BackupGroup.Failed to failing + totals.unreadable, BackupGroup.Confirming to totals.confirming,
+        BackupGroup.KeptAsDuplicate to totals.keptAsDuplicate, BackupGroup.NeedsAttention to totals.needsAttention,
+        BackupGroup.InServerTrash to totals.inServerTrash, BackupGroup.NotSupported to totals.notSupported, BackupGroup.LeftOut to totals.leftOut,
+      ),
+      lists.mapValues { it.value.size },
+    )
+    return lists.filterValues { it.isNotEmpty() }
   }
 
   /** Each has to say what it is about, so nothing is left over. */

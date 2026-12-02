@@ -135,6 +135,31 @@ class ConnectModelTest {
   }
 
   @Test
+  fun `what is worth knowing of a server is said before signing in`() = runTest {
+    fun kind(version: ServerVersion?, features: ServerFeatures? = ServerFeatures(passwordLogin = true)) =
+      atLogin(server(version = version, features = features)).login.let { it.kind to it.version }
+    assertEquals(ServerKind.Same to null, kind(ServerVersion(5, 11, 1)))
+    assertEquals("a fix behind", ServerKind.Same to null, kind(ServerVersion(5, 11, 0)))
+    assertEquals(ServerKind.Older to "5.2.0", kind(ServerVersion(5, 2, 0)))
+    assertEquals("newer", ServerKind.Same to null, kind(ServerVersion(5, 12, 0)))
+    assertEquals(ServerKind.Immich to null, kind(ServerVersion(3, 4, 2)))
+    assertEquals("not read", ServerKind.Same to null, kind(null))
+    assertEquals("not read", ServerKind.Same to null, kind(ServerVersion(3, 4, 2), null))
+  }
+
+  @Test
+  fun `back takes back what was asked, and not the step`() = runTest {
+    val model = atLogin(http)
+    model.setEmail("anna@test.local")
+    model.password("secret")
+    assertTrue(model.now.question is Question.PlainHttp)
+    assertTrue(model.back())
+    assertNull(model.now.question)
+    assertTrue(model.now.step is Step.Login)
+    assertEquals(emptyList<String>(), fake.calls)
+  }
+
+  @Test
   fun `a found server offers what it has`() = runTest {
     assertEquals(
       Step.Login("https://photos.test", password = true, oauth = "Sign in with Test IdP", message = null, mismatch = null, unknown = false),

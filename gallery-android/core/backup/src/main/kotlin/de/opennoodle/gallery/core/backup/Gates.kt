@@ -63,7 +63,13 @@ internal class Gates(
 
   suspend fun now(): GateFacts {
     val state = sessions.state.value
-    val settings = (state as? SessionState.Active)?.let { settings(it.session.account) } ?: BackupSettings()
+    val account = when (state) {
+      is SessionState.Active -> state.session.account
+      // Backup stays on for it.
+      is SessionState.Expired -> state.account
+      SessionState.SignedOut -> null
+    }
+    val settings = account?.let { settings(it) } ?: BackupSettings()
     val synced = sync.status.value
     val hidden = inBackground.value ?: !conditions.foreground.value
     return GateFacts(

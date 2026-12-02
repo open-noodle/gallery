@@ -1,0 +1,49 @@
+loading: 
+not-set-up: This phone is not backed up | New photos stay on this phone until you turn backup on.
+off: Backup is off | 132 photos you chose are not on your server.
+off-done: Backup is off | What you chose was on your server when Gallery last looked.
+off-unknown: Backup is off | New photos stay on this phone until you turn backup on.
+no-photo-access: Nothing is being backed up | Gallery may not see the photos on this phone.
+needs-location: 132 photos are waiting for your permission | Android hides where photos were taken. Backup waits, so that nothing arrives incomplete.
+nothing-chosen: No album is chosen for backup | Choose what should be copied to your server.
+device-full: There is no space left on this phone | Backup needs a little of it to remember what was sent.
+local-network: 132 photos are waiting for your permission | Gallery may not reach devices on this network, and your server is one.
+new-network: This network is new to Gallery | The connection to your server is not encrypted. Nothing is sent here until you allow it.
+offline: Your server cannot be reached | It last answered: 4 minutes ago. Backup goes on by itself.
+offline-waiting: 132 photos are waiting for your server | It last answered: 4 minutes ago. Backup goes on by itself.
+offline-done: Everything was backed up as of 11:00 | Your server cannot be reached right now, so this is how it was then.
+server-away: No backup since November 25 | 132 photos are waiting. Gallery keeps trying by itself.
+wrong-server: Another server answers at this address | Nothing is sent to it.
+cannot-read: Gallery cannot read part of your server's data | Update the app, and backup goes on.
+checking: Checking what your server already has | Nothing is sent before this is known.
+looking: Looking at the photos on this phone
+index-failed: The photos on this phone could not be read | What Gallery knew before stays, and it tries again.
+server-trouble: Your server has trouble taking photos | 132 photos are waiting. Gallery tries again by itself, later each time.
+quota: 132 photos do not fit on your server | Your space there is used up.
+unmetered: 132 photos are waiting for an unmetered network | Mobile data and metered Wi-Fi are not used for backup. You can change that in the options.
+videos-unmetered: 12 photos are waiting for an unmetered network | The rest is not sent over mobile data. You can change that in the options.
+battery: 132 photos are waiting until the battery has more | In the background Gallery stops at a low battery.
+charger: 132 photos are waiting for the charger | You chose to back up only while charging.
+paused: Backup is paused until 17:00 | 132 photos are waiting.
+stale: Backup has not finished for 9 days | 132 photos are waiting for an unmetered network
+uploading: Backing up 132 photos | You can leave the app. It goes on in the background.
+preparing: Preparing 480 photos | Gallery reads each one to see whether your server has it.
+queued: 132 photos are waiting | They go next.
+unread: 3 photos could not be read yet | They may be in use. Gallery tries again by itself.
+confirming: 20 photos were uploaded and are being confirmed | Your server took them. The next sync confirms it.
+failed: 4 photos could not be backed up | 12,476 photos are backed up.
+one-failed: 1 photo could not be backed up | One photo is backed up.
+attention: 1 photo needs your attention | 12,479 photos are backed up.
+trashed: 2 photos are in your server's trash | They are not uploaded again. 12,478 photos are backed up.
+empty: There is nothing to back up yet | The albums you chose hold no photos that could be copied.
+only-picked: Only the 214 photos you chose are backed up | Gallery cannot see the rest, so it cannot say whether they are safe.
+some: 12,460 photos are backed up | 12 more are kept as other copies. You left 2 out.
+kept: Your server keeps other copies of 3 photos | These photos are on your server in another copy, which it keeps instead. They are not uploaded again.
+done: All 12,480 photos are backed up | Checked: 4 minutes ago
+done-one: Your photo is backed up | Checked: 4 minutes ago
+held-part: All 12,480 photos are backed up | Checked: 4 minutes ago
+card-out: 12,480 photos are backed up | The photos of a memory card that is not in this phone are not counted. They wait for it.
+interrupted: Backing up 132 photos | You can leave the app. It goes on in the background.
+background-limits: All 12,480 photos are backed up | Checked: 4 minutes ago
+signed-out: Nothing is being backed up | You are signed out.
+session-ended: Nothing is being backed up | Your server ended this session. Backup goes on when you sign in again.

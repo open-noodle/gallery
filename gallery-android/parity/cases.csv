@@ -559,11 +559,11 @@ mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test
 mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart > offers a share link to a space owner,199b39d21d97,1,18,todo,,
 "mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart > renders Share and Download as column buttons, not menu rows",3a476bdd2a05,1,18,todo,,
 mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart > scopes the link to the space it was opened from,bf6f3978a66c,1,18,todo,,
-mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > a drifted counter state heals at run start,7b841cf391eb,1,10,todo,,
-mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > a duplicate success after pause and resume cannot go below zero,8a375b6e11e9,1,10,todo,,
-mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > a late success after dispose does not throw,93dc0b26de11,1,10,todo,,
-mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > on iOS uploads start only after the background queue is cancelled,29020ba509dc,1,10,todo,,
-mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > successes move one asset from remainder to backup,2ec027356311,1,10,todo,,
+mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > a drifted counter state heals at run start,7b841cf391eb,1,10,changed,There is no counter to drift: every number is counted anew from the two databases,"kotlin_test: ListsTest, SayTest"
+mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > a duplicate success after pause and resume cannot go below zero,8a375b6e11e9,1,10,ported,,"kotlin_test: ListsTest, UploadTest"
+mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > a late success after dispose does not throw,93dc0b26de11,1,10,na,No state outlives its screen: what is on its way is the engine's and is followed as a flow,
+mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > on iOS uploads start only after the background queue is cancelled,29020ba509dc,1,10,na,iOS only,
+mobile/test/providers/backup/backup_provider_test.dart > foreground backup counts > successes move one asset from remainder to backup,2ec027356311,1,10,ported,,"kotlin_test: ForegroundBackupTest, UploadTest"
 mobile/test/providers/sync_status_provider_test.dart > syncStatusProvider > completeRemoteSync also marks remote content as changed,9ec52911525e,1,6,changed,No content counter: the database says what changed (CoreDatabase.observe),"kotlin_test: ChangesTest, SyncCoordinatorTest"
 mobile/test/providers/sync_status_provider_test.dart > syncStatusProvider > markRemoteContentChanged increments content version without changing sync status,67f52d91487b,1,6,changed,No content counter: the database says what changed (CoreDatabase.observe),"kotlin_test: ChangesTest, SyncCoordinatorTest"
 mobile/test/repositories/asset_media_repository_test.dart > adds an ordinal when preview and video names match,9465fc5a7256,1,16,ported,,kotlin_test: TransferTest

@@ -8,7 +8,12 @@ import de.opennoodle.gallery.core.api.BackupWork
 import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceFileType
 import de.opennoodle.gallery.core.api.FileHash
+import de.opennoodle.gallery.core.api.FileMark
+import de.opennoodle.gallery.core.api.FileVersion
 import de.opennoodle.gallery.core.api.JournalMarks
+import de.opennoodle.gallery.core.api.MarkedFile
+import de.opennoodle.gallery.core.api.SelectedFile
+import de.opennoodle.gallery.core.api.SelectedPart
 import de.opennoodle.gallery.core.api.ServerCopy
 import de.opennoodle.gallery.core.api.SyncedCopy
 import de.opennoodle.gallery.core.model.DeviceKey
@@ -427,6 +432,74 @@ class BackupTest {
     assertEquals(0, page(null, 100).size)
   }
 
+  /** What each count of the status is about can be listed, and nothing else is in the list. */
+  @Test
+  fun `the parts of the selected files are those that are counted`() = synced {
+    album("selected", AlbumSelection.Selected)
+    album("excluded", AlbumSelection.Excluded)
+    asset("backed up")
+    asset("trashed", deleted = true)
+    // Trashed once and untrashed once: it is backed up.
+    asset("both")
+    asset("both too", checksum = "bytes of both", deleted = true, library = "library")
+    asset("locked", visibility = "locked")
+    for (name in listOf("backed up", "trashed", "both", "locked")) file("$name on device", "selected", checksum = "bytes of $name")
+    file("new", "selected")
+    file("unhashed", "selected", checksum = null)
+    file("scan", "selected", extension = ".djvu")
+    val broken = file("broken", "selected", checksum = null)
+    val brokenScan = file("broken scan", "selected", checksum = null, extension = ".djvu")
+    db.write { for (row in listOf(broken, brokenScan)) execute("UPDATE device_asset SET state = 'unreadable' WHERE row_key = ?1", row) }
+    file("in excluded", "excluded")
+    db.write { acceptTypes(session.account, setOf(".JPG")) }
+    suspend fun part(part: SelectedPart) = db.read { selectedFiles(session, null, 100, part) }.map { fileName(it.item.row.low) }.toSet()
+    assertEquals(setOf("new", "unhashed"), part(SelectedPart.Waiting))
+    assertEquals(setOf("trashed on device"), part(SelectedPart.InServerTrash))
+    assertEquals(setOf("broken"), part(SelectedPart.Unreadable))
+    assertEquals(setOf("scan", "broken scan"), part(SelectedPart.Unsupported))
+    val counts = counts()
+    assertEquals(listOf(2, 1, 1, 2), listOf(counts.waiting, counts.inServerTrash, counts.unreadable, counts.unsupported))
+    db.write { beginReset() }
+    for (part in SelectedPart.entries) assertEquals(emptySet<String>(), part(part))
+  }
+
+  @Test
+  fun `files are found by their bytes and by themselves, only in selected albums`() = synced {
+    album("selected", AlbumSelection.Selected)
+    album("unchosen")
+    file("old", "selected", checksum = "twin", at = "2024-01-01T00:00:00Z")
+    file("new", "selected", checksum = "twin", at = "2024-01-02T00:00:00Z")
+    file("other", "unchosen", checksum = "twin")
+    file("alone", "selected", checksum = "alone", at = "2024-01-03T00:00:00Z")
+    val facts = DatabaseBackupFacts(db)
+    suspend fun names(files: List<SelectedFile>) = files.map { fileName(it.item.row.low) }
+    assertEquals(listOf("new", "old"), names(facts.withBytes(session, listOf("twin", "nobody's").map(World::sha1))))
+    assertEquals(listOf("alone", "new", "old"), names(facts.withBytes(session, listOf("twin", "alone", "twin").map(World::sha1))))
+    val keys = (100L..104L).map { DeviceKey("external_primary", "v1", it) }
+    assertEquals(listOf("alone", "new", "old"), names(facts.files(session, keys)))
+    assertEquals(emptyList<String>(), names(facts.files(session, keys.map { it.copy(storeVersion = "v2") })))
+  }
+
+  @Test
+  fun `a marked file counts only at the version that is marked`() = synced {
+    album("selected", AlbumSelection.Selected)
+    file("photo", "selected")
+    val broken = file("broken", "selected", checksum = null)
+    db.write { execute("UPDATE device_asset SET state = 'unreadable' WHERE row_key = ?1", broken) }
+    val (size, modified) = db.read { single("SELECT size, modified_at FROM device_asset WHERE media_id = 100") { it.long(0) to it.long(1) } }!!
+    fun key(id: Long) = DeviceKey("external_primary", "v1", id)
+    val marks = JournalMarks(
+      files = listOf(
+        MarkedFile(key(100)), MarkedFile(key(100), FileVersion(size, modified, 99)), MarkedFile(key(100), FileVersion(size + 1, modified, 0)),
+        MarkedFile(key(100), FileVersion(size, modified + 1, 0)), MarkedFile(key(101)), MarkedFile(key(102)),
+      ),
+    )
+    assertEquals(
+      listOf(FileMark.Waiting, FileMark.Waiting, FileMark.Other, FileMark.Other, FileMark.Unreadable, FileMark.Other),
+      DatabaseBackupFacts(db).marked(session, marks)!!.second.byFile,
+    )
+  }
+
   @Test
   fun `what waits can be asked about by bytes and by file`() = synced {
     album("selected", AlbumSelection.Selected)
@@ -436,11 +509,11 @@ class BackupTest {
     file("twin 2", "selected", checksum = "twin")
     file("twin 3", "unchosen", checksum = "twin")
     file("backed up", "selected", checksum = "same")
-    val marks = JournalMarks(listOf("twin", "same", "other").map(World::sha1), (100L..103L).map { DeviceKey("external_primary", "v1", it) })
+    val marks = JournalMarks(listOf("twin", "same", "other").map(World::sha1), (100L..103L).map { MarkedFile(DeviceKey("external_primary", "v1", it)) })
     val (counts, marked) = DatabaseBackupFacts(db).marked(session, marks)!!
     assertEquals(BackupCounts(3, 1, 0, 2, 0, 0, 0), counts)
     assertEquals(listOf(2, 0, 0), marked.bySha1)
-    assertEquals(listOf(true, true, false, false), marked.byFile)
+    assertEquals(listOf(FileMark.Waiting, FileMark.Waiting, FileMark.Other, FileMark.Other), marked.byFile)
     db.write { beginReset() }
     assertNull(DatabaseBackupFacts(db).marked(session, marks))
   }
@@ -483,10 +556,11 @@ class BackupTest {
 
   @Test
   fun `work looks rows up, it scans no more than the device's own index`() = synced {
-    for ((sql, scans) in listOf(WORK to emptyList(), COUNTS to listOf("SCAN files"), SELECTED_FILES to emptyList())) {
+    for ((sql, scans) in listOf(WORK to emptyList(), COUNTS to listOf("SCAN files"), FILES_WITH to emptyList(), FILES_OF to emptyList()) + SelectedPart.entries.map { selectedFiles(it) to emptyList() }) {
       val plan = db.read { query("EXPLAIN QUERY PLAN $sql") { it.text(3) } }
-      assertEquals(scans, plan.filter { it.startsWith("SCAN") } - "SCAN sync_state")
-      assertEquals(plan.toString(), 0, plan.count { "TEMP B-TREE" in it })
+      assertEquals(scans, plan.filter { it.startsWith("SCAN") && it != "SCAN sync_state" })
+      // Those few that cannot be read are sorted.
+      if (sql != selectedFiles(SelectedPart.Unreadable)) assertEquals(plan.toString(), 0, plan.count { "TEMP B-TREE" in it })
     }
   }
 }

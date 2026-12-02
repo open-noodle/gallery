@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.core.backup
 
+import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.device.Phone
 import kotlinx.coroutines.delay
@@ -7,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.runBlocking
 import mockwebserver3.MockResponse
 import mockwebserver3.SocketEffect
 import org.junit.Assert.assertEquals
@@ -95,6 +97,44 @@ class ForegroundBackupTest : BackupTest() {
       names().size == 1
     }
     assertTrue((System.nanoTime() - began) / 1_000_000 > 500)
+  }
+
+  @Test
+  fun `what the user wants tried again goes at once`() = app {
+    phone.add("large.jpg")
+    setUp(me)
+    index()
+    onUploads(times = 1) { MockResponse.Builder().code(413).build() }
+    runner()
+    until("refused") { engine.stopped.value == Stop.Done && journal.attempts(account).singleOrNull()?.error == AttemptError.TooLarge }
+    delay(300)
+    engine.retry(listOf(key(phone.files.single())))
+    until("uploaded") { names().size == 1 }
+  }
+
+  /** Changing albums goes into a running backup, as the Flutter app restarts it for that. */
+  @Test
+  fun `an album that is chosen while it runs is part of it, one that is deselected no more`() = app {
+    repeat(3) { phone.add("$it.jpg", "Pictures/Other/") }
+    repeat(3) { phone.add("camera $it.jpg") }
+    setUp(me)
+    index()
+    runner()
+    until("the camera") { names().size == 3 && engine.stopped.value == Stop.Done }
+    choose("Pictures/Other/")
+    until("chosen") { engine.stopped.value == Stop.Done }
+    // All in one, so that the order is that of the dates.
+    turn(false)
+    hash()
+    var sent = 0
+    onUploads {
+      if (++sent == 2) runBlocking { choose("Pictures/Other/", AlbumSelection.None) }
+      null
+    }
+    turn(true)
+    until("deselected, the one under way through") { names().size == 5 }
+    delay(1_000)
+    assertEquals(5, names().size)
   }
 
   @Test

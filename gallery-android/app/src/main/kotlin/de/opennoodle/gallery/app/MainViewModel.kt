@@ -70,6 +70,13 @@ class MainViewModel(
     }
   }
 
+  /** From a notification of the app's own. */
+  fun open(route: Route) {
+    viewModelScope.launch {
+      if (session.await().state.value is SessionState.Active) go(route) else saved[PENDING] = Json.encodeToString(route)
+    }
+  }
+
   fun navigate(change: (Navigation) -> Navigation) {
     saved[NAVIGATION] = Json.encodeToString(change(navigation(navigation.value)))
   }
