@@ -615,9 +615,9 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
   }
 
   @objc private func releasePictures() {
-    pictures.release()
+    pictures.dropAll()
     warmed = nil
-    shots.forEach { $0.release() }
+    shots.forEach { $0.dropPicture() }
   }
 
   @objc private func loadPictures() { shots.forEach { $0.loadPicture(side: pictureSide) } }

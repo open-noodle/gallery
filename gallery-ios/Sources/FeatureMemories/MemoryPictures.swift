@@ -89,7 +89,7 @@ public final class MemoryPictures {
   }
 
   /// A memory warning, or the app went to the background: no picture is kept.
-  public func release() {
+  public func dropAll() {
     epoch += 1
     running.values.forEach { $0.cancel() }
     running = [:]

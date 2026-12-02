@@ -131,7 +131,7 @@ final class MemoryShot: UIView {
   }
 
   /// Not kept in the background.
-  func release() {
+  func dropPicture() {
     load?.cancel()
     load = nil
     isPictureDone = false

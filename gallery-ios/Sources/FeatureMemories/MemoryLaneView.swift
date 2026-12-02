@@ -45,7 +45,7 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
     accessibilityLabel = strings(S.memories)
     accessibilityContainerType = .semanticGroup
     for name in [UIApplication.didReceiveMemoryWarningNotification, UIApplication.didEnterBackgroundNotification] {
-      NotificationCenter.default.addObserver(self, selector: #selector(release), name: name, object: nil)
+      NotificationCenter.default.addObserver(self, selector: #selector(dropPictures), name: name, object: nil)
     }
     NotificationCenter.default.addObserver(self, selector: #selector(reload), name: UIApplication.willEnterForegroundNotification, object: nil)
     registerForTraitChanges([UITraitPreferredContentSizeCategory.self]) { (lane: MemoryLaneView, _) in lane.setNeedsLayout() }
@@ -119,9 +119,9 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
     for card in cards { card.drift = MotionPolicy.system.reduced ? 0 : min(max((card.center.x - middle) / bounds.width, -1), 1) }
   }
 
-  @objc private func release() {
-    pictures.release()
-    cards.forEach { $0.release() }
+  @objc private func dropPictures() {
+    pictures.dropAll()
+    cards.forEach { $0.dropPicture() }
   }
 
   @objc private func reload() { cards.forEach { $0.load() } }
@@ -217,7 +217,7 @@ public final class MemoryLaneView: UIView, UIScrollViewDelegate, MemoryPlaces {
       }
     }
 
-    func release() {
+    func dropPicture() {
       task?.cancel()
       image.image = photo.flatMap { pictures?.peek($0, .card) }.map { UIImage(cgImage: $0) }
     }

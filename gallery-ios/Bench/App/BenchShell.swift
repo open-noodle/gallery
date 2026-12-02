@@ -48,7 +48,6 @@ struct BenchShell: View {
     .task {
       try? await Task.sleep(for: .seconds(0.6))
       if let z = o.zoom { t.model.view?.zoomTo(z) }
-      await remembering?.run()
     }
   }
 

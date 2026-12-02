@@ -16,6 +16,7 @@ import UITimeline
   /// What "View in timeline" found.
   private(set) var visited = ""
   @ObservationIgnored private var lane: MemoryLaneView?
+  @ObservationIgnored private weak var grid: GridView?
   @ObservationIgnored private let isRightToLeft: Bool
 
   init(_ t: Timeline, _ o: Options) {
@@ -52,12 +53,14 @@ import UITimeline
       t.model.go(.all)
       t.model.view?.jump(i)
     }
+    // A lane that comes or goes is put in or taken out by whoever knows the grid: nothing else redraws it.
+    model.onLane = { [weak self] _ in if let self, let grid { place(grid) } }
+    Task { [model] in await model.run() }
   }
-
-  func run() async { await model.run() }
 
   /// As the app will (`PhotosTab.lane`).
   func place(_ view: GridView) {
+    grid = view
     if model.lane.isEmpty { return view.banner = nil }
     let lane = lane ?? MemoryLaneView(model, isRightToLeft: isRightToLeft)
     self.lane = lane

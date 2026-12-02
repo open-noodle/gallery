@@ -287,7 +287,7 @@ struct MemoryPicturesTests {
     }
     let late = Task { await pictures.get(photo(1), .card, side: 1) }
     await until { gate.withLock { $0 != nil } }
-    pictures.release()
+    pictures.dropAll()
     gate.withLock { $0 }?.resume()
     _ = await late.value
     #expect(!pictures.has(photo(1), .card))
