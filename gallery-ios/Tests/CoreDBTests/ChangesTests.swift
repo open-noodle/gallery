@@ -68,7 +68,7 @@ struct ChangesTests {
             + "WHERE t.schema = 'main' AND t.type = 'table' AND t.name NOT LIKE 'sqlite_%' AND c.cid = 1"
         ) { (table: $0.text(0), withoutRowid: $0.bool(1), column: $0.text(2)) }
       }
-      #expect(columns.count == 41 && columns.filter(\.withoutRowid).count > 25, "\(columns.count)")
+      #expect(columns.count == 42 && columns.filter(\.withoutRowid).count > 25, "\(columns.count)")
       try await fillAll(w)
       for (table, _, column) in columns {
         let version = w.db.version
@@ -101,6 +101,7 @@ struct ChangesTests {
       try t.linkAlbum(w.session.account, "album", to: w.id("remote"))
       try t.execute("INSERT INTO device_hash_failure VALUES (?1, 'stalled', 1, 0)", row)
       try t.execute("INSERT INTO sync_held VALUES ('x', 0)")
+      try t.patchFavorites([w.id("asset")], true, at: 0)
     }
   }
 

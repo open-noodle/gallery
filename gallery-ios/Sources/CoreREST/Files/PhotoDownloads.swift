@@ -155,6 +155,8 @@ public actor PhotoDownloads: Downloads {
     defer { done() }
     do {
       try await get(entry, session)
+      // Ended meanwhile: nothing goes into the library.
+      try Task.checkCancellation()
       put(entry, .saving)
       let key = try await save(entry)
       // Not a part of the task: what is in the library is hashed, whatever was cancelled meanwhile.

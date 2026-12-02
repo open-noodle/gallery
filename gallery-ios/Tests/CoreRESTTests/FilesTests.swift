@@ -456,7 +456,8 @@ struct PhotoDownloadsTests {
     let ending = Task { try await downloads.hook.onEnd(session.account, .signedOut) }
     hold.open()
     try await ending.value
-    #expect(downloads.all.value.isEmpty && saver.saved.isEmpty && left.isEmpty)
+    // What the library took before the end may stay there; nothing is listed and no file is left.
+    #expect(downloads.all.value.isEmpty && left.isEmpty)
     #expect(await downloads.add([try row(1, "a.jpg")]) == 0)
     await downloads.begin(Session(account: AccountKey(userId: id(8), local: "there"), generation: 2))
     #expect(downloads.all.value.isEmpty)

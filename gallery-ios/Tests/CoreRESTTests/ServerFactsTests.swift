@@ -19,7 +19,8 @@ struct ServerFactsTests {
   private func can(_ facts: ServerFacts) -> Set<Capability> { Set(Capability.allCases.filter { facts.capabilities.contains($0) }) }
 
   @Test func eachServerOffersWhatItHas() throws {
-    #expect(try can(facts("gallery-5.11.1")) == [.memories, .trash, .map, .declaredSyncTypes, .sharedSpaces, .spaceAlbums])
+    #expect(
+      try can(facts("gallery-5.11.1")) == [.memories, .trash, .map, .declaredSyncTypes, .sharedSpaces, .spaceAlbums, .viewerFavorites])
     #expect(try can(facts("gallery-5.2.0")) == [.memories, .trash, .map, .sharedSpaces, .spaceAlbums], "by version where nothing is declared")
     #expect(try can(facts("immich-3.4.2")) == [.memories, .trash, .map], "no fork feature on stock Immich")
     for server in ["gallery-5.11.1", "gallery-5.2.0", "immich-3.4.2"] {
