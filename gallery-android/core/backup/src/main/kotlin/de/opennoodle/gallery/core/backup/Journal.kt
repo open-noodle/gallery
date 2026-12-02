@@ -259,9 +259,12 @@ class Journal private constructor(private val db: JournalDatabase, private val s
     )
   }
 
-  /** Tries of long ago, of files that are gone or have another id since. One that still waits begins anew. */
+  /**
+   * Tries of long ago, of files that are gone or have another id since. One that still waits begins anew. Not those of which nobody
+   * knows whether the server has the bytes: what is to be done after the upload hangs on them, and a withdrawn one has no time at all.
+   */
   suspend fun prune(account: AccountKey, before: Long) = write("prune") {
-    execute("DELETE FROM attempt WHERE account = ?1 AND phase <> 'sending' AND ignored = 0 AND failed_at < ?2 AND next_at < ?2", known(account), before)
+    execute("DELETE FROM attempt WHERE account = ?1 AND phase NOT IN ('sending', 'checking') AND ignored = 0 AND failed_at < ?2 AND next_at < ?2", known(account), before)
   }
 
   suspend fun forget(account: AccountKey, source: Source) = write("forget") { deleteAttempt(known(account), source) }
