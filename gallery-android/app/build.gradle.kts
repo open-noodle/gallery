@@ -164,6 +164,7 @@ dependencies {
   implementation(project(":feature:connect"))
   implementation(project(":feature:memories"))
   implementation(project(":feature:people"))
+  implementation(project(":feature:photos"))
   implementation(project(":feature:settings"))
   implementation(project(":feature:sharing"))
   implementation(project(":feature:shell"))
@@ -190,6 +191,10 @@ dependencies {
   }
   testImplementation(libs.junit)
   testImplementation(libs.coroutines.test)
+  // The plain activity that device tests put a screen in.
+  debugImplementation(platform(libs.compose.bom))
+  debugImplementation(libs.compose.ui.test.manifest)
+  androidTestImplementation(testFixtures(project(":core:db")))
   androidTestImplementation(libs.androidx.junit)
   androidTestImplementation(libs.mockwebserver)
   androidTestImplementation(libs.okhttp.tls)

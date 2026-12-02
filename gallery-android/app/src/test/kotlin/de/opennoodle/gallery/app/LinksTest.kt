@@ -21,7 +21,7 @@ class LinksTest {
 
   @Test
   fun `every tab has a page, and there is no search button yet`() {
-    assertEquals(Tab.entries, Registry.tabs { error("not yet") }.map { it.tab })
+    assertEquals(Tab.entries, Registry.tabs { error("nothing is shown") }.map { it.tab })
     assertEquals(null, Registry.search())
   }
 

@@ -77,6 +77,7 @@ import de.opennoodle.gallery.core.http.clearAddresses
 import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.http.origin
 import de.opennoodle.gallery.core.image.Images
+import de.opennoodle.gallery.core.image.serverPictures
 import de.opennoodle.gallery.core.media.AndroidDeviceLibrary
 import de.opennoodle.gallery.core.media.AndroidMediaEvents
 import de.opennoodle.gallery.core.media.AndroidMediaSource
@@ -107,7 +108,12 @@ import de.opennoodle.gallery.core.sync.Collections
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
 import de.opennoodle.gallery.feature.memories.LoadedMemoryPictures
+import de.opennoodle.gallery.feature.memories.LocalMemoryStage
+import de.opennoodle.gallery.feature.memories.MemoryLane
 import de.opennoodle.gallery.feature.people.LoadedFaces
+import de.opennoodle.gallery.feature.photos.PhotosHooks
+import de.opennoodle.gallery.feature.photos.PhotosModel
+import de.opennoodle.gallery.feature.photos.PhotosPictures
 import de.opennoodle.gallery.feature.settings.themeSettings
 import de.opennoodle.gallery.feature.sharing.SharingPictures
 import de.opennoodle.gallery.feature.widget.LiveWidgetServer
@@ -116,6 +122,7 @@ import de.opennoodle.gallery.feature.widget.Widgets
 import de.opennoodle.gallery.feature.widget.sessionEnd
 import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
+import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -289,9 +296,11 @@ class AppCore(
   val faces: LoadedFaces by lazy { LoadedFaces(images.loader) }
   val memoryPictures: LoadedMemoryPictures by lazy { LoadedMemoryPictures(images.loader) }
 
-  /** A photo the Photos tab is to show: what it does once slice 13's grid is there. */
+  /** A photo the Photos tab is to show, and where its photos are. */
   val shownInTimeline = MutableSharedFlow<RowKey>(extraBufferCapacity = 1)
-  val images: Images = Images(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
+  var photoPlaces: () -> PhotoPlaces? = { null }
+    private set
+  val images: Images = serverPictures(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
     shownImages = images
     app.registerComponentCallbacks(object : ComponentCallbacks2 {
       override fun onTrimMemory(level: Int) {
@@ -401,6 +410,17 @@ class AppCore(
   val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
   val selections = SelectionFiles(app.noBackupFilesDir.resolve("selections"))
+
+  /** The Photos tab's, kept while the app runs: a window that turns finds them as they were. Nothing is read while it is not shown. */
+  val photos = PhotosModel(
+    scope, timelines, appSettings,
+    combine(sessions.state, sync.status) { session, status -> status.takeIf { session is SessionState.Active } }, connection.link,
+    { (sessions.state.value as? SessionState.Active)?.session?.account }, selections,
+  )
+  val photoPictures by lazy { PhotosPictures.of(images, photos::details) }
+  val photosHooks = PhotosHooks(
+    uploads = backup.tiles, lane = { LocalMemoryStage.current?.let { MemoryLane(collections.memories, it) } }, show = shownInTimeline, places = { photoPlaces = it },
+  )
 
   val widgets = Widgets(
     app, scope, sessions, timelines, collections, sync, connection.link, images, LiveWidgetServer { ApiCaller(connection.transport(it)) }, shownInWidgets, strings,

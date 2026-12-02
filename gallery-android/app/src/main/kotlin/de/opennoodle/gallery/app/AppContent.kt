@@ -63,6 +63,7 @@ import de.opennoodle.gallery.feature.settings.HeadersScreen
 import de.opennoodle.gallery.feature.settings.LanguageScreen
 import de.opennoodle.gallery.feature.settings.License
 import de.opennoodle.gallery.feature.settings.LicensesScreen
+import de.opennoodle.gallery.feature.settings.PhotoGridScreen
 import de.opennoodle.gallery.feature.settings.PreferencesScreen
 import de.opennoodle.gallery.feature.settings.SettingsScreen
 import de.opennoodle.gallery.feature.shell.AccountMark
@@ -289,7 +290,7 @@ private fun Destination(
       leave, { to -> model.navigate { it.openSection(to, beside) } }, beside = beside, section = shown.section?.route,
       signedIn = core.sessions.state.collectAsStateWithLifecycle().value is SessionState.Active,
     ) { Section(it, null, graph, core, model, connect, settings, activity) }
-    Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew ->
+    Route.PreferenceSettings, Route.PhotoGridSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew ->
       Section(route, leave, graph, core, model, connect, settings, activity)
     is Route.HeaderSettings -> {
       val headers by core.settings.headers.collectAsStateWithLifecycle()
@@ -353,6 +354,12 @@ private fun Section(
     Route.PreferenceSettings -> {
       val facts by core.facts.state.collectAsStateWithLifecycle()
       PreferencesScreen(settings, Capability.SharedSpaces in facts.capabilities(), core.appSettings::change, onBack)
+    }
+    Route.PhotoGridSettings -> {
+      val facts by core.facts.state.collectAsStateWithLifecycle()
+      PhotoGridScreen(
+        settings.photoGrid, Capability.SharedSpaces in facts.capabilities(), { edit -> core.appSettings.change { it.copy(photoGrid = edit(it.photoGrid)) } }, onBack,
+      )
     }
     Route.LanguageSettings -> LanguageScreen(graph.strings.shipped, graph.language.current(), { graph.language.choose(it, activity) }, onBack)
     Route.AdvancedSettings -> Advanced(graph, core, model, connect, settings, activity, onBack)

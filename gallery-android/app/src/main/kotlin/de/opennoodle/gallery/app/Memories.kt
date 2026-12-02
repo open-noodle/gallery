@@ -5,12 +5,14 @@ import android.content.ActivityNotFoundException
 import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
+import android.graphics.RectF
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.annotation.OptIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
 import androidx.core.net.toUri
 import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
@@ -34,6 +36,7 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.core.http.ServerConnection
@@ -162,6 +165,28 @@ private class AppMemoryActions(private val core: AppCore, private val model: Mai
     val row = core.timelines.rowOf(id) ?: return null
     model.navigate { it.copy(tab = Tab.Photos, searching = false, pages = emptyList()) }
     core.shownInTimeline.tryEmit(row)
-    return TimelineVisit.Elsewhere
+    return InGrid(core, row)
+  }
+}
+
+/** The tile of a photo in the Photos tab's grid, once it was scrolled there. */
+private class InGrid(private val core: AppCore, private val row: RowKey) : TimelineVisit {
+  override suspend fun tile(): RectF? {
+    // The grid draws where it is now before it says where a photo lies.
+    repeat(FRAMES) {
+      withFrameNanos { }
+      core.photoPlaces()?.rectOf(row)?.let { return it }
+    }
+    return null
+  }
+
+  override val corner get() = core.photoPlaces()?.corner ?: 0f
+
+  override fun hide(hidden: Boolean) {
+    core.photoPlaces()?.hidden = row.takeIf { hidden }
+  }
+
+  private companion object {
+    const val FRAMES = 6
   }
 }

@@ -32,7 +32,14 @@ class Seed(
     (random.nextLong() and -0xf001L) or 0x4000L, (random.nextLong() ushr 2) or Long.MIN_VALUE,
   )
 
-  private fun bytes(size: Int) = ByteArray(size).also { random.nextBytes(it) }
+  /** As `nextBytes`, which Android has from 12 on. */
+  private fun bytes(size: Int): ByteArray {
+    var word = 0L
+    return ByteArray(size) { i ->
+      word = if (i % 8 == 0) random.nextLong() else word ushr 8
+      word.toByte()
+    }
+  }
 
   suspend fun fill(db: CoreDatabase) {
     db.write {

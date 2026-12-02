@@ -304,7 +304,8 @@ private fun Tabs(tab: Tab, pull: BackPull, hosts: Map<Tab, TabHost>, pages: List
             }
           }
           .background(surface).then(if (on) Modifier.pointerInput(Unit) { } else Modifier),
-      ) { states.SaveableStateProvider(page.tab) { page.content(hosts.getValue(page.tab)) } }
+        // By name: an enum is another object in the next process, which would then find nothing of what it saved.
+      ) { states.SaveableStateProvider(page.tab.name) { page.content(hosts.getValue(page.tab)) } }
     }
   }
 }
