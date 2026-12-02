@@ -488,7 +488,7 @@ internal fun AssetDetails.isVideo() = kind == AssetKind.Video
 internal fun IndexSnapshot.flagsAt(position: Int) = flags.getOrNull(position) ?: 0
 
 private val PAGE_GAP = 16.dp
-private const val FIRST_PICTURE_MS = 60L
+private const val FIRST_PICTURE_MS = 80L
 internal const val CELL_SIDE = 360
 private const val BACK_PULL = .38f
 private const val BACKDROP_TINT = .2f

@@ -135,7 +135,8 @@ internal fun PhotoPage(
         if (purpose != ImagePurpose.Cell) picture.failed = true
         continue
       }
-      snapshotFlow { m.landed || !isCurrent }.first { it }
+      // The tile's own small picture may come during the flight; larger ones wait until it has landed.
+      if (purpose != ImagePurpose.Cell) snapshotFlow { m.landed || !isCurrent }.first { it }
       if (purpose != ImagePurpose.Cell) picture.isExact = loaded.isExact
       if (loaded.bitmap === picture.bitmap) continue
       picture.before = picture.bitmap
