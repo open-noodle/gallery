@@ -170,7 +170,7 @@ class FetchesTest {
     test.runCurrent()
     assertEquals(10, came)
     var started = 0
-    val held = List(8) { test.launch { fetches.run { started++; awaitForever() } } }
+    val held = List(40) { test.launch { fetches.run { started++; awaitForever() } } }
     test.runCurrent()
     assertEquals("every place is free again", fetches.limit, started)
     held.forEach { it.cancel() }
