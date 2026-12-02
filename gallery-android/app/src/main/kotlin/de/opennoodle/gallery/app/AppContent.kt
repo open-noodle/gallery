@@ -300,8 +300,11 @@ private fun Destination(
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave)
     }
     is Route.Troubleshoot -> if (settings.readOnly) LaunchedEffect(id) { leave() } else Troubleshoot(core, route.row, leave)
+    is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos ->
+      // Somebody else has the phone: Photos is all there is.
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else CollectionsDestination(route, id, core, model, activity, leave)
     // Destinations arrive with their slices.
-    Route.Connect, is Route.Asset, is Route.Album, is Route.Space, is Route.Memory ->
+    Route.Connect, is Route.Asset, is Route.Memory ->
       LaunchedEffect(id) { leave() }
   }
 }

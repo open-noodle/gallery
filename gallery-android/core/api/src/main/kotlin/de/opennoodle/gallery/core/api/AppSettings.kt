@@ -1,5 +1,7 @@
 package de.opennoodle.gallery.core.api
 
+import de.opennoodle.gallery.core.model.collections.SpaceAlbumSortMode
+import de.opennoodle.gallery.core.model.collections.SpaceSortMode
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable
 
@@ -21,7 +23,22 @@ data class AppSettings(
   val seenRelease: String = "",
   val peopleSort: PeopleSort = PeopleSort.PhotoCount,
   val peopleFilter: PeopleFilter = PeopleFilter.All,
+  val albums: AlbumListSettings = AlbumListSettings(),
+  /** How spaces, and the albums of a space, are ordered. */
+  val spaceSort: SpaceSortMode = SpaceSortMode.RecentActivity,
+  val spaceSortReverse: Boolean = false,
+  val spaceAlbumSort: SpaceAlbumSortMode = SpaceAlbumSortMode.RecentlyLinked,
+  val spaceAlbumSortReverse: Boolean = false,
+  /** What the picker does with others' photos in a selection that goes into a space. */
+  val spacePick: SpacePick = SpacePick.Default,
 )
+
+/**
+ * How the Albums tab lists them. Newest first: the Flutter app's stored default (`mostRecent`, reversed) shows the albums whose
+ * last photo is oldest first, which is taken for a mistake there.
+ */
+@Serializable
+data class AlbumListSettings(val sort: AlbumSortMode = AlbumSortMode.MostRecent, val reverse: Boolean = false, val grid: Boolean = false)
 
 /** How photos are laid out and marked. */
 @Serializable

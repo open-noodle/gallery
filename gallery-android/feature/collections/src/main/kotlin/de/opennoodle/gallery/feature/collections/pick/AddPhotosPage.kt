@@ -1,0 +1,115 @@
+package de.opennoodle.gallery.feature.collections.pick
+
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import de.opennoodle.gallery.core.api.AddResult
+import de.opennoodle.gallery.core.api.AssetFacts
+import de.opennoodle.gallery.core.api.CollectionContext
+import de.opennoodle.gallery.core.api.CollectionTarget
+import de.opennoodle.gallery.core.api.CollectionsPort
+import de.opennoodle.gallery.core.api.LibraryView
+import de.opennoodle.gallery.core.api.MAX_SPACE_ASSETS
+import de.opennoodle.gallery.core.api.SelectionFiles
+import de.opennoodle.gallery.core.api.SpacePick
+import de.opennoodle.gallery.core.api.SpacePickProblem
+import de.opennoodle.gallery.core.api.SpaceTargets
+import de.opennoodle.gallery.core.api.TimelinePort
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.spaceTargets
+import de.opennoodle.gallery.core.model.AccountKey
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.feature.collections.BarButton
+import de.opennoodle.gallery.feature.collections.CollectionIcons
+import de.opennoodle.gallery.feature.collections.PhotoGrid
+import de.opennoodle.gallery.feature.collections.PhotosPage
+import de.opennoodle.gallery.feature.collections.ScopePhotos
+import de.opennoodle.gallery.feature.collections.SelectionBar
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.Strings
+import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.motion.Haptic
+import de.opennoodle.gallery.ui.motion.LocalHaptics
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * The viewer's photos, to put into [target]. Those of an album that are in it already are selected and cannot be taken out
+ * (`drift_asset_selection_timeline`, appendix A).
+ */
+class AddPhotosModel(
+  scope: CoroutineScope,
+  private val collections: CollectionsPort,
+  timelines: TimelinePort,
+  val target: CollectionTarget,
+  account: () -> AccountKey? = { null },
+  files: SelectionFiles? = null,
+) {
+  @Volatile
+  var locked: Set<RowKey> = emptySet()
+    private set
+
+  val photos = ScopePhotos(scope, timelines, TimelineScope.Main(LibraryView.Both), account, files) {
+    (if (target is CollectionTarget.Album) collections.rowsOf(target.album) else emptySet()).also { locked = it }
+  }
+
+  /** What of [selected] goes: not what is there already, and for a space the viewer's own. Null when a space takes none of it. */
+  fun going(selected: List<AssetFacts>, context: CollectionContext, pick: SpacePick): Pair<List<AssetFacts>, SpacePickProblem?> {
+    val fresh = selected.filter { it.ref.row !in locked }
+    if (target is CollectionTarget.Album) return fresh to null
+    return when (val targets = spaceTargets(fresh, context.viewer, pick)) {
+      is SpaceTargets.Blocked -> emptyList<AssetFacts>() to targets.problem
+      is SpaceTargets.Open -> targets.assets to null
+    }
+  }
+
+  suspend fun add(photos: List<AssetFacts>): AddResult = collections.add(target, photos.map { it.ref }).await()
+}
+
+/** Says what came of it, in the words of the page it was opened from. */
+internal fun addedText(target: CollectionTarget, result: AddResult, asked: Int, strings: Strings): String = when (target) {
+  is CollectionTarget.Album ->
+    if (result.isSuccess) strings.get(S.assets_added_to_album_count, "count" to result.added.size + result.uploading.size) else strings.get(S.errors_error_adding_assets_to_album)
+  is CollectionTarget.Space -> spaceMessage(result, asked, false, strings)
+  is CollectionTarget.SpaceAlbum -> spaceMessage(result, asked, true, strings)
+}
+
+@Composable
+fun AddPhotosPage(model: AddPhotosModel, grid: PhotoGrid, context: CollectionContext, pick: SpacePick, onBack: () -> Unit, onDone: (String) -> Unit) {
+  val messages = remember { SnackbarHostState() }
+  val scope = rememberCoroutineScope()
+  val strings = LocalStrings.current
+  val haptics = LocalHaptics.current
+  var busy by remember { mutableStateOf(false) }
+  PhotosPage(
+    tr(S.select_photos), model.photos, grid, onBack, messages,
+    bar = SelectionBar { selected, selection ->
+      val (going, problem) = model.going(selected.facts, context, pick)
+      BarButton(CollectionIcons.Add, tr(S.add) + if (going.isEmpty()) "" else " (${going.size})", "add-photos-done", going.isNotEmpty() && !busy && context.isOnline) {
+        busy = true
+        scope.launch {
+          val result = model.add(going)
+          busy = false
+          haptics.play(if (result.isSuccess) Haptic.Confirm else Haptic.Reject)
+          val text = addedText(model.target, result, going.size, strings)
+          if (result.isSuccess) {
+            selection.clear()
+            onDone(text)
+          } else {
+            selection.settled(result.added + result.already)
+            messages.showSnackbar(text)
+          }
+        }
+      }
+      LaunchedEffect(problem) {
+        if (problem != null) messages.showSnackbar(strings.get(if (problem == SpacePickProblem.TooMany) S.spaces_hidden_too_many_assets else S.spaces_hidden_non_owned_selection, "count" to MAX_SPACE_ASSETS))
+      }
+    },
+  ) { }
+}

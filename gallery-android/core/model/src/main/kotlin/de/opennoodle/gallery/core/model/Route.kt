@@ -64,6 +64,22 @@ sealed interface Route {
   @Serializable
   data class Space(val id: RemoteId) : Route
 
+  /** Who is in it, and what each may do. */
+  @Serializable
+  data class SpaceMembers(val space: RemoteId) : Route
+
+  /** Its albums and folders, at the top or in [folder]: a folder opens a page like this one. */
+  @Serializable
+  data class SpaceAlbums(val space: RemoteId, val folder: RemoteId? = null) : Route
+
+  /** An album as the space shows it, which may be no album of the viewer's. */
+  @Serializable
+  data class SpaceAlbum(val space: RemoteId, val album: RemoteId) : Route
+
+  /** The viewer's photos, to put into an [album] or a [space]; one of the two. */
+  @Serializable
+  data class AddPhotos(val album: RemoteId? = null, val space: RemoteId? = null) : Route
+
   /** Everybody: the viewer's own people and those of the spaces in their timeline. */
   @Serializable
   data object People : Route

@@ -1,0 +1,303 @@
+package de.opennoodle.gallery.feature.collections.albums
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.core.api.AlbumDetails
+import de.opennoodle.gallery.core.api.AlbumOperation
+import de.opennoodle.gallery.core.api.AlbumOrder
+import de.opennoodle.gallery.core.api.CollectionAccess
+import de.opennoodle.gallery.core.api.CollectionsPort
+import de.opennoodle.gallery.core.api.SpacePick
+import de.opennoodle.gallery.core.model.LinkSource
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.feature.collections.BarButton
+import de.opennoodle.gallery.feature.collections.BarIcon
+import de.opennoodle.gallery.feature.collections.CollectionIcons
+import de.opennoodle.gallery.feature.collections.CollectionPictures
+import de.opennoodle.gallery.feature.collections.MenuEntry
+import de.opennoodle.gallery.feature.collections.Note
+import de.opennoodle.gallery.feature.collections.PhotoGrid
+import de.opennoodle.gallery.feature.collections.PhotosPage
+import de.opennoodle.gallery.feature.collections.SelectionBar
+import de.opennoodle.gallery.feature.collections.UserAvatar
+import de.opennoodle.gallery.feature.collections.pick.AddToSheet
+import de.opennoodle.gallery.feature.collections.pick.UserPicker
+import de.opennoodle.gallery.ui.design.components.Confirm
+import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.tr
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/** What pages of albums and spaces hand on to the rest of the app. */
+@Stable
+class CollectionHooks(
+  val open: (Route) -> Unit,
+  /** Null while photos do not open (slice 15). The album is that of the page, for its likes and comments. */
+  val openPhoto: ((RemoteId, RemoteId?) -> Unit)? = null,
+  val spacePick: () -> SpacePick = { SpacePick.Default },
+  /** Whether [Route] leads somewhere yet. */
+  val canOpen: (Route) -> Boolean = { true },
+)
+
+/** An album (slice 17): its photos, and what its owner and members may do with it. */
+@Composable
+fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, pictures: CollectionPictures, hooks: CollectionHooks, onBack: () -> Unit) {
+  val state by model.state.collectAsStateWithLifecycle()
+  val messages = remember { SnackbarHostState() }
+  val scope = rememberCoroutineScope()
+  val strings = LocalStrings.current
+  var menu by rememberSaveable { mutableStateOf(false) }
+  var dialog by rememberSaveable { mutableStateOf<AlbumDialog?>(null) }
+  var options by rememberSaveable { mutableStateOf(false) }
+  var adding by rememberSaveable { mutableStateOf(false) }
+  val details = state.details
+  val album = details?.album
+  fun say(text: String) {
+    scope.launch { messages.showSnackbar(text) }
+  }
+  fun after(result: kotlinx.coroutines.Deferred<de.opennoodle.gallery.core.api.CollectionResult>, done: String?, failed: String, then: () -> Unit = {}) {
+    scope.launch {
+      val made = result.await()
+      if (made.isSuccess) {
+        done?.let(::say)
+        then()
+      } else say(failed)
+    }
+  }
+
+  // Gone while it was looked at: deleted, left, or taken away by its owner; or not synced yet.
+  if (state.isRead && details == null) {
+    de.opennoodle.gallery.feature.collections.CollectionPage(tr(S.album), onBack) {
+      Note(CollectionIcons.AddPhoto, tr(S.activity_album_gone), null, "album-gone")
+    }
+    return
+  }
+  val isOwner = state.isOwner
+  PhotosPage(
+    album?.name.orEmpty(), model.photos, grid, onBack, messages,
+    canSelect = album != null && !state.context.policy.readOnly,
+    onOpen = hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, model.album) } },
+    actions = {
+      if (album != null && state.hasActivity && hooks.canOpen(Route.AlbumActivity(album.id))) {
+        BarIcon(CollectionIcons.Chat, tr(S.activity), "album-activity") { hooks.open(Route.AlbumActivity(album.id)) }
+      }
+      if (album != null) Box {
+        BarIcon(CollectionIcons.More, tr(S.album_options), "album-menu") { menu = true }
+        DropdownMenu(menu, { menu = false }) {
+          fun pick(then: () -> Unit) = { menu = false; then() }
+          MenuEntry(tr(S.edit_album), CollectionIcons.Edit, "menu-edit", state.access(AlbumOperation.Edit), pick { dialog = AlbumDialog.Edit })
+          MenuEntry(tr(S.add_photos), CollectionIcons.AddPhoto, "menu-add-photos", state.access(AlbumOperation.AddPhotos), pick { hooks.open(Route.AddPhotos(album = album.id)) })
+          MenuEntry(tr(S.album_viewer_page_share_add_users), CollectionIcons.PersonAdd, "menu-add-users", state.access(AlbumOperation.AddUsers), pick { dialog = AlbumDialog.Invite })
+          MenuEntry(tr(S.change_display_order), CollectionIcons.Order, "menu-order", state.access(AlbumOperation.ChangeOrder), pick {
+            val next = if (album.order == AlbumOrder.NewestFirst) AlbumOrder.OldestFirst else AlbumOrder.NewestFirst
+            after(model.order(next), strings.get(if (next == AlbumOrder.NewestFirst) S.newest_first else S.oldest_first), strings.get(S.errors_unable_to_update_album_info))
+          })
+          if (hooks.canOpen(Route.NewLink(LinkSource.Album(album.id)))) {
+            MenuEntry(tr(S.create_shared_link), CollectionIcons.Link, "menu-link", state.access(AlbumOperation.ShareLink), pick { hooks.open(Route.NewLink(LinkSource.Album(album.id))) })
+          }
+          MenuEntry(tr(S.options), Icons.Settings, "menu-options", onClick = pick { options = true })
+          MenuEntry(tr(S.link_album_to_space), CollectionIcons.Group, "menu-link-space", state.access(AlbumOperation.LinkToSpace), pick { dialog = AlbumDialog.LinkSpace })
+          MenuEntry(tr(S.leave_album), CollectionIcons.Leave, "menu-leave", state.access(AlbumOperation.Leave), pick { dialog = AlbumDialog.Leave })
+          if (state.access(AlbumOperation.Delete) != CollectionAccess.Hidden) HorizontalDivider()
+          MenuEntry(tr(S.delete_album), CollectionIcons.Delete, "menu-delete", state.access(AlbumOperation.Delete), pick { dialog = AlbumDialog.Delete })
+        }
+      }
+    },
+    bar = if (album == null) null else SelectionBar { selected, selection ->
+        val remote = selected.facts.mapNotNull { it.ref.remote }
+        BarButton(CollectionIcons.Add, tr(S.add_to), "bar-add-to") { adding = true }
+        if (isOwner && remote.isNotEmpty()) {
+          val online = state.context.isOnline
+          BarButton(CollectionIcons.Remove, tr(S.remove_from_album), "bar-remove", enabled = online) {
+            scope.launch {
+              selection.leaves(remote)
+              val done = model.remove(remote).await()
+              selection.settled(done.done)
+              say(if (done.isSuccess) strings.get(S.remove_from_album_action_prompt, "count" to done.count) else strings.get(S.errors_error_removing_assets_from_album))
+            }
+          }
+          if (remote.size == 1 && selected.size == 1) BarButton(CollectionIcons.Cover, tr(S.set_as_album_cover), "bar-cover", enabled = online) {
+            scope.launch {
+              val done = model.cover(remote.single()).await()
+              if (done.isSuccess) selection.clear()
+              say(strings.get(if (done.isSuccess) S.album_cover_updated else S.errors_unable_to_update_album_cover))
+            }
+          }
+        }
+        if (adding) AddToSheet(
+          selected.facts, collections, state.context, hooks.spacePick(), pictures,
+          onAdded = { added ->
+            adding = false
+            if (added.clear) selection.clear() else selection.settled(added.done)
+            say(added.text)
+            added.opened?.let { hooks.open(Route.Album(it)) }
+          },
+          onDismiss = { adding = false },
+        )
+    },
+    empty = {
+      if (album != null) {
+        val add = state.access(AlbumOperation.AddPhotos)
+        Note(CollectionIcons.AddPhoto, tr(S.space_album_empty_title), null, "album-empty") {
+          if (add != CollectionAccess.Hidden) OutlinedButton({ hooks.open(Route.AddPhotos(album = album.id)) }, Modifier.heightIn(min = 48.dp).testTag("empty-add"), enabled = add == CollectionAccess.Allowed) {
+            Text(tr(S.add_photos))
+          }
+        }
+      }
+    },
+  ) { if (details != null) Header(details, pictures) { options = true } }
+
+  if (album != null) when (dialog) {
+    AlbumDialog.Edit -> NameDialog(
+      tr(S.edit_album), tr(S.save), album.name, album.description,
+      onSave = { name, description ->
+        val made = model.edit(name, description).await()
+        if (made.isSuccess) {
+          dialog = null
+          say(strings.get(S.album_info_updated))
+          null
+        } else strings.get(S.errors_unable_to_update_album_info)
+      },
+      onDismiss = { dialog = null },
+    )
+    AlbumDialog.Delete -> Confirm(
+      tr(S.delete_album), tr(S.album_delete_confirmation, "album" to album.name) + "\n\n" + tr(S.album_delete_confirmation_description), tr(S.delete_album),
+      {
+        dialog = null
+        after(model.delete(), strings.get(S.album_deleted), strings.get(S.album_viewer_appbar_share_err_delete), onBack)
+      },
+      { dialog = null },
+    )
+    AlbumDialog.Leave -> Confirm(
+      tr(S.leave_album), tr(S.album_leave_confirmation, "album" to album.name), tr(S.leave),
+      {
+        dialog = null
+        after(model.leave(), null, strings.get(S.shared_album_section_people_action_error), onBack)
+      },
+      { dialog = null },
+    )
+    AlbumDialog.Invite -> UserPicker(
+      tr(S.invite_people), model.users, details.members.mapTo(HashSet()) { it.user.id } + listOfNotNull(state.context.viewer), pictures,
+      onAdd = { users ->
+        val made = model.addUsers(users).await()
+        if (made.isSuccess) {
+          dialog = null
+          say(strings.get(S.users_added_to_album_count, "count" to users.size))
+          null
+        } else strings.get(S.errors_unable_to_add_album_users)
+      },
+      onDismiss = { dialog = null },
+    )
+    AlbumDialog.LinkSpace -> SpaceChoice(state.spaces, pictures, { dialog = null }) { space ->
+      dialog = null
+      after(model.link(space.id), strings.get(S.album_linked_to_space, "space" to space.name), strings.get(S.spaces_linked_albums_error_link))
+    }
+    null -> Unit
+  }
+  if (options && details != null) AlbumOptions(state, model, pictures, { options = false }, ::say, onLeft = onBack)
+}
+
+enum class AlbumDialog { Edit, Delete, Leave, Invite, LinkSpace }
+
+/** Under the bar, above the photos: what the album is and who is in it. */
+@Composable
+private fun Header(details: AlbumDetails, pictures: CollectionPictures, onPeople: () -> Unit) {
+  val album = details.album
+  val locale = LocalStrings.current.locale.locale
+  val range = remember(album.firstAt, album.lastAt, locale) { dateRange(album.firstAt, album.lastAt, locale) }
+  Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 14.dp).testTag("album-header"), Arrangement.spacedBy(4.dp)) {
+    Text(album.name, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+    val line = listOfNotNull(range, tr(S.items_count, "count" to album.photos)).joinToString(" · ")
+    Text(line, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    if (album.description.isNotBlank()) Text(album.description, Modifier.padding(top = 4.dp).testTag("album-description"), style = MaterialTheme.typography.bodyLarge)
+    if (details.members.size > 1) {
+      val names = details.members.joinToString { it.user.name }
+      Row(
+        Modifier.padding(top = 8.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClickLabel = tr(S.options), onClick = onPeople)
+          .semantics(mergeDescendants = true) { }.testTag("album-people").heightIn(min = 48.dp),
+        Arrangement.spacedBy((-8).dp), Alignment.CenterVertically,
+      ) {
+        for (member in details.members.take(MEMBERS)) {
+          UserAvatar(member.user.id, member.user.name, member.user.avatarColor, member.user.hasPicture, member.user.pictureChangedAt, pictures, 36.dp, Modifier.clip(CircleShape))
+        }
+        if (details.members.size > MEMBERS) Text("+${details.members.size - MEMBERS}", Modifier.padding(start = 14.dp), style = MaterialTheme.typography.labelLarge)
+        Text(names, Modifier.padding(start = 18.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+      }
+    }
+  }
+}
+
+/** The days of the first and the last photo, which are wall clock written as UTC. */
+internal fun dateRange(first: Long?, last: Long?, locale: java.util.Locale): String? {
+  if (first == null || last == null) return null
+  val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+  val from = Instant.ofEpochMilli(minOf(first, last)).atOffset(ZoneOffset.UTC).toLocalDate()
+  val to = Instant.ofEpochMilli(maxOf(first, last)).atOffset(ZoneOffset.UTC).toLocalDate()
+  return if (from == to) format.format(from) else "${format.format(from)} – ${format.format(to)}"
+}
+
+private const val MEMBERS = 6
+
+/** Spaces to link an album to. */
+@Composable
+internal fun SpaceChoice(
+  spaces: List<de.opennoodle.gallery.core.api.Space>, pictures: CollectionPictures, onDismiss: () -> Unit, onChoose: (de.opennoodle.gallery.core.api.Space) -> Unit,
+) {
+  androidx.compose.material3.AlertDialog(
+    onDismiss, modifier = Modifier.semantics { testTagsAsResourceId = true },
+    title = { Text(tr(S.link_album_to_space)) },
+    text = {
+      if (spaces.isEmpty()) Text(tr(S.spaces_no_writable_spaces), Modifier.testTag("no-spaces"))
+      else Column(Modifier.testTag("space-choice")) {
+        for (space in spaces) Row(
+          Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(12.dp)).testTag("choose-space:${space.id}")
+            .clickable(role = Role.Button) { onChoose(space) }.padding(horizontal = 8.dp),
+          Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+        ) {
+          de.opennoodle.gallery.feature.collections.Thumbnail(space.cover?.ref?.remote ?: space.recent.firstOrNull()?.ref?.remote, pictures, RoundedCornerShape(10.dp), Modifier.padding(vertical = 4.dp).heightIn(max = 40.dp).fillMaxWidth(.15f))
+          Text(space.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+      }
+    },
+    confirmButton = { androidx.compose.material3.TextButton(onDismiss, Modifier.testTag("other")) { Text(tr(S.cancel)) } },
+  )
+}
