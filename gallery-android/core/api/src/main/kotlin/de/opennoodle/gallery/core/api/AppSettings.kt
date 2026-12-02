@@ -14,6 +14,7 @@ data class AppSettings(
   val spacesInDock: Boolean = true,
   val haptics: Boolean = true,
   val readOnly: Boolean = false,
+  val photoGrid: PhotoGridSettings = PhotoGridSettings(),
   /** Offers what helps to look into a problem, such as what is stored of a photo. */
   val troubleshooting: Boolean = false,
   /** The last "What's new" that was shown, or came with a sign-in. Empty: none. */
@@ -21,6 +22,27 @@ data class AppSettings(
   val peopleSort: PeopleSort = PeopleSort.PhotoCount,
   val peopleFilter: PeopleFilter = PeopleFilter.All,
 )
+
+/** How photos are laid out and marked. */
+@Serializable
+data class PhotoGridSettings(
+  val tilesPerRow: Int = 4,
+  /** The grid's own number, as it was last left. Null: [tilesPerRow] says where it starts. */
+  val density: Int? = null,
+  val dayHeadings: Boolean = false,
+  val storageIndicator: Boolean = true,
+  val spaceBadges: Boolean = true,
+  val smoothScrubbing: Boolean = false,
+  /** Remembered also while it means nothing, because no space is on the timeline. */
+  val libraryView: LibraryView = LibraryView.Both,
+) {
+  /** Where the grid starts from now on. */
+  fun withTilesPerRow(count: Int) = copy(tilesPerRow = count.coerceIn(TILES), density = null)
+
+  companion object {
+    val TILES = 2..6
+  }
+}
 
 @Serializable
 enum class ThemeChoice { System, Light, Dark }

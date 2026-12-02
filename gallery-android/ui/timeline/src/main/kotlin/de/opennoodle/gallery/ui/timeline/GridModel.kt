@@ -1,0 +1,861 @@
+package de.opennoodle.gallery.ui.timeline
+
+import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.TimelineAnchor
+import de.opennoodle.gallery.core.api.anchorAt
+import de.opennoodle.gallery.core.api.positionOf
+import de.opennoodle.gallery.ui.motion.Duration
+import de.opennoodle.gallery.ui.motion.FrameSpring
+import de.opennoodle.gallery.ui.motion.Spring
+import kotlin.math.abs
+import kotlin.math.ceil
+import kotlin.math.exp
+import kotlin.math.floor
+import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.roundToInt
+
+/** A level at a scale and a place, as one frame shows it. The first drawn is at the bottom. */
+class DrawnGrid {
+  lateinit var layout: GridLayout
+  var level = 0
+  var scale = 1f
+  var originX = 0f
+  var originY = 0.0
+  var alpha = 1f
+
+  /** It hides what is under it as far as [alpha] says, gaps included. */
+  var covers = false
+
+  /** It is what the grid shows, and not something that fades out over it. */
+  var isMain = true
+
+  fun set(layout: GridLayout, level: Int, scale: Float, x: Float, y: Double, alpha: Float, covers: Boolean, isMain: Boolean) {
+    this.layout = layout
+    this.level = level
+    this.scale = scale
+    originX = x
+    originY = y
+    this.alpha = alpha
+    this.covers = covers
+    this.isMain = isMain
+  }
+}
+
+/**
+ * Where every photo is: the levels, the scroll position, and the zoom between levels. It draws nothing and knows no clock; the
+ * view tells it about fingers and frames.
+ *
+ * Zooming (spec 5.1). The point of a photo that was under two fingers stays under them, in every level and at every size, until
+ * they lift. Then one movement brings the size to a level and the photo to where that level has it. A flow is made to start
+ * part-way along its first row, so that the photo under the fingers has the same neighbors in the same cells in every level: its
+ * row never changes, and the other rows change in place.
+ */
+class GridModel(
+  private val reduced: () -> Boolean = { false },
+  /** Whether a level has something better than colors to show at this place. */
+  private val isReady: (DrawnGrid) -> Boolean = { true },
+  /** The nearest level changed, under the fingers or on the way. */
+  private val onLevel: (Int) -> Unit = {},
+) {
+  var snapshot: IndexSnapshot? = null
+    private set
+  var metrics = GridMetrics(0, 0, 1f)
+    private set
+  var style = GridStyle()
+    private set
+
+  val size: Int get() = snapshot?.size ?: 0
+  val isLaidOut: Boolean get() = metrics.width > 0 && metrics.height > 0
+  val hasPhotos: Boolean get() = isLaidOut && size > 0
+
+  /** The level at rest, or the one a zoom started from. */
+  var settled = Levels.START
+    private set
+
+  /** Between levels while zooming. */
+  var zoom = settled.toFloat()
+    private set
+  var isZooming = false
+    private set
+  var scroll = 0.0
+    private set
+
+  private val layouts = arrayOfNulls<GridLayout>(Levels.count)
+  private val starts = arrayOfNulls<IntArray>(Period.entries.size)
+
+  // ---- layouts
+
+  fun layout(level: Int = settled): GridLayout = layouts[level] ?: make(level).also { layouts[level] = it }
+
+  private fun make(level: Int): GridLayout {
+    val arrangement = arrangement(level)
+    val period = period(level)
+    val header = when (arrangement) {
+      Arrangement.Flow -> 0f
+      Arrangement.Gaps -> Levels.YEAR_GAP_DP * metrics.dp
+      Arrangement.Headings -> Levels.headingHeight(level, period, metrics.dp) * metrics.textScale
+    }
+    return GridLayout(
+      size, metrics.width, Levels.columns(level, metrics.width, metrics.dp), Levels.gap(level, metrics.dp), period, arrangement, header,
+      metrics.topInset + metrics.head, metrics.bottomInset + metrics.foot, metrics.rtl, periods(period),
+    )
+  }
+
+  fun arrangement(level: Int): Arrangement = when {
+    level == Levels.last -> Arrangement.Gaps
+    style.dayHeadings && level < Levels.PAGED -> Arrangement.Headings
+    else -> Arrangement.Flow
+  }
+
+  fun period(level: Int): Period =
+    if (style.dayHeadings && style.sparse && level < Levels.PAGED) Period.Month else Levels.period(level)
+
+  private fun periods(period: Period): IntArray =
+    starts[period.ordinal] ?: (snapshot?.let { periodStarts(it, period) } ?: IntArray(0)).also { starts[period.ordinal] = it }
+
+  fun maxScroll(level: Int = settled): Double = max(0.0, layout(level).height - metrics.height)
+
+  /** The first row of photos can be seen. */
+  fun topShows(layout: GridLayout = layout()): Boolean = scroll + metrics.readFrom < layout.first + layout.pitch
+
+  /** Where the part above the photos ends, in the view. While zooming, see [edge]. */
+  val headEnd: Float get() = (metrics.topInset + metrics.head - scroll).toFloat()
+
+  /** Where the part above the photos ends in the frame that was last made. */
+  var edge = 0f
+    private set
+
+  /** The photo read first. */
+  fun topPosition(): Int =
+    if (jumpedTo in 0 until size && scroll == jumpedAt) jumpedTo
+    else layout().at(if (metrics.rtl) metrics.width - 1f else 0f, scroll + metrics.topInset + 100 * metrics.dp, false)
+
+  /** The last photo on screen above the bar. */
+  fun bottomPosition(): Int = max(
+    topPosition(),
+    layout().at(if (metrics.rtl) 0f else metrics.width - 1f, scroll + metrics.height - metrics.bottomInset - min(metrics.foot, 110 * metrics.dp), false),
+  )
+
+  // ---- what is shown
+
+  /** Another list, or the first. [anchor] is where it was when it was last shown. */
+  fun show(next: IndexSnapshot?, anchor: TimelineAnchor? = null) {
+    stopZoom()
+    forgetLayouts()
+    snapshot = next
+    starts.fill(null)
+    scroll = 0.0
+    jumpedTo = -1
+    if (anchor != null && hasPhotos) restore(anchor, next!!)
+  }
+
+  private fun restore(anchor: TimelineAnchor, at: IndexSnapshot) {
+    val position = at.positionOf(anchor)
+    if (position >= 0 && anchor.offset == UNDER_HEADER) return jumpTo(position)
+    if (position >= 0) scroll = (layout().top(position) - anchor.offset).coerceIn(0.0, maxScroll())
+  }
+
+  /** Only what tiles show changed, so every photo stays where it is. */
+  fun retile(next: IndexSnapshot) {
+    snapshot = next
+  }
+
+  /**
+   * The same list with photos added or removed. What is on screen stays: the photo below the header keeps its place, and in a
+   * flow its column too. At the very top new photos come in from the top.
+   */
+  fun swap(next: IndexSnapshot) {
+    val before = snapshot
+    if (before == null || !hasPhotos || next.size == 0) return show(next)
+    if (isZooming) finishZoom(nearest())
+    val old = layout()
+    val anchor = anchorOf(before, old)
+    val wasTop = topShows(old)
+    val column = if (anchor != null) old.visual(positionBelowHeader(old)) else 0
+    snapshot = next
+    starts.fill(null)
+    forgetLayouts()
+    jumpedTo = -1
+    if (anchor == null) {
+      scroll = 0.0
+      return
+    }
+    val position = next.positionOf(anchor, before)
+    if (old.isFlow && !wasTop) layouts[settled] = layout().let { it.shifted(it.leadFor(position, column)) }
+    scroll = (layout().top(position) - anchor.offset - fraction(old, anchor, before)).coerceIn(0.0, maxScroll())
+  }
+
+  // An anchor has whole pixels. What is left of one would make the grid tremble with every swap.
+  private fun fraction(old: GridLayout, anchor: TimelineAnchor, before: IndexSnapshot): Double {
+    val position = before.positionOf(anchor.row)
+    return if (position < 0) 0.0 else old.top(position) - scroll - anchor.offset
+  }
+
+  private fun positionBelowHeader(layout: GridLayout) = layout.at(if (metrics.rtl) metrics.width - 1f else 0f, scroll + metrics.readFrom, false)
+
+  private fun anchorOf(of: IndexSnapshot, layout: GridLayout): TimelineAnchor? {
+    if (scroll <= 1.0) return null
+    val position = positionBelowHeader(layout)
+    return of.anchorAt(position, floor(layout.top(position) - scroll).toInt())
+  }
+
+  /** What to keep to come back here. Null at the top. */
+  fun anchor(): TimelineAnchor? = if (hasPhotos) anchorOf(snapshot!!, layout()) else null
+
+  fun resize(next: GridMetrics) {
+    if (next == metrics) return
+    val old = layouts[settled]?.takeIf { hasPhotos }
+    // Of the same size: something above or below changed. Else the photo a third of the way down stays there.
+    val sameSize = next.width == metrics.width && next.height == metrics.height
+    val line = if (sameSize) metrics.readFrom.toDouble() else metrics.height / 3.0
+    val keep = old?.takeIf { scroll > 30 * metrics.dp }?.at(if (metrics.rtl) metrics.width - 1f else 0f, scroll + line, false) ?: -1
+    val keepY = if (keep >= 0) old!!.top(keep) - scroll else 0.0
+    if (isZooming) finishZoom(nearest())
+    stopZoom()
+    forgetLayouts()
+    val height = metrics.height
+    metrics = next
+    jumpedTo = -1
+    if (keep >= 0 && hasPhotos) {
+      val y = if (sameSize) keepY else next.height / 3.0 * (keepY / (height / 3.0)).coerceIn(0.0, 1.0)
+      scroll = (layout().top(keep) - y).coerceIn(0.0, maxScroll())
+    } else if (old != null) {
+      scroll = 0.0
+    }
+  }
+
+  fun restyle(next: GridStyle) {
+    if (next == style) return
+    val keep = if (hasPhotos && scroll > 30 * metrics.dp) positionBelowHeader(layout()) else -1
+    val keepY = if (keep >= 0) layout().top(keep) - scroll else 0.0
+    if (isZooming) finishZoom(nearest())
+    stopZoom()
+    style = next
+    forgetLayouts()
+    if (keep >= 0) scroll = (layout().top(keep) - keepY).coerceIn(0.0, maxScroll())
+  }
+
+  /** The level without any movement, as when the grid is shown for the first time. */
+  fun snapTo(level: Int) {
+    val position = if (hasPhotos && scroll > 1.0) positionBelowHeader(layout()) else -1
+    val y = if (position >= 0) layout().top(position) - scroll else 0.0
+    stopZoom()
+    settled = level
+    zoom = level.toFloat()
+    ticked = level
+    jumpedTo = -1
+    if (hasPhotos) scroll = if (position >= 0) (layout().top(position) - y).coerceIn(0.0, maxScroll()) else 0.0
+  }
+
+  private fun forgetLayouts() {
+    layouts.fill(null)
+    leaving.clear()
+  }
+
+  // ---- scrolling
+
+  private var jumpedTo = -1
+  private var jumpedAt = 0.0
+
+  /** How far it moved. */
+  fun scrollTo(y: Double): Double {
+    if (!hasPhotos || isZooming) return 0.0
+    val before = scroll
+    scroll = y.coerceIn(0.0, maxScroll())
+    return scroll - before
+  }
+
+  /** Puts a photo, with its heading when it is the first below it, just under the header. */
+  fun jumpTo(position: Int) {
+    if (!hasPhotos || position !in 0 until size) return
+    if (isZooming) finishZoom(nearest())
+    leaving.clear()
+    layouts[settled] = layout().shifted(0)
+    val layout = layout()
+    val section = layout.sectionOf(position)
+    val y = if (layout.starts[section] == position) layout.tops[section] else layout.top(position)
+    scroll = if (position == 0) 0.0 else (y - metrics.topInset - 92 * metrics.dp).coerceIn(0.0, maxScroll())
+    jumpedTo = position
+    jumpedAt = scroll
+  }
+
+  /** Scrolls a photo that cannot be seen to [share] of the way down. True when it moved. */
+  fun reveal(position: Int, share: Float = .4f, always: Boolean = false): Boolean {
+    if (!hasPhotos || position !in 0 until size) return false
+    if (isZooming) finishZoom(nearest())
+    val layout = layout()
+    val y = layout.top(position) - scroll
+    val bottom = metrics.height - metrics.bottomInset - min(metrics.foot, 110 * metrics.dp)
+    if (!always && y >= metrics.readFrom && y + layout.cell <= bottom) return false
+    leaving.clear()
+    val before = scroll
+    scroll = (layout.top(position) - metrics.height * share).coerceIn(0.0, maxScroll())
+    return scroll != before
+  }
+
+  /** Scrolls only as far as it has to for a photo to be between header and bar. */
+  fun nudge(position: Int): Boolean {
+    if (!hasPhotos || position !in 0 until size || isZooming) return false
+    val layout = layout()
+    val top = layout.top(position) - scroll
+    val bottom = metrics.height - metrics.bottomInset - min(metrics.foot, 110 * metrics.dp)
+    val by = if (top < metrics.readFrom + 8 * metrics.dp) top - metrics.readFrom - 8 * metrics.dp
+    else if (top + layout.cell > bottom) top + layout.cell - bottom else 0.0
+    return by != 0.0 && scrollTo(scroll + by) != 0.0
+  }
+
+  /** Near the top nobody sees a flow start in the corner again. */
+  fun closeUp() {
+    val layout = layout()
+    val top = positionBelowHeader(layout)
+    val y = layout.top(top) - scroll
+    layouts[settled] = layout.shifted(0)
+    if (scroll > 1.0) scroll = (layout().top(top) - y).coerceIn(0.0, maxScroll())
+  }
+
+  /** The first row is seen and does not start in the corner: it does, in a fade. Only when nothing moves. */
+  fun straighten(): Boolean {
+    val layout = layout()
+    if (isZooming || layout.lead == 0 || !topShows(layout)) return false
+    leaving += Leaving(settled, layout, 1f).also { it.rest(0f, -scroll, 1f, scroll) }
+    layouts[settled] = layout.shifted(0)
+    scroll = scroll.coerceIn(0.0, maxScroll())
+    return true
+  }
+
+  val isFading: Boolean get() = leaving.isNotEmpty()
+
+  // ---- zooming
+
+  private var anchor = 0
+  private var anchorU = 0f
+  private var anchorV = 0f
+
+  /** Where the fingers are. */
+  private var fingerX = 0f
+  private var fingerY = 0f
+
+  /** The held point in each level's own coordinates. */
+  private val holdX = FloatArray(Levels.count)
+  private val holdY = DoubleArray(Levels.count)
+  private var holdsTop = false
+
+  /** From the fingers to the edge they hold, when they are above the photos. */
+  private var offset = 0f
+  private var target = Levels.START
+  private var ticked = Levels.START
+  private val springZoom = FrameSpring(Spring.Density)
+  private val springX = FrameSpring(Spring.Density)
+  private val springY = FrameSpring(Spring.Density)
+  private var isSettling = false
+  private var beside = -1
+  private var sideways = 0
+
+  private var span = 0f
+  private var pitchAtSpan = 0f
+
+  // Where the fingers were lately: time, zoom, x, y.
+  private val past = FloatArray(4 * PAST)
+  private var pastCount = 0
+
+  private val middleY: Float get() = metrics.height * .45f
+
+  private fun originX(level: Int, scale: Float) = fingerX - holdX[level] * scale
+
+  private fun originY(level: Int, scale: Float) = pinned(layout(level), scale, fingerY - holdY[level] * scale)
+
+  /** Neither end of the list comes away from its place on the screen, so nothing has to come back afterwards. */
+  private fun pinned(layout: GridLayout, scale: Float, y: Double): Double {
+    val top = layout.first * (1 - scale)
+    val end = metrics.height - layout.bottomPad - (layout.height - layout.bottomPad) * scale
+    return y.coerceIn(min(end, top), top)
+  }
+
+  private fun pitchAt(zoom: Float): Float {
+    val a = floor(zoom).toInt().coerceIn(0, Levels.last - 1)
+    val from = ln(layout(a).pitch)
+    return exp(from + (ln(layout(a + 1).pitch) - from) * (zoom - a))
+  }
+
+  /** The zoom at which photos have this size. A little past the first and the last level it gives, and then no more. */
+  private fun zoomFor(pitch: Float): Float {
+    val p = ln(pitch)
+    for (a in 0 until Levels.last) {
+      val from = ln(layout(a).pitch)
+      val to = ln(layout(a + 1).pitch)
+      val z = a + if (from == to) 0f else (from - p) / (from - to)
+      if (a == 0 && z < 0f) return -GIVE * (1 - exp(z * 1.6f))
+      if (z <= a + 1f) return z
+      if (a == Levels.last - 1) return Levels.last + GIVE * (1 - exp((Levels.last - z) * 1.6f))
+    }
+    return Levels.last.toFloat()
+  }
+
+  fun nearest(): Int = zoom.roundToInt().coerceIn(0, Levels.last)
+
+  private fun tick() {
+    val level = nearest()
+    if (level != ticked) {
+      ticked = level
+      onLevel(level)
+    }
+  }
+
+  /** Two fingers are down and have not moved: the levels on either side may be made ready, where they would be seen. */
+  fun prepareZoom(x: Float, y: Float) {
+    if (hasPhotos && !isZooming) hang(x, y)
+  }
+
+  fun pinchBegin(x: Float, y: Float, span: Float) {
+    if (!hasPhotos) return
+    beginZoom(x, y)
+    this.span = max(1f, span)
+    pitchAtSpan = pitchAt(zoom)
+    pastCount = 0
+  }
+
+  fun pinchTrack(x: Float, y: Float, span: Float, time: Long) {
+    if (!isZooming) return
+    fingerX = x
+    fingerY = y + offset
+    zoom = zoomFor(pitchAtSpan * span / this.span)
+    // Fingers that wander take along the levels that are not on screen yet.
+    for (l in 0..Levels.last) if (!isSeen(l) && abs(fingerX - holdX[l]) > layout(l).pitch * 1.5f) aim(l)
+    val k = (pastCount++ % PAST) * 4
+    past[k] = (time % TIMES).toFloat()
+    past[k + 1] = zoom
+    past[k + 2] = fingerX
+    past[k + 3] = fingerY
+    tick()
+  }
+
+  /** Settles at most one level away, by where it is and how fast it goes. */
+  fun pinchEnd(time: Long, cancelled: Boolean) {
+    if (!isZooming || isSettling) return
+    val now = (time % TIMES).toFloat()
+    val v = if (cancelled) 0f else speed(now, 1).coerceIn(-12f, 12f)
+    val to = (zoom + v * .12f).roundToInt().coerceIn(floor(zoom).toInt(), ceil(zoom).toInt()).coerceIn(0, Levels.last)
+    settle(to, v, if (cancelled) 0f else speed(now, 2), if (cancelled) 0f else speed(now, 3))
+  }
+
+  /** The same without fingers, around [y]. */
+  fun zoomTo(level: Int, x: Float = metrics.width / 2f, y: Float = middleY) {
+    if (!hasPhotos || level !in 0..Levels.last || (level == settled && !isZooming)) return
+    beginZoom(x, y)
+    settle(level, 0f)
+  }
+
+  /** Speed over the last moments. Fingers that stood still before they lifted have none. */
+  private fun speed(now: Float, part: Int): Float {
+    if (pastCount < 2) return 0f
+    val z = ((pastCount - 1) % PAST) * 4
+    if (now - past[z] !in 0f..50f) return 0f
+    var a = z
+    for (n in 2..min(PAST, pastCount)) {
+      val k = ((pastCount - n) % PAST) * 4
+      if (past[z] - past[k] > 90f) break
+      a = k
+    }
+    val dt = past[z] - past[a]
+    return if (dt < 4f) 0f else (past[z + part] - past[a + part]) / dt * 1000f
+  }
+
+  /** A level is on screen, if only just. */
+  private fun isSeen(level: Int): Boolean {
+    if (pair < 0) return level == settled
+    return (level == pair && blend < 1f) || (level == pair + 1 && blend > 0f)
+  }
+
+  // One level becomes the next: following the fingers, but never faster than a fade, and not before the next one has its
+  // pictures. [pair] is the level on top, over its own background, and [blend] how far it has gone.
+  private var pair = -1
+  private var blend = 0f
+  private var waited = 0f
+
+  /** A level that was on its way out when it stopped being one of the two. It goes on fading, on top of them. */
+  private class Leaving(val level: Int, val layout: GridLayout, var value: Float) {
+    var holdX = 0f
+    var holdY = 0.0
+    var x = 0f
+      private set
+    private var y = 0.0
+    var scale = 1f
+      private set
+    private var at = 0.0
+    var waited = 0f
+
+    /** Nothing is held: it is where it is, and scrolls with the list. */
+    fun rest(x: Float, y: Double, scale: Float, scroll: Double) {
+      this.x = x
+      this.y = y
+      this.scale = scale
+      at = scroll
+    }
+
+    /** Two fingers have it again. */
+    fun hold(x: Float, y: Float, scroll: Double) {
+      holdX = (x - this.x) / scale
+      holdY = (y - this.y - at + scroll) / scale
+    }
+
+    fun y(scroll: Double) = y + at - scroll
+
+    fun moved(scroll: Double) = abs(scroll - at) > 2
+  }
+
+  private val leaving = ArrayList<Leaving>()
+
+  private fun leave(level: Int, value: Float) {
+    if (value < .02f) return
+    // Never more than three grids on top of each other: each is the whole screen once more for the GPU.
+    leaving.removeAll { it.level == level }
+    if (leaving.isNotEmpty()) leaving.remove(leaving.minBy { it.value })
+    leaving += Leaving(level, layout(level), value).also {
+      it.holdX = holdX[level]
+      it.holdY = holdY[level]
+    }
+  }
+
+  private fun enter(a: Int) {
+    val p = pair
+    when (a) {
+      p + 1 -> leave(p, 1 - blend)
+      p - 1 -> leave(p + 1, blend)
+      else -> if (blend < .5f) leave(p, 1f) else leave(p + 1, 1f)
+    }
+    blend = if (a > p) 0f else 1f
+    // Come back before it had gone: it carries on from there.
+    for (one in leaving.toList()) if (one.layout === layouts[one.level] && (one.level == a || one.level == a + 1)) {
+      if (one.level == a && blend == 1f) blend = 1 - one.value else if (one.level == a + 1 && blend == 0f) blend = one.value else continue
+      leaving -= one
+    }
+    pair = a
+    waited = 0f
+  }
+
+  private val fade: Float get() = (if (reduced()) Duration.Quick else Duration.Base).millis / 1000f
+
+  /** One frame of the swap between level [a] and the next. */
+  private fun blend(a: Int, fraction: Float, seconds: Float) {
+    if (pair < 0) {
+      // It starts from what is shown, however far the fingers are already.
+      pair = min(settled, Levels.last - 1)
+      blend = (settled - pair).toFloat()
+      waited = 0f
+    }
+    if (pair != a) enter(a)
+    val want = ((fraction - SWAP_FROM) / SWAP_OVER).coerceIn(0f, 1f)
+    if (blend == want) {
+      waited = 0f
+      return
+    }
+    if ((blend > .02f && blend < .98f) || waited >= WAIT || isReady(probe(if (want > blend) min(Levels.last, a + 1) else a))) {
+      val d = seconds / fade
+      blend = if (want > blend) min(want, blend + d) else max(want, blend - d)
+    } else {
+      waited += seconds
+    }
+    moves = true
+  }
+
+  private val asked = DrawnGrid()
+
+  /** A level where it would be seen now. */
+  private fun probe(level: Int): DrawnGrid {
+    val layout = layout(level)
+    val scale = if (isZooming) pitchAt(zoom) / layout.pitch else 1f
+    asked.set(layout, level, scale, if (isZooming) originX(level, scale) else 0f, if (isZooming) originY(level, scale) else -scroll, 1f, covers = false, isMain = true)
+    return asked
+  }
+
+  /** Hangs every level on the photo under a point of the settled one. */
+  private fun hang(x: Float, y: Float) {
+    // Fingers above the first photo hold the edge where the photos start: what is above stays where it is.
+    holdsTop = y < headEnd
+    offset = if (holdsTop) headEnd - y else 0f
+    grasp(layout(), x, scroll + y)
+    fingerX = x
+    fingerY = y + offset
+    holdX[settled] = x
+    holdY[settled] = scroll + fingerY
+    for (one in leaving) one.hold(fingerX, fingerY, scroll)
+    for (l in 0..Levels.last) if (l != settled) aim(l)
+  }
+
+  private fun grasp(layout: GridLayout, x: Float, y: Double) {
+    anchor = layout.at(x, y, false)
+    anchorU = share(layout, x - layout.left(anchor))
+    anchorV = share(layout, (y - layout.top(anchor)).toFloat())
+  }
+
+  /** A place in a cell, 0 to 1, or in the gap after it, 1 to 2: the same place in every level. */
+  private fun share(layout: GridLayout, at: Float) = if (at <= layout.cell) at / layout.cell else 1 + (at - layout.cell) / layout.gap
+
+  private fun place(layout: GridLayout, share: Float) = if (share <= 1f) share * layout.cell else layout.cell + (share - 1) * layout.gap
+
+  /**
+   * Where a level is held. A flow gets the empty cells that keep the photo's column, unless its first row could be seen. Where
+   * the photo cannot be in that column, its row is held, and the cells of the two grids still lie on each other.
+   */
+  private fun aim(level: Int) {
+    var layout = layout(level)
+    val u = place(layout, anchorU.coerceIn(0f, 2f))
+    val column = ((fingerX - u) / layout.pitch).roundToInt().coerceIn(0, layout.cols - 1)
+    holdX[level] = column * layout.pitch + u
+    if (layout.isFlow) {
+      layout = layout.shifted(if (holdsTop || topShows(layout(settled))) 0 else layout.leadFor(anchor, column))
+      layouts[level] = layout
+    }
+    holdY[level] = if (holdsTop) layout.first else layout.top(anchor) + place(layout, anchorV)
+  }
+
+  private fun beginZoom(x: Float, y: Float) {
+    beside = -1
+    isSettling = false
+    if (!isZooming) {
+      hang(x, y)
+      zoom = settled.toFloat()
+      pair = -1
+      isZooming = true
+      return
+    }
+    // Caught on its way: what is under the fingers now is what they hold, in every grid there is.
+    val a = floor(zoom).toInt().coerceIn(0, Levels.last)
+    val b = min(Levels.last, a + 1)
+    val pitch = pitchAt(zoom)
+    for (k in a..b) {
+      val scale = pitch / layout(k).pitch
+      val ox = originX(k, scale)
+      val oy = originY(k, scale)
+      holdX[k] = (x - ox) / scale
+      holdY[k] = (y - oy) / scale
+    }
+    for (one in leaving) {
+      val scale = pitch / one.layout.pitch
+      val ox = fingerX - one.holdX * scale
+      val oy = pinned(one.layout, scale, fingerY - one.holdY * scale)
+      one.holdX = (x - ox) / scale
+      one.holdY = (y - oy) / scale
+    }
+    val level = if (zoom - a < .5f) a else b
+    holdsTop = false
+    offset = 0f
+    fingerX = x
+    fingerY = y
+    grasp(layout(level), holdX[level], holdY[level])
+    for (k in 0..Levels.last) if (k != a && k != b) aim(k)
+  }
+
+  private fun restScroll(level: Int, y: Float): Double = (holdY[level] - y).coerceIn(0.0, maxScroll(level))
+
+  /**
+   * How many whole cells a flow may stay to the side of where it lies. One that starts that many cells later looks the same, so
+   * it never has further to go than half a cell, however far the fingers took it.
+   */
+  private fun aside(level: Int, y: Float): Int {
+    val layout = layout(level)
+    if (!layout.isFlow || holdsTop || restScroll(level, y) + metrics.readFrom < layout.first + layout.pitch) return 0
+    val column = layout.visual(layout.at(holdX[level], holdY[level], false))
+    return ((fingerX - holdX[level]) / layout.pitch).roundToInt().coerceIn(-column, layout.cols - 1 - column)
+  }
+
+  private fun settle(to: Int, v: Float, vx: Float = 0f, vy: Float = 0f) {
+    target = to
+    if (reduced()) return finishZoom(to)
+    springZoom.value = zoom
+    springZoom.speed = v
+    springZoom.target = to.toFloat()
+    springX.value = fingerX
+    springX.speed = vx.coerceIn(-3000f, 3000f)
+    springY.value = fingerY
+    springY.speed = vy.coerceIn(-4000f, 4000f)
+    sideways = aside(to, fingerY + springY.speed * .1f)
+    beside = to
+    springX.target = holdX[to] + sideways * layout(to).pitch
+    // Moved along by the fingers it rolls out, and at either end of the list it comes back, all in the same movement.
+    springY.target = (holdY[to] - restScroll(to, fingerY + springY.speed * .1f)).toFloat()
+    isSettling = true
+  }
+
+  /** One finger moves the list while it is still settling. */
+  fun carry(dy: Float) {
+    if (!isSettling) return
+    springY.value += dy
+    springY.target = (holdY[target] - restScroll(target, springY.target + dy)).toFloat()
+    fingerY = springY.value
+  }
+
+  private fun stopZoom() {
+    isZooming = false
+    isSettling = false
+    pair = -1
+    leaving.clear()
+    zoom = settled.toFloat()
+  }
+
+  /** Ends a zoom where it is now, at the nearest level. */
+  fun endZoom() = finishZoom(nearest())
+
+  private fun finishZoom(level: Int) {
+    if (!isZooming) return
+    // What is still to be seen of the other level goes on fading, over this one.
+    if (pair < 0) {
+      if (settled != level) leave(settled, 1f)
+    } else if (level == pair) leave(pair + 1, blend) else if (level == pair + 1) leave(pair, 1 - blend)
+    else leave(if (blend < .5f) pair else pair + 1, 1f)
+    leaving.removeAll { it.level == level }
+    val k = if (beside == level) sideways else aside(level, fingerY)
+    beside = -1
+    settled = level
+    zoom = level.toFloat()
+    scroll = restScroll(level, fingerY)
+    val x = holdX[level] + k * layout(level).pitch
+    val y = (holdY[level] - scroll).toFloat()
+    for (one in leaving) {
+      val scale = layout(level).pitch / one.layout.pitch
+      one.rest(x - one.holdX * scale, pinned(one.layout, scale, y - one.holdY * scale), scale, scroll)
+      one.waited = 0f
+    }
+    if (k != 0) {
+      // It lies a few cells to the side: from now on it starts there. The same picture, so the two change over unseen.
+      val layout = layout(level)
+      val position = layout.at(holdX[level], holdY[level], false)
+      val old = Leaving(level, layout, 1f)
+      val was = scroll
+      layouts[level] = layout.shifted(layout.leadFor(position, layout.visual(position) + k))
+      scroll = (scroll + layout(level).top(position) - layout.top(position)).coerceIn(0.0, maxScroll())
+      old.rest(k * layout.pitch, -was, 1f, scroll)
+      leaving.add(0, old)
+    }
+    pair = -1
+    isZooming = false
+    isSettling = false
+    jumpedTo = -1
+    tick()
+  }
+
+  // ---- a frame
+
+  private val pool = Array(Levels.count + 2) { DrawnGrid() }
+
+  /** What to draw, the first at the bottom. Filled by [frame]. */
+  val drawn: Array<DrawnGrid> get() = pool
+  var drawnCount = 0
+    private set
+  private var moves = false
+
+  private fun draw(layout: GridLayout, level: Int, scale: Float, x: Float, y: Double, alpha: Float, covers: Boolean, isMain: Boolean) {
+    if (alpha >= .004f && drawnCount < pool.size) pool[drawnCount++].set(layout, level, scale, x, y, alpha, covers, isMain)
+  }
+
+  /** Moves on by [seconds] and says what to draw. True while there is more to come without anybody doing anything. */
+  fun frame(seconds: Float): Boolean {
+    drawnCount = 0
+    moves = false
+    if (!hasPhotos) return false
+    if (isSettling) settling(seconds)
+    if (isZooming) zoomed(seconds) else rested(seconds)
+    return moves || isSettling
+  }
+
+  private fun settling(seconds: Float) {
+    springZoom.step(seconds)
+    springX.step(seconds)
+    springY.step(seconds)
+    zoom = springZoom.value
+    fingerX = springX.value
+    fingerY = springY.value
+    tick()
+    if (abs(zoom - target) < .0015f && abs(springZoom.speed) < .03f && isNear(springX) && isNear(springY)) finishZoom(target)
+  }
+
+  private fun isNear(spring: FrameSpring) = abs(spring.value - spring.target) < .4f && abs(spring.speed) < 12f
+
+  private fun rested(seconds: Float) {
+    edge = headEnd
+    draw(layout(), settled, 1f, 0f, -scroll, 1f, covers = false, isMain = true)
+    for (i in leaving.indices.reversed()) {
+      val one = leaving[i]
+      if (one.moved(scroll) || !waits(one, seconds, settled)) one.value -= seconds / fade
+      if (one.value <= 0f) leaving.removeAt(i)
+      moves = true
+    }
+    for (i in leaving.indices) leaving[i].let { draw(it.layout, it.level, it.scale, it.x, it.y(scroll), smooth(it.value), covers = true, isMain = false) }
+  }
+
+  private fun zoomed(seconds: Float) {
+    // Two layouts, both placed so that the held photo has the same size and is at the fingers.
+    val a = floor(zoom).toInt().coerceIn(0, Levels.last - 1)
+    val b = a + 1
+    val pitch = pitchAt(zoom)
+    val upper = layout(a)
+    val lower = layout(b)
+    val scaleA = pitch / upper.pitch
+    val scaleB = pitch / lower.pitch
+    blend(a, (zoom - a).coerceIn(0f, 1f), seconds)
+    val q = smooth(blend)
+    val yA = originY(a, scaleA)
+    val yB = originY(b, scaleB)
+    // What is above the photos keeps its size and rides on the first section. No photo of either grid reaches under it.
+    val edgeA = yA + upper.first * scaleA
+    val edgeB = yB + lower.first * scaleB
+    edge = (edgeA + (edgeB - edgeA) * q).toFloat()
+    if (q > .001f) draw(lower, b, scaleB, originX(b, scaleB), yB, 1f, covers = false, isMain = true)
+    // Over its own background, so the two are never seen through each other's gaps.
+    if (q < .999f) draw(upper, a, scaleA, originX(a, scaleA), yA, 1 - q, covers = q > .001f, isMain = true)
+    for (i in leaving.indices.reversed()) {
+      val one = leaving[i]
+      if (!waits(one, seconds, if (blend < .5f) a else b)) one.value -= seconds / fade
+      if (one.value <= 0f) leaving.removeAt(i)
+      moves = true
+    }
+    for (i in leaving.indices) {
+      val one = leaving[i]
+      val scale = pitch / one.layout.pitch
+      draw(one.layout, one.level, scale, fingerX - one.holdX * scale, pinned(one.layout, scale, fingerY - one.holdY * scale), smooth(one.value), covers = true, isMain = false)
+    }
+  }
+
+  /** A level on its way out stays until the one under it has its pictures, for a moment. */
+  private fun waits(one: Leaving, seconds: Float, under: Int): Boolean {
+    if (one.value < .98f || one.waited >= WAIT || isReady(probe(under))) return false
+    one.waited += seconds
+    return true
+  }
+
+  /** The levels to have ready for where the zoom may go: those not drawn yet, at the place and size they would appear. */
+  fun coming(level: Int, into: DrawnGrid): DrawnGrid {
+    val layout = layout(level)
+    // Seen at the swap it may still be smaller than it ends up.
+    val scale = min(1f, pitchAt((level + zoom) / 2) / layout.pitch)
+    into.set(layout, level, scale, originX(level, scale), originY(level, scale), 1f, covers = false, isMain = false)
+    return into
+  }
+
+  /** Where a level would come to rest if it were zoomed to now, which near the ends of the list is elsewhere. */
+  fun restOf(level: Int): Double = restScroll(level, fingerY)
+
+  /** How far the fade between the two levels has gone, 0 to 1. */
+  val blended: Float get() = smooth(blend)
+
+  companion object {
+    /** As the offset of an anchor: as [jumpTo] shows it. */
+    const val UNDER_HEADER = Int.MIN_VALUE
+
+    /** How many levels a pinch can go past the first and the last one. */
+    private const val GIVE = .16f
+
+    /** The part of the way between two levels in which one becomes the other. */
+    private const val SWAP_FROM = .18f
+    private const val SWAP_OVER = .64f
+
+    /** The longest one level waits for the pictures of the next, in seconds. */
+    private const val WAIT = .5f
+    private const val PAST = 16
+    private const val TIMES = 1_000_000
+
+    fun smooth(t: Float): Float = t * t * (3 - 2 * t)
+  }
+}

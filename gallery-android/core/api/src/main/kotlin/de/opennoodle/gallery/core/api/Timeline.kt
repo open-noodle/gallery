@@ -5,6 +5,8 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.Serializable
 
 /** What a timeline shows. Serializable, because a screen comes back after the process was killed. */
@@ -144,6 +146,21 @@ class AssetDetails(
   val contentVersion: Long get() = (thumbHash?.contentHashCode() ?: 0) * 31L + (deviceVersion ?: 0) * 1_000_003L + if (isEdited) 1 else 0
 }
 
+/** What a tile is marked with and its flags do not say. */
+class TileMarks(
+  val row: RowKey,
+  /** Of a video. */
+  val durationMs: Long?,
+  /** A still that moves. */
+  val isAnimated: Boolean,
+  /** Photos of its stack that may be shown, itself included. 0 without one. */
+  val stackCount: Int,
+  /** Of the viewer's spaces, how many the photo is in, by any of the three ways in, hidden from the timeline or not. */
+  val spaces: Int,
+  /** The color of the space, when there is one. Null where it has none. */
+  val spaceColor: String?,
+)
+
 /**
  * One timeline. Nothing is read while nobody collects [state]; what was shown last is kept until [close], which whoever opened
  * it calls in the end.
@@ -159,6 +176,9 @@ interface TimelineSource : AutoCloseable {
 
   /** Of those of [rows] that are still here, in their order. Never a locked photo, but in [TimelineScope.Locked], which has no others. */
   suspend fun details(rows: Collection<RowKey>): List<AssetDetails>
+
+  /** Of those of [rows] that are here, now and after everything that changes them. Never of a locked photo. */
+  fun marks(rows: List<RowKey>): Flow<List<TileMarks>> = emptyFlow()
 
   /** The user asks: what changed is read at once. */
   fun refresh()
@@ -179,6 +199,9 @@ class Inspected(val name: String, val hasChecksum: Boolean, val own: List<Stored
 interface TimelinePort {
   /** Null when nothing shows this [scope] yet. */
   fun open(scope: TimelineScope): TimelineSource?
+
+  /** One of the viewer's spaces is on their timeline, so that Both, Personal and Spaces differ. */
+  val hasTimelineSpace: Flow<Boolean> get() = flowOf(false)
 
   /** The row of a server's photo, to find it in a timeline. Null when it is not here. */
   suspend fun rowOf(asset: RemoteId): RowKey?

@@ -10,6 +10,9 @@ import kotlin.math.max
 interface PageGraphics<B : Any> {
   fun canvas(width: Int, height: Int): PageCanvas<B>
 
+  /** Filled with an opaque [background], or 0 for none: then nothing under it has to be drawn, or mixed in. */
+  fun canvas(width: Int, height: Int, background: Int): PageCanvas<B> = canvas(width, height)
+
   /** One pixel per color. Main thread. */
   fun tiny(colors: IntArray, cols: Int, rows: Int): B
 
@@ -24,6 +27,11 @@ interface PageGraphics<B : Any> {
   fun bytes(picture: B): Long
 
   fun recycle(picture: B)
+
+  /** A square's pixels, [Squares.BYTES] of them, or null when it is not of that size. */
+  fun pack(square: B): ByteArray? = null
+
+  fun unpack(pixels: ByteArray): B? = null
 }
 
 /** The pixels of one page. Cells never overlap, so different ones may be drawn at the same time. */
@@ -72,7 +80,7 @@ internal class PageContent(val geometry: PageGeometry, snapshot: IndexSnapshot, 
 }
 
 /** A block of rows drawn into one picture. Dense levels show a handful of these instead of thousands of textures. */
-class Page<B : Any> internal constructor(internal val content: PageContent, colors: IntArray, graphics: PageGraphics<B>) {
+class Page<B : Any> internal constructor(internal val content: PageContent, private val colors: IntArray, graphics: PageGraphics<B>, internal val background: Int = 0) {
   val geometry get() = content.geometry
   internal val size = content.size
   val rows = (size + geometry.cols - 1) / geometry.cols
@@ -81,6 +89,9 @@ class Page<B : Any> internal constructor(internal val content: PageContent, colo
 
   /** One pixel per photo, ready at once and drawn scaled up until the page itself arrives. */
   val tiny: B = graphics.tiny(colors, geometry.cols, rows)
+
+  /** Of the photo in a slot, 0 where there is none. */
+  internal fun color(slot: Int): Int = colors[slot - slot % geometry.cols + if (geometry.rtl) geometry.cols - 1 - slot % geometry.cols else slot % geometry.cols]
 
   // Main thread.
 
@@ -92,7 +103,13 @@ class Page<B : Any> internal constructor(internal val content: PageContent, colo
     internal set
   var born = 0L
     internal set
+
+  /** The last of its pictures the screen has drawn: the GPU has that one. The screen's to say. */
+  var drawn: B? = null
   internal var lastWanted = 0L
+
+  /** Where it was found last. */
+  internal var slot = Long.MIN_VALUE
 
   // Guarded by Pages.
 
@@ -124,6 +141,7 @@ class Page<B : Any> internal constructor(internal val content: PageContent, colo
   internal var dirty = false
   internal var publishing = false
   internal var published = Long.MIN_VALUE / 2
+  internal var hasPublished = false
   internal var dead = false
   internal var fresh: B? = null
 

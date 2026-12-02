@@ -147,10 +147,11 @@ class Tiles<B : Any>(
     }
   }
 
-  /** Lets go of what is not on screen, down to [to] bytes. */
-  fun trim(to: Long = budget) {
+  /** Lets go of what is not on screen, down to [to] bytes, or [most] photos of it. */
+  fun trim(to: Long = budget, most: Int = Int.MAX_VALUE) {
     var tries = loaded.size
-    while (used > to && tries-- > 0) {
+    var left = most
+    while (used > to && tries-- > 0 && left > 0) {
       val entry = loaded.removeFirst()
       if (frame - entry.asked <= 1) {
         loaded.addLast(entry)
@@ -158,6 +159,7 @@ class Tiles<B : Any>(
       }
       release(entry)
       entries.remove(id(entry.row))
+      left--
     }
   }
 
@@ -335,7 +337,7 @@ class Tiles<B : Any>(
         val result = load(photo, work.tier.side)
         picture = result.picture
         if (!result.isExact) error = ImageError.Unavailable(null)
-        else if (!photo.isLocked && photo.key !in squares) squares.put(photo.key, graphics.square(picture, Squares.SIDE))
+        else if (!photo.isLocked && photo.key !in squares) squares.put(photo, graphics.square(picture, Squares.SIDE))
         currentCoroutineContext().ensureActive()
         picture = graphics.toScreen(picture)
       }

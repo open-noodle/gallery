@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.ceil
 import kotlin.math.max
@@ -60,6 +61,22 @@ class Pages<B : Any>(
   private var aheadPhotos: List<ImageSubject.Photo>? = null
   private var aheadNext = 0
 
+  /** Opaque, between the photos. Another one starts everything anew. Main thread. */
+  var background = 0
+    set(value) {
+      if (field == value) return
+      field = value
+      clear()
+    }
+
+  /** What a photo has whose color is not known. Another one starts everything anew. Main thread. */
+  var placeholder = 0
+    set(value) {
+      if (field == value) return
+      field = value
+      clear()
+    }
+
   /** While a page flies in nothing is decoded. */
   var hold = false
     set(value) {
@@ -75,11 +92,12 @@ class Pages<B : Any>(
     val slot = first * 64L + geometry.id
     bySlot[slot]?.let { if (it.geometry === geometry && it.size == until - first) return it }
     val content = PageContent(geometry, snapshot, first, until)
-    val page = byContent[content] ?: Page(content, colors(geometry, snapshot, first, until), graphics).also {
+    val page = byContent[content] ?: Page(content, colors(geometry, snapshot, first, until), graphics, background).also {
       byContent[content] = it
       all += it
     }
     bySlot[slot] = page
+    page.slot = slot
     return page
   }
 
@@ -157,6 +175,15 @@ class Pages<B : Any>(
 
   fun drop(page: Page<B>) = synchronized(lock) { kill(page) }
 
+  /** There is a picture of it, if not yet taken. */
+  fun isThere(page: Page<B>): Boolean = page.shown != null || synchronized(lock) { page.fresh != null }
+
+  /** [refresh] would take a new picture. */
+  fun isFresh(page: Page<B>): Boolean = synchronized(lock) { page.fresh != null }
+
+  /** It fades, or is about to. */
+  fun isArriving(page: Page<B>): Boolean = page.before != null || synchronized(lock) { page.fresh != null }
+
   /** Whether everything that is wanted is there. */
   val isReady: Boolean get() = synchronized(lock) { wanted.all { it.left == 0 && !it.dirty && !it.publishing } }
 
@@ -193,14 +220,16 @@ class Pages<B : Any>(
     val rows = (until - first + geometry.cols - 1) / geometry.cols
     return IntArray(geometry.cols * rows) { cell ->
       val slot = if (geometry.rtl) cell - cell % geometry.cols + geometry.cols - 1 - cell % geometry.cols else cell
-      if (first + slot in 0 until until) snapshot.colors[first + slot] else 0
+      if (first + slot in 0 until until) snapshot.colors[first + slot].let { if (it == 0) placeholder else it } else 0
     }
   }
 
   private fun trim(budget: Long) {
     var used = 0L
     for (i in all.indices) used += bytes(all[i])
-    while (used > budget) {
+    // A few at a time: the GPU lets go of them in the frame they are recycled in.
+    var most = MOST_RECYCLED
+    while (used > budget && most-- > 0) {
       var oldest: Page<B>? = null
       for (i in all.indices) all[i].let { if (it.lastWanted != frame && bytes(it) > 0 && it.lastWanted < (oldest?.lastWanted ?: Long.MAX_VALUE)) oldest = it }
       val page = oldest ?: return
@@ -223,8 +252,8 @@ class Pages<B : Any>(
 
   private fun forget(page: Page<B>) {
     byContent.remove(page.content, page)
-    // Slots are found again through the content.
-    bySlot.clear()
+    // Only this one's: the others are those the frame that is planned now will draw.
+    if (bySlot[page.slot] === page) bySlot.remove(page.slot)
   }
 
   /** With the lock. */
@@ -235,6 +264,7 @@ class Pages<B : Any>(
     for (picture in listOfNotNull(page.shown, page.before, page.fresh, page.tiny)) graphics.recycle(picture)
     page.shown = null
     page.before = null
+    page.drawn = null
     page.fresh = null
     releaseCanvas(page)
   }
@@ -293,10 +323,15 @@ class Pages<B : Any>(
   private fun isDue(page: Page<B>, time: Long) = page.dirty && !page.publishing && page.based &&
     (page.left == 0 || !page.quiet && time - page.published > FADE)
 
+  /** What nobody sees yet is drawn once early and once whole: every picture in between is one more for the GPU. */
+  private fun waits(index: Int) = index >= onScreen && wanted[index].left > 0 && wanted[index].hasPublished
+
   /** With the lock. */
   private fun pick(): Task<B>? {
     val time = now()
-    for (page in wanted) if (isDue(page, time)) {
+    for (i in wanted.indices) {
+      val page = wanted[i]
+      if (!isDue(page, time) || waits(i)) continue
       page.publishing = true
       page.dirty = false
       return Task.Publish(page)
@@ -337,7 +372,7 @@ class Pages<B : Any>(
     }
     while (ready != null && aheadNext < ready.size) {
       val photo = ready[aheadNext++]
-      if (!photo.isLocked && photo.key !in squares && retries.wait(photo.key) == 0L) return Task.Square(photo)
+      if (!photo.isLocked && !squares.has(photo) && retries.wait(photo.key) == 0L) return Task.Square(photo)
     }
     return null
   }
@@ -346,8 +381,9 @@ class Pages<B : Any>(
   private fun due(): Long? {
     val time = now()
     var least = Long.MAX_VALUE
-    for (page in wanted) {
-      if (page.dirty && !page.publishing && page.based) least = min(least, max(1, page.published + FADE + 1 - time))
+    for (i in wanted.indices) {
+      val page = wanted[i]
+      if (page.dirty && !page.publishing && page.based && !waits(i)) least = min(least, max(1, page.published + FADE + 1 - time))
       if (!isFast && !hold) for (slot in page.failed) waitOf(page)(slot).let { if (it != Retries.NEVER) least = min(least, max(1, it)) }
     }
     return least.takeIf { it != Long.MAX_VALUE }
@@ -366,7 +402,7 @@ class Pages<B : Any>(
       return synchronized(lock) { page.basing = false }
     }
     val list = Array(page.size) { slots.key(it)?.let(found::get) }
-    val made = if (page.canvas == null) graphics.canvas(page.width, page.height) else null
+    val made = if (page.canvas == null) graphics.canvas(page.width, page.height, page.background) else null
     val canvas = synchronized(lock) {
       if (!page.dead) {
         if (page.canvas == null) page.canvas = made
@@ -374,13 +410,16 @@ class Pages<B : Any>(
         page.canvas
       } else null
     } ?: return made?.recycle() ?: Unit
+    // It covers the colors that are drawn under a page that has none of its pictures, so it has them itself.
+    val isNew = canvas === made
     var seen = 0
     for (slot in 0 until page.size) {
-      val photo = list[slot] ?: continue
       val left = page.geometry.left(slot)
       val top = page.geometry.top(slot)
       val side = page.geometry.cell
-      val known = squares.use(photo.key) {
+      if (isNew) page.color(slot).let { if (it != 0) canvas.fill(left, top, side, it) }
+      val photo = list[slot] ?: continue
+      val known = squares.use(photo) {
         canvas.photo(left, top, side, it)
         graphics.shorterSide(it)
       }
@@ -459,7 +498,7 @@ class Pages<B : Any>(
       val canvas = synchronized(lock) { page.canvas.takeIf { !page.dead } }
       canvas?.photo(page.geometry.left(slot), page.geometry.top(slot), page.geometry.cell, loaded.picture)
       if (!loaded.isExact) error = ImageError.Unavailable(null)
-      else if (!photo.isLocked && photo.key !in squares) squares.put(photo.key, graphics.square(loaded.picture, Squares.SIDE))
+      else if (!photo.isLocked && photo.key !in squares) squares.put(photo, graphics.square(loaded.picture, Squares.SIDE))
     } catch (e: CancellationException) {
       currentCoroutineContext().ensureActive()
       wasCancelled = true
@@ -502,6 +541,7 @@ class Pages<B : Any>(
       if (picture == null) return
       page.fresh?.let(graphics::recycle)
       page.fresh = picture
+      page.hasPublished = true
       if (isLast && page.left == 0) {
         page.quiet = false
         page.isComplete = true
@@ -527,7 +567,7 @@ class Pages<B : Any>(
   private suspend fun square(photo: ImageSubject.Photo) {
     try {
       val loaded = load(photo, Squares.SIDE)
-      if (loaded.isExact) squares.put(photo.key, graphics.square(loaded.picture, Squares.SIDE))
+      if (loaded.isExact) squares.put(photo, graphics.square(loaded.picture, Squares.SIDE))
       graphics.recycle(loaded.picture)
     } catch (e: CancellationException) {
       currentCoroutineContext().ensureActive()
@@ -542,32 +582,84 @@ class Pages<B : Any>(
     /** Smaller cells are too small for a blur to say more than their color: one step from color to photo. */
     const val HASH_FROM = 90
     private const val MOST_PAGES = 256
+    private const val MOST_RECYCLED = 2
   }
 }
 
 /**
  * 64 px squares of photos seen lately, so another density starts from pictures and not from colors. Two bytes a pixel: 64 MB are
- * 8,192 of them, several screens of the densest level. Any thread.
+ * 8,192 of them, several screens of the densest level. Those seen before are in [disk], also after a restart. Any thread; [write]
+ * runs what takes longer.
  */
-class Squares<B : Any>(graphics: PageGraphics<B>, budget: Long = 64L shl 20) {
+class Squares<B : Any>(
+  private val graphics: PageGraphics<B>,
+  budget: Long = 64L shl 20,
+  private val disk: SquareStore? = null,
+  private val write: (() -> Unit) -> Unit = { it() },
+) {
   private val cache = MemoryCache<PictureKey, B>(budget, graphics::bytes, graphics::recycle)
-  private val recycle = graphics::recycle
+  private val pending = AtomicInteger()
+
+  /** Moves when everything is let go, so nothing of before is written after. */
+  private val epoch = AtomicInteger()
 
   val bytes: Long get() = cache.used
 
   operator fun contains(key: PictureKey) = key in cache
 
+  /** In memory or on the disk. The first time it reads the disk's list. */
+  fun has(photo: ImageSubject.Photo): Boolean = photo.key in cache || disk != null && SquareId.of(photo)?.let { it in disk } == true
+
   fun <T> use(key: PictureKey, block: (B) -> T): T? = cache.use(key, block)
 
-  fun put(key: PictureKey, square: B) {
-    if (!cache.put(key, square)) recycle(square)
+  /** From memory, else from the disk. Blocking. */
+  fun <T> use(photo: ImageSubject.Photo, block: (B) -> T): T? {
+    cache.use(photo.key, block)?.let { return it }
+    val store = disk ?: return null
+    val id = SquareId.of(photo) ?: return null
+    val pixels = ByteArray(BYTES)
+    if (!store.get(id, pixels)) return null
+    val square = graphics.unpack(pixels) ?: return null
+    if (!cache.put(photo.key, square)) graphics.recycle(square)
+    return cache.use(photo.key, block)
+  }
+
+  fun put(photo: ImageSubject.Photo, square: B) {
+    val store = disk
+    if (store != null) SquareId.of(photo)?.let { id -> keep(store, id, square) }
+    if (!cache.put(photo.key, square)) graphics.recycle(square)
+  }
+
+  private fun keep(store: SquareStore, id: SquareId, square: B) {
+    // A fast scroll makes more of them than a disk takes; those are made again when they are seen again.
+    if (pending.get() >= MOST_PENDING) return
+    val pixels = graphics.pack(square) ?: return
+    val now = epoch.get()
+    pending.incrementAndGet()
+    write {
+      try {
+        if (epoch.get() == now) store.put(id, pixels)
+      } finally {
+        pending.decrementAndGet()
+      }
+    }
   }
 
   fun trim(to: Long) = cache.trim(to)
 
+  /** Out of memory; they are still on the disk. */
   fun clear() = cache.clear()
+
+  /** The disk too. Blocking. */
+  fun wipe() {
+    epoch.incrementAndGet()
+    cache.clear()
+    disk?.clear()
+  }
 
   companion object {
     const val SIDE = 64
+    const val BYTES = SIDE * SIDE * 2
+    private const val MOST_PENDING = 256
   }
 }

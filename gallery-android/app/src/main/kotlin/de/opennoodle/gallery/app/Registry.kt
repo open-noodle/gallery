@@ -3,6 +3,7 @@ package de.opennoodle.gallery.app
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.feature.locked.lockedRows
+import de.opennoodle.gallery.feature.photos.PhotosTab
 import de.opennoodle.gallery.feature.sharing.sharingRows
 import de.opennoodle.gallery.feature.shell.SearchPage
 import de.opennoodle.gallery.feature.shell.skeletonPage
@@ -17,7 +18,13 @@ import kotlinx.coroutines.flow.map
  */
 object Registry {
   /** Slice 13: Photos. 17: Albums. 18: Spaces. 20: Library. Built once per session. */
-  fun tabs(core: () -> AppCore): List<TabPage> = Tab.entries.map { tab -> if (tab == Tab.Library) libraryTab { core().libraryRows } else skeletonPage(tab) }
+  fun tabs(core: () -> AppCore): List<TabPage> = Tab.entries.map { tab ->
+    when (tab) {
+      Tab.Photos -> TabPage(tab) { PhotosTab(it, core().photos, core().photoPictures, hooks = core().photosHooks) }
+      Tab.Library -> libraryTab { core().libraryRows }
+      else -> skeletonPage(tab)
+    }
+  }
 
   /** Rows of Library's quiet group, in their order. */
   fun library(core: AppCore): List<LibraryRows> = listOf(
@@ -29,7 +36,7 @@ object Registry {
 
   /** Whether a link to [route] leads somewhere yet. A slice adds its pages. */
   fun canOpen(route: Route): Boolean = when (route) {
-    Route.Settings, Route.PreferenceSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
+    Route.Settings, Route.PreferenceSettings, Route.PhotoGridSettings, Route.LanguageSettings, Route.AdvancedSettings, Route.DeviceIndex, Route.Logs, Route.Licenses -> true
     Route.NetworkingSettings, Route.SyncStatus, Route.WhatsNew, is Route.Troubleshoot -> true
     is Route.HeaderSettings -> true
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> true

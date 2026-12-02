@@ -3,6 +3,7 @@ package de.opennoodle.gallery.core.image
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Files in [folder], at most [limit] bytes of them, those not used for longest removed first. One process. Blocking.
@@ -11,20 +12,32 @@ import java.security.MessageDigest
  * time, which is a miss and nothing else, and nothing has to be kept in step. A file is written beside and renamed, and one cut
  * short by a crash never gets a name. Evicting makes room for what has arrived: offline nothing arrives, so nothing goes.
  */
-class DiskCache(private val folder: File, limit: Long, private val now: () -> Long = System::currentTimeMillis) {
+class DiskCache(
+  private val folder: File,
+  limit: Long,
+  private val list: (File) -> Array<File>? = { it.listFiles() },
+  private val now: () -> Long = System::currentTimeMillis,
+) {
   private class Entry(val size: Long, var used: Long)
 
-  /** Least recently used first; null until the folder is read. */
-  private var entries: LinkedHashMap<String, Entry>? = null
+  /** Least recently used first; null until the folder is read, which is needed to make room and not to read a file. */
+  @Volatile private var entries: LinkedHashMap<String, Entry>? = null
   private var total = 0L
+
+  /** Read before the folder was. */
+  private val early = ConcurrentHashMap<String, Long>()
 
   /** May be changed at any time; a smaller one holds from the next write on. */
   @Volatile var limit: Long = limit
 
   val size: Long get() = synchronized(this) { load(); total }
 
+  /** Reads the folder, so that nobody has to wait for that later. */
+  fun prepare() = synchronized(this) { load(); Unit }
+
   fun get(key: String): ByteArray? {
     val name = name(key)
+    if (entries == null) return unlisted(name)
     synchronized(this) { if (load()[name] == null) return null }
     val bytes = try {
       file(name).readBytes()
@@ -49,7 +62,18 @@ class DiskCache(private val folder: File, limit: Long, private val now: () -> Lo
     return bytes
   }
 
-  operator fun contains(key: String): Boolean = synchronized(this) { name(key) in load() }
+  operator fun contains(key: String): Boolean {
+    val name = name(key)
+    if (entries == null) return file(name).exists()
+    return synchronized(this) { name in load() }
+  }
+
+  /** The first photos of a start do not wait for a list of a hundred thousand files. A file is whole: it is renamed when it is. */
+  private fun unlisted(name: String): ByteArray? = try {
+    file(name).readBytes().takeIf { it.isNotEmpty() }?.also { early[name] = now() }
+  } catch (_: IOException) {
+    null
+  }
 
   /** A cache that cannot be written to is an empty one. */
   fun put(key: String, bytes: ByteArray) {
@@ -102,12 +126,18 @@ class DiskCache(private val folder: File, limit: Long, private val now: () -> Lo
 
   private fun load(): LinkedHashMap<String, Entry> {
     entries?.let { return it }
-    val files = folder.listFiles().orEmpty().flatMap { if (it.isDirectory) it.listFiles().orEmpty().asList() else listOf(it) }
+    val files = list(folder).orEmpty().flatMap { if (it.isDirectory) list(it).orEmpty().asList() else listOf(it) }
     val read = LinkedHashMap<String, Entry>(files.size * 2, .75f, true)
     // Access order is what remove and insert make of it; here it starts as the files' own.
     for (file in files.sortedBy { it.lastModified() }) {
       if (file.name.endsWith(PART)) file.delete() else read[file.name] = Entry(file.length(), file.lastModified()).also { total += it.size }
     }
+    // Nobody saw these being used.
+    for ((name, used) in early) read.remove(name)?.let { entry ->
+      entry.used = used
+      read[name] = entry
+    }
+    early.clear()
     entries = read
     trim(read)
     return read
