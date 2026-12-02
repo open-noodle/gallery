@@ -1,8 +1,12 @@
 import { UserAdmin } from 'src/database.js';
+import type { AuthDto } from 'src/dtos/auth.dto.js';
 import { SystemConfig } from 'src/dtos/config.dto.js';
 import type { GalleryRepositories } from 'src/gallery/repositories/index.js';
+import type { IAssetEditJob } from 'src/gallery/types.js';
+import { assetEditJobData, sendAssetEditReady } from 'src/gallery/utils/asset-edit-ready.js';
 import type { AssetUpdateRepositories } from 'src/gallery/utils/asset-update-hooks.js';
 import { BackendMediaServer } from 'src/gallery/utils/backend-media-server.js';
+import { PersonViewerReads } from 'src/gallery/utils/person-viewer-reads.js';
 import { computePhysicalUsage } from 'src/gallery/utils/storage-usage.js';
 import { VideoFaceDetector } from 'src/gallery/utils/video-face-detector.js';
 import type { AccessRepository } from 'src/repositories/access.repository.js';
@@ -17,6 +21,7 @@ import type { MediaRepository } from 'src/repositories/media.repository.js';
 import type { PersonRepository } from 'src/repositories/person.repository.js';
 import type { StorageRepository } from 'src/repositories/storage.repository.js';
 import type { UserRepository } from 'src/repositories/user.repository.js';
+import type { ClientEventMap, WebsocketRepository } from 'src/repositories/websocket.repository.js';
 import { FaceAssignmentService } from 'src/services/face-assignment.service.js';
 import { IdentityMergePropagationService } from 'src/services/identity-merge-propagation.service.js';
 import { ViewerScopeArgs, ViewerSurface, resolveViewerScope } from 'src/utils/viewer-scope.js';
@@ -40,8 +45,26 @@ export abstract class GalleryBaseService {
   protected abstract personRepository: PersonRepository;
   protected abstract storageRepository: StorageRepository;
   protected abstract userRepository: UserRepository;
+  protected abstract websocketRepository: WebsocketRepository;
   protected abstract galleryRepositories: GalleryRepositories;
   abstract getConfig(options: { withCache: boolean }): Promise<SystemConfig>;
+
+  protected assetEditJobData(auth: AuthDto, id: string): Promise<IAssetEditJob> {
+    return assetEditJobData(this.accessRepository, auth, id);
+  }
+
+  protected notifyAssetEditReady(job: IAssetEditJob, data: ClientEventMap['AssetEditReadyV2'][0]): Promise<void> {
+    return sendAssetEditReady(
+      {
+        access: this.accessRepository,
+        asset: this.assetRepository,
+        user: this.userRepository,
+        websocket: this.websocketRepository,
+      },
+      job,
+      data,
+    );
+  }
 
   // Copied from `galleryRepositories` by initGallery()
   declare protected assetFavoriteRepository: GalleryRepositories['assetFavoriteRepository'];
@@ -73,11 +96,13 @@ export abstract class GalleryBaseService {
   declare protected spatialSceneRepository: GalleryRepositories['spatialSceneRepository'];
   declare protected dataSaverVideoRepository: GalleryRepositories['dataSaverVideoRepository'];
   declare protected videoFaceRepository: GalleryRepositories['videoFaceRepository'];
+  declare protected personCoverRepository: GalleryRepositories['personCoverRepository'];
 
   declare protected identityMergePropagationService: IdentityMergePropagationService;
   declare protected faceAssignmentService: FaceAssignmentService;
   declare protected backendMedia: BackendMediaServer;
   declare protected videoFaces: VideoFaceDetector;
+  declare protected personViewerReads: PersonViewerReads;
 
   // Called once at the end of BaseService's constructor, when the upstream repositories are set.
   protected initGallery() {
@@ -119,6 +144,12 @@ export abstract class GalleryBaseService {
       backendMedia: this.backendMedia,
       logger: this.logger,
       getConfig: (options) => this.getConfig(options),
+    });
+    this.personViewerReads = new PersonViewerReads({
+      accessRepository: this.accessRepository,
+      galleryPersonRepository: this.galleryPersonRepository,
+      backendMedia: this.backendMedia,
+      sharedSpaceRepository: this.sharedSpaceRepository,
     });
   }
 

@@ -6,7 +6,9 @@ import {
   addSightings,
   detectionAt,
   findAgain,
+  findAgainAll,
   findSightingAt,
+  frameTimeForPlayer,
   isSharpenTimeFor,
   liveSightings,
   matchExistingFaces,
@@ -618,6 +620,48 @@ describe('sharper view', () => {
     expect(findAgain(track, [detection(bob, box(100, 100, 60))], 0.5)).toBeUndefined();
   });
 
+  it('gives each detection in an extra frame to one track only, the closest in looks (issue 1306)', () => {
+    // Two halves of one person best seen at the same moment and spot: both would take the one detection, and the
+    // shared frame would then keep them apart for good.
+    const close = trackAt(1);
+    const further = {
+      ...trackAt(1.25),
+      centroid: aliceTurned,
+      best: { ...trackAt(1.25).best, embedding: aliceTurned },
+    };
+    const only = detection(alice, box(104, 102, 64));
+
+    const found = findAgainAll(
+      new Map([
+        [0, close],
+        [1, further],
+      ]),
+      [only],
+      0.5,
+    );
+
+    expect([...found]).toEqual([[0, only]]);
+  });
+
+  it('gives the next track the next detection it qualifies for', () => {
+    const first = trackAt(1);
+    const second = { ...trackAt(1), centroid: aliceTurned, best: { ...trackAt(1).best, embedding: aliceTurned } };
+    const exact = detection(alice, box(100, 100, 60));
+    const turned = detection(aliceTurned, box(108, 100, 60));
+
+    const found = findAgainAll(
+      new Map([
+        [3, first],
+        [7, second],
+      ]),
+      [turned, exact],
+      0.5,
+    );
+
+    expect(found.get(3)).toBe(exact);
+    expect(found.get(7)).toBe(turned);
+  });
+
   it('adds a sighting in time order, as the best view only when it is better', () => {
     const track = trackAt(1);
     const better = { ...detection(alice, box(100), 0.9), t: 0.75, frameIndex: 5 };
@@ -890,5 +934,27 @@ describe('detectionAt', () => {
   it('finds nothing when no detection overlaps the box enough', () => {
     expect(detectionAt([{ boundingBox: { x1: 180, y1: 180, x2: 280, y2: 280 } }], sightingBox)).toBeUndefined();
     expect(detectionAt([], sightingBox)).toBeUndefined();
+  });
+});
+
+describe('frameTimeForPlayer', () => {
+  it('is undefined for a face with no frame of its own', () => {
+    expect(frameTimeForPlayer({ frameTimeSeconds: null, trimStart: null, trimEnd: null })).toBeUndefined();
+  });
+
+  it('is the frame time when the video is not trimmed, the very start included', () => {
+    expect(frameTimeForPlayer({ frameTimeSeconds: 12.5, trimStart: null, trimEnd: null })).toBe(12.5);
+    expect(frameTimeForPlayer({ frameTimeSeconds: 0, trimStart: null, trimEnd: null })).toBe(0);
+  });
+
+  it('counts from the trim start', () => {
+    expect(frameTimeForPlayer({ frameTimeSeconds: 12.5, trimStart: 10, trimEnd: 20 })).toBe(2.5);
+    expect(frameTimeForPlayer({ frameTimeSeconds: 10, trimStart: 10, trimEnd: 20 })).toBe(0);
+  });
+
+  it('is null outside the trim', () => {
+    expect(frameTimeForPlayer({ frameTimeSeconds: 9, trimStart: 10, trimEnd: 20 })).toBeNull();
+    expect(frameTimeForPlayer({ frameTimeSeconds: 21, trimStart: 10, trimEnd: 20 })).toBeNull();
+    expect(frameTimeForPlayer({ frameTimeSeconds: 21, trimStart: null, trimEnd: 20 })).toBeNull();
   });
 });

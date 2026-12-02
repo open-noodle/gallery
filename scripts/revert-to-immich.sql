@@ -703,6 +703,8 @@ DROP TABLE IF EXISTS "shared_space_member" CASCADE;
 DROP TABLE IF EXISTS "shared_space" CASCADE;
 
 -- Face identities
+DROP TABLE IF EXISTS "person_cover" CASCADE;
+DROP TABLE IF EXISTS "shared_space_person_cover" CASCADE;
 DROP TABLE IF EXISTS "person_identity" CASCADE;
 DROP TABLE IF EXISTS "person_pet" CASCADE;
 DROP TABLE IF EXISTS "person_group_split" CASCADE;
@@ -712,6 +714,7 @@ DROP TABLE IF EXISTS "face_repair_scan_flagged_face" CASCADE;
 DROP TABLE IF EXISTS "face_repair_decline" CASCADE;
 DROP TABLE IF EXISTS "face_repair_lock" CASCADE;
 DROP TABLE IF EXISTS "face_repair_scan" CASCADE;
+DROP TABLE IF EXISTS "face_identity_favorite" CASCADE;
 DROP TABLE IF EXISTS "face_identity_face" CASCADE;
 DROP TABLE IF EXISTS "asset_face_creator" CASCADE;
 DROP TABLE IF EXISTS "face_identity" CASCADE;
@@ -751,6 +754,8 @@ DROP TABLE IF EXISTS "asset_quality" CASCADE;
 -- Spatial Scene depth maps. Immich has no equivalent; the <assetId>_depth.png
 -- files stay in the thumbnails folder, where Immich never reads them.
 DROP TABLE IF EXISTS "asset_spatial_scene" CASCADE;
+-- Spatial Scene per-photo choices, which only mean anything beside the depth maps.
+DROP TABLE IF EXISTS "asset_spatial_scene_offer" CASCADE;
 -- Data Saver video copies. Immich has no equivalent; the <assetId>_ds.mp4
 -- files stay in the encoded-video folder, where Immich never reads them.
 DROP TABLE IF EXISTS "asset_data_saver_video" CASCADE;
@@ -811,6 +816,8 @@ DROP INDEX IF EXISTS "library_createId_idx";
 DROP INDEX IF EXISTS "asset_localMonthDay_idx";
 DROP INDEX IF EXISTS "asset_cleanup_localDateTime_idx";
 DROP INDEX IF EXISTS "asset_exif_fileSizeInByte_idx";
+-- Aspect ratio filter index on an Immich table.
+DROP INDEX IF EXISTS "asset_aspectClass_idx";
 ALTER TABLE "library"           DROP COLUMN IF EXISTS "createId";
 -- 1791000000000-RepointFaceReviewToPersonGroup added this unique index to make option M's
 -- one-person-per-group invariant a database fact. It lives on the upstream `person` table, so
@@ -856,12 +863,14 @@ UPDATE "system_metadata"
      #- '{job,classification}'
      #- '{job,qualityAnalysis}'
      #- '{job,spatialScene}'
+     #- '{job,personCover}'
      #- '{machineLearning,clip,maxDistance}'
      #- '{machineLearning,petDetection}'
      #- '{machineLearning,petRecognition}'
      #- '{machineLearning,facialRecognition,suggestions}'
      #- '{machineLearning,facialRecognition,suggestionMaxDistance}'
      #- '{machineLearning,facialRecognition,video}'
+     #- '{machineLearning,facialRecognition,covers}'
      #- '{machineLearning,spatialScene}'
      #- '{nightlyTasks,clusterNewPets}'
      #- '{server,mergePeopleAcrossOwners}'
@@ -937,6 +946,7 @@ DELETE FROM "migration_overrides"
    'function_shared_space_album_folder_delete_audit',
    'index_asset_localMonthDay_idx',
    'index_asset_cleanup_localDateTime_idx',
+   'index_asset_aspectClass_idx',
    'index_asset_quality_ownerId_screenshot_idx',
    'trigger_asset_library_delete_audit',
    'trigger_classification_category_updatedAt',
@@ -1241,6 +1251,12 @@ DELETE FROM "kysely_migrations"
   '1799900000000-AddAssetDataSaverVideoTable',
   '1800000000000-AddAssetFaceVideoFrameTable',
   '1800100000000-AddVideoPetsSampledAt',
+  '1800800000000-AddAssetAspectClassIndex',
+  '1801000000000-AddAssetSpatialSceneOfferTable',
+  '1801100000000-AddFaceIdentityFavoriteTable',
+  '1801200000000-AddPersonCoverTables',
+  '1801300000000-AddPersonIdentityManualLink',
+  '1801400000000-AddSpacePersonMetadataAuthor',
   -- Pre-rename name, recorded by builds from before the ledger split: this migration was
   -- renumbered off 1793000000000 when fork PR #1060 took that timestamp, but rolling RC instances
   -- had already recorded the pre-rename name. Drop that row too, or upstream's migrator aborts
@@ -1339,7 +1355,7 @@ BEGIN
        'shared_space_album_asset_audit', 'shared_space_album_folder',
        'shared_space_album_folder_audit',
        'album_space_asset_audit', 'album_space_asset',
-       'face_identity_face', 'face_identity', 'asset_face_creator',
+       'face_identity_face', 'face_identity_favorite', 'face_identity', 'asset_face_creator',
        'shared_link_space',
        'shared_space', 'user_group_member', 'user_group',
        'classification_prompt_embedding', 'classification_category',
@@ -1351,9 +1367,10 @@ BEGIN
        'asset_job_status_gallery',
        'asset_video_trim',
        'asset_image_adjust',
-       'asset_spatial_scene',
+       'asset_spatial_scene', 'asset_spatial_scene_offer',
        'asset_data_saver_video',
        'asset_face_video_frame',
+       'person_cover', 'shared_space_person_cover',
        'person_identity',
        'person_pet',
        'person_group_split', 'person_group_split_share', 'person_group_split_person',

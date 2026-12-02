@@ -355,6 +355,7 @@ describe(SearchRepository.name, () => {
         hasFavorites: false,
         hasAssetsInAlbum: false,
         hasAssetsNotInAlbum: false,
+        aspectClasses: [],
       });
     });
 
@@ -913,6 +914,7 @@ describe(SearchRepository.name, () => {
         hasFavorites: false,
         hasAssetsInAlbum: false,
         hasAssetsNotInAlbum: false,
+        aspectClasses: [],
       });
     });
 
@@ -1996,6 +1998,20 @@ describe(SearchRepository.name, () => {
           maxDistance: 2,
         }),
       ).rejects.toThrow('Cannot mix spaceId and userIds');
+    });
+
+    it('rejects spaceAssetOwnerId without spaceId', async () => {
+      const { faceSearch } = setup();
+
+      await expect(
+        faceSearch.searchFaces({
+          userIds: [ownerId],
+          spaceAssetOwnerId: ownerId,
+          embedding: faceEmbedding,
+          numResults: 10,
+          maxDistance: 2,
+        }),
+      ).rejects.toThrow('spaceAssetOwnerId requires spaceId');
     });
   });
 

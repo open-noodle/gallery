@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Insertable, Kysely, NotNull, Transaction, sql, type Updateable } from 'kysely';
+import { Insertable, Kysely, NotNull, RawBuilder, Transaction, expressionBuilder, sql, type Updateable } from 'kysely';
 import { InjectKysely } from 'nestjs-kysely';
 import { ChunkedArray, ChunkedSet, DummyValue, GenerateSql } from 'src/decorators.js';
 import {
@@ -12,6 +12,7 @@ import {
   VectorIndex,
 } from 'src/enum.js';
 import type { PeopleFaceStatistics } from 'src/gallery/repositories/gallery-person.repository.js';
+import { identityFavorite } from 'src/gallery/utils/identity-favorite.js';
 import { personIdentityId, personIsPet, personSpecies, personType } from 'src/gallery/utils/person-sidecar.js';
 import { probes } from 'src/repositories/database.repository.js';
 import type { AssetSearchBuilderOptions } from 'src/repositories/search.repository.js';
@@ -24,7 +25,7 @@ import { SharedSpacePersonAliasTable } from 'src/schema/tables/shared-space-pers
 import { SharedSpacePersonFaceTable } from 'src/schema/tables/shared-space-person-face.table.js';
 import { SharedSpacePersonTable } from 'src/schema/tables/shared-space-person.table.js';
 import { SharedSpaceTable } from 'src/schema/tables/shared-space.table.js';
-import { assetFilterConditions, assetFilterKeys, withAssetFilter } from 'src/utils/asset-filter.js';
+import { AssetFilter, assetFilterConditions, assetFilterKeys, withAssetFilter } from 'src/utils/asset-filter.js';
 import { anyUuid, asUuid, retryOnDeadlock, searchAssetBuilderLegacy } from 'src/utils/database.js';
 import { reviewableAssetVisibility } from 'src/utils/face-review.js';
 import { retargetVerdictSpacePersonId } from 'src/utils/face-verdict-merge.js';
@@ -33,6 +34,7 @@ import {
   albumMembership,
   sharedWithViewer,
   spaceAlbumAssetExists,
+  spaceAssetIdSource,
   spaceAssetPathBranches,
   spaceContributedAssetExists,
   spaceVisibilityGate,
@@ -164,6 +166,11 @@ type SpacePersonWithEmbedding = {
   faceCount: number;
   representativeFaceId: string | null;
   representativeFaceSource?: string | null;
+  nameSource?: string;
+  nameSourceProfileType?: string | null;
+  nameSourceProfileId?: string | null;
+  nameSourceUpdatedAt?: Date | null;
+  nameSetById?: string | null;
   embedding: string;
 };
 
@@ -206,6 +213,14 @@ export type SpaceAssetFace = {
   spacePersonName: string | null;
   isEditorDrawn: boolean;
 };
+
+/** True while the author of a space person's value is a member of the space and shares person names there. */
+const authorSharesHere = (spaceId: string, authorId: RawBuilder<unknown>) => sql<boolean>`EXISTS (
+  SELECT 1 FROM shared_space_member AS author
+  WHERE author."spaceId" = ${spaceId}
+    AND author."userId" = ${authorId}
+    AND author."sharePersonMetadata" = true
+)`;
 
 @Injectable()
 export class SharedSpaceRepository {
@@ -693,26 +708,23 @@ export class SharedSpaceRepository {
   }
 
   /**
-  Assets visible in the space's timeline (direct pool, linked library, on-timeline linked album,
-  cross-owner contribution), as one `asset` scan with EXISTS arms. Unlike a UNION of the four
-  sources, nothing has to be deduplicated, so a count or a top-N stays a single pass.
+  The assets on the space's timeline (direct pool, linked library, on-timeline linked album,
+  cross-owner contribution), joined from the space's own rows so the cost follows the space's size,
+  not the server's (#1298). The id set is materialized: inlined, the planner turned it back into a
+  walk over every asset on the server, for the top 4 a backward `fileCreatedAt` index scan probing
+  the set per row (5.7 s on a 66k-asset space).
   */
   private selectSpaceTimelineAssets(spaceId: string) {
     return this.db
-      .selectFrom('asset')
+      .with(
+        (wb) => wb('space_asset_id').materialized(),
+        () => spaceAssetIdSource(expressionBuilder<DB, keyof DB>(), { spaceId, albumTimelineGate: 'space-tab' }),
+      )
+      .selectFrom('space_asset_id')
+      .innerJoin('asset', 'asset.id', 'space_asset_id.assetId')
       .where('asset.deletedAt', 'is', null)
       .where('asset.isOffline', '=', false)
-      .where('asset.visibility', 'in', visibleSpaceAssetVisibilities)
-      .where((eb) =>
-        eb.or(
-          spaceAssetPathBranches(eb, {
-            correlateAssetId: 'asset.id',
-            correlateLibraryId: 'asset.libraryId',
-            scope: { spaceId },
-            albumTimelineGate: 'space-tab',
-          }),
-        ),
-      );
+      .where('asset.visibility', 'in', visibleSpaceAssetVisibilities);
   }
 
   @GenerateSql({ params: [DummyValue.UUID] })
@@ -721,6 +733,34 @@ export class SharedSpaceRepository {
       .select((eb) => eb.fn.countAll().as('count'))
       .executeTakeFirstOrThrow();
     return Number(result.count);
+  }
+
+  /**
+  The space's asset count and its newest `limit` (at least 1) images with a thumbhash, the cover
+  mosaic, in one pass over the space's assets. The count is a window over every row, so the sort
+  cannot stop early and fall back into the index walk above; cover images sort first, so the rows
+  after them are dropped here.
+  */
+  @GenerateSql({ params: [DummyValue.UUID, 4] })
+  async getAssetSummary(
+    spaceId: string,
+    limit = 4,
+  ): Promise<{ count: number; recentAssets: { id: string; thumbhash: Buffer | null }[] }> {
+    const rows = await this.selectSpaceTimelineAssets(spaceId)
+      .select((eb) => [
+        'asset.id',
+        'asset.thumbhash',
+        eb.and([eb('asset.type', '=', AssetType.Image), eb('asset.thumbhash', 'is not', null)]).as('isCover'),
+        eb.fn.countAll().over().as('count'),
+      ])
+      .orderBy('isCover', 'desc')
+      .orderBy('asset.fileCreatedAt', 'desc')
+      .limit(Math.max(limit, 1))
+      .execute();
+    return {
+      count: Number(rows[0]?.count ?? 0),
+      recentAssets: rows.filter((row) => row.isCover).map(({ id, thumbhash }) => ({ id, thumbhash })),
+    };
   }
 
   async bulkAddUserAssets(spaceId: string, userId: string): Promise<number> {
@@ -1928,17 +1968,6 @@ export class SharedSpaceRepository {
     return Number(row?.count ?? 0);
   }
 
-  @GenerateSql({ params: [DummyValue.UUID, 4] })
-  getRecentAssets(spaceId: string, limit = 4) {
-    return this.selectSpaceTimelineAssets(spaceId)
-      .where('asset.type', '=', AssetType.Image)
-      .where('asset.thumbhash', 'is not', null)
-      .select(['asset.id', 'asset.thumbhash'])
-      .orderBy('asset.fileCreatedAt', 'desc')
-      .limit(limit)
-      .execute();
-  }
-
   @GenerateSql({ params: [DummyValue.UUID] })
   async getLastAssetAddedAt(spaceId: string): Promise<Date | undefined> {
     const result = await this.db
@@ -2236,7 +2265,7 @@ export class SharedSpaceRepository {
   @GenerateSql({
     params: [{ userIds: [DummyValue.UUID], visibility: AssetVisibility.Timeline }],
   })
-  getFilteredMapMarkers(options: AssetSearchBuilderOptions) {
+  getFilteredMapMarkers(options: AssetSearchBuilderOptions & Pick<AssetFilter, 'aspectClasses'>) {
     // The map answers the filter panel like the timeline does, so the panel's taken, place, camera
     // and rating filters come from the shared asset filter; scope and the remaining filters (text,
     // type, favourites, tags, people, albums) stay with upstream search. The filter's asset_exif
@@ -2378,6 +2407,7 @@ export class SharedSpaceRepository {
       takenBefore?: Date;
       minimumFaceCount?: number;
       type?: string;
+      viewerUserId?: string;
     },
   ) {
     const escapedName = options.name
@@ -2487,6 +2517,12 @@ export class SharedSpaceRepository {
           ),
         )
         .orderBy('shared_space_person.isHidden', 'asc')
+        .$if(!!options.viewerUserId, (qb) =>
+          qb.orderBy(
+            identityFavorite(options.viewerUserId!, sql.ref<string | null>('shared_space_person.identityId')),
+            (om) => om.desc(),
+          ),
+        )
         .orderBy(sql`NULLIF(BTRIM(shared_space_person.name), '')`, (om) => om.asc().nullsLast())
         .orderBy(
           sql`CASE WHEN NULLIF(BTRIM(shared_space_person.name), '') IS NULL THEN "shared_space_person"."assetCount" END`,
@@ -3204,23 +3240,26 @@ export class SharedSpaceRepository {
           .on('target_member.userId', '=', anyUuid(assetAdderIds))
           .on('target_member.sharePersonMetadata', '=', true),
       )
-      .leftJoin('shared_space_person_alias as source_alias', (join) =>
-        join
-          .onRef('source_alias.personId', '=', 'source_person.id')
-          .onRef('source_alias.userId', '=', 'source_member.userId'),
-      )
       .select([
         'source_person.id as personId',
         sql<'space-person'>`'space-person'`.as('sourceProfileType'),
         'source_person.id as sourceProfileId',
         'target_member.userId as userId',
         'target_member.role',
-        'source_person.birthDate',
         'source_person.type',
         'source_person.updatedAt',
       ])
       .select((eb) => [
-        sql<string>`COALESCE(NULLIF("source_alias"."alias", ''), "source_person"."name", '')`.as('name'),
+        // Only a value someone typed, while its author is a member here who shares person names (#1317). A personal
+        // alias never crosses, and an inherited copy is no source, so two spaces cannot keep a stale value alive.
+        sql<string>`CASE WHEN "source_person"."nameSource" = 'manual' AND ${authorSharesHere(input.spaceId, sql.ref('source_person.nameSetById'))} THEN COALESCE("source_person"."name", '') ELSE '' END`.as(
+          'name',
+        ),
+        sql<
+          string | null
+        >`CASE WHEN "source_person"."birthDateSource" = 'manual' AND ${authorSharesHere(input.spaceId, sql.ref('source_person.birthDateSetById'))} THEN "source_person"."birthDate" END`.as(
+          'birthDate',
+        ),
         sql<string | null>`NULL`.as('species'),
         eb.ref('source_person.faceCount').$castTo<number>().as('supportingFaceCount'),
         sql<boolean>`true`.as('isAssetAdder'),
@@ -4375,6 +4414,11 @@ export class SharedSpaceRepository {
         'shared_space_person.faceCount',
         'shared_space_person.representativeFaceId',
         'shared_space_person.representativeFaceSource',
+        'shared_space_person.nameSource',
+        'shared_space_person.nameSourceProfileType',
+        'shared_space_person.nameSourceProfileId',
+        'shared_space_person.nameSourceUpdatedAt',
+        'shared_space_person.nameSetById',
         'face_search.embedding',
       ])
       .where('shared_space_person.spaceId', '=', spaceId)

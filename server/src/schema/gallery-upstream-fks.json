@@ -43,6 +43,7 @@
         "asset_job_status_gallery_assetId_fkey",
         "asset_quality_assetId_fkey",
         "asset_spatial_scene_assetId_fkey",
+        "asset_spatial_scene_offer_assetId_fkey",
         "asset_video_trim_assetId_fkey",
         "cleanup_decision_assetId_fkey",
         "shared_space_asset_assetId_fkey",
@@ -69,6 +70,7 @@
         "face_person_verdict_personGroupId_fkey",
         "face_repair_decline_personGroupId_fkey",
         "face_repair_decline_suspectedOwnerId_fkey",
+        "person_cover_personGroupId_fkey",
         "person_group_split_originalGroupId_fkey",
         "person_group_split_person_personGroupId_fkey",
         "person_group_split_splitGroupId_fkey",
@@ -98,6 +100,7 @@
         "asset_quality_ownerId_fkey",
         "cleanup_day_review_userId_fkey",
         "cleanup_decision_userId_fkey",
+        "face_identity_favorite_userId_fkey",
         "face_person_verdict_actorId_fkey",
         "face_repair_decline_declinedBy_fkey",
         "face_repair_scan_requestedBy_fkey",
@@ -117,6 +120,8 @@
         "shared_space_library_addedById_fkey",
         "shared_space_member_userId_fkey",
         "shared_space_person_alias_userId_fkey",
+        "shared_space_person_birthDateSetById_fkey",
+        "shared_space_person_nameSetById_fkey",
         "user_group_createdById_fkey",
         "user_group_member_userId_fkey"
       ]

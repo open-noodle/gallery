@@ -10,6 +10,11 @@ export interface IAssetDetectFacesJob extends IEntityJob {
   force?: boolean;
 }
 
+export interface IAssetEditJob extends IEntityJob {
+  /** Server-set recipient of a cross-owner edit; never supplied by a client DTO. */
+  initiatorId?: string;
+}
+
 export interface IFacialRecognitionJob extends IDeferrableJob {
   skipSharedSpaceMatch?: boolean;
 }
@@ -23,6 +28,11 @@ export interface IPetRecognitionJob extends IDeferrableJob {
   an existing unassigned face) may have none to offer.
   */
   label?: string;
+}
+
+export interface IFaceIdentityCrossOwnerRepairJob extends IBaseJob {
+  /** The last personGroupId the previous page handled; absent on the first page. */
+  cursor?: string;
 }
 
 export interface IFaceIdentityBackfillJob extends IBaseJob {
@@ -137,6 +147,7 @@ export type GalleryJobItem =
   // Facial Recognition
   | { name: JobName.FaceIdentityBackfill; data: IFaceIdentityBackfillJob }
   | { name: JobName.FaceIdentityMaintenanceAfterRecognition; data: IDelayedJob }
+  | { name: JobName.FaceIdentityCrossOwnerRepair; data: IFaceIdentityCrossOwnerRepairJob }
   | { name: JobName.FaceSuggestionMaintenance; data: IBaseJob }
   | { name: JobName.PersonSuggestionScanQueueAll; data: IBaseJob }
   | { name: JobName.PersonSuggestionScan; data: IPersonSuggestionScanJob }
@@ -154,6 +165,11 @@ export type GalleryJobItem =
   // Spatial Scene
   | { name: JobName.SpatialSceneQueueAll; data: IBaseJob }
   | { name: JobName.SpatialScene; data: IEntityJob }
+
+  // Person covers (`id` is a personGroupId or a space person id; `force` is the All run)
+  | { name: JobName.PersonCoverQueueAll; data: IBaseJob }
+  | { name: JobName.PersonCover; data: IEntityJob }
+  | { name: JobName.SpacePersonCover; data: IEntityJob }
 
   // Data Saver video
   | { name: JobName.AssetEncodeDataSaverVideoQueueAll; data: IBaseJob }
@@ -198,7 +214,7 @@ export type GalleryJobItem =
   | { name: JobName.MemoryRuleGenerate; data?: IBaseJob }
 
   // Video trim
-  | { name: JobName.AssetVideoTrimGenerate; data: IEntityJob };
+  | { name: JobName.AssetVideoTrimGenerate; data: IAssetEditJob };
 
 export type RuleMemoryData = {
   ruleId: string;

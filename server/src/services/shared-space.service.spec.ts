@@ -189,21 +189,24 @@ const setupStrictReconciliationFixture = (
 ) => {
   mocks.sharedSpace.getById.mockResolvedValue(factory.sharedSpace({ id: 'space-1', faceRecognitionEnabled: true }));
   mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ spaceId: 'space-1', userId: 'member-1' }));
-  mocks.sharedSpace.getSpacePersonsWithEmbeddings.mockResolvedValue(
-    (overrides.spacePeople ?? [
-      {
-        id: 'space-person-1',
-        name: '',
-        type: 'person',
-        identityId: 'space-identity',
-        isHidden: false,
-        faceCount: 1,
-        representativeFaceId: 'space-face-1',
-        representativeFaceSource: 'auto',
-        embedding: '[1,2,3]',
-        ...overrides.spacePerson,
-      },
-    ]) as any,
+  const spacePeople = overrides.spacePeople ?? [
+    {
+      id: 'space-person-1',
+      name: '',
+      type: 'person',
+      identityId: 'space-identity',
+      isHidden: false,
+      faceCount: 1,
+      representativeFaceId: 'space-face-1',
+      representativeFaceSource: 'auto',
+      embedding: '[1,2,3]',
+      ...overrides.spacePerson,
+    },
+  ];
+  mocks.sharedSpace.getSpacePersonsWithEmbeddings.mockResolvedValue(spacePeople as any);
+  // The claim re-reads its space person before applying (stale-claim guard).
+  mocks.sharedSpace.getPersonById.mockImplementation(
+    (id: string) => Promise.resolve(spacePeople.find((person) => person.id === id)) as any,
   );
   mocks.faceSearch.searchFaces.mockResolvedValue([
     { id: 'local-face-1', personGroupId: 'local-person-1', distance: 0.2 },
@@ -546,8 +549,7 @@ describe(SharedSpaceService.name, () => {
 
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([space1, space2]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: null }));
 
       const result = await sut.getAll(auth);
@@ -566,8 +568,7 @@ describe(SharedSpaceService.name, () => {
 
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([space]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: null }));
 
       const result = await sut.getAll(auth);
@@ -584,8 +585,7 @@ describe(SharedSpaceService.name, () => {
 
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([space]);
       mocks.sharedSpace.getMembers.mockResolvedValue([member1, member2]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(10);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 10, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: null }));
 
       const result = await sut.getAll(auth);
@@ -604,8 +604,7 @@ describe(SharedSpaceService.name, () => {
 
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([space]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: null }));
 
       const result = await sut.getAll(auth);
@@ -619,8 +618,7 @@ describe(SharedSpaceService.name, () => {
 
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([space]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: null }));
 
       const result = await sut.getAll(auth);
@@ -638,8 +636,7 @@ describe(SharedSpaceService.name, () => {
 
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([space]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(5);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue(recentAssets);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 5, recentAssets });
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: null }));
 
       const result = await sut.getAll(auth);
@@ -659,8 +656,7 @@ describe(SharedSpaceService.name, () => {
 
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([space]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(5);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue(recentAssets);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 5, recentAssets });
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: null }));
 
       const result = await sut.getAll(auth);
@@ -675,8 +671,7 @@ describe(SharedSpaceService.name, () => {
 
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([space]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: null }));
 
       const result = await sut.getAll(auth);
@@ -692,8 +687,7 @@ describe(SharedSpaceService.name, () => {
 
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([space]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: null }));
 
       const result = await sut.getAll(auth);
@@ -707,8 +701,7 @@ describe(SharedSpaceService.name, () => {
       const space = factory.sharedSpace();
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([space]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(5);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 5, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(
         makeMemberResult({ role: SharedSpaceRole.Owner, lastViewedAt: lastViewed }),
       );
@@ -726,8 +719,7 @@ describe(SharedSpaceService.name, () => {
       const space = factory.sharedSpace();
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([space]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(5);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 5, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(
         makeMemberResult({ role: SharedSpaceRole.Owner, lastViewedAt: null }),
       );
@@ -743,8 +735,7 @@ describe(SharedSpaceService.name, () => {
       const space = factory.sharedSpace();
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([space]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(5);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 5, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(
         makeMemberResult({ role: SharedSpaceRole.Owner, lastViewedAt: new Date() }),
       );
@@ -762,8 +753,7 @@ describe(SharedSpaceService.name, () => {
 
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([space]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: null }));
       mocks.sharedSpace.getLinkedAlbumCount.mockResolvedValue(3);
 
@@ -780,8 +770,7 @@ describe(SharedSpaceService.name, () => {
 
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([spaceA, spaceB]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: null }));
       mocks.sharedSpace.getLinkedAlbumCount.mockResolvedValueOnce(2).mockResolvedValueOnce(0);
 
@@ -805,9 +794,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member, makeMemberResult()]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(5);
-
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 5, recentAssets: [] });
 
       const result = await sut.get(auth, space.id);
 
@@ -830,8 +817,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
 
       const result = await sut.get(auth, space.id);
 
@@ -851,8 +837,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(3);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 3, recentAssets: [] });
 
       const result = await sut.get(auth, space.id);
 
@@ -871,8 +856,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(5);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 5, recentAssets: [] });
 
       const result = await sut.get(auth, space.id);
 
@@ -892,8 +876,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.update.mockResolvedValue(factory.sharedSpace({ id: space.id, thumbnailAssetId: null }));
 
       const result = await sut.get(auth, space.id);
@@ -916,8 +899,10 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(1);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([{ id: activeAssetId, thumbhash: null }]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({
+        count: 1,
+        recentAssets: [{ id: activeAssetId, thumbhash: null }],
+      });
       mocks.sharedSpace.update.mockResolvedValue(factory.sharedSpace({ id: space.id, thumbnailAssetId: null }));
 
       const result = await sut.get(auth, space.id);
@@ -939,12 +924,14 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(3);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([
-        { id: coverAssetId, thumbhash: null },
-        { id: newUuid(), thumbhash: null },
-        { id: newUuid(), thumbhash: null },
-      ]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({
+        count: 3,
+        recentAssets: [
+          { id: coverAssetId, thumbhash: null },
+          { id: newUuid(), thumbhash: null },
+          { id: newUuid(), thumbhash: null },
+        ],
+      });
 
       const result = await sut.get(auth, space.id);
 
@@ -964,8 +951,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
 
       const result = await sut.get(auth, space.id);
 
@@ -984,14 +970,13 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(2);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 2, recentAssets: [] });
 
       const result = await sut.get(auth, space.id);
       expect(result.assetCount).toBe(2);
 
       // Simulate deleted asset — repository now returns lower count
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(1);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 1, recentAssets: [] });
       const result2 = await sut.get(auth, space.id);
       expect(result2.assetCount).toBe(1);
     });
@@ -1009,9 +994,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(10);
-
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue(recentAssets);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 10, recentAssets });
 
       const result = await sut.get(auth, space.id);
 
@@ -1032,8 +1015,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(10);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue(recentAssets);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 10, recentAssets });
 
       const result = await sut.get(auth, space.id);
 
@@ -1050,9 +1032,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
 
       const result = await sut.get(auth, space.id);
 
@@ -1079,9 +1059,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
 
       const result = await sut.get(auth, space.id);
 
@@ -1096,8 +1074,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.hasPetsBySpaceId.mockResolvedValue(true);
 
       const result = await sut.get(auth, space.id);
@@ -1113,8 +1090,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.hasPetsBySpaceId.mockResolvedValue(false);
 
       const result = await sut.get(auth, space.id);
@@ -1130,8 +1106,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
 
       const result = await sut.get(auth, space.id);
 
@@ -1145,8 +1120,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: viewedAt }));
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getNewAssetCount.mockResolvedValue(3);
 
       const result = await sut.get(factory.auth(), space.id);
@@ -1892,8 +1866,7 @@ describe(SharedSpaceService.name, () => {
       );
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
 
       const result = await sut.get(auth, space.id);
 
@@ -1916,8 +1889,7 @@ describe(SharedSpaceService.name, () => {
       );
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
 
       const result = await sut.get(auth, space.id);
 
@@ -1933,8 +1905,7 @@ describe(SharedSpaceService.name, () => {
       mockServerConfig(mocks, false, false);
       mocks.sharedSpace.getAllByUserId.mockResolvedValue([asEditor, asViewer]);
       mocks.sharedSpace.getMembers.mockResolvedValue([]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getMember.mockImplementation((spaceId: string) =>
         Promise.resolve(
           makeMemberResult({
@@ -3381,24 +3352,37 @@ describe(SharedSpaceService.name, () => {
       ]);
     });
 
-    it('should reject the add when an expanded stack sibling is not accessible', async () => {
+    it('omits an inaccessible automatic sibling while adding the requested partner asset', async () => {
       const auth = factory.auth();
       const spaceId = newUuid();
       const childId = newUuid();
       const inaccessiblePrimaryId = newUuid();
       const editorMember = makeMemberResult({ spaceId, userId: auth.user.id, role: SharedSpaceRole.Editor });
+      const space = factory.sharedSpace({ id: spaceId, faceRecognitionEnabled: true });
 
       mocks.sharedSpace.getMember.mockResolvedValue(editorMember);
       // Selecting the child expands to a primary the user cannot read.
       mocks.sharedSpace.getStackedAssetIds.mockResolvedValue([childId, inaccessiblePrimaryId]);
-      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set([childId]));
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
       mocks.access.asset.checkAlbumAccess.mockResolvedValue(new Set());
-      mocks.access.asset.checkPartnerAccess.mockResolvedValue(new Set());
+      mocks.access.asset.checkPartnerAccess.mockResolvedValue(new Set([childId]));
       mocks.access.spaceAsset.checkSpaceAccess.mockResolvedValue(new Set());
+      mocks.sharedSpace.addAssets.mockResolvedValue([{ spaceId, assetId: childId, addedById: auth.user.id }] as any);
+      mocks.sharedSpace.getById.mockResolvedValue(space);
+      mocks.sharedSpace.update.mockResolvedValue(space);
+      mocks.sharedSpace.logActivity.mockResolvedValue();
 
-      await expect(sut.addAssets(auth, spaceId, { assetIds: [childId] })).rejects.toThrow();
+      await sut.addAssets(auth, spaceId, { assetIds: [childId] });
 
-      expect(mocks.sharedSpace.addAssets).not.toHaveBeenCalled();
+      expect(mocks.sharedSpace.addAssets).toHaveBeenCalledExactlyOnceWith([
+        { spaceId, assetId: childId, addedById: auth.user.id },
+      ]);
+      expect(mocks.job.queueAll).toHaveBeenCalledExactlyOnceWith([
+        { name: JobName.SharedSpaceFaceMatch, data: { spaceId, assetId: childId } },
+      ]);
+      expect(mocks.sharedSpace.logActivity).toHaveBeenCalledWith(
+        expect.objectContaining({ data: { count: 1, assetIds: [childId] } }),
+      );
     });
 
     it('should queue SharedSpaceFaceMatch jobs for every expanded stack member', async () => {
@@ -4072,6 +4056,18 @@ describe(SharedSpaceService.name, () => {
   });
 
   describe('handleSharedSpaceIdentityReconciliation', () => {
+    it('should skip a claim whose space person moved to another identity during the run (#1317)', async () => {
+      setupStrictReconciliationFixture(mocks);
+      // An earlier claim in the same run merged the space person's identity away.
+      mocks.sharedSpace.getPersonById.mockResolvedValue({ id: 'space-person-1', identityId: 'other-identity' } as any);
+
+      await expect(
+        sut.handleSharedSpaceIdentityReconciliation({ spaceId: 'space-1', userId: 'member-1' }),
+      ).resolves.toBe(JobStatus.Success);
+
+      expect(mocks.faceIdentity.mergeIdentities).not.toHaveBeenCalled();
+    });
+
     it('should merge one strict local member match into an accessible space identity', async () => {
       const space = factory.sharedSpace({ id: 'space-1', faceRecognitionEnabled: true });
 
@@ -4090,6 +4086,7 @@ describe(SharedSpaceService.name, () => {
           embedding: '[1,2,3]',
         },
       ]);
+      mocks.sharedSpace.getPersonById.mockResolvedValue({ id: 'space-person-1', identityId: 'space-identity' } as any);
       mocks.faceSearch.searchFaces.mockResolvedValue([
         { id: 'local-face-1', personGroupId: 'local-person-1', distance: 0.2 },
       ]);
@@ -4106,13 +4103,18 @@ describe(SharedSpaceService.name, () => {
         sut.handleSharedSpaceIdentityReconciliation({ spaceId: space.id, userId: 'member-1' }),
       ).resolves.toBe(JobStatus.Success);
 
+      // #1317: the claim must only see the member's faces the space can see, never their private library.
       expect(mocks.faceSearch.searchFaces).toHaveBeenCalledWith(
         expect.objectContaining({
-          userIds: ['member-1'],
+          spaceId: space.id,
+          spaceAssetOwnerId: 'member-1',
           embedding: '[1,2,3]',
           hasPerson: true,
           numResults: 2,
         }),
+      );
+      expect(mocks.faceSearch.searchFaces).not.toHaveBeenCalledWith(
+        expect.objectContaining({ userIds: expect.anything() }),
       );
       expect(mocks.faceIdentity.mergeIdentities).toHaveBeenCalledWith({
         targetIdentityId: 'space-identity',
@@ -6328,6 +6330,7 @@ describe(SharedSpaceService.name, () => {
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe('Has Thumb');
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6355,6 +6358,7 @@ describe(SharedSpaceService.name, () => {
       expect(result).toHaveLength(1);
       expect(result[0].type).toBe('person');
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: expect.any(String),
         withHidden: false,
         petsEnabled: false,
         minimumFaceCount: 3,
@@ -6382,6 +6386,7 @@ describe(SharedSpaceService.name, () => {
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe('Visible');
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: expect.any(String),
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6412,6 +6417,7 @@ describe(SharedSpaceService.name, () => {
       expect(result).toHaveLength(2);
       expect(result.map((r) => r.type)).toEqual(expect.arrayContaining(['person', 'pet']));
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: expect.any(String),
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6451,6 +6457,7 @@ describe(SharedSpaceService.name, () => {
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe('Temporal Person');
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6487,6 +6494,7 @@ describe(SharedSpaceService.name, () => {
 
       expect(result).toHaveLength(1);
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6527,6 +6535,7 @@ describe(SharedSpaceService.name, () => {
       expect(result).toHaveLength(1);
       expect(result[0].name).toBe('In Range');
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6592,6 +6601,7 @@ describe(SharedSpaceService.name, () => {
 
       expect(result).toHaveLength(0);
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6618,6 +6628,7 @@ describe(SharedSpaceService.name, () => {
 
       expect(result).toHaveLength(0);
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6662,6 +6673,7 @@ describe(SharedSpaceService.name, () => {
 
       expect(result).toHaveLength(1);
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: expect.any(String),
         withHidden: true,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6687,6 +6699,7 @@ describe(SharedSpaceService.name, () => {
 
       expect(result).toHaveLength(0);
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: expect.any(String),
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6711,6 +6724,7 @@ describe(SharedSpaceService.name, () => {
       await sut.getSpacePeople(auth, spaceId, { limit: 10 });
 
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6735,6 +6749,7 @@ describe(SharedSpaceService.name, () => {
       await sut.getSpacePeople(auth, spaceId, { name: 'Ali', limit: 5 } as never);
 
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6795,6 +6810,7 @@ describe(SharedSpaceService.name, () => {
       await sut.getSpacePeople(auth, spaceId, { withHidden: true, takenAfter, limit: 5 });
 
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: true,
         petsEnabled: false,
         minimumFaceCount: 3,
@@ -6819,6 +6835,7 @@ describe(SharedSpaceService.name, () => {
       await sut.getSpacePeople(auth, spaceId, { limit: 50, offset: 10 });
 
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6843,6 +6860,7 @@ describe(SharedSpaceService.name, () => {
       await sut.getSpacePeople(auth, spaceId, { named: true });
 
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6867,6 +6885,7 @@ describe(SharedSpaceService.name, () => {
       await sut.getSpacePeople(auth, spaceId, { named: true, withHidden: true });
 
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: true,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -6908,6 +6927,7 @@ describe(SharedSpaceService.name, () => {
       const [, options] = mocks.sharedSpace.getPersonsBySpaceId.mock.calls.at(-1)!;
       expect(options.type).toBe('pet');
       expect(mocks.sharedSpace.getPersonsBySpaceId).toHaveBeenCalledWith(spaceId, {
+        viewerUserId: auth.user.id,
         withHidden: false,
         petsEnabled: true,
         minimumFaceCount: 3,
@@ -7705,6 +7725,8 @@ describe(SharedSpaceService.name, () => {
         identityId,
         assetFaceId: faceId,
       });
+      // Person covers: the hand pick gets its timestamp, for propagation through the identity later.
+      expect(mocks.personCover.recordSpaceHandPick).toHaveBeenCalledWith(personId, faceId);
     });
 
     it('clears a manual representative face override for a space person', async () => {
@@ -7738,6 +7760,8 @@ describe(SharedSpaceService.name, () => {
         representativeFaceSource: 'auto',
         representativeFaceId: faceId,
       });
+      // Person covers: back to automatic, so the cover job picks for it.
+      expect(mocks.job.queue).toHaveBeenCalledWith({ name: JobName.SpacePersonCover, data: { id: personId } });
     });
 
     it('rejects a representative face that is not assigned to the requested space person', async () => {
@@ -7882,6 +7906,9 @@ describe(SharedSpaceService.name, () => {
             boundingBoxY1: 20,
             boundingBoxY2: 140,
             fileCreatedAt: new Date('2026-01-01T00:00:00.000Z'),
+            frameTimeSeconds: 42,
+            trimStart: 10,
+            trimEnd: 60,
           },
         ],
       });
@@ -7911,6 +7938,7 @@ describe(SharedSpaceService.name, () => {
             boundingBoxY1: 20,
             boundingBoxY2: 140,
             fileCreatedAt: '2026-01-01T00:00:00.000Z',
+            videoFrameTime: 32,
           },
         ],
       });
@@ -10485,8 +10513,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMembers.mockResolvedValue([
         makeMemberResult({ spaceId, userId: auth.user.id, role: SharedSpaceRole.Owner, joinedAt: joinedDate }),
       ]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: null }));
 
       const result = await sut.getAll(auth);
@@ -10504,8 +10531,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getMembers.mockResolvedValue([
         makeMemberResult({ spaceId: space.id, userId: auth.user.id, role: SharedSpaceRole.Owner }),
       ]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getMember.mockResolvedValue(makeMemberResult({ lastViewedAt: null }));
 
       const result = await sut.getAll(auth);
@@ -10524,14 +10550,13 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(117_000);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 117_000, recentAssets: [] });
       mocks.sharedSpace.getNewAssetCount.mockResolvedValue(0);
 
       const result = await sut.get(auth, space.id);
 
       expect(result.assetCount).toBe(117_000);
-      expect(mocks.sharedSpace.getAssetCount).toHaveBeenCalledWith(space.id);
+      expect(mocks.sharedSpace.getAssetSummary).toHaveBeenCalledWith(space.id);
     });
   });
 
@@ -11876,8 +11901,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(100);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 100, recentAssets: [] });
       mocks.sharedSpace.getNewAssetCount.mockResolvedValue(0);
       mocks.sharedSpace.getLinkedLibraries.mockResolvedValue([linkedLibrary]);
       mocks.library.get.mockResolvedValue(factory.library({ id: linkedLibrary.libraryId, name: 'Family Photos' }));
@@ -11901,8 +11925,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getNewAssetCount.mockResolvedValue(0);
 
       const result = await sut.get(auth, space.id);
@@ -11923,8 +11946,7 @@ describe(SharedSpaceService.name, () => {
       mocks.sharedSpace.getById.mockResolvedValue(space);
       mocks.sharedSpace.getMember.mockResolvedValue(member);
       mocks.sharedSpace.getMembers.mockResolvedValue([member]);
-      mocks.sharedSpace.getAssetCount.mockResolvedValue(0);
-      mocks.sharedSpace.getRecentAssets.mockResolvedValue([]);
+      mocks.sharedSpace.getAssetSummary.mockResolvedValue({ count: 0, recentAssets: [] });
       mocks.sharedSpace.getNewAssetCount.mockResolvedValue(0);
       mocks.sharedSpace.getLinkedLibraries.mockResolvedValue([]);
 
@@ -14282,6 +14304,30 @@ describe(SharedSpaceService.name, () => {
     it('does nothing for an empty asset list', async () => {
       await sut.onAlbumAssetsRemove({ albumId: newUuid(), assetIds: [] });
       expect(mocks.sharedSpace.getSpacesLinkedToAlbum).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('handleSharedSpaceIdentityReconciliationSweep', () => {
+    it('queues each space reconciliation, then the cross-owner repair when some person needs it (#1317)', async () => {
+      mocks.sharedSpace.getFaceRecognitionEnabledSpaceIds.mockResolvedValue(['space-1']);
+      mocks.faceIdentity.hasCrossOwnerRepairWork.mockResolvedValue(true);
+
+      await expect(sut.handleSharedSpaceIdentityReconciliationSweep()).resolves.toBe(JobStatus.Success);
+
+      const names = mocks.job.queue.mock.calls.map(([job]) => job.name);
+      expect(names.at(-1)).toBe(JobName.FaceIdentityCrossOwnerRepair);
+      expect(names).toContain(JobName.SharedSpaceIdentityReconciliation);
+    });
+
+    it('does not queue the cross-owner repair when no person needs it', async () => {
+      mocks.sharedSpace.getFaceRecognitionEnabledSpaceIds.mockResolvedValue(['space-1']);
+      mocks.faceIdentity.hasCrossOwnerRepairWork.mockResolvedValue(false);
+
+      await sut.handleSharedSpaceIdentityReconciliationSweep();
+
+      expect(mocks.job.queue).not.toHaveBeenCalledWith(
+        expect.objectContaining({ name: JobName.FaceIdentityCrossOwnerRepair }),
+      );
     });
   });
 

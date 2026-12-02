@@ -1,6 +1,7 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { writeFile } from 'node:fs/promises';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CacheControl } from 'src/enum.js';
 import { VideoFaceService } from 'src/gallery/services/video-face.service.js';
 import { VIDEO_PET_SAMPLER_VERSION } from 'src/gallery/utils/video-pets.js';
 import type { VideoFaceSighting } from 'src/schema/tables/asset-face-video-frame.table.js';
@@ -146,6 +147,64 @@ describe(VideoFaceService.name, () => {
       mocks.galleryPerson.getFaceByIdOnLiveAsset.mockRejectedValue(new Error('no result'));
 
       await expect(sut.getFaceThumbnail(auth, 'face-1')).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  // #1363: the face suggestion review draws the face's box on this frame.
+  describe('getFaceFrame', () => {
+    const auth = AuthFactory.create();
+    const face = AssetFaceFactory.create({ id: 'face-1', assetId: 'asset-1', personGroupId: null });
+    const stored = storedWith([{ t: 4, x1: 100, y1: 100, x2: 200, y2: 200, score: 0.9 }]);
+    const served = { served: true };
+    let serve: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+      serve = vi.spyOn((sut as any).backendMedia, 'serveFromBackend').mockResolvedValue(served as never);
+      mocks.galleryPerson.getFaceByIdOnLiveAsset.mockResolvedValue(face as any);
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set(['asset-1']));
+    });
+
+    it('serves the whole best frame of a sampled video face', async () => {
+      mocks.videoFace.getSightings.mockResolvedValue(stored);
+
+      await expect(sut.getFaceFrame(auth, 'face-1')).resolves.toBe(served);
+      expect(serve).toHaveBeenCalledWith(stored.framePath, 'image/jpeg', CacheControl.PrivateWithCache);
+    });
+
+    it('serves a frame inside the current trim', async () => {
+      mocks.videoFace.getSightings.mockResolvedValue({ ...stored, trimStart: 2, trimEnd: 6 });
+
+      await expect(sut.getFaceFrame(auth, 'face-1')).resolves.toBe(served);
+    });
+
+    it.each([
+      { trimStart: 5, trimEnd: null },
+      { trimStart: null, trimEnd: 3 },
+    ])('is not found when the best frame is outside the current trim ($trimStart, $trimEnd)', async (trim) => {
+      mocks.videoFace.getSightings.mockResolvedValue({ ...stored, ...trim });
+
+      await expect(sut.getFaceFrame(auth, 'face-1')).rejects.toBeInstanceOf(NotFoundException);
+      expect(serve).not.toHaveBeenCalled();
+    });
+
+    it('is not found for a face with no frame of its own', async () => {
+      mocks.videoFace.getSightings.mockResolvedValue(undefined);
+
+      await expect(sut.getFaceFrame(auth, 'face-1')).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('requires view access to the asset', async () => {
+      mocks.access.asset.checkOwnerAccess.mockResolvedValue(new Set());
+      mocks.videoFace.getSightings.mockResolvedValue(stored);
+
+      await expect(sut.getFaceFrame(auth, 'face-1')).rejects.toBeInstanceOf(BadRequestException);
+      expect(serve).not.toHaveBeenCalled();
+    });
+
+    it('is not found for an unknown face, or one on a trashed asset', async () => {
+      mocks.galleryPerson.getFaceByIdOnLiveAsset.mockRejectedValue(new Error('no result'));
+
+      await expect(sut.getFaceFrame(auth, 'face-1')).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 

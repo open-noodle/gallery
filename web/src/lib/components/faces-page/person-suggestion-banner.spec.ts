@@ -53,6 +53,18 @@ describe('PersonSuggestionBanner', () => {
     await expect.element(page.getByTestId('person-suggestion-banner')).not.toBeInTheDocument();
   });
 
+  it('previews a video face from its own frame (#1363)', async () => {
+    const [video, photo] = previews(2);
+    await render(PersonSuggestionBanner, { props: base({ previews: [{ ...video, videoFrameTime: 42 }, photo] }) });
+    await expect.element(page.getByTestId('person-suggestion-banner')).toBeInTheDocument();
+    const images = page
+      .getByTestId('face-crop')
+      .elements()
+      .map((el) => (el as HTMLElement).style.backgroundImage);
+    expect(images[0]).toContain('/faces/f0/thumbnail');
+    expect(images[1]).toContain('/assets/a1/thumbnail');
+  });
+
   it('shows the count and at most 5 preview crops when total > 0', async () => {
     await render(PersonSuggestionBanner, { props: base({ total: 9, previews: previews(8) }) });
     await expect.element(page.getByTestId('person-suggestion-banner')).toBeInTheDocument();

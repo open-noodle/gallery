@@ -922,6 +922,7 @@ export enum QueueName {
   Classification = 'classification',
   QualityAnalysis = 'qualityAnalysis',
   SpatialScene = 'spatialScene',
+  PersonCover = 'personCover',
 }
 
 export const QueueNameSchema = z.enum(QueueName).describe('Queue name').meta({ id: 'QueueName' });
@@ -965,6 +966,8 @@ export enum JobName {
   FacialRecognition = 'FacialRecognition',
   FaceIdentityBackfill = 'FaceIdentityBackfill',
   FaceIdentityMaintenanceAfterRecognition = 'FaceIdentityMaintenanceAfterRecognition',
+  // #1317: detach a personal person joined to another account's or a space's identity on no shared photo.
+  FaceIdentityCrossOwnerRepair = 'FaceIdentityCrossOwnerRepair',
   FaceRepairScan = 'FaceRepairScan',
   FaceSuggestionMaintenance = 'FaceSuggestionMaintenance',
   PersonSuggestionScanQueueAll = 'PersonSuggestionScanQueueAll',
@@ -1036,6 +1039,11 @@ export enum JobName {
   // Spatial Scene
   SpatialSceneQueueAll = 'SpatialSceneQueueAll',
   SpatialScene = 'SpatialScene',
+
+  // Person covers
+  PersonCoverQueueAll = 'PersonCoverQueueAll',
+  PersonCover = 'PersonCover',
+  SpacePersonCover = 'SpacePersonCover',
 
   // Data Saver video
   AssetEncodeDataSaverVideoQueueAll = 'AssetEncodeDataSaverVideoQueueAll',
