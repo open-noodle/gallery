@@ -132,8 +132,10 @@ class LockedRuleTest {
       "ScopeTimelines.RECENTLY_ADDED", "ScopeTimelines.SPACE_ALBUM", "ScopeTimelines.SPACE_PATH", "ScopeTimelines.SPACE_SHOWN", "ScopeTimelines.TRASH",
       "ScopeTimelines.VIDEOS", "ScopeTimelines.ownStacks", "Timeline.ALBUM_PATHS", "Timeline.ANY_PATHS", "Timeline.DIRECT_PATHS",
       "Timeline.LIBRARY_PATHS", "Timeline.REMOTE",
-      // How many there are at most.
-      "Timeline.out",
+      // Troubleshooting: nothing of a locked photo, nor of its copy on the phone.
+      "Inspection.REMOTE", "Inspection.checksum",
+      // How many there are at most, or at all.
+      "Timeline.out", "ServerDocuments.SYNCED_COUNTS",
     ),
     Reads.Locked to setOf("ScopeTimelines.LOCKED"),
     Reads.Matches to setOf(
