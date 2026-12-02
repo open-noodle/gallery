@@ -67,6 +67,7 @@ import de.opennoodle.gallery.ui.motion.Spring
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -143,10 +144,17 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   val m = remember { ViewerMotion(policy.reduced) }
   val snapshot = session.snapshot
   LaunchedEffect(Unit) { m.first = stage.prepared(opened.row) }
-  if (snapshot == null) {
-    if (session.failed) LaunchedEffect(Unit) { stage.closed(visit) }
+  // A list that is still being read after a start may be empty at first: it is waited for, not taken for one that emptied.
+  val seen = remember { BooleanArray(1) }
+  if (snapshot == null || snapshot.size == 0) {
+    // One that had photos and has none now closes at once (`asset_viewer.page.dart`).
+    LaunchedEffect(session.failed, seen[0]) {
+      if (!session.failed && !seen[0]) delay(FIRST_LIST_MS)
+      stage.closed(visit)
+    }
     return
   }
+  seen[0] = true
   val start = remember { follow(snapshot, opened.row, 0) }
   if (start !is Follow.At) {
     LaunchedEffect(Unit) { stage.closed(visit) }
@@ -489,6 +497,7 @@ internal fun IndexSnapshot.flagsAt(position: Int) = flags.getOrNull(position) ?:
 
 private val PAGE_GAP = 16.dp
 private const val FIRST_PICTURE_MS = 80L
+private const val FIRST_LIST_MS = 10_000L
 internal const val CELL_SIDE = 360
 private const val BACK_PULL = .38f
 private const val BACKDROP_TINT = .2f

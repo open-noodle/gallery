@@ -349,8 +349,12 @@ internal fun Note(text: String, small: Boolean = false) {
 
 @Composable
 internal fun Round(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, on: Boolean = false, onClick: () -> Unit) {
-  IconButton(onClick, Modifier.testTag(tag).semantics { if (on) selected = true }, enabled = enabled) {
-    Icon(icon, label, tint = if (enabled) Color.White else Color.White.copy(.38f))
+  // The label is the button's own, so that one node says what it does.
+  IconButton(onClick, Modifier.testTag(tag).semantics {
+    contentDescription = label
+    if (on) selected = true
+  }, enabled = enabled) {
+    Icon(icon, null, tint = if (enabled) Color.White else Color.White.copy(.38f))
   }
 }
 

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeDown
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AssetKind
@@ -112,6 +113,12 @@ class ViewerScreenTest {
     compose.runOnIdle { scene.timelines.show(photo(5), photo(4), photo(1), photo(2), photo(3)) }
     compose.waitForIdle()
     assertEquals(row(2), scene.stage.opened?.row)
+    // The pages moved with it: the next one is the one after it now.
+    compose.onNodeWithTag("viewer-pages").performTouchInput { swipeLeft() }
+    compose.waitForIdle()
+    assertEquals(row(3), scene.stage.opened?.row)
+    compose.onNodeWithTag("viewer-pages").performTouchInput { swipeRight() }
+    compose.waitForIdle()
     compose.runOnIdle { scene.timelines.show(photo(5), photo(4), photo(1), photo(3)) }
     compose.waitForIdle()
     assertEquals("the one in its place", row(3), scene.stage.opened?.row)
