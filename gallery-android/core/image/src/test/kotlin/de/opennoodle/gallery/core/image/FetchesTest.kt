@@ -167,8 +167,13 @@ class FetchesTest {
     two.cancel()
     test.runCurrent()
     gate.complete(Unit)
-    all(50) { delay(1) }
+    test.runCurrent()
     assertEquals(10, came)
+    var started = 0
+    val held = List(8) { test.launch { fetches.run { started++; awaitForever() } } }
+    test.runCurrent()
+    assertEquals("every place is free again", 6, started)
+    held.forEach { it.cancel() }
   }
 
   private suspend fun awaitForever(): Nothing = kotlinx.coroutines.awaitCancellation()

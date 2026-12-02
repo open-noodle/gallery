@@ -234,6 +234,11 @@ class ImageLoaderTest {
     assertEquals(null, loader.near(cell()))
     assertEquals(0L, thumbnails.size)
     decode = fine
+    preferRemote = true
+    load(cell(photo(device = deviceKey)))
+    decode = { _, _ -> throw ImageError.Undecodable("text") }
+    assertEquals("nor is the phone's for who prefers the server's", null, loader.near(cell(photo(device = deviceKey))))
+    decode = fine
     assertEquals("Thumbnail of the server at 100", load().picture)
   }
 
