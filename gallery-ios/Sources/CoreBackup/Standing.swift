@@ -65,6 +65,7 @@ func backupSentence(
   if totals.waiting > 0 {
     if isUploading { return .uploading(left: totals.waiting) }
     if let reason = reason ?? photos ?? videos { return .waiting(left: totals.waiting, reason: reason) }
+    if totals.handed > 0 { return .uploading(left: totals.waiting) }
     let failing = totals.failing.values.reduce(0, +)
     return failing == totals.waiting ? .failed(failing) : .waiting(left: totals.waiting, reason: nil)
   }

@@ -8,6 +8,7 @@ protocol RunOwner: Sendable {
   func mayUpload(_ loop: Int) async -> Bool
   func uploaded(_ loop: Int) async
   func parallel() async -> Int
+  func handsOver(_ loop: Int) async -> Bool
   func deviceId() async throws -> String
   func prepare(_ session: Session, _ context: UploadContext) async throws
   func room(of account: AccountKey) async -> Int64?
@@ -75,6 +76,7 @@ actor UploadRun {
   private var inARow = 0
   private var outdated = 0
   private var hasRepaired = false
+  private var handed = 0
 
   init(_ context: UploadContext, _ owner: any RunOwner, loop: Int) {
     self.context = context
@@ -109,7 +111,7 @@ actor UploadRun {
     await end()
     let unconfirmed = ((try? await context.journal.accepted(account)) ?? []).contains { $0.relation != .other }
     let look = unconfirmed ? context.now() + context.limits.confirm : nil
-    return RunResult(stop: stop ?? .done, uploaded: uploads, failed: failures, retryAt: [retryAt, look].compactMap(\.self).min())
+    return RunResult(stop: stop ?? .done, uploaded: uploads, failed: failures, retryAt: [retryAt, look].compactMap(\.self).min(), handed: handed)
   }
 
   /// Returns when nothing of it goes on.
@@ -143,6 +145,10 @@ actor UploadRun {
       }
     }
     try await tidy()
+    if let handOver = context.handOver {
+      try await handOver.reconcile(account)
+      if await !owner.handsOver(loop) { try await handOver.takeBackIdle(account) }
+    }
     return nil
   }
 
@@ -159,7 +165,8 @@ actor UploadRun {
       // The server has them by now, or nobody wants them.
       var over: [DeviceKey] = []
       for attempt in try await context.journal.attempts(account) where try await !isNeeded(attempt.device) {
-        over.append(attempt.device)
+        // A sync that ended since brought it: the next time it is adopted.
+        if try await isThere(attempt) == nil { over.append(attempt.device) }
       }
       if !over.isEmpty { try await context.journal.forget(account, over) }
     }
@@ -173,11 +180,8 @@ actor UploadRun {
   /// done all the same.
   private func adopt() async throws {
     guard context.sync.status.value.completedAt != nil else { return }
-    let attempts = try await context.journal.attempts(account).filter { $0.sha1 != nil }
-    let copies = try await context.facts.copies(context.session, attempts.compactMap(\.sha1))
-    for (attempt, copy) in zip(attempts, copies) {
-      guard let sha1 = attempt.sha1, let id = copy.id, let item = try await context.facts.find(attempt.device), item.sha1 == sha1
-      else { continue }
+    for attempt in try await context.journal.attempts(account) {
+      guard let (item, sha1, id, copy) = try await isThere(attempt) else { continue }
       // Its video is still missing.
       if try await context.facts.isWork(context.session, attempt.device) { continue }
       let accepted = Accepted(
@@ -186,6 +190,13 @@ actor UploadRun {
       )
       try await context.journal.accept(account, accepted, [attempt.device], followups(item, accepted))
     }
+  }
+
+  /// What sync says the server has of what was being sent, if the photo still is that.
+  private func isThere(_ attempt: Attempt) async throws -> (item: BackupItem, sha1: Data, id: RemoteId, copy: SyncedCopy)? {
+    guard let sha1 = attempt.sha1, let copy = try await context.facts.copies(context.session, [sha1]).first, let id = copy.id,
+          let item = try await context.facts.find(attempt.device), item.sha1 == sha1 else { return nil }
+    return (item, sha1, id, copy)
   }
 
   private func isNeeded(_ key: DeviceKey) async throws -> Bool {
@@ -208,6 +219,10 @@ actor UploadRun {
       var next: Next = .nothing
       while stop == nil, try await hasPlace {
         guard await owner.mayUpload(loop) else {
+          stopping(.budget)
+          break
+        }
+        if try await holdsEnough() {
           stopping(.budget)
           break
         }
@@ -238,6 +253,14 @@ actor UploadRun {
     }
   }
 
+  /// The system has as much as it is given at once.
+  private func holdsEnough() async throws -> Bool {
+    guard await owner.handsOver(loop) else { return false }
+    let files = try await context.journal.handed(account)
+    return files.count + busy.count >= context.limits.handedFiles
+      || files.reduce(0, { $0 + $1.size }) >= context.limits.handedBytes
+  }
+
   private var isBlocked: Bool { if case .blocked = stop { true } else { false } }
   private var hasPlace: Bool { get async throws { await owner.parallel() > busy.count } }
 
@@ -265,8 +288,8 @@ actor UploadRun {
     } catch {
       return post(job, .journalBroken)
     }
-    let room = await owner.room(of: account)
-    let transfer = Transfer(context: context, job: job, deviceId: deviceId, room: room)
+    let room = await owner.room(of: account), handsOver = await owner.handsOver(loop)
+    let transfer = Transfer(context: context, job: job, deviceId: deviceId, room: room, handsOver: handsOver)
     sending[job.key] = Task { [post] in
       let end = await transfer.run()
       post.yield(.ended(job, end))
@@ -291,6 +314,10 @@ actor UploadRun {
       outdated = 0
       if let left = await owner.room(of: account) { await owner.setRoom(left - bytes, of: account) }
       await owner.uploaded(loop)
+    case .handed:
+      handed += 1
+      inARow = 0
+      context.board.tile(job.item.row, .queued)
     case .failed:
       failures += 1
       inARow = 0
@@ -470,10 +497,20 @@ actor UploadRun {
     if items.isEmpty { return nil }
     let accepted = try await context.journal.accepted(account, items.map { $0.sha1 ?? Data() })
     let attempts = try await context.journal.attempts(account, items.map(\.device))
-    let now = context.now()
+    let now = context.now(), handed = try await context.journal.handed(account), handsOver = await owner.handsOver(loop)
+    let sent = Dictionary(handed.map { ($0.device, $0) }) { first, _ in first }, sentBytes = Set(handed.map(\.sha1))
     for (i, item) in items.enumerated() {
       let isRepair = item.task != .upload
       if !isRepair, accepted[i] != nil { continue }
+      if let file = sent[item.device] {
+        // It was edited since the system has it.
+        guard file.version != item.version else { continue }
+        try await context.handOver?.takeBack(account) { $0.id == file.id }
+      } else if let sha1 = item.sha1, sentBytes.contains(sha1) {
+        continue
+      }
+      // Both take longer than there is.
+      if handsOver, isRepair || item.inCloud && context.kept.get(item.device, item.version) == nil { continue }
       if isBusy(item.device, nil) || ready.contains(where: { $0.key == item.device })
         || wanted.contains(where: { $0.item.device == item.device })
         || batch.contains(where: { $0.device == item.device }) { continue }
@@ -613,13 +650,19 @@ actor UploadRun {
 
   /// Brings to the front of `ready` what the user asked for since.
   private func manual() async throws -> Next? {
-    let now = context.now(), facts = try await gates.now()
+    let now = context.now(), facts = try await gates.now(), handsOver = await owner.handsOver(loop)
+    let handed = Set(try await context.journal.handed(account).map(\.device))
     var jobs: [UploadJob] = []
     for request in try await context.journal.manual(account) where !request.isFailed && jobs.count < context.limits.check {
       let key = request.device
       if isBusy(key, nil) || ready.contains(where: { $0.key == key && $0.kind == .manual })
         || wanted.contains(where: { $0.item.device == key && $0.kind == .manual }) { continue }
       if facts.reason(.manual, request.type) != nil || isResting(key) { continue }
+      if handed.contains(key) {
+        if handsOver { continue }
+        // The user waits for it.
+        try await context.handOver?.takeBack(account) { $0.device == key }
+      }
       if let attempt = try await context.journal.attempts(account, [key]).first ?? nil, !attempt.isDue(now) {
         retry(at: attempt.nextAt)
         continue
@@ -629,6 +672,7 @@ actor UploadRun {
         continue
       }
       guard let sha1 = item.sha1 else {
+        if handsOver { continue }
         if !item.inCloud || mayFetch(item) { want(Wanted(item: item, kind: .manual, network: item.inCloud)) }
         continue
       }
@@ -765,8 +809,14 @@ actor UploadRun {
       again = true
       return
     }
-    if try await ask([UploadJob(item: wanted, kind: job.kind, sha1: sha1, videoAnswer: nil, staged: photo)]) != nil {
-      stopping(.sessionOver)
+    do {
+      if try await ask([UploadJob(item: wanted, kind: job.kind, sha1: sha1, videoAnswer: nil, staged: photo)]) != nil {
+        stopping(.sessionOver)
+      }
+    } catch let error as AppError {
+      // What is on its way goes on all the same. The plan has it now, asks again, and says what is in the way.
+      context.log("the check", error)
+      again = true
     }
   }
 }

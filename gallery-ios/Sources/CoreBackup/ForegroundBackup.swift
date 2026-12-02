@@ -9,6 +9,8 @@ public final class ForegroundBackup: Sendable {
   private let engine: BackupEngine
   private let sessions: any SessionPort
   private let foreground: LiveValue<Bool>
+  /// When the app is left: returns once somebody else holds the uploader, or nobody will. What is on its way then goes on.
+  private let tookOver: @Sendable () async -> Void
   private let work = Mutex<Task<Void, Never>?>(nil)
 
   static let quiet = Duration.milliseconds(500)
@@ -17,7 +19,11 @@ public final class ForegroundBackup: Sendable {
   /// Only trying tells whether they are over.
   static let trouble: Set<BackupReason> = [.serverTrouble, .deviceFull]
 
-  public init(_ engine: BackupEngine, _ sessions: any SessionPort, foreground: LiveValue<Bool>) {
+  public init(
+    _ engine: BackupEngine, _ sessions: any SessionPort, foreground: LiveValue<Bool>,
+    tookOver: @escaping @Sendable () async -> Void = {}
+  ) {
+    self.tookOver = tookOver
     self.engine = engine
     self.sessions = sessions
     self.foreground = foreground
@@ -51,6 +57,7 @@ public final class ForegroundBackup: Sendable {
       if case let .active(active) = sessions.state.value, foreground.value { session = active }
       if seen == .some(session) { continue }
       seen = .some(session)
+      if session == nil, running != nil, !foreground.value { await tookOver() }
       running?.cancel()
       await running?.value
       running = session.map { session in Task { [self] in await keepRunning(session) } }

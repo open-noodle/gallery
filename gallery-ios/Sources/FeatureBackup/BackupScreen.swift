@@ -1,0 +1,307 @@
+import CoreAPI
+import CoreModel
+import GalleryStrings
+import SwiftUI
+import UIDesign
+import UIMotion
+
+/// Where the backup screens lead.
+public enum BackupRoute: Hashable, Sendable {
+  case albums, options, verify, runs, uploads
+  case photos(BackupGroup)
+}
+
+/// What the app does for these screens: show an album's or a photo's place elsewhere, and album sync (32), where there is one.
+public struct BackupLinks {
+  let openAlbum: (DeviceAlbum) -> Void
+  let openPhoto: (StandingPhoto) -> Void
+  let albumSync: (() -> Void)?
+  let signIn: () -> Void
+  let approveNetwork: () -> Void
+
+  public init(
+    openAlbum: @escaping (DeviceAlbum) -> Void, openPhoto: @escaping (StandingPhoto) -> Void, albumSync: (() -> Void)? = nil,
+    signIn: @escaping () -> Void = {}, approveNetwork: @escaping () -> Void = {}
+  ) {
+    self.openAlbum = openAlbum
+    self.openPhoto = openPhoto
+    self.albumSync = albumSync
+    self.signIn = signIn
+    self.approveNetwork = approveNetwork
+  }
+}
+
+/// Backup, as one sentence that is true, what is in its way, and what there is to look at (10.1 to 10.10). For a navigation
+/// stack of the app's.
+public struct BackupScreen: View {
+  @State private var model: BackupModel
+  @State private var path: [BackupRoute] = []
+  private let links: BackupLinks
+  @Environment(\.strings) private var tr
+
+  public init(_ model: BackupModel, links: BackupLinks) {
+    _model = State(initialValue: model)
+    self.links = links
+  }
+
+  public var body: some View {
+    NavigationStack(path: $path) {
+      content
+        .navigationDestination(for: BackupRoute.self) { route in destination(route) }
+    }
+    .task { await model.follow() }
+  }
+
+  @ViewBuilder private var content: some View {
+    let said = model.said
+    if said.kind == .notSetUp {
+      FirstRunView(model: model) { path.append(.albums) }
+    } else {
+      StatusView(model: model, said: said, links: links) { path.append($0) }
+    }
+  }
+
+  @ViewBuilder private func destination(_ route: BackupRoute) -> some View {
+    switch route {
+    case .albums: AlbumSelectionScreen(model.ports.catalog, AlbumSelectionModel(model.ports.catalog, model.account ?? none), openAlbum: links.openAlbum)
+    case .options: OptionsScreen(model: model, albumSync: links.albumSync)
+    case .verify: VerifyScreen(model: model)
+    case .runs: RunsScreen(model: model)
+    case .uploads: UploadsScreen(model: model)
+    case let .photos(group): PhotosScreen(model: model, group: group, openPhoto: links.openPhoto)
+    }
+  }
+
+  private var none: AccountKey { AccountKey(userId: RemoteId(high: 0, low: 0), local: "") }
+}
+
+// The status
+
+struct StatusView: View {
+  let model: BackupModel
+  let said: Said
+  let links: BackupLinks
+  let open: (BackupRoute) -> Void
+  @Environment(\.strings) private var tr
+  @Environment(\.motionPolicy) private var policy
+
+  var body: some View {
+    List {
+      Section { Hero(model: model, said: said, open: open) }
+      ForEach(model.problems, id: \.self) { problem in
+        Section { ProblemCard(problem: problem, model: model, links: links) }
+      }
+      if !(model.situation.status?.running ?? []).isEmpty {
+        Section(tr(S.backup_on_their_way)) {
+          ForEach(model.situation.status?.running ?? [], id: \.device) { RunningRow(upload: $0) }
+          Button(tr(S.upload_details)) { open(.uploads) }.accessibilityIdentifier("uploads")
+        }
+      }
+      if let totals = model.situation.status?.totals, ![.noPhotoAccess, .signedOut, .sessionEnded].contains(said.kind) {
+        let groups = BackupGroup.allCases.filter { count($0, totals) > 0 }
+        if !groups.isEmpty {
+          Section {
+            ForEach(groups, id: \.self) { group in
+              Button { open(.photos(group)) } label: {
+                HStack {
+                  VStack(alignment: .leading, spacing: 2) {
+                    Text(tr.title(group))
+                    Text(tr.sub(group)).font(.footnote).foregroundStyle(.secondary)
+                  }
+                  Spacer(minLength: 8)
+                  Text(count(group, totals).formatted(.number.locale(tr.locale.locale))).foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+              }
+              .foregroundStyle(.primary)
+              .accessibilityIdentifier("group-\(group.rawValue)")
+            }
+          }
+        }
+      }
+      Section {
+        Button { open(.albums) } label: {
+          LabeledContent(tr(S.backup_what), value: albumsLine)
+        }
+        .foregroundStyle(.primary)
+        .accessibilityIdentifier("albums")
+        Button(tr(S.backup_options)) { open(.options) }.accessibilityIdentifier("options")
+        Button(tr(S.backup_check)) { open(.verify) }.accessibilityIdentifier("verify")
+        if !model.situation.report.runs.isEmpty { Button(tr(S.backup_runs)) { open(.runs) }.accessibilityIdentifier("runs") }
+      }
+    }
+    .formWidth()
+    .navigationTitle(tr(S.backup_controller_page_backup))
+    .inlineTitle()
+    .animation(policy.fade(Motion.base), value: said.kind)
+    .keepsScreenOn()
+  }
+
+  private var albumsLine: String {
+    let chosen = model.situation.chosen
+    guard let first = chosen.first else { return tr(S.backup_nothing_chosen) }
+    return chosen.count == 1 ? first.name : "\(first.name) +\(chosen.count - 1)"
+  }
+}
+
+extension Tone {
+  var color: Color {
+    switch self {
+    case .good: .green
+    case .busy: .accentColor
+    case .quiet: .secondary
+    case .warn: .orange
+    case .bad: .red
+    }
+  }
+}
+
+extension Said {
+  var symbol: String {
+    switch kind {
+    case .loading, .looking, .checking: "arrow.triangle.2.circlepath.icloud"
+    case .signedOut, .sessionEnded: "person.crop.circle.badge.xmark"
+    case .notSetUp, .uploading, .handed: "icloud.and.arrow.up"
+    case .off, .away, .awayWaiting, .awaySince, .awayDone, .quotaFull, .serverTrouble, .wrongServer: "icloud.slash"
+    case .noPhotoAccess, .onlyPicked, .nothingChosen, .empty: "photo.on.rectangle"
+    case .deviceFull: "externaldrive.badge.exclamationmark"
+    case .localNetwork, .newNetwork: "wifi.router"
+    case .cannotRead: "arrow.down.app"
+    case .indexFailed, .unread, .failed: "exclamationmark.circle"
+    case .wiFi, .partWiFi: "wifi.slash"
+    case .stale: "clock.arrow.circlepath"
+    case .preparing: "hourglass"
+    case .queued: "clock"
+    case .inCloud: "icloud.and.arrow.down"
+    case .confirming: "checkmark.icloud"
+    case .needsAttention: "exclamationmark.triangle"
+    case .trashed: "trash"
+    case .some, .kept, .done: "checkmark.circle.fill"
+    }
+  }
+}
+
+private struct Hero: View {
+  let model: BackupModel
+  let said: Said
+  let open: (BackupRoute) -> Void
+  @State private var isBusy = false
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    let now = model.situation.now
+    VStack(spacing: 12) {
+      Image(systemName: said.symbol)
+        .font(.system(size: 44, weight: .semibold))
+        .foregroundStyle(said.kind.tone.color)
+        .accessibilityHidden(true)
+      Text(tr.sentence(said, now))
+        .font(.title3.weight(.semibold))
+        .multilineTextAlignment(.center)
+        .accessibilityIdentifier("sentence")
+        .accessibilityAddTraits(.isHeader)
+      if let detail = detail(now) {
+        Text(detail).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).accessibilityIdentifier("detail")
+      }
+      if let progress = said.progress, said.kind.tone != .good {
+        ProgressView(value: progress).accessibilityLabel(tr.sentence(said, now))
+      }
+      if let remedy = said.remedy {
+        Button {
+          Task {
+            isBusy = true
+            await act(remedy)
+            isBusy = false
+          }
+        } label: {
+          Text(tr.label(remedy)).frame(maxWidth: .infinity, minHeight: 32)
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(isBusy)
+        .accessibilityIdentifier("remedy-\(remedy.rawValue)")
+      }
+      if case .inFront = model.begun { Text(tr(S.backup_detail_keep_open)).font(.footnote).foregroundStyle(.secondary) }
+    }
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, 8)
+    .accessibilityElement(children: .contain)
+  }
+
+  private func detail(_ now: Int64) -> String? {
+    let speed = model.situation.status?.running.reduce(0) { $0 + $1.speed } ?? 0
+    var parts = [tr.detail(said, now, carriesOn: model.situation.carriesOn)].compactMap(\.self)
+    if said.kind == .uploading, speed > 0 {
+      parts.append(tr(S.backup_speed, ["speed": .text(Int64(speed).formatted(.byteCount(style: .file)))]))
+    }
+    return parts.isEmpty ? nil : parts.joined(separator: " ")
+  }
+
+  private func act(_ remedy: Remedy) async {
+    switch remedy {
+    case .turnOn: await model.turnOn(true)
+    case .backUpNow: await model.backUpNow()
+    case .tryNow: await model.tryNow()
+    case .chooseAlbums: open(.albums)
+    case .options: open(.options)
+    case .seeFailed: open(.photos(.failed))
+    case .seeAttention: open(.photos(.needsAttention))
+    case .seeTrash: open(.photos(.trash))
+    }
+  }
+}
+
+private struct ProblemCard: View {
+  let problem: Problem
+  let model: BackupModel
+  let links: BackupLinks
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    let words = tr.words(problem, model.situation)
+    VStack(alignment: .leading, spacing: 6) {
+      Notice(words.title, problem.isBad ? .problem : .warning)
+        .font(.headline)
+      Text(words.text).font(.subheadline).foregroundStyle(.secondary)
+      if let button = words.button {
+        Button(button) { Task { await fix() } }.accessibilityIdentifier("fix-\(problem.rawValue)")
+      }
+    }
+    .accessibilityIdentifier("problem-\(problem.rawValue)")
+  }
+
+  private func fix() async {
+    switch problem {
+    case .signedOut: links.signIn()
+    case .noPhotos: await model.ports.catalog.requestAccess()
+    case .onlyPicked: await model.ports.catalog.pickMore()
+    case .newNetwork: links.approveNetwork()
+    case .server, .storageFull, .index: await model.tryNow()
+    case .notices: await model.ports.device.askForNotices()
+    case .localNetwork, .backgroundRefresh, .updateApp, .heldPart, .quota: model.ports.device.openSettings()
+    case .wrongServer, .lowPower: break
+    }
+  }
+}
+
+struct RunningRow: View {
+  let upload: RunningUpload
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 4) {
+      Text(upload.name).lineLimit(1).truncationMode(.middle)
+      switch upload.step {
+      case .preparing: ProgressView().progressViewStyle(LinearProgressViewStyle())
+      case let .fetching(fraction):
+        ProgressView(value: fraction) { Text(tr(S.downloading_from_icloud)).font(.footnote) }
+      case .sending, .sendingVideo:
+        ProgressView(value: upload.total.map { $0 > 0 ? min(1, Double(upload.sent) / Double($0)) : 0 } ?? 0)
+        if let total = upload.total {
+          Text("\(total.formatted(.byteCount(style: .file))) · \(Int64(upload.speed).formatted(.byteCount(style: .file)))/s")
+            .font(.footnote).foregroundStyle(.secondary)
+        }
+      }
+    }
+    .accessibilityElement(children: .combine)
+  }
+}

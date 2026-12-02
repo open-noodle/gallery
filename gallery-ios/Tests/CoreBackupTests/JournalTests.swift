@@ -247,8 +247,8 @@ struct JournalTests {
     let id = try await journal.deviceId()
     await journal.close()
     let sql = try JournalSql(path: path)
-    try sql.script("PRAGMA user_version = 2")
-    await #expect(throws: NewerJournal(found: 2)) { _ = try await Journal.open(path: path) }
+    try sql.script("PRAGMA user_version = 3")
+    await #expect(throws: NewerJournal(found: 3)) { _ = try await Journal.open(path: path) }
     #expect(try sql.single("SELECT device_id FROM install") { $0.text(0) } == id)
   }
 
@@ -313,9 +313,62 @@ struct JournalTests {
       try sql.query("SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite%' ORDER BY name") {
         $0.text(0)
       } == [
-      "accepted", "account", "attempt", "followup", "install", "manual",
+      "accepted", "account", "attempt", "followup", "handed", "install", "manual", "run",
     ])
-    #expect(try sql.long("PRAGMA user_version") == 1 && sql.long("PRAGMA integrity_check") == 0)
+    #expect(try sql.long("PRAGMA user_version") == 2 && sql.long("PRAGMA integrity_check") == 0)
     #expect(try sql.single("PRAGMA journal_mode") { $0.text(0) } == "wal")
+  }
+
+  /// What was there before 9b stays.
+  @Test func aJournalOfAnEarlierVersionIsBroughtUpToDate() async throws {
+    let folder = Folder(), path = folder.url.appendingPathComponent("j").path
+    var sql: JournalSql? = try JournalSql(path: path)
+    try sql?.script(journalSchemas[0] + """
+      PRAGMA user_version = 1;
+      INSERT INTO install VALUES (1, 'this one');
+      INSERT INTO account (user_id, local, is_on, videos_on_cellular) VALUES ('\(anna.userId)', '\(anna.local)', 1, 1);
+      INSERT INTO attempt VALUES (1, 'key', '{}', x'0102030405060708090a0b0c0d0e0f1011121314', 'r', 'checking', 2, 1, 5, 6, 'failed', 'x');
+      """)
+    sql = nil
+    let journal = try await Journal.open(path: path)
+    #expect(try await journal.deviceId() == "this one")
+    #expect(try await journal.settings(anna) == BackupSettings(isOn: true, rules: NetworkRules(videosOnCellular: true)))
+    #expect(try await journal.attempts(anna).map(\.tries) == [2])
+    #expect(try await journal.health(anna) == (nil, nil))
+    await journal.close()
+    #expect(try JournalSql(path: path).long("PRAGMA user_version") == 2)
+  }
+
+  @Test func runsAreKeptWithWhyTheyEndedAndOnlyTheLast() async throws {
+    try await journal { journal async throws in
+      let one = try await journal.runBegan(anna, .refresh, conditions: "wifi", now: 1)
+      try await journal.runEnded(one, RunEnd(.blocked, "noWiFi"), RunResult(stop: .done, uploaded: 1, failed: 2, handed: 3), now: 9)
+      let two = try await journal.runBegan(anna, .processing, conditions: "", now: 10)
+      var runs = try await journal.runs(anna, limit: 5)
+      #expect(runs.map(\.kind) == [.processing, .refresh] && runs[0].end == nil)
+      #expect(runs[1].end == RunEnd(.blocked, "noWiFi") && runs[1].endedAt == 9 && runs[1].conditions == "wifi")
+      #expect((runs[1].uploaded, runs[1].failed, runs[1].handed) == (1, 2, 3))
+      try await journal.runsDied(before: two)
+      #expect(try await journal.runs(anna, limit: 1)[0].end == nil, "not one of this process")
+      try await journal.runsDied(before: .max)
+      #expect(try await journal.runs(anna, limit: 1)[0].end?.why == .died)
+      for n in 0..<120 { _ = try await journal.runBegan(anna, .woken, conditions: "", now: Int64(n)) }
+      runs = try await journal.runs(anna, limit: 1000)
+      #expect(runs.count == 101 && runs[0].beganAt == 119)
+    }
+  }
+
+  @Test func sinceWhenBackupIsOnIsKnownUntilItIsTurnedOff() async throws {
+    try await journal { journal async throws in
+      try await journal.choose(anna, BackupSettings(isOn: true), now: 5)
+      try await journal.choose(anna, BackupSettings(isOn: true, rules: NetworkRules(photosOnCellular: true)), now: 7)
+      #expect(try await journal.health(anna) == (nil, 5))
+      try await journal.good(anna, at: 8)
+      #expect(try await journal.health(anna) == (8, 5))
+      try await journal.choose(anna, BackupSettings(isOn: false), now: 9)
+      #expect(try await journal.health(anna).onSince == nil)
+      try await journal.choose(anna, BackupSettings(isOn: true), now: 10)
+      #expect(try await journal.health(anna) == (8, 10))
+    }
   }
 }

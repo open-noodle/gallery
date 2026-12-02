@@ -22,6 +22,9 @@ public struct UploadLimits: Sendable {
   public var fetchedAhead = 2
   /// When to look again for what sync has not brought yet.
   public var confirm: Int64 = 60_000
+  /// What the system is given at most, all in all: what it holds nobody else sends.
+  public var handedFiles = 50
+  public var handedBytes: Int64 = 1 << 30
 
   public init() {}
 }
@@ -73,6 +76,8 @@ enum Sent: Hashable, Sendable {
 enum UploadEnd: Hashable, Sendable {
   /// So many bytes.
   case uploaded(Int64)
+  /// The system sends it.
+  case handed
   case failed, outdated, trouble, withdrawn, quota, unauthorized, noServer, networkCosts, noAccess, journalBroken, sessionOver
   /// The account has no room for so many bytes.
   case noRoom(Int64)
@@ -102,6 +107,7 @@ final class UploadContext: Sendable {
   let steps: Steps
   let log: @Sendable (String, (any Error)?) -> Void
   let following: AsyncLock
+  let handOver: HandOver?
 
   init(
     session: Session, server: BackupServer, sessions: any SessionPort, facts: any BackupFacts, device: any DeviceCatalog,
@@ -109,7 +115,7 @@ final class UploadContext: Sendable {
     gates: Gates,
     board: UploadBoard, limits: UploadLimits, clock: any Clock<Duration>, now: @escaping @Sendable () -> Int64,
     steps: @escaping Steps,
-    log: @escaping @Sendable (String, (any Error)?) -> Void, following: AsyncLock
+    log: @escaping @Sendable (String, (any Error)?) -> Void, following: AsyncLock, handOver: HandOver?
   ) {
     self.session = session
     self.server = server
@@ -130,6 +136,7 @@ final class UploadContext: Sendable {
     self.steps = steps
     self.log = log
     self.following = following
+    self.handOver = handOver
   }
 
   var account: AccountKey { session.account }

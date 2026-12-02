@@ -194,8 +194,10 @@ actor JournalFile {
       PRAGMA busy_timeout = 5000;
       """)
     let found = Int(try sql.long("PRAGMA user_version"))
-    if found > 1 { throw NewerJournal(found: found) }
-    if found == 0 { try sql.transaction { try sql.script(journalSchema + "\nPRAGMA user_version = 1;") } }
+    if found > journalSchemas.count { throw NewerJournal(found: found) }
+    for (i, schema) in journalSchemas.enumerated().dropFirst(found) {
+      try sql.transaction { try sql.script(schema + "\nPRAGMA user_version = \(i + 1);") }
+    }
     self.sql = sql
   }
 
@@ -223,7 +225,10 @@ actor JournalFile {
   }
 }
 
-private let journalSchema = """
+/// Each brings the one before it up to date. One that was released is never edited.
+let journalSchemas = [schema1, schema2]
+
+private let schema1 = """
   -- What cannot be derived (4.5). Everything but the install's own id belongs to one account. Ids are text, times epoch
   -- milliseconds, a device photo is its local identifier, a version its JSON.
 
@@ -306,4 +311,47 @@ private let journalSchema = """
     detail TEXT,
     UNIQUE (account, device)
   ) STRICT;
+  """
+
+private let schema2 = """
+  -- Files the system sends while the app may not run (9b). The photo's attempt is 'checking' meanwhile: nobody knows. A row
+  -- without a task of the system's is one whose answer nobody got.
+  CREATE TABLE handed (
+    id TEXT PRIMARY KEY,
+    account INTEGER NOT NULL REFERENCES account (id) ON DELETE CASCADE,
+    device TEXT NOT NULL,
+    version TEXT NOT NULL,
+    -- The photo's, and those of the file that is sent, which may be the video of a Live Photo.
+    sha1 BLOB NOT NULL CHECK (length(sha1) = 20),
+    sent BLOB NOT NULL CHECK (length(sent) = 20),
+    part TEXT NOT NULL CHECK (part IN ('photo', 'pairedVideo')),
+    -- What the photo is an edit of.
+    previous BLOB,
+    size INTEGER NOT NULL,
+    video INTEGER NOT NULL CHECK (video IN (0, 1)),
+    manual INTEGER NOT NULL CHECK (manual IN (0, 1)),
+    any_network INTEGER NOT NULL CHECK (any_network IN (0, 1)),
+    began_at INTEGER NOT NULL,
+    UNIQUE (account, device)
+  ) STRICT;
+
+  -- What ran while no screen was up, and why it ended.
+  CREATE TABLE run (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    account INTEGER NOT NULL REFERENCES account (id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    began_at INTEGER NOT NULL,
+    -- What the device was like, in plain words.
+    conditions TEXT NOT NULL,
+    ended_at INTEGER,
+    why TEXT,
+    detail TEXT,
+    uploaded INTEGER NOT NULL DEFAULT 0,
+    handed INTEGER NOT NULL DEFAULT 0,
+    failed INTEGER NOT NULL DEFAULT 0
+  ) STRICT;
+
+  -- When all that is selected was last backed up, and when backup was turned on.
+  ALTER TABLE account ADD COLUMN good_at INTEGER;
+  ALTER TABLE account ADD COLUMN on_since INTEGER;
   """

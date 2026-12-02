@@ -24,6 +24,8 @@ public final class Journal: Sendable {
     return Journal(file, steps)
   }
 
+  private func read<T: Sendable>(_ body: @Sendable (JournalSql) throws -> T) async throws -> T { try await file.read(body) }
+
   private func write<T: Sendable>(_ what: String, _ body: @Sendable (JournalSql) throws -> T) async throws -> T {
     await steps("journal \(what): before")
     let (result, changed) = try await file.write(body)
@@ -49,11 +51,14 @@ public final class Journal: Sendable {
     }
   }
 
-  func choose(_ account: AccountKey, _ settings: BackupSettings) async throws {
+  func choose(_ account: AccountKey, _ settings: BackupSettings, now: Int64 = 0) async throws {
     try await write("choose") { sql in
       try sql.execute(
-        "UPDATE account SET is_on = ?2, photos_on_cellular = ?3, videos_on_cellular = ?4 WHERE id = ?1", sql.account(account),
-        settings.isOn, settings.rules.photosOnCellular, settings.rules.videosOnCellular
+        """
+        UPDATE account SET photos_on_cellular = ?3, videos_on_cellular = ?4, is_on = ?2,
+          on_since = CASE WHEN NOT ?2 THEN NULL WHEN is_on = 1 THEN coalesce(on_since, ?5) ELSE ?5 END
+        WHERE id = ?1
+        """, sql.account(account), settings.isOn, settings.rules.photosOnCellular, settings.rules.videosOnCellular, now
       )
     }
   }
@@ -164,13 +169,14 @@ public final class Journal: Sendable {
     }
   }
 
-  /// Tries of long ago, of photos that are gone. One that still waits begins anew.
+  /// Tries of long ago, of photos that are gone. One that still waits begins anew. Not those of which nobody knows whether the
+  /// server has the photo: what is to be done after an upload hangs on them, and a withdrawn one has no time at all.
   func prune(_ account: AccountKey, before: Int64) async throws {
     try await write("prune") { sql in
       try sql.execute(
         """
         DELETE FROM attempt
-        WHERE account = ?1 AND phase NOT IN ('reading', 'video', 'sending') AND failed_at < ?2 AND next_at < ?2
+        WHERE account = ?1 AND phase NOT IN ('reading', 'video', 'sending', 'checking') AND failed_at < ?2 AND next_at < ?2
         """, sql.known(account), before
       )
     }
@@ -214,11 +220,12 @@ public final class Journal: Sendable {
   /// The server has these bytes, as `accepted` says: the attempts of `keys` are over, what is to do for it is written down, and
   /// the manual requests for `keys` are answered. Returns those.
   @discardableResult
-  func accept(_ account: AccountKey, _ accepted: Accepted, _ keys: [DeviceKey], _ followups: [Followup]) async throws
-    -> [ManualRequest]
-  {
+  func accept(
+    _ account: AccountKey, _ accepted: Accepted, _ keys: [DeviceKey], _ followups: [Followup], handed: String? = nil
+  ) async throws -> [ManualRequest] {
     try await write("accept") { sql in
       let id = try sql.account(account)
+      if let handed { try sql.execute("DELETE FROM handed WHERE id = ?1", handed) }
       try sql.execute(
         """
         INSERT INTO accepted VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, NULL)
@@ -360,6 +367,126 @@ public final class Journal: Sendable {
       }
     }
   }
+}
+
+// What the system sends, and what runs without a screen
+
+extension Journal {
+  /// Before the system is given the file. Nobody knows how it ends until the system says so.
+  func hand(_ file: HandedFile) async throws {
+    try await write("hand") { sql in
+      let id = try sql.account(file.account), device = file.device.localIdentifier
+      try sql.execute(
+        """
+        INSERT INTO attempt VALUES (?1, ?2, ?3, ?4, ?5, 'checking', 0, 0, 0, 0, NULL, NULL)
+        ON CONFLICT (account, device) DO UPDATE SET version = ?3, sha1 = ?4, request_id = ?5, phase = 'checking',
+          tries = CASE WHEN version = ?3 THEN tries ELSE 0 END
+        """, id, device, text(file.version), file.sha1, file.id
+      )
+      try sql.execute(
+        "INSERT INTO handed VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)", file.id, id, device,
+        text(file.version), file.sha1, file.sent, file.part.rawValue, file.previous, file.size, file.type == .video,
+        file.kind == .manual, file.onAnyNetwork, file.beganAt
+      )
+    }
+  }
+
+  func handed(_ account: AccountKey) async throws -> [HandedFile] {
+    try await read { sql in
+      try sql.query("\(handedColumns) WHERE h.account = ?1 ORDER BY h.began_at", sql.known(account), row: handedRow)
+    }
+  }
+
+  /// Of every account.
+  func handedIds() async throws -> Set<String> {
+    try await read { Set(try $0.query("SELECT id FROM handed") { $0.text(0) }) }
+  }
+
+  func handed(_ id: String) async throws -> HandedFile? {
+    try await read { try $0.single("\(handedColumns) WHERE h.id = ?1", id, row: handedRow) }
+  }
+
+  /// The system has them no more. Their photos are asked about before they are sent again.
+  func takeBack(_ ids: [String]) async throws {
+    if ids.isEmpty { return }
+    try await write("take back") { sql in for id in ids { try sql.execute("DELETE FROM handed WHERE id = ?1", id) } }
+  }
+
+  func runBegan(_ account: AccountKey, _ kind: RunKind, conditions: String, now: Int64) async throws -> Int64 {
+    try await write("run") { sql in
+      let id = try sql.account(account)
+      try sql.execute(
+        "DELETE FROM run WHERE account = ?1 AND id <= (SELECT max(id) FROM run WHERE account = ?1) - ?2", id, keptRuns)
+      return try sql.long(
+        "INSERT INTO run (account, kind, began_at, conditions) VALUES (?1, ?2, ?3, ?4) RETURNING id", id, kind.rawValue, now,
+        conditions
+      )
+    }
+  }
+
+  func runEnded(_ run: Int64, _ end: RunEnd, _ result: RunResult, now: Int64) async throws {
+    try await write("run ended") { sql in
+      try sql.execute(
+        "UPDATE run SET ended_at = ?2, why = ?3, detail = ?4, uploaded = ?5, handed = ?6, failed = ?7 WHERE id = ?1", run, now,
+        end.why.rawValue, end.detail, result.uploaded, result.handed, result.failed
+      )
+    }
+  }
+
+  /// Those of another process that nobody ended.
+  func runsDied(before id: Int64) async throws {
+    try await write("runs died") { try $0.execute("UPDATE run SET why = 'died' WHERE why IS NULL AND id < ?1", id) }
+  }
+
+  /// The newest first.
+  func runs(_ account: AccountKey, limit: Int) async throws -> [BackgroundRun] {
+    try await read { sql in
+      try sql.query(
+        """
+        SELECT id, kind, began_at, conditions, ended_at, why, detail, uploaded, handed, failed FROM run WHERE account = ?1
+        ORDER BY id DESC LIMIT ?2
+        """, sql.known(account), limit
+      ) { row in
+        BackgroundRun(
+          id: row.long(0), kind: RunKind(rawValue: row.text(1)) ?? .refresh, beganAt: row.long(2), conditions: row.text(3),
+          endedAt: row.longOrNil(4),
+          end: row.textOrNil(5).map { RunEnd(RunEnded(rawValue: $0) ?? .failed, row.textOrNil(6)) }, uploaded: row.int(7),
+          handed: row.int(8), failed: row.int(9)
+        )
+      }
+    }
+  }
+
+  func good(_ account: AccountKey, at: Int64) async throws {
+    try await write("good") { try $0.execute("UPDATE account SET good_at = ?2 WHERE id = ?1", $0.account(account), at) }
+  }
+
+  /// When all was last backed up, and since when backup is on.
+  func health(_ account: AccountKey) async throws -> (goodAt: Int64?, onSince: Int64?) {
+    try await read { sql in
+      try sql.single("SELECT good_at, on_since FROM account WHERE id = ?1", sql.known(account)) {
+        ($0.longOrNil(0), $0.longOrNil(1))
+      } ?? (nil, nil)
+    }
+  }
+}
+
+/// How many runs are remembered for each account.
+private let keptRuns = 100
+
+private let handedColumns = """
+  SELECT h.id, a.user_id, a.local, h.device, h.version, h.sha1, h.sent, h.part, h.previous, h.size, h.video, h.manual,
+    h.any_network, h.began_at
+  FROM handed h JOIN account a ON a.id = h.account
+  """
+
+private func handedRow(_ row: JournalRow) -> HandedFile {
+  HandedFile(
+    id: row.text(0), account: AccountKey(userId: row.id(1), local: row.text(2)), device: DeviceKey(row.text(3)),
+    version: version(row.text(4)), sha1: row.blob(5), sent: row.blob(6), part: OriginalPart(rawValue: row.text(7)) ?? .photo,
+    previous: row.blobOrNil(8), size: row.long(9), type: row.bool(10) ? .video : .image,
+    kind: row.bool(11) ? .manual : .automatic, onAnyNetwork: row.bool(12), beganAt: row.long(13)
+  )
 }
 
 /// What the end of a session clears of the journal (Android 4.4, rule 9): that backup is on. The rest belongs to the account and

@@ -4,6 +4,19 @@ import CoreModel
 import Foundation
 import Synchronization
 
+/// What it takes to hand files to the system. `folder` is ours alone, and not in backups.
+public struct HandOverParts: Sendable {
+  let uploads: any BackgroundUploads
+  let folder: URL
+  let freeSpace: @Sendable () -> Int64
+
+  public init(_ uploads: any BackgroundUploads, folder: URL, freeSpace: @escaping @Sendable () -> Int64) {
+    self.uploads = uploads
+    self.folder = folder
+    self.freeSpace = freeSpace
+  }
+}
+
 /// What the engine is made of.
 public struct BackupParts: Sendable {
   let sessions: any SessionPort
@@ -16,6 +29,8 @@ public struct BackupParts: Sendable {
   let staging: Staging
   let network: LiveValue<DeviceNetwork>
   public var limits = UploadLimits()
+  /// Nil: everything is sent by the app itself.
+  public var handOver: HandOverParts?
   public var clock: any Clock<Duration> = ContinuousClock()
   /// Epoch milliseconds.
   public var now: @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
@@ -53,6 +68,11 @@ public actor BackupEngine: Backup, RunOwner {
   nonisolated let kept = Kept()
   private nonisolated let following = AsyncLock()
   private nonisolated let settler: Settler
+  nonisolated let handOver: HandOver?
+  /// What runs before the system is told that all it said was heard.
+  nonisolated let onHeard = Box<(@Sendable () async -> Void)?>(nil)
+  /// Who holds the uploader.
+  nonisolated let heldFor = LiveValue<Set<RunReason>>([])
   private var watching: [Task<Void, Never>] = []
 
   private struct Holder {
@@ -93,6 +113,10 @@ public actor BackupEngine: Backup, RunOwner {
       facts: parts.facts, device: parts.device, sync: parts.sync, journal: parts.journal, now: parts.now, steps: parts.steps,
       log: parts.log
     )
+    handOver = parts.handOver.map {
+      HandOver(
+        $0.uploads, $0.folder, parts.journal, freeSpace: $0.freeSpace, now: parts.now, steps: parts.steps, log: parts.log)
+    }
     parts.staging.sweep()
   }
 
@@ -119,6 +143,18 @@ public actor BackupEngine: Backup, RunOwner {
         }
       },
       Task { [weak self, running = board.running] in for await _ in running.values() { await self?.showRunning() } },
+      Task { [weak self, handOver] in
+        guard let handOver else { return }
+        for await event in handOver.uploads.events() {
+          guard let self else { return }
+          switch event {
+          case let .answer(answer): await handOver.answered(answer, self)
+          case let .finished(done):
+            await onHeard.value?()
+            done()
+          }
+        }
+      },
     ]
   }
 
@@ -186,7 +222,10 @@ public actor BackupEngine: Backup, RunOwner {
     for holder in holders.values where holder.loop == id { holder.result.finish(.success(result)) }
   }
 
-  private func whoRuns() { gates.moves.update { $0 += 1 } }
+  private func whoRuns() {
+    heldFor.set(Set(holders.values.map(\.reason)))
+    gates.moves.update { $0 += 1 }
+  }
 
   private func context(_ session: Session) -> UploadContext {
     UploadContext(
@@ -196,7 +235,7 @@ public actor BackupEngine: Backup, RunOwner {
       staging: parts.staging,
       kept: kept, gates: gates, board: board, limits: parts.limits, clock: parts.clock, now: parts.now, steps: parts.steps,
       log: parts.log,
-      following: following
+      following: following, handOver: handOver
     )
   }
 
@@ -222,7 +261,75 @@ public actor BackupEngine: Backup, RunOwner {
 
   func uploaded(_ loop: Int) { for id in holders.keys where holders[id]?.loop == loop { holders[id]?.uploads += 1 } }
 
-  func parallel() -> Int { holders.values.contains { $0.reason == .front } ? parts.limits.inFront : parts.limits.inBackground }
+  func parallel() -> Int {
+    holders.values.contains { $0.reason == .front || $0.reason == .continued } ? parts.limits.inFront : parts.limits.inBackground
+  }
+
+  /// Whoever has the time sends by itself.
+  func handsOver(_ loop: Int) -> Bool {
+    let mine = holders.values.filter { $0.loop == loop }
+    return handOver != nil && !mine.isEmpty && mine.allSatisfy { $0.reason == .handOver }
+  }
+
+  /// The system has sent a file.
+  func answered(_ file: HandedFile, _ answer: ServerAnswer) async {
+    let parts = parts, account = file.account, journal = parts.journal
+    do {
+      guard let session = active, session.account == account else { return try await journal.takeBack([file.id]) }
+      let outcome = try await parts.sessions.run(session, work: { answer }) { [self] answer in
+        try await note(file, answer)
+      }
+      if outcome == .dropped { try await journal.takeBack([file.id]) }
+    } catch {
+      parts.log("an answer to what the system sent", error)
+    }
+    gates.moves.update { $0 += 1 }
+  }
+
+  /// As `Transfer` does, for what nobody waited for. The video of a Live Photo is found by the check of its photo, which goes
+  /// next; one that did not arrive is sent with it.
+  private func note(_ file: HandedFile, _ answer: ServerAnswer) async throws {
+    let account = file.account, key = file.device, journal = parts.journal, now = parts.now()
+    let row = try await parts.facts.find(key)?.row
+    func fail(
+      _ error: UploadError, _ phase: AttemptPhase, _ text: String? = nil,
+      wait: @escaping @Sendable (_ tries: Int, _ changes: Int) -> Int64
+    ) async throws {
+      try await journal.failed(
+        account, key, file.version, sha1: file.sha1, phase: phase, error, text, now: now, wait: wait)
+      if let row { board.tile(row, .failed) }
+    }
+    switch answer {
+    case let .taken(id, isCreated):
+      if file.part == .pairedVideo { break }
+      let accepted = Accepted(
+        sha1: file.sha1, id: id, relation: isCreated ? .same : .unknown, isTrashed: false, acceptedAt: now,
+        syncedAt: parts.sync.status.value.completedAt, absentAt: nil
+      )
+      let followups: [Followup] = (file.previous.flatMap { $0 == file.sha1 ? nil : [.stack(previous: $0)] } ?? []) + [.remember(key)]
+      try await journal.accept(account, accepted, [key], followups, handed: file.id)
+      kept.drop(key)
+      if let row { board.uploaded(row, file.sha1) }
+      if isCreated, let room = left?.room, left?.account == account { left = (account, room - file.size) }
+      return
+    case .unknown:
+      try await fail(.failed, .checking) { tries, _ in tries <= 1 ? 0 : Backoff.wait(tries - 1) }
+    case .refused(.unauthorized, _): break
+    case .refused(.quota, _): gates.isQuotaFull.set(true)
+    case let .refused(why, message):
+      let text = ServerText.lines(message)
+      if file.part == .pairedVideo {
+        try await fail(.failed, .checking, text) { tries, _ in Backoff.wait(tries) }
+      } else if why == .mismatch {
+        try await fail(.changed, .failed) { _, changes in Backoff.wait(changes) }
+      } else {
+        let error: UploadError = why == .tooLarge ? .tooLarge : .rejected
+        try await fail(error, .failed, text) { tries, _ in Backoff.wait(tries, from: Backoff.rejected) }
+        try await journal.manualFailed(account, key, error, text)
+      }
+    }
+    try await journal.takeBack([file.id])
+  }
 
   func deviceId() async throws -> String {
     if let device { return device }
@@ -298,7 +405,8 @@ public actor BackupEngine: Backup, RunOwner {
   public func settings(_ account: AccountKey) async throws -> BackupSettings { try await parts.journal.settings(account) }
 
   public func choose(_ account: AccountKey, _ settings: BackupSettings) async throws {
-    try await parts.journal.choose(account, settings)
+    try await parts.journal.choose(account, settings, now: parts.now())
+    try await handOver?.apply(account, settings)
   }
 
   public func upload(_ photos: [AssetRef]) async throws -> [ManualUpload] {
@@ -319,7 +427,9 @@ public actor BackupEngine: Backup, RunOwner {
 
   public func cancel(_ uploads: [Int64]) async throws {
     guard let account = active?.account else { return }
-    for key in try await parts.journal.cancelManual(account, uploads) {
+    let cancelled = try await parts.journal.cancelManual(account, uploads)
+    try await handOver?.takeBack(account) { $0.kind == .manual && cancelled.contains($0.device) }
+    for key in cancelled {
       if let row = try await parts.facts.find(key)?.row, board.tiles.value[row] == .queued { board.tile(row, nil) }
     }
   }
@@ -405,7 +515,10 @@ public actor BackupEngine: Backup, RunOwner {
     let attempts = try await journal.attempts(session.account).filter {
       $0.error != nil && !$0.isDue(now) && !($0.sha1.map(known.contains) ?? false)
     }
-    guard let (counts, bySha1, byKey) = try await facts.counts(session, sha1s: accepted.map(\.sha1), keys: attempts.map(\.device))
+    let handed = try await journal.handed(session.account)
+    guard
+      let (counts, bySha1, byKey) = try await facts.counts(
+        session, sha1s: accepted.map(\.sha1), keys: attempts.map(\.device) + handed.map(\.device))
     else { return nil }
     var totals = BackupTotals()
     totals.total = counts.total
@@ -430,9 +543,11 @@ public actor BackupEngine: Backup, RunOwner {
       case .none: break
       }
     }
-    for (attempt, waits) in zip(attempts, byKey) where waits {
+    let sent = Set(handed.map(\.device))
+    for (attempt, waits) in zip(attempts, byKey) where waits && !sent.contains(attempt.device) {
       if let error = attempt.error { totals.failing[error, default: 0] += 1 }
     }
+    totals.handed = byKey.dropFirst(attempts.count).count { $0 }
     return totals
   }
 
@@ -458,6 +573,8 @@ public actor BackupEngine: Backup, RunOwner {
           ? photoReason(photo, attempt, hasNoRoom: noRoom[item.device] != nil, hasNoSpace: noSpace.contains(item.device)) : nil
       ))
     }
+    let albums = try await parts.facts.albums(session.account, of: out.map(\.device))
+    for i in out.indices { out[i].albums = albums[i] }
     let last = photos.count == limit ? photos.last?.item : nil
     return StandingPage(photos: out, next: last.map { BackupCursor(createdAt: $0.version.createdAt, row: $0.row.low) })
   }

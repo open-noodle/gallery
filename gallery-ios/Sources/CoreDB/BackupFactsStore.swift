@@ -118,6 +118,24 @@ public struct DatabaseBackupFacts: BackupFacts {
     }
   }
 
+  public func albums(_ account: AccountKey, of keys: [DeviceKey]) async throws -> [[String]] {
+    try await db.read { sql in
+      guard let id = try sql.accountId(account) else { return keys.map { _ in [] } }
+      return try keys.map { key in
+        try sql.query(
+          """
+          SELECT a.name FROM device_asset d CROSS JOIN device_album_choice c JOIN device_album a ON a.id = c.album_id
+          WHERE d.id = ?2 AND c.account = ?1 AND c.selection = 'selected' AND (
+            a.kind = 'library' AND d.is_shared = 0
+            OR EXISTS (SELECT 1 FROM device_album_asset m WHERE m.album_key = a.album_key AND m.row_key = d.row_key)
+          )
+          ORDER BY a.kind <> 'library', a.name
+          """, id, key.localIdentifier
+        ) { $0.text(0) }
+      }
+    }
+  }
+
   public func acceptTypes(_ account: AccountKey, _ extensions: Set<String>?) async throws {
     let known = try await db.read { sql in
       try Set(sql.query("SELECT extension FROM server_media_type WHERE account = ?1", sql.accountId(account)) { $0.text(0) })

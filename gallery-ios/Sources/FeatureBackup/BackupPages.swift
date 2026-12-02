@@ -1,0 +1,352 @@
+import CoreAPI
+import CoreModel
+import GalleryStrings
+import SwiftUI
+import UIDesign
+
+/// Before backup was ever on (10.8): what it does, what iCloud means, then albums and the switch.
+struct FirstRunView: View {
+  let model: BackupModel
+  let chooseAlbums: () -> Void
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    List {
+      Section {
+        VStack(spacing: 10) {
+          Image(systemName: "icloud.and.arrow.up").font(.system(size: 44, weight: .semibold)).foregroundStyle(Color.accentColor)
+            .accessibilityHidden(true)
+          Text(tr(S.backup_first_title)).font(.title2.weight(.bold)).multilineTextAlignment(.center).accessibilityAddTraits(.isHeader)
+          Text(tr(S.backup_first_device_text)).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+      }
+      Section {
+        point("square.on.square", S.backup_point_new, S.backup_point_new_text)
+        point("wifi", S.backup_point_wifi, S.backup_point_wifi_text)
+        point("icloud", S.backup_point_cloud, S.backup_point_cloud_text)
+        point("lock.shield", S.backup_point_device_kept, S.backup_point_kept_text)
+      }
+      Section {
+        Button { chooseAlbums() } label: {
+          LabeledContent(tr(S.backup_what), value: model.situation.chosen.map(\.name).joined(separator: ", "))
+        }
+        .foregroundStyle(.primary)
+        .accessibilityIdentifier("albums")
+      } footer: {
+        if model.situation.chosen.isEmpty { Text(tr(S.backup_pick_one)) }
+      }
+      Section {
+        MainButton(tr(S.backup_turn_on)) { Task { await model.turnOn(true) } }
+          .disabled(model.situation.chosen.isEmpty)
+          .accessibilityIdentifier("turn-on")
+      }
+    }
+    .formWidth()
+    .navigationTitle(tr(S.backup_controller_page_backup))
+    .inlineTitle()
+  }
+
+  private func point(_ symbol: String, _ title: StringKey, _ text: StringKey) -> some View {
+    Label {
+      VStack(alignment: .leading, spacing: 2) {
+        Text(tr(title)).font(.headline)
+        Text(tr(text)).font(.subheadline).foregroundStyle(.secondary)
+      }
+    } icon: {
+      Image(systemName: symbol).foregroundStyle(Color.accentColor)
+    }
+    .accessibilityElement(children: .combine)
+  }
+}
+
+/// On or off, and over which network (10.5).
+struct OptionsScreen: View {
+  let model: BackupModel
+  let albumSync: (() -> Void)?
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    let settings = model.settings ?? BackupSettings()
+    Form {
+      Section {
+        Toggle(isOn: Binding { settings.isOn } set: { on in Task { await model.turnOn(on) } }) {
+          Text(tr(S.backup_this_device))
+          Text(tr(settings.isOn ? S.backup_this_phone_on : S.backup_this_phone_off))
+        }
+        .accessibilityIdentifier("on")
+      }
+      Section {
+        Toggle(isOn: rule(\.photosOnCellular, settings)) {
+          Text(tr(S.network_requirement_photos_upload))
+        }
+        .accessibilityIdentifier("photos-cellular")
+        Toggle(isOn: rule(\.videosOnCellular, settings)) {
+          Text(tr(S.network_requirement_videos_upload))
+        }
+        .accessibilityIdentifier("videos-cellular")
+      } header: {
+        Text(tr(S.network_requirements))
+      } footer: {
+        Text(tr(S.backup_cellular_footer))
+      }
+      if let albumSync {
+        Section { Button(tr(S.backup_albums_sync), action: albumSync).accessibilityIdentifier("album-sync") }
+      }
+    }
+    .formWidth()
+    .navigationTitle(tr(S.backup_options))
+    .inlineTitle()
+  }
+
+  private func rule(_ path: WritableKeyPath<NetworkRules, Bool>, _ settings: BackupSettings) -> Binding<Bool> {
+    Binding {
+      settings.rules[keyPath: path]
+    } set: { value in
+      var new = settings
+      new.rules[keyPath: path] = value
+      Task { await model.choose(new) }
+    }
+  }
+}
+
+/// "Check every photo" (10.6). It goes on when the page is left.
+struct VerifyScreen: View {
+  let model: BackupModel
+  @Environment(\.strings) private var tr
+
+  private var total: Int { model.situation.status?.totals.map { $0.total + $0.notSupported } ?? 0 }
+
+  var body: some View {
+    List {
+      switch model.verify {
+      case .idle: before
+      case let .refused(reason):
+        Section { Notice(tr(S.backup_verify_not_done), .problem); Text(why(reason)).foregroundStyle(.secondary) }
+        before
+      case let .running(checked):
+        Section {
+          VStack(spacing: 10) {
+            if let checked {
+              Text(checked.formatted(.number.locale(tr.locale.locale))).font(.largeTitle.weight(.bold)).monospacedDigit()
+              Text(tr.count(S.backup_verify_of, max(total, checked))).foregroundStyle(.secondary)
+              ProgressView(value: Double(checked), total: Double(max(total, checked, 1)))
+            } else {
+              Text(tr(S.backup_verify_syncing))
+              ProgressView()
+            }
+            Text(tr(S.backup_verify_leave)).font(.footnote).foregroundStyle(.secondary)
+          }
+          .frame(maxWidth: .infinity)
+          .accessibilityElement(children: .combine)
+        }
+      case let .done(result): results(result)
+      }
+    }
+    .formWidth()
+    .navigationTitle(tr(S.backup_check))
+    .inlineTitle()
+  }
+
+  @ViewBuilder private var before: some View {
+    Section {
+      Text(tr(S.backup_verify_lead))
+      MainButton(tr(S.backup_verify_start)) { model.startVerify() }.disabled(total == 0).accessibilityIdentifier("start")
+    } footer: {
+      if total == 0 { Text(tr(S.backup_nothing_chosen)) }
+    }
+  }
+
+  private func why(_ reason: BackupReason) -> String {
+    switch reason {
+    case .offline, .serverUnreachable, .notThisServer: tr(S.backup_verify_offline)
+    case .noPhotoAccess: tr(S.backup_detail_device_no_access)
+    case .cannotReadServer: tr(S.backup_detail_cannot_read)
+    default: tr(S.backup_verify_stopped)
+    }
+  }
+
+  private static let order: [VerifyGroup] = [
+    .backedUp, .backedUpOtherVideo, .backedUpNotCheckable, .missing, .unreadable, .notHashed, .needsAttention, .keptAsDuplicate,
+    .inServerTrash, .notSupported,
+  ]
+
+  @ViewBuilder private func results(_ result: VerifyResult) -> some View {
+    let safe = (result.counts[.backedUp] ?? 0) + (result.counts[.backedUpNotCheckable] ?? 0)
+    let all = result.counts.values.reduce(0, +) - (result.counts[.notSupported] ?? 0)
+    Section {
+      Text(safe == all ? tr.count(S.backup_verify_all, all) : tr(S.backup_verify_some, ["safe": .number(safe), "count": .number(all)]))
+        .font(.title3.weight(.semibold))
+        .accessibilityIdentifier("result")
+      Text(tr(S.backup_detail_checked, ["time": .text(Moments(tr: tr).past(result.checkedAt, model.ports.now()))])).foregroundStyle(.secondary)
+    }
+    Section {
+      ForEach(Self.order.filter { result.counts[$0] != nil }, id: \.self) { group in
+        let words = tr.words(group)
+        LabeledContent {
+          Text((result.counts[group] ?? 0).formatted(.number.locale(tr.locale.locale)))
+        } label: {
+          Text(words.title)
+          Text(words.sub)
+        }
+        .accessibilityIdentifier("result-\(group.rawValue)")
+      }
+      if let missing = result.photos[.missing], !missing.isEmpty {
+        Button(tr(S.backup_now)) {
+          Task { await model.uploadMissing(missing) }
+        }
+        .accessibilityIdentifier("upload-missing")
+      }
+    }
+    if result.resynced { Section { Text(tr(S.backup_verify_disagreed)).foregroundStyle(.secondary) } }
+    Section { Button(tr(S.backup_verify_again)) { model.startVerify() } }
+  }
+}
+
+/// When backup ran without a screen, and how it ended.
+struct RunsScreen: View {
+  let model: BackupModel
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    let moments = Moments(tr: tr), now = model.ports.now()
+    List {
+      if let good = model.situation.report.goodAt {
+        Section { LabeledContent(tr(S.backup_last_complete), value: moments.past(good, now)) }
+      }
+      Section {
+        ForEach(model.situation.report.runs) { run in
+          VStack(alignment: .leading, spacing: 2) {
+            Text("\(tr.name(run.kind)): \(tr.how(run.end))")
+            Text(moments.past(run.beganAt, now)).font(.footnote).foregroundStyle(.secondary)
+            if run.uploaded + run.handed > 0 {
+              Text(tr.count(S.backup_photos, run.uploaded + run.handed)).font(.footnote).foregroundStyle(.secondary)
+            }
+          }
+          .accessibilityElement(children: .combine)
+        }
+      }
+    }
+    .formWidth()
+    .navigationTitle(tr(S.backup_runs))
+    .inlineTitle()
+  }
+}
+
+/// What is on its way now, with its progress, and what failed with why (10.3).
+struct UploadsScreen: View {
+  let model: BackupModel
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    let running = model.situation.status?.running ?? []
+    List {
+      Section(tr(S.uploading)) {
+        if running.isEmpty { Text(tr(S.backup_nothing_left)).foregroundStyle(.secondary) }
+        ForEach(running, id: \.device) { RunningRow(upload: $0) }
+      }
+      if let totals = model.situation.status?.totals, totals.troubled > 0 {
+        Section {
+          NavigationLink(value: BackupRoute.photos(.failed)) {
+            LabeledContent(tr(S.errors_text), value: totals.troubled.formatted(.number.locale(tr.locale.locale)))
+          }
+          Button(tr(S.backup_try_all)) { Task { await model.retryFailed() } }.accessibilityIdentifier("try-all")
+        }
+      }
+    }
+    .formWidth()
+    .navigationTitle(tr(S.upload_details))
+    .inlineTitle()
+    .keepsScreenOn()
+  }
+}
+
+/// The photos of one group, the newest first, with where they are, when, their checksum and why (10.4, 10.6).
+struct PhotosScreen: View {
+  let model: BackupModel
+  let group: BackupGroup
+  let openPhoto: (StandingPhoto) -> Void
+  @State private var photos: [StandingPhoto]?
+  @State private var next: BackupCursor?
+  @State private var isEnded = false
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    List {
+      Section { Text(tr.lead(group)).foregroundStyle(.secondary) }
+      if group == .failed, (photos?.count ?? 0) > 0 {
+        Section { Button(tr(S.backup_try_all)) { Task { await model.retryFailed() } }.accessibilityIdentifier("try-all") }
+      }
+      Section {
+        if let photos {
+          if photos.isEmpty, isEnded { Text(tr(S.backup_nothing_left)).foregroundStyle(.secondary) }
+          ForEach(photos, id: \.device) { photo in
+            Button { openPhoto(photo) } label: { PhotoRow(photo: photo) }
+              .foregroundStyle(.primary)
+              .onAppear { if photo.device == photos.last?.device { Task { await more() } } }
+          }
+        } else {
+          ProgressView().frame(maxWidth: .infinity)
+        }
+      }
+    }
+    .formWidth()
+    .navigationTitle(tr.title(group))
+    .inlineTitle()
+    .task(id: model.situation.status?.totals) { await reload() }
+  }
+
+  private func reload() async {
+    var found: [StandingPhoto] = [], cursor: BackupCursor?
+    repeat {
+      guard let (page, after) = try? await model.photos(group, after: cursor) else { return }
+      found += page
+      cursor = after
+    } while cursor != nil && found.count < max(photos?.count ?? 0, 30)
+    photos = found
+    next = cursor
+    isEnded = cursor == nil
+  }
+
+  /// Until something came: a page may hold none of this group.
+  private func more() async {
+    while let after = next {
+      guard let (page, cursor) = try? await model.photos(group, after: after) else { return }
+      next = cursor
+      isEnded = cursor == nil
+      photos = (photos ?? []) + page
+      if !page.isEmpty { return }
+    }
+  }
+}
+
+private struct PhotoRow: View {
+  let photo: StandingPhoto
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      Text(photo.name).lineLimit(1).truncationMode(.middle)
+      Text(([Moments(tr: tr).dayAndTime(photo.createdAt)] + photo.albums).joined(separator: " · "))
+        .font(.footnote).foregroundStyle(.secondary)
+      if let reason = photo.reason {
+        Text(tr.short(reason)).font(.footnote).foregroundStyle(isQuiet(reason) ? Color.secondary : .red)
+        if let long = tr.long(reason) { Text(long).font(.footnote).foregroundStyle(.secondary) }
+      }
+      if let sha1 = photo.sha1 {
+        Text("SHA-1 " + sha1.map { String(format: "%02x", $0) }.joined())
+          .font(.caption2.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+          .environment(\.layoutDirection, .leftToRight)
+      }
+    }
+    .accessibilityElement(children: .combine)
+  }
+
+  private func isQuiet(_ reason: PhotoReason) -> Bool {
+    switch reason {
+    case .next, .hashing, .inCloud: true
+    default: false
+    }
+  }
+}

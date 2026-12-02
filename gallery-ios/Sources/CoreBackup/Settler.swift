@@ -68,7 +68,8 @@ struct Settler: Sendable {
     if entries.isEmpty { return false }
     let copies = try await facts.copies(session, entries.map(\.sha1))
     let assets = try await facts.assets(session, entries.map(\.id))
-    guard sync.status.value.completedAt != nil else { return false }
+    // One that ended between the two would make something else of these bytes' own asset.
+    guard sync.status.value.completedAt == completedAt else { return false }
     var disagrees = false, asks = 0
     var settled: [Data] = [], missing: [Data] = [], back: [Data] = []
     for (i, entry) in entries.enumerated() {
@@ -161,9 +162,11 @@ struct Settler: Sendable {
   /// What the new photo goes on top of. An asset is never stacked with itself (immich-31851), nor one the server keeps for other
   /// bytes, nor one in the trash or the locked folder.
   private func stackedOn(_ session: Session, _ todo: PendingFollowup, _ previous: Data) async throws -> Below {
-    if sync.status.value.completedAt == nil { return .notKnownYet }
+    guard let completedAt = sync.status.value.completedAt else { return .notKnownYet }
     let copies = try await facts.copies(session, [todo.sha1, previous])
     let known = try await journal.accepted(session.account, [todo.sha1, previous])
+    // What was read while a sync began anew, or ended, is nothing to give up for.
+    guard sync.status.value.completedAt == completedAt else { return .notKnownYet }
     let mine = copies[0], before = copies[1]
     if mine.id != todo.remote {
       switch known[0]?.relation {

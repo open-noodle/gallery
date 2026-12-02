@@ -110,6 +110,9 @@ public protocol BackupFacts: Sendable {
 
   func hasSelection(_ account: AccountKey) async throws -> Bool
 
+  /// The selected albums each photo is in, Recents first.
+  func albums(_ account: AccountKey, of keys: [DeviceKey]) async throws -> [[String]]
+
   /// The file extensions the server takes, lower case with the dot, or nil for all.
   func acceptTypes(_ account: AccountKey, _ extensions: Set<String>?) async throws
 }

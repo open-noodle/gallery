@@ -14,14 +14,17 @@ struct Transfer: Sendable {
   let deviceId: String
   /// What the account has left; nil: no limit, or not known.
   let room: Int64?
+  /// Its files are for the system to send.
+  let handsOver: Bool
   /// Read here, and gone with this.
   private let own = Box<StagedPhoto?>(nil)
 
-  init(context: UploadContext, job: UploadJob, deviceId: String, room: Int64?) {
+  init(context: UploadContext, job: UploadJob, deviceId: String, room: Int64?, handsOver: Bool = false) {
     self.context = context
     self.job = job
     self.deviceId = deviceId
     self.room = room
+    self.handsOver = handsOver
   }
 
   private var account: AccountKey { context.account }
@@ -172,12 +175,13 @@ struct Transfer: Sendable {
       return .end(.failed)
     case .wanted: break
     }
-    let name = UploadFields.videoName(original.photo.name)
+    let name = UploadFields.videoName(original.photo.name), fields = UploadFields.video(original, deviceId: deviceId)
+    if let end = try await hand(.pairedVideo, video, name, fields) { return .end(end) }
     try await journal.sending(account, job.key, job.item.version, sha1: job.sha1, .video, request: UUID().uuidString)
     if let why = try await context.reasonToStop(job.item, job.kind) { return .end(try await gaveUp(why, .checking)) }
     let sent = Box<Sent?>(nil)
     let outcome = try await context.sessions.run(session, work: { [self] in
-      try await send(.pairedVideo, video, name, UploadFields.video(original, deviceId: deviceId), step: .sendingVideo)
+      try await send(.pairedVideo, video, name, fields, step: .sendingVideo)
     }) { result in sent.value = result }
     guard outcome == .committed, let result = sent.value else { return .end(.sessionOver) }
     await context.steps("video: noted")
@@ -240,9 +244,10 @@ struct Transfer: Sendable {
   // The photo
 
   private func send(_ photo: StagedFile, _ original: OriginalPhoto, _ videoId: RemoteId?) async throws -> UploadEnd {
+    let fields = UploadFields.photo(original, deviceId: deviceId, videoId: videoId)
+    if let end = try await hand(.photo, photo, original.photo.name, fields) { return end }
     try await journal.sending(account, job.key, job.item.version, sha1: job.sha1, .sending, request: UUID().uuidString)
     if let why = try await context.reasonToStop(job.item, job.kind) { return try await gaveUp(why, .checking) }
-    let fields = UploadFields.photo(original, deviceId: deviceId, videoId: videoId)
     let end = Box(UploadEnd.sessionOver)
     let outcome = try await context.sessions.run(session, work: { [self] in
       try await send(.photo, photo, original.photo.name, fields, step: .sending)
@@ -254,6 +259,25 @@ struct Transfer: Sendable {
     // Whatever comes of it: the photo is there.
     if case .uploaded = end.value { await followUp() }
     return end.value
+  }
+
+  /// Nil: it is sent from here.
+  private func hand(_ part: OriginalPart, _ file: StagedFile, _ name: String, _ fields: [(String, String)]) async throws
+    -> UploadEnd?
+  {
+    guard handsOver, let handOver = context.handOver else { return nil }
+    if let why = try await context.reasonToStop(job.item, job.kind) { return try await gaveUp(why, .checking) }
+    let form = UploadForm(fields: fields, fileName: name)
+    switch try await handOver.hand(context, job, part, file, form, onAnyNetwork: try await mayUseAnyNetwork()) {
+    case .handed:
+      context.kept.drop(job.key)
+      return .handed
+    case .notPossible: return nil
+    case .noSpace:
+      try await journal.withdrawn(account, job.key)
+      return .noSpace
+    case .unreadable: return try await gaveUp(.unreadable, .failed)
+    }
   }
 
   private func followUp() async {
