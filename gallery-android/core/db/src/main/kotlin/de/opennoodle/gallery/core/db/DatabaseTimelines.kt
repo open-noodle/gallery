@@ -107,7 +107,7 @@ class DatabaseTimelines internal constructor(
     /** Whose rows the snapshots hold. */
     @Volatile private var shownTo: AccountKey? = null
 
-    private val bases = if (scope == TimelineScope.RecentlyAdded) combine(account, zone, ::Basis) else account.map { Basis(it, null) }
+    private val bases = if (scope == TimelineScope.RecentlyAdded || scope == TimelineScope.Trash) combine(account, zone, ::Basis) else account.map { Basis(it, null) }
 
     override val capabilities = buildSet {
       add(TimelineCapability.Days)
