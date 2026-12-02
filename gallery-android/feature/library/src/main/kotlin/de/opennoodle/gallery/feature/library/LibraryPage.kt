@@ -1,0 +1,176 @@
+package de.opennoodle.gallery.feature.library
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.core.model.PhotoList
+import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.ui.design.components.LibraryRowItem
+import de.opennoodle.gallery.ui.design.components.LibraryRows
+import de.opennoodle.gallery.ui.design.components.Press
+import de.opennoodle.gallery.ui.design.components.focusRing
+import de.opennoodle.gallery.ui.design.components.pressed
+import de.opennoodle.gallery.ui.design.shell.TabHost
+import de.opennoodle.gallery.ui.design.shell.TabPage
+import de.opennoodle.gallery.ui.design.shell.TabTap
+import de.opennoodle.gallery.ui.design.shell.foldsDock
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.tr
+import kotlinx.coroutines.flow.Flow
+
+/** What a shelf of another slice is given. [taps]: of the Library tab, after which a server list is asked again. */
+@Stable
+class ShelfScope(val isWide: Boolean, val taps: Flow<TabTap>, val open: (Route) -> Unit)
+
+/** A shelf of another slice. It draws nothing at all where it has nothing to show (5.3: empty sections are hidden). */
+fun interface LibraryShelf {
+  @Composable
+  fun Shelf(scope: ShelfScope)
+}
+
+/**
+ * What later slices put into Library, each in its place. Null: not built yet, and nothing shows. [rows] are the quiet group, in
+ * their order; [pins] say what they know of their own pages in the pinned row.
+ */
+class LibrarySlots(
+  val albums: LibraryShelf? = null,
+  val spaces: LibraryShelf? = null,
+  val people: LibraryShelf? = null,
+  val places: LibraryShelf? = null,
+  val memories: LibraryShelf? = null,
+  val rows: List<LibraryRows> = emptyList(),
+  val pins: List<PinFaces> = emptyList(),
+)
+
+/** The Library tab (5.3: design A with C's pinned row). */
+fun libraryTab(model: () -> LibraryModel, pictures: () -> LibraryPictures, slots: () -> LibrarySlots) =
+  TabPage(Tab.Library) { host -> LibraryPage(host, model(), pictures(), slots()) }
+
+@Composable
+fun LibraryPage(host: TabHost, model: LibraryModel, pictures: LibraryPictures, slots: LibrarySlots, modifier: Modifier = Modifier) {
+  val list = rememberLazyListState()
+  val facts by model.facts.collectAsStateWithLifecycle()
+  LaunchedEffect(host, list) { host.taps.collect { if (it.again) list.animateScrollToItem(0) } }
+  BoxWithConstraints(modifier.fillMaxSize().testTag("page:${host.tab}")) {
+    val wide = maxWidth >= WIDE
+    val scope = remember(wide, host) { ShelfScope(wide, host.taps, host::open) }
+    val lead = leadShelf(host.tabs, facts.capabilities)?.let { if (it == Tab.Albums) slots.albums else slots.spaces }
+    LazyColumn(
+      Modifier.fillMaxSize().foldsDock(host.dock, list).testTag("library"), list, horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+      item("top") { Spacer(Modifier.height(host.room.top)) }
+      item("pinned") { Column(Modifier.widthIn(max = MOST_WIDE)) { PinnedRow(model, pictures, slots.pins, host::open, wide) } }
+      if (lead != null) item("lead") { Column(Modifier.widthIn(max = MOST_WIDE)) { lead.Shelf(scope) } }
+      item("quick") { Box(Modifier.widthIn(max = MOST_WIDE)) { QuickTiles(model, pictures, host::open, wide) } }
+      slots.people?.let { people -> item("people") { Column(Modifier.widthIn(max = MOST_WIDE).padding(top = 18.dp)) { people.Shelf(scope) } } }
+      slots.places?.let { places -> item("places") { Column(Modifier.widthIn(max = MOST_WIDE)) { places.Shelf(scope) } } }
+      slots.memories?.let { memories -> item("memories") { Column(Modifier.widthIn(max = MOST_WIDE)) { memories.Shelf(scope) } } }
+      item("quiet") { QuietGroup(slots.rows, facts.isOnline, host::open) }
+      item("bottom") { Spacer(Modifier.height(host.room.bottom)) }
+    }
+  }
+}
+
+/** Where a window is wide enough for larger cards. */
+private val WIDE = 600.dp
+private val MOST_WIDE = 1100.dp
+
+/** Title of a shelf, the same height with and without its action, so that every shelf hangs the same way. */
+@Composable
+fun ShelfTitle(title: String, action: String? = null, onAction: () -> Unit = {}, modifier: Modifier = Modifier) {
+  Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+    Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+    if (action != null) androidx.compose.material3.TextButton(onAction, Modifier.heightIn(min = 48.dp)) { Text(action, fontWeight = FontWeight.SemiBold) }
+  }
+}
+
+/** Favorites, Videos, Recently added: each where it has photos, a block of its size while that is not known. */
+@Composable
+private fun QuickTiles(model: LibraryModel, pictures: LibraryPictures, open: (Route) -> Unit, wide: Boolean) {
+  val summaries = quickLists.map { it to model.summary(it).collectAsStateWithLifecycle().value }
+  // Known, and none has photos: the row goes, as an empty shelf.
+  if (summaries.all { it.second?.isEmpty == true }) return
+  val height = if (wide) 96.dp else 78.dp
+  Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 20.dp).testTag("quick"), Arrangement.spacedBy(10.dp)) {
+    for ((list, summary) in summaries) {
+      when {
+        summary == null -> Placeholder(Modifier.weight(1f).height(height).clip(RoundedCornerShape(22.dp)))
+        summary.isEmpty -> Unit
+        else -> QuickTile(list, summary, pictures, Modifier.weight(1f).height(height)) { open(Route.Photos(list)) }
+      }
+    }
+  }
+}
+
+@Composable
+private fun QuickTile(list: PhotoList, summary: ListSummary, pictures: LibraryPictures, modifier: Modifier, onOpen: () -> Unit) {
+  val source = remember { MutableInteractionSource() }
+  val label = tr(list.title)
+  val said = "$label, ${tr(S.items_count, "count" to summary.count)}"
+  Box(
+    modifier.testTag("quick:${list.name}").pressed(source, Press.Card).focusRing(source, RoundedCornerShape(22.dp)).clip(RoundedCornerShape(22.dp))
+      .clickable(source, null, role = Role.Button, onClick = onOpen).clearAndSetSemantics {
+        contentDescription = said
+        role = Role.Button
+      },
+  ) {
+    Cover(summary.cover, pictures, Modifier.fillMaxSize())
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.2f to Color.Transparent, 1f to Color.Black.copy(alpha = .62f))))
+    Row(Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+      Icon(list.icon, null, Modifier.padding(end = 6.dp).size(18.dp), tint = Color.White)
+      Text(label, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+  }
+}
+
+/** Archive, the trash, links, partners, the phone's albums and what later slices add: one quiet group (5.3). */
+@Composable
+private fun QuietGroup(all: List<LibraryRows>, isOnline: Boolean, open: (Route) -> Unit) {
+  val rows = all.flatMap { it.rows() }
+  if (rows.isEmpty()) return
+  Column(
+    Modifier.padding(start = 14.dp, end = 14.dp, top = 30.dp, bottom = 8.dp).widthIn(max = 720.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp))
+      .background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("quiet"),
+  ) { for (row in rows) LibraryRowItem(row, open, isOnline = isOnline) }
+}

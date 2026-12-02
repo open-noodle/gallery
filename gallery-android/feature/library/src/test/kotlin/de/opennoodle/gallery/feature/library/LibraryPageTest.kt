@@ -1,0 +1,277 @@
+package de.opennoodle.gallery.feature.library
+
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.AlbumSelection
+import de.opennoodle.gallery.core.api.CollectionUser
+import de.opennoodle.gallery.core.api.DeviceAlbum
+import de.opennoodle.gallery.core.api.DeviceAlbumId
+import de.opennoodle.gallery.core.api.Partner
+import de.opennoodle.gallery.core.api.Partners
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.model.Capabilities
+import de.opennoodle.gallery.core.model.Capability
+import de.opennoodle.gallery.core.model.PhotoList
+import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.ui.design.components.LibraryRow
+import de.opennoodle.gallery.ui.design.components.LibraryRows
+import de.opennoodle.gallery.ui.design.shell.DockFold
+import de.opennoodle.gallery.ui.design.shell.ShellRoom
+import de.opennoodle.gallery.ui.design.shell.TabHost
+import de.opennoodle.gallery.ui.design.shell.TabTap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+
+/** `library_page_test.dart`, `library_collection_order_test.dart`, and spec 5.3: shelves with a pinned row. */
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w1300dp-h1300dp-mdpi")
+class LibraryPageTest {
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+  private val gallery = Capabilities(setOf(Capability.SharedSpaces, Capability.Trash), loaded = true)
+  private val settings = FakeSettings()
+  private val timelines = FakeTimelines()
+  private val facts = MutableStateFlow(LibraryFacts(gallery, isOnline = true, trashDays = 30))
+  private val camera = DeviceAlbum(DeviceAlbumId("external_primary", "cam"), "Camera", true, 12, null, null, AlbumSelection.None, true)
+  private val screenshots = DeviceAlbum(DeviceAlbumId("external_primary", "shots"), "Screenshots", false, 3, null, null, AlbumSelection.None, true)
+  private val empty = DeviceAlbum(DeviceAlbumId("external_primary", "empty"), "Empty", false, 0, null, null, AlbumSelection.Selected, true)
+  private val albums = MutableStateFlow<List<DeviceAlbum>?>(listOf(screenshots, empty, camera))
+  private val partners = MutableStateFlow(Partners(emptyList(), listOf(Partner(CollectionUser(id("zoe"), "Zoe", "zoe@example.org", "primary", false, 0), true))))
+  private val scope = CoroutineScope(Job() + Dispatchers.Unconfined)
+  private val model = LibraryModel(scope, timelines, settings, facts, albums, partners)
+  private val pictures = DrawnPictures()
+  private val opened = ArrayList<Route>()
+  private val host = TabHost(Tab.Library, DockFold(1f)) { opened += it }.apply {
+    room = ShellRoom(96.dp, 120.dp)
+    isShown = true
+    policy = Policy()
+    tabs = listOf(Tab.Photos, Tab.Spaces, Tab.Library)
+  }
+  private val taps = ArrayList<TabTap>()
+  private val slot = { name: String ->
+    LibraryShelf { scope ->
+      LaunchedEffect(scope) { scope.taps.collect { taps += it } }
+      Text(name, Modifier.testTag("shelf:$name").height(200.dp))
+    }
+  }
+  private var slots = LibrarySlots(albums = slot("albums"), spaces = slot("spaces"), people = slot("people"), rows = listOf(listRows(model, PhotoList.Archive), listRows(model, PhotoList.Trash), deviceRow(model)))
+
+  private fun show(size: DpSize = Phone) {
+    compose.setContent { Window(size) { LibraryPage(host, model, pictures, slots) } }
+    compose.waitForIdle()
+  }
+
+  private fun photos(list: PhotoList, count: Int) = compose.runOnIdle { timelines.open(list.scope, count) }
+
+  private fun everything() {
+    for (list in PhotoList.entries) photos(list, 3)
+    compose.waitForIdle()
+  }
+
+  private fun scrollTo(tag: String) = compose.onNodeWithTag("library").performScrollToNode(hasTestTag(tag))
+
+  // ---- pinned row
+
+  @Test
+  fun `before anything was pinned, Favorites is, and opens its page`() {
+    everything()
+    show()
+    compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Favorites)}").assertIsDisplayed().performClick()
+    assertEquals(listOf<Route>(Route.Photos(PhotoList.Favorites)), opened)
+  }
+
+  @Test
+  fun `the add sheet offers what is not pinned yet, and a choice goes to the end, stored`() {
+    everything()
+    show()
+    compose.onNodeWithTag("add-pin").performClick()
+    compose.onNodeWithTag("candidate:${Route.Photos(PhotoList.Favorites)}").assertDoesNotExist()
+    compose.onNodeWithText("Zoe's photos", substring = true).assertExists()
+    compose.onNodeWithTag("candidate:${Route.DeviceAlbum("external_primary", "cam")}").assertExists()
+    compose.onNodeWithTag("candidate:${Route.DeviceAlbum("external_primary", "empty")}").assertDoesNotExist()
+    compose.onNodeWithTag("candidate:${Route.Photos(PhotoList.Trash)}").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(Route.Photos(PhotoList.Favorites), Route.Photos(PhotoList.Trash)), Pins.read(settings.state.value.libraryPins))
+    compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Trash)}").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a long press moves a pin or takes it away`() {
+    everything()
+    settings.change { it.copy(libraryPins = Pins.write(listOf(Route.Photos(PhotoList.Favorites), Route.Photos(PhotoList.Videos)))) }
+    show()
+    compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Favorites)}").performTouchInput { longClick() }
+    compose.onNodeWithTag("pin-earlier").assertDoesNotExist()
+    compose.onNodeWithTag("pin-later").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(Route.Photos(PhotoList.Videos), Route.Photos(PhotoList.Favorites)), Pins.read(settings.state.value.libraryPins))
+    compose.onNodeWithTag("unpin").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf<Route>(Route.Photos(PhotoList.Videos)), Pins.read(settings.state.value.libraryPins))
+    compose.onNodeWithTag("pin-sheet").assertDoesNotExist()
+  }
+
+  @Test
+  fun `TalkBack moves and takes away by actions, and a pin says its name`() {
+    everything()
+    settings.change { it.copy(libraryPins = Pins.write(listOf(Route.Photos(PhotoList.Favorites), Route.Photos(PhotoList.Videos)))) }
+    show()
+    val videos = compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Videos)}")
+    videos.assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Videos")))
+    val actions = videos.fetchSemanticsNode().config[SemanticsActions.CustomActions].map { it.label }
+    assertEquals(listOf("Move earlier", "Unpin"), actions)
+    compose.runOnIdle { videos.fetchSemanticsNode().config[SemanticsActions.CustomActions].first().action() }
+    compose.waitForIdle()
+    assertEquals(listOf(Route.Photos(PhotoList.Videos), Route.Photos(PhotoList.Favorites)), Pins.read(settings.state.value.libraryPins))
+  }
+
+  @Test
+  fun `a pin of something gone is not shown and keeps its place, the trash of a server without one too`() {
+    everything()
+    val gone = Route.Partner(id("gone"))
+    val pins = listOf(Route.Photos(PhotoList.Favorites), gone, Route.Photos(PhotoList.Trash), Route.Partner(id("zoe")))
+    settings.change { it.copy(libraryPins = Pins.write(pins)) }
+    facts.value = LibraryFacts(Capabilities(setOf(Capability.SharedSpaces), loaded = true))
+    show()
+    compose.onNodeWithTag("pin:$gone").assertDoesNotExist()
+    compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Trash)}").assertDoesNotExist()
+    compose.onNodeWithTag("pin:${Route.Partner(id("zoe"))}").assertIsDisplayed()
+    compose.onNodeWithTag("pin:${Route.Partner(id("zoe"))}").performTouchInput { longClick() }
+    compose.onNodeWithTag("pin-earlier").performClick()
+    compose.waitForIdle()
+    assertEquals("moved past the hidden ones to the one shown before it", listOf(Route.Partner(id("zoe")), Route.Photos(PhotoList.Favorites), gone, Route.Photos(PhotoList.Trash)), Pins.read(settings.state.value.libraryPins))
+  }
+
+  @Test
+  fun `an open sheet comes back after the process ended`() {
+    everything()
+    val restore = StateRestorationTester(compose)
+    restore.setContent { Window { LibraryPage(host, model, pictures, slots) } }
+    compose.onNodeWithTag("pin:${Route.Photos(PhotoList.Favorites)}").performTouchInput { longClick() }
+    compose.onNodeWithTag("unpin").assertExists()
+    restore.emulateSavedInstanceStateRestore()
+    compose.onNodeWithTag("unpin").assertExists()
+  }
+
+  // ---- shelves
+
+  @Test
+  fun `the shelf of Albums leads where Spaces is in the dock, Spaces where Albums is, neither on a tablet`() {
+    everything()
+    show()
+    compose.onNodeWithTag("shelf:albums").assertExists()
+    compose.onNodeWithTag("shelf:spaces").assertDoesNotExist()
+    compose.runOnIdle { host.tabs = listOf(Tab.Photos, Tab.Albums, Tab.Library) }
+    compose.onNodeWithTag("shelf:spaces").assertExists()
+    compose.onNodeWithTag("shelf:albums").assertDoesNotExist()
+    compose.runOnIdle { host.tabs = listOf(Tab.Photos, Tab.Albums, Tab.Spaces, Tab.Library) }
+    compose.onNodeWithTag("shelf:spaces").assertDoesNotExist()
+    compose.onNodeWithTag("shelf:albums").assertDoesNotExist()
+    compose.onNodeWithTag("shelf:people").assertExists()
+  }
+
+  @Test
+  fun `a shelf not built yet is not there`() {
+    everything()
+    slots = LibrarySlots(rows = slots.rows)
+    show()
+    compose.onNodeWithTag("quick").assertExists()
+    compose.onNodeWithTag("shelf:albums").assertDoesNotExist()
+    compose.onNodeWithTag("shelf:people").assertDoesNotExist()
+  }
+
+  @Test
+  fun `quick tiles are blocks while unknown, then those with photos, saying how many`() {
+    show()
+    compose.onNodeWithTag("quick:Favorites").assertDoesNotExist()
+    compose.onNodeWithTag("quick").assertExists()
+    photos(PhotoList.Favorites, 3)
+    photos(PhotoList.Videos, 0)
+    photos(PhotoList.RecentlyAdded, 1200)
+    compose.onNodeWithTag("quick:Favorites").assert(SemanticsMatcher.expectValue(SemanticsProperties.ContentDescription, listOf("Favorites, 3 items")))
+    compose.onNodeWithTag("quick:Videos").assertDoesNotExist()
+    compose.onNodeWithTag("quick:RecentlyAdded").performClick()
+    assertEquals(listOf<Route>(Route.Photos(PhotoList.RecentlyAdded)), opened)
+  }
+
+  @Test
+  fun `no photos in any of them, and the row goes`() {
+    for (list in quickLists) photos(list, 0)
+    show()
+    compose.onNodeWithTag("quick").assertDoesNotExist()
+  }
+
+  @Test
+  fun `the trash is a row only where the server keeps one, and rows say how many`() {
+    everything()
+    photos(PhotoList.Archive, 1234)
+    show()
+    scrollTo("quiet")
+    compose.onNodeWithTag("library:Trash").assertExists()
+    compose.onNodeWithText("1,234").assertExists()
+    compose.onNodeWithTag("library:device").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Role))
+    compose.onNodeWithText("2", useUnmergedTree = true).assertExists()
+    facts.value = LibraryFacts(Capabilities(setOf(Capability.SharedSpaces), loaded = true))
+    compose.waitForIdle()
+    compose.onNodeWithTag("library:Trash").assertDoesNotExist()
+    compose.onNodeWithTag("library:Archive").performClick()
+    assertEquals(listOf<Route>(Route.Photos(PhotoList.Archive)), opened)
+  }
+
+  @Test
+  fun `offline, what needs the server is faded and opens nothing, the rest opens`() {
+    everything()
+    facts.value = LibraryFacts(gallery, isOnline = false)
+    val server = LibraryRows { listOf(LibraryRow("library:folders", Route.SharedLinks, "Folders", needsServer = true) { }) }
+    slots = LibrarySlots(rows = slots.rows + server)
+    show()
+    scrollTo("library:folders")
+    compose.onNodeWithTag("library:folders").assertIsNotEnabled()
+    compose.onNodeWithTag("library:Archive").performClick()
+    assertEquals(listOf<Route>(Route.Photos(PhotoList.Archive)), opened)
+  }
+
+  @Test
+  fun `a tap on the tab reaches the shelves, again scrolls to the top`() {
+    everything()
+    show()
+    scrollTo("quiet")
+    compose.runOnIdle { host.tap(TabTap(again = true)) }
+    compose.waitForIdle()
+    compose.onNodeWithTag("pinned").assertIsDisplayed()
+    assertTrue(taps.isNotEmpty())
+  }
+}

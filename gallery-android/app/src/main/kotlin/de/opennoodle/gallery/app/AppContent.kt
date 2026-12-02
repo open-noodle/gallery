@@ -299,6 +299,8 @@ private fun Destination(
       val person = remember(core, route) { PersonModel(scope, core.collections, core.timelines, core.collectionContext, PersonRef(route.id, route.space)) }
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave)
     }
+    is Route.Photos, Route.DeviceAlbums, is Route.DeviceAlbum ->
+      LibraryDestination(route, core, settings.readOnly, { to -> model.navigate { it.push(to) } }, leave)
     is Route.Troubleshoot -> if (settings.readOnly) LaunchedEffect(id) { leave() } else Troubleshoot(core, route.row, leave)
     // Destinations arrive with their slices.
     Route.Connect, is Route.Asset, is Route.Album, is Route.Space, is Route.Memory ->

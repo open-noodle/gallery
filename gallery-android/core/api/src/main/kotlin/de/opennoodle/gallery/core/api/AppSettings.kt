@@ -21,6 +21,8 @@ data class AppSettings(
   val seenRelease: String = "",
   val peopleSort: PeopleSort = PeopleSort.PhotoCount,
   val peopleFilter: PeopleFilter = PeopleFilter.All,
+  /** The pinned row of Library, one page each as its own text. Null: never changed, which has a default. */
+  val libraryPins: List<String>? = null,
 )
 
 /** How photos are laid out and marked. */

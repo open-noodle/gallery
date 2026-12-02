@@ -162,6 +162,7 @@ dependencies {
   implementation(project(":core:rest"))
   implementation(project(":core:sync"))
   implementation(project(":feature:connect"))
+  implementation(project(":feature:library"))
   implementation(project(":feature:people"))
   implementation(project(":feature:photos"))
   implementation(project(":feature:settings"))
