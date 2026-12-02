@@ -1,0 +1,244 @@
+import CoreAPI
+import CoreModel
+import Foundation
+import Observation
+
+/// What the device says and does for backup's screens, which the core does not know of.
+public protocol BackupDevice: Sendable {
+  var facts: LiveValue<SystemFacts> { get }
+  /// Reads again what may have changed in the Settings app.
+  func refresh() async
+  /// The app's page in the Settings app.
+  func openSettings()
+  func askForNotices() async
+}
+
+/// What the backup screens work on.
+public struct BackupPorts: Sendable {
+  public let backup: any Backup
+  public let background: any BackgroundBackups
+  public let catalog: any DeviceCatalog
+  public let links: any ServerLinks
+  public let sessions: any SessionPort
+  public let device: any BackupDevice
+  /// Epoch milliseconds.
+  public let now: @Sendable () -> Int64
+
+  public init(
+    backup: any Backup, background: any BackgroundBackups, catalog: any DeviceCatalog, links: any ServerLinks,
+    sessions: any SessionPort, device: any BackupDevice, now: @escaping @Sendable () -> Int64 = {
+      Int64(Date().timeIntervalSince1970 * 1000)
+    }
+  ) {
+    self.backup = backup
+    self.background = background
+    self.catalog = catalog
+    self.links = links
+    self.sessions = sessions
+    self.device = device
+    self.now = now
+  }
+}
+
+/// The groups of photos that are not simply backed up.
+public enum BackupGroup: String, CaseIterable, Hashable, Sendable {
+  case failed, needsAttention, waiting, inCloud, confirming, kept, trash, unsupported
+
+  static func of(_ photo: StandingPhoto) -> BackupGroup? {
+    switch photo.standing {
+    case .backedUp, .backedUpNotCheckable: return nil
+    case .confirming: return .confirming
+    case .inServerTrash: return .trash
+    case .keptAsDuplicate: return .kept
+    case .needsAttention: return .needsAttention
+    case .unreadable: return .failed
+    case .notSupported: return .unsupported
+    case .waiting:
+      switch photo.reason {
+      case .inCloud, .noSpace: return .inCloud
+      case .unreadable, .changed, .cloud, .tooLarge, .rejected, .failed: return .failed
+      case .next, .hashing, .noRoom, nil: return .waiting
+      }
+    }
+  }
+}
+
+/// How many of each group there are, from the totals.
+func count(_ group: BackupGroup, _ totals: BackupTotals) -> Int {
+  switch group {
+  case .failed: totals.troubled
+  case .needsAttention: totals.needsAttention
+  case .waiting: max(0, totals.waiting - totals.failingInAll - totals.inCloud)
+  case .inCloud: totals.inCloud
+  case .confirming: totals.confirming
+  case .kept: totals.keptAsDuplicate
+  case .trash: totals.inServerTrash
+  case .unsupported: totals.notSupported
+  }
+}
+
+/// Checking every photo goes on when its page is left, and ends with the session.
+public enum VerifyState: Sendable {
+  case idle
+  case running(checked: Int?)
+  case done(VerifyResult)
+  case refused(BackupReason)
+}
+
+/// The backup screens' state, kept true by following the core.
+@MainActor @Observable
+public final class BackupModel {
+  public private(set) var situation = Situation()
+  public private(set) var system = SystemFacts()
+  public private(set) var settings: BackupSettings?
+  public private(set) var verify = VerifyState.idle
+  public private(set) var begun: BackUpNowBegun?
+  public private(set) var hasFailed = false
+
+  @ObservationIgnored let ports: BackupPorts
+  @ObservationIgnored private var verifying: Task<Void, Never>?
+
+  public init(_ ports: BackupPorts) { self.ports = ports }
+
+  public var said: Said { say(situation) }
+  public var problems: [Problem] { problemsOf(situation, system) }
+  public var account: AccountKey? { if case let .active(session) = ports.sessions.state.value { session.account } else { nil } }
+
+  /// Until it is cancelled.
+  public func follow() async {
+    async let status: Void = followStatus()
+    async let index: Void = followIndex()
+    async let hashing: Void = followHashing()
+    async let link: Void = followLink()
+    async let report: Void = followReport()
+    async let facts: Void = followFacts()
+    async let sessions: Void = followSessions()
+    await ports.device.refresh()
+    _ = await (status, index, hashing, link, report, facts, sessions)
+  }
+
+  private func followStatus() async {
+    for await status in ports.backup.status.values() {
+      situation.status = status
+      tick()
+    }
+  }
+
+  private func followIndex() async { for await index in ports.catalog.index.values() { situation.index = index } }
+  private func followHashing() async { for await hashing in ports.catalog.hashing.values() { situation.hashing = hashing } }
+  private func followLink() async { for await link in ports.links.link.values() { situation.link = link } }
+  private func followReport() async { for await report in ports.background.report.values() { situation.report = report } }
+  private func followFacts() async { for await facts in ports.device.facts.values() { system = facts } }
+
+  private func followSessions() async {
+    for await _ in ports.sessions.state.values() {
+      verifying?.cancel()
+      verify = .idle
+      await readSettings()
+      await followAlbums()
+    }
+    albumsTask?.cancel()
+  }
+
+  private var albumsTask: Task<Void, Never>?
+
+  private func followAlbums() async {
+    albumsTask?.cancel()
+    let ports = ports, account = account
+    albumsTask = Task { @MainActor [weak self] in
+      do {
+        for try await albums in ports.catalog.albums(account) { self?.situation.albums = albums }
+      } catch {
+        if !Task.isCancelled { self?.hasFailed = true }
+      }
+    }
+  }
+
+  private func tick() {
+    situation.now = ports.now()
+    situation.settings = settings
+  }
+
+  private func readSettings() async {
+    guard let account else { return settings = nil }
+    settings = try? await ports.backup.settings(account)
+    situation.settings = settings
+  }
+
+  // What the user does
+
+  public func choose(_ new: BackupSettings) async {
+    guard let account else { return }
+    let before = settings
+    settings = new
+    situation.settings = new
+    do {
+      try await ports.backup.choose(account, new)
+    } catch {
+      settings = before
+      situation.settings = before
+      hasFailed = true
+    }
+  }
+
+  public func turnOn(_ isOn: Bool) async {
+    var new = settings ?? BackupSettings()
+    new.isOn = isOn
+    await choose(new)
+  }
+
+  public func backUpNow() async { begun = await ports.background.backUpNow() }
+
+  public func retryFailed() async {
+    do {
+      try await ports.backup.retryFailed()
+    } catch {
+      hasFailed = true
+    }
+  }
+
+  public func tryNow() async {
+    _ = await ports.links.check()
+    await retryFailed()
+  }
+
+  /// Nothing when it is under way.
+  public func startVerify() {
+    if case .running = verify { return }
+    verify = .running(checked: nil)
+    let backup = ports.backup
+    verifying = Task { @MainActor [weak self] in
+      let outcome = await backup.verify { checked in Task { @MainActor in self?.checked(checked) } }
+      guard let self, !Task.isCancelled else { return }
+      switch outcome {
+      case let .checked(result): verify = .done(result)
+      case let .notPossible(reason): verify = .refused(reason)
+      }
+    }
+  }
+
+  private func checked(_ count: Int) { if case .running = verify { verify = .running(checked: count) } }
+
+  /// Pages of one group, the newest first. A page may hold none of it.
+  public func photos(_ group: BackupGroup, after: BackupCursor?) async throws -> ([StandingPhoto], BackupCursor?) {
+    let page = try await ports.backup.notBackedUp(after: after, limit: 200)
+    return (page.photos.filter { BackupGroup.of($0) == group }, page.next)
+  }
+
+  /// What the last check found missing. The uploader finds them by their device key.
+  public func uploadMissing(_ keys: [DeviceKey]) async {
+    do {
+      _ = try await ports.backup.upload(keys.compactMap { AssetRef(row: RowKey(low: 0), device: $0) })
+    } catch {
+      hasFailed = true
+    }
+  }
+
+  public func upload(_ photos: [StandingPhoto]) async {
+    do {
+      _ = try await ports.backup.upload(photos.compactMap { AssetRef(row: $0.row, device: $0.device) })
+    } catch {
+      hasFailed = true
+    }
+  }
+}

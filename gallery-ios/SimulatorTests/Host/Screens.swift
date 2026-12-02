@@ -11,6 +11,14 @@ struct Screens: View {
   @State private var opened: String?
 
   var body: some View {
+    if screen == "backup" {
+      BackupScreens(state: UserDefaults.standard.string(forKey: "state") ?? "done")
+    } else {
+      albums
+    }
+  }
+
+  private var albums: some View {
     NavigationStack {
       if screen == "access" {
         PhotoAccessScreen(catalog)

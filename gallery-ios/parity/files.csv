@@ -24,7 +24,7 @@ mobile/test/domain/models/timeline_temporal_scope_test.dart,ed5456d20f31,pure,13
 mobile/test/domain/models/timeline_zoom_anchor_test.dart,9dbf9037118d,pure,14,todo,,
 mobile/test/domain/models/value_codec_test.dart,6ad7fac5127c,pure,6,na,Dart EnumCodec persistence: Flutter store internals,
 mobile/test/domain/repositories/sync_stream_repository_test.dart,5e1dffb66715,database,6,ported,,"swift_test: ChangesTests, RemovalTests, SyncConformanceTests, SyncCoordinatorTests, SyncDeathTests, SyncEngineTests, SyncFixtureTests, SyncStateTests, SyncStreamTests, SyncValuesTests"
-mobile/test/domain/services/background_worker_service_test.dart,49105b849593,database,9,todo,,
+mobile/test/domain/services/background_worker_service_test.dart,49105b849593,database,9,ported,,swift_test: BackgroundBackupTests
 mobile/test/domain/services/local_sync_service_test.dart,ce85e49779c6,database,7,ported,,"swift_test: ScannerTests, ResourcesTests; per case"
 mobile/test/domain/services/log_service_test.dart,b3f0ee1a5086,database,5,todo,,
 mobile/test/domain/services/memory_service_test.dart,19d32bc32663,service,25,todo,,
@@ -272,7 +272,7 @@ mobile/test/providers/asset_viewer/download_provider_test.dart,5cf664ed6643,serv
 mobile/test/providers/asset_viewer/scroll_to_asset_notifier_test.dart,d4b88163b36f,pure,15,ported,,swift_test: ViewInTimelineTests
 mobile/test/providers/asset_viewer/view_in_timeline_action_test.dart,216cc797414d,pure,15,ported,,swift_test: ViewInTimelineTests
 mobile/test/providers/auth_provider_test.dart,bc658b2e7194,database,5,todo,,
-mobile/test/providers/backup/backup_provider_test.dart,97a8db5610cc,service,10,todo,,
+mobile/test/providers/backup/backup_provider_test.dart,97a8db5610cc,service,10,changed,"counts are read from one moment of the core, never moved by events","swift_test: SayTests, BackupEndToEndTests, HandOverTests"
 mobile/test/providers/folder_provider_test.dart,d8837dd1e0a6,service,36,todo,,
 mobile/test/providers/gallery_nav/bottom_nav_height_provider_test.dart,2159eeab4a47,pure,12,todo,,
 mobile/test/providers/gallery_nav/gallery_nav_destination_test.dart,243c1bb01517,pure,12,todo,,
