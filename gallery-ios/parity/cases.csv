@@ -239,7 +239,7 @@ mobile/test/gallery/spaces/space_member_permissions_test.dart > SharedSpaceApiRe
 mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > block absent (older server): owner only,bde51bc073ef,1,18,todo,,
 mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > block present: the server decision wins over the role,6947c3529ed5,1,18,todo,,
 mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > space not loaded: owner only,3721e3e5a4fa,1,18,todo,,
-mobile/test/infrastructure/repositories/local_album_repository_test.dart > getAll > sorts albums by backupSelection & isIosSharedAlbum,179e8a3e4b98,1,17,todo,,
+mobile/test/infrastructure/repositories/local_album_repository_test.dart > getAll > sorts albums by backupSelection & isIosSharedAlbum,179e8a3e4b98,1,10,todo,,"device albums: backup selection, not 17"
 mobile/test/infrastructure/repositories/local_album_repository_test.dart > processDelta > keeps an asset moved to another album that still holds other assets,fe756c198f3e,1,7,ported,,swift_test: ScannerTests; aPhotoIsInSeveralAlbums
 mobile/test/infrastructure/repositories/local_album_repository_test.dart > processDelta > replaces album membership with exactly what the delta reports,9d90a301e7e6,1,7,ported,,swift_test: ScannerTests; aPhotoIsInSeveralAlbums
 mobile/test/infrastructure/repositories/local_album_repository_test.dart > watchAll > re-emits when an album loses its assets,23a6bde09978,1,7,ported,,swift_test: DeviceIndexTests; albumsAreToldAgainWhenTheyLoseAPhoto
@@ -532,12 +532,12 @@ mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > s
 mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > should upload the motion part hidden and keep the still image visible,98a22ec0666b,1,8,todo,,
 mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > stacks a plain photo after its upload,1ae026689f8f,1,8,todo,,
 "mobile/test/services/foreground_upload.service_test.dart > uploadSingleAsset > stacks the still of a live photo, not its video",ef4121a13a2f,1,8,todo,,
-mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > is hidden for a local-only asset,4874707c4869,1,17,todo,,
-mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > removes every selected remote asset from the album,bd4ea0601a3f,1,17,todo,,
-mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > reports the count the server actually removed,b842a46ee719,1,17,todo,,
-mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > is hidden for a local-only asset,2de6ba1f2554,1,17,todo,,
-mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > is hidden for more than one asset,a1ac70edf121,1,17,todo,,
-mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > sets the single selected asset as the cover,1b957de95057,1,17,todo,,
+mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > is hidden for a local-only asset,4874707c4869,1,17,ported,,swift_test: AlbumPageModelTests
+mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > removes every selected remote asset from the album,bd4ea0601a3f,1,17,ported,,swift_test: AlbumPageModelTests
+mobile/test/unit/presentation/actions/album_action_test.dart > RemoveFromAlbumAction > reports the count the server actually removed,b842a46ee719,1,17,ported,,swift_test: AlbumPageModelTests
+mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > is hidden for a local-only asset,2de6ba1f2554,1,17,ported,,swift_test: AlbumPageModelTests
+mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > is hidden for more than one asset,a1ac70edf121,1,17,ported,,swift_test: AlbumPageModelTests
+mobile/test/unit/presentation/actions/album_action_test.dart > SetAlbumCoverAction > sets the single selected asset as the cover,1b957de95057,1,17,ported,,swift_test: AlbumPageModelTests
 mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > archives the eligible owned assets,7bb9824897bd,1,16,todo,,
 mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > clears the selection once the update succeeds,ecf897a3161e,1,16,todo,,
 mobile/test/unit/presentation/actions/archive_action_test.dart > ArchiveAction > ignores assets owned by someone else,db20161f21eb,1,16,todo,,
@@ -719,13 +719,13 @@ mobile/test/unit/utils/semver_test.dart > SemVer > Reports prerelease difference
 mobile/test/unit/utils/semver_test.dart > SemVer > Throws FormatException for invalid version strings,c9797d44ab33,1,5,todo,,
 mobile/test/unit/utils/semver_test.dart > SemVer > toString includes prerelease suffix when present,ecb64e27dee7,1,5,todo,,
 mobile/test/unit/utils/semver_test.dart > SemVer > toString returns correct format,32476aaf2f1f,1,5,todo,,
-mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > drops only the viewer-role albums and preserves order,8df21ec20586,1,17,todo,,
-mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > returns an empty list unchanged,e3931366ca18,1,17,todo,,
-mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > returns an empty list when every album is viewer-role,f851c69f57b2,1,17,todo,,
-"mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > allows an album whose role is unknown, rather than hiding it",17400b8a75e0,1,17,todo,,
-mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > allows an editor-role album,ed937727f178,1,17,todo,,
-mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > allows an owner-role album,a118f0cbacb9,1,17,todo,,
-mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > refuses a viewer-role album,0fee3862c8f6,1,17,todo,,
+mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > drops only the viewer-role albums and preserves order,8df21ec20586,1,17,ported,,"swift_test: AlbumPolicyTests, AddToTests"
+mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > returns an empty list unchanged,e3931366ca18,1,17,ported,,"swift_test: AlbumPolicyTests, AddToTests"
+mobile/test/utils/album_permissions_test.dart > albumsUserCanAddTo > returns an empty list when every album is viewer-role,f851c69f57b2,1,17,ported,,"swift_test: AlbumPolicyTests, AddToTests"
+"mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > allows an album whose role is unknown, rather than hiding it",17400b8a75e0,1,17,ported,,"swift_test: AlbumPolicyTests, AddToTests"
+mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > allows an editor-role album,ed937727f178,1,17,ported,,"swift_test: AlbumPolicyTests, AddToTests"
+mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > allows an owner-role album,a118f0cbacb9,1,17,ported,,"swift_test: AlbumPolicyTests, AddToTests"
+mobile/test/utils/album_permissions_test.dart > canAddAssetsToAlbum > refuses a viewer-role album,0fee3862c8f6,1,17,ported,,"swift_test: AlbumPolicyTests, AddToTests"
 mobile/test/utils/selection_targets_test.dart > selectionExceedsSpaceCap > allows exactly the cap,41f6259f1a05,1,16,ported,,swift_test: ActionPlanTests
 mobile/test/utils/selection_targets_test.dart > selectionExceedsSpaceCap > rejects one over the cap,0dab5a8a4ebb,1,16,ported,,swift_test: ActionPlanTests
 mobile/test/utils/selection_targets_test.dart > selectionHasLocked > is false for ordinary timeline assets,2010808e7cd0,1,16,ported,,swift_test: ActionPlanTests

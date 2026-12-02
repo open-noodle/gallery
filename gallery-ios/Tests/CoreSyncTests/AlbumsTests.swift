@@ -377,9 +377,12 @@ struct AlbumContractTests {
     func refusal(_ change: AlbumChange) async -> String? {
       if case let .validation(text) = await run(change).error { text } else { nil }
     }
+    /// Fails rather than waits for an album that never comes.
     func details() async throws -> AlbumDetails {
-      for await now in p.albums.album(album) { if let now { return now } }
-      throw TookTooLong()
+      try await within(20) {
+        for await now in p.albums.album(album) { if let now { return now } }
+        throw TookTooLong()
+      }
     }
 
     #expect(await run(.create(name: "  Alps ", assets: [a])).created == album)
