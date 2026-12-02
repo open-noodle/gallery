@@ -133,10 +133,10 @@ class PhotosTabTest {
   private val model = PhotosModel(scope, timelines, settings, status, link)
   private val squares = Squares(BitmapGraphics)
   private fun tiles(onReady: () -> Unit) =
-    Tiles(scope, BitmapGraphics, { emptyList() }, { _, _ -> awaitCancellation() }, BitmapGraphics::hash, squares, Dispatchers.Unconfined, { 0 }, 1, onReady)
+    Tiles(scope, BitmapGraphics, { emptyList() }, { _, _, _ -> awaitCancellation() }, BitmapGraphics::hash, squares, Dispatchers.Unconfined, { 0 }, 1, onReady = onReady)
   private val pictures = PhotosPictures(
     GridPictures(
-      { Pages(scope, BitmapGraphics, { emptyList() }, { _, _ -> awaitCancellation() }, squares, Dispatchers.Unconfined, { 0 }, 1, it) }, ::tiles, ImageBudgets.of(8L shl 30, false),
+      { Pages(scope, BitmapGraphics, { emptyList() }, { _, _, _ -> awaitCancellation() }, squares, Dispatchers.Unconfined, { 0 }, 1, onReady = it) }, ::tiles, ImageBudgets.of(8L shl 30, false),
     ),
     OverviewTiles(make = ::tiles), OverviewTiles(make = ::tiles),
   )
