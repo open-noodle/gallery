@@ -1,6 +1,8 @@
 package de.opennoodle.gallery.core.db
 
 import de.opennoodle.gallery.core.api.AssetVisibility
+import de.opennoodle.gallery.core.model.GeoBounds
+import de.opennoodle.gallery.core.api.MapFilter
 import de.opennoodle.gallery.core.api.TimelineScope
 import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
@@ -19,6 +21,7 @@ class LockedRuleTest {
     TimelineScope.RecentlyAdded, TimelineScope.RecentlyTaken, TimelineScope.Album(id("album 0")), TimelineScope.Space(id("space 0")),
     TimelineScope.SpaceAlbum(id("space 0"), id("linked 0")), TimelineScope.Person(id("person 0")), TimelineScope.Place("Berlin"),
     TimelineScope.Partner(id("partner")), TimelineScope.DeviceAlbum("external_primary", "camera"),
+    TimelineScope.Map(GeoBounds.World, MapFilter(archived = true, partners = true)),
     TimelineScope.RemoteAssets(List(40) { id("asset $it") }), TimelineScope.Locked,
   ).associateBy { it.javaClass }
 
@@ -33,6 +36,8 @@ class LockedRuleTest {
     var shown = 0
     for (seed in 0L until 30L) {
       everyPath(seed)
+      asset("always", visibility = "locked")
+      taken("always", 10.0, 10.0, "Berlin")
       album("camera", camera = true)
       // The phone has each of them too.
       for (i in 0 until 40) file("copy $i", "camera", checksum = "bytes of asset $i")
@@ -58,6 +63,21 @@ class LockedRuleTest {
       }
     }
     assertTrue(shown > 0)
+  }
+
+  @Test
+  fun `places and markers of a map leave them out`() = world {
+    for (seed in 0L until 20L) {
+      everyPath(seed)
+      asset("always", visibility = "locked")
+      taken("always", 10.0, 10.0, "Berlin")
+      val locked = db.read { query("SELECT row_key FROM remote_asset WHERE visibility = 'locked'") { it.long(0) } }.toSet()
+      val read = DatabaseCollections(db)
+      val places = read.places(session.account).first()
+      assertTrue(places.none { it.cover.ref.row.low in locked || it.cover.visibility == AssetVisibility.Locked })
+      val markers = read.markers(session.account, MapFilter(archived = true, partners = true)) { 0L }.first()
+      assertEquals("$seed", emptyList<Long>(), (0 until markers.size).map { markers.row(it).low }.filter { it in locked })
+    }
   }
 
   @Test
@@ -94,6 +114,12 @@ class LockedRuleTest {
       setOf(
         // Covers and counts, in DatabaseCollectionsTest's `nothing locked is in any of it`.
         "albums", "album", "spaces", "space", "spaceAlbums",
+        // Places and markers: photos of the timeline, and of the archive where asked (`places and markers of a map leave them out`).
+        "places", "markers",
+        // Memories: their photos are of the timeline, through assetDetails, which leaves locked ones out.
+        "lane", "memories", "memory", "memoryPhotos", "memoryPhotosNow", "memoriesChangedSince",
+        // Of photos that are shown already: the folder's own are asked for through its timeline.
+        "details", "locationOf",
         // Row keys of an album's members, which only mark photos a picker shows already.
         "rowsOfAlbum",
         // Names, for a photo that is shown already.
@@ -128,7 +154,8 @@ class LockedRuleTest {
     Reads.Shows to setOf(
       "AssetRows.SERVER_ROWS", "AssetRows.FILES_FIRST", "DatabaseCollections.ALBUMS", "DatabaseCollections.PEOPLE", "DatabaseCollections.SPACES",
       "DatabaseCollections.SPACE_ALBUMS", "DatabaseCollections.cover", "DatabaseTimelines.rowOf", "ScopeTimelines.ALBUM", "ScopeTimelines.ARCHIVE",
-      "ScopeTimelines.FAVORITES", "ScopeTimelines.NAMED", "ScopeTimelines.OWNED", "ScopeTimelines.PERSON", "ScopeTimelines.PLACE",
+      "ScopeTimelines.FAVORITES", "Marks.SERVER_MARKS", "ScopeTimelines.MAP", "DatabaseCollections.PLACES", "DatabaseCollections.CITY_PHOTOS",
+      "DatabaseCollections.MARKERS", "MemoryRows.COLUMNS", "MemoryRows.PHOTOS", "ScopeTimelines.NAMED", "ScopeTimelines.OWNED", "ScopeTimelines.PERSON", "ScopeTimelines.PLACE",
       "ScopeTimelines.RECENTLY_ADDED", "ScopeTimelines.SPACE_ALBUM", "ScopeTimelines.SPACE_PATH", "ScopeTimelines.SPACE_SHOWN", "ScopeTimelines.TRASH",
       "ScopeTimelines.VIDEOS", "ScopeTimelines.ownStacks", "Timeline.ALBUM_PATHS", "Timeline.ANY_PATHS", "Timeline.DIRECT_PATHS",
       "Timeline.LIBRARY_PATHS", "Timeline.REMOTE",
@@ -139,10 +166,12 @@ class LockedRuleTest {
     ),
     Reads.Locked to setOf("ScopeTimelines.LOCKED"),
     Reads.Matches to setOf(
-      "BackupQueries.COPY", "BackupQueries.COUNTS", "BackupQueries.SELECTED_FILES", "BackupQueries.WAITING", "BackupQueries.WORK", "BackupQueries.syncedAsset",
+      "BackupQueries.COPY", "BackupQueries.COUNTS", "BackupQueries.FILES", "BackupQueries.ON_SERVER", "BackupQueries.UNTRASHED_ON_SERVER", "BackupQueries.WAITING", "BackupQueries.WORK", "BackupQueries.syncedAsset",
       "DatabaseLockedPhotos.IS_LOCKED", "DatabaseLockedPhotos.ROWS", "ScopeTimelines.DEVICE_ALBUM", "Timeline.COPIES",
     ),
     Reads.Keeps to setOf(
+      // Which tables memories are watched by; it reads nothing.
+      "MemoryRows.SERVER_PHOTOS",
       "DeviceRows.REMEMBER", "DeviceRows.leaveServerPhoto", "Patches.before", "Patches.here", "Patches.patchUnstacked", "Patches.row", "Patches.state",
       "Patches.trashOf", "RemoteAssets.DEVICE_ROW", "RemoteAssets.IS_MOTION_PART", "RemoteAssets.REPLACED_ROW", "RemoteAssets.STORED", "RemoteAssets.row",
       "RemoteAssets.shown", "Removal.bytes", "Removal.deleteLibrary", "Removal.deleteUser", "Removal.ids",
