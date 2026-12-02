@@ -23,7 +23,7 @@ class InterruptedTest {
    * The edit of a photo that is there is on its way, the server has stored it, and its answer is held back while the run ends. The
    * next process syncs before it plans, as the app does when it is opened: the sync brings the edit, so the plan never asks about it.
    */
-  private fun stoppedEdit(dies: Boolean) = runBlocking(Dispatchers.Default) {
+  private fun stoppedEdit(dies: Boolean, editedAgain: Boolean = false) = runBlocking(Dispatchers.Default) {
     val install = Install(folder.newFolder())
     Cloud().start().use { cloud ->
       val me = cloud.user("me")
@@ -58,6 +58,20 @@ class InterruptedTest {
         cloud.after = { _, answer -> answer }
         goOn.countDown()
         runCatching { running.await() }
+      }
+      if (editedAgain) {
+        // Edited once more, and those bytes are on the server too (another device): the try is of bytes the file no longer has.
+        install.phone.edit(file, "edited again")
+        cloud.store(me, "edited again".toByteArray(), "photo.jpg")
+        App(install, cloud.address).use { app ->
+          app.index()
+          app.syncs()
+          assertEquals(Stop.Done, app.run().stop)
+          assertEquals(listOf(Cloud.hex("edited".toByteArray())), app.journal.attempts(app.account).map { "${it.sha1}" })
+          assertEquals(emptyList<PendingFollowup>(), app.journal.followups(app.account))
+        }
+        assertEquals(emptyList<Cloud.Event>(), cloud.events.filterIsInstance<Cloud.Event.Stacked>())
+        return@runBlocking
       }
       App(install, cloud.address).use { app ->
         app.index()
@@ -125,4 +139,7 @@ class InterruptedTest {
       }
     }
   }
+
+  @Test
+  fun `a try of bytes the photo no longer has is not adopted`() = stoppedEdit(dies = false, editedAgain = true)
 }
