@@ -116,6 +116,10 @@ import de.opennoodle.gallery.feature.people.LoadedFaces
 import de.opennoodle.gallery.feature.photos.PhotosHooks
 import de.opennoodle.gallery.feature.photos.PhotosModel
 import de.opennoodle.gallery.feature.photos.PhotosPictures
+import de.opennoodle.gallery.feature.places.AndroidWhereabouts
+import de.opennoodle.gallery.feature.places.MapKit
+import de.opennoodle.gallery.feature.places.MapServer
+import de.opennoodle.gallery.feature.places.PlacePictures
 import de.opennoodle.gallery.feature.settings.themeSettings
 import de.opennoodle.gallery.feature.sharing.SharingPictures
 import de.opennoodle.gallery.feature.widget.LiveWidgetServer
@@ -124,6 +128,8 @@ import de.opennoodle.gallery.feature.widget.Widgets
 import de.opennoodle.gallery.feature.widget.sessionEnd
 import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
+import de.opennoodle.gallery.ui.map.MapEngine
+import de.opennoodle.gallery.ui.map.MapLibreEngine
 import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -242,6 +248,10 @@ class AppCore(
 
   private fun widgetProblem(e: Throwable) = log.write(LogLevel.Error, "widget", "failed", e)
 
+  /** Loads nothing before the first map. */
+  val mapEngine: MapEngine = MapLibreEngine(app, app.cacheDir.resolve("map"), "Gallery/${BuildConfig.VERSION_NAME}")
+  private val clearMap = SessionEndHook { _, reason -> if (AccountData.Caches in reason.clears) mapEngine.clear() }
+
   /** A session whose end was cut short ends before there are any. */
   @Volatile private var shownImages: Images? = null
   private val clearImages = SessionEndHook { account, reason ->
@@ -255,7 +265,7 @@ class AppCore(
   }
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearImages, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearImages, clearMap, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   /** Who was signed in when the process started. */
@@ -375,6 +385,11 @@ class AppCore(
     },
   )
   val sharingPictures: SharingPictures = AppSharingPictures(images.loader, userPictures)
+  val mapServer: Flow<MapServer> = combine(facts.state, connection.link, ::mapServer).distinctUntilChanged()
+  val placePictures = PlacePictures.of(images.loader)
+  val mapKit = MapKit(
+    mapEngine, AndroidWhereabouts(app), { appSettings.state.value.askedForLocation }, { appSettings.change { it.copy(askedForLocation = true) } },
+  )
   val libraryRows = Registry.library(this)
 
   /** What decides who may do what with albums, spaces and people, besides the role. */

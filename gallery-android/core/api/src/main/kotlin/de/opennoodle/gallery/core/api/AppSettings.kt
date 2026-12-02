@@ -25,6 +25,9 @@ data class AppSettings(
   val seenRelease: String = "",
   val peopleSort: PeopleSort = PeopleSort.PhotoCount,
   val peopleFilter: PeopleFilter = PeopleFilter.All,
+  val map: MapSettings = MapSettings(),
+  /** Android says whether it may ask for the location, but not whether it was ever asked. */
+  val askedForLocation: Boolean = false,
 )
 
 /** How photos are laid out and marked. */

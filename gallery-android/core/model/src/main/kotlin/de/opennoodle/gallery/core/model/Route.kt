@@ -102,6 +102,17 @@ sealed interface Route {
   @Serializable
   data class Person(val id: RemoteId, val space: RemoteId? = null) : Route
 
+  /** The cities of the viewer's photos. */
+  @Serializable
+  data object Places : Route
+
+  @Serializable
+  data class Place(val city: String) : Route
+
+  /** Near [at], or else wherever there are photos. */
+  @Serializable
+  data class Map(val at: GeoPoint? = null) : Route
+
   /** Null [id] is today's lane. */
   @Serializable
   data class Memory(val id: RemoteId? = null) : Route

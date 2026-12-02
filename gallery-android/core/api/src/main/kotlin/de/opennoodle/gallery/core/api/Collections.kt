@@ -310,6 +310,8 @@ fun folderProblem(error: AppError?): FolderProblem? {
 interface CollectionsPort {
   val people: PeopleCollection
 
+  val places: PlacesCollection get() = NoPlaces
+
   val memories: Memories get() = Memories.None
 
   /**
