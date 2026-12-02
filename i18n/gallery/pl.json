@@ -1735,6 +1735,8 @@
   "view_person": "Pokaż osobę",
   "view_space": "Zobacz Space",
   "view_tag": "Pokaż etykietę",
+  "viewer_full_size_elsewhere": "Pełnego rozmiaru nie ma na tym urządzeniu",
+  "viewer_video_elsewhere": "Filmu nie ma na tym urządzeniu",
   "widget_album_empty_hint": "Gdy wybór nie zawiera zdjęć, widżet pokazuje dowolne z twoich.",
   "widget_random_description": "Zdjęcie z twojej biblioteki, ulubionych lub albumu.",
   "widget_random_title": "Losowe zdjęcie",

@@ -1733,6 +1733,8 @@
   "view_person": "Voir la personne",
   "view_space": "Afficher l'espace",
   "view_tag": "Voir l'étiquette",
+  "viewer_full_size_elsewhere": "La taille réelle n'est pas sur cet appareil",
+  "viewer_video_elsewhere": "La vidéo n'est pas sur cet appareil",
   "widget_album_empty_hint": "Quand votre choix ne contient aucune photo, le widget affiche l'une de vos photos.",
   "widget_random_description": "Une photo de votre bibliothèque, de vos favoris ou d'un album.",
   "widget_random_title": "Photo aléatoire",

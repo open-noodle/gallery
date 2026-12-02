@@ -160,6 +160,10 @@ class DatabaseTimelines internal constructor(
     override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> =
       db.read { assetDetails(rows, shownTo, deviceFirst = scope is TimelineScope.DeviceAlbum) }
 
+    override suspend fun stack(stack: RemoteId): List<AssetDetails> = db.read {
+      assetDetails(query(STACK, stack) { RowKey(0, it.long(0)) }, shownTo)
+    }
+
     // A sync writes often, and a badge can wait.
     override fun marks(rows: List<RowKey>): Flow<List<TileMarks>> = db.observe(MARKS) { tileMarks(rows, shownTo) }.conflate().transform {
       emit(it)
@@ -179,6 +183,9 @@ class DatabaseTimelines internal constructor(
     val RETRY = 5.seconds
     val MARKS_PACE = 500.milliseconds
     const val BATCH = 500
+    const val STACK = "SELECT a.row_key FROM remote_asset a LEFT JOIN stack s ON s.id = a.stack_id " +
+      "WHERE a.stack_id = ?1 AND a.visibility <> 'locked' AND a.deleted_at IS NULL " +
+      "ORDER BY a.id IS s.primary_asset_id DESC, a.created_at, a.row_key"
     const val TIMELINE_SPACE = "SELECT EXISTS (SELECT 1 FROM shared_space_member WHERE user_id = ?1 AND show_in_timeline = 1)"
 
     val SessionState.account: AccountKey?

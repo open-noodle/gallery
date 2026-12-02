@@ -21,6 +21,20 @@ data class AppSettings(
   val seenRelease: String = "",
   val peopleSort: PeopleSort = PeopleSort.PhotoCount,
   val peopleFilter: PeopleFilter = PeopleFilter.All,
+  val viewer: ViewerSettings = ViewerSettings(),
+)
+
+/** How photos and videos are shown one at a time (appendix C, Viewer). */
+@Serializable
+data class ViewerSettings(
+  /** The original whenever a photo is open, not only when it is zoomed beyond its preview. */
+  val loadOriginal: Boolean = false,
+  /** A tap on the outer quarters of a photo goes to the one before or after. */
+  val tapToNavigate: Boolean = false,
+  val autoplay: Boolean = true,
+  val loop: Boolean = true,
+  /** The file as it was uploaded, instead of the server's copy for playing. */
+  val originalVideo: Boolean = false,
 )
 
 /** How photos are laid out and marked. */

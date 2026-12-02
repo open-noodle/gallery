@@ -1,0 +1,430 @@
+package de.opennoodle.gallery.feature.viewer
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.ViewerAction
+import de.opennoodle.gallery.core.api.ViewerButton
+import de.opennoodle.gallery.core.api.ViewerOrigin
+import de.opennoodle.gallery.core.api.viewerBar
+import de.opennoodle.gallery.core.api.viewerMenu
+import de.opennoodle.gallery.core.image.ImagePurpose
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.StringKey
+import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.motion.Haptic
+import de.opennoodle.gallery.ui.motion.LocalHaptics
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.motion.Spring
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+
+/**
+ * The bars over the photo: back, date and time, motion photo, favorite and the menu above; one line of this photo's own (video,
+ * stack, a note) and the actions below. One layout for every kind of photo (prototype P6); what shows is appendix B's.
+ */
+@Composable
+internal fun ViewerChrome(
+  stage: ViewerStage,
+  origin: ViewerOrigin,
+  photo: AssetDetails,
+  stack: List<AssetDetails>,
+  shown: Boolean,
+  online: Boolean,
+  motionPlaying: Boolean,
+  player: Player,
+  picture: PictureNote,
+  onStack: (AssetDetails) -> Unit,
+  stackShown: AssetDetails?,
+  onBack: () -> Unit,
+  onDetails: () -> Unit,
+  onMotion: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val scope = rememberCoroutineScope()
+  val haptics = LocalHaptics.current
+  val actions = stage.actions
+  val context = actions.context(photo, origin)
+  var message by remember { mutableStateOf<Message?>(null) }
+  var confirm by remember { mutableStateOf<ViewerAct?>(null) }
+  val strings = LocalStrings.current
+
+  fun run(act: ViewerAct) {
+    scope.launch {
+      when (val outcome = actions.act(act, photo, origin)) {
+        ActOutcome.Done -> Unit
+        is ActOutcome.Told -> message = Message(outcome.text, outcome.undo)
+        is ActOutcome.Failed -> {
+          haptics.play(Haptic.Reject)
+          message = Message(strings.get(errorText(outcome.error)), null)
+        }
+      }
+    }
+  }
+
+  fun ask(act: ViewerAct) {
+    // Deleting for good is asked first; the trash takes it back.
+    if (act == ViewerAct.Bar(ViewerButton.Delete) && origin == ViewerOrigin.Trash || act == ViewerAct.Menu(ViewerAction.Delete) && origin == ViewerOrigin.Trash) confirm = act else run(act)
+  }
+
+  Box(modifier.fillMaxSize()) {
+    AnimatedVisibility(shown, enter = fadeIn(LocalMotionPolicy.current.fade()), exit = fadeOut(LocalMotionPolicy.current.fade())) {
+      Box(Modifier.fillMaxSize()) {
+        TopBar(stage, context, photo, origin, online, motionPlaying, onBack, onDetails, onMotion, ::ask)
+        Column(
+          Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            .background(Brush.verticalGradient(0f to Color.Transparent, .55f to Color.Black.copy(.5f), 1f to Color.Black.copy(.72f)))
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)).padding(top = 26.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          // The line keeps its height while it changes, so that nothing below it moves.
+          Box(Modifier.heightIn(min = 54.dp).fillMaxWidth(), Alignment.Center) {
+            when {
+              photo.isVideo() && player.hasClip -> VideoControls(player)
+              !online && photo.ref.device == null && photo.isVideo() -> Note(tr(S.viewer_video_elsewhere))
+              !online && photo.ref.device == null && !picture.isExact -> Note(tr(S.viewer_full_size_elsewhere))
+              stack.size > 1 && origin != ViewerOrigin.Trash -> StackStrip(stage, stack, stackShown ?: photo, onStack)
+              else -> Unit
+            }
+          }
+          Bar(context, photo, origin, online, stage, ::ask)
+        }
+      }
+    }
+    message?.let { told ->
+      Toast(told, Modifier.align(Alignment.BottomCenter).padding(bottom = 140.dp)) { message = null }
+    }
+  }
+  confirm?.let { act ->
+    AlertDialog(
+      onDismissRequest = { confirm = null },
+      title = { Text(tr(S.delete_dialog_title)) },
+      text = { Text(tr(S.permanently_delete_assets_prompt, "count" to 1)) },
+      confirmButton = {
+        TextButton({
+          confirm = null
+          run(act)
+        }, Modifier.testTag("confirm")) { Text(tr(S.delete_permanently)) }
+      },
+      dismissButton = { TextButton({ confirm = null }) { Text(tr(S.cancel)) } },
+    )
+  }
+}
+
+private class Message(val text: String, val undo: (suspend () -> AppError?)?)
+
+@Composable
+private fun TopBar(
+  stage: ViewerStage,
+  context: de.opennoodle.gallery.core.api.ViewerContext,
+  photo: AssetDetails,
+  origin: ViewerOrigin,
+  online: Boolean,
+  motionPlaying: Boolean,
+  onBack: () -> Unit,
+  onDetails: () -> Unit,
+  onMotion: () -> Unit,
+  act: (ViewerAct) -> Unit,
+) {
+  val actions = stage.actions
+  Box(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Black.copy(.6f), Color.Transparent)))) {
+    Row(
+      Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(8.dp).fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Round(de.opennoodle.gallery.ui.design.components.Icons.Back, tr(S.back), "viewer-back", onClick = onBack)
+      Column(Modifier.weight(1f).padding(start = 6.dp).semantics(mergeDescendants = true) { heading() }) {
+        val (day, time) = whenTaken(photo)
+        Text(day, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(time, color = Color.White.copy(.78f), fontSize = 13.sp, maxLines = 1)
+      }
+      if (!online) Note(tr(S.offline), small = true)
+      // In the locked folder only the menu (appendix B), and nothing while somebody else has the phone.
+      val open = !context.isInLockedFolder && !context.readOnly
+      if (open && photo.isMotion) {
+        Round(ViewerIcons.Motion, tr(if (motionPlaying) S.stop_motion_photo else S.play_motion_photo), "viewer-motion", on = motionPlaying, onClick = onMotion)
+      }
+      if (open && photo.ref.remote != null && actions.mayFavorite(photo, origin)) {
+        val label = tr(if (photo.isFavorite) S.unfavorite else S.favorite)
+        Round(if (photo.isFavorite) ViewerIcons.Favorite else ViewerIcons.FavoriteBorder, label, "viewer-favorite", enabled = online) {
+          act(ViewerAct.Favorite(!photo.isFavorite))
+        }
+      }
+      Menu(stage, context, onDetails, act)
+    }
+  }
+}
+
+@Composable
+private fun Menu(stage: ViewerStage, context: de.opennoodle.gallery.core.api.ViewerContext, onDetails: () -> Unit, act: (ViewerAct) -> Unit) {
+  val entries = viewerMenu(context).filter { (action, _) -> action == ViewerAction.OpenInfo || stage.actions.handles(action) }
+  if (entries.isEmpty()) return
+  var open by remember { mutableStateOf(false) }
+  Box {
+    Round(ViewerIcons.More, tr(S.more), "viewer-menu") { open = true }
+    DropdownMenu(open, { open = false }, Modifier.testTag("viewer-menu-list")) {
+      for ((action, disabled) in entries) {
+        DropdownMenuItem(
+          text = { Text(tr(labelOf(action))) },
+          enabled = disabled == null,
+          onClick = {
+            open = false
+            if (action == ViewerAction.OpenInfo) onDetails() else act(ViewerAct.Menu(action))
+          },
+          modifier = Modifier.testTag("menu:${action.name}"),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun Bar(context: de.opennoodle.gallery.core.api.ViewerContext, photo: AssetDetails, origin: ViewerOrigin, online: Boolean, stage: ViewerStage, act: (ViewerAct) -> Unit) {
+  val actions = stage.actions
+  val adds = actions.addEntries(context)
+  val buttons = viewerBar(context, actions.mayEdit(photo)).filter { actions.handles(it) && (it != ViewerButton.Add || adds.isNotEmpty()) }
+  if (buttons.isEmpty()) return
+  var adding by remember { mutableStateOf(false) }
+  Row(Modifier.widthIn(max = 520.dp).fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp).testTag("viewer-bar"), Arrangement.SpaceEvenly) {
+    for (button in buttons) {
+      // Without the server only what the phone has can be shared.
+      val enabled = online || button == ViewerButton.Share && photo.ref.device != null
+      val label = if (button == ViewerButton.Delete && origin == ViewerOrigin.Trash) S.delete_permanently else labelOf(button)
+      Box {
+        BarButton(iconOf(button), tr(label), "bar:${button.name}", enabled) {
+          if (button == ViewerButton.Add) adding = true else act(ViewerAct.Bar(button))
+        }
+        if (button == ViewerButton.Add) {
+          DropdownMenu(adding, { adding = false }, Modifier.testTag("viewer-add-list")) {
+            for (entry in adds) DropdownMenuItem(
+              text = { Text(tr(labelOf(entry))) },
+              enabled = online,
+              onClick = {
+                adding = false
+                act(ViewerAct.Menu(entry))
+              },
+              modifier = Modifier.testTag("add:${entry.name}"),
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+/** Every picture of the stack, the shown one a little larger (`asset_stack.widget.dart`). */
+@Composable
+private fun StackStrip(stage: ViewerStage, stack: List<AssetDetails>, shown: AssetDetails, onStack: (AssetDetails) -> Unit) {
+  val haptics = LocalHaptics.current
+  val policy = LocalMotionPolicy.current
+  Row(
+    Modifier.padding(horizontal = 10.dp).background(Color.Black.copy(.45f), RoundedCornerShape(20.dp)).padding(5.dp).horizontalScroll(rememberScrollState())
+      .testTag("viewer-stack"),
+    Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+  ) {
+    for (member in stack) {
+      val isShown = member.ref.row == shown.ref.row && member.ref.remote == shown.ref.remote
+      val on by animateFloatAsState(if (isShown) 1f else 0f, policy.movement(Spring.Snappy), label = "stack")
+      var bitmap by remember(member.ref) { mutableStateOf<android.graphics.Bitmap?>(null) }
+      LaunchedEffect(member.ref) { bitmap = runCatching { stage.pictures.load(member, ImagePurpose.Cell, STRIP_SIDE).bitmap }.getOrNull() }
+      Box(
+        Modifier.size(44.dp).graphicsLayer {
+          val z = .86f + .14f * on
+          scaleX = z
+          scaleY = z
+          alpha = .62f + .38f * on
+        }.clip(RoundedCornerShape(12.dp)).border(if (isShown) 2.dp else .5.dp, if (isShown) Color.White else Color.Gray, RoundedCornerShape(12.dp))
+          .background(Color.DarkGray)
+          .semantics { selected = isShown }
+          .clickable(role = Role.Tab) {
+            if (!isShown) haptics.play(Haptic.FastTick)
+            onStack(member)
+          },
+      ) {
+        bitmap?.let { androidx.compose.foundation.Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+      }
+    }
+  }
+}
+
+@Composable
+private fun Toast(message: Message, modifier: Modifier, onGone: () -> Unit) {
+  val scope = rememberCoroutineScope()
+  LaunchedEffect(message) {
+    delay(TOAST_MS)
+    onGone()
+  }
+  Row(
+    modifier.padding(horizontal = 16.dp).background(Color(0xF0303030), RoundedCornerShape(14.dp)).padding(start = 16.dp, end = 4.dp).heightIn(min = 48.dp)
+      .testTag("viewer-message"),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Text(message.text, Modifier.weight(1f, fill = false), color = Color.White, fontSize = 14.sp)
+    message.undo?.let { undo ->
+      TextButton({
+        onGone()
+        scope.launch { undo() }
+      }, Modifier.testTag("viewer-undo")) { Text(tr(S.undo), color = Color(0xFFB4C5FF)) }
+    }
+  }
+}
+
+@Composable
+internal fun Note(text: String, small: Boolean = false) {
+  Row(
+    Modifier.padding(end = if (small) 6.dp else 0.dp).background(Color.Black.copy(.45f), CircleShape).padding(start = 10.dp, end = 14.dp, top = 6.dp, bottom = 6.dp)
+      .testTag("viewer-note"),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(ViewerIcons.CloudOff, null, Modifier.size(18.dp), tint = Color.White)
+    Text(text, Modifier.padding(start = 7.dp), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+  }
+}
+
+@Composable
+internal fun Round(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, on: Boolean = false, onClick: () -> Unit) {
+  IconButton(onClick, Modifier.testTag(tag).semantics { if (on) selected = true }, enabled = enabled) {
+    Icon(icon, label, tint = if (enabled) Color.White else Color.White.copy(.38f))
+  }
+}
+
+@Composable
+private fun BarButton(icon: ImageVector, label: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
+  Column(
+    Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp)
+      .widthIn(min = 56.dp).testTag(tag).semantics(mergeDescendants = true) { contentDescription = label },
+    horizontalAlignment = Alignment.CenterHorizontally,
+  ) {
+    val tint = if (enabled) Color.White else Color.White.copy(.38f)
+    Icon(icon, null, tint = tint)
+    Text(label, color = tint, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+  }
+}
+
+/** The day and the time it was taken, as where it was taken; else in this phone's zone. */
+@Composable
+private fun whenTaken(photo: AssetDetails): Pair<String, String> {
+  val locale = LocalStrings.current.locale.locale
+  return remember(photo.localDateTime, photo.createdAt, locale) {
+    val at = photo.localDateTime?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC) } ?: Instant.ofEpochMilli(photo.createdAt).atZone(ZoneId.systemDefault())
+    DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(at) to
+      DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).format(at)
+  }
+}
+
+internal fun labelOf(action: ViewerAction): StringKey = when (action) {
+  ViewerAction.OpenInfo -> S.info
+  ViewerAction.LikeActivity -> S.activity
+  ViewerAction.Share -> S.share
+  ViewerAction.ShareLink -> S.share_link
+  ViewerAction.Cast -> S.cast
+  ViewerAction.SetAlbumCover -> S.set_as_album_cover
+  ViewerAction.SimilarPhotos -> S.search_mode_similar_to
+  ViewerAction.SetProfilePicture -> S.set_as_profile_picture
+  ViewerAction.ViewInTimeline -> S.view_in_timeline
+  ViewerAction.Slideshow -> S.slideshow
+  ViewerAction.Download -> S.download
+  ViewerAction.Upload -> S.upload
+  ViewerAction.OpenInBrowser -> S.open_in_browser
+  ViewerAction.Unstack -> S.unstack
+  ViewerAction.Archive -> S.to_archive
+  ViewerAction.Unarchive -> S.unarchive
+  ViewerAction.MoveToLockedFolder -> S.move_to_locked_folder
+  ViewerAction.RemoveFromLockedFolder -> S.remove_from_locked_folder
+  ViewerAction.RemoveFromAlbum -> S.remove_from_album
+  ViewerAction.RestoreFromTrash -> S.restore
+  ViewerAction.RemoveDeviceCopy -> S.control_bottom_app_bar_delete_from_local
+  ViewerAction.Delete -> S.delete
+  ViewerAction.Troubleshoot -> S.troubleshoot
+}
+
+private fun labelOf(button: ViewerButton): StringKey = when (button) {
+  ViewerButton.Restore -> S.restore
+  ViewerButton.Share -> S.share
+  ViewerButton.Upload -> S.upload
+  ViewerButton.Edit -> S.edit
+  ViewerButton.Add -> S.add
+  ViewerButton.Delete -> S.delete
+}
+
+private fun iconOf(button: ViewerButton): ImageVector = when (button) {
+  ViewerButton.Restore -> ViewerIcons.Restore
+  ViewerButton.Share -> ViewerIcons.Share
+  ViewerButton.Upload -> ViewerIcons.Upload
+  ViewerButton.Edit -> ViewerIcons.Edit
+  ViewerButton.Add -> ViewerIcons.Add
+  ViewerButton.Delete -> ViewerIcons.Delete
+}
+
+internal fun errorText(error: AppError): StringKey = when (error) {
+  AppError.Offline, AppError.Unreachable -> S.offline
+  else -> S.error_title
+}
+
+private const val STRIP_SIDE = 132
+private const val TOAST_MS = 4_000L

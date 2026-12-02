@@ -1,0 +1,280 @@
+package de.opennoodle.gallery.feature.viewer
+
+import android.graphics.RectF
+import android.view.TextureView
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.ViewerSettings
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.motion.Duration
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import kotlinx.coroutines.delay
+import kotlin.math.roundToInt
+
+/** The clip of the open photo, for its controls. Main thread. */
+@Stable
+internal class Player {
+  var clip by mutableStateOf<Clip?>(null)
+  var playing by mutableStateOf(false)
+  var position by mutableLongStateOf(0L)
+  var duration by mutableLongStateOf(0L)
+  var muted by mutableStateOf(false)
+  var ended by mutableStateOf(false)
+
+  /** Seeking or details hold it; letting go plays on if it played. */
+  var held by mutableStateOf(false)
+
+  val hasClip get() = clip != null
+
+  fun toggle() {
+    val now = clip ?: return
+    val on = !playing
+    now.play(on)
+    playing = on
+    ended = false
+  }
+
+  fun seek(to: Long) {
+    clip?.seek(to)
+    position = to
+  }
+
+  fun mute(on: Boolean) {
+    muted = on
+    clip?.mute(on)
+  }
+}
+
+/** What is known of the open photo's picture: whether the size asked for came, or another stands in. */
+@Stable
+internal class PictureNote {
+  var isExact by mutableStateOf(true)
+}
+
+/**
+ * The open video, or the motion of a motion photo while it is held: its poster does the flying, and the clip fades in over it at
+ * rest (spec 6.3). It plays when it is the settled page and the viewer rests, on its own if autoplay is on; it pauses when the
+ * app is left, and plays on when it comes back only if it played (not Flutter's `video_viewer.widget.dart:60`).
+ */
+@Composable
+internal fun VideoLayer(
+  stage: ViewerStage,
+  m: ViewerMotion,
+  photo: AssetDetails,
+  isSettled: Boolean,
+  settings: ViewerSettings,
+  online: Boolean,
+  motionPlaying: Boolean,
+  fit: RectF,
+  zoomed: Boolean,
+  player: Player,
+) {
+  val isFilm = photo.isVideo()
+  val wanted = isSettled && m.landed && !m.isClosing && (isFilm || motionPlaying)
+  if (!wanted) return
+  val clip = remember(photo.ref, settings.originalVideo, online) { stage.clips.open(photo, settings.originalVideo && isFilm) }
+  if (clip == null) return
+  var frame by remember(clip) { mutableStateOf(false) }
+  val view = remember(clip) { mutableStateOf<TextureView?>(null) }
+  val policy = LocalMotionPolicy.current
+  val seen = remember(clip) { Animatable(0f) }
+  DisposableEffect(clip) {
+    player.clip = clip
+    player.ended = false
+    onDispose {
+      if (player.clip === clip) {
+        player.clip = null
+        player.playing = false
+      }
+      clip.release()
+    }
+  }
+  LaunchedEffect(clip, view.value) {
+    val into = view.value ?: return@LaunchedEffect
+    clip.loop(isFilm && settings.loop)
+    clip.mute(player.muted)
+    clip.start(into, object : Clip.Listener {
+      override fun onFrame() {
+        frame = true
+      }
+
+      override fun onEnd() {
+        player.playing = false
+        player.ended = true
+      }
+
+      override fun onFailed() {
+        player.playing = false
+      }
+
+      override fun onInterrupted() {
+        player.playing = false
+      }
+    })
+    val start = !isFilm || settings.autoplay
+    clip.play(start)
+    player.playing = start
+  }
+  // Details hold it, and give it back.
+  LaunchedEffect(clip) {
+    var before = false
+    snapshotFlow { m.info.value > 0f || player.held }.collect { hold ->
+      if (hold) {
+        before = player.playing
+        clip.play(false)
+      } else if (before) {
+        clip.play(true)
+      }
+    }
+  }
+  LaunchedEffect(clip) {
+    while (true) {
+      player.position = clip.position
+      player.duration = clip.duration
+      delay(POSITION_MS)
+    }
+  }
+  val lifecycle = LocalLifecycleOwner.current.lifecycle
+  DisposableEffect(clip, lifecycle) {
+    var resume = false
+    val observer = LifecycleEventObserver { _, event ->
+      when (event) {
+        Lifecycle.Event.ON_STOP -> {
+          resume = player.playing
+          clip.play(false)
+          player.playing = false
+        }
+        Lifecycle.Event.ON_START -> if (resume) {
+          clip.play(true)
+          player.playing = true
+          resume = false
+        }
+        else -> Unit
+      }
+    }
+    lifecycle.addObserver(observer)
+    onDispose { lifecycle.removeObserver(observer) }
+  }
+  // The screen stays on while it plays.
+  val host = LocalView.current
+  DisposableEffect(player.playing) {
+    host.keepScreenOn = player.playing
+    onDispose { host.keepScreenOn = false }
+  }
+  val shown = frame && m.drag.value == Offset.Zero && m.info.value == 0f && !zoomed
+  LaunchedEffect(shown) { policy.fading { seen.animateTo(if (shown) 1f else 0f, policy.fade(Duration.Quick)) } }
+  val density = LocalDensity.current
+  Box(Modifier.offset { IntOffset(fit.left.roundToInt(), fit.top.roundToInt()) }) {
+    AndroidView(
+      { TextureView(it).also { made -> view.value = made } },
+      Modifier.requiredSize(with(density) { fit.width().toDp() }, with(density) { fit.height().toDp() }).testTag("viewer-clip")
+        .graphicsLayer { alpha = if (m.drag.value != Offset.Zero || m.info.value > 0f) 0f else seen.value },
+    )
+  }
+}
+
+/** Play or pause, where it is, a bar to seek on, and the sound (`video_controls.dart`). */
+@Composable
+internal fun VideoControls(player: Player) {
+  Row(Modifier.widthIn(max = 620.dp).fillMaxWidth().padding(horizontal = 14.dp).testTag("viewer-video"), verticalAlignment = Alignment.CenterVertically) {
+    val icon = when {
+      player.ended -> ViewerIcons.Replay
+      player.playing -> ViewerIcons.Pause
+      else -> ViewerIcons.Play
+    }
+    Round(icon, tr(if (player.playing) S.pause else S.play), "viewer-play") { player.toggle() }
+    Text(time(player.position), color = Color.White, fontSize = 12.sp)
+    val length = player.duration.coerceAtLeast(1)
+    var seeking by remember { mutableStateOf(false) }
+    fun seek(x: Float, width: Int) = player.seek((length * (x / width).coerceIn(0f, 1f)).toLong())
+    Canvas(
+      Modifier.weight(1f).padding(horizontal = 12.dp).height(40.dp).testTag("viewer-seek")
+        .semantics {
+          progressBarRangeInfo = ProgressBarRangeInfo(player.position.toFloat(), 0f..length.toFloat())
+          setProgress { player.seek(it.toLong()); true }
+        }
+        .pointerInput(player) { detectTapGestures { seek(it.x, size.width) } }
+        .pointerInput(player) {
+          detectHorizontalDragGestures(
+            onDragStart = {
+              seeking = true
+              player.held = true
+            },
+            onDragEnd = {
+              seeking = false
+              player.held = false
+            },
+            onDragCancel = {
+              seeking = false
+              player.held = false
+            },
+          ) { change, _ ->
+            change.consume()
+            seek(change.position.x, size.width)
+          }
+        },
+    ) {
+      val y = size.height / 2
+      val x = size.width * (player.position / length.toFloat()).coerceIn(0f, 1f)
+      val thick = 4.dp.toPx()
+      drawLine(Color.White.copy(.3f), Offset(0f, y), Offset(size.width, y), thick, StrokeCap.Round)
+      drawLine(Color.White, Offset(0f, y), Offset(x, y), thick, StrokeCap.Round)
+      drawCircle(Color.White, if (seeking) 9.dp.toPx() else 7.dp.toPx(), Offset(x, y))
+    }
+    Text(time(player.duration), color = Color.White.copy(.8f), fontSize = 12.sp)
+    Round(if (player.muted) ViewerIcons.Muted else ViewerIcons.Sound, tr(if (player.muted) S.media_chrome_unmute else S.media_chrome_mute), "viewer-sound") {
+      player.mute(!player.muted)
+    }
+  }
+}
+
+private fun time(ms: Long): String {
+  val seconds = ms / 1000
+  return if (seconds >= 3600) "%d:%02d:%02d".format(seconds / 3600, seconds / 60 % 60, seconds % 60) else "%d:%02d".format(seconds / 60, seconds % 60)
+}
+
+private const val POSITION_MS = 200L

@@ -1734,6 +1734,8 @@
   "view_person": "View person",
   "view_space": "View Space",
   "view_tag": "View tag",
+  "viewer_full_size_elsewhere": "Full size is not on this device",
+  "viewer_video_elsewhere": "The video is not on this device",
   "widget_album_empty_hint": "When your choice has no photos, the widget shows any of yours.",
   "widget_random_description": "A photo from your library, your favorites or an album.",
   "widget_random_title": "Random photo",

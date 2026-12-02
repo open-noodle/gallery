@@ -1732,6 +1732,8 @@
   "view_person": "Показать человека",
   "view_space": "Открыть Space",
   "view_tag": "Показать тег",
+  "viewer_full_size_elsewhere": "Полного размера нет на этом устройстве",
+  "viewer_video_elsewhere": "Видео нет на этом устройстве",
   "widget_album_empty_hint": "Если в выбранном нет фото, виджет показывает любые из ваших.",
   "widget_random_description": "Фото из вашей библиотеки, избранного или альбома.",
   "widget_random_title": "Случайное фото",

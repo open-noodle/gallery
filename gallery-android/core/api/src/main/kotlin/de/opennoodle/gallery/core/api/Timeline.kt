@@ -173,6 +173,9 @@ interface TimelineSource : AutoCloseable {
   /** Of those of [rows] that are still here, in their order. Never a locked photo. */
   suspend fun details(rows: Collection<RowKey>): List<AssetDetails>
 
+  /** The photos of [stack] that may be shown: its cover first, then the others from the oldest. Never a locked or trashed one. */
+  suspend fun stack(stack: RemoteId): List<AssetDetails> = emptyList()
+
   /** Of those of [rows] that are here, now and after everything that changes them. Never of a locked photo. */
   fun marks(rows: List<RowKey>): Flow<List<TileMarks>> = emptyFlow()
 

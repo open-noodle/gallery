@@ -1749,6 +1749,8 @@
   "view_person": "查看人物",
   "view_space": "查看 Space",
   "view_tag": "查看标签",
+  "viewer_full_size_elsewhere": "此设备上没有完整尺寸",
+  "viewer_video_elsewhere": "此设备上没有该视频",
   "widget_album_empty_hint": "如果所选内容中没有照片，小组件会显示您的任意一张照片。",
   "widget_random_description": "来自您的图库、收藏夹或某个相册的一张照片。",
   "widget_random_title": "随机照片",

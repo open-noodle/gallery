@@ -1731,6 +1731,8 @@
   "view_person": "Bekijk persoon",
   "view_space": "Space bekijken",
   "view_tag": "Bekijk tag",
+  "viewer_full_size_elsewhere": "Het volledige formaat staat niet op dit apparaat",
+  "viewer_video_elsewhere": "De video staat niet op dit apparaat",
   "widget_album_empty_hint": "Als je keuze geen foto's bevat, toont de widget een willekeurige foto van jou.",
   "widget_random_description": "Een foto uit je bibliotheek, je favorieten of een album.",
   "widget_random_title": "Willekeurige foto",

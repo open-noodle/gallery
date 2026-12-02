@@ -84,6 +84,22 @@ class DatabaseTimelinesTest {
     source.until("b")
   }
 
+  /** `remote_asset_repository_test.dart`, getStackChildren: the cover first, then the others from the oldest. */
+  @Test
+  fun `a stack is its cover and then the others from the oldest, never locked or trashed`() = scene {
+    world.asset("older", at = "2024-01-01T12:00:00Z", stack = "s")
+    world.asset("cover", at = "2024-01-03T12:00:00Z", stack = "s")
+    world.asset("newer", at = "2024-01-02T12:00:00Z", stack = "s")
+    world.asset("locked", at = "2024-01-01T10:00:00Z", stack = "s", visibility = "locked")
+    world.asset("trashed", at = "2024-01-01T11:00:00Z", stack = "s", deleted = true)
+    world.asset("elsewhere", stack = "t")
+    world.stack("s", "cover")
+    val source = open()
+    source.state.filterIsInstance<TimelineState.Ready>().first()
+    assertEquals(listOf("cover", "older", "newer"), source.stack(world.id("s")).map { world.nameOf(it.ref.remote!!) })
+    assertEquals(emptyList<Any>(), source.stack(world.id("nothing")))
+  }
+
   @Test
   fun `every timeline hears of the tables its rules read`() = scene {
     val space = setOf("shared_space_asset", "shared_space_library", "shared_space_album_asset", "shared_space_album_link")
