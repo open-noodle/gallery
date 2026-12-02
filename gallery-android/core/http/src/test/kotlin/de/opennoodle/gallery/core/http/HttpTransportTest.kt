@@ -19,6 +19,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.ByteArrayOutputStream
+import java.time.Duration
 import java.util.concurrent.TimeUnit
 
 class HttpTransportTest {
@@ -35,7 +36,7 @@ class HttpTransportTest {
     server.start()
     endpoint = server.url("/api")
     log = FileLog({ folder.root }, Redactor())
-    client = galleryHttpClient(ClientIdentity("0.1.0", "SM-A525F"), log)
+    client = galleryHttpClient(ClientIdentity("0.1.0", "SM-A525F"), log).newBuilder().readTimeout(Duration.ofMillis(LONG)).connectTimeout(Duration.ofMillis(LONG)).build()
     transport = HttpTransport(client, { endpoint })
   }
 
@@ -133,14 +134,12 @@ class HttpTransportTest {
 
   @Test
   fun `cancelling ends the request`() = runBlocking {
-    server.enqueue(MockResponse.Builder().headersDelay(30, TimeUnit.SECONDS).build())
+    server.enqueue(MockResponse.Builder().headersDelay(LONG, TimeUnit.MILLISECONDS).build())
     val request = async(kotlinx.coroutines.Dispatchers.IO) { transport.execute(ApiRequest("GET", listOf("slow"))) }
     server.takeRequest()
     assertEquals(1, client.dispatcher.runningCallsCount())
     request.cancelAndJoin()
-    val deadline = System.nanoTime() + 5_000_000_000
-    while (client.dispatcher.runningCallsCount() > 0 && System.nanoTime() < deadline) Thread.sleep(10)
-    assertEquals("the call itself has ended", 0, client.dispatcher.runningCallsCount())
+    eventually("the call itself has ended") { client.dispatcher.runningCallsCount() == 0 }
   }
 
   @Test

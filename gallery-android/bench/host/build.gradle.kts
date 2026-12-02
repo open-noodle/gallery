@@ -1,5 +1,5 @@
-// The sample the harness measures until slice 13 moves it to the real grid: 200,000 generated cells, drawn the way the
-// prototype draws them, and the shell over empty pages. Installs as its own app and is never shipped.
+// What the harness measures: the app's own grid over a made-up index of 200,000 photos, whose pictures come the app's own way,
+// and the shell over empty pages. Installs as its own app and is never shipped.
 plugins {
   id("com.android.application")
   id("gallery.checks")
@@ -23,6 +23,7 @@ android {
       signingConfig = signingConfigs.getByName("debug")
     }
   }
+  testOptions { unitTests.isIncludeAndroidResources = true }
   lint {
     warningsAsErrors = true
     disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi", "UseKtx")
@@ -33,6 +34,8 @@ kotlin {
   jvmToolchain(21)
   compilerOptions { allWarningsAsErrors = true }
 }
+
+tasks.withType<Test>().configureEach { systemProperty("robolectric.graphicsMode", "NATIVE") }
 
 dependencies {
   implementation(project(":bench:probe"))
@@ -45,5 +48,8 @@ dependencies {
   implementation(project(":ui:timeline"))
   implementation(libs.activity.compose)
   implementation(libs.androidx.core)
+  implementation(libs.coroutines.android)
   testImplementation(libs.junit)
+  testImplementation(libs.androidx.junit)
+  testImplementation(libs.robolectric)
 }

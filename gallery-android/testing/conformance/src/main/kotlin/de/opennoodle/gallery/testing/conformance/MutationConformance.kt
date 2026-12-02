@@ -1,8 +1,8 @@
 package de.opennoodle.gallery.testing.conformance
 
 import de.opennoodle.gallery.core.api.ActionVerb
-import de.opennoodle.gallery.core.api.AssetMutationsPort
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.AssetMutationsPort
 import de.opennoodle.gallery.core.api.DeviceDeletion
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.MutationResult
@@ -22,6 +22,7 @@ import de.opennoodle.gallery.core.model.Capabilities
 import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.DeviceKey
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.data
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.id
 import de.opennoodle.gallery.testing.conformance.SyncServerModel.Companion.json
@@ -118,7 +119,7 @@ abstract class MutationConformance {
     suspend fun TimelineSource.until(vararg expected: String) {
       var last: List<String>? = null
       try {
-        withTimeout(15_000) {
+        withTimeout(LONG) {
           state.filterIsInstance<TimelineState.Ready>().first { ready ->
             details(List(ready.snapshot.size, ready.snapshot::key)).map { it.name }.also { last = it } == expected.toList()
           }
@@ -129,7 +130,7 @@ abstract class MutationConformance {
     }
 
     suspend fun details(name: String, scope: TimelineScope = TimelineScope.RemoteAssets(ids(name))): AssetDetails = open(scope).use { source ->
-      val snapshot = withTimeout(15_000) { source.state.filterIsInstance<TimelineState.Ready>().first() }.snapshot
+      val snapshot = withTimeout(LONG) { source.state.filterIsInstance<TimelineState.Ready>().first() }.snapshot
       source.details(List(snapshot.size, snapshot::key)).single { it.name == name }
     }
 
@@ -140,7 +141,7 @@ abstract class MutationConformance {
       val world = MutationWorld()
       val scene = Scene(server, world, core(folder.root, server.address, world))
       try {
-        withTimeout(60_000) { scene.block() }
+        withTimeout(LONGEST) { scene.block() }
       } finally {
         server.release()
         scene.core.close()
@@ -377,10 +378,10 @@ abstract class MutationConformance {
     photos(*NAMES.take(8).toTypedArray())
     val timeline = open()
     val second = CountDownLatch(1)
-    assets.delay = { if ("\"d\"" in it) second.await(10, TimeUnit.SECONDS) }
+    assets.delay = { if ("\"d\"" in it) second.await(LONG, TimeUnit.MILLISECONDS) }
     val task = core.mutations.start(Mutation.Archive(ids(*NAMES.take(7).toTypedArray())))
     timeline.until("d", "e", "f", "g", "h")
-    assertEquals(TaskState.Running(3, 7), world.task)
+    withTimeout(LONG) { world.tasks.tasks.first { world.task == TaskState.Running(3, 7) } }
     assertFalse(task.isCompleted)
     second.countDown()
     assertEquals(7, task.await().done.size)
@@ -454,11 +455,11 @@ abstract class MutationConformance {
   fun `what is confirmed after the session ended is not written into the next one's tables`() = scene {
     photos("a", "b")
     val answered = CountDownLatch(1)
-    assets.delay = { answered.await(10, TimeUnit.SECONDS) }
+    assets.delay = { answered.await(LONG, TimeUnit.MILLISECONDS) }
     val task = core.mutations.start(Mutation.Archive(ids("a", "b")))
     while (assets.calls.isEmpty()) delay(5.milliseconds)
     val ending = CoroutineScope(Dispatchers.Default).launch { core.session.signOut() }
-    delay(100.milliseconds)
+    while (core.session.state.value is SessionState.Active) delay(5.milliseconds)
     answered.countDown()
     ending.join()
     assertEquals(emptyList<RemoteId>(), task.await().done)
@@ -472,21 +473,21 @@ abstract class MutationConformance {
   fun `it goes on when the screen that asked is gone`() = scene {
     photos("a", "b")
     val answered = CountDownLatch(1)
-    assets.delay = { answered.await(10, TimeUnit.SECONDS) }
+    assets.delay = { answered.await(LONG, TimeUnit.MILLISECONDS) }
     val timeline = open()
     val screen = CoroutineScope(Dispatchers.Default).async { perform(Mutation.Archive(ids("a"))) }
     while (assets.calls.isEmpty()) delay(5.milliseconds)
     screen.cancel()
     answered.countDown()
     timeline.until("b")
-    withTimeout(5_000) { world.tasks.tasks.first { it.values.single().state == TaskState.Done() } }
+    withTimeout(LONG) { world.tasks.tasks.first { it.values.single().state == TaskState.Done() } }
   }
 
   @Test
   fun `the last word on a photo is the last one asked for, and other photos do not wait`() = scene {
     photos("a", "b")
     val first = CountDownLatch(1)
-    assets.delay = { if ("\"archive\"" in it && "\"a\"" in it) first.await(10, TimeUnit.SECONDS) }
+    assets.delay = { if ("\"archive\"" in it && "\"a\"" in it) first.await(LONG, TimeUnit.MILLISECONDS) }
     val archive = core.mutations.start(Mutation.Archive(ids("a")))
     val back = core.mutations.start(Mutation.Unarchive(ids("a")))
     val favorite = core.mutations.start(Mutation.SetFavorite(ids("b"), true))

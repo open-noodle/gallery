@@ -19,6 +19,7 @@ import de.opennoodle.gallery.core.model.SessionState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -26,6 +27,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterIsInstance
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -34,15 +37,17 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.time.Duration.Companion.milliseconds
 
 /** The port over a real database, in real time. How often it reads is IndexFeedTest's. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class DatabaseTimelinesTest {
   private class Scene(val world: World) {
     val app = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val session = MutableStateFlow<SessionState>(SessionState.Active(world.session))
     val zone = MutableStateFlow(world.zone)
-    val failures = mutableListOf<Throwable>()
+    val failures = CopyOnWriteArrayList<Throwable>()
     val searches = TimelineProvider { error("$it") }
     val timelines = DatabaseTimelines(app, world.db, session, zone, mapOf("search" to searches), { failures += it }, Pace(rest = 0, least = 0.milliseconds))
 
@@ -50,7 +55,7 @@ class DatabaseTimelinesTest {
 
     /** The first snapshot that shows [names]. */
     suspend fun TimelineSource.until(vararg names: String): IndexSnapshot = try {
-      withTimeout(10_000) {
+      withTimeout(LONG) {
         state.filterIsInstance<TimelineState.Ready>().first { names.toList() == world.names(it.snapshot) }.snapshot
       }
     } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
@@ -147,14 +152,15 @@ class DatabaseTimelinesTest {
     val source = open()
     source.until("file", "mine")
     val states = Channel<TimelineState>(Channel.UNLIMITED)
-    val job = app.launch(start = CoroutineStart.UNDISPATCHED) { source.state.collect { states.send(it) } }
+    // Unconfined: in the thread that sets a state, so that the next one does not hide it.
+    val job = app.launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) { source.state.collect { states.send(it) } }
     assertTrue(states.receive() is TimelineState.Ready)
     val other = AccountKey(world.id("somebody"), "here")
     session.value = SessionState.Active(Session(other, 2))
-    assertEquals(TimelineState.Loading, withTimeout(5_000) { states.receive() })
+    assertEquals(TimelineState.Loading, withTimeout(LONG) { states.receive() })
     source.until("file")
     session.value = SessionState.SignedOut
-    assertEquals(TimelineState.Loading, withTimeout(5_000) { states.first { it == TimelineState.Loading } })
+    assertEquals(TimelineState.Loading, withTimeout(LONG) { states.first { it == TimelineState.Loading } })
     job.cancel()
   }
 
@@ -198,17 +204,17 @@ class DatabaseTimelinesTest {
     val job = app.launch(start = CoroutineStart.UNDISPATCHED) { source.changes.collect { told.send(it) } }
     world.asset("photo of the server", checksum = "bytes of photo")
     // A name would be found in the old snapshot too: the row is the same one.
-    val after = withTimeout(5_000) {
+    val after = withTimeout(LONG) {
       source.state.filterIsInstance<TimelineState.Ready>().first { it.snapshot.flags[1] and TileFlags.ON_SERVER != 0 }.snapshot
     }
     assertEquals(before.key(1), after.key(1))
     assertEquals("nothing stands for itself", 0, after.successors.size)
-    val merged = withTimeout(5_000) { told.receive() } as RowChange.Merged
+    val merged = withTimeout(LONG) { told.receive() } as RowChange.Merged
     assertEquals(RowKey(0, file), merged.ref.row)
     assertEquals(world.id("photo of the server"), merged.ref.remote)
     assertTrue(merged.ref.isMerged)
     world.db.write { execute("DELETE FROM device_asset WHERE row_key = ?1", other) }
-    assertEquals(RowChange.Gone(RowKey(0, other)), withTimeout(5_000) { told.receive() })
+    assertEquals(RowChange.Gone(RowKey(0, other)), withTimeout(LONG) { told.receive() })
     job.cancel()
   }
 
@@ -225,7 +231,7 @@ class DatabaseTimelinesTest {
     val anchor = before.anchorAt(0, -12)
     world.db.write { setChecksum(file, 1_000, World.millis(World.NOON), World.sha1("bytes of photo")) }
     val after = source.until("photo")
-    val change = withTimeout(5_000) { told.receive() } as RowChange.Continued
+    val change = withTimeout(LONG) { told.receive() } as RowChange.Continued
     assertEquals(RowKey(0, file), change.from)
     assertEquals(after.key(0), change.ref.row)
     assertTrue(change.ref.isMerged)
@@ -255,7 +261,7 @@ class DatabaseTimelinesTest {
     val day = { index: IndexSnapshot -> LocalDate.ofEpochDay(index.days.single().toLong()).toString() }
     assertEquals("2024-05-01", day(source.until("evening")))
     world.db.write { refreshDays(ZoneId.of("Asia/Tokyo")) }
-    withTimeout(5_000) { source.state.filterIsInstance<TimelineState.Ready>().first { day(it.snapshot) == "2024-05-02" } }
+    withTimeout(LONG) { source.state.filterIsInstance<TimelineState.Ready>().first { day(it.snapshot) == "2024-05-02" } }
   }
 
   @Test
@@ -264,10 +270,11 @@ class DatabaseTimelinesTest {
     val source = open(TimelineScope.RecentlyAdded)
     source.until("a")
     val states = Channel<TimelineState>(Channel.UNLIMITED)
-    val job = app.launch(start = CoroutineStart.UNDISPATCHED) { source.state.collect { states.send(it) } }
+    // Unconfined: in the thread that sets a state, so that the next one does not hide it.
+    val job = app.launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) { source.state.collect { states.send(it) } }
     states.receive()
     zone.value = ZoneId.of("Asia/Tokyo")
-    val next = withTimeout(5_000) { states.receive() } as TimelineState.Ready
+    val next = withTimeout(LONG) { states.receive() } as TimelineState.Ready
     assertEquals("2024-05-02", LocalDate.ofEpochDay(next.snapshot.days.single().toLong()).toString())
     job.cancel()
   }
@@ -288,14 +295,24 @@ class DatabaseTimelinesTest {
   }
 
   @Test
-  fun `a failed read says so and is tried again`() = scene {
-    world.asset("a")
-    world.db.write { execute("ALTER TABLE stack RENAME TO away") }
-    val source = open()
-    withTimeout(5_000) { source.state.first { it is TimelineState.Failed } }
+  fun `a failed read says so and is tried again after five seconds`() = single {
+    val failures = mutableListOf<Throwable>()
+    val timelines = DatabaseTimelines(
+      backgroundScope, it.db, MutableStateFlow(SessionState.Active(it.session)), MutableStateFlow(it.zone), onFailure = { e -> failures += e },
+    )
+    it.asset("a")
+    it.db.write { execute("ALTER TABLE stack RENAME TO away") }
+    val source = timelines.open(TimelineScope.Main())!!
+    backgroundScope.launch { source.state.collect {} }
+    runCurrent()
+    assertTrue(source.state.value is TimelineState.Failed)
     assertEquals(1, failures.size)
-    world.db.write { execute("ALTER TABLE away RENAME TO stack") }
-    source.until("a")
+    it.db.write { execute("ALTER TABLE away RENAME TO stack") }
+    advanceTimeBy(4_999)
+    assertTrue(source.state.value is TimelineState.Failed)
+    advanceTimeBy(2)
+    assertEquals(listOf("a"), it.names((source.state.value as TimelineState.Ready).snapshot))
+    assertEquals(1, failures.size)
   }
 
   @Test

@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.places
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -57,8 +58,11 @@ class AndroidWhereabouts(private val context: Context) : Whereabouts {
   override val isAllowed: Boolean get() = PERMISSIONS.any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
   /** The first provider that answers, or else where the phone was a moment ago. */
+  // Asked for below, and its version is checked where it is named.
+  @SuppressLint("MissingPermission", "InlinedApi")
   override suspend fun now(): GeoPoint? {
     val manager = manager ?: return null
+    if (!isAllowed) return null
     val on = manager.getProviders(true)
     val asked = listOfNotNull(
       LocationManager.FUSED_PROVIDER.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER,
@@ -75,6 +79,7 @@ class AndroidWhereabouts(private val context: Context) : Whereabouts {
     return found?.let { GeoPoint(it.latitude, it.longitude) }
   }
 
+  @SuppressLint("MissingPermission")
   private suspend fun ask(manager: LocationManager, provider: String): Location? = suspendCancellableCoroutine { waiting ->
     val signal = CancellationSignal()
     waiting.invokeOnCancellation { signal.cancel() }

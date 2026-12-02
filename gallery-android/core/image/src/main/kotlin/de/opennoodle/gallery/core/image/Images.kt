@@ -12,15 +12,11 @@ import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.clears
-import de.opennoodle.gallery.core.http.ServerConnection
-import de.opennoodle.gallery.core.http.fetchMedia
-import de.opennoodle.gallery.core.model.AppError
-import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RowKey
-import de.opennoodle.gallery.core.model.Session
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -44,15 +40,7 @@ class Images(
   server: ServerImages,
   link: Flow<ServerLink?>,
 ) {
-  constructor(context: Context, scope: CoroutineScope, settings: ImageSettings, connection: ServerConnection, session: () -> Session?) : this(
-    context, scope, settings,
-    ServerImages { location ->
-      val current = session() ?: throw AppException(AppError.Unauthorized)
-      connection.fetchMedia(current, location.path, location.query)
-    },
-    connection.link,
-  )
-
+  val budgets = ImageBudgets.of(context)
   private val folder = folder(context)
   private val thumbnails = DiskCache(File(folder, "thumbnails"), settings.thumbnailBytes.value)
   private val previews = DiskCache(File(folder, "previews"), settings.previewBytes.value)
@@ -67,7 +55,9 @@ class Images(
   }).asCoroutineDispatcher()
 
   private val decodes = maxOf(2, Runtime.getRuntime().availableProcessors() / 2)
-  val squares = Squares(BitmapGraphics)
+  private val disk = Dispatchers.IO.limitedParallelism(1)
+  private val store = SquareStore(File(folder, "squares"), Squares.BYTES, SQUARES)
+  val squares = Squares(BitmapGraphics, budgets.squares, store) { work -> scope.launch(disk) { work() } }
   val loader = ImageLoader(
     scope, server, AndroidDeviceImages(context, threads, decodes), AndroidDecode, thumbnails, previews, { settings.preferRemote.value },
     io = Dispatchers.IO.limitedParallelism(4), cpu = threads, decodes = decodes,
@@ -78,9 +68,18 @@ class Images(
   private interface Open {
     fun recovered()
     fun release()
+
+    /** Half of what can be made anew. */
+    fun trim()
   }
 
   init {
+    // The first photos do not wait for the list of what is on the disk; making room later does not either.
+    scope.launch(disk) {
+      delay(SETTLED)
+      thumbnails.prepare()
+      previews.prepare()
+    }
     scope.launch { settings.thumbnailBytes.collect { thumbnails.limit = it } }
     scope.launch { settings.previewBytes.collect { previews.limit = it } }
     scope.launch(Dispatchers.Main) {
@@ -96,16 +95,19 @@ class Images(
     register(object : Open {
       override fun recovered() = pages.recovered()
       override fun release() = pages.clear()
+      override fun trim() = Unit
     }, pages::onClose)
     return pages
   }
 
   /** Main thread. [onReady] may come on any. */
   fun tiles(details: suspend (List<RowKey>) -> List<AssetDetails>, onReady: () -> Unit): Tiles<Bitmap> {
-    val tiles = Tiles(scope, BitmapGraphics, photosOf(details), ::cell, BitmapGraphics::hash, squares, threads, SystemClock::uptimeMillis, WORKERS, onReady)
+    val tiles = Tiles(scope, BitmapGraphics, photosOf(details), ::cell, { BitmapGraphics.toScreen(BitmapGraphics.hash(it)) }, squares, threads, SystemClock::uptimeMillis, WORKERS, onReady)
+    tiles.budget = budgets.tiles
     register(object : Open {
       override fun recovered() = tiles.recovered()
       override fun release() = tiles.clear()
+      override fun trim() = tiles.trim(tiles.bytes / 2)
     }, tiles::onClose)
     return tiles
   }
@@ -116,6 +118,7 @@ class Images(
     register(object : Open {
       override fun recovered() = tiles.recovered()
       override fun release() = tiles.clear()
+      override fun trim() = tiles.trim(tiles.bytes / 2)
     }, tiles::onClose)
     return tiles
   }
@@ -127,6 +130,7 @@ class Images(
       squares.clear()
     } else {
       squares.trim(squares.bytes / 2)
+      synchronized(open) { open.toList() }.forEach { it.trim() }
     }
   }
 
@@ -135,10 +139,11 @@ class Images(
     loader.clear()
     synchronized(open) { open.toList() }.forEach { it.release() }
     squares.clear()
+    withContext(disk) { squares.wipe() }
   }
 
   /** Bytes on the disk. Blocking. */
-  fun diskBytes(): Long = thumbnails.size + previews.size
+  fun diskBytes(): Long = thumbnails.size + previews.size + store.size
 
   /** What belongs to an account goes with it. */
   val sessionEnd = SessionEndHook { _, reason ->
@@ -159,6 +164,10 @@ class Images(
 
   companion object {
     private const val WORKERS = 8
+
+    /** On the disk, 8 KB each: a score of screens of the densest level. */
+    private const val SQUARES = 16_384
+    private const val SETTLED = 8_000L
 
     private fun folder(context: Context) = File(context.cacheDir, "pictures")
 

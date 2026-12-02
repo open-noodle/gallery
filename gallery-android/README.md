@@ -25,7 +25,12 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 | `./gradlew :core:sync:scaleTest` | syncs of 100,000 and more photos in little memory, with their numbers |
 | `tools/device-index.sh` | the device index on the emulator `ANDROID_SERIAL` names: the real media store, permissions taken away, deaths, a reboot, a rebuilt store; `numbers 20000` for timings. Empties its camera folder |
 | `tools/device-backup.sh` | backup on the emulator `ANDROID_SERIAL` names: the real media store, edits, a kill in the middle of an upload. `GNA_VARIANT` is the server |
-| `./gradlew :core:backup:test --tests '*FaultTest*' -Pruns=1000` | more random worlds of failures; `-Pseed=…` is one of them again |
+| `./gradlew :core:backup:test --tests '*FaultTest*' -Pruns=1000` | more random worlds of failures; `-Pseed=…` is one of them again, `-Pfirst=…` where they begin |
+| `./gradlew :core:backup:test --tests '*FaultMatrixTest*' -Pfault="a reboot"` | one named fault at every moment of a backup; without `-Pfault` all of them, at two moments each, with `-Pruns` at every one |
+| `tools/device-background.py emulator-5720 [step …]` | background backup on an emulator of one's own (Android 11, 14, 16): app closed, left, reboot, doze, networks, charger, force stop, hibernation. On a phone only what changes nothing |
+| `tools/offline-day.py emulator-5720` | the offline day of spec 4.12 |
+| `tools/overnight.sh prepare\|status\|collect\|clean` | a night on battery on a real phone (`docs/overnight.md`) |
+| `tools/soak-report take\|show` | the two weeks of slice 11 (`docs/soak.md`) |
 | `GNA_PORT_OFFSET=… tools/record_collections.py` | what the three test servers answer about albums and spaces: `contracts/collections`, for the contract tests |
 | `GNA_PORT_OFFSET=… tools/record_sharing.py` | the same about shared links, partners and activity: `contracts/sharing` |
 | `GNA_SET=… GNA_PORT_OFFSET=… tools/record_people.py` | the same of people, whom it makes itself: `contracts/people` |
@@ -51,8 +56,8 @@ git add bench/results/slice-N               # CI checks them: tools/compare.py c
 - Results are tied to the content of the covered paths, so they survive a rebase and not a change to the code. Builds with
   uncommitted changes, `--only` and `--extra` are for looking and do not count in CI; `--apk` counts only beside runs of
   the same tag that built the same bytes.
-- `bench/probe` is the harness and knows no screen: a screen gives it a `SceneProvider`. `bench/host` is the sample it
-  measures until slice 13. `adb shell am start -n de.opennoodle.gallery.bench.host/.HostActivity` opens it to play with.
+- `bench/probe` is the harness and knows no screen: a screen gives it a `SceneProvider`. `bench/host` is the app it
+  measures: the real grid with a made-up index, and the shell. `adb shell am start -n de.opennoodle.gallery.bench.host/.HostActivity` opens it to play with.
 - `bench/pure`: `PureBenchmark` times pure code in JVM tests, in CI (example: `RedactionBenchmark`).
 - JankStats logs one line per visit to an activity under `gallery-jank`, in debug builds and in
   `:app:installBenchmarkRelease -Pgallery.probe`. Nothing is stored or sent, and no release contains it.
@@ -116,7 +121,36 @@ of what cannot be derived (schema: `schema/N.sql`, as in `core:db`). The plan is
 
 `Steps` is told of every write to the journal and of every phase of a request: `DeathTest` ends the process at each, `FaultTest`
 does everything at once. A new write or request needs no change there. `Cloud` is the server both run against, `App` all of the app
-but its screens. Before there are screens: `BackupReceiver` in debug builds.
+but its screens. Before there are screens: `BackupReceiver` and `ControlReceiver` in debug builds.
+
+## Background backup
+
+`Schedule` says which jobs there are and when (pure, every combination tested); `BackgroundBackup` is what each of them does and what
+Android's callbacks mean; `app/background` is Android's side of it and decides nothing. They are JobScheduler's own jobs: WorkManager
+has no transfers, and its network constraint wants the internet.
+
+| Job | Begins | Does |
+| --- | --- | --- |
+| `Upload` | when uploading begins while the app is visible, and whenever something waits | holds the uploader, so leaving the app makes no gap |
+| `Transfer` (14+), `Service` (11 to 13) | `backUpNow()`, or backup turned on with many photos waiting | the same, for hours; a refusal falls back to `Upload` |
+| `NewPhotos` | a photo, after the user's delay | hands on to `Upload`, and puts itself again as its last act |
+| `Periodic`, `Charging` | every 6 h, every hour on the charger; survive a reboot | the same as `Upload`; with backup off only sync and checksums |
+
+- **A job that is put while it runs is ended, and a periodic one begins its period anew**: `Schedule.changes` never does either.
+- A job with a network wants `INTERNET`, not `VALIDATED`, and allows a VPN, which a `NetworkRequest` excludes unless told. `NewPhotos` wants
+  one too although it needs none: Android 16 lets jobs without a network wait for others (measured: not begun after 3.7 min against 1 s).
+- Every run is in the journal (`run`), with what ended it: `BackgroundBackup.report()`, the device page, the log.
+- While `Service` runs, `Upload` waits ten minutes ahead of it and is put off again and again: a service whose process was killed begins not again.
+- `GlobalReason.Paused` and `NotCharging` are new reasons; a pause ends by itself.
+- `Android` in the tests is the job scheduler with its measured habits. `BackgroundDeathTest` ends the process at every step of a job,
+  `FaultMatrixTest` does every named fault at every moment, `FaultTest` everything at once. The nightly workflow does more of each.
+- `./gradlew :app:assembleRelease -Pgallery.control` is the release with `ControlReceiver`, for the shell alone.
+
+**Play.** No service in the foreground from Android 14 on (the component is switched off there, `FOREGROUND_SERVICE` ends with 33 and there is
+no `FOREGROUND_SERVICE_DATA_SYNC`), so there is nothing to declare for it. Transfers begin only by the user's doing: "Back up now", or
+turning backup on. Automatic backup uses regular jobs. Not asked for: exact alarms, wake locks of our own, exemption from battery optimization
+(its state is only read; the app's settings may link to Android's page). `RUN_USER_INITIATED_JOBS`, `RECEIVE_BOOT_COMPLETED` and
+`POST_NOTIFICATIONS` need no declaration; photos and videos do ("core functionality: backup").
 
 ## Shell
 
@@ -148,6 +182,11 @@ tiles changed, at once for a write marked `urgent`. A screen collects snapshots 
 into pages keyed by the photos on them, `Tiles` holds one picture per photo. All of it is JVM code over a bitmap type; only
 `BitmapGraphics`, `AndroidDecode` and `AndroidDeviceImages` know Android. The system decodes: no JPEG XL, and AVIF from Android 12.
 
+`ui:timeline` is the grid. `GridModel` knows where every photo is and how two fingers zoom, without Android and without a clock;
+`GridPainter` plans a frame and then draws it without making an object; `TimelineView` has fingers, keys and frames; `GridNodes` is
+what a screen reader finds; `Timeline` puts it on a page, with a lane pinned above the photos. A page gives it snapshots, a
+`GridSelection`, `TileUploads` and what it says on tiles (`FactsLoader`); a viewer asks it for places (`PhotoPlaces`).
+Small copies of pictures are on the disk as they are in memory (`SquareStore`), so a dense screen needs no decoding.
 `ui:timeline`'s `overview` shows Years and Months of any snapshot, and any page with photos by day can have them:
 `TimelineLayers` lays them over the grid, which it finds again through `AllPhotos`; `OverviewState` is the page's
 `GroupingControl` and keeps the photo the three share, which only the user moves; `rememberOverviewIndex` derives months, years and
@@ -157,6 +196,7 @@ leaves open is `OverviewFlags`. `scrub.Scrubber` is the scrubber of all three: w
 
 | | |
 | --- | --- |
+| `./gradlew :ui:timeline:connectedDebugAndroidTest` | the grid with a GPU, a screen reader's tree, a sweep of every state |
 | `./gradlew :core:image:connectedDebugAndroidTest` | formats, pages and the media store on the connected emulator |
 | `./gradlew :core:sync:scaleTest` | includes an open timeline during a first sync of 100,000 |
 
@@ -220,6 +260,16 @@ without the system's network constraint, which asks for the internet. The names 
 
 `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.app.WidgetOnDeviceTest`
 binds them as a launcher does, on an emulator where nobody is signed in.
+
+## Addresses, and the rest of the settings
+
+`AddressSwitcher` (`core:http`, as `ServerAddresses`) moves the session between the addresses of its server. A Wi-Fi's name only says
+what is tried first: where anything secret may go is `ServerConnection.standing`, `move` and `allow`, and an address that was only
+typed is asked by itself over https alone. It looks at every start of the process, so background work needs no call of its own.
+
+- **Troubleshoot** (appendix B) is offered where `AppSettings.troubleshooting`; it opens `Route.Troubleshoot(ref.row)`.
+- **A section of the settings** is an entry of `Section`, in `Route.sections`, drawn in `AppContent`'s `Section` or `SettingsPages.kt`.
+- **What's new** is `WhatsNew`: the Flutter app's batch and release, which `WhatsNewTest` compares, with its pictures copied by the build.
 
 ## Generated, never committed
 

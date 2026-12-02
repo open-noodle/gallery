@@ -8,12 +8,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,8 +36,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,6 +48,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.ClientCertificate
 import de.opennoodle.gallery.core.api.CustomHeader
+import de.opennoodle.gallery.core.api.ImageSettings
 import de.opennoodle.gallery.core.api.LogLevel
 import de.opennoodle.gallery.ui.design.components.FormPage
 import de.opennoodle.gallery.ui.design.components.Icons
@@ -59,6 +64,19 @@ data class AdvancedState(
   val certificate: ClientCertificate?,
   val message: CertificateMessage? = null,
   val readOnly: Boolean = false,
+  val troubleshooting: Boolean = false,
+  val preferRemote: Boolean = false,
+  val cache: CacheState = CacheState(),
+)
+
+/** What pictures may take of the disk, and what came of emptying it. */
+data class CacheState(
+  val thumbnails: Long = ImageSettings.CACHE_BYTES,
+  val previews: Long = ImageSettings.CACHE_BYTES,
+  val clearing: Boolean = false,
+  /** As it is said: "12 MB". */
+  val cleared: String? = null,
+  val failed: Boolean = false,
 )
 
 enum class CertificateMessage { Imported, Invalid, Removed }
@@ -76,11 +94,21 @@ interface AdvancedActions {
   fun useInstalledCertificate(origin: String, alias: String)
   fun removeCertificate()
   fun setReadOnly(on: Boolean)
+  fun setTroubleshooting(on: Boolean)
+  fun setPreferRemote(on: Boolean)
+  fun setCache(thumbnails: Long, previews: Long)
+  fun clearImageCache()
+
+  /** A size as people read it. */
+  fun sizeOf(bytes: Long): String
 }
 
 @Composable
 fun AdvancedScreen(state: AdvancedState, actions: AdvancedActions, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
   FormPage(modifier, tr(S.advanced), onBack) {
+    Toggle(
+      tr(S.advanced_settings_troubleshooting_title), state.troubleshooting, "troubleshooting", tr(S.advanced_settings_troubleshooting_subtitle), actions::setTroubleshooting,
+    )
     Text(
       tr(S.advanced_settings_log_level_title, "level" to state.level.name),
       Modifier.semantics { heading() },
@@ -89,6 +117,9 @@ fun AdvancedScreen(state: AdvancedState, actions: AdvancedActions, onBack: (() -
     Column(Modifier.selectableGroup()) {
       for (level in LogLevel.entries) Choice(level.name, level == state.level, "level:$level") { actions.setLevel(level) }
     }
+    Toggle(
+      tr(S.advanced_settings_prefer_remote_title), state.preferRemote, "prefer-remote", tr(S.advanced_settings_prefer_remote_subtitle), actions::setPreferRemote,
+    )
     var server by rememberSaveable(stateSaver = Saver<String, String>({ actions.saved(it) }, { it })) { mutableStateOf(state.server) }
     val origin = actions.originOf(server)
     Text(tr(S.settings_server_only), style = MaterialTheme.typography.bodyMedium)
@@ -105,6 +136,41 @@ fun AdvancedScreen(state: AdvancedState, actions: AdvancedActions, onBack: (() -
     ) { Text(tr(S.headers_settings_tile_title) + state.headers[origin]?.let { " (${it.size})" }.orEmpty()) }
     Certificate(state, origin, actions)
     Toggle(tr(S.advanced_settings_readonly_mode_title), state.readOnly, "read-only-switch", tr(S.advanced_settings_readonly_mode_subtitle), actions::setReadOnly)
+    Cache(state.cache, actions)
+  }
+}
+
+private val SIZES = listOf(256L shl 20, 512L shl 20, 1L shl 30, 2L shl 30, 4L shl 30)
+
+@Composable
+private fun Cache(cache: CacheState, actions: AdvancedActions) {
+  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Text(tr(S.settings_cache), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    Sizes(tr(S.settings_cache_thumbnails), cache.thumbnails, "thumbnails", actions::sizeOf) { actions.setCache(it, cache.previews) }
+    Sizes(tr(S.settings_cache_previews), cache.previews, "previews", actions::sizeOf) { actions.setCache(cache.thumbnails, it) }
+    OutlinedButton(actions::clearImageCache, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("clear-image-cache"), enabled = !cache.clearing) {
+      Text(tr(S.advanced_settings_clear_image_cache))
+    }
+    val said = when {
+      cache.failed -> tr(S.advanced_settings_clear_image_cache_error)
+      else -> cache.cleared?.let { tr(S.advanced_settings_clear_image_cache_success, "size" to it) }
+    }
+    said?.let {
+      Text(
+        it, Modifier.testTag("image-cache").semantics { liveRegion = LiveRegionMode.Polite },
+        color = if (cache.failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+      )
+    }
+  }
+}
+
+@Composable
+private fun Sizes(title: String, chosen: Long, tag: String, sizeOf: (Long) -> String, onChoose: (Long) -> Unit) {
+  Text(title, style = MaterialTheme.typography.bodyLarge)
+  FlowRow(Modifier.selectableGroup().testTag(tag), Arrangement.spacedBy(8.dp)) {
+    for (size in SIZES) FilterChip(
+      size == chosen, { onChoose(size) }, { Text(sizeOf(size)) }, Modifier.heightIn(min = 48.dp).testTag("$tag:$size").semantics { role = Role.RadioButton },
+    )
   }
 }
 

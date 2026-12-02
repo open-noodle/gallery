@@ -171,13 +171,13 @@ abstract class CollectionConformance {
       sync.await()
     }
 
-    suspend fun <T> Flow<T>.until(what: (T) -> Boolean): T = withTimeout(15_000) { first(what) }
+    suspend fun <T> Flow<T>.until(what: (T) -> Boolean): T = withTimeout(LONG) { first(what) }
   }
 
   private fun scene(block: suspend Scene.() -> Unit) = runBlocking {
     SyncServerModel().start().use { server ->
       val lists = SaidLists()
-      core(folder.newFolder(), server.address, lists).use { withTimeout(60_000) { Scene(server, it, lists).block() } }
+      core(folder.newFolder(), server.address, lists).use { withTimeout(LONGEST) { Scene(server, it, lists).block() } }
     }
   }
 

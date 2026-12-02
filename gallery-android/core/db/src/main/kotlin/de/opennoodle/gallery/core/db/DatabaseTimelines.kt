@@ -1,8 +1,10 @@
 package de.opennoodle.gallery.core.db
 
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.Inspected
 import de.opennoodle.gallery.core.api.RowChange
 import de.opennoodle.gallery.core.api.SnapshotDiff
+import de.opennoodle.gallery.core.api.TileMarks
 import de.opennoodle.gallery.core.api.TimelineCapability
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.TimelineProvider
@@ -23,15 +25,20 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.plus
 import java.time.ZoneId
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -64,9 +71,16 @@ class DatabaseTimelines internal constructor(
     return synchronized(opened) { Handle(opened.getOrPut(scope) { Source(scope) }.also { it.users++ }) }
   }
 
+  @OptIn(ExperimentalCoroutinesApi::class)
+  override val hasTimelineSpace: Flow<Boolean> = account.flatMapLatest { now ->
+    if (now == null) flowOf(false) else db.observe(TIMELINE_SPACE) { single(TIMELINE_SPACE, now.userId) { it.boolean(0) } ?: false }
+  }.distinctUntilChanged()
+
   override suspend fun rowOf(asset: RemoteId): RowKey? = db.read {
     single("SELECT row_key FROM remote_asset WHERE id = ?1 AND visibility <> 'locked'", asset) { RowKey(0, it.long(0)) }
   }
+
+  override suspend fun inspect(row: RowKey): Inspected? = db.read { inspect(row.low) }
 
   private inner class Handle(private val source: Source) : TimelineSource by source {
     private var isOpen = true
@@ -146,6 +160,12 @@ class DatabaseTimelines internal constructor(
     override suspend fun details(rows: Collection<RowKey>): List<AssetDetails> =
       db.read { assetDetails(rows, shownTo, deviceFirst = scope is TimelineScope.DeviceAlbum) }
 
+    // A sync writes often, and a badge can wait.
+    override fun marks(rows: List<RowKey>): Flow<List<TileMarks>> = db.observe(MARKS) { tileMarks(rows, shownTo) }.conflate().transform {
+      emit(it)
+      delay(MARKS_PACE)
+    }
+
     override fun refresh() {
       feed?.refresh()
     }
@@ -157,7 +177,9 @@ class DatabaseTimelines internal constructor(
     /** A screen that turns, or is left for a moment, finds its index as it was. */
     val KEPT_OPEN = 5.seconds
     val RETRY = 5.seconds
+    val MARKS_PACE = 500.milliseconds
     const val BATCH = 500
+    const val TIMELINE_SPACE = "SELECT EXISTS (SELECT 1 FROM shared_space_member WHERE user_id = ?1 AND show_in_timeline = 1)"
 
     val SessionState.account: AccountKey?
       get() = when (this) {

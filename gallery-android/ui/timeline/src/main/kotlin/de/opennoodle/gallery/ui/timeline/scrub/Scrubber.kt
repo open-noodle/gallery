@@ -12,6 +12,7 @@ import android.graphics.Typeface
 import de.opennoodle.gallery.ui.motion.FrameSpring
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.Spring
+import de.opennoodle.gallery.ui.timeline.TextLayer
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.max
@@ -87,7 +88,7 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
   private var fingerY = 0f
   private var mark: ScrubMark? = null
   private var ribbon = IntArray(0)
-  private var years: Array<Words> = emptyArray()
+  private var years: Array<TextLayer> = emptyArray()
   private var yearsAt = FloatArray(0)
 
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -102,7 +103,7 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     typeface = Typeface.create(sans, 700, false)
     textSize = 22 * dp * scale
   }
-  private val said = Words(bubble)
+  private val said = TextLayer(bubble)
   private val scrim = Paint()
   private val ahead = RenderNode("scrubber")
   private var scrimFor = Long.MIN_VALUE
@@ -170,46 +171,6 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
     said.say(now?.text.orEmpty())
   }
 
-  /** A text that moves and fades as a layer: newer systems make objects for every text that is measured or drawn. */
-  private class Words(private val paint: Paint) {
-    private val layer = RenderNode("words").apply { setHasOverlappingRendering(false) }
-    private var text = ""
-    private var color = 0
-    private var ascent = 0f
-    var width = 0f
-      private set
-
-    fun say(text: String) {
-      this.text = text
-      width = paint.measureText(text)
-      ascent = -paint.fontMetrics.top
-      layer.setPosition(0, 0, width.toInt() + 2, (ascent + paint.fontMetrics.bottom).toInt() + 2)
-      layer.discardDisplayList()
-    }
-
-    /** Before it is drawn. What is not drawn for a frame the system throws away. */
-    fun prepare(color: Int) {
-      if (layer.hasDisplayList() && this.color == color) return
-      this.color = color
-      paint.color = color
-      layer.beginRecording().drawText(text, 1f, ascent, paint)
-      layer.endRecording()
-    }
-
-    fun paint(c: Canvas, x: Float, baseline: Float, alpha: Float) {
-      if (c.isHardwareAccelerated) {
-        layer.translationX = x - 1
-        layer.translationY = baseline - ascent
-        layer.alpha = alpha
-        c.drawRenderNode(layer)
-      } else {
-        paint.color = color
-        paint.alpha = (255 * alpha).toInt()
-        c.drawText(text, x, baseline, paint)
-      }
-    }
-  }
-
   fun end(now: Long) {
     if (!isActive) return
     isActive = false
@@ -231,13 +192,13 @@ class Scrubber(val area: ScrubTrackArea, private val list: Scrubbed, private val
   private fun build() {
     if (ribbon.isNotEmpty()) return
     ribbon = list.ribbon(PARTS)
-    val names = ArrayList<Words>()
+    val names = ArrayList<TextLayer>()
     val at = ArrayList<Float>()
     var before = -1e9f
     for (year in list.years()) {
       val y = area.top + (area.bottom - area.top) * year.fraction.coerceIn(0f, 1f)
       if (y - before > 26 * dp * scale) {
-        names += Words(label).also { it.say(year.text) }
+        names += TextLayer(label, year.text)
         at += y
         before = y
       }

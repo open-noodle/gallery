@@ -48,7 +48,7 @@ class CredentialsTest {
 
   private fun send(scope: RequestScope, path: String = "/x") {
     val request = Request.Builder().url(server.web.url(path)).tag(RequestScope::class.java, scope).build()
-    galleryHttpClient(ClientIdentity("1", "m"), log).newCall(request).execute().close()
+    patientClient(log).newCall(request).execute().close()
   }
 
   private fun set(vararg cookies: String) {
@@ -80,7 +80,8 @@ class CredentialsTest {
     sent(jar)
     set()
     assertEquals("s=2", sent(jar))
-    now += 61_000
+    // Sixty seconds from when it was sent, which OkHttp's own clock says.
+    now = System.currentTimeMillis() + 61_000
     assertNull(sent(jar))
   }
 
@@ -125,7 +126,7 @@ class CredentialsTest {
     send(scope)
     assertEquals("s", server.requests.last().headers["X-Proxy"])
     val other = FakeServer().start()
-    galleryHttpClient(ClientIdentity("1", "m"), log).newCall(
+    patientClient(log).newCall(
       Request.Builder().url(other.web.url("/x")).tag(RequestScope::class.java, scope).build(),
     ).execute().close()
     assertEquals(listOf(null, null, null), listOf("X-Proxy", "Authorization", "Cookie").map { other.requests.single().headers[it] })
@@ -155,7 +156,7 @@ class CredentialsTest {
 
   @Test
   fun `a failure or a redirect is never stored`() {
-    val client = galleryHttpClient(ClientIdentity("1", "m"), log).newBuilder().cache(okhttp3.Cache(folder.newFolder(), 1_000_000)).followRedirects(true).build()
+    val client = patientClient(log).newBuilder().cache(okhttp3.Cache(folder.newFolder(), 1_000_000)).followRedirects(true).build()
     fun get(path: String) = client.newCall(Request.Builder().url(server.web.url(path)).build()).execute().use { it.code }
     val stored = "public, max-age=3600"
     var code = 404
@@ -196,7 +197,7 @@ class CredentialsTest {
       clientSide.trustManager,
     )
     val client = galleryHttpClient(ClientIdentity("1", "m"), log, tls = tls)
-    val discovery = Discovery(client) { emptyList() }
+    val discovery = Discovery(client, waits = patient) { emptyList() }
     val address = ServerAddress.parse("https://localhost:${secure.web.port}")!!
     val without = runBlocking { discovery.resolve(address) }
     assertTrue("$without", without == Discovered.Handshake || without == Discovered.Unreachable)

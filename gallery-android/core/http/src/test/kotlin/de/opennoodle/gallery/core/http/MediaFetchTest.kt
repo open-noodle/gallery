@@ -56,7 +56,7 @@ class MediaFetchTest {
   }
   private val sessions = runBlocking { SessionManager.restore(scope, store, emptyList()) { throw it } }
   private val connection = ServerConnection(
-    scope, sessions, galleryHttpClient(ClientIdentity("1", "m"), log), { emptyList() }, FakeNetwork(), MutableStateFlow(false), log,
+    scope, sessions, patientClient(log), { emptyList() }, FakeNetwork(), MutableStateFlow(false), log, waits = patient,
   )
   private val session: Session = runBlocking {
     val endpoint = server.web.url("/api")
@@ -161,7 +161,7 @@ class MediaFetchTest {
     while (server.requests.none { it.url.encodedPath.endsWith("thumbnail") }) delay(10)
     delay(200)
     assertEquals(1, connection.client.dispatcher.runningCallsCount())
-    withTimeout(5_000) {
+    withTimeout(LONG) {
       fetching.cancelAndJoin()
       while (connection.client.dispatcher.runningCallsCount() > 0) delay(10)
     }

@@ -28,13 +28,14 @@ import mockwebserver3.MockWebServer
 import mockwebserver3.RecordedRequest
 import okhttp3.OkHttpClient
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 
 /** A signed-in account and a server that answers as a test says, or as a real one was recorded (`tools/record_sharing.py`). */
 class Server(me: RemoteId) : AutoCloseable {
   val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
   val web = MockWebServer()
-  val kept = HashMap<Pair<AccountKey, String>, String>()
+  val kept = ConcurrentHashMap<Pair<AccountKey, String>, String>()
   val link = MutableStateFlow(ServerLink("https://photos.test", ServerState.Reachable))
   val calls = CopyOnWriteArrayList<String>()
 
@@ -65,7 +66,7 @@ class Server(me: RemoteId) : AutoCloseable {
 
   val sessions = Sessions(Session(AccountKey(me, "here"), 1))
   val lists = ServerLists(scope, sessions, link, cache)
-  val transport: (Session) -> HttpTransport = { HttpTransport(OkHttpClient(), { web.url("/api") }) }
+  val transport: (Session) -> HttpTransport = { HttpTransport(OkHttpClient().patient(), { web.url("/api") }) }
 
   /** [answer] of "METHOD /path?query body". */
   fun answering(answer: (String) -> Pair<Int, String>) = apply {

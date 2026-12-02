@@ -3,8 +3,8 @@ package de.opennoodle.gallery.core.sync
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SessionSecret
-import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.SessionStore
+import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.api.StoredSession
 import de.opennoodle.gallery.core.db.DatabaseServerCache
 import de.opennoodle.gallery.core.db.RawJson
@@ -15,12 +15,14 @@ import de.opennoodle.gallery.core.http.FileLog
 import de.opennoodle.gallery.core.http.NetworkState
 import de.opennoodle.gallery.core.http.Redactor
 import de.opennoodle.gallery.core.http.ServerConnection
+import de.opennoodle.gallery.core.http.ServerWaits
 import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.testing.conformance.LONG
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,9 +37,17 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.HttpUrl
+import okhttp3.OkHttpClient
 import java.io.File
+import java.time.Duration
 import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArrayList
+
+/** For whatever is not about how long is waited: on a busy machine a server that is there may seem to be gone. */
+internal val patient = ServerWaits(patience = LONG, probe = LONG)
+
+internal fun patientClient(log: FileLog): OkHttpClient = galleryHttpClient(ClientIdentity("5.12.0", "test"), log).newBuilder()
+  .connectTimeout(Duration.ofMillis(LONG)).readTimeout(Duration.ofMillis(LONG)).writeTimeout(Duration.ofMillis(LONG)).build()
 
 /**
  * A core over [folder], as the app wires it up to the coordinator. A new one over the same folder is the process starting again;
@@ -81,8 +91,8 @@ internal class Rig(
   }
   val foreground = MutableStateFlow(false)
   val connection = ServerConnection(
-    scope, sessions, galleryHttpClient(ClientIdentity("5.12.0", "test"), FileLog({ File(folder, "log") }, Redactor())), { emptyList() },
-    network, foreground, FileLog({ File(folder, "log") }, Redactor()),
+    scope, sessions, patientClient(FileLog({ File(folder, "log") }, Redactor())), { emptyList() },
+    network, foreground, FileLog({ File(folder, "log") }, Redactor()), waits = patient,
   )
   /** Told of every step of the engine, besides [faults]. */
   var onStep: (String) -> Unit = {}

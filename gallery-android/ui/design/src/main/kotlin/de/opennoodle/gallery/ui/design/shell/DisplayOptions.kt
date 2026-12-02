@@ -46,8 +46,16 @@ import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 
-/** One thing to choose. [exclusive] with the others of its group; otherwise switched on and off by itself. */
-class DisplayOption(val label: String, val icon: ImageVector, val on: Boolean, val exclusive: Boolean, val choose: () -> Unit)
+/** One thing to choose. [exclusive] with the others of its group; otherwise switched on and off by itself, or just done ([isAction]). */
+class DisplayOption(
+  val label: String,
+  val icon: ImageVector,
+  val on: Boolean,
+  val exclusive: Boolean,
+  val isAction: Boolean = false,
+  val enabled: Boolean = true,
+  val choose: () -> Unit,
+)
 
 /** [title] null: options without one. */
 class DisplayGroup(val title: String?, val options: List<DisplayOption>)
@@ -90,12 +98,16 @@ private fun Menu(options: DisplayOptions, open: Boolean, close: () -> Unit) {
         DropdownMenuItem(
           { Text(option.label, fontWeight = if (option.on) FontWeight.Bold else FontWeight.Normal) },
           {
+            // What is done may be done again; what plays, the grid does itself.
+            if (option.isAction) return@DropdownMenuItem option.choose()
             haptics.play(if (option.exclusive || !option.on) Haptic.ToggleOn else Haptic.ToggleOff)
             option.choose()
             close()
           },
           Modifier.testTag("display:${option.label}").semantics {
-            if (option.exclusive) {
+            if (option.isAction) {
+              role = Role.Button
+            } else if (option.exclusive) {
               role = Role.RadioButton
               selected = option.on
             } else {
@@ -103,6 +115,7 @@ private fun Menu(options: DisplayOptions, open: Boolean, close: () -> Unit) {
               toggleableState = ToggleableState(option.on)
             }
           },
+          enabled = option.enabled,
           leadingIcon = { Icon(option.icon, null, tint = tint) },
           trailingIcon = { if (option.on) Icon(Icons.Check, null, tint = tint) },
         )

@@ -187,7 +187,7 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 - `backup.sqlite` is a journal of what cannot be derived: attempts (`AccountKey`, device key, version, request id, phase, next attempt, error), accepted ids, manual requests. It lives outside the core, so a core switch leaves it alone.
 - Order: journal `sending` → send → journal `accepted(id)` → optional stacking as its own retried phase. After a kill, `sending` becomes `checking`, never straight to upload.
 - No automatic upload is planned before a complete sync in this session: after sign-in, a reset or a 401 the tables are empty and every photo would look missing. The status says "checking", not "waiting". The same while a part that decides about the user's own photos cannot be read (4.4, rule 3): "Gallery can't read part of your server's data; update the app".
-- Reasons are either global, computed once (checking, no unmetered network, server unreachable, local network not allowed, permission, quota, battery, signed out, off), or per photo (changed, unreadable, too large, rejected).
+- Reasons are either global, computed once (checking, no unmetered network, server unreachable, local network not allowed, permission, quota, battery, not charging, paused, signed out, off), or per photo (changed, unreadable, too large, rejected).
 
 **What "backed up" means**
 
@@ -222,7 +222,7 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 - An id the server accepted is looked for in sync. Two complete syncs without it, of which the second began after the upload, and it is asked about: gone means "nothing". There says little at first, because servers leave out of a stream what they are changing at that moment (measured: new photos, for a sync or two); after an hour it means that everything is synced again, once per session.
 - Fields as today: device favorite, original name with extension fallback, dates without EXIF, duration, device id. Newest first. 200 and 201 both succeed.
 - One uploader. Manual and share uploads use the same engine, jump the queue and ignore network rules; a manual and an automatic upload of one version are one job. Deselecting an album lets a running upload finish. A file deleted mid-upload aborts and is dropped once the index confirms.
-- "Wi-Fi" means an **unmetered** network, as today, checked per upload and while running. In background the battery must not be low, as today. Jobs use a `NetworkRequest` without `VALIDATED` (plus `NOT_METERED` when the rule applies): it fires on Wi-Fi without internet on 11, 14 and 16 (measured), where `NETWORK_TYPE_*` never does. Reachability itself is checked by us.
+- "Wi-Fi" means an **unmetered** network, as today, checked per upload and while running. In background the battery must not be low, as today. Jobs use a `NetworkRequest` without `VALIDATED` and without `NOT_VPN`, which the builder adds (plus `NOT_METERED` when the rule applies): it fires on Wi-Fi without internet on 11, 14 and 16 (measured), where `NETWORK_TYPE_*` never does. Reachability itself is checked by us.
 - Per-photo backoff, clamped so a clock change cannot stall it. A photo during whose upload the process ended three times in a row waits like one that failed. After five failures of the server's in a row, of different photos, it is left alone for a while. If the journal cannot be written (device full), stop.
 - Accounts: every upload carries its session generation. After another user signs in, nothing of the previous account's queue is sent.
 - Backup off: nothing uploads, sync and hashing of selected albums continue, as today. Signed out: nothing runs. A setting takes effect at once (today the delay does nothing until charging is toggled).
@@ -234,7 +234,7 @@ The grid never reads rows. It reads an immutable `IndexSnapshot(version)` of par
 | App open | In process | Now |
 | App left while uploading | A regular job that **started while visible** and holds the uploader. Scheduled when uploading starts. Without it Android 15+ cuts the network about 5 s after leaving | No gap; about 20 min on 16, 30 min per run on 14 or charging |
 | "Back up now", first large backup | User-initiated transfer job, API 34+, scheduled while visible, notification in `onStartJob`; its refusal is a return value, then a regular job. `dataSync` service started while visible on 30 to 33 | Continues after leaving; survived swipe, Doze, battery saver and process kill |
-| New photo | Content-triggered job that hands work on and re-arms itself as its last act, under 1 s | Active use: delay + 2 s. Otherwise seconds to hours |
+| New photo | Content-triggered job that hands work on and re-arms itself as its last act, under 1 s. It asks for a network, which it does not need: Android 16 makes jobs without one wait for others (measured in slice 9) | Active use: delay + 2 s. Otherwise seconds to hours |
 | Periodic | One persisted job every 6 h, a second hourly while charging | Within hours; charging lifts most limits |
 | Server or network back | The regular job left pending with its `NetworkRequest` | Seconds in active use |
 
@@ -247,6 +247,7 @@ No automatic foreground service. Every job stop reason is stored and shown where
 ### 4.6 Network and secrets
 
 - OkHttp from `HttpClientManager.kt`: cookies, headers, mTLS, basic auth, punycode, `/.well-known/immich`. Video (media3) and images use the same client. Cleartext and user-installed certificates stay allowed, with a warning before credentials go over HTTP. http→https only to the same address. Errors and redirects are not cached. Validating another server never repoints the live client.
+- **Addresses (29b).** The name of the Wi-Fi only orders what is tried; anybody can give theirs the same. A plain http address is used on a network where this account's server answered there before, and is otherwise sent nothing until the user checks it on that network. An address that was typed and never answered is asked by itself over https only. Last comes the address of the sign-in, which turning switching off returns to; today the app stays where it is. Where no Wi-Fi name was set none matches (today "none" matches "none"). Consent is both disclosures, as today, asked when switching is turned on and not at every visit.
 - **What comes from outside has a size, a depth and a form.** Answers about one thing are at most 1 MB unpacked, lists 128 MB or an eighth of the heap, pictures a quarter of it, socket messages 1 MB, lines of the sync stream 16 MB; JSON is at most 64 deep (ART's stack ends at about 200). A line deeper than that is held back like any that cannot be read. Server text goes to a screen or a notification through `ServerText`. A token or cookie that could reach past itself is not used. What another host answers after a redirect says nothing about the server or the session. Questions name hosts in ASCII; elsewhere a host is shown in its own script only where no other can be taken for it.
 - `x-gallery-app` on every request and the socket; device model and type headers as today.
 - **Older servers:** the same gates as the Flutter app; no hard floor. If a server rejects the stream, say it is too old for sync and keep cached browsing. Features not yet loaded are not "unsupported".
@@ -638,7 +639,7 @@ On `main`: 372 test files, about 3,170 cases (v4.0 has slightly more). Dart cann
 | Main-thread stalls | 0 |
 | Allocations in our drawing code | 0 per frame |
 | Peak memory in front | 600 MB phone, 800 MB tablet |
-| Memory while uploading in the background | 200 MB, revised after measuring; also under the Android 17 memory limiter |
+| Memory while uploading in the background | 200 MB; also under the Android 17 memory limiter. Slice 9, 25 photos of 6 MB, app hidden, PSS, debug build: phone (A52, Android 14) 142 MB, emulators 94 MB (36) and 66 MB (30) |
 | Index: full build at 200,000, incremental patch | 400 ms off the main thread, 16 ms. Confirmed on the A52 in slice 6a (380 and 5 ms) |
 | Years and Months | no worse than `6-months-density`, then improve. Slice 14: cards are layers at known places; no frame over 33 ms in their flings, scrubs and pinches on the A52 (`6-months-density` 2 to 5%), 1 to 2% in switching (5%) |
 | Cold start to first photos | from a Flutter baseline measured in slice 13; offline the same within 10% |
@@ -681,9 +682,9 @@ The delivery order and its gates, kept here as a recorded exception to the `spec
 | 6 | **Sync.** 6a database spike and schema (rows can be marked stale). 6b upstream assets and albums, ack, reset. 6c fork streams. 6d people, memories, rest, prune, websocket, config and preferences, scale, reachability | A reset never empties the visible tables; recorded streams give equal exports in both apps; conformance suite started; 100k-row test passes |
 | 7 | **Device index and hashing** | Works with no server at all; a new photo is in the index within 2 s of being taken with the app open, or of returning. Tests for every rule in 4.5: version, generation, same-second edits, moves, volumes, permission lost and partial. The Flutter-database reader is built here: hashes and choices equal Flutter's on the owner's phone. Needs the Flutter database export, hidden in release builds today (`sync_status_and_actions.dart`): **one small Flutter change ships first** |
 | 8 | **Upload engine.** 8a spike of transfer jobs, quotas and vendor limits (**done 2026-12-01**, phone on charger and emulators). 8b journal, plan, check, upload, fault hooks. 8c edits, stacking, manual (**8b and 8c code complete**; the comparison on the owner's phone is open) | Every row of both tables in 4.5 has a test; the plan equals Flutter's on the owner's phone or each difference is explained |
-| 9 | **Background backup** | Device matrix (D8): photo with app closed, reboot, doze, networks (metered, unmetered, VPN, Wi-Fi without internet), charger, app left mid-upload, long first backup; force stop and hibernation recover on next open |
+| 9 | **Background backup** (**code complete**; open: the phone on battery, a night, vendor limits, borrowed devices of D8) | Device matrix (D8): photo with app closed, reboot, doze, networks (metered, unmetered, VPN, Wi-Fi without internet), charger, app left mid-upload, long first backup; force stop and hibernation recover on next open |
 | 10 | **Backup screens.** 10a status and first run (before the soak). 10b options, failures, verify, notices | Every state reachable, its sentence true |
-| 11 | **Proof** | A seeded kill at every journal step plus injected faults, all pass; random runs nightly; then two weeks on the owner's phone with Flutter's backup off and Verify showing nothing missing, on a **pinned** backup build so stage 2 can continue. A behaviour change in sync, device index or upload restarts the two weeks |
+| 11 | **Proof** (the suites and the offline day are built; **the soak is open**, `gallery-android/docs/soak.md`) | A seeded kill at every journal step plus injected faults, all pass; random runs nightly; then two weeks on the owner's phone with Flutter's backup off and Verify showing nothing missing, on a **pinned** backup build so stage 2 can continue. A behaviour change in sync, device index or upload restarts the two weeks |
 
 **No release build deletes a device file before slice 11 passes**: 16d, 33 and the device part of 30 wait for it. A matched photo is re-hashed and checked live before its device copy goes.
 
@@ -893,7 +894,7 @@ E, T, K, G and A apply only to owned photos in a mixed selection; F to any remot
 | Notifications (10) | Permission, system settings |
 | Preferences (12, 16) | Theme (system); primary color (indigo, 10 presets); system color (off); colorful (on); Spaces in dock (on); haptics (on); share quality (original) |
 | Photo grid (13, 14) | Storage indicator (on); smooth scrubbing (off); space icons (on); tiles per row 2–6 (4) and group by (day): D6 |
-| Sync status (29) | Counts; sync local, sync remote, hash; clear file cache; reset database (signs out first) |
+| Sync status (29) | Counts; sync local, sync remote, hash; clear file cache; reset database (signs out first, then clears the app's data as a start that fails offers, so it also works on a broken database) |
 | What's new (29) | Page and one-time dialog, not after a fresh sign-in |
 | Remembered elsewhere | Album sort and view, people sort and filter, space sorts, map options, library view, search prefs, cleanup prefs |
 

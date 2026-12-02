@@ -13,11 +13,13 @@ import de.opennoodle.gallery.core.http.Redactor
 import de.opennoodle.gallery.core.http.SealedFile
 import de.opennoodle.gallery.core.http.SecretCipher
 import de.opennoodle.gallery.core.http.ServerConnection
+import de.opennoodle.gallery.core.http.ServerWaits
 import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.StoredNetwork
 import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.core.rest.patient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,6 +37,7 @@ internal class Rig(
   demo: String = "http://127.0.0.1:1",
   hosts: okhttp3.Dns = okhttp3.Dns.SYSTEM,
   clock: () -> Long = System::currentTimeMillis,
+  waits: ServerWaits = patient,
 ) : AutoCloseable {
   class Cipher : SecretCipher {
     var lost = false
@@ -59,14 +62,14 @@ internal class Rig(
   val ended = CopyOnWriteArrayList<Pair<AccountKey, SessionEnd>>()
   val sessions = runBlocking { SessionManager.restore(scope, store, listOf(SessionEndHook { who, why -> ended += who to why })) { failures += it } }
   val settings = NetworkSettings(SealedFile(File(folder, "network"), cipher, StoredNetwork.serializer()) { })
-  private val base = galleryHttpClient(ClientIdentity("5.11.1", "test"), log).newBuilder().dns(hosts).build()
+  private val base = galleryHttpClient(ClientIdentity("5.11.1", "test"), log).patient().newBuilder().dns(hosts).build()
   val cookies = ProxyCookies(SealedFile(File(folder, "cookies"), cipher, ProxyCookies.serializer) { })
   val foreground = MutableStateFlow(false)
-  val connection = ServerConnection(scope, sessions, base, { settings.state.value.headersFor(it) }, network, foreground, log, cookies, store::link)
+  val connection = ServerConnection(scope, sessions, base, { settings.state.value.headersFor(it) }, network, foreground, log, cookies, store::link, waits = waits)
   val facts = LiveServerFacts(scope, sessions, connection.link, connection::transport)
   val signIn: SignIn = ServerSignIn(
     scope, sessions, store, base, settings, network, redactor, cookies,
-    SealedFile(File(folder, "oauth"), cipher, ServerSignIn.PendingOAuth.serializer()) { }, demo, clock,
+    SealedFile(File(folder, "oauth"), cipher, ServerSignIn.PendingOAuth.serializer()) { }, demo, clock, waits,
   )
 
   suspend fun call(path: List<String>): String =

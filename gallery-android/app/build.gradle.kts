@@ -56,6 +56,13 @@ android {
       signingConfig = signingConfigs.getByName("preview")
     }
   }
+  // A release that can be driven from the shell, for the soak and the overnight test: otherwise exactly what ships.
+  if (providers.gradleProperty("gallery.control").isPresent) {
+    sourceSets.getByName("release") {
+      kotlin.directories += "src/debug/kotlin"
+      manifest.srcFile("src/debug/AndroidManifest.xml")
+    }
+  }
   // The language can be changed inside the app; every one has to be there.
   bundle { language { enableSplit = false } }
   buildFeatures { buildConfig = true }
@@ -65,6 +72,8 @@ android {
     checkDependencies = true
     // Versions are pinned on purpose (gradle/libs.versions.toml); the target moves with the spec.
     disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
+    // Timber comes with MapLibre, for its own logging, with rules for whoever uses it. The app logs through LogBook.
+    disable += setOf("LogNotTimber", "StringFormatInTimber", "ThrowableNotAtBeginning", "BinaryOperationInTimber", "TimberArgCount", "TimberArgTypes", "TimberTagLength", "TimberExceptionLogging")
   }
 }
 
@@ -158,6 +167,7 @@ dependencies {
   implementation(project(":core:sync"))
   implementation(project(":feature:connect"))
   implementation(project(":feature:people"))
+  implementation(project(":feature:photos"))
   implementation(project(":feature:places"))
   implementation(project(":feature:settings"))
   implementation(project(":feature:sharing"))
@@ -184,6 +194,10 @@ dependencies {
   }
   testImplementation(libs.junit)
   testImplementation(libs.coroutines.test)
+  // The plain activity that device tests put a screen in.
+  debugImplementation(platform(libs.compose.bom))
+  debugImplementation(libs.compose.ui.test.manifest)
+  androidTestImplementation(testFixtures(project(":core:db")))
   androidTestImplementation(libs.androidx.junit)
   androidTestImplementation(libs.mockwebserver)
   androidTestImplementation(libs.okhttp.tls)

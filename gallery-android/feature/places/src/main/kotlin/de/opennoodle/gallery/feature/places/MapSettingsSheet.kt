@@ -81,7 +81,7 @@ internal enum class Reach {
       when (it) {
         Year -> days in 365..366
         ThreeYears -> days in 1095..1096
-        else -> days == it.days(LocalDate.EPOCH)
+        else -> days == it.days(EPOCH)
       }
     }
   }
@@ -181,14 +181,14 @@ private fun Range(label: String, at: Long?, other: Long?, tag: String, isFrom: B
   }
   if (!open) return
   val limit = other?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() }
-  val first = limit?.takeIf { !isFrom } ?: LocalDate.EPOCH
+  val first = limit?.takeIf { !isFrom } ?: EPOCH
   val last = limit?.takeIf { isFrom } ?: today
   val start = (at?.let { Instant.ofEpochMilli(it).atZone(zone).toLocalDate() } ?: today).coerceIn(first, maxOf(first, last))
   val density = LocalDensity.current
   // The calendar does not fit a low window; typing does.
   val isLow = with(density) { LocalWindowInfo.current.containerSize.height.toDp() } < 560.dp || density.fontScale > 1.5f
   val state = rememberDatePickerState(
-    start.utc(), yearRange = LocalDate.EPOCH.year..today.year, initialDisplayMode = if (isLow) DisplayMode.Input else DisplayMode.Picker,
+    start.utc(), yearRange = EPOCH.year..today.year, initialDisplayMode = if (isLow) DisplayMode.Input else DisplayMode.Picker,
     selectableDates = object : SelectableDates {
       override fun isSelectableDate(utcTimeMillis: Long) = Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate() in first..last
       override fun isSelectableYear(year: Int) = year in first.year..last.year
@@ -210,3 +210,6 @@ private fun Range(label: String, at: Long?, other: Long?, tag: String, isFrom: B
 }
 
 private fun LocalDate.utc() = atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+
+/** `LocalDate.EPOCH` is Android 14's. */
+private val EPOCH: LocalDate = LocalDate.of(1970, 1, 1)

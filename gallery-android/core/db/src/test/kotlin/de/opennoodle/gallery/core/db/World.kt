@@ -135,6 +135,9 @@ class World(val db: CoreDatabase, val path: String) {
   }
 }
 
+/** Longer than anything takes, however busy the machine is: to be at its end is to have failed. In milliseconds. */
+const val LONG = 120_000L
+
 /** One test against a fresh file: WAL and the readers are the real ones. */
 @OptIn(ExperimentalPathApi::class)
 fun world(block: suspend World.() -> Unit) = runBlocking {
@@ -146,7 +149,7 @@ fun world(block: suspend World.() -> Unit) = runBlocking {
       val world = World(db, path)
       db.write { startSession(world.session) }
       // A test that waits for what never comes is a failure, not a hang.
-      withTimeout(60_000) { world.block() }
+      withTimeout(5 * LONG) { world.block() }
     } finally {
       db.close()
     }

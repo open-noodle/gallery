@@ -8,6 +8,7 @@ dependencies {
   implementation(project(":core:api"))
   implementation(project(":ui:design"))
   implementation(project(":ui:motion"))
+  implementation(libs.androidx.core.ktx)
   implementation(libs.coroutines.android)
   implementation(libs.lifecycle.runtime.compose)
   // Seen by this module alone: what draws the map can be another one.

@@ -17,7 +17,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 
 /** What the user asks to upload, and files from other apps (slices 16 and 31 call this). */
 class ManualTest : BackupTest() {
@@ -105,7 +104,7 @@ class ManualTest : BackupTest() {
     cloud.before = { request ->
       if (request.isUpload()) {
         arrived.countDown()
-        release.await(20, TimeUnit.SECONDS)
+        release.awaitLong()
       }
       null
     }

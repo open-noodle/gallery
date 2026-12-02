@@ -13,6 +13,7 @@ import de.opennoodle.gallery.core.http.NetworkState
 import de.opennoodle.gallery.core.http.Redactor
 import de.opennoodle.gallery.core.http.RequestScope
 import de.opennoodle.gallery.core.http.ServerAddress
+import de.opennoodle.gallery.core.http.ServerWaits
 import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.forDisplay
 import de.opennoodle.gallery.core.http.inAscii
@@ -67,6 +68,7 @@ class ServerSignIn(
   private val pendingOAuth: SealedFile<PendingOAuth>,
   private val demoServer: String = SignIn.DEMO,
   private val now: () -> Long = System::currentTimeMillis,
+  private val waits: ServerWaits = ServerWaits(),
 ) : SignIn {
   /** One attempt. Sealed on disk, because the app may be killed while the browser is in front of it. */
   @Serializable
@@ -81,8 +83,9 @@ class ServerSignIn(
   )
 
   private val places = Places(network, base.dns)
-  private val client = base.newBuilder().socketFactory(places.sockets).callTimeout(Duration.ofSeconds(30)).build()
-  private val discovery = Discovery(base, cookies, ::headers)
+  private val client = base.newBuilder().socketFactory(places.sockets).callTimeout(Duration.ofMillis(waits.signIn)).build()
+  // Its connections are used again for what comes after it, where they have to say which network they are of.
+  private val discovery = Discovery(client, cookies, waits, ::headers)
   private val random = SecureRandom()
   private val isOffline = { !network.isConnected() }
 
@@ -339,7 +342,7 @@ class ServerSignIn(
 
   /** Best effort. The session ends here whatever the server says. */
   private suspend fun logOut(endpoint: HttpUrl, place: String?, token: String) {
-    withTimeoutOrNull(LOGOUT_TIMEOUT) {
+    withTimeoutOrNull(waits.signOut) {
       try {
         transport(endpoint, place, token).execute(ApiRequest("POST", listOf("auth", "logout")))
       } catch (_: AppException) {
@@ -411,7 +414,6 @@ class ServerSignIn(
   private class NewPassword(val password: String, val newPassword: String)
 
   internal companion object {
-    const val LOGOUT_TIMEOUT = 7_000L
     const val OAUTH_MINUTES = 15
 
     private val callback = Regex("^(?!https?:)([a-z][a-z0-9+.-]*):/{1,3}oauth-callback(?=[?#]|$)", RegexOption.IGNORE_CASE)

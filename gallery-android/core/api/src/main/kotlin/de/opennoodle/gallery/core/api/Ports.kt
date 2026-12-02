@@ -7,6 +7,7 @@ import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.serialization.Serializable
 import java.io.OutputStream
 
@@ -206,8 +207,14 @@ data class SyncStatus(
   val error: AppError? = null,
 )
 
+/** How much of the server's is stored here. */
+data class SyncedCounts(val photos: Int, val albums: Int, val memories: Int)
+
 interface SyncStatusPort {
   val status: StateFlow<SyncStatus>
+
+  /** Null while nobody is signed in. Read again as long as it is collected. */
+  val counts: Flow<SyncedCounts?> get() = flowOf(null)
 
   /** The signed-in user's preferences, as last synced. Null while nobody is signed in or none have arrived. */
   val preferences: Flow<UserPreferences?>

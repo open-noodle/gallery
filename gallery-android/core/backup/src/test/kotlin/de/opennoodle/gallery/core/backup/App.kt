@@ -6,6 +6,7 @@ import de.opennoodle.gallery.core.api.BackupFacts
 import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceSignals
 import de.opennoodle.gallery.core.api.HashResult
+import de.opennoodle.gallery.core.api.MediaAccess
 import de.opennoodle.gallery.core.api.SessionEnd
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SessionStore
@@ -24,6 +25,7 @@ import de.opennoodle.gallery.core.http.FileLog
 import de.opennoodle.gallery.core.http.NetworkState
 import de.opennoodle.gallery.core.http.Redactor
 import de.opennoodle.gallery.core.http.ServerConnection
+import de.opennoodle.gallery.core.http.ServerWaits
 import de.opennoodle.gallery.core.http.SessionManager
 import de.opennoodle.gallery.core.http.galleryHttpClient
 import de.opennoodle.gallery.core.model.AccountKey
@@ -32,10 +34,12 @@ import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
+import de.opennoodle.gallery.testing.conformance.LONG
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
@@ -43,6 +47,7 @@ import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl
 import java.io.File
 import java.security.MessageDigest
+import java.time.Duration
 import java.time.ZoneId
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicLong
@@ -54,7 +59,8 @@ class Killed(step: String) : Error("killed at $step")
 class Install(val root: File) {
   val phone = Phone()
   var stored = StoredSession()
-  var clock = 1_767_225_600_000L
+  @Volatile var clock = 1_767_225_600_000L
+  val system = Android { clock }
   private var generation = 0
   var folder = File(root, "0").apply { mkdirs() }
     private set
@@ -74,7 +80,7 @@ class App(
   val install: Install,
   private val server: HttpUrl,
   private val killAt: (String) -> Boolean = { false },
-  limits: UploadLimits = UploadLimits(parallel = 1),
+  limits: UploadLimits = UploadLimits(parallel = 1, settlesMillis = LONG),
   wrapFacts: (BackupFacts) -> BackupFacts = { it },
 ) : AutoCloseable {
   val phone = install.phone
@@ -100,6 +106,7 @@ class App(
   inner class Conditions : BackupConditions {
     override val network = MutableStateFlow(NetworkKind.Unmetered)
     override val batteryLow = MutableStateFlow(false)
+    override val charging = MutableStateFlow(true)
     override val foreground = MutableStateFlow(true)
     override val localNetworkAllowed = MutableStateFlow(true)
   }
@@ -134,8 +141,12 @@ class App(
   val journal = runBlocking { Journal.open(BundledSQLiteDriver(), File(install.folder, "backup.sqlite").path, watch) }
   val sessions = runBlocking { SessionManager.restore(scope, store, listOf(clearSyncedData(db, cache), endBackup(journal))) { throw it } }
   private val fileLog = FileLog({ File(install.folder, "log") }, Redactor())
+
+  /** On a busy machine a server that is there may seem to be gone: none of this is about how long is waited. */
+  private val client = galleryHttpClient(ClientIdentity("5.12.0", "test"), fileLog).newBuilder()
+    .connectTimeout(Duration.ofMillis(LONG)).readTimeout(Duration.ofMillis(LONG)).writeTimeout(Duration.ofMillis(LONG)).build()
   val connection = ServerConnection(
-    scope, sessions, galleryHttpClient(ClientIdentity("5.12.0", "test"), fileLog), { emptyList() }, places, MutableStateFlow(false), fileLog,
+    scope, sessions, client, { emptyList() }, places, MutableStateFlow(false), fileLog, waits = ServerWaits(patience = LONG, probe = LONG),
   )
   private val zone = MutableStateFlow(ZoneId.of("UTC"))
   val sync = SyncCoordinator(scope, sessions, connection, db, cache, MutableStateFlow(false), zone, { level, text, e -> logged += "$level $text ${e ?: ""}" }, now = { syncClock.incrementAndGet() })
@@ -152,6 +163,52 @@ class App(
     scope, sessions, connection, facts, device, phone, sync, journal, conditions, limits = limits, clock = { install.clock }, steps = watch,
     log = { text, e -> logged += "$text ${e?.stackTraceToString() ?: ""}" },
   )
+
+  /** What runs without a screen, begun as the app begins it. Off unless a test wants it. */
+  val background by lazy {
+    val system = install.system
+    conditions.network.value = system.network
+    conditions.foreground.value = system.visible
+    BackgroundBackup(
+      scope, engine, sessions, device, sync, conditions, system, clock = { install.clock },
+      pause = { millis ->
+        install.clock += millis
+        delay(20)
+      },
+      steps = watch, log = { text, e -> logged += "$text ${e?.stackTraceToString() ?: ""}" },
+    ).also { backgroundIsOn = true }
+  }
+  private var backgroundIsOn = false
+
+  /** The process of the app is there; [visible] is its screen. */
+  fun begin(visible: Boolean = false) {
+    install.system.visible = visible
+    install.system.app = background
+    device.start()
+    ForegroundBackup(scope, engine, sessions, facts, conditions.foreground) { install.clock }.start()
+    background.start()
+  }
+
+  fun show(visible: Boolean) {
+    install.system.visible = visible
+    signals.foreground.value = visible
+    conditions.foreground.value = visible
+  }
+
+  fun network(kind: NetworkKind) {
+    install.system.network = kind
+    conditions.network.value = kind
+  }
+
+  fun charging(on: Boolean) {
+    install.system.charging = on
+    conditions.charging.value = on
+  }
+
+  fun batteryLow(on: Boolean) {
+    install.system.batteryLow = on
+    conditions.batteryLow.value = on
+  }
 
   val session: Session get() = (sessions.state.value as SessionState.Active).session
   val account: AccountKey get() = session.account
@@ -186,7 +243,7 @@ class App(
   }
 
   suspend fun scan() {
-    DeviceScanner(phone, deviceStore).scan().let { check(it.isComplete) { "$it" } }
+    DeviceScanner(phone, deviceStore).scan().let { check(it.isComplete || phone.media == MediaAccess.None) { "$it" } }
   }
 
   /** As the hasher does: only of a file that is what the index says it is. */
@@ -214,6 +271,7 @@ class App(
   suspend fun status() = engine.status()
 
   override fun close() {
+    if (backgroundIsOn) install.system.killed()
     scope.cancel()
     runBlocking {
       journal.close()

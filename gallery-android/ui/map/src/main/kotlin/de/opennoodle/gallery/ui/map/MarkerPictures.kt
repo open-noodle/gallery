@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.ui.map
 
 import android.graphics.Bitmap
+import androidx.core.graphics.createBitmap
 import android.graphics.BitmapShader
 import android.graphics.Canvas
 import android.graphics.Matrix
@@ -25,7 +26,7 @@ class MarkerPictures(private val density: Float, private val locale: Locale, pri
 
   /** [color] is where the photo will be. */
   fun draw(photo: Bitmap?, color: Int, count: Int): Bitmap {
-    val out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+    val out = createBitmap(side, side)
     val canvas = Canvas(out)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     val half = FRAME * density / 2

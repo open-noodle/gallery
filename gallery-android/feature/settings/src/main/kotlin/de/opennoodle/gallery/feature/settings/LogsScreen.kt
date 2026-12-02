@@ -1,5 +1,10 @@
 package de.opennoodle.gallery.feature.settings
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,43 +12,205 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.core.api.LogLevel
+import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.PageBar
+import de.opennoodle.gallery.ui.design.shell.BackLayer
+import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** One entry of the app's log. [level] and [at] are null for what a file that was cut begins with. */
+data class LogEntry(val at: Instant?, val level: LogLevel?, val tag: String, val message: String, val details: String) {
+  /** The same of the same entry, also when others have been written since. */
+  val key: String get() = "$at $tag ${message.hashCode()} ${details.hashCode()}"
+  val text: String get() = if (details.isEmpty()) message else "$message\n$details"
+
+  companion object {
+    private val start = Regex("""^(\d{4}-\d\d-\d\dT[\d:.]+Z) ([DIWE]) ([^:]*): (.*)$""")
+
+    /** The lines the log has, newest last, as entries, newest first. */
+    fun parse(lines: List<String>): List<LogEntry> {
+      val entries = mutableListOf<LogEntry>()
+      val more = mutableListOf<String>()
+      var head: MatchResult? = null
+      fun end() {
+        val match = head
+        if (match == null) {
+          if (more.isNotEmpty()) entries += LogEntry(null, null, "", more.first(), more.drop(1).joinToString("\n"))
+        } else {
+          val (at, level, tag, message) = match.destructured
+          entries += LogEntry(Instant.parse(at), LogLevel.entries.first { it.name.startsWith(level) }, tag, message, more.joinToString("\n"))
+        }
+        more.clear()
+      }
+      for (line in lines) {
+        val match = start.find(line)
+        if (match == null) {
+          more += line
+        } else {
+          end()
+          head = match
+        }
+      }
+      end()
+      return entries.asReversed()
+    }
+  }
+}
 
 /** The app's own log, newest first, with no token or address in it. Null [lines] while it is read. */
 @Composable
-fun LogsScreen(lines: List<String>?, onShare: () -> Unit, onClear: () -> Unit, onBack: (() -> Unit)?, modifier: Modifier = Modifier) {
+fun LogsScreen(
+  lines: List<String>?, onShare: () -> Unit, onClear: () -> Unit, onCopy: (String) -> Unit, onBack: (() -> Unit)?, modifier: Modifier = Modifier, zone: ZoneId = ZoneId.systemDefault(),
+) {
+  var least by rememberSaveable { mutableStateOf(LogLevel.Debug) }
+  var opened by rememberSaveable { mutableStateOf<String?>(null) }
+  var confirming by rememberSaveable { mutableStateOf(false) }
+  val entries = remember(lines) { lines?.let(LogEntry::parse) }
+  val shown = remember(entries, least) { entries?.filter { (it.level ?: LogLevel.Error) >= least } }
+  val detail = entries?.firstOrNull { it.key == opened }
+  OnBack(BackLayer.Details, detail != null) { opened = null }
   Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.safeDrawingPadding()) {
-      PageBar(tr(S.logs), onBack)
-      Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        TextButton(onShare, Modifier.heightIn(min = 48.dp).testTag("share-logs")) { Text(tr(S.share_logs)) }
-        TextButton(onClear, Modifier.heightIn(min = 48.dp).testTag("clear-logs"), enabled = !lines.isNullOrEmpty()) { Text(tr(S.clear)) }
+    if (detail != null) Detail(detail, zone, onCopy) { opened = null }
+    else Column(Modifier.safeDrawingPadding()) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        PageBar(tr(S.logs), onBack, Modifier.weight(1f))
+        IconButton({ confirming = true }, Modifier.testTag("clear-logs"), enabled = !lines.isNullOrEmpty()) { Icon(SettingsIcons.Delete, tr(S.clear)) }
+        IconButton(onShare, Modifier.padding(end = 4.dp).testTag("share-logs")) { Icon(SettingsIcons.Share, tr(S.share_logs)) }
       }
-      if (lines != null && lines.isEmpty()) Text(tr(S.settings_logs_empty), Modifier.padding(24.dp))
-      SelectionContainer {
-        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp).testTag("log")) {
-          items(lines.orEmpty().asReversed()) {
-            Text(
-              it, Modifier.padding(vertical = 2.dp),
-              style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
-            )
-          }
+      Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp)) {
+        for (level in LogLevel.entries) FilterChip(
+          level == least, { least = level }, { Text(level.name) }, Modifier.heightIn(min = 48.dp).testTag("level:$level").semantics { role = Role.RadioButton },
+        )
+      }
+      val list = rememberLazyListState()
+      LaunchedEffect(least) { list.scrollToItem(0) }
+      if (shown?.isEmpty() == true) {
+        Text(tr(if (entries.isNullOrEmpty()) S.settings_logs_empty else S.settings_logs_none), Modifier.padding(24.dp).semantics { liveRegion = LiveRegionMode.Polite })
+      }
+      LazyColumn(Modifier.fillMaxSize().testTag("log"), list) {
+        items(shown.orEmpty()) { entry ->
+          Entry(entry, zone) { opened = entry.key }
+          HorizontalDivider()
         }
+      }
+    }
+  }
+  if (confirming) {
+    Confirm(
+      null, tr(S.settings_logs_clear_confirmation), tr(S.clear),
+      onConfirm = {
+        confirming = false
+        onClear()
+      },
+      onDismiss = { confirming = false },
+    )
+  }
+}
+
+private val LogLevel?.color: Color
+  @Composable get() = when (this) {
+    LogLevel.Error -> MaterialTheme.colorScheme.error
+    LogLevel.Warning -> MaterialTheme.colorScheme.tertiary
+    LogLevel.Info -> MaterialTheme.colorScheme.primary
+    LogLevel.Debug, null -> MaterialTheme.colorScheme.outline
+  }
+
+private val CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss.SSS", java.util.Locale.ROOT)
+private val DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.ROOT)
+
+@Composable
+private fun Entry(entry: LogEntry, zone: ZoneId, onOpen: () -> Unit) {
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onOpen).testTag("log-entry").padding(horizontal = 16.dp, vertical = 8.dp),
+    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+  ) {
+    Box(Modifier.size(10.dp).background(entry.level.color, CircleShape))
+    Column(Modifier.weight(1f)) {
+      Text(
+        entry.text, maxLines = 4, overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),
+      )
+      Text(
+        listOfNotNull(entry.level?.name, entry.at?.let { CLOCK.format(it.atZone(zone)) }, entry.tag.ifEmpty { null }).joinToString(" · "),
+        style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr), color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+    }
+    Icon(de.opennoodle.gallery.ui.design.components.Icons.Forward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+}
+
+@Composable
+private fun Detail(entry: LogEntry, zone: ZoneId, onCopy: (String) -> Unit, onBack: () -> Unit) {
+  Column(Modifier.safeDrawingPadding()) {
+    PageBar(tr(S.log_detail_title), onBack)
+    LazyColumn(Modifier.fillMaxSize().testTag("log-detail"), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp, vertical = 8.dp)) {
+      item {
+        Text(
+          listOfNotNull(entry.level?.name, entry.at?.let { DAY.format(it.atZone(zone)) }, entry.tag.ifEmpty { null }).joinToString(" · "),
+          style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Ltr), color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      item { Part(null, entry.message, "copy-message", onCopy) }
+      if (entry.details.isNotEmpty()) item { Part(tr(S.details), entry.details, "copy-details", onCopy) }
+    }
+  }
+}
+
+@Composable
+private fun Part(title: String?, text: String, tag: String, onCopy: (String) -> Unit) {
+  Column(Modifier.padding(vertical = 8.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Text(title.orEmpty(), Modifier.weight(1f).semantics { if (title != null) heading() }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+      TextButton({ onCopy(text) }, Modifier.heightIn(min = 48.dp).testTag(tag)) {
+        Icon(SettingsIcons.Copy, null, Modifier.padding(end = 8.dp).size(18.dp))
+        Text(tr(S.copy_to_clipboard))
+      }
+    }
+    Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHigh) {
+      SelectionContainer {
+        Text(text, Modifier.padding(12.dp), style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr))
       }
     }
   }

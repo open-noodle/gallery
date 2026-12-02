@@ -143,4 +143,17 @@ class TimelinePositionTest {
     assertEquals(EmptyTimeline.NothingHere, emptyTimeline(photos, null, false))
     assertEquals(EmptyTimeline.NothingHere, emptyTimeline(TimelineScope.DeviceAlbum("v", "b"), never, false))
   }
+
+  @Test
+  fun `the same places are the same rows and days in the same order, whatever the tiles show`() {
+    fun list(keys: LongArray, days: IntArray, flags: Int = 0, order: TimelineOrder = TimelineOrder.NewestFirst) =
+      IndexSnapshot(1, keys.size, null, keys, days, IntArray(keys.size), IntArray(keys.size) { flags }, intArrayOf(0), order)
+    val one = list(longArrayOf(1, 2, 3), intArrayOf(5, 5, 4))
+    assertTrue(one.hasSamePlaces(list(longArrayOf(1, 2, 3), intArrayOf(5, 5, 4), flags = 7)))
+    assertTrue(one.hasSamePlaces(one.with(2, IntArray(3), IntArray(3))))
+    assertFalse(one.hasSamePlaces(list(longArrayOf(1, 3, 2), intArrayOf(5, 5, 4))))
+    assertFalse(one.hasSamePlaces(list(longArrayOf(1, 2, 3), intArrayOf(5, 4, 4))))
+    assertFalse(one.hasSamePlaces(list(longArrayOf(1, 2), intArrayOf(5, 5))))
+    assertFalse(one.hasSamePlaces(list(longArrayOf(1, 2, 3), intArrayOf(5, 5, 4), order = TimelineOrder.LastAddedFirst)))
+  }
 }

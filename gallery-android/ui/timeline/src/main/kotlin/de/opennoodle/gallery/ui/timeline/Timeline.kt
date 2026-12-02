@@ -1,0 +1,318 @@
+package de.opennoodle.gallery.ui.timeline
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCompositionContext
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import de.opennoodle.gallery.core.api.IndexSnapshot
+import de.opennoodle.gallery.core.api.TimelineAnchor
+import de.opennoodle.gallery.core.api.anchorAt
+import de.opennoodle.gallery.core.api.positionOf
+import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.motion.LocalHaptics
+import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
+import de.opennoodle.gallery.ui.timeline.overview.AllPhotos
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+
+/** What lies over a grid. [head] is room for the page's header, below [topInset]; [foot] for the bar, above [bottomInset]. */
+data class GridRoom(val topInset: Dp = 0.dp, val bottomInset: Dp = 0.dp, val head: Dp = 0.dp, val foot: Dp = 0.dp)
+
+/**
+ * A grid's place, kept when the window turns, the page is left for a while or the process is killed: the density and the photo
+ * that was read, not a scroll position.
+ */
+@Stable
+class TimelineState internal constructor(level: Int?, private var anchor: TimelineAnchor?, internal var wasSeen: Boolean) : AllPhotos {
+  constructor() : this(null, null, false)
+
+  internal var view: TimelineView? = null
+    private set
+
+  /** The density at rest; null until somebody says which. */
+  var level by mutableStateOf(level)
+    internal set
+
+  /** Positions on screen, -1 before there are any. */
+  var first by mutableIntStateOf(-1)
+    internal set
+  var last by mutableIntStateOf(-1)
+    internal set
+
+  /** Where what is above the photos ends, in pixels. Read it where it is drawn. */
+  var edge by mutableFloatStateOf(0f)
+    internal set
+
+  /** Where photos are, for what flies out of them. */
+  val places: PhotoPlaces? get() = view
+
+  val canZoomIn: Boolean get() = (level ?: Levels.START) > 0
+  val canZoomOut: Boolean get() = (level ?: Levels.START) < Levels.last
+
+  fun zoomIn() = view?.zoomIn() ?: Unit
+  fun zoomOut() = view?.zoomOut() ?: Unit
+  /** Without motion: the user chose it elsewhere. */
+  fun snapTo(level: Int) {
+    this.level = level
+    view?.snapTo(level)
+  }
+
+  fun zoomTo(level: Int) = view?.zoomTo(level) ?: Unit
+  /** What tiles say changed. */
+  fun redraw() = view?.invalidate() ?: Unit
+  fun scrollToTop() = view?.scrollToTop() ?: Unit
+  fun jumpTo(row: RowKey): Boolean {
+    val grid = view ?: return false
+    val position = grid.model.snapshot?.positionOf(row) ?: -1
+    if (position >= 0) grid.jumpTo(position)
+    return position >= 0
+  }
+
+  override fun position(): TimelineAnchor? {
+    val grid = view?.model?.takeIf { it.hasPhotos } ?: return anchor
+    return grid.snapshot!!.anchorAt(grid.topPosition(), 0)
+  }
+
+  override fun show(row: RowKey, day: Int) {
+    val to = TimelineAnchor(row, day, GridModel.UNDER_HEADER)
+    val grid = view
+    val position = grid?.model?.takeIf { it.hasPhotos }?.snapshot?.positionOf(to) ?: -1
+    if (position >= 0) grid!!.jumpTo(position) else if (grid?.land(to) != true) wanted = to
+  }
+
+  /** Where it goes once there are photos. */
+  private var wanted: TimelineAnchor? = null
+
+  internal fun attach(view: TimelineView) {
+    anchor = anchorNow()
+    this.view = view
+  }
+
+  internal fun detach(view: TimelineView) {
+    if (this.view !== view) return
+    anchor = anchorNow()
+    this.view = null
+  }
+
+  internal fun takeAnchor(): TimelineAnchor? = (wanted ?: anchor).also {
+    wanted = null
+    anchor = null
+  }
+
+  private fun anchorNow(): TimelineAnchor? = view?.anchor ?: anchor
+
+  internal fun save(): LongArray {
+    val at = wanted ?: anchorNow()
+    return longArrayOf(level?.toLong() ?: -1, if (wasSeen) 1 else 0, if (at == null) 0 else 1, at?.row?.high ?: 0, at?.row?.low ?: 0, at?.day?.toLong() ?: 0, at?.offset?.toLong() ?: 0)
+  }
+
+  internal companion object {
+    val saver = Saver<TimelineState, LongArray>(
+      save = { it.save() },
+      restore = {
+        TimelineState(
+          it[0].toInt().takeIf { level -> level in 0..Levels.last },
+          if (it[2] == 1L) TimelineAnchor(RowKey(it[3], it[4]), it[5].toInt(), it[6].toInt()) else null, it[1] == 1L,
+        )
+      },
+    )
+  }
+}
+
+@Composable
+fun rememberTimelineState(): TimelineState = rememberSaveable(saver = TimelineState.saver) { TimelineState() }
+
+/** What a page wants to know of its grid, and how its photos look. */
+@Stable
+class TimelineOptions(
+  val level: Int = Levels.START,
+  val style: GridStyle = GridStyle(),
+  val rules: MarkRules = MarkRules(),
+  val smoothScrubbing: Boolean = false,
+  /** The list is ordered by day. */
+  val hasScrubber: Boolean = true,
+  val isSelectable: Boolean = true,
+)
+
+/**
+ * The photos of [snapshot]; a skeleton while it is null. Another [list] starts at the top, the same one moves to where its photos
+ * are now. [lane] is pinned above the first photo.
+ */
+@Composable
+fun Timeline(
+  state: TimelineState,
+  snapshot: IndexSnapshot?,
+  pictures: GridPictures,
+  list: Any,
+  modifier: Modifier = Modifier,
+  room: GridRoom = GridRoom(),
+  options: TimelineOptions = TimelineOptions(),
+  facts: FactsLoader? = null,
+  selection: GridSelection = GridSelection.None,
+  selectionVersion: Long = selection.version,
+  uploads: TileUploads = TileUploads.Nothing,
+  uploadsVersion: Any? = null,
+  listener: GridListener = NoListener,
+  hold: Boolean = false,
+  frameHook: FrameHook? = null,
+  lane: (@Composable () -> Unit)? = null,
+) {
+  val colors = MaterialTheme.colorScheme
+  val gridColors = GridColors(colors.onSurface.toArgb(), colors.surface.toArgb(), colors.primary.toArgb(), colors.onPrimary.toArgb(), colors.surfaceContainerHigh.toArgb())
+  val density = LocalDensity.current
+  val policy = LocalMotionPolicy.current
+  val haptics = LocalHaptics.current
+  val strings = LocalStrings.current
+  val words = remember(strings) { AppGridWords(strings) }
+  val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+  val parent = rememberCompositionContext()
+  var laneHeight by remember { mutableIntStateOf(0) }
+  val shown = remember { Shown() }
+  var host by remember { mutableStateOf<TimelineHost?>(null) }
+
+  // Text in the grid has the size it was made with.
+  key(density.fontScale) {
+    AndroidView(
+      factory = { context ->
+        TimelineHost(context, density.fontScale).also { made ->
+          host = made
+          shown.snapshot = null
+          shown.list = null
+          made.grid.snapTo(state.level ?: options.level)
+          state.level = made.grid.model.settled
+          state.attach(made.grid)
+        }
+      },
+      modifier = modifier.clipToBounds(),
+      onRelease = { made ->
+        state.detach(made.grid)
+        made.grid.pictures = null
+      },
+      update = { made ->
+        val grid = made.grid
+        grid.isRtl = rtl
+        made.onLaneHeight = { laneHeight = it }
+        made.onEdge = { state.edge = it }
+        grid.listener = Relay(listener, state, made)
+        grid.frameHook = frameHook
+        grid.play = haptics::play
+        grid.policy = policy
+        grid.colors = gridColors
+        if (grid.words !== words) grid.words = words
+        grid.pictures = pictures
+        grid.facts = facts
+        grid.selection = selection
+        grid.uploads = uploads
+        grid.rules = options.rules
+        grid.isSelectable = options.isSelectable
+        grid.isSmoothScrubbing = options.smoothScrubbing
+        grid.hasScrubber = options.hasScrubber
+        grid.hold = hold
+        with(density) { grid.setRoom(room.topInset.toPx(), room.bottomInset.toPx(), room.head.toPx() + laneHeight, room.foot.toPx()) }
+        grid.setStyle(options.style)
+        made.setLane(parent, lane)
+        if (shown.list != list || shown.snapshot !== snapshot) {
+          val afresh = shown.list != null && shown.list != list
+          val isFirst = snapshot != null && snapshot.size > 0 && !state.wasSeen
+          grid.submit(snapshot, if (afresh || snapshot == null || snapshot.size == 0) null else state.takeAnchor(), afresh, wave = isFirst)
+          if (snapshot != null) shown.list = list
+          shown.snapshot = snapshot
+          if (isFirst) state.wasSeen = true
+        }
+      },
+    )
+  }
+  LaunchedEffect(host, selectionVersion) { host?.grid?.selectionMoved() }
+  LaunchedEffect(host, uploadsVersion) { host?.grid?.invalidate() }
+}
+
+private val NoListener = object : GridListener {}
+
+private class Shown {
+  var list: Any? = null
+  var snapshot: IndexSnapshot? = null
+}
+
+/** Keeps [state] and passes on. */
+private class Relay(private val to: GridListener, private val state: TimelineState, private val host: TimelineHost) : GridListener by to {
+  override fun onRange(first: Int, last: Int) {
+    state.first = first
+    state.last = last
+    to.onRange(first, last)
+  }
+
+  override fun onLevel(level: Int) {
+    state.level = level
+    to.onLevel(level)
+  }
+
+  override fun onEdge(edge: Float) {
+    host.moveEdge(edge)
+    to.onEdge(edge)
+  }
+}
+
+/**
+ * The time on screen, for a header. It changes at most about once a second, and only once the list has held still or been
+ * scrolled for long.
+ */
+@Composable
+fun rememberTimeOnScreen(state: TimelineState, snapshot: IndexSnapshot?, dayHeadings: Boolean): TimeOnScreen? {
+  val strings = LocalStrings.current
+  val words = remember(strings) { AndroidDateWords(strings.locale.locale) }
+  var told by remember(words) { mutableStateOf<TimeOnScreen?>(null) }
+  LaunchedEffect(state, snapshot, words, dayHeadings) {
+    val list = snapshot?.takeIf { it.size > 0 }
+    if (list == null) {
+      told = null
+      return@LaunchedEffect
+    }
+    val pace = TitlePace()
+    val begun = System.nanoTime()
+    fun now() = (System.nanoTime() - begun) / 1_000_000
+    snapshotFlow { Triple(state.first, state.last, state.level) }.collectLatest { (first, last, level) ->
+      if (first !in 0 until list.size || last !in 0 until list.size) return@collectLatest
+      // Where days have headings, those say the day.
+      val period = if (dayHeadings && (level ?: 0) < Levels.PAGED) Period.Month else Levels.period(level ?: Levels.START)
+      val next = TimeOnScreen.of(list.days[first], list.days[last], period, words)
+      val value = next.hashCode().toLong()
+      if (told == null || told == next) pace.show(value, now() - SHOWN_LONG_AGO)
+      while (true) {
+        val wait = pace.due(value, now())
+        if (wait < 0) break
+        if (wait == 0L) {
+          pace.show(value, now())
+          told = next
+          break
+        }
+        delay(wait)
+      }
+      if (told == null) told = next
+    }
+  }
+  return told
+}
+
+private const val SHOWN_LONG_AGO = 10_000L

@@ -2,6 +2,7 @@ package de.opennoodle.gallery.ui.map
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.core.graphics.createBitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -412,7 +413,7 @@ class MapLibreEngine(context: Context, private val folder: File, userAgent: Stri
     fun pin(density: Float): Bitmap {
       val width = (30 * density).roundToInt()
       val height = (40 * density).roundToInt()
-      val out = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+      val out = createBitmap(width, height)
       val canvas = Canvas(out)
       val paint = Paint(Paint.ANTI_ALIAS_FLAG)
       val middle = width / 2f
