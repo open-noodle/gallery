@@ -26,4 +26,8 @@ dependencies {
 tasks.test {
   systemProperty("gallery.contracts", layout.settingsDirectory.dir("contracts").asFile.path)
   inputs.dir(layout.settingsDirectory.dir("contracts"))
+  // The search contracts the Flutter app was recorded against.
+  val shared = layout.settingsDirectory.dir("../mobile/test/fixtures").asFile
+  systemProperty("gallery.contracts.dir", shared.path)
+  inputs.dir(shared).withPropertyName("sharedContracts")
 }
