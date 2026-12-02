@@ -89,6 +89,14 @@ androidx.lifecycle:lifecycle-viewmodel-savedstate	2.10.0	The Apache Software Lic
 androidx.lifecycle:lifecycle-viewmodel-savedstate-android	2.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.loader:loader	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.localbroadcastmanager:localbroadcastmanager	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-common	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-container	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-database	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-datasource	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-datasource-okhttp	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-decoder	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-exoplayer	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+androidx.media3:media3-extractor	1.10.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.navigationevent:navigationevent	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.navigationevent:navigationevent-android	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.navigationevent:navigationevent-compose	1.0.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
@@ -122,7 +130,9 @@ androidx.window:window-core-android	1.5.0	The Apache Software License, Version 2
 androidx.work:work-runtime	2.11.2	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 androidx.work:work-runtime-ktx	2.11.2	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 com.google.code.gson:gson	2.10.1	Apache-2.0	https://www.apache.org/licenses/LICENSE-2.0.txt
-com.google.guava:listenablefuture	1.0	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+com.google.guava:failureaccess	1.0.2	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+com.google.guava:guava	33.3.1-android	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
+com.google.guava:listenablefuture	9999.0-empty-to-avoid-conflict-with-guava	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 com.jakewharton.timber:timber	5.0.1	The Apache Software License, Version 2.0	http://www.apache.org/licenses/LICENSE-2.0.txt
 com.squareup.okhttp3:okhttp	5.4.0	The Apache Software License, Version 2.0	https://www.apache.org/licenses/LICENSE-2.0.txt
 com.squareup.okhttp3:okhttp-android	5.4.0	The Apache Software License, Version 2.0	https://www.apache.org/licenses/LICENSE-2.0.txt

@@ -95,6 +95,10 @@ class PhotosHooks(
   val setUpBackup: (() -> Unit)? = null,
   val uploads: Flow<Map<RowKey, TileUpload>> = emptyFlow(),
   val lane: (@Composable () -> Unit)? = null,
+  /** A photo to be shown, from elsewhere: as All, and where it is. */
+  val show: Flow<RowKey> = emptyFlow(),
+  /** Asked while the grid is there, where photos are. */
+  val places: (() -> PhotoPlaces?) -> Unit = {},
 )
 
 /** Those of the grid, and those on the cards of Years and Months. They outlive the page and belong to whoever made them. */
@@ -191,6 +195,21 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
   val room = gridRoom(host)
   val currentHooks by rememberUpdatedState(hooks)
   val currentSnapshot by rememberUpdatedState(snapshot)
+  LaunchedEffect(hooks, timeline, overview) {
+    hooks.show.collect { row ->
+      model.selection.value?.clear()
+      val list = currentSnapshot
+      val at = list?.positionOf(row) ?: -1
+      if (list == null || at < 0) return@collect
+      overview.choose(Grouping.All)
+      timeline.show(row, list.days[at])
+    }
+  }
+  DisposableEffect(hooks, timeline) {
+    hooks.places { timeline.places }
+    onDispose { hooks.places { null } }
+  }
+
   val listener = remember(timeline, host, model) {
     object : GridListener {
       override fun onOpen(position: Int) {

@@ -86,6 +86,7 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.ApiCaller
@@ -99,12 +100,16 @@ import de.opennoodle.gallery.core.rest.connect.ServerSignIn
 import de.opennoodle.gallery.core.rest.connect.SignIn
 import de.opennoodle.gallery.core.rest.links.LiveSharedLinks
 import de.opennoodle.gallery.core.rest.links.SharedLinks
+import de.opennoodle.gallery.core.rest.memories.LiveMemoryLists
 import de.opennoodle.gallery.core.rest.transfer.Downloads
 import de.opennoodle.gallery.core.rest.transfer.OutgoingShares
 import de.opennoodle.gallery.core.sync.AssetMutations
 import de.opennoodle.gallery.core.sync.Collections
 import de.opennoodle.gallery.core.sync.SyncCoordinator
 import de.opennoodle.gallery.core.sync.clearSyncedData
+import de.opennoodle.gallery.feature.memories.LoadedMemoryPictures
+import de.opennoodle.gallery.feature.memories.LocalMemoryStage
+import de.opennoodle.gallery.feature.memories.MemoryLane
 import de.opennoodle.gallery.feature.people.LoadedFaces
 import de.opennoodle.gallery.feature.photos.PhotosHooks
 import de.opennoodle.gallery.feature.photos.PhotosModel
@@ -123,6 +128,7 @@ import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
 import de.opennoodle.gallery.ui.map.MapEngine
 import de.opennoodle.gallery.ui.map.MapLibreEngine
+import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -131,6 +137,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -248,7 +255,10 @@ class AppCore(
   private val clearImages = SessionEndHook { account, reason ->
     shownImages?.let { images ->
       images.sessionEnd.onEnd(account, reason)
-      if (AccountData.Caches in reason.clears) faces.clear()
+      if (AccountData.Caches in reason.clears) {
+        faces.clear()
+        memoryPictures.clear()
+      }
     } ?: Images.wipe(app, reason)
   }
 
@@ -294,12 +304,21 @@ class AppCore(
   val imageSettings: ImageSettings = StoredImageSettings(app)
   /** Faces in memory; what is on the disk is [images]'. */
   val faces: LoadedFaces by lazy { LoadedFaces(images.loader) }
+  val memoryPictures: LoadedMemoryPictures by lazy { LoadedMemoryPictures(images.loader) }
+
+  /** A photo the Photos tab is to show, and where its photos are. */
+  val shownInTimeline = MutableSharedFlow<RowKey>(extraBufferCapacity = 1)
+  var photoPlaces: () -> PhotoPlaces? = { null }
+    private set
   val images: Images = serverPictures(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
     shownImages = images
     app.registerComponentCallbacks(object : ComponentCallbacks2 {
       override fun onTrimMemory(level: Int) {
         images.onTrimMemory(level)
-        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) faces.clear()
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+          faces.clear()
+          memoryPictures.clear()
+        }
       }
 
       override fun onConfigurationChanged(newConfig: Configuration) = Unit
@@ -373,6 +392,7 @@ class AppCore(
   val collections: CollectionsPort = Collections(
     scope, sessions, connection, database, LiveCollectionLists(serverLists, { facts.state.value.capabilities() }, connection::transport), serverLists, sync,
     UploadsIntoCollections(backup, backupFacts, sessions), log = { level, text, error -> log.write(level, "collections", text, error) },
+    memories = LiveMemoryLists(serverLists, { facts.state.value.capabilities() }, transport = connection::transport),
   )
 
   val links: SharedLinks = LiveSharedLinks(
@@ -413,7 +433,9 @@ class AppCore(
     { (sessions.state.value as? SessionState.Active)?.session?.account }, selections,
   )
   val photoPictures by lazy { PhotosPictures.of(images, photos::details) }
-  val photosHooks = PhotosHooks(uploads = backup.tiles)
+  val photosHooks = PhotosHooks(
+    uploads = backup.tiles, lane = { LocalMemoryStage.current?.let { MemoryLane(collections.memories, it) } }, show = shownInTimeline, places = { photoPlaces = it },
+  )
 
   val widgets = Widgets(
     app, scope, sessions, timelines, collections, sync, connection.link, images, LiveWidgetServer { ApiCaller(connection.transport(it)) }, shownInWidgets, strings,

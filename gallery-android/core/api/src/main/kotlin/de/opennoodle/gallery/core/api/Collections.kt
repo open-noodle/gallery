@@ -312,6 +312,8 @@ interface CollectionsPort {
 
   val places: PlacesCollection get() = NoPlaces
 
+  val memories: Memories get() = Memories.None
+
   /**
    * Every album the viewer owns or is a member of. [sortAlbums] orders them. Opened again it begins with what it was last, as does
    * [spaces], unless the user has changed something since.

@@ -90,6 +90,10 @@ sealed interface Route {
   @Serializable
   data class Memory(val id: RemoteId? = null) : Route
 
+  /** Every memory there is. */
+  @Serializable
+  data object Memories : Route
+
   @Serializable
   data object SharedLinks : Route
 

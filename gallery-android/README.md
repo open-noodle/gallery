@@ -245,10 +245,25 @@ near each other, so an engine only gets the few dozen markers in sight. Tests dr
 `feature:places` has the pages:
 
 - **Library (20)**: `PlacesShelf` with `rememberPlaces`; `placesRows` in `Registry.library` goes then.
-- **Grid (13b) and viewer (15)**: `PhotosHost` draws a page's photos, `OpenPhoto` opens one with the list it is seen in. A covered map
-  (`MapModel.cover`) reads and changes nothing.
+- **Grid and viewer (15)**: `PhotosHost` draws a page's photos, `OpenPhoto` opens one with the list it is seen in. A covered map
+  (`MapModel.cover`) reads and changes nothing. Still `PlainPhotos`: 13b's `Timeline` needs `GridPictures` for any scope (today
+  `PhotosPictures` reads the main timeline's details) and, in the map's sheet, nested scrolling between its view and the sheet.
 - **Edit location** (viewer 15 and 23, selection 16): `EditLocationOf(assets, …)`, offered where `eligibility(EditLocation)` allows it.
 - **Details (23)**: `MapEngine.picture` for the small map, `Activity.viewPlace` for other map apps.
+
+## Memories
+
+`CollectionsPort.memories`: the lane of the day, the list, and what a link finds. The server's answer comes first, since memories sync
+for their owner only; `laneOf` says what is shown without it, and photos are as they are known here (`KnownPhotos`), or not at all where
+they may not be shown any more. `MemoryWords` makes titles of the server's facts.
+
+`feature:memories`: `MemoryStage` opens the player over everything and keeps it across rotation and process death; it is the session's
+(`LocalMemoryStage`). `MemoryLane(memories, stage)` is for a grid's `lane` slot, `MemoryRow` for a shelf; whatever opens a memory gives it
+`MemoryCards`, which it flies out of and back into. `MemoryPlay` is the order of things without a screen, `PlayerState` what moves. Moving
+pictures are `ClipSources`: the app's go through the session's connection (`MemoryClips`), which slice 15 can use too.
+
+The player is drawn by `ShellContent.over`, above the bar and all pages: back reaches it first, and while `OverHost.covers` nothing beneath
+it is drawn. The photo viewer can lie there as well.
 
 ## Widgets
 
