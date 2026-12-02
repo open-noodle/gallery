@@ -110,6 +110,8 @@ class DatabasePlacesTest {
     assertNull(read.locationOf(other, id("photo")))
     assertTrue(read.details(other, listOf(markers().row(0))).isEmpty())
     assertEquals(1, read.details(session.account, listOf(markers().row(0))).size)
+    val another = AccountKey(session.account.userId, "a sign-in that ended")
+    assertEquals("the same user, another sign-in", 0, markers(account = another).size)
   }
 
   @Test

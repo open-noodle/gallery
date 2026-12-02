@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.Mutation
@@ -143,6 +144,9 @@ class LocationScreensTest {
     type("1", "2")
     compose.onNodeWithTag("update").assertIsNotEnabled()
     compose.onNodeWithTag("offline").assertExists()
+    compose.onNodeWithTag("update").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+    compose.waitForIdle()
+    assertTrue("nothing is kept for later", mutations.asked.isEmpty())
     server = server.copy(isOnline = true)
     compose.waitForIdle()
     compose.onNodeWithTag("update").assertIsEnabled()

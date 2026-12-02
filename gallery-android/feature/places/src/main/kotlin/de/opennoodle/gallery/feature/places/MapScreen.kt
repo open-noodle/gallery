@@ -294,6 +294,9 @@ private fun BoxScope.Over(frame: Frame, sheet: Dp) {
         map.ground == Ground.Missing -> tr(S.map_needs_connection)
         else -> null
       }
+      if (text == null && !state.server.isOnline) Surface(Modifier.testTag("map-offline"), CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 4.dp) {
+        Icon(Icons.CloudOff, tr(S.offline), Modifier.padding(10.dp).size(20.dp))
+      }
       if (text != null) Surface(
         Modifier.testTag("map-note").semantics { liveRegion = LiveRegionMode.Polite }, RoundedCornerShape(20.dp), MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 4.dp,
       ) {
@@ -325,7 +328,7 @@ internal fun Credits(map: MapState, modifier: Modifier = Modifier) {
   val text = remember(credits) {
     buildAnnotatedString {
       credits.forEachIndexed { i, credit ->
-        if (i > 0) append(" · ")
+        if (i > 0) append(" ")
         val link = credit.link
         if (link == null) append(credit.name) else withLink(LinkAnnotation.Url(link)) { append(credit.name) }
       }

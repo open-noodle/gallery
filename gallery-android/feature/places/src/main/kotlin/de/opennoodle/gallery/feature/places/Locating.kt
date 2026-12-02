@@ -12,6 +12,7 @@ import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.CancellationSignal
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -29,6 +30,9 @@ import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.firstOrNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -52,19 +56,23 @@ class AndroidWhereabouts(private val context: Context) : Whereabouts {
   override val isOn: Boolean get() = manager?.isLocationEnabled == true
   override val isAllowed: Boolean get() = PERMISSIONS.any { context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
+  /** The first provider that answers, or else where the phone was a moment ago. */
   override suspend fun now(): GeoPoint? {
     val manager = manager ?: return null
     val on = manager.getProviders(true)
-    val preferred = listOfNotNull(
+    val asked = listOfNotNull(
       LocationManager.FUSED_PROVIDER.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S }, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER,
-    )
-    for (provider in preferred) {
-      if (provider !in on) continue
-      val found = withTimeoutOrNull(PATIENCE_MS) { ask(manager, provider) }
-      if (found != null) return GeoPoint(found.latitude, found.longitude)
-      break
-    }
-    return null
+    ).filter { it in on }
+    val found = withTimeoutOrNull(PATIENCE_MS) {
+      channelFlow { for (provider in asked) launch { ask(manager, provider)?.let { send(it) } } }.firstOrNull()
+    } ?: asked.mapNotNull { provider ->
+      try {
+        manager.getLastKnownLocation(provider)
+      } catch (_: SecurityException) {
+        null
+      }
+    }.filter { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < RECENT_NS }.maxByOrNull { it.elapsedRealtimeNanos }
+    return found?.let { GeoPoint(it.latitude, it.longitude) }
   }
 
   private suspend fun ask(manager: LocationManager, provider: String): Location? = suspendCancellableCoroutine { waiting ->
@@ -81,6 +89,7 @@ class AndroidWhereabouts(private val context: Context) : Whereabouts {
   companion object {
     val PERMISSIONS = listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
     private const val PATIENCE_MS = 5_000L
+    private const val RECENT_NS = 120_000_000_000L
   }
 }
 

@@ -192,7 +192,11 @@ class MapLibreEngine(context: Context, private val folder: File, userAgent: Stri
       onCreate(null)
       addOnDidFailLoadingMapListener { if (!ended) missing() }
       addOnDidBecomeIdleListener { if (!ended) credit() }
-      getMapAsync { if (!ended) begin(it) }
+      getMapAsync {
+        // Its own words for who cannot see it would be English, and are the page's to say.
+        contentDescription = null
+        if (!ended) begin(it)
+      }
     }
 
     private fun begin(map: MapLibreMap) {
