@@ -125,6 +125,7 @@ class DeviceStoreTest {
     store.finish(volume, Checkpoint(v1, 1), longArrayOf(1), MediaAccess.Full)
     assertEquals(listOf("camera 1", "trip 0"), albums().map { "${it.name} ${it.count}" })
     assertEquals(null, albums()[1].newest)
+    assertEquals(0L, albums()[1].bytes)
   }
 
   @Test

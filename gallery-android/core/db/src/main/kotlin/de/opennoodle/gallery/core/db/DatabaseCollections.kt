@@ -6,34 +6,42 @@ import de.opennoodle.gallery.core.api.AlbumMember
 import de.opennoodle.gallery.core.api.AlbumOrder
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.CollectionUser
+import de.opennoodle.gallery.core.api.KnownPhotos
+import de.opennoodle.gallery.core.api.MapFilter
+import de.opennoodle.gallery.core.api.MapMarkers
 import de.opennoodle.gallery.core.api.Partner
 import de.opennoodle.gallery.core.api.Partners
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.api.Place
 import de.opennoodle.gallery.core.api.RemovableSpace
 import de.opennoodle.gallery.core.api.Space
 import de.opennoodle.gallery.core.api.SpaceAlbum
 import de.opennoodle.gallery.core.api.SpaceAlbums
 import de.opennoodle.gallery.core.api.SpaceFolder
 import de.opennoodle.gallery.core.api.SpaceMember
+import de.opennoodle.gallery.core.api.SyncedMemory
 import de.opennoodle.gallery.core.api.spaceRole
 import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AlbumRole
+import de.opennoodle.gallery.core.model.GeoPoint
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.ServerText
 import de.opennoodle.gallery.core.model.SpaceRole
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDate
+import kotlin.coroutines.coroutineContext
 import kotlin.time.Duration
 import kotlin.time.TimeMark
 
 /**
- * Albums, spaces and people as they were synced. Every read is one snapshot, and is done again when something it reads changed: at once
+ * Albums, spaces, people and memories as they were synced. Every read is one snapshot, and is done again when something it reads changed: at once
  * for what the user did, and otherwise no sooner than [Pace] says, so that a sync cannot keep a core busy with it.
  *
  * A photo counts, and stands for a collection, where that collection's page shows it: never a locked one or one in the trash.
@@ -66,6 +74,44 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
   fun spaceAlbums(account: AccountKey, space: RemoteId): Flow<SpaceAlbums> = observe(listOf(SPACE_ALBUMS, FOLDERS, HOLDS)) { spaceAlbums(account, space) }
 
   fun partners(account: AccountKey): Flow<Partners> = lastPartners.before(listOf(PARTNERS, HOLDS), account) { partners(account) }
+
+  private val lastPlaces = Last<List<Place>>()
+
+  /** The cities of the viewer's own photos (`getPlaces`), in no order. */
+  fun places(account: AccountKey): Flow<List<Place>> = lastPlaces.before(listOf(PLACES, CITY_PHOTOS, HOLDS), account) {
+    if (!holds(account)) return@before emptyList()
+    class Found(val row: RowKey, val at: GeoPoint?)
+    val photos = HashMap<String, Int>()
+    query(CITY_PHOTOS, account.userId) { photos[it.text(0)] = it.int(1) }
+    val cities = LinkedHashMap<String, Found>()
+    query(PLACES, account.userId) { cities[it.text(0)] = Found(RowKey(0, it.long(1)), it.point(3)) }
+    val covers = cities.values.map { it.row }.chunked(COVERS).flatMap { assetDetails(it, account) }.associateBy { it.ref.row }
+    cities.mapNotNull { (city, found) -> covers[found.row]?.let { Place(city, photos[city] ?: 0, it, found.at) } }
+  }
+
+  fun markers(account: AccountKey, filter: MapFilter, now: () -> Long): Flow<MapMarkers> = observe(listOf(MARKERS, HOLDS)) {
+    if (!holds(account)) return@observe MapMarkers.None
+    val out = MarkerBuilder()
+    use(MARKERS, mapArguments(account, filter, now()).toTypedArray()) {
+      while (step()) {
+        if (out.size and 0xfff == 0) coroutineContext.ensureActive()
+        out.add(getLong(0), getDouble(1), getDouble(2), getLong(3) != 0L)
+      }
+    }
+    out.build()
+  }
+
+  suspend fun details(account: AccountKey, rows: Collection<RowKey>): List<AssetDetails> = db.read { if (holds(account)) assetDetails(rows, account) else emptyList() }
+
+  suspend fun locationOf(account: AccountKey, asset: RemoteId): GeoPoint? = db.read {
+    if (holds(account)) single("SELECT latitude, longitude FROM remote_exif WHERE asset_id = ?1", asset) { it.point(0) } else null
+  }
+
+  private fun Row.point(column: Int): GeoPoint? {
+    val latitude = value(column) as? Double ?: return null
+    val longitude = value(column + 1) as? Double ?: return null
+    return GeoPoint(latitude, longitude).takeIf { it.isValid }
+  }
 
   suspend fun removableSpaces(account: AccountKey, assets: Collection<RemoteId>): List<RemovableSpace> {
     if (assets.isEmpty()) return emptyList()
@@ -108,6 +154,32 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
   /** The last commit, and whether what came after [version] may have changed a list of people. */
   fun peopleChangedSince(version: Long?): Pair<Long, Boolean> =
     db.version.value.let { now -> now to (version == null || db.changesSince(version).touch(PEOPLE_TABLES)) }
+
+  // Memories
+
+  /** Those to be shown on the day that begins [at], midnight in UTC. */
+  fun lane(account: AccountKey, at: Long): Flow<List<SyncedMemory>> = observe(MEMORY_STATEMENTS + HOLDS) {
+    if (!holds(account)) emptyList() else memories(account, at, lasting = true, saved = false)
+  }
+
+  /** All that were shown by then. */
+  fun memories(account: AccountKey, at: Long, saved: Boolean): Flow<List<SyncedMemory>> = observe(MEMORY_STATEMENTS + HOLDS) {
+    if (!holds(account)) emptyList() else memories(account, at, lasting = false, saved)
+  }
+
+  /** Whatever its day. */
+  suspend fun memory(account: AccountKey, id: RemoteId): SyncedMemory? = db.read { if (holds(account)) memory(account, id) else null }
+
+  fun memoryPhotos(account: AccountKey, ids: Collection<RemoteId>): Flow<KnownPhotos> = observe(MEMORY_PHOTO_STATEMENTS + HOLDS) { memoryPhotosOf(account, ids) }
+
+  suspend fun memoryPhotosNow(account: AccountKey, ids: Collection<RemoteId>): KnownPhotos = db.read { memoryPhotosOf(account, ids) }
+
+  private fun Sql.memoryPhotosOf(account: AccountKey, ids: Collection<RemoteId>) =
+    if (holds(account)) memoryPhotos(account, ids) else KnownPhotos(emptyMap(), emptySet())
+
+  /** The last commit, and whether what came after [version] changed a memory. */
+  fun memoriesChangedSince(version: Long?): Pair<Long, Boolean> =
+    db.version.value.let { now -> now to (version == null || db.changesSince(version).touch(MEMORY_TABLES)) }
 
   private fun Row.person(photos: Int?) = Person(
     PersonRef(id(0)), ServerText.line(text(1)), longOrNull(2)?.let { LocalDate.ofEpochDay(Math.floorDiv(it, DAY)) }, long(3), photos, boolean(4),
@@ -278,6 +350,7 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
 
   internal companion object {
     private const val DAY = 86_400_000L
+    private const val COVERS = 500
 
     /** [RemoteId]s as one parameter, which is not bound by SQLite's number of them. Read with `unhex(value)` of `json_each`. */
     fun idList(ids: Collection<RemoteId>): String = ids.joinToString("\",\"", "[\"", "\"]") { it.toString().replace("-", "") }
@@ -363,6 +436,49 @@ private const val PARTNERS = """
 SELECT p.shared_by_id = ?1, p.in_timeline, $USER FROM partner p
 JOIN user u ON u.id = CASE WHEN p.shared_by_id = ?1 THEN p.shared_with_id ELSE p.shared_by_id END
 WHERE ?1 IN (p.shared_by_id, p.shared_with_id) AND u.id <> ?1"""
+
+// The columns beside max() are of the row that has it.
+private const val PLACES = """
+SELECT e.city, r.row_key, max(r.created_at), e.latitude, e.longitude FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
+WHERE e.city IS NOT NULL AND r.owner_id = ?1 AND $IN_TIMELINE
+GROUP BY e.city"""
+
+// As many as the page of the place shows.
+private const val CITY_PHOTOS = """
+SELECT e.city, count(*) FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
+WHERE e.city IS NOT NULL AND $IN_TIMELINE AND $VISIBLE_TO_VIEWER
+GROUP BY e.city"""
+
+// A server may say anything.
+private const val MARKERS = """
+SELECT r.row_key, e.latitude, e.longitude, r.owner_id = ?1 FROM remote_exif e CROSS JOIN remote_asset r ON r.id = e.asset_id
+WHERE e.latitude BETWEEN -90 AND 90 AND e.longitude BETWEEN -180 AND 180 AND $ON_MAP
+ORDER BY r.created_at DESC, r.row_key DESC"""
+
+/** Growing arrays: there may be as many as photos. */
+private class MarkerBuilder {
+  var size = 0
+    private set
+  private var rows = LongArray(1024)
+  private var latitudes = DoubleArray(rows.size)
+  private var longitudes = DoubleArray(rows.size)
+  private var own = BooleanArray(rows.size)
+
+  fun add(row: Long, latitude: Double, longitude: Double, isOwn: Boolean) {
+    if (size == rows.size) {
+      rows = rows.copyOf(size * 2)
+      latitudes = latitudes.copyOf(size * 2)
+      longitudes = longitudes.copyOf(size * 2)
+      own = own.copyOf(size * 2)
+    }
+    rows[size] = row
+    latitudes[size] = latitude
+    longitudes[size] = longitude
+    own[size++] = isOwn
+  }
+
+  fun build() = MapMarkers(size, rows.copyOf(size), latitudes.copyOf(size), longitudes.copyOf(size), own.copyOf(size))
+}
 
 private const val PERSON_COLUMNS = "p.id, p.name, p.birth_date, p.updated_at, p.is_favorite"
 

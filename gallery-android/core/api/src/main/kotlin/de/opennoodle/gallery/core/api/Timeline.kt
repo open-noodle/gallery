@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.api
 
 import de.opennoodle.gallery.core.model.AssetRef
+import de.opennoodle.gallery.core.model.GeoBounds
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import kotlinx.coroutines.flow.Flow
@@ -52,6 +53,10 @@ sealed interface TimelineScope {
 
   @Serializable
   data class Place(val city: String) : TimelineScope
+
+  /** What lies within [bounds] of a map that shows [filter]. */
+  @Serializable
+  data class Map(val bounds: GeoBounds, val filter: MapFilter = MapFilter()) : TimelineScope
 
   @Serializable
   data class Partner(val user: RemoteId) : TimelineScope

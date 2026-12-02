@@ -22,7 +22,7 @@ enum class AlbumSelection { Selected, None, Excluded }
 
 /**
  * [name] is null for files that lie in no folder. [count] is what can be seen now; an album somebody chose stays listed when
- * it is empty. [mounted] is false while its card is out.
+ * it is empty. [mounted] is false while its card is out. [bytes] is the size of what is counted.
  */
 data class DeviceAlbum(
   val id: DeviceAlbumId,
@@ -33,6 +33,9 @@ data class DeviceAlbum(
   val newestAt: Long?,
   val selection: AlbumSelection,
   val mounted: Boolean,
+  val bytes: Long = 0,
+  /** Whether [newest] is a video. */
+  val newestIsVideo: Boolean = false,
 ) {
   /** In the timeline: chosen for backup, or the camera folder unless it is excluded (D14). */
   val isShown: Boolean get() = selection == AlbumSelection.Selected || isCamera && selection != AlbumSelection.Excluded

@@ -52,6 +52,7 @@ import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.ui.design.components.FormPage
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.PageBar
+import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.strings.AppLocale
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
@@ -63,6 +64,8 @@ import de.opennoodle.gallery.ui.motion.LocalHaptics
 private enum class Section(val route: Route, val title: StringKey, val subtitle: StringKey?, val tag: String, val icon: ImageVector) {
   Preferences(Route.PreferenceSettings, S.preferences_settings_title, S.preferences_settings_subtitle, "preferences", Icons.Palette),
   PhotoGrid(Route.PhotoGridSettings, S.photo_grid, null, "photo-grid", Icons.Photos),
+  Backup(Route.BackupOptions, S.backup, S.backup_settings_subtitle, "backup", StatusIcons.CloudUpload),
+  Notifications(Route.NotificationSettings, S.notifications, null, "notifications", StatusIcons.Notifications),
   Language(Route.LanguageSettings, S.language, S.setting_languages_subtitle, "language", Icons.Language),
   Networking(Route.NetworkingSettings, S.networking_settings, S.networking_subtitle, "networking", SettingsIcons.Wifi),
   Advanced(Route.AdvancedSettings, S.advanced, S.advanced_settings_tile_subtitle, "advanced", Icons.Wrench),
@@ -86,8 +89,8 @@ fun SettingsScreen(
   signedIn: Boolean = true,
   detail: @Composable (Route) -> Unit = { },
 ) {
-  // There is no server whose addresses these would be.
-  val sections = Section.entries.filter { signedIn || it != Section.Networking }
+  // Whose backup there would be is not known before, nor is there a server whose addresses these would be.
+  val sections = Section.entries.filter { signedIn || (it != Section.Backup && it != Section.Networking) }
   if (!beside) {
     FormPage(modifier, tr(S.settings), onBack) {
       Column { for (one in sections) Entry(one, null) { onOpen(one.route) } }

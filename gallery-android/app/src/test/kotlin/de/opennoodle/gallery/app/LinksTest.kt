@@ -28,6 +28,6 @@ class LinksTest {
   @Test
   fun `a link leads to a page only where there is one`() {
     for (route in Route.sections + Route.Settings + Route.Licenses + Route.SharedLinks + Route.Partners + Route.AlbumActivity(RemoteId(1, 1))) assertTrue("$route", Registry.canOpen(route))
-    for (route in listOf(Route.Album(RemoteId(1, 1)), Route.Memory(), Route.Connect, Route.LockedFolder)) assertFalse("$route", Registry.canOpen(route))
+    for (route in listOf(Route.Album(RemoteId(1, 1)), Route.Space(RemoteId(1, 1)), Route.Connect, Route.LockedFolder)) assertFalse("$route", Registry.canOpen(route))
   }
 }

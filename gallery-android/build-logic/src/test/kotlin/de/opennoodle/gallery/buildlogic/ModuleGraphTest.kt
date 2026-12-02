@@ -16,6 +16,8 @@ class ModuleGraphTest {
       ":core:rest" to listOf(":core:http"),
       ":core:sync" to listOf(":core:http", ":core:db"),
       ":ui:timeline" to listOf(":core:api", ":ui:motion"),
+      ":ui:map" to listOf(":core:api", ":ui:design", ":ui:motion"),
+      ":feature:places" to listOf(":core:api", ":core:image", ":ui:map"),
       ":feature:connect" to listOf(":core:api", ":core:rest", ":core:image", ":core:backup", ":ui:design", ":ui:motion"),
       ":feature:viewer" to listOf(":core:http"),
       ":app" to listOf(":core:db", ":core:sync", ":feature:connect"),
@@ -41,6 +43,8 @@ class ModuleGraphTest {
       ":ui:timeline" to ":core:db",
       ":ui:design" to ":core:api",
       ":ui:motion" to ":ui:design",
+      ":ui:map" to ":core:image",
+      ":ui:timeline" to ":ui:map",
       ":ui:timeline" to ":feature:connect",
       ":app" to ":bench",
     )) {

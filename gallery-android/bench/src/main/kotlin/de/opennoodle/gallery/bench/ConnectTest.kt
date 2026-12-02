@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.bench
 
+import android.graphics.Rect
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -7,6 +8,9 @@ import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
+import java.net.InetAddress
+import java.net.Socket
+import java.util.regex.Pattern
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -14,13 +18,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
-import java.net.InetAddress
-import java.net.Socket
 
 /**
  * The build that ships against real servers: `tools/testserver.sh up`, `tools/testserver.sh reverse`, then run with the
@@ -82,18 +85,56 @@ class ConnectTest(private val variant: String, private val version: String, priv
 
   private fun text(text: String, timeout: Long = TIMEOUT) = find(By.text(text), timeout)
 
-  private fun type(tag: String, text: String) {
-    tag(tag).click()
-    tag(tag).text = text
+  /** After the first sign-in the app asks for what backup needs. Not what is tested here. */
+  private fun signedIn(timeout: Long = TIMEOUT) {
+    val shown = device.wait(Until.findObject(By.res(Pattern.compile("signed-in|not-now"))), timeout)
+    assertNotNull("signed in", shown)
+    if (shown.resourceName == "not-now") shown.click()
+    tag("signed-in", timeout)
   }
 
+  /** Only into a field that has the focus: the keyboard moves it while it comes, and its own key acts on the one that has it. */
+  private fun type(tag: String, text: String) {
+    for (attempt in 1..4) {
+      try {
+        tap(tag)
+        if (device.wait(Until.hasObject(By.res(tag).focused(true)), 3_000) != true) continue
+        device.waitForIdle()
+        tag(tag).text = text
+        return
+      } catch (e: StaleObjectException) {
+        if (attempt == 4) throw e
+      }
+    }
+    fail("$tag does not take the focus")
+  }
+
+  /** Where it is once it has come to rest: cards and the keyboard move what is below them. */
   private fun tap(tag: String) {
     device.waitForIdle()
-    try {
-      tag(tag).click()
+    var before: Rect? = null
+    repeat(20) {
+      try {
+        val found = tag(tag)
+        val now = found.visibleBounds
+        if (now == before) return found.click()
+        before = now
+      } catch (_: StaleObjectException) {
+        // The page was drawn anew between finding and tapping.
+        before = null
+      }
+      Thread.sleep(150)
+    }
+    tag(tag).click()
+  }
+
+  /** The page may be drawn anew between finding and reading. */
+  private fun textOf(tag: String): String? {
+    device.waitForIdle()
+    return try {
+      tag(tag).text
     } catch (_: StaleObjectException) {
-      // The page was replaced between finding and tapping.
-      tag(tag).click()
+      tag(tag).text
     }
   }
 
@@ -114,12 +155,13 @@ class ConnectTest(private val variant: String, private val version: String, priv
   private fun signIn(email: String = "alice@test.local") {
     toLogin()
     password(email, "password", warned = false)
-    tag("signed-in")
+    signedIn()
   }
 
   /** Who is signed in and how the server is, is in the account sheet. */
   private fun account() {
     if (!device.hasObject(By.res("account-sheet"))) {
+      signedIn()
       tap("account")
       tag("account-sheet")
     }
@@ -146,7 +188,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
 
   private fun assertSignedIn(name: String) {
     closeAccount()
-    tag("signed-in")
+    signedIn()
     find(By.desc("Logged in as $name"))
     assertFalse("no sign-in screen", device.hasObject(By.res("address")))
   }
@@ -242,7 +284,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     leave()
     launch()
     tag("address", 20_000)
-    find(By.textContains("session has ended"))
+    find(By.textContains("ended this session"))
   }
 
   @Test
@@ -281,7 +323,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     assertFalse("no error", device.hasObject(By.res("problem")))
     tap("oauth")
     find(By.text("Allow oliver"), 60_000).click()
-    tag("signed-in", 30_000)
+    signedIn(30_000)
     find(By.desc("Logged in as OAuth oliver"))
     assertFalse("the scheme is given back", claims())
   }
@@ -299,7 +341,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
       Thread.sleep(300)
     }
     find(By.text("Allow oliver")).click()
-    tag("signed-in", 30_000)
+    signedIn(30_000)
     find(By.desc("Logged in as OAuth oliver"))
   }
 
@@ -344,7 +386,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     assertTrue("GET /.well-known/immich" in asked && "GET /api/server/ping" in asked)
     // Warned once is enough.
     password("alice@test.local", "password")
-    tag("signed-in")
+    signedIn()
     assertTrue("the token is a cookie", "immich_access_token=" in forwarder.sent.joinToString("\n"))
     val token = Regex("immich_access_token=([^;]+)").find(forwarder.sent.joinToString("\n"))!!.groupValues[1]
     account()
@@ -362,7 +404,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     type("password", "password")
     try {
       device.setOrientationLandscape()
-      assertEquals("alice@test.local", tag("email").text)
+      assertEquals("alice@test.local", textOf("email"))
     } finally {
       device.setOrientationNatural()
       device.unfreezeRotation()
@@ -370,7 +412,7 @@ class ConnectTest(private val variant: String, private val version: String, priv
     kill()
     forwarder.mode = Forwarder.Mode.Refuse
     launch()
-    assertEquals("alice@test.local", tag("email").text)
+    assertEquals("alice@test.local", textOf("email"))
     forwarder.mode = Forwarder.Mode.Forward
     password("alice@test.local", "password", warned = false)
     assertSignedIn("Alice")

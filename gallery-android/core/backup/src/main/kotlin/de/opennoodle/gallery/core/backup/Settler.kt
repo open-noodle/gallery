@@ -5,6 +5,7 @@ import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.ServerCopy
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.api.SyncedAsset
+import de.opennoodle.gallery.core.backup.UploadQueue.Companion.job
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
@@ -98,6 +99,29 @@ internal class Settler(
     if (missing.isNotEmpty()) journal.absent(account, missing, completedAt)
     if (back.isNotEmpty()) journal.absent(account, back, null)
     return disagrees
+  }
+
+  /**
+   * Tries that ended without an answer, of bytes that a sync brought since: the plan never asks about those again, so what is to be
+   * done after their upload is written down here, as if the server had answered (8.1, 8.4).
+   */
+  suspend fun adopt(session: Session) {
+    val account = session.account
+    val completedAt = sync.status.value.completedAt ?: return
+    val attempts = journal.attempts(account).filter { it.phase != AttemptPhase.Sending && it.sha1 != null && it.source is Source.Device }
+    if (attempts.isEmpty()) return
+    val copies = facts.copies(session, attempts.map { checkNotNull(it.sha1).bytes })
+    // Rows read while a sync began anew look missing; those of one that ended since are of another moment.
+    if (sync.status.value.completedAt != completedAt) return
+    attempts.forEachIndexed { i, attempt ->
+      val id = copies[i].id ?: return@forEachIndexed
+      val sha1 = checkNotNull(attempt.sha1)
+      val item = facts.find((attempt.source as Source.Device).key)?.takeIf { it.sha1?.contentEquals(sha1.bytes) == true } ?: return@forEachIndexed
+      // Still to do: the plan asks about it.
+      if (facts.isWork(session, item.device)) return@forEachIndexed
+      val accepted = Accepted(sha1, id, Relation.Same, copies[i].copy == ServerCopy.Trashed, clock(), completedAt, null)
+      journal.accept(account, accepted, listOf(attempt.source), UploadQueue.followups(item.job(UploadKind.Automatic), accepted))
+    }
   }
 
   /** True when it could be looked at. */

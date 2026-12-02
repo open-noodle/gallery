@@ -40,6 +40,8 @@ data class Attempt(
   val nextAt: Long,
   val error: AttemptError?,
   val detail: String?,
+  /** The user leaves this version out. */
+  val ignored: Boolean = false,
 ) {
   fun isOf(other: FileVersion) = version.size == other.size && version.modifiedAt == other.modifiedAt
 }

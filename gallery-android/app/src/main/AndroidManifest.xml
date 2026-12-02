@@ -29,6 +29,8 @@
   <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
   <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
   <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+  <!-- The map also asks for the location in front, on a tap (feature:places). -->
+  <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
   <!-- The browser that signs in with an identity provider. -->
   <queries>
