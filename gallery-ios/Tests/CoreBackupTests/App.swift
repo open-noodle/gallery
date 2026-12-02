@@ -167,6 +167,8 @@ final class App: Sendable {
   let clock = ManualClock()
   let staging: Staging
   let engine: BackupEngine
+  /// Outlives the process.
+  let system: FakeSystem?
   let logged = Events()
   /// Told of every step.
   let onStep: Shared<@Sendable (String) async -> Void>
@@ -177,7 +179,7 @@ final class App: Sendable {
   init(
     _ install: Install, _ cloud: Cloud, limits: UploadLimits = UploadLimits(), stagingCap: Int64 = Staging.cap,
     originals other: (@Sendable (any Originals) -> any Originals)? = nil,
-    facts otherFacts: (@Sendable (any BackupFacts) -> any BackupFacts)? = nil
+    facts otherFacts: (@Sendable (any BackupFacts) -> any BackupFacts)? = nil, system: FakeSystem? = nil
   ) async throws {
     self.install = install
     self.cloud = cloud
@@ -219,6 +221,11 @@ final class App: Sendable {
       journal: journal, staging: staging, network: install.network
     )
     parts.limits = limits
+    self.system = system
+    if let system {
+      system.begin(connection)
+      parts.handOver = HandOverParts(system, folder: folder.appendingPathComponent("handed"), freeSpace: { [free = install.free] in free.value })
+    }
     parts.clock = clock
     parts.now = { [wall = install.wall] in wall.value }
     parts.log = { [logged] text, error in logged.add("\(text): \(error.map { "\($0)" } ?? "")") }

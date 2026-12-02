@@ -47,7 +47,7 @@ public final class ServerConnection: ServerLinks, Sendable {
   private let places: Places
   private let foreground: LiveValue<Bool>
   private let log: any AppLog
-  private let cookies: ProxyCookies?
+  let cookies: ProxyCookies?
   private let localNetworkDenied: LocalNetworkDenied
   /// Another address became one of the account's server; by its key of `Places.accountKey`.
   private let onServer: @Sendable (AccountKey, String) -> Void

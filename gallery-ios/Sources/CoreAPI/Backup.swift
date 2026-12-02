@@ -151,6 +151,8 @@ public struct BackupTotals: Hashable, Sendable {
   public var hashing = 0
   /// Of `waiting`: only in iCloud.
   public var inCloud = 0
+  /// Of `waiting`: the system sends them, whether the app runs or not.
+  public var handed = 0
   /// Of `waiting`: they were tried and wait for another try.
   public var failing: [UploadError: Int] = [:]
   public var unreadable = 0
@@ -159,7 +161,7 @@ public struct BackupTotals: Hashable, Sendable {
   public init() {}
 
   /// Of `waiting`: can be sent now.
-  public var ready: Int { max(0, waiting - hashing - inCloud - failing.values.reduce(0, +)) }
+  public var ready: Int { max(0, waiting - hashing - inCloud - handed - failing.values.reduce(0, +)) }
 }
 
 /// One photo on its way. `sent` and `total` are bytes; `total` is nil until it is known.
@@ -267,10 +269,14 @@ public struct StandingPhoto: Hashable, Sendable {
   public let standing: PhotoStanding
   /// Of one that waits.
   public let reason: PhotoReason?
+  /// The selected albums it is in.
+  public var albums: [String] = []
 
   public init(
-    device: DeviceKey, row: RowKey, name: String, createdAt: Int64, sha1: Data?, standing: PhotoStanding, reason: PhotoReason?
+    device: DeviceKey, row: RowKey, name: String, createdAt: Int64, sha1: Data?, standing: PhotoStanding, reason: PhotoReason?,
+    albums: [String] = []
   ) {
+    self.albums = albums
     self.device = device
     self.row = row
     self.name = name
@@ -349,11 +355,16 @@ public enum VerifyOutcome: Sendable {
 }
 
 /// Who runs the uploader.
-public enum RunReason: Sendable {
+public enum RunReason: Hashable, Sendable {
   /// The app is in front.
   case front
-  /// A background task.
+  /// "Back up now", which goes on when the app is left.
+  case continued
+  /// A background task with minutes.
   case background
+  /// One with seconds: what is prepared in them is handed to the system, which sends it when the app may not run. Where the
+  /// system cannot, it is sent here.
+  case handOver
 }
 
 /// How much a run may do. Nil is as much as there is.
@@ -381,13 +392,124 @@ public struct RunResult: Sendable {
   public let uploaded: Int
   public let failed: Int
   public let retryAt: Int64?
+  /// Files the system sends from now on.
+  public let handed: Int
 
-  public init(stop: RunStop, uploaded: Int = 0, failed: Int = 0, retryAt: Int64? = nil) {
+  public init(stop: RunStop, uploaded: Int = 0, failed: Int = 0, retryAt: Int64? = nil, handed: Int = 0) {
     self.stop = stop
     self.uploaded = uploaded
     self.failed = failed
     self.retryAt = retryAt
+    self.handed = handed
   }
+}
+
+/// What runs while no screen is up.
+public enum RunKind: String, CaseIterable, Sendable {
+  /// The app was left, and has some seconds.
+  case left
+  /// The system woke it, for seconds.
+  case refresh
+  /// The same for minutes, mostly at night.
+  case processing
+  /// "Back up now".
+  case continued
+  /// The system has sent what it was handed.
+  case woken
+}
+
+public enum RunEnded: String, CaseIterable, Sendable {
+  /// Nothing is left to do now.
+  case done
+  /// Something is in the way of all photos. `detail` is the `BackupReason`.
+  case blocked
+  /// The system ended it.
+  case expired
+  /// The user ended it.
+  case cancelled
+  /// The process ended under it.
+  case died
+  case signedOut
+  case failed
+}
+
+public struct RunEnd: Hashable, Sendable {
+  public let why: RunEnded
+  public let detail: String?
+
+  public init(_ why: RunEnded, _ detail: String? = nil) {
+    self.why = why
+    self.detail = detail
+  }
+
+  public init(of stop: RunStop) {
+    switch stop {
+    case .done, .budget: self.init(.done)
+    case let .blocked(reason): self.init(.blocked, reason.rawValue)
+    case .sessionOver: self.init(.signedOut)
+    }
+  }
+}
+
+/// `end` is nil while it runs. `conditions` is what the device was like when it began.
+public struct BackgroundRun: Hashable, Sendable, Identifiable {
+  public let id: Int64
+  public let kind: RunKind
+  public let beganAt: Int64
+  public let conditions: String
+  public let endedAt: Int64?
+  public let end: RunEnd?
+  public let uploaded: Int
+  public let handed: Int
+  public let failed: Int
+
+  public init(
+    id: Int64, kind: RunKind, beganAt: Int64, conditions: String, endedAt: Int64?, end: RunEnd?, uploaded: Int, handed: Int,
+    failed: Int
+  ) {
+    self.id = id
+    self.kind = kind
+    self.beganAt = beganAt
+    self.conditions = conditions
+    self.endedAt = endedAt
+    self.end = end
+    self.uploaded = uploaded
+    self.handed = handed
+    self.failed = failed
+  }
+
+  /// It found nothing it could do, so doing the same again soon would not either.
+  public var wasFruitless: Bool { end?.why == .blocked && uploaded + handed == 0 }
+}
+
+/// Backup while no screen is up, as far as anybody can know it. `goodAt` is when all that is selected was last backed up.
+public struct BackgroundReport: Hashable, Sendable {
+  public var runs: [BackgroundRun]
+  public var goodAt: Int64?
+  public var onSince: Int64?
+
+  public init(runs: [BackgroundRun] = [], goodAt: Int64? = nil, onSince: Int64? = nil) {
+    self.runs = runs
+    self.goodAt = goodAt
+    self.onSince = onSince
+  }
+}
+
+/// How far "Back up now" goes on when the app is left.
+public enum BackUpNowBegun: Hashable, Sendable {
+  /// Until it is done, as long as the system lets it.
+  case continued
+  /// The system said no: what is prepared when the app is left goes on.
+  case inFront
+  case nothing
+}
+
+/// The half of backup that has to do with the system, for screens.
+public protocol BackgroundBackups: Sendable {
+  var report: LiveValue<BackgroundReport> { get }
+
+  /// Everything that waits, what failed too. Only while the app is in front.
+  func backUpNow() async -> BackUpNowBegun
 }
 
 /// What something else than the app uploaded, such as the upload extension (9c).

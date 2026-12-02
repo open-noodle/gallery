@@ -147,7 +147,7 @@ struct InterruptedTests {
         failed.value = 1
         await there.wait()
         Task {
-          try await Task.sleep(for: .milliseconds(200))
+          try? await Task.sleep(for: .milliseconds(200))
           goOn.open()
         }
         return Reply(hangsUp: true)
@@ -187,6 +187,7 @@ final class LateFacts: BackupFacts {
     try await facts.selected(session, after: after, limit: limit)
   }
   func hasSelection(_ account: AccountKey) async throws -> Bool { try await facts.hasSelection(account) }
+  func albums(_ account: AccountKey, of keys: [DeviceKey]) async throws -> [[String]] { try await facts.albums(account, of: keys) }
   func acceptTypes(_ account: AccountKey, _ extensions: Set<String>?) async throws {
     try await facts.acceptTypes(account, extensions)
   }
