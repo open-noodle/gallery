@@ -14,6 +14,7 @@ extension Transaction {
   public func deleteAssets(_ ids: [RemoteId]) throws {
     if ids.isEmpty { return }
     for id in ids {
+      try forgetPatches(id)
       try deleteAbout(id)
       try execute("DELETE FROM remote_asset WHERE id = ?1", id)
     }

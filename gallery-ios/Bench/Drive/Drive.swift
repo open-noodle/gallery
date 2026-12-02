@@ -3,7 +3,7 @@ import XCTest
 /// Plays a script from the environment (tools/drive.sh) and saves screenshots. The prototype's steps, and it can drive the
 /// prototype too (tools/side.sh). Steps are separated by ";".
 ///   shot NAME | burst NAME N | wait S | up | down | flick | tap LABEL | at X Y | hold X Y | drag X1 Y1 X2 Y2 [hold] |
-///   slow X1 Y1 X2 Y2 | dragshot X1 Y1 X2 Y2 NAME | pinch SCALE | two | type TEXT | rotate l|p | tree
+///   slow X1 Y1 X2 Y2 | dragshot X1 Y1 X2 Y2 NAME | pinch SCALE | two | type TEXT | key K [cmd] | rotate l|p | tree
 /// Coordinates are fractions of the screen.
 final class Drive: XCTestCase {
   func testDrive() throws {
@@ -62,6 +62,10 @@ final class Drive: XCTestCase {
       case "two":
         let e = app.scrollViews.allElementsBoundByIndex.last { $0.isHittable && $0.frame.height > 500 }
         if let e { e.tap(withNumberOfTaps: 1, numberOfTouches: 2) } else { print("DRIVE no scroll view") }
+      case "key":
+        // key a cmd | key delete | key escape
+        let keys: [String: XCUIKeyboardKey] = ["delete": .delete, "escape": .escape, "left": .leftArrow, "right": .rightArrow]
+        app.typeKey(keys[a[1]]?.rawValue ?? a[1], modifierFlags: a.count > 2 ? .command : [])
       case "type": app.typeText(a.dropFirst().joined(separator: " "))
       case "rotate": XCUIDevice.shared.orientation = a[1] == "l" ? .landscapeLeft : .portrait
       case "tree": print(app.debugDescription)

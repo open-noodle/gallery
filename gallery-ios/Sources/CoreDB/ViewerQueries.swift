@@ -25,6 +25,25 @@ public struct DatabaseViewerLibrary: ViewerLibrary {
   }
 }
 
+extension DatabaseViewerLibrary: SelectionLibrary {
+  /// In steps, so that a selection of everything holds no reader for long.
+  public func rows(of keys: [RowKey]) async throws -> [ViewerRow] {
+    var out: [ViewerRow] = []
+    let lows = keys.filter { $0.high == 0 }.map(\.low)
+    for start in stride(from: 0, to: lows.count, by: 2_000) {
+      let list = lows[start..<min(start + 2_000, lows.count)].map(String.init).joined(separator: ",")
+      out += try await db.read { sql in
+        let remote = try sql.query(remoteRows, "[\(list)]", row: ViewerRow.init(remote:)).compactMap { $0 }
+        // The server's row first: an uploaded photo keeps its number, and the server's row says more.
+        return remote + (try sql.query(deviceRows, "[\(list)]", row: ViewerRow.init(device:)).compactMap { $0 })
+      }
+    }
+    return out
+  }
+
+  public func rowChanges() -> AsyncThrowingStream<Void, any Error> { db.observe([remoteRow + "1", deviceRow]) { _ in } }
+}
+
 extension Sql {
   fileprivate func viewerRow(_ key: RowKey) throws -> ViewerRow? {
     guard key.high == 0 else { return nil }
@@ -60,6 +79,14 @@ private let remoteRow = """
 private let deviceRow = """
   SELECT row_key, id, type, duration_ms, playback_style, in_cloud, width, height, name, is_favorite, created_at
   FROM device_asset WHERE row_key = ?1
+  """
+
+private let remoteRows = remoteRow + "r.row_key IN (SELECT value FROM json_each(?1))"
+
+private let deviceRows = """
+  SELECT row_key, id, type, duration_ms, playback_style, in_cloud, width, height, name, is_favorite, created_at
+  FROM device_asset WHERE row_key IN (SELECT value FROM json_each(?1))
+  AND NOT EXISTS (SELECT 1 FROM remote_asset r WHERE r.row_key = device_asset.row_key)
   """
 
 /// The cover first, then in the order they were taken. Nothing that does not show.

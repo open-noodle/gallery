@@ -13,6 +13,9 @@ public final class Transaction {
 
   private static let maxRetiled = 500
 
+  private var anyPatches: Bool?
+  private var streamNow: Int64?
+
   init(_ sql: Sql) { self.sql = sql }
 
   /// What only reads, such as the questions of `Sql`'s extensions. A statement that writes is refused: nobody would hear of it.
@@ -51,6 +54,24 @@ public final class Transaction {
 
   /// Asset rows came, went or moved.
   func rearranged() { retiled = nil }
+
+  /// Whether anything is patched at all (Patches.swift): usually nothing is, and then a line costs no more than it did.
+  func hasPatches() throws -> Bool {
+    if let anyPatches { return anyPatches }
+    let any = try long("SELECT EXISTS (SELECT 1 FROM patch)") != 0
+    anyPatches = any
+    return any
+  }
+
+  func patchesChanged() { anyPatches = nil }
+
+  /// The number of the stream that is written.
+  func stream() throws -> Int64 {
+    if let streamNow { return streamNow }
+    let now = try long("SELECT stream FROM sync_state")
+    streamNow = now
+    return now
+  }
 
   /// A statement that changed no row changed no table: an idle sync must not rebuild a timeline.
   private func noted(_ statement: String, rearranges: Bool) throws -> Sql.Prepared {

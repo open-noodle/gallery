@@ -3,6 +3,7 @@ import CoreModel
 import Foundation
 import GalleryStrings
 import Testing
+import UITimeline
 @testable import FeatureViewer
 
 /// What sits where, and that nothing is shown that nobody does (15.8, 15.9; `action_button_utils_test.dart`).

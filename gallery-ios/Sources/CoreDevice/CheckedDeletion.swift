@@ -1,0 +1,94 @@
+import CoreAPI
+import CoreModel
+import Foundation
+
+/// Takes photos out of the library of this device. The system asks the user; those that are gone come back, none when the user
+/// declined.
+public protocol PhotoRemover: Sendable {
+  func remove(_ photos: [DeviceKey]) async throws -> Set<DeviceKey>
+}
+
+/// What lies between a plan and the photo library (16d): the switch, and for copies the bytes, read now, and the server, asked
+/// now. An inherited checksum, or one of yesterday, proves nothing.
+public final class CheckedDeletion: DeviceDeletion {
+  private let library: any PhotoLibrary
+  private let files: PhotoFiles
+  private let server: any CopyCheck
+  private let remover: any PhotoRemover
+  private let allowed: Bool
+
+  public convenience init(
+    _ library: any PhotoLibrary, _ reader: any PhotoReader, server: any CopyCheck, remover: any PhotoRemover
+  ) {
+    self.init(library, reader, server: server, remover: remover, allowed: DeviceDeletionSwitch.isOn)
+  }
+
+  /// `allowed` is for tests: what they remove is no photo.
+  init(
+    _ library: any PhotoLibrary, _ reader: any PhotoReader, server: any CopyCheck, remover: any PhotoRemover, allowed: Bool,
+    clock: any Clock<Duration> = ContinuousClock(), stall: Duration = .seconds(30)
+  ) {
+    self.library = library
+    files = PhotoFiles(library, reader, clock, stall: stall)
+    self.server = server
+    self.remover = remover
+    self.allowed = allowed
+  }
+
+  public var isAllowed: Bool { allowed }
+
+  public func deleteEverywhere(_ copies: [DeviceKey]) async -> CopyDeletion {
+    guard allowed, !copies.isEmpty else { return CopyDeletion() }
+    return await remove(copies, kept: [:])
+  }
+
+  public func check(_ copies: [DeviceKey]) async -> CheckedCopies {
+    guard allowed else { return CheckedCopies() }
+    var out = CheckedCopies(), digests: [DeviceKey: CopyDigest] = [:]
+    let photos = Dictionary(((try? await library.photos(copies)) ?? []).map { ($0.key, $0) }) { a, _ in a }
+    for key in copies {
+      guard let photo = photos[key] else {
+        out.kept[key] = .gone
+        continue
+      }
+      let isLive = photo.playbackStyle == .livePhoto
+      let job = HashJob(row: 0, key: key, name: photo.name, type: photo.type, isLivePhoto: isLive, version: photo.version, attempts: 0)
+      // Never from iCloud: what is only there takes no room here.
+      switch await files.read(job, network: false, progress: { _ in }) {
+      case let .bytes(sha1, paired):
+        if isLive, paired == nil {
+          out.kept[key] = .incomplete
+        } else {
+          digests[key] = CopyDigest(photo: sha1, video: paired)
+          out.sure[key] = photo.version
+        }
+      case .inCloud, .noNetwork: out.kept[key] = .inCloud
+      case .failed(.changing): out.kept[key] = .differs
+      case .failed(.gone): out.kept[key] = .gone
+      case .failed, .noSpace, .noAccess, .stopped: out.kept[key] = .unreadable
+      }
+    }
+    if digests.isEmpty { return out }
+    for (key, refusal) in await server.refusals(digests) {
+      out.sure[key] = nil
+      out.kept[key] = refusal
+    }
+    return out
+  }
+
+  public func remove(_ checked: CheckedCopies) async -> CopyDeletion {
+    guard allowed, !checked.sure.isEmpty else { return CopyDeletion(kept: checked.kept) }
+    var kept = checked.kept, sure: [DeviceKey] = []
+    let now = Dictionary(((try? await library.photos(Array(checked.sure.keys))) ?? []).map { ($0.key, $0.version) }) { a, _ in a }
+    for (key, version) in checked.sure {
+      if now[key] == version { sure.append(key) } else { kept[key] = now[key] == nil ? .gone : .differs }
+    }
+    if sure.isEmpty { return CopyDeletion(kept: kept) }
+    return await remove(sure, kept: kept)
+  }
+
+  private func remove(_ keys: [DeviceKey], kept: [DeviceKey: CopyRefusal]) async -> CopyDeletion {
+    let gone = (try? await remover.remove(keys)) ?? []
+    return CopyDeletion(deleted: gone, kept: kept, declined: gone.isEmpty)
+  }
+}

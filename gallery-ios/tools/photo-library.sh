@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # The tests that need a photo library: tools/photo-library.sh <simulator> [all|limited|no] [target[/suite] ...]
-# They add, edit and delete photos, so they only run on a simulator, and only on one named ios_s7_* or ios_s8_*.
+# They add, edit and delete photos, so they only run on a simulator, and only on one named ios_s<slice>_*.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 sim="$1"
 access="${2:-all}"
 shift $(($# < 2 ? $# : 2))
-case "$sim" in ios_s7_* | ios_s8_*) ;; *) echo "not on $sim" >&2 && exit 1 ;; esac
+case "$sim" in ios_s[0-9]*_*) ;; *) echo "not on $sim" >&2 && exit 1 ;; esac
 id=$(xcrun simctl list devices | grep "    $sim (" | head -1 | sed -E "s/.*\(([0-9A-F-]{36})\).*/\1/")
 host=de.opennoodle.gallery.photo-tests
 node tools/openapi.mjs

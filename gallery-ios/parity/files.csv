@@ -176,7 +176,7 @@ mobile/test/modules/utils/openapi_patching_test.dart,9f41752eaa0f,pure,2,na,Gene
 mobile/test/modules/utils/url_helper_test.dart,07df01d8380d,pure,5,todo,,
 mobile/test/modules/utils/version_compatibility_test.dart,48f3d7ea685f,pure,5,todo,,
 mobile/test/openapi/person_update_dto_test.dart,9a163bc5a257,pure,2,na,Generated Dart OpenAPI client patches,
-mobile/test/pages/common/download_panel_test.dart,1fbb67339f11,widget,16,todo,,
+mobile/test/pages/common/download_panel_test.dart,1fbb67339f11,widget,16,changed,a list with states of its own,swift_test: DownloadsModelTests
 mobile/test/pages/library/spaces/collection_sort_test.dart,d41fd55390ba,pure,19,fixture,,"swift_test: CollectionSortFixtureTests, CollectionSortTests"
 mobile/test/pages/shared_link_edit_consent_test.dart,b83d88fc8196,database,26,todo,,
 mobile/test/pages/spaces/space_album_folder_errors_test.dart,3e9f52536a62,pure,19,todo,,
@@ -268,7 +268,7 @@ mobile/test/presentation/widgets/timeline/timeline_with_grouping_pill_test.dart,
 mobile/test/presentation/widgets/timeline/timeline_zoom_anchor_resolution_test.dart,5b6f72bc385b,database,14,todo,,
 mobile/test/providers/app_life_cycle_provider_test.dart,1b523459dabb,service,12,todo,,
 mobile/test/providers/asset_viewer/asset_viewer_provider_test.dart,3ff407a9f954,service,15,ported,,"swift_test: ViewerLibraryTests, FollowTests; on screen in Bench/Tests ViewerTests"
-mobile/test/providers/asset_viewer/download_provider_test.dart,5cf664ed6643,service,16,todo,,the progress of downloads: 16.6
+mobile/test/providers/asset_viewer/download_provider_test.dart,5cf664ed6643,service,16,ported,,"swift_test: DownloadsModelTests, PhotoDownloadsTests"
 mobile/test/providers/asset_viewer/scroll_to_asset_notifier_test.dart,d4b88163b36f,pure,15,ported,,swift_test: ViewInTimelineTests
 mobile/test/providers/asset_viewer/view_in_timeline_action_test.dart,216cc797414d,pure,15,ported,,swift_test: ViewInTimelineTests
 mobile/test/providers/auth_provider_test.dart,bc658b2e7194,database,5,todo,,
@@ -300,8 +300,8 @@ mobile/test/providers/view_intent/view_intent_handler_android_test.dart,95715aeb
 mobile/test/providers/view_intent/view_intent_pending_provider_test.dart,9e4994326a32,pure,31,todo,,
 mobile/test/repositories/album_api_repository_test.dart,b2f6b2e5c2c6,service,17,todo,,
 mobile/test/repositories/api_repository_lazy_resolution_test.dart,5f76f9cd717e,service,5,todo,,
-mobile/test/repositories/asset_api_repository_test.dart,2eea785914dc,service,16,todo,,
-mobile/test/repositories/asset_media_repository_test.dart,cf50f3ca7c56,database,16,todo,,
+mobile/test/repositories/asset_api_repository_test.dart,2eea785914dc,service,16,ported,,swift_test: MutationConformanceTests
+mobile/test/repositories/asset_media_repository_test.dart,cf50f3ca7c56,database,16,ported,,swift_test: ShareFolderTests
 mobile/test/repositories/auth_api_repository_test.dart,3c7df9cae664,service,5,todo,,
 mobile/test/repositories/memory_api_repository_test.dart,b687f0c6672e,service,25,todo,,
 mobile/test/repositories/person_api_repository_test.dart,4b5e4866c51a,service,22,todo,,
@@ -320,22 +320,22 @@ mobile/test/services/shared_link.service_test.dart,e08d0b06695d,service,26,todo,
 mobile/test/services/view_intent_asset_resolver_test.dart,fb1e1aa20287,database,31,todo,,
 mobile/test/services/view_intent_service_test.dart,d1b7e135b514,service,31,todo,,
 mobile/test/unit/presentation/actions/album_action_test.dart,890e542d9539,widget,17,todo,,
-mobile/test/unit/presentation/actions/archive_action_test.dart,c559ea4fce1e,widget,16,todo,,
+mobile/test/unit/presentation/actions/archive_action_test.dart,c559ea4fce1e,widget,16,ported,,"swift_test: PlannedActionTests, PhotoActionsTests, MutationConformanceTests"
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart,504b205412d5,widget,16,todo,,
 mobile/test/unit/presentation/actions/cast_action_test.dart,4956e97a0d7b,widget,37,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart,31fa632f90e8,widget,16,todo,,
+mobile/test/unit/presentation/actions/delete_action_test.dart,31fa632f90e8,widget,16,ported,,"swift_test: PlannedActionTests, PhotoActionsTests, CheckedDeletionTests"
 mobile/test/unit/presentation/actions/download_tag_action_test.dart,5680b3ff38ec,widget,16,todo,,
 mobile/test/unit/presentation/actions/edit_action_test.dart,150055a598b2,widget,34,todo,,
-mobile/test/unit/presentation/actions/favorite_action_test.dart,d2c2c9824825,widget,16,todo,,
+mobile/test/unit/presentation/actions/favorite_action_test.dart,d2c2c9824825,widget,16,ported,,"swift_test: PlannedActionTests, PhotoActionsTests, MutationConformanceTests"
 mobile/test/unit/presentation/actions/lock_action_test.dart,2c4e9a508571,widget,30,todo,,
-mobile/test/unit/presentation/actions/open_in_browser_action_test.dart,c546b59638ae,widget,16,todo,,
+mobile/test/unit/presentation/actions/open_in_browser_action_test.dart,c546b59638ae,widget,16,ported,,swift_test: PhotoActionsTests
 mobile/test/unit/presentation/actions/partner_action_test.dart,666ed713a497,widget,27,todo,,
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart,7f77abe4a895,widget,18,todo,,
-mobile/test/unit/presentation/actions/restore_action_test.dart,d87dc48749b2,widget,16,todo,,
-mobile/test/unit/presentation/actions/share_action_test.dart,a4879f8c04fe,widget,16,todo,,
+mobile/test/unit/presentation/actions/restore_action_test.dart,d87dc48749b2,widget,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
+mobile/test/unit/presentation/actions/share_action_test.dart,a4879f8c04fe,widget,16,ported,,swift_test: PhotoActionsTests
 mobile/test/unit/presentation/actions/share_link_action_test.dart,cd1a16676628,widget,16,todo,,
 mobile/test/unit/presentation/actions/similar_photos_action_test.dart,2a8be50b3063,widget,16,todo,,
-mobile/test/unit/presentation/actions/stack_action_test.dart,082edcb4e21e,widget,16,todo,,
+mobile/test/unit/presentation/actions/stack_action_test.dart,082edcb4e21e,widget,16,ported,,"swift_test: PlannedActionTests, MutationConformanceTests"
 mobile/test/unit/presentation/actions/upload_action_test.dart,5314458ec78a,widget,16,todo,,
 mobile/test/unit/presentation/asset_owner_details_test.dart,e796c67bf8d8,widget,23,todo,,
 mobile/test/unit/presentation/memory_bottom_info_test.dart,8136ee9cd1b8,widget,25,todo,,

@@ -1,0 +1,108 @@
+import CoreAPI
+import CoreModel
+import CryptoKit
+import Foundation
+import Synchronization
+import Testing
+@testable import CoreDevice
+
+/// What lies between a plan that lists photos of this device and their deletion (16d).
+struct CheckedDeletionTests {
+  final class Server: CopyCheck {
+    let state = Mutex<(asked: [DeviceKey: CopyDigest], answer: [DeviceKey: CopyRefusal])>(([:], [:]))
+    func refusals(_ copies: [DeviceKey: CopyDigest]) async -> [DeviceKey: CopyRefusal] {
+      state.withLock { state in
+        state.asked = copies
+        return state.answer
+      }
+    }
+  }
+
+  final class Remover: PhotoRemover {
+    let state = Mutex<(asked: [Set<DeviceKey>], declines: Bool)>(([], false))
+    var asked: [Set<DeviceKey>] { state.withLock { $0.asked } }
+    func remove(_ photos: [DeviceKey]) async throws -> Set<DeviceKey> {
+      let declines = state.withLock { state in
+        state.asked.append(Set(photos))
+        return state.declines
+      }
+      if declines { throw CocoaError(.userCancelled) }
+      return Set(photos)
+    }
+  }
+
+  private let phone = Phone(), server = Server(), remover = Remover()
+
+  private func deletion(allowed: Bool = true) -> CheckedDeletion {
+    CheckedDeletion(phone, phone, server: server, remover: remover, allowed: allowed)
+  }
+
+  private func sha1(_ text: String) -> Data { Data(Insecure.SHA1.hash(data: Data(text.utf8))) }
+
+  @Test func offItDoesNothingAndAsksNobody() async {
+    let key = DeviceKey(phone.add("a"))
+    let off = CheckedDeletion(phone, phone, server: server, remover: remover)
+    #expect(!DeviceDeletionSwitch.isOn && !off.isAllowed)
+    for deletion in [off, deletion(allowed: false)] {
+      #expect(await deletion.deleteEverywhere([key]).deleted.isEmpty)
+      #expect(await deletion.check([key]).sure.isEmpty)
+      let version = DeviceVersion(adjustedAt: nil, createdAt: 0, width: nil, height: nil, resourceName: "")
+      #expect(await deletion.remove(CheckedCopies(sure: [key: version])).deleted.isEmpty)
+    }
+    #expect(remover.asked.isEmpty && phone.state.withLock { $0.opened }.isEmpty)
+  }
+
+  @Test func aCopyGoesOnlyWhenItsBytesWereReadNowAndTheServerHasThemNow() async {
+    let safe = DeviceKey(phone.add("safe")), missing = DeviceKey(phone.add("missing"))
+    server.state.withLock { $0.answer = [missing: .notOnServer] }
+    let checked = await deletion().check([safe, missing])
+    #expect(server.state.withLock { $0.asked } == [safe: CopyDigest(photo: sha1("bytes of safe")), missing: CopyDigest(photo: sha1("bytes of missing"))])
+    #expect(Set(checked.sure.keys) == [safe] && checked.kept == [missing: .notOnServer])
+    let gone = await deletion().remove(checked)
+    #expect(gone.deleted == [safe] && gone.kept == [missing: .notOnServer] && !gone.declined)
+    #expect(remover.asked == [[safe]])
+  }
+
+  @Test func aLivePhotosVideoIsReadTooAndOneThatCannotBeReadStays() async {
+    let live = DeviceKey(phone.add("live", video: "moving")), cloud = DeviceKey(phone.add("cloud")), gone = DeviceKey("nowhere")
+    phone.offload(cloud.localIdentifier)
+    let checked = await deletion().check([live, cloud, gone])
+    #expect(server.state.withLock { $0.asked } == [live: CopyDigest(photo: sha1("bytes of live"), video: sha1("moving"))])
+    #expect(Set(checked.sure.keys) == [live] && checked.kept == [cloud: .inCloud, gone: .gone])
+  }
+
+  @Test func oneThatWasEditedAfterItWasCheckedStays() async {
+    let a = DeviceKey(phone.add("a")), b = DeviceKey(phone.add("b")), c = DeviceKey(phone.add("c"))
+    let checked = await deletion().check([a, b, c])
+    phone.edit(a.localIdentifier, "other bytes")
+    phone.delete(c.localIdentifier)
+    let gone = await deletion().remove(checked)
+    #expect(gone.deleted == [b] && gone.kept == [a: .differs, c: .gone])
+    #expect(remover.asked == [[b]])
+  }
+
+  @Test func deletingEverywhereNeedsNoCheckAndDecliningIsSaid() async {
+    let a = DeviceKey(phone.add("a"))
+    #expect(await deletion().deleteEverywhere([a]).deleted == [a])
+    #expect(server.state.withLock { $0.asked }.isEmpty)
+    remover.state.withLock { $0.declines = true }
+    let declined = await deletion().deleteEverywhere([a])
+    #expect(declined.declined && declined.deleted.isEmpty)
+  }
+
+  @Test func aPhotoIsWrittenAsItIsNowAndNothingAfterItFails() async throws {
+    let id = phone.add("a", video: "moving")
+    phone.edit(id, "the edit")
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("export-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let export = PhotoExport(phone)
+    try await export.write(DeviceKey(id), video: false, to: folder.appendingPathComponent("a.jpg")) { _ in }
+    try await export.write(DeviceKey(id), video: true, to: folder.appendingPathComponent("a.mov")) { _ in }
+    #expect(try Data(contentsOf: folder.appendingPathComponent("a.jpg")) == Data("the edit".utf8))
+    #expect(try Data(contentsOf: folder.appendingPathComponent("a.mov")) == Data("moving".utf8))
+    await #expect(throws: PhotoReadError.gone) {
+      try await export.write(DeviceKey("nowhere"), video: false, to: folder.appendingPathComponent("b.jpg")) { _ in }
+    }
+  }
+}

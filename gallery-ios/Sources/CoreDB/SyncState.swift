@@ -50,6 +50,7 @@ extension Transaction {
     for table in RemoteTable.allCases { try execute("DELETE FROM \(table.table)") }
     try execute("DELETE FROM sync_ack")
     try execute("DELETE FROM sync_held")
+    try execute("DELETE FROM patch")
     try execute(
       "UPDATE sync_state SET account = NULL, generation = NULL, resetting = 0, completed_at = NULL, completed_mark = NULL"
     )
@@ -67,6 +68,7 @@ extension Transaction {
   @discardableResult
   public func completeSync(_ session: Session, now: Int64, held: HeldBack = HeldBack()) throws -> Int {
     guard try sql.isCurrent(session) else { throw WrongSessionError() }
+    try settlePatches(now: now)
     let resetting = try long("SELECT resetting FROM sync_state") == 1
     let before = sql.totalChanges
     if resetting {

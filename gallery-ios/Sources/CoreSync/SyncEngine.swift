@@ -92,6 +92,8 @@ final class SyncEngine: Sendable {
   private func stream(_ session: Session, _ server: SyncServer, _ types: [SyncRequest]) async throws -> End {
     // Nothing received: the server's checkpoints, if it has any for this session, are of rows that are not here.
     let reset = try await db.read { try !$0.hasReceived() }
+    // Before it is asked: what the user changes from here on may be newer than what the stream says.
+    try await db.write { try $0.beginStream() }
     let runs = try await server.stream(types, reset: reset)
     defer { runs.cancel() }
     var end = End.ended

@@ -143,6 +143,8 @@ public struct ServerFacts: Hashable, Codable, Sendable {
     if features.map == true { available.insert(.map) }
     if features.smartSearch == true { available.insert(.smartSearch) }
     if features.syncRequestTypes != nil { available.insert(.declaredSyncTypes) }
+    // The endpoint and the stream came together.
+    if features.syncRequestTypes?.contains("AssetFavoritesV1") == true { available.insert(.viewerFavorites) }
     if syncs("SharedSpacesV1") { available.insert(.sharedSpaces) }
     if syncs("SharedSpaceAlbumsV1") { available.insert(.spaceAlbums) }
     return Capabilities(available, loaded: true)

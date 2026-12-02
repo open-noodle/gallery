@@ -7,7 +7,7 @@ struct Migrations: Sendable {
   let scripts: [String]
   var latest: Int { scripts.count }
 
-  static let core = Migrations(scripts: [schema1])
+  static let core = Migrations(scripts: [schema1, schema2])
 
   func run(_ sql: Sql, upTo target: Int? = nil) throws {
     let target = target ?? latest

@@ -1,0 +1,56 @@
+import CoreModel
+import Foundation
+import UITimeline
+
+/// What sits where (15.8). Pure.
+struct ViewerBars: Equatable {
+  enum Button: Hashable {
+    case item(ViewerItemID)
+    case info
+    /// Album or space, archive, lock.
+    case add
+  }
+
+  var bar: [Button] = []
+  var add: [ViewerItemID] = []
+  var menu: [ViewerItemID] = []
+
+  static let underAdd: [ViewerItemID] = [
+    .addTo, .action(.archive), .action(.unarchive), .action(.moveToLockFolder), .action(.removeFromLockFolder)
+  ]
+
+  /// In the order of 15.9, edit first.
+  static let inMenu: [ViewerItemID] = [.edit] + ViewerAction.allCases.map { .action($0) }.filter { !underAdd.contains($0) }
+
+  /// `has`: registered, and shown for this photo by whoever registered it.
+  init(_ kind: ViewerSurfaceKind, _ context: ViewerActionContext, readOnly: Bool, has: (ViewerItemID) -> Bool) {
+    if readOnly { return }
+    func offered(_ id: ViewerItemID) -> Bool {
+      guard has(id) else { return false }
+      return if case .action(let a) = id { context.shows(a) } else { true }
+    }
+    let wanted: [Button]
+    switch kind {
+    case .normal:
+      wanted = [.item(.action(.share)), .item(.favorite), .info, .add, .item(.action(.delete))]
+    case .trash: wanted = [.item(.action(.restoreTrash)), .info, .item(.action(.delete))]
+    case .locked: wanted = [.item(.action(.share))]
+    }
+    // Trash and locked have no Add; what a locked photo needs of it is in its menu.
+    let all = Self.underAdd.filter { offered($0) && kind != .trash && (kind != .locked || $0 != .addTo) }
+    add = kind == .normal ? all : []
+    let hidden: Set<ViewerItemID> = kind == .trash ? [.edit, .action(.upload)] : kind == .locked ? [.edit] : []
+    bar = wanted.filter {
+      switch $0 {
+      case .info: true
+      case .add: !add.isEmpty
+      case .item(let id): offered(id)
+      }
+    }
+    menu =
+      Self.inMenu.filter { id in
+        if id == .action(.openInfo) { return true }
+        return offered(id) && !bar.contains(.item(id)) && !hidden.contains(id)
+      } + (kind == .locked ? all : [])
+  }
+}

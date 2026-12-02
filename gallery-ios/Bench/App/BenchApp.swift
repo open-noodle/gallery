@@ -1,6 +1,8 @@
 import CoreModel
+import FeatureActions
 import GalleryImages
 import SwiftUI
+import UIDesign
 @_spi(Bench) import UITimeline
 import UIMotion
 
@@ -19,6 +21,8 @@ struct Root: View {
   @State private var monitor = Monitor()
   @State private var bench: Bench?
   @State private var viewing: Viewing?
+  @State private var acting: Acting?
+  @State private var page: String?
   @Environment(\.horizontalSizeClass) private var width
 
   struct Viewer: Equatable { var key: RowKey, rect: CGRect }
@@ -27,7 +31,7 @@ struct Root: View {
     ZStack {
       TabView(selection: Binding(get: { tab }, set: select)) {
         Tab("Photos", systemImage: "photo.on.rectangle.angled", value: 0) {
-          PhotosPage(t: t, o: o, open: $viewer, viewing: viewing).environment(\.horizontalSizeClass, width)
+          PhotosPage(t: t, o: o, open: $viewer, viewing: viewing, acting: acting).environment(\.horizontalSizeClass, width)
         }
         if width == .regular {
           Tab("Albums", systemImage: "rectangle.stack", value: 4) { Color.clear }
@@ -41,6 +45,7 @@ struct Root: View {
         GroupingRow(t: t)
       }
       .environment(\.horizontalSizeClass, .compact)
+      if let acting { FlightOverlay(acting.flights).ignoresSafeArea().allowsHitTesting(false) }
       if let v = viewer { ViewerStandIn(t: t, open: $viewer, shown: v) }
       if !o.moves.isEmpty { MonitorLabel(m: monitor) }
       if let bench {
@@ -49,6 +54,10 @@ struct Root: View {
     }
     .environment(\.layoutDirection, o.rtl ? .rightToLeft : .leftToRight)
     .preferredColorScheme(o.theme == 0 ? nil : o.theme == 1 ? .light : .dark)
+    .environment(\.strings, t.model.strings)
+    .sheet(isPresented: Binding { page == "downloads" } set: { if !$0 { page = nil } }) {
+      if let acting { NavigationStack { DownloadsScreen(acting.downloads) }.environment(\.strings, t.model.strings) }
+    }
     .task { await start() }
   }
 
@@ -59,8 +68,22 @@ struct Root: View {
 
   private func start() async {
     if o.reduced { GridView.motion = MotionPolicy(reduced: true) }
-    if o.moves.isEmpty { viewing = Viewing(t, o) }
+    if o.moves.isEmpty {
+      let v = Viewing(t, o)
+      viewing = v
+      let a = Acting(v, o)
+      a.openDownloads = { page = "downloads" }
+      a.actions.hooks.openDownloads = { page = "downloads" }
+      acting = a
+    }
     try? await Task.sleep(for: .seconds(0.6))
+    acting?.attach()
+    if o.page == "downloads" {
+      let rows = (try? await viewing?.rows(of: (0..<9).map { t.index.key($0) })) ?? []
+      await acting?.actions.download(rows)
+      page = o.page
+    }
+    if o.page == "crop", let row = (try? await viewing?.rows(of: [t.index.key(3)]))?.first { acting?.screen.crop(row) }
     if let z = o.zoom { t.model.view?.zoomTo(z) }
     if let j = o.jump { t.model.view?.jump(j) }
     if let n = o.show {
@@ -84,6 +107,7 @@ struct PhotosPage: View {
   let t: Timeline, o: Options
   @Binding var open: Root.Viewer?
   var viewing: Viewing?
+  var acting: Acting?
   @Environment(\.horizontalSizeClass) private var width
 
   var body: some View {
@@ -104,7 +128,8 @@ struct PhotosPage: View {
         }
         if s.index.size == 0 { ContentUnavailableView("No Photos", systemImage: "photo.badge.plus") }
         Scrim(height: geo.safeAreaInsets.top + 92).ignoresSafeArea()
-        if s.selecting { SelectionHeader(s: s).transition(.opacity) } else { Header(s: s).transition(.opacity) }
+        if s.selected > 0 { SelectionHeader(s: s).transition(.opacity) } else { Header(s: s).transition(.opacity) }
+        if let acting { SelectionBar(acting.selection) }
         if width == .regular && !s.selecting {
           VStack {
             Spacer()
@@ -123,6 +148,7 @@ struct PhotosPage: View {
       let ready = viewing?.readiness
       s.view?.onRest = { [weak view = s.view] in if let view { ready?.prepare(view.onScreen) } }
       s.onVanished = { v in
+        acting?.selection.vanished(v)
         guard let old = v.open else { return }
         // As the viewer will: on to the photo that took its place.
         if let to = v.instead, open?.key == old {
@@ -222,6 +248,7 @@ struct SelectionHeader: View {
       } label: {
         Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 44, height: 44)
       }
+      .keyboardShortcut(.cancelAction)
       .glassEffect(.regular.interactive(), in: .circle).accessibilityLabel("Cancel selection")
       Spacer()
       Text("\(s.selected) selected").font(.headline).monospacedDigit().padding(.horizontal, 18).frame(height: 44).glassEffect(
@@ -234,6 +261,7 @@ struct SelectionHeader: View {
       } label: {
         Text("All").font(.body.weight(.semibold)).frame(minWidth: 28).padding(.horizontal, 10).frame(height: 44)
       }
+      .keyboardShortcut("a")
       .glassEffect(.regular.interactive(), in: .capsule).accessibilityLabel("Select all")
     }
     .padding(.horizontal, 16)
