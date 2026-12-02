@@ -36,6 +36,7 @@ object Registry {
     is Route.HeaderSettings -> true
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> true
     Route.People, is Route.SpacePeople, is Route.Person -> true
-    Route.Connect, is Route.Asset, is Route.Album, is Route.Space, is Route.Memory -> false
+    is Route.Asset -> true
+    Route.Connect, is Route.Album, is Route.Space, is Route.Memory -> false
   }
 }

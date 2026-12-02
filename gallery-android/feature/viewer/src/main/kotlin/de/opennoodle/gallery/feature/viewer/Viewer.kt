@@ -181,9 +181,10 @@ private fun ViewerContent(
   // The photo the viewer is at: it changes when a swipe ends, so that a video plays on while it is dragged.
   var row by remember { mutableStateOf(firstRow) }
   val settled = pager.settledPage.coerceIn(0, (snapshot.size - 1).coerceAtLeast(0))
-  LaunchedEffect(pager.settledPage, snapshot) {
-    if (snapshot.size == 0 || pager.isScrollInProgress) return@LaunchedEffect
-    val now = snapshot.key(settled)
+  LaunchedEffect(pager.settledPage) {
+    val list = session.snapshot ?: return@LaunchedEffect
+    if (list.size == 0 || pager.settledPage !in 0 until list.size) return@LaunchedEffect
+    val now = list.key(pager.settledPage)
     if (now != row) {
       row = now
       stage.moved(now)
@@ -215,6 +216,14 @@ private fun ViewerContent(
 
   val chrome = remember { Chrome(isVideo = snapshot.flags.getOrNull(pager.currentPage)?.let { it and de.opennoodle.gallery.core.api.TileFlags.VIDEO != 0 } ?: false) }
   var chromeShown by remember { mutableStateOf(chrome.shown) }
+  // A video opens without them, also where the list did not say it is one.
+  LaunchedEffect(Unit) {
+    val first = snapshotFlow { session.details[firstRow] }.first { it != null }!!
+    if (first.isVideo() && row == firstRow) {
+      chrome.show(false)
+      chromeShown = false
+    }
+  }
   var zoomed by remember { mutableStateOf(false) }
   LaunchedEffect(zoomed) {
     chrome.zoomed(zoomed)
@@ -357,7 +366,8 @@ private fun ViewerContent(
       pageSpacing = PAGE_GAP,
       beyondViewportPageCount = 1,
       userScrollEnabled = !zoomed && m.info.value < .01f && !m.isClosing && m.landed,
-      key = { session.snapshot?.takeIf { s -> it < s.size }?.key(it) ?: it },
+      // Kept in a bundle: a key the system can store.
+      key = { session.snapshot?.takeIf { s -> it < s.size }?.let { s -> "${s.keyHigh(it)}:${s.keyLow(it)}" } ?: "$it" },
     ) { index ->
       val list = session.snapshot ?: return@HorizontalPager
       if (index >= list.size) return@HorizontalPager

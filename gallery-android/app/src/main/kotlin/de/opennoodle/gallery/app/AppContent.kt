@@ -73,6 +73,7 @@ import de.opennoodle.gallery.feature.shell.account.AccountActions
 import de.opennoodle.gallery.feature.shell.account.AccountLink
 import de.opennoodle.gallery.feature.shell.account.AccountSheet
 import de.opennoodle.gallery.feature.shell.account.AccountState
+import de.opennoodle.gallery.feature.viewer.ViewerOverlay
 import de.opennoodle.gallery.ui.design.components.rememberAvatar
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
@@ -132,7 +133,10 @@ private fun SignedIn(
   val policy = Policy(readOnly = settings.readOnly)
   val capabilities = remember(facts) { facts.capabilities() }
   val notice = VersionNotice.of(facts, APP_VERSIONS, known.user?.isAdmin ?: user?.isAdmin ?: false)
-  val content = remember(page) { ShellContent(Registry.tabs { core }, Registry.search(), page) }
+  val viewer = rememberViewer(core, model, activity)
+  val content = remember(page, viewer) {
+    ShellContent(Registry.tabs { core }, Registry.search(), over = { host -> ViewerOverlay(viewer, { host.covers = it }) }, page)
+  }
   val toggleReadOnly = remember(core, model) { { setReadOnly(core, model, !core.appSettings.state.value.readOnly) } }
   val actions = remember(model) {
     object : ShellActions {
@@ -300,8 +304,10 @@ private fun Destination(
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave)
     }
     is Route.Troubleshoot -> if (settings.readOnly) LaunchedEffect(id) { leave() } else Troubleshoot(core, route.row, leave)
+    // It opens over whatever there is, and is no page of its own.
+    is Route.Asset -> AssetDestination(route, core, leave)
     // Destinations arrive with their slices.
-    Route.Connect, is Route.Asset, is Route.Album, is Route.Space, is Route.Memory ->
+    Route.Connect, is Route.Album, is Route.Space, is Route.Memory ->
       LaunchedEffect(id) { leave() }
   }
 }

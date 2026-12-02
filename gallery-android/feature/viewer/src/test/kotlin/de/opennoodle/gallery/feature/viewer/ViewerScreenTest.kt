@@ -1,0 +1,273 @@
+package de.opennoodle.gallery.feature.viewer
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeDown
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import de.opennoodle.gallery.core.api.AssetKind
+import de.opennoodle.gallery.core.api.AssetVisibility
+import de.opennoodle.gallery.core.api.TimelineScope
+import de.opennoodle.gallery.core.api.TimelineState
+import de.opennoodle.gallery.core.api.ViewerAction
+import de.opennoodle.gallery.core.api.ViewerButton
+import de.opennoodle.gallery.core.api.ViewerOrigin
+import de.opennoodle.gallery.core.model.RowKey
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/** `asset_viewer.page.dart`, `bottom_bar_test.dart`, `viewer_top_app_bar.widget.dart`, spec 4.12 and appendix B for the viewer. */
+@RunWith(AndroidJUnit4::class)
+class ViewerScreenTest {
+  @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+  private lateinit var scene: Scene
+
+  private fun show(vararg photos: de.opennoodle.gallery.core.api.AssetDetails, open: Long = photos.first().ref.row.low, origin: ViewerOrigin = ViewerOrigin.Main, fromTile: Boolean = true, prepare: Scene.() -> Unit = {}) {
+    compose.setContent {
+      val scope = rememberCoroutineScope()
+      Window {
+        val made = androidx.compose.runtime.remember { Scene(scope).also { scene = it } }
+        ViewerOverlay(made.stage, { made.covers = it })
+      }
+    }
+    compose.runOnIdle {
+      scene.prepare()
+      scene.timelines.show(*photos)
+      val places = scene.places
+      scene.stage.open(TimelineScope.Main(), row(open), if (fromTile) ({ places }) else ({ null }), origin)
+    }
+    compose.waitForIdle()
+  }
+
+  private fun back() {
+    compose.runOnIdle { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    compose.waitForIdle()
+  }
+
+  @Test
+  fun `it opens out of its tile, covers what is beneath, and keeps that tile empty`() {
+    show(photo(1), photo(2))
+    compose.onNodeWithTag("viewer").assertIsDisplayed()
+    assertTrue("covers once it is there", scene.covers)
+    assertEquals(row(1), scene.places.hidden)
+    compose.onNodeWithTag("viewer-back").assertIsDisplayed()
+  }
+
+  @Test
+  fun `back flies it home, and the tile is drawn again`() {
+    show(photo(1), photo(2))
+    back()
+    assertNull(scene.stage.opened)
+    assertNull(scene.places.hidden)
+    compose.onNodeWithTag("viewer").assertDoesNotExist()
+    assertEquals("the list it opened is closed", scene.timelines.opened, scene.timelines.closed)
+  }
+
+  @Test
+  fun `a swipe goes to the next photo, which the cell under it follows`() {
+    show(photo(1), photo(2), photo(3))
+    compose.onNodeWithTag("viewer-pages").performTouchInput { swipeLeft() }
+    compose.waitForIdle()
+    assertEquals(row(2), scene.stage.opened?.row)
+    assertEquals(row(2), scene.places.hidden)
+  }
+
+  @Test
+  fun `a tap hides the bars and another brings them, and a video opens without them`() {
+    show(photo(1), photo(2, kind = AssetKind.Video))
+    compose.onNodeWithTag("viewer-back").assertIsDisplayed()
+    compose.onNodeWithTag("viewer-pages").performTouchInput { click(center) }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.onNodeWithTag("viewer-back").assertDoesNotExist()
+    compose.onNodeWithTag("viewer-pages").performTouchInput { click(center) }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.onNodeWithTag("viewer-back").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a video opens with its controls hidden`() {
+    show(photo(2, kind = AssetKind.Video), photo(1))
+    compose.onNodeWithTag("viewer-back").assertDoesNotExist()
+  }
+
+  @Test
+  fun `the viewer follows its photo when the list changes, and closes when it is empty`() {
+    show(photo(1), photo(2), photo(3), open = 2)
+    compose.runOnIdle { scene.timelines.show(photo(5), photo(4), photo(1), photo(2), photo(3)) }
+    compose.waitForIdle()
+    assertEquals(row(2), scene.stage.opened?.row)
+    compose.runOnIdle { scene.timelines.show(photo(5), photo(4), photo(1), photo(3)) }
+    compose.waitForIdle()
+    assertEquals("the one in its place", row(3), scene.stage.opened?.row)
+    compose.runOnIdle { scene.timelines.state.value = TimelineState.Ready(list()) }
+    compose.waitForIdle()
+    assertNull(scene.stage.opened)
+  }
+
+  @Test
+  fun `the owner shares, adds and deletes, and somebody else only shares`() {
+    show(photo(1), photo(2, owner = id("anna")))
+    compose.onNodeWithTag("bar:Share").assertIsDisplayed()
+    compose.onNodeWithTag("bar:Add").assertIsDisplayed()
+    compose.onNodeWithTag("bar:Delete").performClick()
+    compose.waitForIdle()
+    assertEquals(ViewerAct.Bar(ViewerButton.Delete), scene.actions.acts.single().first)
+    compose.onNodeWithTag("viewer-pages").performTouchInput { swipeLeft() }
+    compose.waitForIdle()
+    compose.onNodeWithTag("bar:Share").assertIsDisplayed()
+    compose.onNodeWithTag("bar:Delete").assertDoesNotExist()
+    compose.onNodeWithTag("bar:Add").assertDoesNotExist()
+  }
+
+  @Test
+  fun `archive sits under Add`() {
+    show(photo(1))
+    compose.onNodeWithTag("bar:Add").performClick()
+    compose.onNodeWithTag("add:Archive").performClick()
+    compose.waitForIdle()
+    assertEquals(ViewerAct.Menu(ViewerAction.Archive), scene.actions.acts.single().first)
+  }
+
+  @Test
+  fun `in the trash it restores, and deletes for good only once asked`() {
+    show(photo(1, deleted = true), origin = ViewerOrigin.Trash)
+    compose.onNodeWithTag("bar:Restore").assertIsDisplayed()
+    compose.onNodeWithTag("bar:Add").assertDoesNotExist()
+    compose.onNodeWithTag("bar:Delete").performClick()
+    compose.waitForIdle()
+    assertTrue("asked first", scene.actions.acts.isEmpty())
+    compose.onNodeWithTag("confirm").performClick()
+    compose.waitForIdle()
+    assertEquals(ViewerAct.Bar(ViewerButton.Delete), scene.actions.acts.single().first)
+  }
+
+  @Test
+  fun `a heart makes it a favorite of the viewer`() {
+    show(photo(1, owner = id("anna")))
+    compose.onNodeWithTag("viewer-favorite").performClick()
+    compose.waitForIdle()
+    assertEquals(ViewerAct.Favorite(true), scene.actions.acts.single().first)
+  }
+
+  @Test
+  fun `undo takes back what the message says was done`() {
+    show(photo(1))
+    var undone = false
+    scene.actions.outcome = ActOutcome.Told("Moved to trash") {
+      undone = true
+      null
+    }
+    compose.onNodeWithTag("bar:Delete").performClick()
+    compose.onNodeWithText("Moved to trash").assertIsDisplayed()
+    compose.onNodeWithTag("viewer-undo").performClick()
+    compose.waitForIdle()
+    assertTrue(undone)
+  }
+
+  @Test
+  fun `the menu has what the app can do, and info opens the details`() {
+    show(photo(1))
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.onNodeWithTag("menu:OpenInBrowser").assertIsDisplayed()
+    compose.onAllNodesWithTag("menu:Slideshow").assertCountEquals(0)
+    compose.onNodeWithTag("menu:OpenInfo").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("viewer-details").assertIsDisplayed()
+    compose.onNodeWithText("IMG_1.jpg").assertIsDisplayed()
+    back()
+    compose.onNodeWithTag("viewer-details").assertDoesNotExist()
+    assertEquals("back closed the details, not the viewer", row(1), scene.stage.opened?.row)
+  }
+
+  @Test
+  fun `without the server a photo not on the phone says so, and what needs the server is disabled`() {
+    show(photo(1), photo(2, device = true))
+    compose.runOnIdle {
+      scene.online.value = false
+      scene.actions.online = false
+      scene.pictures.inexact = true
+    }
+    // Pictures are read anew without the server.
+    compose.waitForIdle()
+    compose.onNodeWithText("Full size is not on this device").assertIsDisplayed()
+    compose.onNodeWithTag("bar:Delete").assertIsNotEnabled()
+    compose.onNodeWithTag("bar:Share").assertIsNotEnabled()
+    compose.onNodeWithTag("viewer-pages").performTouchInput { swipeLeft() }
+    compose.waitForIdle()
+    compose.onNodeWithText("Full size is not on this device").assertDoesNotExist()
+    compose.onNodeWithTag("bar:Share").assertIsEnabled()
+  }
+
+  @Test
+  fun `a locked photo is not shown outside the locked folder`() {
+    show(photo(1, visibility = AssetVisibility.Locked))
+    assertNull(scene.stage.opened)
+  }
+
+  @Test
+  fun `in read-only mode there are no actions`() {
+    compose.setContent {
+      val scope = rememberCoroutineScope()
+      Window {
+        val made = androidx.compose.runtime.remember { Scene(scope).also { scene = it } }
+        made.actions.readOnly = true
+        ViewerOverlay(made.stage, { made.covers = it })
+      }
+    }
+    compose.runOnIdle {
+      scene.timelines.show(photo(1))
+      scene.stage.open(TimelineScope.Main(), row(1))
+    }
+    compose.waitForIdle()
+    compose.onNodeWithTag("viewer-bar").assertDoesNotExist()
+    compose.onNodeWithTag("viewer-favorite").assertDoesNotExist()
+  }
+
+  @Test
+  fun `a stack shows its pictures, and a tap shows one of them`() {
+    val stack = id("stack")
+    show(photo(1, stack = stack)) { timelines.stacks[stack] = listOf(photo(1, stack = stack), photo(7, stack = stack)) }
+    compose.onNodeWithTag("viewer-stack").assertIsDisplayed()
+    compose.onAllNodesWithTag("viewer-stack-member")[1].performClick()
+    compose.waitForIdle()
+    compose.onNodeWithTag("bar:Delete").performClick()
+    compose.waitForIdle()
+    assertEquals("acts on the picture shown", row(7), scene.actions.acts.single().second.ref.row)
+  }
+
+  @Test
+  fun `dragging it down far enough closes it`() {
+    show(photo(1), photo(2))
+    compose.onNodeWithTag("viewer-pages").performTouchInput { swipeDown(startY = centerY, endY = centerY + 400f) }
+    compose.waitForIdle()
+    assertNull(scene.stage.opened)
+  }
+
+  @Test
+  fun `the open photo is kept as ids, and comes back`() {
+    show(photo(1), photo(2))
+    val saved = compose.runOnIdle { scene.stage.opened!!.save() }
+    compose.runOnIdle { scene.stage.close() }
+    compose.waitForIdle()
+    compose.runOnIdle { scene.stage.restore(OpenPhoto.restore(saved)) }
+    compose.waitForIdle()
+    compose.onNodeWithTag("viewer").assertIsDisplayed()
+    assertEquals(RowKey(0, 1), scene.stage.opened?.row)
+  }
+}

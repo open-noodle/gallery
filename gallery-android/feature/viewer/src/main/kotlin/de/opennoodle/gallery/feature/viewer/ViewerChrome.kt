@@ -301,6 +301,7 @@ private fun StackStrip(stage: ViewerStage, stack: List<AssetDetails>, shown: Ass
         }.clip(RoundedCornerShape(12.dp)).border(if (isShown) 2.dp else .5.dp, if (isShown) Color.White else Color.Gray, RoundedCornerShape(12.dp))
           .background(Color.DarkGray)
           .semantics { selected = isShown }
+          .testTag("viewer-stack-member")
           .clickable(role = Role.Tab) {
             if (!isShown) haptics.play(Haptic.FastTick)
             onStack(member)

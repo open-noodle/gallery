@@ -43,6 +43,7 @@ import de.opennoodle.gallery.core.api.SessionEndHook
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.api.TaskProgressStore
 import de.opennoodle.gallery.core.api.TimelinePort
+import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.clears
 import de.opennoodle.gallery.core.backup.BackgroundBackup
 import de.opennoodle.gallery.core.backup.BackupEngine
@@ -86,6 +87,7 @@ import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.Policy
+import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.rest.ApiCaller
@@ -115,8 +117,10 @@ import de.opennoodle.gallery.feature.widget.LiveWidgetServer
 import de.opennoodle.gallery.feature.widget.WidgetStore
 import de.opennoodle.gallery.feature.widget.Widgets
 import de.opennoodle.gallery.feature.widget.sessionEnd
+import de.opennoodle.gallery.feature.viewer.ViewerStage
 import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.StringsLoader
+import de.opennoodle.gallery.ui.timeline.PhotoPlaces
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -125,6 +129,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -284,6 +289,14 @@ class AppCore(
   val imageSettings: ImageSettings = StoredImageSettings(app)
   /** Faces in memory; what is on the disk is [images]'. */
   val faces: LoadedFaces by lazy { LoadedFaces(images.loader) }
+
+  /** A photo the Photos tab is to show, and where its photos are. */
+  val shownInTimeline = MutableSharedFlow<RowKey>(extraBufferCapacity = 1)
+  var photoPlaces: () -> PhotoPlaces? = { null }
+    private set
+
+  /** The open session's viewer, while it is composed. */
+  var viewer: ViewerStage? = null
   val images: Images = serverPictures(app, scope, imageSettings, connection) { (sessions.state.value as? SessionState.Active)?.session }.also { images ->
     shownImages = images
     app.registerComponentCallbacks(object : ComponentCallbacks2 {
@@ -398,7 +411,11 @@ class AppCore(
     { (sessions.state.value as? SessionState.Active)?.session?.account }, selections,
   )
   val photoPictures by lazy { PhotosPictures.of(images, photos::details) }
-  val photosHooks = PhotosHooks(uploads = backup.tiles)
+  val photosHooks = PhotosHooks(
+    open = { row, _ -> viewer?.open(TimelineScope.Main(photos.state.value.view), row, { photoPlaces() }) },
+    preload = { row -> viewer?.preload(TimelineScope.Main(photos.state.value.view), row) },
+    uploads = backup.tiles, show = shownInTimeline, places = { photoPlaces = it },
+  )
 
   val widgets = Widgets(
     app, scope, sessions, timelines, collections, sync, connection.link, images, LiveWidgetServer { ApiCaller(connection.transport(it)) }, shownInWidgets, strings,
