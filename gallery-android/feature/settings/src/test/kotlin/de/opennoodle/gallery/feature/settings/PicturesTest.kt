@@ -41,7 +41,7 @@ class PicturesTest {
   @get:Rule val compose = createComposeRule()
 
   @OptIn(ExperimentalRoborazziApi::class)
-  private fun picture(name: String, size: DpSize = DpSize(412.dp, 915.dp), dark: Boolean = false, fontScale: Float = 1f, language: String = "en", wide: Boolean = false) {
+  private fun picture(name: String, size: DpSize = DpSize(412.dp, 915.dp), dark: Boolean = false, fontScale: Float = 1f, language: String = "en", wide: Boolean = false, grid: Boolean = false) {
     compose.setContent {
       DeviceConfigurationOverride(
         DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.FontScale(fontScale) then DeviceConfigurationOverride.DarkMode(dark) then
@@ -53,7 +53,9 @@ class PicturesTest {
             GalleryTheme(AppSettings(primaryColor = "Green", colorfulInterface = !dark).themeSettings) {
               Box(Modifier.testTag("window")) {
                 val settings = AppSettings(theme = if (dark) ThemeChoice.Dark else ThemeChoice.System, primaryColor = "Green")
-                if (wide) {
+                if (grid) {
+                  PhotoGridScreen(settings.photoGrid, true, {}, {})
+                } else if (wide) {
                   SettingsScreen({}, {}, beside = true, section = Route.PreferenceSettings) { PreferencesScreen(settings, true, {}, null, dynamicColors = true) }
                 } else {
                   PreferencesScreen(settings, true, {}, {}, dynamicColors = true)
@@ -78,4 +80,8 @@ class PicturesTest {
   @Test fun preferencesLargestFont() = picture("preferences-font-200", fontScale = 2f, language = "de")
 
   @Test fun twoPanes() = picture("two-panes", DpSize(1280.dp, 800.dp), wide = true)
+
+  @Test fun photoGrid() = picture("photo-grid", grid = true)
+
+  @Test fun photoGridLargestFont() = picture("photo-grid-font-200", fontScale = 2f, language = "de", grid = true)
 }

@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
+import java.nio.ByteBuffer
 import kotlin.math.min
 
 /** Pages and tiles as Android's bitmaps. */
@@ -22,6 +23,15 @@ object BitmapGraphics : PageGraphics<Bitmap> {
 
   override fun canvas(width: Int, height: Int): PageCanvas<Bitmap> = BitmapCanvas(Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888))
 
+  override fun canvas(width: Int, height: Int, background: Int): PageCanvas<Bitmap> {
+    val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    if (background ushr 24 == 0xff) {
+      bitmap.eraseColor(background)
+      bitmap.setHasAlpha(false)
+    }
+    return BitmapCanvas(bitmap)
+  }
+
   override fun tiny(colors: IntArray, cols: Int, rows: Int): Bitmap = Bitmap.createBitmap(colors, cols, rows, Bitmap.Config.ARGB_8888)
 
   override fun square(picture: Bitmap, side: Int): Bitmap {
@@ -31,8 +41,11 @@ object BitmapGraphics : PageGraphics<Bitmap> {
     return out
   }
 
+  // One at a time: the driver makes the screen's own thread wait behind all who give it pictures.
+  private val uploading = Any()
+
   override fun toScreen(picture: Bitmap): Bitmap {
-    val screen = picture.copy(Bitmap.Config.HARDWARE, false) ?: return picture
+    val screen = synchronized(uploading) { picture.copy(Bitmap.Config.HARDWARE, false) } ?: return picture
     picture.recycle()
     return screen
   }
@@ -43,6 +56,14 @@ object BitmapGraphics : PageGraphics<Bitmap> {
     if (picture.config == Bitmap.Config.HARDWARE) picture.width * picture.height * 4L else picture.allocationByteCount.toLong()
 
   override fun recycle(picture: Bitmap) = picture.recycle()
+
+  override fun pack(square: Bitmap): ByteArray? {
+    if (square.config != Bitmap.Config.RGB_565 || square.width != Squares.SIDE || square.height != Squares.SIDE) return null
+    return ByteArray(Squares.BYTES).also { square.copyPixelsToBuffer(ByteBuffer.wrap(it)) }
+  }
+
+  override fun unpack(pixels: ByteArray): Bitmap =
+    Bitmap.createBitmap(Squares.SIDE, Squares.SIDE, Bitmap.Config.RGB_565).apply { copyPixelsFromBuffer(ByteBuffer.wrap(pixels)) }
 
   fun hash(pixels: HashPixels): Bitmap = Bitmap.createBitmap(pixels.argb, pixels.width, pixels.height, Bitmap.Config.ARGB_8888)
 
@@ -73,7 +94,7 @@ object BitmapGraphics : PageGraphics<Bitmap> {
       blur.recycle()
     }
 
-    override fun snapshot(): Bitmap? = bitmap.copy(Bitmap.Config.HARDWARE, false)
+    override fun snapshot(): Bitmap? = synchronized(uploading) { bitmap.copy(Bitmap.Config.HARDWARE, false) }
 
     override fun recycle() = bitmap.recycle()
   }

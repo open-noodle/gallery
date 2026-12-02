@@ -74,6 +74,34 @@ class DiskCacheTest {
   }
 
   @Test
+  fun `reading does not list the folder, so a start does not wait for that`() {
+    cache().put("a", bytes(10))
+    var lists = 0
+    val again = DiskCache(folder, 1_000, { lists++; it.listFiles() }) { time }
+    assertArrayEquals(bytes(10), again.get("a"))
+    assertTrue("a" in again)
+    assertNull(again.get("b"))
+    assertFalse("b" in again)
+    assertEquals(0, lists)
+    assertEquals(10L, again.size)
+    assertTrue(lists > 0)
+  }
+
+  @Test
+  fun `what was read before the folder was counts as used`() {
+    val first = cache(100)
+    for (name in listOf("a", "b", "c")) {
+      first.put(name, bytes(30))
+      time += 7_200_000
+    }
+    val second = cache(100)
+    second.get("a")
+    second.prepare()
+    second.put("d", bytes(30))
+    assertEquals(listOf(true, false, true, true), listOf("a", "b", "c", "d").map { it in second })
+  }
+
+  @Test
   fun `the system may take files, or all of it, at any time`() {
     val cache = cache()
     cache.put("a", bytes(10))
