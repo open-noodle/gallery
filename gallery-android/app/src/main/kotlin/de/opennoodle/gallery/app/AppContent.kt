@@ -34,6 +34,7 @@ import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
 import de.opennoodle.gallery.core.model.ShownPage
 import de.opennoodle.gallery.core.rest.connect.AppVersions
@@ -106,12 +107,13 @@ fun AppContent(
   if (session == null) {
     Pages(main.navigation, model::navigate, page, modifier) { Connect(main, connect, model) }
   } else {
-    key(session) { SignedIn(graph, core, model, main.navigation, settings, page, activity, modifier) }
+    key(session) { SignedIn(session, graph, core, model, main.navigation, settings, page, activity, modifier) }
   }
 }
 
 @Composable
 private fun SignedIn(
+  session: Session,
   graph: AppGraph,
   core: AppCore,
   model: MainViewModel,
@@ -136,7 +138,7 @@ private fun SignedIn(
   val policy = Policy(readOnly = settings.readOnly)
   val capabilities = remember(facts) { facts.capabilities() }
   val notice = VersionNotice.of(facts, APP_VERSIONS, known.user?.isAdmin ?: user?.isAdmin ?: false)
-  val stage = rememberMemories(core, model, activity)
+  val stage = rememberMemories(core, session, model, activity)
   val content = remember(page, stage) {
     ShellContent(
       Registry.tabs { core }, Registry.search(),

@@ -55,16 +55,14 @@ import okhttp3.Call
 
 /** Slice 25. Of the session: whoever signs in next has another. */
 @Composable
-fun rememberMemories(core: AppCore, model: MainViewModel, activity: Activity): MemoryStage {
-  val session = (core.sessions.state.value as? SessionState.Active)?.session
-  return rememberMemoryStage(core to session) { scope ->
+fun rememberMemories(core: AppCore, session: Session, model: MainViewModel, activity: Activity): MemoryStage =
+  rememberMemoryStage(core to session) { scope ->
     MemoryStage(
       scope, core.collections.memories, core.memoryPictures, ExoClips(activity.applicationContext, MemoryClips(activity.applicationContext, core)::sourceOf),
       AppMemoryActions(core, model, activity),
       core.connection.link.map { it?.isAvailable == true }.stateIn(scope, SharingStarted.Eagerly, core.connection.link.value?.isAvailable == true),
     )
   }
-}
 
 @Composable
 fun MemoryDestination(route: Route, core: AppCore, leave: () -> Unit) {
