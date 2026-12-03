@@ -91,7 +91,7 @@ struct AccountSheet: View {
           HStack(spacing: 16) {
             Text("P").font(.title.weight(.bold)).foregroundStyle(.white).frame(width: 64, height: 64).background(Color.accentColor.gradient, in: .circle)
             VStack(alignment: .leading) {
-              Text("Pierre").font(.title3.weight(.bold))
+              Text("Maria").font(.title3.weight(.bold))
               Text("demo server").foregroundStyle(.secondary)
             }
           }

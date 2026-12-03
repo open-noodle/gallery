@@ -127,7 +127,7 @@ struct SharingStandIn: View {
 
 /// Six links, three partners and a conversation, answered after `latency`.
 final class BenchSharing: SharedLinksServer, PartnersServer, SyncedPartners, ActivitiesServer {
-  static let me = SharingUser(id: RemoteId(high: 1, low: 1), name: "Pierre", email: "me@example.com")
+  static let me = SharingUser(id: RemoteId(high: 1, low: 1), name: "Maria", email: "me@example.com")
   static let album = RemoteId(high: 6, low: 6)
   static let space = RemoteId(high: 3, low: 3)
   static let users = ["Ann", "Ben", "Élodie", "Farah", "Iñigo", "Jo"].enumerated().map { n, name in

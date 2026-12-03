@@ -78,7 +78,7 @@ struct BenchShell: View {
     .preferredColorScheme(o.theme == 0 ? nil : o.theme == 1 ? .light : .dark)
     .onAppear {
       if Remembering.isOn { remembering = Remembering(t, o) }
-      shell.person = ShellPerson(name: "Pierre")
+      shell.person = ShellPerson(name: "Maria")
       shell.isOffline = UserDefaults.standard.bool(forKey: "offline")
       shell.isSyncing = UserDefaults.standard.bool(forKey: "syncing")
       shell.readOnly = UserDefaults.standard.bool(forKey: "readonly")

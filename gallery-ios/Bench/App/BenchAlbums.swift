@@ -66,7 +66,7 @@ final class BenchAlbumLibrary: AlbumsPort, TimelinePort, CollectionUploads, @unc
 
   private static func id(_ n: Int) -> RemoteId { RemoteId(high: 0x4000, low: UInt64(n)) }
   private let people = [
-    AlbumUser(id: id(900), name: "Pierre", email: "pierre@example.com", color: "blue"), AlbumUser(id: id(901), name: "Anna", email: "anna@example.com", color: "pink"),
+    AlbumUser(id: id(900), name: "Maria", email: "maria@example.com", color: "blue"), AlbumUser(id: id(901), name: "Anna", email: "anna@example.com", color: "pink"),
     AlbumUser(id: id(902), name: "Ben", email: "ben@example.com", color: "green"), AlbumUser(id: id(903), name: "Zoe", email: "zoe@example.com", color: "amber"),
     AlbumUser(id: id(904), name: "Yusuf", email: "yusuf@example.com", color: "purple"), AlbumUser(id: id(905), name: "Mia", email: "mia@example.com", color: "red"),
   ]
