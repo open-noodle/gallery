@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.bench.host
 
+import android.annotation.SuppressLint
 import android.view.KeyEvent
 import android.view.View
 import android.widget.FrameLayout
@@ -159,10 +160,11 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
     }
   }
 
+  // As the harness's fingers: to the activity itself, since what comes through the window is taken for a person's.
+  @SuppressLint("RestrictedApi")
   private fun key(code: Int) {
-    val window = activity.window.decorView
-    window.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
-    window.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+    activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+    activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
   }
 
   @Composable
