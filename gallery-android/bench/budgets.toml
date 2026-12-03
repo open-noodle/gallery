@@ -10,7 +10,10 @@
 # The results every other tag is compared with. Moving it takes a reason: CI holds a branch to its base's baseline.
 # slice-12 since 2026-12-01: the host app now contains the shell's Compose, so memory rose from 402 to 435 MB on the phone (budget
 # 600). Its scenes were within noise of slice-3, which stays in results/ for comparison.
-baseline = "slice-12"
+# slice-13 since 2026-12-03: slice-12 measured a stand-in grid; 13b put the real grid into the host (GPU 4.3 to 6.3 ms a frame), so
+# slice-13 failed 30 checks against slice-12 by construction. Rebuilt on the same day, slice-13 reproduced its committed numbers, and
+# HEAD showed no frame regression against it (slice-perf). slice-12 stays in results/ for comparison.
+baseline = "slice-13"
 
 # A branch that changes one of these paths, seen from gallery-android, commits results from both devices with these scenes.
 # Code joins the list together with the scene that covers it (bench/README.md); what no scene covers needs no results.
