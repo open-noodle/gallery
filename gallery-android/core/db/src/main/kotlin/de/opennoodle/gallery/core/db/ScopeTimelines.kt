@@ -234,10 +234,11 @@ SELECT $COLUMNS FROM remote_asset r
 WHERE r.deleted_at IS NULL AND r.visibility = 'archive' AND r.owner_id = ?1
 $ORDER"""
 
+// Trashed together, they keep the order in which they were taken.
 private const val TRASH = """
 SELECT $COLUMNS, r.deleted_at FROM remote_asset r
 WHERE r.deleted_at IS NOT NULL AND r.visibility IN ('timeline', 'archive') AND r.owner_id = ?1
-ORDER BY r.deleted_at DESC, r.row_key DESC"""
+ORDER BY r.deleted_at DESC, r.created_at DESC, r.row_key DESC"""
 
 private const val VIDEOS = """
 SELECT $COLUMNS FROM remote_asset r

@@ -119,7 +119,7 @@ private val MOST_WIDE = 1100.dp
 
 /** Title of a shelf, the same height with and without its action, so that every shelf hangs the same way. */
 @Composable
-fun ShelfTitle(title: String, action: String? = null, onAction: () -> Unit = {}, modifier: Modifier = Modifier) {
+fun ShelfTitle(title: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
   Row(modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 18.dp, bottom = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
     Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     if (action != null) androidx.compose.material3.TextButton(onAction, Modifier.heightIn(min = 48.dp)) { Text(action, fontWeight = FontWeight.SemiBold) }

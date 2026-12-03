@@ -70,7 +70,7 @@ class PicturesTest {
   /** As another slice's shelf would be: a title and something. */
   private val people = LibraryShelf { _ ->
     Column {
-      ShelfTitle("People", "All")
+      ShelfTitle("People", action = "All")
       Row(Modifier.padding(horizontal = 14.dp)) {
         repeat(5) { Surface(Modifier.padding(4.dp).size(76.dp), CircleShape, MaterialTheme.colorScheme.secondaryContainer) { } }
       }

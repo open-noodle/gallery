@@ -52,7 +52,7 @@ internal fun MemoriesOnShelf(core: AppCore, scope: ShelfScope) {
   val lane by memories.lane.collectAsStateWithLifecycle(null)
   if (!isOn) return
   LaunchedEffect(memories, scope) { scope.taps.collect { memories.again() } }
-  ShelfTitle(tr(S.memories), tr(S.all), { scope.open(Route.Memories) }, Modifier.testTag("memories-shelf"))
+  ShelfTitle(tr(S.memories), Modifier.testTag("memories-shelf"), tr(S.all)) { scope.open(Route.Memories) }
   MemoryRow(lane.orEmpty(), stage)
 }
 
