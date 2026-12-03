@@ -10,6 +10,7 @@
     "CoreBackup": ["CoreModel", "CoreAPI", "CoreHTTP", "CSQLite"],
     "GalleryPhotos": ["CoreModel", "CoreAPI", "CoreDevice"],
     "GalleryImages": ["CoreModel", "CoreAPI", "CoreHTTP"],
+    "HomeWidgets": ["CoreModel"],
     "UIMotion": [],
     "GalleryStrings": [],
     "UIDesign": ["GalleryStrings", "UIMotion"],

@@ -1,0 +1,215 @@
+import CoreGraphics
+import CoreModel
+import CryptoKit
+import Foundation
+
+/// A photo the app could put on the shelf, as the database has it now.
+public struct ShelfCandidate: Hashable, Sendable {
+  public enum Visibility: String, Sendable { case timeline, archive, hidden, locked }
+
+  public var id: RemoteId
+  /// Of its content: an edit is another picture.
+  public var version: Int64
+  public var isImage: Bool
+  public var visibility: Visibility?
+  public var isTrashed: Bool
+  /// The signed-in user's own, not a partner's or a space's.
+  public var isOwn: Bool
+  public var isFavorite: Bool
+  /// Of a memory: its title, and the memory a tap opens.
+  public var caption: String?
+  public var memory: RemoteId?
+
+  public init(
+    id: RemoteId, version: Int64 = 0, isImage: Bool = true, visibility: Visibility? = .timeline, isTrashed: Bool = false, isOwn: Bool = true,
+    isFavorite: Bool = false, caption: String? = nil, memory: RemoteId? = nil
+  ) {
+    self.id = id
+    self.version = version
+    self.isImage = isImage
+    self.visibility = visibility
+    self.isTrashed = isTrashed
+    self.isOwn = isOwn
+    self.isFavorite = isFavorite
+    self.caption = caption
+    self.memory = memory
+  }
+}
+
+/// What the app knows, for the shelf. Each answer is as the database has it at that moment.
+public protocol ShelfLibrary: Sendable {
+  func albums() async throws -> [ShelfAlbum]
+  /// Up to `count` photos at random: of the user's timeline, of its favorites, or of an album.
+  func random(_ key: ShelfKey, count: Int) async throws -> [ShelfCandidate]
+  /// Today's memories' photos, in their order. Nil while today's memories are not known (the app has not looked yet).
+  func memories(count: Int) async throws -> [ShelfCandidate]?
+  /// Those of `ids` that are still in `key` (an album's are still in it), as they are now. What is gone is left out.
+  func recheck(_ key: ShelfKey, _ ids: [RemoteId]) async throws -> [ShelfCandidate]
+  /// Decoded: from the device or the server, as the app shows it. `side` is the shorter side wanted.
+  func picture(_ candidate: ShelfCandidate, side: Int) async throws -> CGImage
+}
+
+/// What may be on a home screen, which anyone who picks up the phone sees: never a locked or hidden photo (30.4), nothing in the
+/// trash, still images only, and outside an album the user chose only their own photos, in their timeline.
+public enum ShelfRules {
+  public static func allows(_ photo: ShelfCandidate, in key: ShelfKey) -> Bool {
+    guard photo.isImage, !photo.isTrashed, let visibility = photo.visibility else { return false }
+    switch key {
+    // An album shows what is in it, archived photos too, and those of whoever shares it.
+    case .album: return visibility == .timeline || visibility == .archive
+    case .all, .memories: return visibility == .timeline && photo.isOwn
+    case .favorites: return visibility == .timeline && photo.isOwn && photo.isFavorite
+    }
+  }
+}
+
+/// Writes the shelf, in the app. Preparing fetches and writes pictures; committing writes the shelf that names them. A clear, at
+/// the end of a session, stops a preparation that is under way: nothing it fetches afterwards is written.
+public actor ShelfKeeper {
+  public struct Prepared: Sendable {
+    public let shelf: Shelf
+    let epoch: Int
+  }
+
+  public enum Failure: Error { case cleared }
+
+  public nonisolated let folder: ShelfFolder
+  private let bounds: ShelfBounds
+  private let now: @Sendable () -> Int64
+  private var epoch = 0
+
+  public init(
+    _ folder: ShelfFolder, bounds: ShelfBounds = .standard,
+    now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
+  ) {
+    self.folder = folder
+    self.bounds = bounds
+    self.now = now
+  }
+
+  /// The albums of widgets that asked lately, most recent first, of those there are.
+  func wanted(_ albums: [ShelfAlbum]) -> [RemoteId] {
+    let known = Set(albums.map(\.id)), at = now()
+    return folder.wishes().filter { known.contains($0.key) && at - $0.value < bounds.wishAge }
+      .sorted { $0.value != $1.value ? $0.value > $1.value : $0.key.description < $1.key.description }
+      .prefix(bounds.albums).map(\.key)
+  }
+
+  /// Whether an album a widget is set to has no photos prepared yet.
+  public func isWaiting() -> Bool {
+    guard let shelf = folder.shelf() else { return false }
+    return wanted(shelf.albums).contains { shelf[.album($0)] == nil }
+  }
+
+  public func prepare(_ library: some ShelfLibrary) async throws -> Prepared {
+    let epoch = epoch, before = folder.shelf()
+    let albums = try await library.albums().prefix(bounds.listed).map {
+      ShelfAlbum(id: $0.id, name: String($0.name.prefix(bounds.nameLength)))
+    }
+    var shelf = Shelf(writtenAt: now(), albums: albums)
+    var bytes = 0
+    for key in [ShelfKey.memories, .all, .favorites] + wanted(albums).map(ShelfKey.album) {
+      try Task.checkCancellation()
+      let fresh: [ShelfCandidate]
+      if key == .memories {
+        guard let today = try await library.memories(count: bounds.perSet * 2) else {
+          // What there was stays until it is known, as far as it may still be shown.
+          if let old = before?[key] { shelf[key] = ShelfSet(try await still(old.photos, key, library), isIncomplete: old.isIncomplete) }
+          continue
+        }
+        fresh = today
+      } else {
+        fresh = try await library.random(key, count: bounds.perSet * 2)
+      }
+      var photos: [ShelfPhoto] = [], failed = false
+      for candidate in fresh where photos.count < bounds.perSet && ShelfRules.allows(candidate, in: key) {
+        guard !photos.contains(where: { $0.id == candidate.id }) else { continue }
+        do {
+          let (photo, size) = try await put(candidate, library, epoch: epoch, budget: bounds.bytes - bytes)
+          photos.append(photo)
+          bytes += size
+        } catch is CancellationError {
+          throw CancellationError()
+        } catch Failure.cleared {
+          throw Failure.cleared
+        } catch {
+          failed = true
+        }
+      }
+      // The server did not answer: what was there stays, if it may still be shown. A memory's title is of its day, so it does not.
+      if failed, photos.count < bounds.perSet, key != .memories, let old = before?[key]?.photos, !old.isEmpty {
+        for photo in try await still(old, key, library) where photos.count < bounds.perSet && !photos.contains(where: { $0.id == photo.id }) {
+          photos.append(photo)
+          bytes += folder.size(photo.file)
+        }
+      }
+      shelf[key] = ShelfSet(photos, isIncomplete: failed)
+    }
+    return Prepared(shelf: shelf, epoch: epoch)
+  }
+
+  /// Those of `photos` that may still be shown in `key`, with their pictures.
+  private func still(_ photos: [ShelfPhoto], _ key: ShelfKey, _ library: some ShelfLibrary) async throws -> [ShelfPhoto] {
+    let allowed = Set(try await library.recheck(key, photos.map(\.id)).filter { ShelfRules.allows($0, in: key) }.map(\.id))
+    return photos.filter { allowed.contains($0.id) && folder.has($0.file) }
+  }
+
+  /// Writes it, unless the session ended since it was prepared.
+  public func commit(_ prepared: Prepared, language: String? = nil) throws {
+    guard prepared.epoch == epoch else { throw Failure.cleared }
+    try folder.write(prepared.shelf)
+    if let language { try folder.setLanguage(language) }
+    folder.prune(keeping: prepared.shelf.files)
+  }
+
+  /// Takes off what may no longer be shown (locked, hidden, trashed, gone from its album) without fetching anything. True: it
+  /// changed.
+  @discardableResult
+  public func sweep(_ library: some ShelfLibrary) async throws -> Bool {
+    let epoch = epoch
+    guard var shelf = folder.shelf() else { return false }
+    var changed = false
+    for (name, set) in shelf.sets {
+      guard let key = ShelfKey(name: name) else { continue }
+      let still = Set(try await library.recheck(key, set.photos.map(\.id)).filter { ShelfRules.allows($0, in: key) }.map(\.id))
+      let kept = set.photos.filter { still.contains($0.id) }
+      if kept.count != set.photos.count {
+        shelf[key]?.photos = kept
+        changed = true
+      }
+    }
+    guard changed else { return false }
+    guard epoch == self.epoch else { throw Failure.cleared }
+    try folder.write(shelf)
+    folder.prune(keeping: shelf.files)
+    return true
+  }
+
+  /// The account's shelf, pictures and wishes are gone, and whatever is being prepared is not written.
+  public func clear() throws {
+    epoch += 1
+    try folder.clear()
+  }
+
+  /// The picture, written now unless a clear came first, or as it already is. Its size counts against `budget`.
+  private func put(_ candidate: ShelfCandidate, _ library: some ShelfLibrary, epoch: Int, budget: Int) async throws -> (ShelfPhoto, Int) {
+    let name = Self.file(candidate)
+    let link = candidate.memory.map(ShelfLink.memory) ?? .photo(candidate.id)
+    let photo = ShelfPhoto(id: candidate.id, file: name, caption: candidate.caption.map { String($0.prefix(bounds.nameLength)) }, link: link)
+    if folder.has(name) { return (photo, folder.size(name)) }
+    let image = try await library.picture(candidate, side: bounds.side)
+    guard let data = ShelfPictures.encode(image, bounds), data.count <= budget else { throw ShelfError.tooLarge }
+    // Nothing waits between the check and the write: a clear runs before or after both.
+    guard epoch == self.epoch else { throw Failure.cleared }
+    try folder.write(data, name)
+    return (photo, data.count)
+  }
+
+  /// Of the photo and its content, so that an edit is fetched again; nothing in it says whose it is.
+  static func file(_ candidate: ShelfCandidate) -> String {
+    let digest = SHA256.hash(data: Data("\(candidate.id) \(candidate.version)".utf8))
+    return digest.prefix(16).map { String(format: "%02x", $0) }.joined() + ".jpg"
+  }
+}
+
+enum ShelfError: Error { case tooLarge }

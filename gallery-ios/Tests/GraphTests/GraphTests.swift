@@ -70,6 +70,34 @@ struct GraphTests {
     }
   }
 
+  /// Spec 4.1: an extension sees CoreModel, CoreHTTP and one small shared target of its own, which sees no more than they do.
+  static let extensionTargets: [String: String] = ["Widgets": "HomeWidgets"]
+
+  static func extensionViolations(_ name: String, source: String) -> [String] {
+    let allowed = Set(["CoreModel", "CoreHTTP"] + [extensionTargets[name]].compactMap { $0 })
+    return imports(source).filter { (graph.modules[$0] != nil || graph.c[$0] != nil) && !allowed.contains($0) }
+  }
+
+  @Test func extensionsSeeLittle() throws {
+    for shared in Self.extensionTargets.values {
+      #expect(Set(Self.graph.modules[shared] ?? ["?"]).isSubset(of: ["CoreModel", "CoreHTTP"]), "\(shared)")
+      #expect(!Self.graph.modules.contains { $0.value.contains(shared) }, "\(shared) is the extension's, no module builds on it")
+    }
+    var files = 0
+    for name in ["Widgets", "Share", "BackgroundUpload"] {
+      let walk = FileManager.default.enumerator(at: Self.root.appendingPathComponent("Extensions/\(name)"), includingPropertiesForKeys: nil)
+      for case let file as URL in try #require(walk) where file.pathExtension == "swift" {
+        files += 1
+        let found = Self.extensionViolations(name, source: try String(contentsOf: file, encoding: .utf8))
+        #expect(found.isEmpty, "\(name)/\(file.lastPathComponent) imports \(found)")
+      }
+    }
+    #expect(files >= 3)
+    #expect(Self.extensionViolations("Widgets", source: "import HomeWidgets\nimport WidgetKit\nimport CoreModel").isEmpty)
+    #expect(Self.extensionViolations("Widgets", source: "import CoreDB") == ["CoreDB"])
+    #expect(Self.extensionViolations("Share", source: "import HomeWidgets") == ["HomeWidgets"])
+  }
+
   @Test func theCheckCanFail() {
     #expect(Self.violations(module: "CoreModel", source: "import UIKit") == ["UIKit"])
     #expect(Self.violations(module: "CoreDevice", source: "import Foundation\nimport Photos\n") == ["Photos"])
