@@ -19,11 +19,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -31,8 +32,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,7 +64,11 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -263,25 +266,34 @@ private fun Description(synced: String, edit: EditState?, key: Any?, save: (Stri
   }
   LaunchedEffect(synced) { if (!focused && draft?.trim() == synced.trim()) draft = null }
   if (edit == null) {
-    Text(synced, Modifier.padding(top = 12.dp).fillMaxWidth().copies(synced).testTag("details-description"), fontSize = 16.sp, lineHeight = 22.sp)
+    Text(
+      synced, Modifier.padding(top = 12.dp).fillMaxWidth().copies(synced).testTag("details-description"),
+      style = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Content),
+    )
     return
   }
-  TextField(
+  val colors = MaterialTheme.colorScheme
+  val enabled = edit == EditState.Allowed
+  val hint = tr(S.add_a_description)
+  BasicTextField(
     text, { draft = it },
-    Modifier.padding(top = 4.dp).fillMaxWidth().testTag("details-description").onFocusChanged {
-      if (focused && !it.isFocused) leave()
-      focused = it.isFocused
-    },
-    enabled = edit == EditState.Allowed,
-    placeholder = { Text(tr(S.add_a_description)) },
-    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+    Modifier.padding(top = 12.dp).fillMaxWidth().heightIn(min = 48.dp).testTag("details-description").semantics { if (text.isEmpty()) contentDescription = hint }
+      .onFocusChanged {
+        if (focused && !it.isFocused) leave()
+        focused = it.isFocused
+      },
+    enabled = enabled,
+    textStyle = MaterialTheme.typography.bodyLarge.copy(color = if (enabled) colors.onSurface else colors.onSurface.copy(alpha = .6f), textDirection = TextDirection.Content),
+    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
     // Leaving the field saves it.
     keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
-    colors = TextFieldDefaults.colors(
-      focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
-      focusedIndicatorColor = MaterialTheme.colorScheme.primary, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
-    ),
-    textStyle = MaterialTheme.typography.bodyLarge,
+    cursorBrush = SolidColor(colors.primary),
+    decorationBox = { field ->
+      Box(Modifier.padding(vertical = 4.dp)) {
+        if (text.isEmpty()) Text(hint, color = colors.onSurfaceVariant.copy(alpha = if (enabled) 1f else .5f), style = MaterialTheme.typography.bodyLarge)
+        field()
+      }
+    },
   )
 }
 
@@ -304,7 +316,7 @@ private fun PeopleStrip(people: List<Person>, taken: ZonedDateTime, source: Deta
       val age = person.birthDate?.let { ageAt(it, taken.toLocalDate()) }?.let { ageText(it) }
       val name = person.name.ifBlank { tr(S.add_a_name) }
       Column(
-        Modifier.width(76.dp).clip(RoundedCornerShape(16.dp)).clickable(enabled = source.canOpen(route), role = Role.Button) { source.open(route) }
+        Modifier.widthIn(min = 76.dp, max = 128.dp).clip(RoundedCornerShape(16.dp)).clickable(enabled = source.canOpen(route), role = Role.Button) { source.open(route) }
           .padding(vertical = 4.dp).semantics(mergeDescendants = true) { contentDescription = listOfNotNull(person.name.ifBlank { null }, age).joinToString(", ").ifEmpty { name } },
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
@@ -315,7 +327,7 @@ private fun PeopleStrip(people: List<Person>, taken: ZonedDateTime, source: Deta
           name, Modifier.padding(top = 5.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
           color = if (person.hasName) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
         )
-        age?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1) }
+        age?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, textAlign = TextAlign.Center) }
       }
     }
   }
@@ -351,7 +363,7 @@ private fun Location(exif: PhotoExif?, edit: EditState?, source: DetailsSource, 
     Row(Modifier.padding(start = 18.dp, end = 6.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f).copies(coordinates(at))) {
         placeName(exif)?.let { Text(it, fontWeight = FontWeight.SemiBold) }
-        Text(coordinates(at), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
+        Text(coordinates(at), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr))
       }
       if (edit != null) IconButton(onEdit, Modifier.testTag("details-edit-location"), enabled = edit == EditState.Allowed) {
         Icon(ViewerIcons.Edit, tr(S.edit_location))
@@ -385,7 +397,7 @@ private fun Fact(icon: androidx.compose.ui.graphics.vector.ImageVector, title: S
     Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     Column(Modifier.padding(start = 16.dp)) {
       Text(title, fontWeight = FontWeight.Medium)
-      sub?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium) }
+      sub?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.ContentOrLtr)) }
     }
   }
 }
