@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.collections.spaces
 
+import de.opennoodle.gallery.feature.collections.ResourceIds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -116,7 +117,7 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
       }
       Box {
         BarIcon(CollectionIcons.More, tr(S.options), "space-menu") { menu = true }
-        DropdownMenu(menu, { menu = false }) {
+        DropdownMenu(menu, { menu = false }, ResourceIds) {
           fun pick(then: () -> Unit) = { menu = false; then() }
           MenuEntry(
             tr(if (space.showsInTimeline) S.spaces_hide_from_timeline else S.spaces_show_on_timeline), if (space.showsInTimeline) Icons.Hide else Icons.Show,

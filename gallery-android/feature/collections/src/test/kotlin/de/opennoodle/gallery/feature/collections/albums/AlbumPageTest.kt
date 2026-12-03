@@ -227,6 +227,25 @@ class AlbumPageTest {
   }
 
   @Test
+  fun `an album that is not here before a sync came is on its way, after it gone`() {
+    val synced = MutableStateFlow(false)
+    collections.showAlbum(null, alps)
+    compose.setContent {
+      Window {
+        val scope = rememberCoroutineScope()
+        val model = androidx.compose.runtime.remember { AlbumModel(scope, collections, mutations, timelines, MutableStateFlow(context()), alps, synced = synced) }
+        AlbumPage(model, collections, PlainGrid, NoPictures, CollectionHooks({})) { left++ }
+      }
+    }
+    compose.onAllNodesWithTag("album-gone").assertCountEquals(0)
+    collections.showAlbum(details(album("Alps"), "me" to AlbumRole.Owner))
+    compose.onNodeWithTag("album-header").assertIsDisplayed()
+    collections.showAlbum(null, alps)
+    synced.value = true
+    compose.onNodeWithTag("album-gone").assertIsDisplayed()
+  }
+
+  @Test
   fun `an empty album offers to add photos to who may`() {
     timelines.states[TimelineScope.Album(alps)] = MutableStateFlow(TimelineState.Ready(FakeTimelines.snapshot(0)))
     show()

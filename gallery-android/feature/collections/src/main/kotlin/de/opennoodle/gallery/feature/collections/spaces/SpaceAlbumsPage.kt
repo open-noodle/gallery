@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.collections.spaces
 
+import de.opennoodle.gallery.feature.collections.ResourceIds
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -261,7 +262,7 @@ private fun SortMenu(mode: SpaceAlbumSortMode, reverse: Boolean, onChoose: (Spac
   var isOpen by rememberSaveable { mutableStateOf(false) }
   Box {
     BarIcon(CollectionIcons.Sort, tr(S.sort_albums_by), "space-albums-sort") { isOpen = true }
-    DropdownMenu(isOpen, { isOpen = false }) {
+    DropdownMenu(isOpen, { isOpen = false }, ResourceIds) {
       for (one in SpaceAlbumSortMode.entries) DropdownMenuItem(
         { Text(spaceAlbumSortLabel(one)) }, { isOpen = false; onChoose(one) }, Modifier.testTag("space-albums-sort:${one.name}"),
         leadingIcon = { if (one == mode) Icon(Icons.Check, null) else Box(Modifier.size(24.dp)) },
@@ -302,7 +303,7 @@ private fun FolderCard(folder: SpaceFolder, count: Int, cover: RemoteId?, pictur
     Box {
       Thumbnail(cover, pictures, RoundedCornerShape(22.dp), Modifier.fillMaxWidth().aspectRatio(1f))
       Icon(CollectionIcons.Folder, null, Modifier.align(Alignment.TopStart).padding(10.dp), tint = androidx.compose.ui.graphics.Color.White)
-      DropdownMenu(menu, { menu = false }) {
+      DropdownMenu(menu, { menu = false }, ResourceIds) {
         DropdownMenuItem({ Text(labels[0]) }, { menu = false; onAsk(Asked.Rename(folder.id.toString())) }, Modifier.testTag("folder-rename"))
         DropdownMenuItem({ Text(labels[1]) }, { menu = false; onAsk(Asked.Move(folder.id.toString(), null)) }, Modifier.testTag("folder-move"))
         DropdownMenuItem({ Text(labels[2]) }, { menu = false; onAsk(Asked.DeleteFolder(folder.id.toString())) }, Modifier.testTag("folder-delete"))
@@ -326,7 +327,7 @@ private fun AlbumCard(album: SpaceAlbum, path: String?, pictures: CollectionPict
     Box {
       Thumbnail(album.cover?.ref?.remote, pictures, RoundedCornerShape(22.dp), Modifier.fillMaxWidth().aspectRatio(1f))
       if (hidden) Icon(Icons.Hide, tr(S.space_albums_hidden), Modifier.align(Alignment.TopEnd).padding(10.dp).size(20.dp), tint = androidx.compose.ui.graphics.Color.White)
-      DropdownMenu(menu, { menu = false }) {
+      DropdownMenu(menu, { menu = false }, ResourceIds) {
         SpaceAlbumEntries(album, state, model, say, scope, { menu = false }, { onAsk(Asked.Unlink(album.id.toString())) }) { onAsk(Asked.Move(null, album.id.toString())) }
       }
     }

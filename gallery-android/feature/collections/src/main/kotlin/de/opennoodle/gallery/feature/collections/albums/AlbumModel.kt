@@ -43,7 +43,7 @@ import kotlinx.coroutines.flow.stateIn
 
 @Immutable
 class AlbumState(
-  /** Null while it is read, and when it is not here: not synced yet, or gone ([isRead]). */
+  /** Null while it is read or on its way here, and when it is gone ([isRead]). */
   val details: AlbumDetails? = null,
   val isRead: Boolean = false,
   val context: CollectionContext = CollectionContext(null),
@@ -70,10 +70,13 @@ class AlbumModel(
   val album: RemoteId,
   account: () -> AccountKey? = { null },
   files: SelectionFiles? = null,
+  /** A whole sync has come since the page was opened: an album that is not here now is gone, and not only on its way. */
+  synced: Flow<Boolean> = flowOf(true),
 ) {
   val photos = ScopePhotos(scope, timelines, TimelineScope.Album(album), account, files)
 
-  private val details = collections.album(album).map { it to true }.onStart { emit(null to false) }
+  private val details = combine(collections.album(album), synced) { details, synced -> details to (details != null || synced) }
+    .onStart { emit(null to false) }
 
   private val links: Flow<ServerListState<List<AlbumLink>>> = combine(details, context) { (details, _), context ->
     details?.album?.role == de.opennoodle.gallery.core.model.AlbumRole.Owner && Capability.SpaceAlbums in context.capabilities

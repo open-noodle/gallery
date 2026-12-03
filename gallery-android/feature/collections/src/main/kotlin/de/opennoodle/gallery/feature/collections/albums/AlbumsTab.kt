@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.collections.albums
 
+import de.opennoodle.gallery.feature.collections.ResourceIds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -274,7 +275,7 @@ private fun SortButton(mode: AlbumSortMode, reverse: Boolean, onChoose: (AlbumSo
       Icon(CollectionIcons.Sort, null, Modifier.size(18.dp))
       Text(now, Modifier.padding(start = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    DropdownMenu(isOpen, { isOpen = false }) {
+    DropdownMenu(isOpen, { isOpen = false }, ResourceIds) {
       for (one in AlbumSortMode.entries) DropdownMenuItem(
         { Text(sortLabel(one)) },
         {

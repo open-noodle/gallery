@@ -29,6 +29,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -71,7 +73,7 @@ fun UserPicker(
   var problem by rememberSaveable { mutableStateOf<String?>(null) }
   val scope = rememberCoroutineScope()
   Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-    CollectionPage(title, onDismiss, Modifier.testTag("user-picker")) {
+    CollectionPage(title, onDismiss, Modifier.semantics { testTagsAsResourceId = true }.testTag("user-picker")) {
       when (val content = listed.content()) {
         Content.Loading -> SkeletonRows(56.dp)
         is Content.Missing -> MissingNote(content.error, tr(S.scaffold_body_error_occurred), { scope.launch { users.refresh() } })

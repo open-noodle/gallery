@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.collections.albums
 
+import de.opennoodle.gallery.feature.collections.ResourceIds
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -126,7 +127,7 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
       }
       if (album != null) Box {
         BarIcon(CollectionIcons.More, tr(S.album_options), "album-menu") { menu = true }
-        DropdownMenu(menu, { menu = false }) {
+        DropdownMenu(menu, { menu = false }, ResourceIds) {
           fun pick(then: () -> Unit) = { menu = false; then() }
           MenuEntry(tr(S.edit_album), CollectionIcons.Edit, "menu-edit", state.access(AlbumOperation.Edit), pick { dialog = AlbumDialog.Edit })
           MenuEntry(tr(S.add_photos), CollectionIcons.AddPhoto, "menu-add-photos", state.access(AlbumOperation.AddPhotos), pick { hooks.open(Route.AddPhotos(album = album.id)) })

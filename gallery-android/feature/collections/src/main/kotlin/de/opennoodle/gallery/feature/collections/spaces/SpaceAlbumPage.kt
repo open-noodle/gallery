@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.collections.spaces
 
+import de.opennoodle.gallery.feature.collections.ResourceIds
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,7 +95,7 @@ fun SpaceAlbumPage(
       }
       Box {
         BarIcon(CollectionIcons.More, tr(S.options), "space-album-menu") { menu = true }
-        DropdownMenu(menu, { menu = false }) {
+        DropdownMenu(menu, { menu = false }, ResourceIds) {
           SpaceAlbumEntries(shown, state, model, ::say, scope, { menu = false }, { unlinking = true }, null)
         }
       }

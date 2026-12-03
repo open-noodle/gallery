@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.collections.spaces
 
+import de.opennoodle.gallery.feature.collections.ResourceIds
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -269,7 +270,7 @@ private fun SortButton(mode: SpaceSortMode, reverse: Boolean, onChoose: (SpaceSo
       Icon(CollectionIcons.Sort, null, Modifier.size(18.dp))
       Text(tr(S.sort_by_label, "label" to now), Modifier.padding(start = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    DropdownMenu(isOpen, { isOpen = false }) {
+    DropdownMenu(isOpen, { isOpen = false }, ResourceIds) {
       for (one in SpaceSortMode.entries) DropdownMenuItem(
         { Text(spaceSortLabel(one)) },
         {
@@ -357,7 +358,7 @@ private fun SpaceCard(space: Space, state: SpacesState, pictures: CollectionPict
         if (space.members.size > 4) Text("+${space.members.size - 4}", Modifier.padding(start = 12.dp), color = Color.White, style = MaterialTheme.typography.labelLarge)
       }
     }
-    DropdownMenu(isOpen, { isOpen = false }) {
+    DropdownMenu(isOpen, { isOpen = false }, ResourceIds) {
       if (SpaceOperation.Edit in menu) DropdownMenuItem({ Text(editLabel) }, { isOpen = false; onEdit() }, Modifier.testTag("card-edit"), leadingIcon = { Icon(CollectionIcons.Edit, null) })
       if (SpaceOperation.Delete in menu) DropdownMenuItem({ Text(deleteLabel) }, { isOpen = false; onDelete() }, Modifier.testTag("card-delete"), leadingIcon = { Icon(CollectionIcons.Delete, null) })
     }

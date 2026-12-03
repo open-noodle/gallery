@@ -1,5 +1,6 @@
 package de.opennoodle.gallery.feature.collections.spaces
 
+import de.opennoodle.gallery.feature.collections.ResourceIds
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -206,7 +207,7 @@ private fun MemberRow(
 
 @Composable
 private fun RoleMenu(current: SpaceRole?, actions: Set<MemberAction>, onDismiss: () -> Unit, onChoose: (SpaceRole) -> Unit) {
-  DropdownMenu(true, onDismiss) {
+  DropdownMenu(true, onDismiss, ResourceIds) {
     for ((role, action) in listOf(SpaceRole.Editor to MemberAction.MakeEditor, SpaceRole.Viewer to MemberAction.MakeViewer)) {
       if (action !in actions) continue
       DropdownMenuItem(

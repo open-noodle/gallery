@@ -115,12 +115,19 @@ class CollectionsTest(private val variant: String, private val server: Int) {
     // Whatever comes between: a warning to confirm, and after the first sign-in what backup needs, which is not tested here.
     val deadline = System.currentTimeMillis() + TIMEOUT * 3
     while (System.currentTimeMillis() < deadline) {
-      val shown = device.wait(Until.findObject(By.res(java.util.regex.Pattern.compile("signed-in|not-now|confirm"))), TIMEOUT) ?: continue
+      val shown = device.wait(Until.findObject(By.res(java.util.regex.Pattern.compile("signed-in|not-now|confirm"))), 3_000)
+      if (shown == null) {
+        // The question may lie below the keyboard, or below what is said of an older server.
+        if (device.findObject(By.res("plain-http")) != null) device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 20)
+        continue
+      }
       if (shown.resourceName == "signed-in") return
       runCatching { shown.click() }
       device.waitForIdle()
     }
-    tag("signed-in")
+    val seen = device.findObjects(By.res(java.util.regex.Pattern.compile(".+"))).mapNotNull { runCatching { it.resourceName }.getOrNull() }
+    val words = device.findObjects(By.text(java.util.regex.Pattern.compile(".+"))).mapNotNull { runCatching { it.text }.getOrNull() }
+    throw AssertionError("not signed in; shown: $seen $words")
   }
 
   @After

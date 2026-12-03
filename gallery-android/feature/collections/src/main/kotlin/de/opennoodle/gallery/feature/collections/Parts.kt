@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -81,6 +82,9 @@ import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
+
+/** A menu is a window of its own, which does not inherit test tags as resource ids: end-to-end tests find their entries by them. */
+internal val ResourceIds: Modifier = Modifier.semantics { testTagsAsResourceId = true }
 
 /** Pictures of what is known by its id. Null for what cannot be had now. */
 @Stable

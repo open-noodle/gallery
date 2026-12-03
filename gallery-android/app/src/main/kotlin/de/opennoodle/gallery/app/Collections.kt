@@ -11,6 +11,7 @@ import de.opennoodle.gallery.core.api.AssetFacts
 import de.opennoodle.gallery.core.api.CollectionContext
 import de.opennoodle.gallery.core.rest.links.LinkDraft
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import de.opennoodle.gallery.core.api.CollectionTarget
 import de.opennoodle.gallery.core.model.Navigation
@@ -61,7 +62,13 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
   }
   when (route) {
     is Route.Album -> {
-      val album = remember(core, route) { AlbumModel(scope, core.collections, core.mutations, core.timelines, core.collectionContext, route.id, core.accountKey, core.selections) }
+      val album = remember(core, route) {
+        // One that was just made, or a link to one, may not have been synced yet: a sync is asked for, and only after it is it gone.
+        val opened = System.currentTimeMillis()
+        core.sync.request()
+        val synced = core.sync.status.map { (it.completedAt ?: 0) >= opened }
+        AlbumModel(scope, core.collections, core.mutations, core.timelines, core.collectionContext, route.id, core.accountKey, core.selections, synced)
+      }
       AlbumPage(album, core.collections, core.photoGrid, pictures, hooks, leave)
     }
     is Route.Space -> SpacePage(space(route.id), core.collections, core.photoGrid, pictures, hooks, leave)
