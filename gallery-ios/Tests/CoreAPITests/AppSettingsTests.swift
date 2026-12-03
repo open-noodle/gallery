@@ -44,6 +44,10 @@ struct AppSettingsTests {
       $0.originalVideo = true
       $0.dataSaver = false
       $0.videosStartMuted = true
+      $0.slideshowRepeat = false
+      $0.slideshowSeconds = 20
+      $0.slideshowLook = .cover
+      $0.slideshowDirection = .shuffle
       $0.troubleshooting = true
       $0.whatsNewSeen = "5.6.0"
     }
@@ -96,6 +100,30 @@ struct AppSettingsTests {
       #expect("\(a.value)" != "\(b.value)", "\(a.label ?? "")")
     }
     #expect(AppSettings().viewer == ViewerSettings())
+  }
+
+  /// 37.1: Flutter's defaults, each damaged one its default alone, and seconds only those the slider offers.
+  @Test func theSlideshowStartsAsFluttersAndKeepsToItsSteps() {
+    let standard = AppSettings().slideshow
+    #expect(standard.repeats && standard.seconds == 5 && standard.look == .blurred && standard.direction == .forward)
+    let kept = AppSettingsPort(Store(
+      #"{"slideshowRepeat":false,"slideshowSeconds":"ten","slideshowLook":"sepia","slideshowDirection":"backward"}"#
+    )).value.slideshow
+    #expect(!kept.repeats && kept.seconds == 5 && kept.look == .blurred && kept.direction == .backward)
+    for (written, read) in [(0, 5), (-40, 5), (7, 5), (8, 10), (29, 30), (300, 30), (15, 15)] {
+      let kept = AppSettingsPort(Store("{\"slideshowSeconds\":\(written)}")).value
+      // Read in, and read out: what the settings screen shows is one of its steps too.
+      #expect(kept.slideshowSeconds == read && kept.slideshow.seconds == read, "\(written)")
+    }
+    var settings = AppSettings()
+    settings.slideshowRepeat = false
+    settings.slideshowSeconds = 25
+    settings.slideshowLook = .contain
+    settings.slideshowDirection = .shuffle
+    // Nothing of the slideshow's is left at its default by the mapping.
+    for (a, b) in zip(Mirror(reflecting: settings.slideshow).children, Mirror(reflecting: SlideshowSettings()).children) {
+      #expect("\(a.value)" != "\(b.value)", "\(a.label ?? "")")
+    }
   }
 
   @Test func whatChangesNothingWritesNothing() {

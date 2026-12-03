@@ -65,6 +65,12 @@ public struct AppSettings: Hashable, Sendable {
   /// Videos start muted until the sound button is used; otherwise they follow the silent switch (spec 4.7).
   public var videosStartMuted = false
 
+  // The slideshow (37.1), with the Flutter app's defaults.
+  public var slideshowRepeat = true
+  public var slideshowSeconds = 5
+  public var slideshowLook = SlideshowLook.blurred
+  public var slideshowDirection = SlideshowDirection.forward
+
   /// Offers the troubleshooting page of a photo (23.5); off, as in the Flutter app.
   public var troubleshooting = false
   /// The release of the last What's new shown or skipped (29.3). Nil: none was.
@@ -79,6 +85,7 @@ extension AppSettings: Codable {
     case storageIndicator, spaceBadges, thumbnailLimit, previewLimit, albumSort, albumSortReverse, albumGrid, spaceSort, spaceSortReverse
     case spaceAlbumSort, spaceAlbumSortReverse, cleanupPrefs
     case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted
+    case slideshowRepeat, slideshowSeconds, slideshowLook, slideshowDirection
     case troubleshooting, whatsNewSeen
   }
 
@@ -115,6 +122,10 @@ extension AppSettings: Codable {
     originalVideo = read(.originalVideo, standard.originalVideo)
     dataSaver = read(.dataSaver, standard.dataSaver)
     videosStartMuted = read(.videosStartMuted, standard.videosStartMuted)
+    slideshowRepeat = read(.slideshowRepeat, standard.slideshowRepeat)
+    slideshowSeconds = SlideshowSettings.offered(read(.slideshowSeconds, standard.slideshowSeconds))
+    slideshowLook = SlideshowLook(rawValue: read(.slideshowLook, "")) ?? standard.slideshowLook
+    slideshowDirection = SlideshowDirection(rawValue: read(.slideshowDirection, "")) ?? standard.slideshowDirection
     troubleshooting = read(.troubleshooting, standard.troubleshooting)
     // What's new takes a release it cannot read as none seen.
     whatsNewSeen = read(.whatsNewSeen, standard.whatsNewSeen)
@@ -151,6 +162,10 @@ extension AppSettings: Codable {
     try box.encode(originalVideo, forKey: .originalVideo)
     try box.encode(dataSaver, forKey: .dataSaver)
     try box.encode(videosStartMuted, forKey: .videosStartMuted)
+    try box.encode(slideshowRepeat, forKey: .slideshowRepeat)
+    try box.encode(slideshowSeconds, forKey: .slideshowSeconds)
+    try box.encode(slideshowLook.rawValue, forKey: .slideshowLook)
+    try box.encode(slideshowDirection.rawValue, forKey: .slideshowDirection)
     try box.encode(troubleshooting, forKey: .troubleshooting)
     try box.encodeIfPresent(whatsNewSeen, forKey: .whatsNewSeen)
   }
@@ -169,6 +184,18 @@ extension AppSettings {
     viewer.preferRemote = preferRemote
     viewer.startsMuted = videosStartMuted
     return viewer
+  }
+}
+
+extension AppSettings {
+  /// What the slideshow reads of them, at every photo, so that a change counts from the next one.
+  public var slideshow: SlideshowSettings {
+    var slideshow = SlideshowSettings()
+    slideshow.repeats = slideshowRepeat
+    slideshow.seconds = SlideshowSettings.offered(slideshowSeconds)
+    slideshow.look = slideshowLook
+    slideshow.direction = slideshowDirection
+    return slideshow
   }
 }
 
