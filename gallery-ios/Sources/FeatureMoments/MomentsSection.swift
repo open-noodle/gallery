@@ -132,6 +132,7 @@ private struct Moment: View {
         .frame(width: side, height: side)
         Text(time).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
       }
+      .accessibilityHidden(true)
     }
     .buttonStyle(.plain)
     .accessibilityElement(children: .ignore)

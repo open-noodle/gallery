@@ -9,8 +9,10 @@ import UIMotion
 import UITimeline
 
 /// What the scene is drawn from: the photo's preview, its depth map made ready, and the plane that stays still.
-public struct SpatialSource: @unchecked Sendable {
-  public let image: CGImage
+public struct SpatialSource: Sendable {
+  /// The preview as 8-bit RGBA in sRGB, whatever form it was decoded in: the GPU takes these bytes as they are.
+  public let pixels: [UInt8]
+  public let imageWidth: Int, imageHeight: Int
   public let depth: [UInt8]
   public let width: Int, height: Int
   /// 0 to 1 (`SpatialDepth.subject`).
@@ -164,7 +166,21 @@ public struct SpatialHooks {
     guard drawn else { return nil }
     let focus = SpatialDepth.subject(grey)
     let depth = SpatialDepth.dilate(grey, width: w, height: h, radius: SpatialDepth.dilation)
-    return SpatialSource(image: picture, depth: depth, width: w, height: h, focus: focus)
+    let scale = min(1, 2048 / Double(max(picture.width, picture.height, 1)))
+    let iw = max(1, Int(Double(picture.width) * scale)), ih = max(1, Int(Double(picture.height) * scale))
+    var rgba = [UInt8](repeating: 0, count: iw * ih * 4)
+    let painted = rgba.withUnsafeMutableBytes { buffer -> Bool in
+      guard let space = CGColorSpace(name: CGColorSpace.sRGB),
+        let context = CGContext(
+          data: buffer.baseAddress, width: iw, height: ih, bitsPerComponent: 8, bytesPerRow: iw * 4, space: space,
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
+      else { return false }
+      context.interpolationQuality = .high
+      context.draw(picture, in: CGRect(x: 0, y: 0, width: iw, height: ih))
+      return true
+    }
+    guard painted else { return nil }
+    return SpatialSource(pixels: rgba, imageWidth: iw, imageHeight: ih, depth: depth, width: w, height: h, focus: focus)
   }
 }
 

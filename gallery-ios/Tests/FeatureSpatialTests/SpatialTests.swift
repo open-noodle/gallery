@@ -356,7 +356,7 @@ struct SpatialPoseTests {
   @Test func theMapIsMadeReady() throws {
     let picture = try #require(Self.picture()), png = try #require(Self.png())
     let made = try #require(SpatialScenes.prepare(picture, png))
-    #expect(made.width == 4 && made.height == 2)
+    #expect(made.width == 4 && made.height == 2 && made.imageWidth == 4 && made.imageHeight == 2 && made.pixels.count == 32)
     #expect(made.depth.count == 8 && made.depth.allSatisfy { $0 >= 245 }, "dilated by three: the near side covers four pixels")
     #expect(abs(made.focus - 225 / 255) < 0.02, "the still plane of the map as sent, not of the dilated one")
   }

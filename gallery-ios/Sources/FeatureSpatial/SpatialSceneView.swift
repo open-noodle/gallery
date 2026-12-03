@@ -159,22 +159,28 @@ import UIMotion
     describe.fragmentFunction = fragment
     describe.colorAttachments[0].pixelFormat = .bgra8Unorm
     guard let pipeline = try? device.makeRenderPipelineState(descriptor: describe),
-      let image = try? MTKTextureLoader(device: device).newTexture(
-        cgImage: source.image, options: [.SRGB: false, .textureUsage: MTLTextureUsage.shaderRead.rawValue])
+      let image = Self.texture(device, .rgba8Unorm, source.pixels, source.imageWidth, source.imageHeight, perPixel: 4),
+      let depth = Self.texture(device, .r8Unorm, source.depth, source.width, source.height, perPixel: 1)
     else { return nil }
-    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: source.width, height: source.height, mipmapped: false)
-    d.usage = .shaderRead
-    guard let depth = device.makeTexture(descriptor: d) else { return nil }
-    source.depth.withUnsafeBytes { bytes in
-      guard let base = bytes.baseAddress else { return }
-      depth.replace(region: MTLRegionMake2D(0, 0, source.width, source.height), mipmapLevel: 0, withBytes: base, bytesPerRow: source.width)
-    }
     self.device = device
     self.queue = queue
     self.pipeline = pipeline
     self.image = image
     self.depth = depth
     focus = Float(source.focus)
+  }
+
+  private static func texture(
+    _ device: any MTLDevice, _ format: MTLPixelFormat, _ bytes: [UInt8], _ w: Int, _ h: Int, perPixel: Int
+  ) -> (any MTLTexture)? {
+    guard bytes.count == w * h * perPixel else { return nil }
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: w, height: h, mipmapped: false)
+    d.usage = .shaderRead
+    guard let t = device.makeTexture(descriptor: d) else { return nil }
+    bytes.withUnsafeBytes { b in
+      if let base = b.baseAddress { t.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: base, bytesPerRow: w * perPixel) }
+    }
+    return t
   }
 
   func draw(in view: MTKView, at p: (x: Double, y: Double)) {
