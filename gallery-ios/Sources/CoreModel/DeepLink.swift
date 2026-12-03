@@ -9,20 +9,27 @@ public enum DeepLink: Hashable, Sendable {
 
 /// Same links as the Flutter app's `DeepLinkService.handleScheme`: the destination is the URI's host, its id a query
 /// parameter. Whether the id exists is for the destination to find out. The preview registers only its own scheme
-/// (spec, finding 13); the others are parsed so that they work once this app may have them.
+/// (spec, finding 13); the others are parsed so that they work once this app may have them. A web address is followed only
+/// on the two hosts both apps claim, or on the signed-in server's own address (31.3): a link to another server is not this
+/// account's, whatever its path says.
 public enum DeepLinkParser {
   private static let schemes: Set<String> = ["immich", "noodle-gallery", "noodle-gallery-preview"]
 
-  public static func parse(_ link: String, signedIn: Bool) -> DeepLink {
-    guard let route = route(link) else { return .unsupported }
+  /// `server` is the signed-in session's address, ending in `/api`.
+  public static func parse(_ link: String, signedIn: Bool, server: String? = nil) -> DeepLink {
+    guard let route = route(link, server: signedIn ? server : nil) else { return .unsupported }
     return signedIn ? .open(route) : .needsSession(route)
   }
 
-  private static func route(_ link: String) -> Route? {
+  private static func route(_ link: String, server: String?) -> Route? {
     // Without the flag, what is no link (a stray "|") is repaired, and a repaired link is not the one that was sent.
     guard let parts = URLComponents(string: link, encodingInvalidCharacters: false),
           let scheme = parts.scheme?.lowercased() else { return nil }
-    if scheme == "https" { return WebLink.route(host: parts.host ?? "", path: parts.path) }
+    if scheme == "https" || scheme == "http" {
+      if scheme == "https", let route = WebLink.route(host: parts.host ?? "", path: parts.path) { return route }
+      guard let server, let below = WebLink.below(parts, server: server) else { return nil }
+      return WebLink.serverRoute(below, query: query(parts.percentEncodedQuery))
+    }
     guard schemes.contains(scheme) else { return nil }
     let query = query(parts.percentEncodedQuery)
     let id = query["id"].flatMap { RemoteId($0) }
@@ -39,7 +46,7 @@ public enum DeepLinkParser {
   }
 
   /// The last of a repeated parameter wins, as in Dart's `Uri.queryParameters`.
-  private static func query(_ raw: String?) -> [String: String] {
+  static func query(_ raw: String?) -> [String: String] {
     var out: [String: String] = [:]
     for pair in (raw ?? "").split(separator: "&") {
       let halves = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)

@@ -209,4 +209,13 @@ struct PendingLinkTests {
     #expect(pending.receive("https://example.com", signedIn: false) == nil)
     #expect(pending.signedIn() == space)
   }
+
+  /// 31.3: the server's own address is followed, another server's neither now nor after a sign-in.
+  @Test func onlyTheSignedInServersAddressIsFollowed() {
+    let pending = PendingLink(), server = "https://photos.example/api"
+    #expect(pending.receive("https://photos.example/albums/00000000-0000-0001-0000-000000000002", signedIn: true, server: server) == album)
+    #expect(pending.receive("https://other.example/albums/00000000-0000-0001-0000-000000000002", signedIn: true, server: server) == nil)
+    #expect(pending.receive("https://photos.example/albums/00000000-0000-0001-0000-000000000002", signedIn: false, server: server) == nil)
+    #expect(pending.waiting == nil)
+  }
 }
