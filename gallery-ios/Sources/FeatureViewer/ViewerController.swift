@@ -1133,7 +1133,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     func action(_ key: StringKey, _ act: @escaping (ViewerController) -> Bool) -> UIAccessibilityCustomAction {
       UIAccessibilityCustomAction(name: s(key)) { [weak self] _ in self.map(act) ?? false }
     }
-    p.image.accessibilityCustomActions = [
+    p.viewerActions = [
       action(S.memories_next_photo) { $0.accessibilityScroll(.next) },
       action(S.memories_previous_photo) { $0.accessibilityScroll(.previous) },
       action(p.zoomed ? S.viewer_zoom_out : S.viewer_zoom_in) { [weak p] v in

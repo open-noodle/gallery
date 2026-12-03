@@ -38,7 +38,8 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | 25 memories; 26 to 28 links, partners, activity | Merged 2026-12-03 |
 | App wiring | Merged 2026-12-03 (`feat/native-ios-wire`): everything above is reachable in GalleryPreview; checked on a simulator against a local test server (sign-in, lane, viewer, favorite and undo, add to album, album and space pages, map, backup screen, a second account sees nothing of the first). Not checked: space albums in the app, a real backup, background tasks, videos, sharing and people pages, iPad |
 | 34 editor, 39 cleanup, 29 settings | Merged and wired 2026-12-03. Editor: a save on the test server rotated and was reset; trim, adjust and someone else's photo not tried. Cleanup: overview and a session against the test server; no decision committed. Free up space (33) not built |
-| 37 slideshow and cast, 40 Live Text | With agents, on `feat/native-ios-s37`, `-s40` |
+| 40 Live Text (40.1 to 40.3) | Merged 2026-12-03; works on the simulator against the test server (button, marks, data detectors, selection). Where Live Text finds text it owns the photo and the server's OCR boxes hide. Switch on by default (owner to confirm). At the merge the photo's VoiceOver actions were set by both the viewer and Live Text, each replacing the other's; now `viewerActions` + Live Text's. **No test of a photo with both yet** (needs the simulator suite with a fake reader). Device only: Visual Look Up, translate, timing, memory |
+| 37 slideshow and cast, 30 locked folder | With agents, on `feat/native-ios-s37`, `-s30` |
 
 ## Working in parallel
 

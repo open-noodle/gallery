@@ -605,17 +605,24 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     }
   }
 
+  /// The viewer's own actions on the photo (next, previous, zoom, details, close); Live Text's come after them. Each side sets
+  /// only its own, so neither takes the other's away.
+  var viewerActions: [UIAccessibilityCustomAction] = [] { didSet { offerActions() } }
+  private var textActions: [UIAccessibilityCustomAction] = [] { didSet { offerActions() } }
+
+  private func offerActions() { image.accessibilityCustomActions = viewerActions + textActions }
+
   /// VoiceOver reaches the system's button among the photo's elements; this is another way to it (4.8).
   private func describeText() {
     let s = services.strings
-    image.accessibilityCustomActions =
+    textActions =
       textFound.contains(.text)
       ? [UIAccessibilityCustomAction(name: s(S.viewer_live_text)) { [weak self] _ in
           guard let text = self?.liveText else { return false }
           text.highlight(!text.scene.highlighted)
           return true
         }]
-      : nil
+      : []
   }
 
   /// The viewer's controls show or not, and the photo is at rest or lifted; `bottom` is how much of the screen's bottom
