@@ -50,8 +50,33 @@ import UIMotion
   public var openURL: ((URL) -> Void)?
   /// Link (26), tags, date and troubleshooting (23), place (24), album (17) and space (18).
   public var others: [PhotoAction: ([ViewerRow], ActionPlace, _ done: @escaping @MainActor () -> Void) -> Void] = [:]
+  /// What other slices add at the end of a selection's More, such as the editor's rotations (34).
+  public var more: [SelectionMore] = []
 
   public init() {}
+}
+
+/// Something a slice adds to a selection's More. It gets the selected photos as they are now and does its own telling.
+public struct SelectionMore: Identifiable {
+  public let id: String
+  public let title: StringKey
+  public let symbol: String
+  /// Disabled with "Offline" without a server (4.12).
+  public var needsServer = true
+  public var shows: @MainActor () -> Bool = { true }
+  public let perform: @MainActor ([ViewerRow], _ done: @escaping @MainActor () -> Void) -> Void
+
+  public init(
+    id: String, title: StringKey, symbol: String, needsServer: Bool = true, shows: @escaping @MainActor () -> Bool = { true },
+    perform: @escaping @MainActor ([ViewerRow], _ done: @escaping @MainActor () -> Void) -> Void
+  ) {
+    self.id = id
+    self.title = title
+    self.symbol = symbol
+    self.needsServer = needsServer
+    self.shows = shows
+    self.perform = perform
+  }
 }
 
 /// Where photos are that something is done to, and how they go.

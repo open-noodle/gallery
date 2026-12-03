@@ -23,6 +23,7 @@ struct Root: View {
   @State private var viewing: Viewing?
   @State private var acting: Acting?
   @State private var peopling: Peopling?
+  @State private var editing: Editing?
   @State private var page: String?
   @Environment(\.horizontalSizeClass) private var width
 
@@ -79,6 +80,9 @@ struct Root: View {
       a.actions.hooks.openDownloads = { page = "downloads" }
       acting = a
       peopling = Peopling(v, a, o)
+      let e = Editing(v, a, o)
+      e.open = { [weak e] row in e?.present(row, in: t.model.view?.window) }
+      editing = e
       if o.page == "people" { tab = 2 }
     }
     try? await Task.sleep(for: .seconds(0.6))
@@ -89,6 +93,16 @@ struct Root: View {
       page = o.page
     }
     if o.page == "crop", let row = (try? await viewing?.rows(of: [t.index.key(3)]))?.first { acting?.screen.crop(row) }
+    // Root's task runs again when the editor goes away: the page opens once.
+    if o.page.hasPrefix("editor"), !Editing.pageOpened, let editing, let viewing {
+      Editing.pageOpened = true
+      // From the position -edit (the fourth by default), the first still photo; for "editor-video" the first video.
+      let wanted = o.page == "editor-video", from = UserDefaults.standard.object(forKey: "edit") as? Int ?? 3
+      let keys = (0..<min(t.index.size, 400)).map { t.index.key($0) }
+      let rows = (try? await viewing.rows(of: keys)) ?? []
+      let row = rows.dropFirst(wanted ? 0 : from).first { $0.isVideo == wanted && !$0.isMotion && !$0.isAnimated && $0.ref.remote != nil }
+      if let row { editing.open(row) } else { acting?.toasts.say("No photo to edit") }
+    }
     if let z = o.zoom { t.model.view?.zoomTo(z) }
     if let j = o.jump { t.model.view?.jump(j) }
     if let n = o.show {

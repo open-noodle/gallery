@@ -76,6 +76,16 @@ import UITimeline
     Task { run(item, await facts.all(chosen), asksQuality) }
   }
 
+  /// What another slice added to More, on the selected photos as they are now.
+  public func perform(_ more: SelectionMore) {
+    guard !(more.needsServer && actions.ports.isOffline()), let view = grid.view, !view.chosen.isEmpty else { return }
+    let chosen = view.chosen
+    Task {
+      let rows = await facts.all(chosen)
+      if !rows.isEmpty { more.perform(rows) { [weak self] in self?.clear() } }
+    }
+  }
+
   /// On one photo, whatever is selected: what VoiceOver offers on a tile.
   public func perform(_ item: SelectionItem, on key: RowKey) {
     Task { run(item, await facts.all([key]), false) }
