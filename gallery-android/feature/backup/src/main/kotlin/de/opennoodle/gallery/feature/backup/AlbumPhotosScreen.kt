@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -33,6 +32,9 @@ import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.largePageBottom
 import de.opennoodle.gallery.ui.design.components.largePageTop
+import de.opennoodle.gallery.ui.design.components.EmptyState
+import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 
@@ -48,15 +50,15 @@ fun AlbumPhotosScreen(album: DeviceAlbum?, source: TimelineSource, onBack: () ->
       when (val now = state) {
         TimelineState.Loading -> Unit
         is TimelineState.Failed -> item(span = { GridItemSpan(maxLineSpan) }) {
-          Text(tr(S.backup_say_index_failed), Modifier.padding(6.dp).testTag("failed"), style = MaterialTheme.typography.bodyLarge)
+          EmptyState(Icons.Warning, tr(S.backup_say_index_failed), null, Modifier.testTag("failed"))
         }
         is TimelineState.Ready -> {
           if (now.snapshot.size == 0) item(span = { GridItemSpan(maxLineSpan) }) {
-            Text(tr(S.backup_detail_empty), Modifier.padding(6.dp).testTag("empty"), style = MaterialTheme.typography.bodyLarge)
+            EmptyState(StatusIcons.PhotoAlbum, tr(S.backup_detail_empty), null)
           }
           items(now.snapshot.size, key = { now.snapshot.key(it).let { key -> "${key.high}/${key.low}" } }) { position ->
             val row = now.snapshot.key(position)
-            Thumb(rememberPicture(source, row), Modifier.aspectRatio(1f).clip(RoundedCornerShape(8.dp)))
+            Thumb(rememberPicture(source, row), Modifier.aspectRatio(1f).clip(MaterialTheme.shapes.small))
           }
         }
       }

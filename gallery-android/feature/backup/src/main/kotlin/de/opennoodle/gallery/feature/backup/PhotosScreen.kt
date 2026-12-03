@@ -24,8 +24,6 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,7 +45,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.core.api.BackupCursor
 import de.opennoodle.gallery.core.api.DeviceAlbum
 import de.opennoodle.gallery.core.api.DeviceFileType
@@ -60,6 +57,10 @@ import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.largePageBottom
 import de.opennoodle.gallery.ui.design.components.largePageTop
+import de.opennoodle.gallery.ui.design.components.EmptyState
+import de.opennoodle.gallery.ui.design.components.LoadingSpinner
+import de.opennoodle.gallery.ui.design.components.Notice
+import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -176,10 +177,10 @@ internal fun PhotoListPage(title: String, state: PhotosState, pages: PhotoPages,
     ) {
       item(key = "lead") { Lead(state, photos, actions) }
       if (photos == null) item(key = "loading") {
-        CircularProgressIndicator(Modifier.padding(40.dp).size(32.dp).testTag("loading"), strokeWidth = 3.dp)
+        LoadingSpinner(Modifier.padding(vertical = 40.dp))
       }
       if (photos?.isEmpty() == true && pages.ended) item(key = "empty") {
-        Text(tr(S.backup_nothing_left), Modifier.padding(top = 30.dp).testTag("nothing-left"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
+        EmptyState(StatusIcons.CloudDone, tr(S.backup_nothing_left), null, Modifier.testTag("nothing-left"))
       }
       items(photos.orEmpty(), key = { "${it.item.row.high}/${it.item.row.low}" }) { photo ->
         val place = Modifier.animateItem(policy.fade(), policy.movement(Spring.Gentle), policy.fade(Duration.Base)).widthIn(max = 640.dp).fillMaxWidth()
@@ -199,11 +200,11 @@ private fun Lead(state: PhotosState, photos: List<BackupPhoto>?, actions: PhotoA
   val text = state.lead ?: state.group.lead?.let { tr(it) }
   val canTryAll = state.group == BackupGroup.Failed && (photos?.size ?: 0) > 1
   FlowRow(Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 6.dp, end = 6.dp, bottom = 12.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
-    if (text != null) Text(text, Modifier.widthIn(max = 460.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 21.sp))
+    if (text != null) Text(text, Modifier.widthIn(max = 460.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
     if (canTryAll) QuietButton(tr(S.backup_try_all), "try-all", enabled = !state.away) { actions.retry(photos.orEmpty()) }
   }
   if (state.away && state.group in setOf(BackupGroup.InServerTrash, BackupGroup.NeedsAttention)) {
-    Text(tr(S.backup_verify_offline), Modifier.widthIn(max = 640.dp).fillMaxWidth().padding(start = 6.dp, bottom = 10.dp).testTag("offline"), style = MaterialTheme.typography.bodyMedium)
+    Notice(tr(S.backup_verify_offline), Modifier.widthIn(max = 640.dp).padding(bottom = 10.dp).testTag("offline"))
   }
 }
 
@@ -245,7 +246,7 @@ private fun PhotoRow(photo: BackupPhoto, state: PhotosState, modifier: Modifier,
   val colors = MaterialTheme.colorScheme
   Row(modifier.padding(vertical = 6.dp).testTag("photo:${photo.item.name}"), verticalAlignment = Alignment.CenterVertically) {
     Row(Modifier.weight(1f).semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
-      Thumb(photo.picture, Modifier.size(64.dp).clip(RoundedCornerShape(18.dp)))
+      Thumb(photo.picture, Modifier.size(64.dp).clip(MaterialTheme.shapes.medium))
       Column(Modifier.weight(1f).padding(start = 14.dp, end = 8.dp)) {
         Text(photo.item.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
         Text(facts(photo, state), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -277,14 +278,14 @@ private fun FailedRow(photo: BackupPhoto, state: PhotosState, busy: Boolean, mod
   val policy = LocalMotionPolicy.current
   val haptics = LocalHaptics.current
   val reason = photo.reason ?: return
-  Row(modifier.padding(bottom = 10.dp).clip(RoundedCornerShape(28.dp)).background(colors.surfaceContainerHigh).padding(14.dp).testTag("photo:${photo.item.name}")) {
-    Thumb(photo.picture, Modifier.size(72.dp).clip(RoundedCornerShape(20.dp)))
+  Row(modifier.padding(bottom = 10.dp).clip(MaterialTheme.shapes.large).background(colors.surfaceContainerHigh).padding(14.dp).testTag("photo:${photo.item.name}")) {
+    Thumb(photo.picture, Modifier.size(72.dp).clip(MaterialTheme.shapes.medium))
     Column(Modifier.weight(1f).padding(start = 16.dp)) {
       Column(Modifier.semantics(mergeDescendants = true) { }) {
         AnimatedContent(busy, transitionSpec = { fadeIn(policy.fade()) togetherWith fadeOut(policy.fade(Duration.Instant)) }, label = "why") { trying ->
           Text(
             if (trying) tr(S.backup_trying) else short(reason), color = if (trying) colors.onSurface else colors.error,
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, lineHeight = 20.sp),
+            style = MaterialTheme.typography.titleMedium,
           )
         }
         Text(long(reason), Modifier.padding(top = 3.dp), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -307,7 +308,7 @@ private fun FailedRow(photo: BackupPhoto, state: PhotosState, busy: Boolean, mod
 private fun AttentionCard(photo: BackupPhoto, state: PhotosState, busy: Boolean, modifier: Modifier, actions: PhotoActions) {
   Group(modifier.padding(bottom = 10.dp).testTag("photo:${photo.item.name}")) {
     Row(Modifier.padding(16.dp).semantics(mergeDescendants = true) { }, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-      Thumb(photo.picture, Modifier.size(88.dp).clip(RoundedCornerShape(22.dp)))
+      Thumb(photo.picture, Modifier.size(88.dp).clip(MaterialTheme.shapes.medium))
       Column(Modifier.weight(1f)) {
         Text(tr(S.backup_attention_text), style = MaterialTheme.typography.bodyLarge)
         Text(facts(photo, state), Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)

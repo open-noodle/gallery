@@ -13,10 +13,6 @@ feature/widget/src/main/kotlin/de/opennoodle/gallery/feature/widget/PhotoWidget.
 
 [RoundedCornerShape(n] 162
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/SelectionBar.kt:2
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/AlbumPhotosScreen.kt:1
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/AlbumsScreen.kt:3
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/PhotosScreen.kt:4
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/StatusScreen.kt:4
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Deck.kt:5
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/OverviewPage.kt:4
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Parts.kt:1
@@ -67,12 +63,6 @@ feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/PhotoDetails
 feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/ViewerChrome.kt:5
 
 [fontSize =] 48
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/AlbumsScreen.kt:2
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/IntroScreens.kt:1
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/Moving.kt:1
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/PhotosScreen.kt:1
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/StatusScreen.kt:5
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/VerifyScreen.kt:3
 feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/Chrome.kt:8
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/Faces.kt:2
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonVideos.kt:1
@@ -119,8 +109,6 @@ feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/SlideshowOve
 
 [Button(] 23
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/SelectionBar.kt:2
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/AlbumsScreen.kt:1
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/StatusScreen.kt:1
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/OverviewPage.kt:1
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:3
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:5
