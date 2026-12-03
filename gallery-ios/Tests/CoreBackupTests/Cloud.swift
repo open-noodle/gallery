@@ -148,7 +148,9 @@ final class Cloud: Sendable {
 
   private static func albumJSON(_ album: Album) -> [String: Any] {
     [
-      "id": "\(album.id)", "ownerId": "\(id(album.owner))", "albumName": album.name, "description": "",
+      // As Gallery 5.2 to 5.11 and Immich 3.4.2 answer: the owner only among the album's users, no `ownerId`.
+      "id": "\(album.id)", "albumUsers": [["user": ["id": "\(id(album.owner))", "name": album.owner], "role": "owner"]],
+      "albumName": album.name, "description": "",
       "createdAt": time(album.createdAt), "updatedAt": time(album.createdAt), "albumThumbnailAssetId": NSNull(),
       "isActivityEnabled": true, "order": "desc", "assetCount": album.assets.count,
     ]

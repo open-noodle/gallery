@@ -56,6 +56,20 @@ struct AlbumSyncTests {
     }
   }
 
+  /// The switch, the album choice and "Organize now" may all ask at once.
+  @Test func passesAtOnceMakeOneAlbumOfAName() async throws {
+    try await app(["a.HEIC"]) { app, cloud async throws in
+      let trip = app.phone.album("Trip", [try id(app, "a.HEIC")])
+      try await app.scan()
+      try await app.choose(albums: [Phone.recents: .none, trip: .selected], syncAlbums: true)
+      async let one = app.albums.link()
+      async let two = app.albums.link()
+      async let three = app.albums.link()
+      _ = await (one, two, three)
+      #expect(made(cloud) == ["Trip"])
+    }
+  }
+
   @Test func recentsIsAnAlbumLikeAnyOtherAsInFlutter() async throws {
     try await app(["a.HEIC"]) { app, cloud async throws in
       try await app.choose(syncAlbums: true)

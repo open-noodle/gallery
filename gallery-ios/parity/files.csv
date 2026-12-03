@@ -32,7 +32,7 @@ mobile/test/domain/services/people_service_test.dart,8a17095840b8,service,22,tod
 mobile/test/domain/services/remote_album_service_test.dart,674e1c00ba9f,service,17,ported,,"swift_test: AlbumListsTests, AlbumChangesTests, AlbumContractTests"
 mobile/test/domain/services/space_sync_remote_album_service_test.dart,26c9e2eda907,service,18,todo,,
 mobile/test/domain/services/store_service_test.dart,a593f4292454,service,6,na,Dart key-value store: Flutter preference store internals,
-mobile/test/domain/services/sync_linked_album_service_test.dart,a3761bb70f95,database,32,todo,,
+mobile/test/domain/services/sync_linked_album_service_test.dart,a3761bb70f95,database,32,changed,"No Riverpod isolates; linking, Organize now and the uploads' follow-ups are tested end to end, with deaths","swift_test: AlbumSyncTests, AlbumDeathTests"
 mobile/test/domain/services/sync_stream_service_test.dart,fca8ff1bf8b2,database,6,ported,,"swift_test: RemovalTests, SyncConformanceTests, SyncEngineTests, SyncEntityTests, SyncFixtureTests, SyncRequestsTests, SyncStreamTests"
 mobile/test/domain/services/timeline_factory_grouping_test.dart,28140cd3e467,service,14,todo,,
 mobile/test/domain/services/timeline_factory_temporal_scope_test.dart,24a6e11dff67,service,13,todo,,

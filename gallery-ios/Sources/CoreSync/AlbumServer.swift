@@ -80,12 +80,17 @@ struct AlbumServer: Sendable {
     let createdAt: Int64
   }
 
-  /// The albums `owner` owns, as the server has them now (32): what a sync has not brought yet is there too. Every version
-  /// lists the owner's and those shared with them, each with `ownerId`.
+  /// The albums `owner` owns, as the server has them now (32): what a sync has not brought yet is there too. The list holds the
+  /// owner's and those shared with them. Gallery 5.2 and 5.11 and Immich 3.4.2 name the owner only among `albumUsers`, with
+  /// the role "owner" (asked 2026-12-03); older ones had `ownerId`.
   func owned(by owner: RemoteId) async throws -> [Owned] {
     guard let list = parsedJSON(try await call("GET", ["albums"])) as? [Any] else { throw AppError.unreachable }
     return list.compactMap { JSONObject($0).map { Payload($0) } }.compactMap { album in
-      guard let id = album.idOrNil("id"), album.idOrNil("ownerId") == owner else { return nil }
+      let isOwners = album.idOrNil("ownerId") == owner
+        || album.objects("albumUsers").contains { member in
+          member.textOrNil("role") == "owner" && member.objectOrNil("user").map { Payload($0).idOrNil("id") } == owner
+        }
+      guard let id = album.idOrNil("id"), isOwners else { return nil }
       return Owned(id: id, name: album.text("albumName"), createdAt: album.timeOrNil("createdAt") ?? 0)
     }
   }
