@@ -1,5 +1,6 @@
 import CoreModel
 import FeatureAlbums
+import FeatureMemories
 import FeaturePhotos
 import FeatureSettings
 import FeatureShell
@@ -17,7 +18,7 @@ enum Registry {
     return [
       ShellTab(
         .photos, hasOwnHeader: true, root: { AnyView(PhotosTab(main.photos, tab: ShellPlace.photos.rawValue)) },
-        again: { main.photos.again() }
+        again: { main.photos.again() }, tapped: { f.memories.refresh() }
       ),
       ShellTab(.albums, root: { AnyView(AlbumsScreen(f.albums) { nav.open(.album($0)) }.shellToolbar()) }, tapped: { sync.request() }),
       ShellTab(.spaces, root: { AnyView(SpacesScreen(f.spaces) { nav.open(.space($0)) }.shellToolbar()) }, tapped: { sync.request() }),
@@ -31,6 +32,7 @@ enum Registry {
         switch route {
         case let .album(id): AnyView(AlbumPage(f.albums, id))
         case let .space(id): AnyView(SpacePage(f.spaces, id))
+        case .memories: AnyView(MemoryListScreen(f.memories))
         default: nil
         }
       }
@@ -51,7 +53,7 @@ enum Registry {
   static func hasPage(_ route: Route) -> Bool {
     switch route {
     case .settings, .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings, .pictureCacheSettings: true
-    case .album, .space: true
+    case .album, .space, .memories, .memory: true
     default: false
     }
   }

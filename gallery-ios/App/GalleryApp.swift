@@ -177,6 +177,7 @@ private struct ReadyView: View {
     switch route {
     case .settings: settingsPath = []
     case .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings: settingsPath = [route]
+    case let .memory(id): if let main { Task { await main.features.memories.follow(id) } }
     default: if Registry.hasPage(route) { main?.nav.open(route) }
     }
   }

@@ -7,6 +7,7 @@ import CoreSync
 import FeatureActions
 import FeatureAlbums
 import FeatureDetails
+import FeatureMemories
 import FeaturePeople
 import FeaturePhotos
 import FeaturePlaces
@@ -42,6 +43,7 @@ import UITimeline
   let albums: AlbumsFeature
   let spaces: SpacesFeature
   let addTo: AddToPresenter
+  let memories: MemoriesModel
   /// The photos the map has in sight, which its photos open among.
   var mapPhotos: ListPhotos?
   /// The viewer that is open, if one is.
@@ -137,6 +139,23 @@ import UITimeline
     let toasts = toasts
     addTo = AddToPresenter(albums, window: window, accent: { Accent.named(look.value.accent.rawValue) }) { toasts.say($0) }
 
+    // Memories (25): their videos play as the viewer's do.
+    var remembering = MemoryPorts(core.memories, MemoryPictures(core.library.loader), strings: strings)
+    let videos = viewer.videos
+    remembering.video = { photo in
+      var row = ViewerRow(ref: photo.facts.ref, createdAt: photo.facts.createdAt)
+      row.isVideo = true
+      return await videos.video(row).map { MemoryVideo($0.asset, keeping: $0) }
+    }
+    remembering.say = { toasts.say($0) }
+    remembering.showInTimeline = { [weak main] to in
+      switch to {
+      case let .photos(key): main?.showInPhotos(key)
+      case let .space(space, key): main?.openSpace(space, at: key)
+      }
+    }
+    memories = MemoriesModel(remembering)
+
     // People (22), the details' edits (23) and places (24).
     var p = PeopleServices(server: PeopleCalls(caller), own: DatabasePeople(db), faces: ServerFacePictures(connection, session), strings: strings)
     p.user = { user }
@@ -197,6 +216,7 @@ import UITimeline
     connectActions()
     connectDetails()
     connectCollections()
+    connectMemories()
     main.shell.toasts = toasts
   }
 
@@ -287,6 +307,13 @@ import UITimeline
     spaces.hooks.open = { [weak self] key, rect, places, _ in self?.show(key, rect, over: places) }
     spaces.hooks.addTo = { photos, space, done in addTo.present(AddToRequest(photos, picker: .albumsOnly, inSpace: space, done: done)) }
     spaces.hooks.people = { nav.open(.people(space: $0)) }
+  }
+
+  private func connectMemories() {
+    let memories = memories, photos = main.photos
+    memories.onLane = { [weak photos] _ in photos?.laneChanged() }
+    photos.hooks.lane = (view: { MemoryLaneView(memories) }, height: MemoryLaneView.height)
+    photos.hooks.laneShows = { !memories.lane.isEmpty }
   }
 
   /// Once the window is there.

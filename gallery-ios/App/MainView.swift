@@ -4,6 +4,7 @@ import CoreModel
 import CoreREST
 import FeatureActions
 import FeatureAlbums
+import FeatureMemories
 import FeaturePhotos
 import FeatureSettings
 import FeatureShell
@@ -39,6 +40,7 @@ final class MainModel {
     var photos: TimelineModel.Saved?
     var albums: AlbumsFeature.Saved?
     var spaces: SpacesFeature.Saved?
+    var memories: MemoriesModel.Saved?
     /// Whose it is: rows of one account mean nothing to another.
     var account = ""
   }
@@ -77,6 +79,7 @@ final class MainModel {
     if isMine {
       if let albums = saved.albums { features.albums.restore(albums) }
       if let spaces = saved.spaces { features.spaces.restore(spaces) }
+      if let memories = saved.memories { features.memories.restore(memories) }
     }
     var known = nav.bar
     known.registered = Set(Registry.tabs(self).map(\.place))
@@ -117,7 +120,8 @@ final class MainModel {
 
   func saved(_ session: Session) -> Saved {
     Saved(
-      nav: nav.saved, photos: photos.saved, albums: features.albums.saved, spaces: features.spaces.saved, account: "\(session.account.local)"
+      nav: nav.saved, photos: photos.saved, albums: features.albums.saved, spaces: features.spaces.saved,
+      memories: features.memories.saved, account: "\(session.account.local)"
     )
   }
 
@@ -166,6 +170,8 @@ struct MainView: View {
         .environment(main.shell)
       }
       .overlay { FlightOverlay(main.features.flights).ignoresSafeArea().allowsHitTesting(false) }
+      .overlay { MemoryOverlay(main.features.memories) }
+      .task { await main.features.memories.run() }
       .environment(main.shell)
       .environment(main.stage)
       .task { await main.run() }
@@ -176,6 +182,9 @@ struct MainView: View {
       .onChange(of: main.account.person, initial: true) { _, now in main.shell.person = now }
       .onChange(of: main.account.isOffline, initial: true) { _, now in main.shell.isOffline = now }
       .onChange(of: main.account.isSyncing, initial: true) { _, now in main.shell.isSyncing = now }
-      .onChange(of: phase) { if phase != .active { keep(main.saved(session)) } }
+      .onChange(of: phase) {
+        if phase != .active { keep(main.saved(session)) }
+        if phase == .active { main.features.memories.refresh() }
+      }
   }
 }
