@@ -11,4 +11,11 @@ struct ShellMarkTests {
     ]
     for (mark, shown) in cases { #expect(mark.shown == shown, "\(mark)") }
   }
+
+  /// Cleanup moves photos to the server's trash: that is no trouble, and the picture has no "!" for it.
+  @Test func photosInTheServersTrashAreNoTrouble() {
+    var said = Said(.trashed)
+    said.count = 5
+    #expect(mark(said) == nil, "no \"!\", and no check that would say they are backed up")
+  }
 }

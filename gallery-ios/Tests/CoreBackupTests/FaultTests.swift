@@ -176,12 +176,13 @@ struct FaultTests {
     }
     // What is said of it is true.
     let totals = try await app.totals()
-    #expect(totals.waiting == 0 && totals.confirming == 0, "\(totals)\n\(what)")
+    // A Live Photo whose video the server keeps as something else waits for it for ever.
+    #expect(totals.waiting == totals.lacksVideo && totals.confirming == 0, "\(totals)\n\(what)")
     let untrashed = app.phone.visible().filter { photo in
       bySha1[CoreBackupTests.sha1(photo.content)]?.first.map { !$0.isTrashed } ?? false
     }
     #expect(
-      totals.backedUp <= untrashed.count && totals.backedUp + totals.needsAttention >= untrashed.count, "\(totals)\n\(what)")
+      totals.backedUp <= untrashed.count && totals.backedUp + totals.lacksVideo >= untrashed.count, "\(totals)\n\(what)")
     #expect(app.staging.isEmpty, "\(what)")
     for ids in cloud.events.compactMap({ if case let .stacked(ids) = $0 { ids } else { nil } }) {
       #expect(Set(ids).count == ids.count)

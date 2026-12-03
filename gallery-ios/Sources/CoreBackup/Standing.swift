@@ -12,10 +12,12 @@ struct PhotoFacts: Hashable, Sendable {
 
   /// The table of 4.5. The server's own copy comes before anything else that is known, whatever the journal still says of it.
   /// What the server has in any form is not uploaded; what it has in none is, also when it was deleted there for good.
+  /// Nothing here waits for the user: a Live Photo without its video gets it by itself, and what the server keeps instead of a
+  /// photo stands for it, in the trash too.
   var standing: PhotoStanding {
     switch copy {
     case .untrashed, .locked:
-      if lacksVideo { return .needsAttention }
+      if lacksVideo { return .waiting }
       return copy == .locked ? .backedUpNotCheckable : .backedUp
     case .trashed: return .inServerTrash
     case .none: break
@@ -23,7 +25,7 @@ struct PhotoFacts: Hashable, Sendable {
     switch journal {
     case .accepted: return .confirming
     case .keptDuplicate: return .keptAsDuplicate
-    case .trashedDuplicate: return .needsAttention
+    case .trashedDuplicate: return .inServerTrash
     case .none: break
     }
     if !isSupported { return .notSupported }
@@ -46,6 +48,8 @@ func photoReason(_ photo: SelectedPhoto, _ attempt: Attempt?, hasNoRoom: Bool, h
     }
   }
   if hasNoRoom { return .noRoom }
+  // Its photo is on the server already: only the video is read and sent.
+  if photo.lacksVideo { return .video }
   if hasNoSpace { return .noSpace }
   if photo.item.inCloud { return .inCloud }
   return photo.hash == .pending ? .hashing : .next
@@ -70,7 +74,7 @@ func backupSentence(
     return failing == totals.waiting ? .failed(failing) : .waiting(left: totals.waiting, reason: nil)
   }
   if totals.confirming > 0 { return .confirming(totals.confirming) }
-  let attention = totals.needsAttention + totals.unreadable + totals.inServerTrash
+  let attention = totals.unreadable + totals.inServerTrash
   if attention > 0 { return .attention(attention) }
   return .backedUp(totals.backedUp, onlyPicked: onlyPicked)
 }

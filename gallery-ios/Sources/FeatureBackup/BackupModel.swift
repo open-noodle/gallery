@@ -48,7 +48,7 @@ public struct BackupPorts: Sendable {
 
 /// The groups of photos that are not simply backed up.
 public enum BackupGroup: String, CaseIterable, Hashable, Sendable {
-  case failed, needsAttention, waiting, inCloud, confirming, kept, trash, unsupported
+  case failed, waiting, inCloud, confirming, kept, trash, unsupported
 
   static func of(_ photo: StandingPhoto) -> BackupGroup? {
     switch photo.standing {
@@ -56,14 +56,13 @@ public enum BackupGroup: String, CaseIterable, Hashable, Sendable {
     case .confirming: return .confirming
     case .inServerTrash: return .trash
     case .keptAsDuplicate: return .kept
-    case .needsAttention: return .needsAttention
     case .unreadable: return .failed
     case .notSupported: return .unsupported
     case .waiting:
       switch photo.reason {
       case .inCloud, .noSpace: return .inCloud
       case .unreadable, .changed, .cloud, .tooLarge, .rejected, .failed: return .failed
-      case .next, .hashing, .noRoom, nil: return .waiting
+      case .next, .video, .hashing, .noRoom, nil: return .waiting
       }
     }
   }
@@ -73,7 +72,6 @@ public enum BackupGroup: String, CaseIterable, Hashable, Sendable {
 func count(_ group: BackupGroup, _ totals: BackupTotals) -> Int {
   switch group {
   case .failed: totals.troubled
-  case .needsAttention: totals.needsAttention
   case .waiting: max(0, totals.waiting - totals.failingInAll - totals.inCloud)
   case .inCloud: totals.inCloud
   case .confirming: totals.confirming
@@ -81,6 +79,20 @@ func count(_ group: BackupGroup, _ totals: BackupTotals) -> Int {
   case .trash: totals.inServerTrash
   case .unsupported: totals.notSupported
   }
+}
+
+/// How a restore from the server's trash ended, for the toast that says so.
+public enum RestoreOutcome: Hashable, Sendable {
+  case restored(Int)
+  /// `away`: the server could not be reached.
+  case failed(away: Bool)
+}
+
+/// What restoring these photos brings back from the server's trash: each asset once, as a duplicate kept instead may stand for
+/// several photos.
+func trashedAssets(_ photos: [StandingPhoto]) -> [RemoteId] {
+  var seen = Set<RemoteId>()
+  return photos.compactMap { $0.trashed?.id }.filter { seen.insert($0).inserted }
 }
 
 /// Checking every photo goes on when its page is left, and ends with the session.
@@ -298,6 +310,32 @@ public final class BackupModel {
     } catch {
       hasFailed = true
     }
+  }
+
+  /// Out of the server's trash. They leave the trash group once sync says so.
+  public func restore(_ photos: [StandingPhoto]) async -> RestoreOutcome {
+    let assets = trashedAssets(photos)
+    do {
+      try await ports.backup.restore(assets)
+      return .restored(assets.count)
+    } catch {
+      return .failed(away: isAway || (error as? AppError).map(isAboutTheServer) == true)
+    }
+  }
+
+  /// Every photo of the trash group, also those its page has not shown yet.
+  public func restoreAll() async -> RestoreOutcome {
+    var all: [StandingPhoto] = [], cursor: BackupCursor?
+    do {
+      repeat {
+        let (page, next) = try await photos(.trash, after: cursor)
+        all += page
+        cursor = next
+      } while cursor != nil
+    } catch {
+      return .failed(away: isAway)
+    }
+    return await restore(all)
   }
 
   public func upload(_ photos: [StandingPhoto]) async {

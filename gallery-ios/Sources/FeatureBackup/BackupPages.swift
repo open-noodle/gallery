@@ -320,15 +320,19 @@ struct UploadsScreen: View {
   }
 }
 
-/// The photos of one group, the newest first, with where they are, when, their checksum and why (10.4, 10.6).
+/// The photos of one group, the newest first, with where they are, when, their checksum and why (10.4, 10.6). Those in the
+/// server's trash say which copy is there and can be restored, all at once or one by one.
 struct PhotosScreen: View {
   let model: BackupModel
   let group: BackupGroup
   let openPhoto: (StandingPhoto) -> Void
+  var say: (String) -> Void = { _ in }
   @State private var photos: [StandingPhoto]?
   @State private var next: BackupCursor?
   @State private var isEnded = false
+  @State private var isRestoring = false
   @Environment(\.strings) private var tr
+  @Environment(\.accent) private var accent
 
   var body: some View {
     List {
@@ -336,13 +340,30 @@ struct PhotosScreen: View {
       if group == .failed, (photos?.count ?? 0) > 0 {
         Section { Button(tr(S.backup_try_all)) { Task { await model.retryFailed() } }.accessibilityIdentifier("try-all") }
       }
+      if group == .trash, let photos, !trashedAssets(photos).isEmpty {
+        Section {
+          MainButton(tr(S.backup_restore_from_trash), isBusy: isRestoring) { restore(nil) }
+            .disabled(isRestoring || model.isAway)
+            .accessibilityIdentifier("restore-all")
+        }
+      }
       Section {
         if let photos {
           if photos.isEmpty, isEnded { Text(tr(S.backup_nothing_left)).foregroundStyle(.secondary) }
           ForEach(photos, id: \.device) { photo in
-            Button { openPhoto(photo) } label: { PhotoRow(photo: photo) }
+            Button { openPhoto(photo) } label: { PhotoRow(photo: photo, showsChecksum: group != .trash) }
               .foregroundStyle(.primary)
               .onAppear { if photo.device == photos.last?.device { Task { await more() } } }
+              .swipeActions(edge: .trailing) {
+                if photo.trashed != nil {
+                  Button(tr(S.restore), systemImage: "arrow.uturn.backward") { restore([photo]) }.tint(accent.color)
+                }
+              }
+              .contextMenu {
+                if photo.trashed != nil {
+                  Button(tr(S.restore), systemImage: "arrow.uturn.backward") { restore([photo]) }
+                }
+              }
           }
         } else {
           ProgressView().frame(maxWidth: .infinity)
@@ -354,6 +375,18 @@ struct PhotosScreen: View {
     .inlineTitle()
     .pageColor()
     .task(id: model.situation.status?.totals) { await reload() }
+  }
+
+  /// Nil: all of the group.
+  private func restore(_ chosen: [StandingPhoto]?) {
+    guard !isRestoring else { return }
+    isRestoring = true
+    Task {
+      let outcome = if let chosen { await model.restore(chosen) } else { await model.restoreAll() }
+      say(tr.restored(outcome))
+      isRestoring = false
+      await reload()
+    }
   }
 
   private func reload() async {
@@ -382,6 +415,7 @@ struct PhotosScreen: View {
 
 private struct PhotoRow: View {
   let photo: StandingPhoto
+  var showsChecksum = true
   @Environment(\.strings) private var tr
 
   var body: some View {
@@ -393,7 +427,8 @@ private struct PhotoRow: View {
         Text(tr.short(reason)).font(.footnote).foregroundStyle(isQuiet(reason) ? Color.secondary : .red)
         if let long = tr.long(reason) { Text(long).font(.footnote).foregroundStyle(.secondary) }
       }
-      if let sha1 = photo.sha1 {
+      if let trashed = photo.trashed { Text(tr.trashed(trashed)).font(.footnote).foregroundStyle(.secondary) }
+      if showsChecksum, let sha1 = photo.sha1 {
         Text("SHA-1 " + sha1.map { String(format: "%02x", $0) }.joined())
           .font(.caption2.monospaced()).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
           .environment(\.layoutDirection, .leftToRight)
@@ -404,7 +439,7 @@ private struct PhotoRow: View {
 
   private func isQuiet(_ reason: PhotoReason) -> Bool {
     switch reason {
-    case .next, .hashing, .inCloud: true
+    case .next, .video, .hashing, .inCloud: true
     default: false
     }
   }

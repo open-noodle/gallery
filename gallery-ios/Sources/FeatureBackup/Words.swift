@@ -80,7 +80,6 @@ extension Strings {
     case .inCloud: return count(S.backup_say_in_cloud, said.count)
     case .confirming: return count(S.backup_say_confirming, said.count)
     case .failed: return count(S.backup_say_failed, said.count)
-    case .needsAttention: return count(S.backup_say_attention, said.count)
     case .trashed: return count(S.backup_say_trashed, said.count)
     case .empty: return self(S.backup_say_empty)
     case .onlyPicked: return count(said.kept > 0 ? S.backup_say_some_picked : S.backup_say_only_picked, said.count)
@@ -130,7 +129,7 @@ extension Strings {
     case .unread: return self(S.backup_detail_unread)
     case .inCloud: return self(S.backup_detail_in_cloud)
     case .confirming: return self(S.backup_detail_confirming)
-    case .failed, .needsAttention: return count(S.backup_detail_safe, said.safe)
+    case .failed: return count(S.backup_detail_safe, said.safe)
     case .trashed: return self(S.backup_detail_trashed) + " " + count(S.backup_detail_safe, said.safe)
     case .empty: return self(S.backup_detail_empty)
     case .onlyPicked: return self(S.backup_detail_only_picked)
@@ -146,7 +145,7 @@ extension Strings {
     case .chooseAlbums: self(S.backup_choose)
     case .options: self(S.backup_options)
     case .seeFailed: self(S.backup_see_why)
-    case .seeAttention, .seeTrash: self(S.backup_look)
+    case .seeTrash: self(S.backup_look)
     case .tryNow: self(S.backup_try_now)
     case .backUpNow: self(S.backup_now)
     }
@@ -187,6 +186,7 @@ extension Strings {
   func short(_ reason: PhotoReason) -> String {
     switch reason {
     case .next: self(S.backup_why_next)
+    case .video: self(S.backup_why_video)
     case .hashing: self(S.backup_why_preparing)
     case .inCloud: self(S.backup_why_in_cloud)
     case .noSpace: self(S.backup_why_space)
@@ -203,7 +203,7 @@ extension Strings {
   /// What it means. The server's own words where it gave any. Nil where nothing is to be said.
   func long(_ reason: PhotoReason) -> String? {
     switch reason {
-    case .next, .hashing: nil
+    case .next, .video, .hashing: nil
     case .inCloud: self(S.backup_detail_in_cloud)
     case .noSpace: self(S.backup_why_space_text)
     case .unreadable: self(S.backup_why_device_unreadable_text)
@@ -219,7 +219,6 @@ extension Strings {
   func title(_ group: BackupGroup) -> String {
     switch group {
     case .failed: self(S.backup_group_failed)
-    case .needsAttention: self(S.backup_group_attention)
     case .waiting: self(S.backup_controller_page_remainder)
     case .inCloud: self(S.backup_group_in_cloud)
     case .confirming: self(S.backup_group_confirming)
@@ -232,7 +231,6 @@ extension Strings {
   func sub(_ group: BackupGroup) -> String {
     switch group {
     case .failed: self(S.backup_group_failed_sub)
-    case .needsAttention: self(S.backup_group_attention_sub)
     case .waiting: self(S.backup_controller_page_remainder_sub)
     case .inCloud: self(S.backup_group_in_cloud_sub)
     case .confirming: self(S.backup_group_confirming_sub)
@@ -245,13 +243,29 @@ extension Strings {
   func lead(_ group: BackupGroup) -> String {
     switch group {
     case .failed: self(S.backup_lead_device_failed)
-    case .needsAttention: self(S.backup_lead_attention)
     case .waiting: self(S.backup_controller_page_remainder_sub)
     case .inCloud: self(S.backup_detail_in_cloud)
     case .confirming: self(S.backup_detail_confirming)
     case .kept: self(S.backup_lead_kept)
     case .trash: self(S.backup_lead_device_trash)
     case .unsupported: self(S.backup_lead_unsupported)
+    }
+  }
+
+  /// Which of the two it is, on its row of the trash group.
+  func trashed(_ asset: TrashedAsset) -> String {
+    switch asset {
+    case .own: self(S.backup_trash_own)
+    case .keptInstead: self(S.backup_trash_kept_instead)
+    }
+  }
+
+  /// The toast after a restore from the server's trash.
+  func restored(_ outcome: RestoreOutcome) -> String {
+    switch outcome {
+    case let .restored(count): self(S.assets_restored_count, ["count": .number(count)])
+    case .failed(away: true): self(S.backup_verify_offline)
+    case .failed(away: false): self(S.errors_something_went_wrong)
     }
   }
 

@@ -131,7 +131,7 @@ struct AnswersTests {
     }
   }
 
-  @Test func aResolvedDuplicateIsKeptAsOneAndNeedsAttentionOnceTheOtherIsInTheTrash() async throws {
+  @Test func aResolvedDuplicateIsKeptAsOneAndInTheTrashOnceTheOtherIsInTheTrash() async throws {
     try await app(["a.HEIC"]) { app, cloud async throws in
       let kept = cloud.store("anna", "kept")
       cloud.resolve(kept: kept.id, gone: cloud.store("anna", bytes("a.HEIC")))
@@ -146,12 +146,52 @@ struct AnswersTests {
       cloud.edit(kept.id) { $0.isTrashed = true }
       _ = await app.sync.sync()
       try await app.run()
-      #expect(try await app.standings() == ["a.HEIC": .needsAttention])
-      #expect(try await app.totals().needsAttention == 1)
+      #expect(try await app.standings() == ["a.HEIC": .inServerTrash])
+      #expect(try await app.totals().inServerTrash == 1)
       cloud.edit(kept.id) { $0.isTrashed = false }
       _ = await app.sync.sync()
       try await app.run()
       #expect(try await app.standings() == ["a.HEIC": .keptAsDuplicate])
+      #expect(cloud.uploads.isEmpty)
+    }
+  }
+
+  @Test func whatIsKeptInsteadInTheTrashIsRestoredFromThere() async throws {
+    try await app(["a.HEIC"]) { app, cloud async throws in
+      let kept = cloud.store("anna", "kept")
+      cloud.resolve(kept: kept.id, gone: cloud.store("anna", bytes("a.HEIC")))
+      try await app.run()
+      cloud.edit(kept.id) { $0.isTrashed = true }
+      _ = await app.sync.sync()
+      try await app.run()
+      let page = try await app.engine.notBackedUp(after: nil, limit: 10)
+      #expect(page.photos.map(\.trashed) == [.keptInstead(kept.id)], "what restoring brings back")
+      cloud.before.value = { $0.path == "/api/trash/restore/assets" ? .json(#"{"message":"x"}"#, 500) : nil }
+      await #expect(throws: AppError.self) { try await app.engine.restore([kept.id]) }
+      #expect(try await app.standings() == ["a.HEIC": .inServerTrash], "nothing changes where the server did not restore it")
+      cloud.before.value = { _ in nil }
+      try await app.engine.restore([kept.id])
+      #expect(cloud.state.withLock { $0.assets[kept.id]?.isTrashed } == false)
+      #expect(try await app.standings() == ["a.HEIC": .keptAsDuplicate], "at once, before any run")
+      let totals = try await app.totals()
+      #expect((totals.inServerTrash, totals.keptAsDuplicate, totals.waiting) == (0, 1, 0))
+      try await app.run()
+      #expect(try await app.standings() == ["a.HEIC": .keptAsDuplicate])
+      #expect(cloud.uploads.isEmpty)
+    }
+  }
+
+  @Test func aPhotoWhoseOwnCopyIsInTheTrashIsRestoredFromThere() async throws {
+    try await app(["a.HEIC"]) { app, cloud async throws in
+      let own = cloud.store("anna", bytes("a.HEIC")) { $0.isTrashed = true }
+      _ = await app.sync.sync()
+      try await app.run()
+      #expect(try await app.standings() == ["a.HEIC": .inServerTrash])
+      let page = try await app.engine.notBackedUp(after: nil, limit: 10)
+      #expect(page.photos.map(\.trashed) == [.own(own.id)])
+      try await app.engine.restore([own.id])
+      #expect(try await app.standings().isEmpty, "the sync that follows brings it back")
+      #expect(try await app.totals().backedUp == 1)
       #expect(cloud.uploads.isEmpty)
     }
   }
@@ -180,7 +220,7 @@ struct AnswersTests {
       cloud.resolve(kept: trashed.id, gone: cloud.store("anna", bytes("b.HEIC")))
       cloud.edit(trashed.id) { $0.isTrashed = true }
       try await app.run()
-      #expect(try await app.standings() == ["a.HEIC": .keptAsDuplicate, "b.HEIC": .needsAttention])
+      #expect(try await app.standings() == ["a.HEIC": .keptAsDuplicate, "b.HEIC": .inServerTrash])
       #expect(cloud.server.paths.contains("/api/assets/\(kept.id)"))
     }
   }

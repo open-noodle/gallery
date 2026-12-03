@@ -83,7 +83,7 @@ final class Cloud: Sendable {
     server = try await LocalServer()
     for path in [
       "/api/users/me", "/api/server/media-types", "/api/assets/bulk-upload-check", "/api/assets", "/api/stacks",
-      "/api/server/ping", "/api/albums",
+      "/api/server/ping", "/api/albums", "/api/trash/restore/assets",
     ] { route(path) }
   }
 
@@ -342,6 +342,7 @@ final class Cloud: Sendable {
     case "/api/assets/bulk-upload-check": return check(user, request)
     case "/api/assets": return await upload(user, request)
     case "/api/stacks": return stack(user, request)
+    case "/api/trash/restore/assets": return restore(user, request)
     case "/api/albums": return albums(user, request)
     case let path where path.hasPrefix("/api/albums/"): return albumAssets(user, request)
     case let path where path.hasPrefix("/api/shared-spaces/"): return spaceAssets(user, request)
@@ -425,6 +426,19 @@ final class Cloud: Sendable {
     }
     if let made { route("/api/assets/\(made)") }
     return reply
+  }
+
+  /// What is not the user's, or not in the trash, is left as it is.
+  private func restore(_ user: String, _ request: Received) -> Reply {
+    let ids = (request.json["ids"] as? [String] ?? []).compactMap { RemoteId($0) }
+    return state.withLock { state in
+      var count = 0
+      for id in ids where state.assets[id]?.owner == user && state.assets[id]?.isTrashed == true {
+        state.assets[id]?.isTrashed = false
+        count += 1
+      }
+      return .json(#"{"count":\#(count)}"#)
+    }
   }
 
   private func stack(_ user: String, _ request: Received) -> Reply {

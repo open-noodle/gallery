@@ -11,7 +11,7 @@ struct SayTests {
 
   static func totals(
     total: Int = 10, backedUp: Int = 10, waiting: Int = 0, hashing: Int = 0, inCloud: Int = 0, handed: Int = 0,
-    confirming: Int = 0, failing: Int = 0, unreadable: Int = 0, attention: Int = 0, trash: Int = 0, kept: Int = 0
+    confirming: Int = 0, failing: Int = 0, unreadable: Int = 0, trash: Int = 0, kept: Int = 0
   ) -> BackupTotals {
     var totals = BackupTotals()
     totals.total = total
@@ -23,7 +23,6 @@ struct SayTests {
     totals.confirming = confirming
     if failing > 0 { totals.failing = [.failed: failing] }
     totals.unreadable = unreadable
-    totals.needsAttention = attention
     totals.inServerTrash = trash
     totals.keptAsDuplicate = kept
     return totals
@@ -87,7 +86,6 @@ struct SayTests {
     ("confirming", situation(totals(backedUp: 8, confirming: 2)), .confirming),
     ("failed", situation(totals(backedUp: 8, waiting: 2, failing: 2)), .failed),
     ("unreadable", situation(totals(backedUp: 9, unreadable: 1)), .failed),
-    ("attention", situation(totals(backedUp: 9, attention: 1)), .needsAttention),
     ("trash", situation(totals(backedUp: 9, trash: 1)), .trashed),
     ("empty", situation(totals(total: 0, backedUp: 0)), .empty),
     ("only picked", situation(totals(), onlyPicked: true), .onlyPicked),
@@ -111,17 +109,16 @@ struct SayTests {
     let reasons: [BackupReason?] = [nil] + BackupReason.allCases
     for reason in reasons {
       for waiting in [0, 1] {
-        for (confirming, failing, attention, trash, unreadable, handed) in [
-          (0, 0, 0, 0, 0, 0), (1, 0, 0, 0, 0, 0), (0, 1, 0, 0, 0, 0), (0, 0, 1, 0, 0, 0), (0, 0, 0, 1, 0, 0), (0, 0, 0, 0, 1, 0),
-          (0, 0, 0, 0, 0, 1),
+        for (confirming, failing, trash, unreadable, handed) in [
+          (0, 0, 0, 0, 0), (1, 0, 0, 0, 0), (0, 1, 0, 0, 0), (0, 0, 1, 0, 0), (0, 0, 0, 1, 0), (0, 0, 0, 0, 1),
         ] {
           let w = max(waiting, failing, handed)
           let totals = Self.totals(
-            backedUp: 10 - w - confirming - attention - trash - unreadable, waiting: w, handed: handed, confirming: confirming,
-            failing: failing, unreadable: unreadable, attention: attention, trash: trash)
+            backedUp: 10 - w - confirming - trash - unreadable, waiting: w, handed: handed, confirming: confirming,
+            failing: failing, unreadable: unreadable, trash: trash)
           for running in [[], [Self.sending]] {
             let said = say(Self.situation(totals, reason: reason, running: running))
-            let isClean = totals.pending + totals.troubled + attention + trash == 0
+            let isClean = totals.pending + totals.troubled + trash == 0
             if said.kind.isSuccess, said.kind != .onlyPicked { #expect(isClean, "\(reason as Any) \(totals) \(said.kind)") }
             if mark(said) == .done { #expect(isClean, "\(reason as Any) \(totals)") }
             checked += 1
@@ -181,7 +178,7 @@ struct SayTests {
       let words = tr.words(problem, Self.situation(Self.totals()))
       #expect(!words.title.isEmpty && !words.text.contains("{"), "\(tag) \(problem)")
     }
-    for reason: PhotoReason in [.next, .hashing, .inCloud, .noSpace, .unreadable, .changed(retryAt: 0), .cloud(retryAt: 0),
+    for reason: PhotoReason in [.next, .video, .hashing, .inCloud, .noSpace, .unreadable, .changed(retryAt: 0), .cloud(retryAt: 0),
                                 .tooLarge(retryAt: 0), .noRoom, .rejected(message: "No", retryAt: 0), .failed(retryAt: 0)] {
       #expect(!tr.short(reason).isEmpty, "\(tag) \(reason)")
     }
@@ -221,9 +218,9 @@ struct SayTests {
     #expect(BackupGroup.of(photo(.confirming, nil)) == .confirming)
     #expect(BackupGroup.of(photo(.keptAsDuplicate, nil)) == .kept)
     #expect(BackupGroup.of(photo(.inServerTrash, nil)) == .trash)
-    #expect(BackupGroup.of(photo(.needsAttention, nil)) == .needsAttention)
+    #expect(BackupGroup.of(photo(.waiting, .video)) == .waiting, "a Live Photo's video is on its way, nothing to decide")
     #expect(BackupGroup.of(photo(.notSupported, nil)) == .unsupported)
     let totals = Self.totals(backedUp: 4, waiting: 5, inCloud: 2, failing: 1)
-    #expect(BackupGroup.allCases.map { count($0, totals) } == [1, 0, 2, 2, 0, 0, 0, 0])
+    #expect(BackupGroup.allCases.map { count($0, totals) } == [1, 2, 2, 0, 0, 0, 0])
   }
 }

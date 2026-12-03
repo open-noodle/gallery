@@ -640,7 +640,8 @@ import UITimeline
       approveNetwork: {
         sheets.dismiss()
         shell.isAccountOpen = true
-      }
+      },
+      say: { shell.say($0) }
     ))))
   }
 

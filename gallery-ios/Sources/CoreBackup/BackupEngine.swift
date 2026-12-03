@@ -444,6 +444,20 @@ public actor BackupEngine: Backup, RunOwner {
     try await parts.device.retryFailed()
   }
 
+  /// The server's trash restore. A duplicate that was kept instead is in the journal, which is told at once; the photo's own
+  /// copy comes back with the sync that follows.
+  public func restore(_ assets: [RemoteId]) async throws {
+    guard let session = active, !assets.isEmpty else { return }
+    let server = BackupServer(connection: parts.connection, session: session)
+    try await server.restore(assets)
+    let restored = Set(assets)
+    for entry in try await parts.journal.accepted(session.account) where entry.isTrashed && restored.contains(entry.id) {
+      try await parts.journal.resolve(session.account, entry.sha1, entry.relation, isTrashed: false)
+    }
+    _ = await parts.sync.sync()
+    await refreshStatus()
+  }
+
   public func verify(progress: @escaping @Sendable (Int) -> Void) async -> VerifyOutcome {
     guard let session = active else { return .notPossible(.signedOut) }
     return await Verifier(
@@ -529,10 +543,10 @@ public actor BackupEngine: Backup, RunOwner {
     totals.backedUp = counts.backedUp
     totals.inherited = counts.inherited
     totals.inServerTrash = counts.inServerTrash
+    // Their video is sent and attached by itself, as any upload.
     totals.lacksVideo = counts.needsVideo
-    totals.needsAttention = counts.needsVideo
     // Never below zero (immich-26215): both come from one moment of the core.
-    totals.waiting = counts.waiting
+    totals.waiting = counts.waiting + counts.needsVideo
     totals.inCloud = counts.inCloud
     totals.hashing = counts.hashing
     totals.unreadable = counts.unreadable
@@ -543,7 +557,7 @@ public actor BackupEngine: Backup, RunOwner {
       switch accepted.fact {
       case .accepted: totals.confirming += waiting.all
       case .keptDuplicate: totals.keptAsDuplicate += waiting.all
-      case .trashedDuplicate: totals.needsAttention += waiting.all
+      case .trashedDuplicate: totals.inServerTrash += waiting.all
       case .none: break
       }
     }
@@ -560,6 +574,9 @@ public actor BackupEngine: Backup, RunOwner {
     let photos = try await parts.facts.selected(session, after: after, limit: limit)
     let accepted = try await parts.journal.accepted(session.account, photos.map { $0.item.sha1 ?? Data() })
     let attempts = try await parts.journal.attempts(session.account, photos.map(\.item.device))
+    let trashed = photos.filter { $0.copy == .trashed }
+    let copies = trashed.isEmpty ? [] : try await parts.facts.copies(session, trashed.map { $0.item.sha1 ?? Data() })
+    let trashedIds = Dictionary(zip(trashed.map(\.item.device), copies.map(\.id))) { first, _ in first }
     let now = parts.now()
     var out: [StandingPhoto] = []
     for (i, photo) in photos.enumerated() {
@@ -570,11 +587,20 @@ public actor BackupEngine: Backup, RunOwner {
       )
       if facts.standing == .backedUp { continue }
       let attempt = attempts[i].flatMap { $0.version == item.version && !$0.isDue(now) ? $0 : nil }
+      var inTrash: TrashedAsset?
+      if facts.standing == .inServerTrash {
+        if photo.copy == .trashed {
+          inTrash = (trashedIds[item.device] ?? nil).map { .own($0) }
+        } else if let accepted = accepted[i] {
+          inTrash = .keptInstead(accepted.id)
+        }
+      }
       out.append(StandingPhoto(
           device: item.device, row: item.row, name: item.name, createdAt: item.version.createdAt, sha1: item.sha1,
           standing: facts.standing,
-        reason: facts.standing == .waiting || facts.standing == .needsAttention
-          ? photoReason(photo, attempt, hasNoRoom: noRoom[item.device] != nil, hasNoSpace: noSpace.contains(item.device)) : nil
+        reason: facts.standing == .waiting
+          ? photoReason(photo, attempt, hasNoRoom: noRoom[item.device] != nil, hasNoSpace: noSpace.contains(item.device)) : nil,
+        trashed: inTrash
       ))
     }
     let albums = try await parts.facts.albums(session.account, of: out.map(\.device))

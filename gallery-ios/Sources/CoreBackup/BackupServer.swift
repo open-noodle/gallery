@@ -85,6 +85,11 @@ struct BackupServer: Sendable {
     _ = try await call("POST", ["shared-spaces", "\(space)", "assets"], ["assetIds": assets.map(\.description)])
   }
 
+  /// Out of the trash, as the trash's own restore does. What is not in it, or not the user's, is left as it is.
+  func restore(_ assets: [RemoteId]) async throws {
+    _ = try await call("POST", ["trash", "restore", "assets"], ["ids": assets.map(\.description)])
+  }
+
   /// The owner may.
   func attach(video: RemoteId, to photo: RemoteId) async throws {
     _ = try await call("PUT", ["assets", "\(photo)"], ["livePhotoVideoId": "\(video)"])

@@ -60,7 +60,7 @@ public enum Case: String, CaseIterable, Sendable {
   case queued, preparing, unread
   /// Only in iCloud, and their turn has not come, or may not.
   case inCloud
-  case confirming, failed, needsAttention, trashed, empty
+  case confirming, failed, trashed, empty
   /// All the photos the user lets us see.
   case onlyPicked
   /// Nothing is left to do, and yet not all of them are there as they are here.
@@ -73,8 +73,7 @@ public enum Case: String, CaseIterable, Sendable {
     switch self {
     case .loading, .notSetUp, .away, .awayDone, .wiFi, .partWiFi, .queued, .inCloud, .empty: .quiet
     case .checking, .looking, .uploading, .handed, .preparing, .confirming: .busy
-    case .off, .nothingChosen, .localNetwork, .newNetwork, .awayWaiting, .indexFailed, .unread, .needsAttention, .trashed, .onlyPicked:
-      .warn
+    case .off, .nothingChosen, .localNetwork, .newNetwork, .awayWaiting, .indexFailed, .unread, .trashed, .onlyPicked: .warn
     case .signedOut, .sessionEnded, .noPhotoAccess, .deviceFull, .awaySince, .wrongServer, .cannotRead, .serverTrouble, .quotaFull,
       .stale, .failed: .bad
     case .some, .kept, .done: .good
@@ -86,7 +85,7 @@ public enum Case: String, CaseIterable, Sendable {
 }
 
 /// What the user can do about it, as the one button under the sentence.
-public enum Remedy: String, CaseIterable, Sendable { case turnOn, chooseAlbums, options, seeFailed, seeAttention, seeTrash, tryNow, backUpNow }
+public enum Remedy: String, CaseIterable, Sendable { case turnOn, chooseAlbums, options, seeFailed, seeTrash, tryNow, backUpNow }
 
 /// `count` is how many the sentence is about, `safe` how many are backed up, `since` a moment it names. `cause` is why, where it
 /// is `.stale`. `progress` is how much of all is on the server, nil where that is not known.
@@ -231,7 +230,6 @@ private func settled(_ s: Situation, _ totals: BackupTotals) -> Said {
     return said
   }
   if totals.troubled > 0 { return said(.failed, totals.troubled, .seeFailed) }
-  if totals.needsAttention > 0 { return said(.needsAttention, totals.needsAttention, .seeAttention) }
   if totals.inServerTrash > 0 { return said(.trashed, totals.inServerTrash, .seeTrash) }
   if totals.backedUp == 0, totals.keptAsDuplicate == 0 { return said(.empty, 0) }
   if totals.backedUp == 0 { return said(.kept, totals.keptAsDuplicate) }
@@ -250,13 +248,14 @@ public enum BackupMark: Hashable, Sendable {
 /// Nil while nothing is known, and where the picture has nothing to add.
 public func mark(_ said: Said) -> BackupMark? {
   switch said.kind {
-  case .loading, .looking, .away, .empty: nil
+  // Photos in the server's trash are where the user put them (Cleanup puts them there): no "!" for them, and no check either,
+  // which would say they are backed up.
+  case .loading, .looking, .away, .empty, .trashed: nil
   case .notSetUp, .off, .nothingChosen: .off
   case .uploading, .handed: .working(said.progress)
   case .checking, .preparing, .confirming: .working(nil)
   case .awayWaiting, .wiFi, .partWiFi, .queued, .inCloud: .waiting
-  case .noPhotoAccess, .localNetwork, .newNetwork, .wrongServer, .cannotRead, .indexFailed, .unread, .needsAttention, .trashed,
-    .onlyPicked: .attention
+  case .noPhotoAccess, .localNetwork, .newNetwork, .wrongServer, .cannotRead, .indexFailed, .unread, .onlyPicked: .attention
   case .signedOut, .sessionEnded, .deviceFull, .awaySince, .serverTrouble, .quotaFull, .stale, .failed: .failing
   case .awayDone, .some, .kept, .done: .done
   }

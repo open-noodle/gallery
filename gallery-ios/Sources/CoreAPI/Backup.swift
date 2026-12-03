@@ -109,6 +109,8 @@ public enum UploadError: String, CaseIterable, Sendable {
 public enum PhotoReason: Hashable, Sendable {
   /// Nothing is in its way.
   case next
+  /// The server has the photo of a Live Photo and not its video, which goes next.
+  case video
   case hashing
   /// Only in iCloud; fetched when its turn comes.
   case inCloud
@@ -132,11 +134,11 @@ public enum PhotoStanding: String, CaseIterable, Sendable {
   case backedUpNotCheckable
   /// The server took it and no sync has said so yet.
   case confirming
+  /// Its own copy is in the server's trash, or the copy the server keeps instead of it is.
   case inServerTrash
   /// The server keeps another asset instead, as the user decided there.
   case keptAsDuplicate
-  /// What the server keeps instead is in its trash, or it has a Live Photo without its video.
-  case needsAttention
+  /// Also a Live Photo whose video the server lacks: the video is sent and attached by itself.
   case waiting
   case unreadable
   /// Outside the totals.
@@ -147,7 +149,7 @@ public enum PhotoStanding: String, CaseIterable, Sendable {
 }
 
 /// Photos of the albums selected for backup. `total` is the sum of `backedUp`, `inServerTrash`, `confirming`, `keptAsDuplicate`,
-/// `needsAttention`, `waiting` and `unreadable`; `notSupported` are outside it.
+/// `waiting` and `unreadable`; `notSupported` are outside it.
 public struct BackupTotals: Hashable, Sendable {
   public var total = 0
   public var backedUp = 0
@@ -156,8 +158,7 @@ public struct BackupTotals: Hashable, Sendable {
   public var inServerTrash = 0
   public var confirming = 0
   public var keptAsDuplicate = 0
-  public var needsAttention = 0
-  /// Of `needsAttention`: Live Photos whose video the server lacks, which are repaired.
+  /// Of `waiting`: Live Photos whose video the server lacks, which is sent and attached.
   public var lacksVideo = 0
   public var waiting = 0
   /// Of `waiting`.
@@ -284,12 +285,15 @@ public struct StandingPhoto: Hashable, Sendable {
   public let reason: PhotoReason?
   /// The selected albums it is in.
   public var albums: [String] = []
+  /// Of one in the server's trash: what restoring brings back. Nil where sync has not brought it.
+  public var trashed: TrashedAsset?
 
   public init(
     device: DeviceKey, row: RowKey, name: String, createdAt: Int64, sha1: Data?, standing: PhotoStanding, reason: PhotoReason?,
-    albums: [String] = []
+    albums: [String] = [], trashed: TrashedAsset? = nil
   ) {
     self.albums = albums
+    self.trashed = trashed
     self.device = device
     self.row = row
     self.name = name
@@ -297,6 +301,20 @@ public struct StandingPhoto: Hashable, Sendable {
     self.sha1 = sha1
     self.standing = standing
     self.reason = reason
+  }
+}
+
+/// The asset in the server's trash that stands for a photo.
+public enum TrashedAsset: Hashable, Sendable {
+  /// The photo's own copy.
+  case own(RemoteId)
+  /// The copy the server kept instead of it, as a duplicate.
+  case keptInstead(RemoteId)
+
+  public var id: RemoteId {
+    switch self {
+    case let .own(id), let .keptInstead(id): id
+    }
   }
 }
 
@@ -583,6 +601,10 @@ public protocol Backup: Sendable {
 
   /// Photos selected for backup that are not simply backed up, the newest first, each with why.
   func notBackedUp(after: BackupCursor?, limit: Int) async throws -> StandingPage
+
+  /// Takes assets out of the server's trash, as the trash's own restore does, and returns once what backup believes of them
+  /// is up to date, or the sync that tells it could not be had. Fails with `AppError` when the server did not restore them.
+  func restore(_ assets: [RemoteId]) async throws
 
   /// Asks the server about every selected photo, whatever is believed of it.
   func verify(progress: @escaping @Sendable (Int) -> Void) async -> VerifyOutcome

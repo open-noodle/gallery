@@ -189,7 +189,8 @@ let waitingBySha1 = """
   SELECT count(*), coalesce(sum(d.in_cloud), 0) FROM device_asset d WHERE d.checksum = ?3 AND \(waits)
   """
 
-let waitingByKey = "SELECT 1 FROM device_asset d WHERE d.id = ?3 AND \(waits)"
+/// Also a Live Photo whose video the server lacks, which waits for it as any upload does.
+let waitingByKey = "SELECT 1 FROM device_asset d WHERE d.id = ?3 AND \(isWorkCondition)"
 
 let findStatement = """
   SELECT \(backupItemOf("NULL")) FROM device_asset d WHERE d.id = ?1 AND d.available = 1

@@ -18,11 +18,11 @@ struct RulesTests {
     #expect(standing(.untrashed) == .backedUp)
     #expect(standing(.locked) == .backedUpNotCheckable)
     #expect(standing(.trashed) == .inServerTrash)
-    #expect(standing(.untrashed, video: true) == .needsAttention)
-    #expect(standing(.locked, video: true) == .needsAttention)
+    #expect(standing(.untrashed, video: true) == .waiting, "its video is sent and attached by itself")
+    #expect(standing(.locked, video: true) == .waiting)
     #expect(standing(.none, .accepted) == .confirming)
     #expect(standing(.none, .keptDuplicate) == .keptAsDuplicate)
-    #expect(standing(.none, .trashedDuplicate) == .needsAttention)
+    #expect(standing(.none, .trashedDuplicate) == .inServerTrash, "what the server keeps instead stands for it")
     #expect(standing() == .waiting)
     #expect(standing(hash: .pending) == .waiting)
     #expect(standing(hash: .unreadable) == .unreadable)
@@ -40,7 +40,8 @@ struct RulesTests {
                 .standing
               let isBackedUp = standing == .backedUp || standing == .backedUpNotCheckable
               #expect(isBackedUp == ((copy == .untrashed || copy == .locked) && !video))
-              #expect(standing.isUploaded == (copy == .none && journal == .none && supported && hash != .unreadable))
+              let isRepaired = (copy == .untrashed || copy == .locked) && video
+              #expect(standing.isUploaded == (copy == .none && journal == .none && supported && hash != .unreadable || isRepaired))
             }
           }
         }
@@ -63,7 +64,8 @@ struct RulesTests {
   @Test func whyOneWaits() {
     let version = DeviceVersion(adjustedAt: nil, createdAt: 0, width: nil, height: nil, resourceName: "")
     func reason(
-      _ error: UploadError? = nil, hash: PhotoHash = .hashed, inCloud: Bool = false, room: Bool = false, space: Bool = false
+      _ error: UploadError? = nil, hash: PhotoHash = .hashed, inCloud: Bool = false, room: Bool = false, space: Bool = false,
+      video: Bool = false
     ) -> PhotoReason {
       let item = BackupItem(
         row: RowKey(low: 1), device: DeviceKey("d"), task: .upload, name: "", sha1: nil, pairedSha1: nil, previousSha1: nil,
@@ -76,7 +78,8 @@ struct RulesTests {
           error: $0, detail: "said")
       }
       return photoReason(
-        SelectedPhoto(item: item, copy: .none, lacksVideo: false, isSupported: true, hash: hash), attempt, hasNoRoom: room,
+        SelectedPhoto(item: item, copy: video ? .untrashed : .none, lacksVideo: video, isSupported: true, hash: hash), attempt,
+        hasNoRoom: room,
         hasNoSpace: space
       )
     }
@@ -90,6 +93,8 @@ struct RulesTests {
     #expect(reason(.unreadable) == .unreadable && reason(.cloud) == .cloud(retryAt: 9))
     #expect(reason(.tooLarge) == .tooLarge(retryAt: 9) && reason(.failed) == .failed(retryAt: 9))
     #expect(reason(.rejected) == .rejected(message: "said", retryAt: 9))
+    #expect(reason(video: true) == .video && reason(inCloud: true, space: true, video: true) == .video)
+    #expect(reason(.rejected, video: true) == .rejected(message: "said", retryAt: 9) && reason(room: true, video: true) == .noRoom)
   }
 
   @Test func whatAnIdHasToDoWithTheBytes() {
@@ -243,12 +248,11 @@ struct RulesTests {
     #expect(sentence(totals { ($0.waiting, $0.failing) = (3, [.rejected: 1]) }) == .waiting(left: 3, reason: nil))
     #expect(sentence(totals { ($0.backedUp, $0.confirming) = (8, 1) }) == .confirming(1))
     #expect(sentence(totals { ($0.backedUp, $0.unreadable) = (8, 1) }) == .attention(1))
-    #expect(sentence(totals { ($0.backedUp, $0.needsAttention) = (8, 1) }) == .attention(1))
     #expect(sentence(totals { ($0.backedUp, $0.inServerTrash) = (8, 1) }) == .attention(1))
   }
 
   @Test func itNeverSaysBackedUpOfWhatIsNot() {
-    let keys: [WritableKeyPath<BackupTotals, Int>] = [\.inServerTrash, \.confirming, \.needsAttention, \.waiting, \.unreadable]
+    let keys: [WritableKeyPath<BackupTotals, Int>] = [\.inServerTrash, \.confirming, \.waiting, \.unreadable]
     for key in keys {
       var totals = BackupTotals()
       totals.backedUp = 100

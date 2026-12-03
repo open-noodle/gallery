@@ -17,11 +17,14 @@ public struct BackupLinks {
   let openPhoto: (StandingPhoto) -> Void
   let signIn: () -> Void
   let approveNetwork: () -> Void
+  /// A toast of the app's, as after a restore from the server's trash.
+  let say: (String) -> Void
 
   public init(
     openAlbum: @escaping (DeviceAlbum) -> Void, openPhoto: @escaping (StandingPhoto) -> Void,
-    signIn: @escaping () -> Void = {}, approveNetwork: @escaping () -> Void = {}
+    signIn: @escaping () -> Void = {}, approveNetwork: @escaping () -> Void = {}, say: @escaping (String) -> Void = { _ in }
   ) {
+    self.say = say
     self.openAlbum = openAlbum
     self.openPhoto = openPhoto
     self.signIn = signIn
@@ -69,7 +72,7 @@ public struct BackupScreen: View {
     case .verify: VerifyScreen(model: model)
     case .runs: RunsScreen(model: model)
     case .uploads: UploadsScreen(model: model)
-    case let .photos(group): PhotosScreen(model: model, group: group, openPhoto: links.openPhoto)
+    case let .photos(group): PhotosScreen(model: model, group: group, openPhoto: links.openPhoto, say: links.say)
     }
   }
 
@@ -193,7 +196,6 @@ extension Said {
     case .queued: "clock"
     case .inCloud: "icloud.and.arrow.down"
     case .confirming: "checkmark.icloud"
-    case .needsAttention: "exclamationmark.triangle"
     case .trashed: "trash"
     case .some, .kept, .done: "checkmark.circle.fill"
     }
@@ -266,7 +268,6 @@ private struct Hero: View {
     case .chooseAlbums: open(.albums)
     case .options: open(.options)
     case .seeFailed: open(.photos(.failed))
-    case .seeAttention: open(.photos(.needsAttention))
     case .seeTrash: open(.photos(.trash))
     }
   }

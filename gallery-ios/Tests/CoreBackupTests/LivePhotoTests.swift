@@ -70,7 +70,12 @@ struct LivePhotoTests {
       #expect(cloud.uploads == ["live.HEIC"], "the photo is not left behind")
       #expect(cloud.named("live.HEIC")?.video == nil)
       try await app.run()
-      #expect(try await app.standings() == ["live.HEIC": .needsAttention])
+      #expect(try await app.standings() == ["live.HEIC": .waiting])
+      guard case .rejected? = try await app.reason("live.HEIC") else {
+        Issue.record("it is tried again later, and it says why it is not done")
+        return
+      }
+      #expect(try await app.totals().failing == [.rejected: 1], "and it counts as failing")
       #expect(attached(cloud) == 0)
     }
   }
@@ -83,7 +88,8 @@ struct LivePhotoTests {
       }
       try await app.run()
       #expect(cloud.uploads == ["live.HEIC"])
-      #expect(try await app.standings() == ["live.HEIC": .needsAttention], "and it is said that its video is missing")
+      #expect(try await app.standings() == ["live.HEIC": .waiting])
+      #expect(try await app.reason("live.HEIC") == .video, "and it is said that its video is missing")
       #expect(try await app.totals().backedUp == 0)
       cloud.before.value = { _ in nil }
       app.later(Backoff.longest)
@@ -110,13 +116,14 @@ struct LivePhotoTests {
 
   // Repair
 
-  @Test func aPhotoWithoutItsVideoNeedsAttentionAndIsRepaired() async throws {
+  @Test func aPhotoWithoutItsVideoWaitsForItAndIsRepaired() async throws {
     try await live { app, cloud async throws in
       let photo = cloud.store("anna", "still")
       _ = await app.sync.sync()
-      #expect(try await app.standings() == ["live.HEIC": .needsAttention])
+      #expect(try await app.standings() == ["live.HEIC": .waiting], "on its way, as nothing has to be decided")
+      #expect(try await app.reason("live.HEIC") == .video)
       let totals = try await app.totals()
-      #expect((totals.backedUp, totals.needsAttention, totals.lacksVideo) == (0, 1, 1))
+      #expect((totals.backedUp, totals.waiting, totals.lacksVideo, totals.ready) == (0, 1, 1, 1))
       try await app.run()
       #expect(cloud.uploads == ["live.MOV"], "only the video")
       let video = try #require(cloud.named("live.MOV"))
