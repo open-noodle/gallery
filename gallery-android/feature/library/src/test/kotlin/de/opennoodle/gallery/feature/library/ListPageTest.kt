@@ -110,6 +110,15 @@ class ListPageTest {
   }
 
   @Test
+  fun `above the photos of the trash it says how long they stay, and nothing where the server has not said`() {
+    show(PhotoList.Trash, 7)
+    compose.onNodeWithTag("trash-info", useUnmergedTree = true).assertExists()
+    context = ListPageContext(trashDays = null)
+    compose.waitForIdle()
+    compose.onNodeWithTag("trash-info", useUnmergedTree = true).assertDoesNotExist()
+  }
+
+  @Test
   fun `emptying asks first, the server does it, and says how many`() {
     show(PhotoList.Trash, 7)
     compose.onNodeWithTag("trash-menu").performClick()
