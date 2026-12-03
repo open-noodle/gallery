@@ -438,6 +438,108 @@ final class MovingTests: GridCase {
     g.removeFromSuperview()
   }
 
+  /// The safe area comes after the first layout, and a title may grow.
+  func testAnotherHeadLeavesPhotosOnTheirSpot() async throws {
+    await settle(2)
+    let key = grid.index.key(grid.grid.at(0, grid.offset + grid.bounds.height / 3))
+    let before = try XCTUnwrap(grid.rect(key))
+    grid.head = 201
+    XCTAssertEqual(try XCTUnwrap(grid.rect(key)).minY, before.minY, accuracy: 0.5)
+    grid.head = 140
+    XCTAssertEqual(try XCTUnwrap(grid.rect(key)).minY, before.minY, accuracy: 0.5)
+  }
+
+  /// Pictures that could not be had.
+  final class Flaky: ThumbnailSource {
+    private let lock = NSLock()
+    private nonisolated(unsafe) var up = false
+    var isUp: Bool {
+      get { lock.withLock { up } }
+      set { lock.withLock { up = newValue } }
+    }
+
+    func square(_ key: RowKey, side: Int) -> ThumbAnswer { isUp ? GridCase.source.square(key, side: side) : .unavailable }
+    func hash(_ key: RowKey) -> [UInt8]? { nil }
+    func picture(_ key: RowKey, short: Int) async -> CGImage? { nil }
+  }
+
+  func testDenseCellsThatFailedAreDrawnWhenTheServerIsBack() async {
+    let flaky = Flaky()
+    grid.show(GridCase.first, Thumbs(flaky))
+    await settle(4)
+    let without = picture()
+    flaky.isUp = true
+    grid.thumbs.retry()
+    for _ in 0..<60 where differ(without, picture()) < 0.3 { await wait(0.1) }
+    XCTAssertGreaterThan(differ(without, picture()), 0.3)
+  }
+
+  func testTilesThatFailedComeWhenTheServerIsBack() async {
+    let flaky = Flaky()
+    grid.show(GridCase.first, Thumbs(flaky))
+    grid.start(at: 2)
+    await wait(0.8)
+    XCTAssertFalse(grid.spots().contains(where: \.pictured))
+    flaky.isUp = true
+    grid.thumbs.retry()
+    for _ in 0..<60 where !grid.spots().allSatisfy(\.pictured) { await wait(0.1) }
+    XCTAssertTrue(grid.spots().allSatisfy(\.pictured))
+  }
+
+  /// Knows what it was told of the screen.
+  final class Told: ThumbnailSource {
+    private let lock = NSLock()
+    private nonisolated(unsafe) var said: ([ThumbJob], [ThumbJob]) = ([], [])
+    private nonisolated(unsafe) var first: RowKey?
+    /// Pages say what is on screen from another thread, a moment after they asked for their first cells.
+    private nonisolated(unsafe) var isWatching = true
+    func watch(_ on: Bool) { lock.withLock { isWatching = on } }
+    var screen: [RowKey] { lock.withLock { said.0.map(\.key) } }
+    var then: [RowKey] { lock.withLock { said.1.map(\.key) } }
+    /// Asked for before anything was said of the screen it is on.
+    var early: RowKey? { lock.withLock { first } }
+
+    func order(_ screen: [ThumbJob], then: [ThumbJob]) { lock.withLock { said = (screen, then) } }
+    func square(_ key: RowKey, side: Int) -> ThumbAnswer {
+      lock.withLock {
+        // Dense pages ask for their cells themselves, and squares for the next density are for later.
+        if isWatching, ThumbTier.allCases.contains(where: { $0.side == side }), first == nil, !said.0.contains(where: { $0.key == key }), !said.1.contains(where: { $0.key == key }) { first = key }
+      }
+      return GridCase.source.square(key, side: side)
+    }
+
+    func hash(_ key: RowKey) -> [UInt8]? { nil }
+    func picture(_ key: RowKey, short: Int) async -> CGImage? { nil }
+  }
+
+  /// What is in view first, as it is read (13.8): at every density, after a jump, right to left, and when places shift under it.
+  func testTheScreenIsToldAsItIsRead() async throws {
+    for rtl in [false, true] {
+      let told = Told()
+      grid.rtl = rtl
+      grid.show(GridCase.first, Thumbs(told))
+      for level in 0...Density.last {
+        told.watch(level < Density.paged)
+        await settle(level)
+        func check(_ what: String) async throws {
+          let x = try XCTUnwrap(grid.levels[level])
+          let keys = (x.first...x.last).map { grid.index.key($0) }
+          for _ in 0..<40 where told.screen != keys { await wait(0.05) }
+          XCTAssertEqual(told.screen, keys, "\(what) at \(level), right to left: \(rtl)")
+        }
+        try await check("at rest")
+        grid.jump(150_000)
+        try await check("after a jump")
+        grid.adopt(after(.deleteOnScreen))
+        try await check("after a photo on screen went")
+        grid.jump(0)
+        grid.adopt(after(.insertMany))
+        try await check("after photos came at the top")
+      }
+      XCTAssertNil(told.early, "nothing is asked for before it is said what is on screen")
+    }
+  }
+
   /// Only the grid in front answers the status bar (13.11).
   func testStatusBar() async {
     grid.inFront = false
@@ -527,6 +629,28 @@ final class ModelTests: GridCase {
     m.attach(grid)
     let data = try JSONEncoder().encode(m.saved)
     XCTAssertEqual(try JSONDecoder().decode(TimelineModel.Saved.self, from: data), m.saved)
+  }
+}
+
+extension ModelTests {
+  /// Months keep their place and what was selected, of what is still there.
+  func testRestoresMonthsAndTheSelection() async throws {
+    let key = GridCase.first.key(5000), gone = RowKey(high: 77, low: 1)
+    let m = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)
+    m.restore(.init(place: GridPlace(key: key, y: 144), density: 2, mode: .months, selected: [key, gone, GridCase.first.key(5003)]))
+    m.update(GridCase.first)
+    m.attach(grid)
+    XCTAssertEqual(m.mode, .months)
+    XCTAssertEqual(m.top, 5000)
+    XCTAssertEqual(grid.chosen, [key, GridCase.first.key(5003)])
+    XCTAssertEqual(m.selected, 2)
+    XCTAssertEqual(m.saved.place?.key, key)
+    XCTAssertEqual(m.saved.selected.count, 2)
+    grid.selectAll()
+    XCTAssertEqual(m.saved.selected, [], "too many to keep")
+    // Another list starts from its top, and the next start does not come back to the old one's selection.
+    m.update(TimelineIndex(GridCase.account.snapshot(personal: false)), fresh: true)
+    XCTAssertEqual(m.selected, 0)
   }
 }
 

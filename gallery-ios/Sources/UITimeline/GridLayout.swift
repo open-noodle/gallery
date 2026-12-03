@@ -152,9 +152,11 @@ public struct Density: Sendable {
   /// Months and years are chips down the edge.
   func chips(_ l: Int) -> Bool { flows(l) && Density.groups[l] != .day }
 
+  static func columns(_ l: Int, width: Double) -> Int { max(2, Int((width / cells[l]).rounded())) }
+
   func layout(_ l: Int, _ index: TimelineIndex, width: Double, top: Double, bottom: Double, rtl: Bool, lead: Int) -> GridLayout {
     GridLayout(
-      index, width: width, cols: max(2, Int((width / Density.cells[l]).rounded())), gap: l >= 4 ? 1 : 2,
+      index, width: width, cols: Density.columns(l, width: width), gap: l >= 4 ? 1 : 2,
       group: gaps(l) ? .year : Density.groups[l], header: flows(l) ? 0 : gaps(l) ? 68 : 54, top: top, bottom: bottom, rtl: rtl,
       flow: flows(l), gaps: gaps(l), lead: lead
     )

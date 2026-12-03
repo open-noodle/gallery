@@ -3,6 +3,8 @@ import CoreAPI
 import CoreModel
 import GalleryImages
 import GalleryStrings
+import SwiftUI
+import UIDesign
 import UIKit
 import UIMotion
 
@@ -15,6 +17,34 @@ public struct Vanished: Sendable {
   public let instead: RowKey?
 }
 
+/// What marks a photo, as the user chose it.
+public struct BadgeRules: Hashable, Sendable {
+  public var notBackedUp = true
+  public var spaces = true
+  public init(notBackedUp: Bool = true, spaces: Bool = true) {
+    self.notBackedUp = notBackedUp
+    self.spaces = spaces
+  }
+}
+
+/// Where photos stand, for whoever opens one and brings it back.
+@MainActor
+public protocol PhotoPlaces: AnyObject {
+  /// In the window. Nil when it is outside the viewport.
+  func rect(_ key: RowKey) -> CGRect?
+  /// Scrolls it into view.
+  func reveal(_ key: RowKey)
+  /// The sharpest picture of it in memory.
+  func image(_ key: RowKey) -> CGImage?
+  var corner: CGFloat { get }
+  /// The photo that is open: its cell stays empty.
+  var open: RowKey? { get set }
+}
+
+extension GridView: PhotoPlaces {
+  public func image(_ key: RowKey) -> CGImage? { thumbs.best(key) ?? thumbs.placeholder(key) }
+}
+
 /// The grid. Everything it remembers about a photo is its key; positions belong to the snapshot shown now and are asked for
 /// again whenever it changes, which it may do at any moment: in a scroll, a fling, a pinch or a drag.
 public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate, ScrubOwner {
@@ -24,7 +54,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   let scrubber = Scrubber()
   public private(set) var index = TimelineIndex.empty
   public private(set) var thumbs: Thumbs
-  let pageStore: Pages
+  private(set) var pageStore: Pages
   var look = Look()
 
   public weak var details: (any TimelineDetails)?
@@ -41,6 +71,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   /// Further actions on a photo, for VoiceOver.
   public var photoActions: (RowKey) -> [UIAccessibilityCustomAction] = { _ in [] }
   public var badges = true
+  /// Which of them.
+  public var badgeRules = BadgeRules() { didSet { if badgeRules != oldValue { refreshTiles() } } }
   public var selectable = true
   var density = Density()
   /// Days with headings, years with gaps, instead of one filled grid.
@@ -68,6 +100,15 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   public var bannerHeight: Double = 0 { didSet { if bannerHeight != oldValue { relayout() } } }
   private var padTop: Double { head + (banner == nil ? 0 : bannerHeight) }
   public var foot: Double = 150 { didSet { if foot != oldValue { relayout() } } }
+  public var accent = Accent.standard {
+    didSet {
+      tint = UIColor(accent.color)
+      guard accent != oldValue, window != nil else { return }
+      resolve()
+      relayout()
+    }
+  }
+
   public var tint: UIColor = .tintColor
 
   /// The photo open in the viewer: its cell stays empty.
@@ -104,10 +145,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     addSubview(scroll)
     addSubview(scrubber)
     scrubber.owner = self
-    pageStore.publish = { [weak self] p, s in
-      guard let self else { return }
-      for l in levels.values { if let x = l.owner(of: p) { return x.show(s, instant: zooming || covering > 0) } }
-    }
+    publish()
     listen()
     gestures()
     registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (v: GridView, _) in
@@ -126,7 +164,16 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   deinit { pageStore.close() }
 
+  private func publish() {
+    pageStore.publish = { [weak self] p, s in
+      guard let self else { return }
+      for l in levels.values { if let x = l.owner(of: p) { return x.show(s, instant: zooming || covering > 0) } }
+    }
+  }
+
   private func listen() {
+    // Tiles ask with the next frame.
+    thumbs.onReady(self) { [weak self] _ in self?.wake() }
     thumbs.listen(self) { [weak self] key in
       guard let self else { return }
       for l in levels.values {
@@ -216,7 +263,9 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   func relayout() {
     guard bounds.width > 0 else { return }
+    // What stands a third of the way down stays on its spot.
     let keep = index.size > 0 && offset > 30 && layouts[settled] != nil ? grid.at(0, offset + bounds.height / 3) : -1
+    let keptAt = keep >= 0 ? grid.top(keep) - offset : 0
     leads = [Int](repeating: 0, count: Density.cells.count)
     layouts = Array(repeating: nil, count: Density.cells.count)
     dropLevels()
@@ -229,7 +278,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     zoomSpring.snap(to: Double(settled))
     zoom = Double(settled)
     applySize()
-    if keep >= 0 && keep < index.size { setOffset(grid.top(keep) - bounds.height / 3) }
+    if keep >= 0 && keep < index.size { setOffset(grid.top(keep) - keptAt) }
     scrubber.reset()
     wake()
     render()
@@ -289,7 +338,15 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   public func show(_ new: TimelineIndex, _ t: Thumbs? = nil, at place: GridPlace? = nil, density level: Int? = nil) {
     if let t, t !== thumbs {
       thumbs.listen(self, nil)
+      thumbs.onReady(self, nil)
       thumbs = t
+      // Pages are drawn from them, too.
+      dropLevels()
+      pageStore.close()
+      pageStore = Pages(t)
+      lookedAt = (-1, -1)
+      pageStore.background(look.surfaceRGB)
+      publish()
       listen()
     }
     index = new
@@ -420,7 +477,10 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   /// What a tile shows beyond the snapshot has changed, or come.
   public func refreshTiles() {
-    for l in levels.values { for t in l.tiles.values { t.badgeIfNeeded(self) } }
+    for l in levels.values {
+      for t in l.tiles.values { t.badgeIfNeeded(self) }
+      l.refreshHeads(self)
+    }
   }
 
   public func reload() {
@@ -508,7 +568,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       let x = levelLayer(settled)
       x.opacity = 1
       x.pinching(false)
-      x.place(0, -offset, 1, h, w, fast: fast)
+      x.place(0, -offset, 1, h, w)
       for (k, l) in levels where k != settled {
         l.clear()
         levels[k] = nil
@@ -516,11 +576,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       want = x.wantPages
       visible = want.count
       if !fast {
-        if x.paged {
-          for p in x.margin(offset, offset + h) where !want.contains(where: { $0 === p }) { want.append(p) }
-        } else if x.last >= x.first && !scrubber.active {
-          ahead(x)
-        }
+        if x.paged { for p in x.margin(offset, offset + h) where !want.contains(where: { $0 === p }) { want.append(p) } }
       }
       let i = grid.at(rtl ? w - 1 : 0, max(0, offset + head + 20)), k = index.key(i)
       if k != topKey {
@@ -546,7 +602,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
         x.zPosition = 0
         x.opacity = 1
         x.pinching(true)
-        x.place(pb.x, pb.y, pb.scale, h, w, fast: false)
+        x.place(pb.x, pb.y, pb.scale, h, w)
         want += x.wantPages
       }
       let x = levelLayer(a)
@@ -555,12 +611,32 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       dissolve.step(f, dt, reduced: MotionPolicy.grid.reduced) { incoming in incoming ? levels[b]?.ready ?? true : x.ready }
       x.opacity = Float(dissolve.opacity)
       x.pinching(true)
-      x.place(pa.x, pa.y, pa.scale, h, w, fast: false)
+      x.place(pa.x, pa.y, pa.scale, h, w)
       want += x.wantPages
       visible = want.count
     }
     pageStore.want(want, visible, fast)
     CATransaction.commit()
+    if zooming || !fast {
+      tellScreen()
+      for x in levels.values { x.ask() }
+    }
+    // After what is on screen was asked for.
+    if !zooming, !fast, !scrubber.active, let x = levels[settled], !x.paged, x.last >= x.first { ahead(x) }
+  }
+
+  /// Counts whatever came to a level or left it.
+  var turns = 0
+  private var lookedAt = (0, 0)
+
+  /// Says what is on screen when that is something else. Tiles are asked for in no order of their own.
+  private func tellScreen() {
+    let a = levels[zooming ? Int(zoom.rounded(.down)).clamped(0, last) : settled]
+    let b = zooming ? levels[min(last, Int(zoom.rounded(.down)).clamped(0, last) + 1)] : nil
+    let now = (a?.turn ?? 0, b === a ? 0 : b?.turn ?? 0)
+    if now == lookedAt { return }
+    lookedAt = now
+    thumbs.look(at: (a?.reading ?? []) + (b === a ? [] : b?.reading ?? []))
   }
 
   private var aheadOf = (first: -1, last: -1, tier: ThumbTier.low, version: Int64(-1))
@@ -1087,6 +1163,11 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   public func select(_ k: RowKey) { flip(selection.set(k, true)) }
 
+  /// What was selected before, of what is still here.
+  public func select(_ keys: some Sequence<RowKey>) {
+    flip(keys.filter { index.find($0) != nil }.flatMap { selection.set($0, true) })
+  }
+
   // MARK: flights
 
   public struct Copy {
@@ -1144,7 +1225,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
 extension Tile {
   @MainActor func badgeIfNeeded(_ v: GridView) {
-    if v.badges, index >= 0, index < v.index.size { badge(v.index.tile(index), v.details?.detail(key), v.look.scale) }
+    if v.badges, index >= 0, index < v.index.size { badge(v.index.tile(index), v.details?.detail(key), v.badgeRules, v.look.scale) }
   }
 }
 #endif

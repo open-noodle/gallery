@@ -7,12 +7,16 @@ public struct ApiRequest: Sendable {
   /// Nil values are left out; a repeated name is a list.
   public let query: [(String, [String])]
   public let body: Data?
+  public let contentType: String
 
-  public init(method: String, path: [String], query: [(String, [String])] = [], body: Data? = nil) {
+  public init(
+    method: String, path: [String], query: [(String, [String])] = [], body: Data? = nil, contentType: String = "application/json"
+  ) {
     self.method = method
     self.path = path
     self.query = query
     self.body = body
+    self.contentType = contentType
   }
 }
 

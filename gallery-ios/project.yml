@@ -26,11 +26,17 @@ targets:
       - { package: GalleryKit, product: CoreREST }
       - { package: GalleryKit, product: CoreDB }
       - { package: GalleryKit, product: CoreSync }
+      - { package: GalleryKit, product: CoreDevice }
+      - { package: GalleryKit, product: GalleryPhotos }
+      - { package: GalleryKit, product: GalleryImages }
       - { package: GalleryKit, product: FeatureConnect }
+      - { package: GalleryKit, product: FeaturePhotos }
+      - { package: GalleryKit, product: FeatureShell }
       - { package: GalleryKit, product: FeatureSettings }
       - { package: GalleryKit, product: GalleryStrings }
       - { package: GalleryKit, product: UIDesign }
       - { package: GalleryKit, product: UIMotion }
+      - { package: GalleryKit, product: UITimeline }
       # The extensions are built by the Extensions scheme and embedded by the slice that gives them something to do
       # (35 widgets, 31 share, 9c background upload): an empty widget or share entry would be visible to the user.
     info:
@@ -46,8 +52,8 @@ targets:
         # The app's alone: certificate, headers and cookies are no extension's. The slice that brings one hands it what it
         # needs, in a group of their own.
         KeychainGroup: $(AppIdentifierPrefix)$(APP_ID)
-        NSLocalNetworkUsageDescription: Gallery connects to a photo server in your home network.
-        NSPhotoLibraryUsageDescription: Gallery shows the photos on this device and backs up the albums you choose.
+        NSLocalNetworkUsageDescription: Connects to your photo server when it is in your home network.
+        NSPhotoLibraryUsageDescription: Shows the photos on this device and backs up the albums you choose.
         # The app offers the picker itself, under limited access (7.1).
         PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
         # The app's locales, or the system lays nothing out from right to left and offers no language for the app in Settings.
@@ -91,6 +97,7 @@ targets:
       - { package: GalleryKit, product: FeaturePlaces }
       - { package: GalleryKit, product: UIMotion }
       - { package: GalleryKit, product: UITimeline }
+      - { package: GalleryKit, product: FeatureShell }
     info:
       path: Bench/App/Info.plist
       properties:

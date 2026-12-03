@@ -69,6 +69,9 @@ public final class CoreDatabase: Sendable {
   /// The number of the last commit that changed something.
   public var version: Int64 { log.version }
 
+  /// Returns when there is a commit after `version`, and at once when the task is cancelled.
+  func next(after version: Int64) async { _ = await log.next(after: version) }
+
   /// What the commits after `version` changed, as one.
   public func changes(since version: Int64) -> Changes { log.since(version) }
 

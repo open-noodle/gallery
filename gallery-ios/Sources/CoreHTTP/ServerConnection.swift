@@ -190,9 +190,14 @@ public final class ServerConnection: ServerLinks, Sendable {
     }
   }
 
-  /// An image or a video, which the server may keep elsewhere. Any status but a page is the caller's to judge.
-  public func media(_ session: Session, _ path: [String], query: [(String, [String])] = [], headers: [(String, String)] = []) async throws -> Answer {
-    try await send(session, ApiRequest(method: "GET", path: path, query: query), headers: headers, isMedia: true)
+  /// An image or a video, which the server may keep elsewhere. Any status but a page is the caller's to judge. `limit` is in
+  /// bytes and `deadline`, for the whole answer, in seconds.
+  public func media(
+    _ session: Session, _ path: [String], query: [(String, [String])] = [], headers: [(String, String)] = [], limit: Int? = nil,
+    deadline: Double? = nil
+  ) async throws -> Answer {
+    let request = ApiRequest(method: "GET", path: path, query: query)
+    return try await send(session, request, headers: headers, isMedia: true, limit: limit ?? Outgoing.media, deadline: deadline)
   }
 
   /// The only way to open a socket.
@@ -241,14 +246,15 @@ public final class ServerConnection: ServerLinks, Sendable {
   }
 
   private func send(
-    _ session: Session, _ request: ApiRequest, headers: [(String, String)] = [], isMedia: Bool, at address: String? = nil
+    _ session: Session, _ request: ApiRequest, headers: [(String, String)] = [], isMedia: Bool, at address: String? = nil,
+    limit: Int = Outgoing.media, deadline: Double? = nil
   ) async throws -> Answer {
     let ready = try await prepare(session, at: address)
     var outgoing = Outgoing(
       url: ready.endpoint.appending(request.path, query: request.query).clean, method: request.method, body: body(request), scope: ready.scope
     )
-    if request.body != nil { outgoing.headers.append(("Content-Type", "application/json")) }
-    if isMedia { (outgoing.headers, outgoing.limit) = (headers, Outgoing.media) }
+    if request.body != nil { outgoing.headers.append(("Content-Type", request.contentType)) }
+    if isMedia { (outgoing.headers, outgoing.limit, outgoing.deadline) = (headers, limit, deadline) }
     let answer = try await proceed(outgoing, ready.active)
     if isMedia, answer.isRedirect {
       reach?.answered()
@@ -332,7 +338,7 @@ public final class ServerConnection: ServerLinks, Sendable {
     guard let to = answer.redirect?.clean, to.isHTTPS || !from.isHTTPS else { return nil }
     if !to.isHTTPS, await isNear(to), await !isNear(endpoint) { return nil }
     let kept = asked.headers.filter { ["accept", "range", "if-range"].contains($0.0.lowercased()) }
-    return Outgoing(url: to, headers: kept, limit: Outgoing.media)
+    return Outgoing(url: to, headers: kept, deadline: asked.deadline, limit: asked.limit)
   }
 
   // MARK: Whose server it is

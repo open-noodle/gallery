@@ -109,6 +109,10 @@ final class LevelLayer: Still {
   private(set) var first = Int.max
   private(set) var last = -1
   private(set) var wantPages: [Page] = []
+  /// What is on screen, as it is read.
+  private(set) var reading: [ThumbJob] = []
+  /// Another one whenever that is something else.
+  private(set) var turn = 0
   /// Old pictures of pages that changed, until the new ones are drawn.
   private var leaving: [CALayer] = []
 
@@ -199,7 +203,7 @@ final class LevelLayer: Still {
   }
 
   /// Screen = origin + content * scale.
-  @MainActor func place(_ ox: Double, _ oy: Double, _ s: Double, _ height: Double, _ width: Double, fast: Bool) {
+  @MainActor func place(_ ox: Double, _ oy: Double, _ s: Double, _ height: Double, _ width: Double) {
     guard let view else { return }
     let lo = -oy / s, hi = (height - oy) / s
     if abs(lo - base) > LevelLayer.reach { rebase(lo) }
@@ -214,7 +218,7 @@ final class LevelLayer: Still {
       back.frame = CGRect(x: -ox / s - width, y: (-y) / s - height, width: width * 3 / s + width, height: height * 3 / s)
     }
     let a = Int((-ox / s / g.pitch).rounded(.down)), b = Int(((width - ox - 0.5) / s / g.pitch).rounded(.down))
-    fill(view, lo, hi, a, max(a, b), fast)
+    fill(view, lo, hi, a, max(a, b))
   }
 
   private func rebase(_ to: Double) {
@@ -232,7 +236,7 @@ final class LevelLayer: Still {
   private var window = Window()
   private var stale = true
 
-  @MainActor private func fill(_ view: GridView, _ lo: Double, _ hi: Double, _ colA: Int, _ colB: Int, _ fast: Bool) {
+  @MainActor private func fill(_ view: GridView, _ lo: Double, _ hi: Double, _ colA: Int, _ colB: Int) {
     guard g.index.size > 0 else { return }
     var w = Window(a: g.sectionAt(lo), colA: colA, colB: colB)
     w.z = max(w.a, g.sectionAt(hi))
@@ -244,7 +248,11 @@ final class LevelLayer: Still {
       window = w
       refill(view, lo, hi, colA, colB)
     }
-    if !fast { for t in tiles.values where !t.complete { view.thumbs.request(t.key, tier) } }
+  }
+
+  /// For what is not there yet. With every frame, and in no order: `reading` says which.
+  @MainActor func ask() {
+    if let view { view.thumbs.request(tiles.values.lazy.filter { !$0.complete }.map { ThumbJob(key: $0.key, side: self.tier.side) }) }
   }
 
   @MainActor private func refill(_ view: GridView, _ lo: Double, _ hi: Double, _ colA: Int, _ colB: Int) {
@@ -252,6 +260,9 @@ final class LevelLayer: Still {
     first = .max
     last = -1
     wantPages.removeAll(keepingCapacity: true)
+    reading.removeAll(keepingCapacity: true)
+    view.turns += 1
+    turn = view.turns
     var s = g.sectionAt(lo)
     while s < g.sections && g.tops[s] < hi {
       let top = g.tops[s] + g.header, start = g.starts[s], end = g.end(s)
@@ -274,6 +285,7 @@ final class LevelLayer: Still {
           }
         } else {
           for row in r0...r1 {
+            let begins = reading.count
             for col in colA...colB {
               // Past the edges the row simply continues, so a pinch never uncovers blank margins.
               let i = start + row * g.cols + g.visual(col) - g.lead
@@ -284,8 +296,10 @@ final class LevelLayer: Still {
               if col >= 0 && col < g.cols {
                 first = min(first, i)
                 last = max(last, i)
+                reading.append(ThumbJob(key: g.index.key(i), side: tier.side))
               }
             }
+            if g.rtl { reading[begins...].reverse() }
           }
         }
       }
@@ -324,6 +338,14 @@ final class LevelLayer: Still {
     heads[s] = h
   }
 
+  /// What headings say may be known now.
+  @MainActor func refreshHeads(_ view: GridView) {
+    for (s, h) in heads where h.isWaiting && s < g.sections {
+      h.set(g, s, view.look, view.words, view.details)
+      h.mark(g, s, view.chosen, view.look)
+    }
+  }
+
   @MainActor private func addTile(_ view: GridView, _ key: Int, _ i: Int, _ col: Int, _ top: Double) {
     let t = pool.popLast() ?? Tile()
     t.begin(i, g.index, g.cell, radius, tier)
@@ -331,7 +353,7 @@ final class LevelLayer: Still {
     t.isHidden = view.veiled(t.key)
     t.show(view.thumbs, instant: true)
     if view.chosen.contains(t.key) { t.select(true, animated: false, view.look.accent, view.look.scale) }
-    if view.badges { t.badge(g.index.tile(i), view.details?.detail(t.key), view.look.scale) }
+    if view.badges { t.badge(g.index.tile(i), view.details?.detail(t.key), view.badgeRules, view.look.scale) }
     addSublayer(t)
     tiles[key] = t
   }

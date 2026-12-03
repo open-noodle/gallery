@@ -3,11 +3,8 @@ import CoreModel
 import GalleryImages
 import GalleryStrings
 import SwiftUI
+import UIDesign
 import UIMotion
-
-extension Color {
-  init(rgb: UInt32) { self.init(uiColor: UIColor(rgb: rgb)) }
-}
 
 /// Caption color taken from the photo, dark enough for white text.
 private func shade(_ c: UInt32) -> Color {
@@ -71,6 +68,12 @@ struct Press: ButtonStyle {
 }
 
 private let gap: CGFloat = 12
+
+/// Cards are pictures of one size, and their text stays inside of them.
+private enum CardType {
+  static let most = DynamicTypeSize.accessibility1
+}
+
 private func mostColumns(_ w: CGFloat) -> Int { max(2, Int(w / 172)) }
 
 /// Where on the screen something was tapped, so the next view can grow out of it.
@@ -202,6 +205,7 @@ private final class CardOwner: ScrubOwner {
 
 private struct CardScrubber: UIViewRepresentable {
   let owner: CardOwner
+  @Environment(\.accent) private var accent
   func makeUIView(context: Context) -> ScrubberView {
     let v = ScrubberView()
     v.scrubber.owner = owner
@@ -210,7 +214,7 @@ private struct CardScrubber: UIViewRepresentable {
   }
 
   func updateUIView(_ v: ScrubberView, context: Context) {
-    owner.look.resolve(v.traitCollection, tint: UIColor(Color.accentColor))
+    owner.look.resolve(v.traitCollection, tint: UIColor(accent.color))
     owner.view = v
     v.scrubber.reset()
   }
@@ -395,6 +399,7 @@ private struct YearCard: View {
   static func height(_ w: CGFloat) -> CGFloat { w < 280 ? 190 : w > 620 ? 340 : 290 }
 
   var body: some View {
+    let _ = s.cardFacts
     let lib = periods.index
     let cover = periods.highlights(y, 1).first ?? y.start
     let dark = shade(lib.color(cover))
@@ -424,6 +429,7 @@ private struct YearCard: View {
             .font(small ? .footnote.weight(.medium) : .callout.weight(.medium)).foregroundStyle(.white.opacity(0.85)).lineLimit(1)
           if !small { Rhythm(s: s, periods: periods, months: months, rtl: rtl) }
         }
+        .dynamicTypeSize(...CardType.most)
         .foregroundStyle(.white)
         .padding(.horizontal, small ? 16 : 22)
         .padding(.bottom, 14)
@@ -539,8 +545,9 @@ struct MonthsView: View {
         if c.kind == .heading {
           HStack(alignment: .firstTextBaseline, spacing: 12) {
             Text(String(c.period.year)).font(.system(size: 38, weight: .bold)).kerning(-1)
-            Text(s.photosText(c.period.count)).foregroundStyle(.secondary)
+            Text(s.photosText(c.period.count)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.6)
           }
+          .dynamicTypeSize(...CardType.most)
           .padding(.leading, 6)
           .frame(maxHeight: .infinity, alignment: .bottom)
         } else {
@@ -588,6 +595,7 @@ private struct MonthCard: View {
   let s: TimelineModel, periods: Periods, m: Period, width: CGFloat, rtl: Bool
 
   var body: some View {
+    let _ = s.cardFacts
     let lib = periods.index
     let small = width < 280, wide = width >= 560
     let most = wide ? Int((width - 300) / 156).clamped(2, 7) : 1
@@ -637,9 +645,10 @@ private struct MonthCard: View {
       }
       VStack(alignment: .leading, spacing: 0) {
         Text(s.words.months[m.month % 12]).font(.system(size: small ? 21 : 28, weight: .bold)).kerning(-0.5).lineLimit(1)
-        Text(s.photosText(m.count)).font(.footnote.weight(.medium)).opacity(0.9)
+        Text(s.photosText(m.count)).font(.footnote.weight(.medium)).opacity(0.9).lineLimit(1).minimumScaleFactor(0.6)
         if !small, !periods.places(m).isEmpty { Text(periods.places(m)).font(.footnote).opacity(0.7).lineLimit(1) }
       }
+      .dynamicTypeSize(...CardType.most)
       .foregroundStyle(.white)
       .padding(small ? 14 : 18)
       .frame(maxWidth: lead, maxHeight: .infinity, alignment: .bottomLeading)

@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, '../..');
 const out = join(here, '../Sources/GalleryStrings/Generated');
+const bundle = join(here, '../App/Generated');
 
 /** (file name, BCP-47 tag) of the locales the Flutter app offers, from its own list so the two stay equal. */
 export function locales(dart) {
@@ -31,6 +32,17 @@ export function flatten(json) {
   };
   walk('', json);
   return Object.fromEntries(Object.entries(all).filter(([k]) => k.split('.')[0] !== 'admin').sort(([a], [b]) => (a < b ? -1 : 1)));
+}
+
+/** What the system says when it asks for a permission. A locale without one gets the English of project.yml. */
+const PERMISSIONS = { NSPhotoLibraryUsageDescription: 'ios_photos_permission', NSLocalNetworkUsageDescription: 'ios_local_network_permission' };
+
+export function infoPlist(values) {
+  const quote = (text) => `"${text.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\n')}"`;
+  return Object.entries(PERMISSIONS)
+    .filter(([, key]) => values[key])
+    .map(([name, key]) => `${name} = ${quote(values[key])};\n`)
+    .join('');
 }
 
 const LETTER = { zero: 'z', one: 'o', two: 't', few: 'f', many: 'm', other: 'x' };
@@ -63,10 +75,16 @@ function main() {
     if (new Set(identifiers).size !== keys.length) throw new Error('keys that differ only in punctuation');
     rmSync(out, { recursive: true, force: true });
     mkdirSync(join(out, 'strings'), { recursive: true });
+    rmSync(bundle, { recursive: true, force: true });
     const rules = {};
     for (const [file, tag] of list) {
       const values = read(file);
       writeFileSync(join(out, 'strings', `${tag}.json`), JSON.stringify(keys.map((k) => values[k] ?? null)));
+      const permissions = infoPlist(values);
+      if (permissions) {
+        mkdirSync(join(bundle, `${tag}.lproj`), { recursive: true });
+        writeFileSync(join(bundle, `${tag}.lproj`, 'InfoPlist.strings'), permissions);
+      }
       rules[tag] = [plurals(tag, 'cardinal'), plurals(tag, 'ordinal')];
     }
     writeFileSync(join(out, 'strings', 'plurals.json'), JSON.stringify(rules));

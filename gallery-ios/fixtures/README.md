@@ -6,6 +6,7 @@ its answer comes from. They may not go into the shared folder: a new suite there
 | File | What | Source of the answers |
 | --- | --- | --- |
 | `actions.json` | Surfaces without a row in appendix B (16.9), trash off (16.10), tags off, read-only mode | Spec 16.9, 16.10, 12.5; `GeneralBottomSheet` with a timeline origin other than main; `delete.action.dart` |
+| `images/` | One picture in every format a server or a library may send, run by `DecodeTests` | The Android app's (`core/image/src/androidTest/assets`), byte for byte. 120 by 80 in four colors, or turned into it; `quad.jxl` is 16 by 16, and `turned.dng` has no raw data, only a preview |
 
 A case of `actions.json` names our surface (`ActionSurface`), the space role, the settings, the archetypes of the shared
 `appendix-b.json` that are selected, and what is offered, what Delete would do and which add-to picker there is.

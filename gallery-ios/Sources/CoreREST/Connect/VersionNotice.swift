@@ -1,0 +1,37 @@
+import CoreAPI
+
+extension ServerVersion {
+  public enum Part: Sendable { case major, minor, patch, prerelease }
+
+  /// The first part the two differ in.
+  public func difference(to other: ServerVersion) -> Part? {
+    if major != other.major { return .major }
+    if minor != other.minor { return .minor }
+    if patch != other.patch { return .patch }
+    return prerelease != other.prerelease ? .prerelease : nil
+  }
+}
+
+/// What the account sheet says about versions (`server_info.provider.dart`).
+public enum VersionNotice: Hashable, Sendable {
+  case appOutOfDate, serverOutOfDate, unknown
+
+  /// `newest` is the newest release the server has heard of, which it only says while its administrator lets it look.
+  public init?(_ facts: ServerFacts, newest: ServerVersion?, app: ServerVersion, isAdmin: Bool) {
+    // Unknown when the server says other things. Before it says any it is only not read yet, or cannot be reached.
+    guard let server = facts.version else {
+      if facts.features == nil, facts.config == nil { return nil }
+      self = .unknown
+      return
+    }
+    if server < app || newest.map({ server < $0 }) == true {
+      // Only who can update the server is told, and only of a release there is.
+      guard isAdmin, newest != nil else { return nil }
+      self = .serverOutOfDate
+    } else if app < server, app.difference(to: server) != .patch {
+      self = .appOutOfDate
+    } else {
+      return nil
+    }
+  }
+}

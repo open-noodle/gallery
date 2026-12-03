@@ -46,9 +46,12 @@ final class PhotoElement: UIAccessibilityElement {
       if f.contains(.favorite) { out.append(s(S.favorite)) }
       if case .running = d?.upload {
         out.append(s(S.uploading))
+      } else if d?.upload == .failed {
+        out.append(s(S.timeline_tile_upload_failed))
       } else if f.contains(.onDevice) && !f.contains(.onServer) {
-        out.append(s(S.on_this_device))
+        out.append(s(S.timeline_tile_not_backed_up))
       }
+      if f.spaces > 0 { out.append(s(S.timeline_tile_in_spaces, ["count": .number(f.spaces)])) }
       return out.isEmpty ? nil : out.joined(separator: ", ")
     }
     set {}

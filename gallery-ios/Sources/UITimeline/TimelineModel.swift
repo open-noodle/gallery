@@ -4,6 +4,7 @@ import CoreModel
 import GalleryImages
 import GalleryStrings
 import SwiftUI
+import UIDesign
 import UIMotion
 
 /// Years, Months, All.
@@ -46,13 +47,24 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   public var headings = false
   /// Off in the trash and the locked folder.
   public var badges = true
+  public var badgeRules = BadgeRules()
   public var selectable = true
+  /// Years and Months exist here: not in the trash and the locked folder.
+  public var hasPeriods = true
+  /// What is shown was narrowed by the user, which `menu` undoes.
+  public var isNarrowed = false
+  /// What stands behind the button beside Years, Months and All.
+  @ObservationIgnored public var menu: (() -> AnyView)?
+  /// Moves when something came that cards show and did not know.
+  private(set) var cardFacts = 0
+  @ObservationIgnored private var cardsDue = false
 
   @ObservationIgnored public var onOpen: (RowKey, CGRect) -> Void = { _, _ in }
   @ObservationIgnored public var onVanished: (Vanished) -> Void = { _ in }
   @ObservationIgnored private var roller: TitleRoller?
   @ObservationIgnored private var monthRoller: MonthRoller?
   @ObservationIgnored private var restored: (GridPlace?, Int)?
+  @ObservationIgnored private var restoredSelection: [RowKey] = []
 
   public init(_ thumbs: Thumbs, details: (any TimelineDetails)?, strings: Strings, words: DateText = DateText()) {
     self.thumbs = thumbs
@@ -98,6 +110,22 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
 
   @ObservationIgnored private var waiting: (index: TimelineIndex, fresh: Bool)?
 
+  /// Years, Months and All apply here, now.
+  public var grouped: Bool { hasPeriods && !selecting && index.size > 0 }
+
+  /// What tiles show beyond the snapshot has come, or changed.
+  public func detailsChanged() {
+    view?.refreshTiles()
+    guard periods?.isWaiting == true, !cardsDue else { return }
+    cardsDue = true
+    DispatchQueue.main.asyncAfter(deadline: .now() + GridTimes.rest) { [weak self] in
+      guard let self else { return }
+      cardsDue = false
+      periods?.restart()
+      cardFacts += 1
+    }
+  }
+
   /// A snapshot of the same list: what stands on screen stays. `fresh` is another list, from its top.
   public func update(_ new: TimelineIndex, fresh: Bool = false) {
     if isFlying {
@@ -109,11 +137,11 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     index = new
     periods = new.size > 0 ? Periods(new, details) { [thumbs] in thumbs.source.hash($0) } : nil
     if first {
-      topKey = nil
+      topKey = restored?.0?.key
       // What is restored waits for a view to restore it in.
       if let view {
         view.show(new, thumbs, at: restored?.0, density: restored?.1)
-        if new.size > 0 { restored = nil }
+        if new.size > 0 { restoreNow(view) }
       }
     } else {
       view?.adopt(new)
@@ -161,9 +189,16 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     v.onOpen = { [weak self] k, r in self?.onOpen(k, r) }
     v.onVanished = { [weak self] in self?.onVanished($0) }
     v.badges = badges
+    v.badgeRules = badgeRules
     v.headings = headings
     v.show(index, thumbs, at: restored?.0, density: restored?.1)
-    if index.size > 0 { restored = nil }
+    if index.size > 0 { restoreNow(v) }
+  }
+
+  private func restoreNow(_ v: GridView) {
+    restored = nil
+    if !restoredSelection.isEmpty, selectable { v.select(restoredSelection) }
+    restoredSelection = []
   }
 
   private func reached(_ k: RowKey, _ i: Int) {
@@ -222,18 +257,31 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
     public var place: GridPlace?
     public var density: Int
     public var mode: TimelineMode
-    public init(place: GridPlace?, density: Int, mode: TimelineMode) {
+    public var selected: [RowKey]
+    public init(place: GridPlace?, density: Int, mode: TimelineMode, selected: [RowKey] = []) {
       self.place = place
       self.density = density
       self.mode = mode
+      self.selected = selected
     }
+
+    /// More than these are not worth a page of text with every restart.
+    public static let mostSelected = 5_000
   }
 
-  public var saved: Saved { Saved(place: view?.place, density: view?.settled ?? Density.initial, mode: mode) }
+  public var saved: Saved {
+    let chosen = view?.chosen ?? []
+    let place = mode == .all ? view?.place : topKey.map { GridPlace(key: $0, y: (view?.head ?? 0) + 4) }
+    return Saved(
+      place: place, density: view?.settled ?? Density.initial, mode: mode,
+      selected: chosen.count > Saved.mostSelected ? [] : chosen.sorted { ($0.high, $0.low) < ($1.high, $1.low) }
+    )
+  }
 
   /// Before the first snapshot.
   public func restore(_ s: Saved) {
     restored = (s.place, s.density)
+    restoredSelection = s.selected
     if s.mode != .all {
       mode = s.mode
       depth = Double(s.mode.rawValue)
@@ -302,10 +350,10 @@ struct TimelineHost: UIViewRepresentable {
   let s: TimelineModel
   let head: CGFloat, foot: CGFloat, rtl: Bool
   let configure: (GridView) -> Void
+  @Environment(\.accent) private var accent
 
   func makeUIView(context: Context) -> GridView {
     let v = GridView(s.thumbs, strings: s.strings, words: s.words)
-    v.tint = UIColor(Color.accentColor)
     update(v)
     s.attach(v)
     configure(v)
@@ -313,8 +361,10 @@ struct TimelineHost: UIViewRepresentable {
   }
 
   private func update(_ v: GridView) {
+    if v.accent != accent { v.accent = accent }
     v.rtl = rtl
     v.selectable = s.selectable
+    v.badgeRules = s.badgeRules
     v.head = Double(head)
     v.foot = Double(foot)
     if v.headings != s.headings {

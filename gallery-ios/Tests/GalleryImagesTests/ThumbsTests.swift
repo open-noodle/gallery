@@ -73,7 +73,7 @@ private func k(_ n: Int64) -> RowKey { RowKey(low: n) }
     }
     #expect(s.asked.count == 1 && t.get(k(1), .low) == nil)
     s.state.withLock { $0.pending = [] }
-    t.ready(k(1))
+    t.ready([k(1)])
     await until { t.get(k(1), .low) != nil }
     #expect(t.get(k(1), .low) != nil && s.asked.count == 2)
     t.close()

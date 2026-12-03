@@ -1,0 +1,179 @@
+import CoreModel
+import Foundation
+import Testing
+@testable import FeatureShell
+
+private let everything = Set(ShellPlace.allCases)
+private let album = Route.album(RemoteId(high: 1, low: 2)), space = Route.space(RemoteId(high: 1, low: 3))
+
+struct ShellBarTests {
+  @Test func aPhoneHasSpacesOrAlbumsAndATabletBoth() {
+    #expect(ShellBar(registered: everything).places == [.photos, .spaces, .library, .search])
+    #expect(ShellBar(registered: everything, spacesInBar: false).places == [.photos, .albums, .library, .search])
+    for inBar in [true, false] {
+      #expect(ShellBar(registered: everything, isWide: true, spacesInBar: inBar).places == [.photos, .albums, .spaces, .library, .search])
+    }
+  }
+
+  @Test func withoutSpacesOnTheServerThereAreNone() {
+    for wide in [true, false] {
+      #expect(ShellBar(registered: everything, isWide: wide, hasSpaces: false).places == [.photos, .albums, .library, .search])
+    }
+  }
+
+  @Test func aPlaceAppearsWhenItsSliceDoes() {
+    #expect(ShellBar(registered: [.photos]).places == [.photos])
+    #expect(ShellBar(registered: [.photos, .albums]).places == [.photos, .albums], "Spaces chosen, and not there yet")
+    #expect(ShellBar(registered: [.photos, .spaces], spacesInBar: false).places == [.photos, .spaces], "Albums chosen, and not there yet")
+    #expect(ShellBar(registered: [.photos, .library], isWide: true).places == [.photos, .library])
+  }
+}
+
+@MainActor
+struct ShellModelTests {
+  private func model(_ bar: ShellBar = ShellBar(registered: everything), _ saved: ShellModel.Saved = .init()) -> ShellModel {
+    ShellModel(bar, saved: saved)
+  }
+
+  @Test func swappingSpacesAndAlbumsKeepsTheSlot() {
+    let m = model()
+    m.select(.spaces)
+    var bar = m.bar
+    bar.spacesInBar = false
+    m.set(bar)
+    #expect(m.place == .albums)
+    bar.spacesInBar = true
+    m.set(bar)
+    #expect(m.place == .spaces)
+    m.select(.library)
+    bar.spacesInBar = false
+    m.set(bar)
+    #expect(m.place == .library, "who is elsewhere stays there")
+  }
+
+  @Test func whenATabletsWindowBecomesNarrowTheLibraryHoldsWhatLeftTheBar() {
+    let m = model(ShellBar(registered: everything, isWide: true))
+    m.select(.albums)
+    m.set(ShellBar(registered: everything))
+    #expect(m.place == .library)
+    let other = model(ShellBar(registered: everything, isWide: true))
+    other.select(.spaces)
+    other.set(ShellBar(registered: everything))
+    #expect(other.place == .spaces, "still in the bar")
+    let bare = model(ShellBar(registered: [.photos, .albums, .spaces], isWide: true))
+    bare.select(.albums)
+    bare.set(ShellBar(registered: [.photos, .albums, .spaces]))
+    #expect(bare.place == .spaces, "there is no Library yet")
+  }
+
+  @Test func aServerThatTurnsOutToHaveNoSpacesSendsNobodyIntoNothing() {
+    let m = model()
+    m.select(.spaces)
+    m.set(ShellBar(registered: everything, hasSpaces: false))
+    #expect(m.place == .albums)
+    let lone = model(ShellBar(registered: [.photos, .spaces]))
+    lone.select(.spaces)
+    lone.set(ShellBar(registered: [.photos, .spaces], hasSpaces: false))
+    #expect(lone.place == .photos)
+  }
+
+  @Test func tappedAgainAPlaceClosesWhatWasOpenedAndThenGoesToItsTop() {
+    let m = model()
+    var again = 0, taps: [ShellPlace] = []
+    for place in ShellPlace.allCases { m.onTap[place] = { taps.append(place) } }
+    m.onAgain[.library] = { again += 1 }
+    m.select(.library)
+    #expect(again == 0)
+    m.open(album)
+    m.open(space)
+    m.select(.library)
+    #expect(m.paths[.library] == [] && again == 0)
+    m.select(.library)
+    #expect(again == 1 && m.place == .library)
+    #expect(taps == [.library, .library, .library], "what comes from the server is read again with each tap")
+  }
+
+  @Test func eachPlaceKeepsWhatWasOpenedInIt() {
+    let m = model()
+    m.open(album, in: .library)
+    m.select(.spaces)
+    m.open(space)
+    m.select(.library)
+    #expect(m.paths[.library] == [album] && m.paths[.spaces] == [space])
+  }
+
+  @Test func inViewOnlyThereAreThePhotosAndNothingElse() {
+    let m = model()
+    var refused = 0
+    m.onRefused = { refused += 1 }
+    m.select(.library)
+    var bar = m.bar
+    bar.readOnly = true
+    m.set(bar)
+    #expect(m.place == .photos)
+    for place in ShellPlace.allCases where place != .photos { m.select(place) }
+    #expect(m.place == .photos && refused == 4)
+    m.open(album, in: .library)
+    #expect(m.place == .photos)
+    var again = 0
+    m.onAgain[.photos] = { again += 1 }
+    m.paths = [:]
+    m.select(.photos)
+    #expect(again == 1, "the top is for everyone")
+    bar.readOnly = false
+    m.set(bar)
+    m.select(.library)
+    #expect(m.place == .library)
+    #expect(model(ShellBar(registered: everything, readOnly: true), .init(place: "library")).place == .photos)
+  }
+
+  @Test func whereSomeoneWasIsFoundAgain() throws {
+    let m = model()
+    m.open(album, in: .library)
+    m.open(space)
+    m.select(.spaces)
+    let kept = try JSONEncoder().encode(m.saved)
+    let back = model(ShellBar(registered: everything), try JSONDecoder().decode(ShellModel.Saved.self, from: kept))
+    #expect(back.place == .spaces && back.paths[.library] == [album, space] && back.saved == m.saved)
+  }
+
+  @Test func whatALaterVersionKeptIsNoError() throws {
+    func read(_ text: String) throws -> ShellModel { model(ShellBar(registered: everything), try JSONDecoder().decode(ShellModel.Saved.self, from: Data(text.utf8))) }
+    #expect(try read(#"{"place":"cleanup","paths":{"cleanup":[]}}"#).place == .photos)
+    let m = try read(#"{"place":"library","paths":{"library":[{"unknown":{}}],"spaces":[{"settings":{}}],"x":7}}"#)
+    #expect(m.place == .library && m.paths[.library] == nil && m.paths[.spaces] == [.settings])
+    #expect(try read("{}").place == .photos)
+    #expect(try read(#"{"place":7,"paths":[]}"#).place == .photos)
+  }
+
+  @Test func aPlaceThatIsNotThereAnyMoreIsNotGoneBackTo() {
+    #expect(model(ShellBar(registered: [.photos]), .init(place: "library")).place == .photos)
+    #expect(model(ShellBar(registered: everything, spacesInBar: false), .init(place: "spaces")).place == .albums)
+    #expect(model(ShellBar(registered: everything, hasSpaces: false), .init(place: "spaces")).place == .albums)
+  }
+}
+
+@MainActor
+struct PendingLinkTests {
+  private let link = "noodle-gallery-preview://album?id=00000000-0000-0001-0000-000000000002"
+
+  @Test func aLinkWaitsForTheSignInAndIsFollowedOnce() {
+    let pending = PendingLink()
+    #expect(pending.receive(link, signedIn: false) == nil && pending.waiting == album)
+    #expect(pending.signedIn() == album && pending.signedIn() == nil && pending.waiting == nil)
+  }
+
+  @Test func whoIsSignedInGoesThereAtOnce() {
+    let pending = PendingLink()
+    #expect(pending.receive(link, signedIn: true) == album && pending.waiting == nil)
+  }
+
+  @Test func theLastOneCountsAndWhatIsNoLinkChangesNothing() {
+    let pending = PendingLink()
+    _ = pending.receive(link, signedIn: false)
+    _ = pending.receive("noodle-gallery-preview://space?id=00000000-0000-0001-0000-000000000003", signedIn: false)
+    #expect(pending.receive("noodle-gallery-preview://nowhere", signedIn: false) == nil)
+    #expect(pending.receive("https://example.com", signedIn: false) == nil)
+    #expect(pending.signedIn() == space)
+  }
+}

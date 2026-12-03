@@ -291,6 +291,33 @@ struct SelectionTests {
     #expect(q.highlights(q.months[0], 4).count == 4)
   }
 
+  final class Late: TimelineDetails {
+    var isKnown = false
+    func detail(_ key: RowKey) -> TileDetail? {
+      guard isKnown else { return nil }
+      var d = TileDetail()
+      d.place = "Berlin"
+      d.wide = key.low == 0
+      return d
+    }
+  }
+
+  /// What a card shows may come after it was first asked for.
+  @Test func whatWasNotKnownYetIsNotKeptAsIfItWere() {
+    let index = Make.days([40]), details = Late()
+    let p = Periods(index, details) { _ in nil }
+    #expect(p.places(p.months[0]) == "" && p.isWaiting)
+    _ = p.highlights(p.months[0], 1)
+    details.isKnown = true
+    p.restart()
+    #expect(!p.isWaiting && p.places(p.months[0]) == "Berlin")
+    let first = index.key(p.highlights(p.months[0], 1)[0])
+    #expect(!p.isWaiting && details.detail(first)?.place == "Berlin")
+    // Now it is kept.
+    details.isKnown = false
+    #expect(p.places(p.months[0]) == "Berlin" && !p.isWaiting)
+  }
+
   @Test func anEmptyListHasNone() {
     let p = Periods(.empty, nil) { _ in nil }
     #expect(p.months.isEmpty && p.years.isEmpty)

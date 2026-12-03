@@ -2,6 +2,9 @@
 public enum Route: Hashable, Codable, Sendable {
   case connect
   case settings
+  case preferenceSettings
+  case gridSettings
+  case pictureCacheSettings
   case languageSettings
   case advancedSettings
   case headerSettings(origin: String)

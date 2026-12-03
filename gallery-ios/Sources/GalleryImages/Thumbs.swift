@@ -6,6 +6,7 @@ import Foundation
 public enum ThumbTier: Int, CaseIterable, Hashable, Sendable {
   case low, middle, high
   public var side: Int { [120, 320, 720][rawValue] }
+  static func of(_ side: Int) -> ThumbTier? { allCases.first { $0.side == side } }
 }
 
 public enum ThumbAnswer: @unchecked Sendable {
@@ -22,6 +23,8 @@ public protocol ThumbnailSource: AnyObject, Sendable {
   func square(_ key: RowKey, side: Int) -> ThumbAnswer
   /// Nobody waits for it any more.
   func cancel(_ key: RowKey, side: Int)
+  /// What is on screen, in the order it is read, and what may be next. Only says what comes first: what is wanted is asked for.
+  func order(_ screen: [ThumbJob], then: [ThumbJob])
   /// Its thumbhash, at once or not at all. Main thread.
   func hash(_ key: RowKey) -> [UInt8]?
   /// The whole picture, its shorter side `short` pixels or what it has.
@@ -30,10 +33,11 @@ public protocol ThumbnailSource: AnyObject, Sendable {
 
 extension ThumbnailSource {
   public func cancel(_ key: RowKey, side: Int) {}
+  public func order(_ screen: [ThumbJob], then: [ThumbJob]) {}
 }
 
-/// Square thumbnails for the large levels, loaded off the main thread and kept by the photo's key, never by its position.
-/// Newest request first; what scrolled away is dropped.
+/// Square thumbnails for the large levels, loaded off the main thread and kept by the photo's key, never by its position. What is
+/// on screen first, as it is read, then what was asked for last; what scrolled away is dropped.
 @MainActor
 public final class Thumbs {
   public nonisolated static let budget = 192 << 20
@@ -51,8 +55,13 @@ public final class Thumbs {
   private var order: [Slot] = []
   public private(set) var bytes = 0
   private var listeners: [ObjectIdentifier: (RowKey) -> Void] = [:]
-  private var waiting: [ObjectIdentifier: (RowKey?) -> Void] = [:]
+  private var waiting: [ObjectIdentifier: (Set<RowKey>?) -> Void] = [:]
   private var live = Set<ThumbJob>()
+  private var screen: [ThumbJob] = []
+  private var ahead: [ThumbJob] = []
+  private var isAhead = Set<ThumbJob>()
+  private var pages: [ThumbPage] = []
+  private nonisolated let ordering = DispatchQueue(label: "thumbs.order", qos: .userInteractive)
   private var failed = Set<ThumbJob>()
   private var hashes: [RowKey: CGImage] = [:]
   private var hashOrder: [RowKey] = []
@@ -78,7 +87,7 @@ public final class Thumbs {
 
   public func listen(_ o: AnyObject, _ f: ((RowKey) -> Void)?) { listeners[ObjectIdentifier(o)] = f }
   /// Told when something that was pending or unavailable may work now; nil is everything.
-  public func onReady(_ o: AnyObject, _ f: ((RowKey?) -> Void)?) { waiting[ObjectIdentifier(o)] = f }
+  public func onReady(_ o: AnyObject, _ f: ((Set<RowKey>?) -> Void)?) { waiting[ObjectIdentifier(o)] = f }
 
   public func get(_ key: RowKey, _ tier: ThumbTier) -> CGImage? { cache[Slot(key: key, tier: tier)] }
 
@@ -101,11 +110,16 @@ public final class Thumbs {
     return square
   }
 
-  public func request(_ key: RowKey, _ tier: ThumbTier) {
-    let job = ThumbJob(key: key, side: tier.side)
-    if live.contains(job) || failed.contains(job) || get(key, tier) != nil { return }
-    live.insert(job)
-    queue.add(job)
+  public func request(_ key: RowKey, _ tier: ThumbTier) { request(CollectionOfOne(ThumbJob(key: key, side: tier.side))) }
+
+  /// All at once, or the first of them would be taken before the others are known.
+  public func request(_ jobs: some Sequence<ThumbJob>) {
+    var new: [ThumbJob] = []
+    for job in jobs where !live.contains(job) && !failed.contains(job) && !has(job) {
+      live.insert(job)
+      new.append(job)
+    }
+    queue.add(new)
   }
 
   public func cancel(_ key: RowKey, _ tier: ThumbTier) {
@@ -115,21 +129,52 @@ public final class Thumbs {
     source.cancel(key, side: job.side)
   }
 
+  /// What is on screen now, in the order it is read. Whenever that is something else, not with every frame.
+  public func look(at list: [ThumbJob]) {
+    screen = list
+    queue.order(list)
+    tellOrder()
+  }
+
+  /// The same for pages, which ask for their cells themselves.
+  public func look(at list: [ThumbPage]) {
+    pages = list
+    tellOrder()
+  }
+
+  /// A dense screen is thousands of cells, which are not put in order on the main thread.
+  private func tellOrder() {
+    let source = source, screen = screen, ahead = ahead, pages = pages
+    if pages.isEmpty { return ordering.sync { source.order(screen, then: ahead) } }
+    ordering.async {
+      let cells = pages.filter(\.isOnScreen).flatMap(\.jobs), next = pages.filter { !$0.isOnScreen }.flatMap(\.jobs)
+      source.order(screen + cells, then: ahead + next)
+    }
+  }
+
   /// Replaces what is loaded ahead of the scroll.
   public func prefetch(_ keys: [RowKey], _ tier: ThumbTier) {
-    queue.ahead(
-      keys.lazy.filter { self.get($0, tier) == nil }.map { ThumbJob(key: $0, side: tier.side) }.filter {
-        !self.live.contains($0) && !self.failed.contains($0)
-      })
+    let before = isAhead
+    ahead = keys.map { ThumbJob(key: $0, side: tier.side) }.filter { !live.contains($0) && !failed.contains($0) && !has($0) }
+    isAhead = Set(ahead)
+    queue.ahead(ahead)
+    tellOrder()
+    // What was ahead and no longer is holds no place.
+    for job in before where !isAhead.contains(job) && !live.contains(job) && !has(job) { source.cancel(job.key, side: job.side) }
   }
+
+  private func has(_ job: ThumbJob) -> Bool { ThumbTier.of(job.side).map { get(job.key, $0) != nil } ?? false }
 
   /// Small squares of photos the next density would show, the first of them first. Only when there is nothing else to do.
   public func prepare(_ keys: [RowKey]) { queue.idle(keys) }
 
-  /// A pending square can be asked for again.
-  public nonisolated func ready(_ key: RowKey) {
-    DispatchQueue.main.async { MainActor.assumeIsolated { self.again(key) } }
+  /// Pending squares can be asked for again.
+  public nonisolated func ready(_ keys: Set<RowKey>) {
+    DispatchQueue.main.async { MainActor.assumeIsolated { self.again(keys) } }
   }
+
+  /// How many are asked for and not there yet.
+  var waits: Int { live.count }
 
   /// What was unavailable may not be any more.
   public func retry() {
@@ -137,17 +182,12 @@ public final class Thumbs {
     again(nil)
   }
 
-  private func again(_ key: RowKey?) {
-    if let key {
-      for t in ThumbTier.allCases {
-        let job = ThumbJob(key: key, side: t.side)
-        failed.remove(job)
-        if live.contains(job) { queue.add(job) }
-      }
-    } else {
-      for job in live { queue.add(job) }
-    }
-    for w in waiting.values { w(key) }
+  // All at once, or the first of them told would be the first fetched, wherever it is.
+  private func again(_ keys: Set<RowKey>?) {
+    if let keys { failed = failed.filter { !keys.contains($0.key) } }
+    queue.add(Array(live.filter { keys?.contains($0.key) ?? true }))
+    queue.ahead(again: ahead.filter { keys?.contains($0.key) ?? true })
+    for w in waiting.values { w(keys) }
   }
 
   /// The photo itself changed, for example in the editor.
@@ -186,7 +226,7 @@ public final class Thumbs {
         failed.insert(done.job)
       case .image(let img):
         live.remove(done.job)
-        guard let tier = ThumbTier.allCases.first(where: { $0.side == done.job.side }) else { continue }
+        guard let tier = ThumbTier.of(done.job.side) else { continue }
         let slot = Slot(key: done.job.key, tier: tier)
         if cache[slot] == nil {
           cache[slot] = img
@@ -212,9 +252,100 @@ public final class Thumbs {
   }
 }
 
-struct ThumbJob: Hashable, Sendable {
-  let key: RowKey
-  let side: Int
+/// One photo in one size.
+public struct ThumbJob: Hashable, Sendable {
+  public let key: RowKey
+  public let side: Int
+  public init(key: RowKey, side: Int) {
+    self.key = key
+    self.side = side
+  }
+}
+
+/// Cells of one size that are drawn as one, in the order they are read.
+public struct ThumbPage: Sendable {
+  public let keys: [RowKey]
+  public let side: Int
+  public let isOnScreen: Bool
+  public init(keys: [RowKey], side: Int, isOnScreen: Bool) {
+    self.keys = keys
+    self.side = side
+    self.isOnScreen = isOnScreen
+  }
+
+  var jobs: [ThumbJob] { keys.map { ThumbJob(key: $0, side: side) } }
+}
+
+/// What waits, best first: what has a place in the order by its place, the rest newest first. Adding and taking cost next to nothing,
+/// a new order as much as it is long.
+struct Line<Item: Hashable> {
+  private(set) var isWaiting = Set<Item>()
+  /// Newest last, also what has a place, and what no longer waits.
+  private var newest: [Item] = []
+  private var list: [Item] = []
+  private var rank: [Item: Int] = [:]
+  /// Nothing before it waits.
+  private var from = 0
+
+  func rank(_ item: Item) -> Int? { rank[item] }
+  var count: Int { isWaiting.count }
+
+  mutating func order(_ list: [Item]) {
+    self.list = list
+    rank = Dictionary(zip(list, 0...), uniquingKeysWith: min)
+    from = 0
+  }
+
+  mutating func add(_ item: Item) {
+    if isWaiting.insert(item).inserted || rank[item] == nil { newest.append(item) }
+    if let rank = rank[item] { from = min(from, rank) }
+    if newest.count > isWaiting.count * 2 + 64 { tidy() }
+  }
+
+  mutating func remove(_ item: Item) { isWaiting.remove(item) }
+
+  /// The best of them.
+  var best: Item? {
+    mutating get {
+      while from < list.count {
+        if isWaiting.contains(list[from]) { return list[from] }
+        from += 1
+      }
+      while let last = newest.last {
+        if isWaiting.contains(last) { return last }
+        newest.removeLast()
+      }
+      return nil
+    }
+  }
+
+  mutating func take() -> Item? {
+    guard let best else { return nil }
+    isWaiting.remove(best)
+    return best
+  }
+
+  /// Leaves at most `most` that have no place, the newest, and returns the others.
+  mutating func drop(beyond most: Int) -> [Item] {
+    var left = most, dropped: [Item] = []
+    tidy()
+    for item in newest.reversed() where rank[item] == nil {
+      if left > 0 {
+        left -= 1
+      } else {
+        isWaiting.remove(item)
+        dropped.append(item)
+      }
+    }
+    if !dropped.isEmpty { tidy() }
+    return dropped
+  }
+
+  // Each once, where it was added last.
+  private mutating func tidy() {
+    var seen = Set<Item>()
+    newest = newest.reversed().filter { isWaiting.contains($0) && seen.insert($0).inserted }.reversed()
+  }
 }
 
 /// The workers and what waits for them. Everything is behind the one lock.
@@ -222,8 +353,7 @@ private final class ThumbQueue: @unchecked Sendable {
   private let source: any ThumbnailSource
   private let smalls: SmallSquares
   private let lock = NSCondition()
-  private var jobs: [ThumbJob] = []
-  private var wanted = Set<ThumbJob>()
+  private var jobs = Line<ThumbJob>()
   private var ahead: [ThumbJob] = []
   private var idle: [RowKey] = []
   private var done: [(job: ThumbJob, answer: ThumbAnswer)] = []
@@ -255,15 +385,17 @@ private final class ThumbQueue: @unchecked Sendable {
 
   func close() { locked { open = false } }
   func hold(_ on: Bool) { locked { held = on } }
-  func add(_ j: ThumbJob) {
+  func add(_ list: [ThumbJob]) { if !list.isEmpty { locked { for j in list { jobs.add(j) } } } }
+  func order(_ list: [ThumbJob]) { locked { jobs.order(list) } }
+  func cancel(_ j: ThumbJob) { locked { jobs.remove(j) } }
+  func ahead(_ list: [ThumbJob]) { locked { ahead = list } }
+  func ahead(again list: [ThumbJob]) {
+    if list.isEmpty { return }
     locked {
-      wanted.insert(j)
-      jobs.append(j)
+      let more = Set(list).subtracting(ahead)
+      ahead += list.filter(more.contains)
     }
   }
-
-  func cancel(_ j: ThumbJob) { locked { wanted.remove(j) } }
-  func ahead(_ list: [ThumbJob]) { locked { ahead = list } }
   func idle(_ list: [RowKey]) { locked { idle = list.reversed() } }
 
   func take(_ n: Int) -> ([(job: ThumbJob, answer: ThumbAnswer)], Bool) {
@@ -281,12 +413,7 @@ private final class ThumbQueue: @unchecked Sendable {
     lock.lock()
     while open {
       if !held {
-        while let j = jobs.popLast() {
-          if wanted.remove(j) != nil {
-            job = j
-            break
-          }
-        }
+        job = jobs.take()
         if job == nil, !ahead.isEmpty { job = ahead.removeFirst() }
         if job != nil { break }
         if let k = idle.popLast() {

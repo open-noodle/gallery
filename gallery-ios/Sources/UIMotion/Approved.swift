@@ -28,6 +28,19 @@ public enum Approved {
     public static let leaving = 3.0
   }
 
+  public enum Shell {
+    /// Below the top safe area: where photos begin, where cards do, and how far the title's fade reaches.
+    public static let head = 78.0, overviewHead = 88.0, scrim = 92.0
+    /// Above the bar.
+    public static let foot = 20.0
+    /// The grouping pill of a tablet, as wide as the bar below it, and the room it takes.
+    public static let pillWidth = 412.0, pillHeight = 48.0, pill = 56.0
+    public static let avatar = 38.0
+    /// A sync that is done sooner is not shown.
+    public static let syncPatience = 0.4
+    public static let toastBottom = 128.0
+  }
+
   public enum Hero {
     public static let height = 320.0, parallax = 0.35
   }

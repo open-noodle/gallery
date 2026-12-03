@@ -1,0 +1,273 @@
+#if canImport(UIKit)
+import CoreModel
+import GalleryStrings
+import Observation
+import SwiftUI
+import UIDesign
+import UIMotion
+
+/// The grids on screen, newest last, per tab. The row of Years, Months and All steers the last one.
+@MainActor @Observable public final class GridStage {
+  private var grids: [String: [TimelineModel]] = [:]
+
+  public init() {}
+
+  public func appear(_ grid: TimelineModel, in tab: String) {
+    if grids[tab]?.contains(where: { $0 === grid }) != true { grids[tab, default: []].append(grid) }
+  }
+
+  public func disappear(_ grid: TimelineModel, in tab: String) { grids[tab]?.removeAll { $0 === grid } }
+
+  public func grid(of tab: String) -> TimelineModel? { grids[tab]?.last }
+}
+
+/// Years, Months, All, above the tab bar; folds into it while scrolling.
+public struct GroupingRow: View {
+  private let grid: TimelineModel
+  @Environment(\.tabViewBottomAccessoryPlacement) private var place
+  @Environment(\.strings) private var tr
+  @Environment(\.dynamicTypeSize) private var type
+  @Namespace private var ns
+
+  public init(_ grid: TimelineModel) { self.grid = grid }
+
+  private func title(_ m: TimelineMode) -> String {
+    switch m {
+    case .years: tr(S.timeline_grouping_years)
+    case .months: tr(S.timeline_grouping_months)
+    case .all: tr(S.timeline_grouping_all)
+    }
+  }
+
+  public var body: some View {
+    HStack(spacing: 0) {
+      ForEach(TimelineMode.allCases, id: \.self) { m in
+        Button {
+          Haptics.shared.play(.tick)
+          grid.go(m)
+        } label: {
+          Text(title(m))
+            .font(.subheadline.weight(.semibold))
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            // The row is as high as the system makes it.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .foregroundStyle(.primary)
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+              if grid.mode == m { Capsule().fill(.primary.opacity(0.16)).matchedGeometryEffect(id: "on", in: ns) }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(grid.mode == m ? .isSelected : [])
+        .accessibilityIdentifier("grouping-\(m)")
+      }
+      if place != .inline, let menu = grid.menu {
+        GridMenuButton(grid, menu).frame(width: 46).frame(maxHeight: .infinity)
+      }
+    }
+    .padding(4)
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(tr(S.timeline_grouping_selector))
+  }
+}
+
+/// What is shown, and how.
+public struct GridMenuButton: View {
+  private let grid: TimelineModel
+  private let menu: () -> AnyView
+  @Environment(\.strings) private var tr
+
+  public init(_ grid: TimelineModel, _ menu: @escaping () -> AnyView) {
+    self.grid = grid
+    self.menu = menu
+  }
+
+  public var body: some View {
+    Menu {
+      menu()
+    } label: {
+      Image(systemName: grid.isNarrowed ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease")
+        .font(.system(size: 17, weight: .semibold)).frame(minWidth: 44, minHeight: 40).contentShape(Rectangle())
+    }
+    .accessibilityLabel(tr(S.display_options))
+    .accessibilityIdentifier("display-options")
+  }
+}
+
+/// On a tablet: the same row as a pill of its own, as wide as the tab bar it sits above.
+public struct GroupingPill: View {
+  private let grid: TimelineModel
+  @Environment(\.horizontalSizeClass) private var width
+  public static let height: CGFloat = Approved.Shell.pill
+
+  public init(_ grid: TimelineModel) { self.grid = grid }
+
+  public var body: some View {
+    if width == .regular && grid.grouped {
+      VStack {
+        Spacer()
+        GroupingRow(grid)
+          .frame(width: Approved.Shell.pillWidth, height: Approved.Shell.pillHeight)
+          .glassEffect(.regular.interactive(), in: .capsule)
+          .padding(.bottom, 8)
+      }
+      .transition(MotionPolicy.grid.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    }
+  }
+}
+
+/// The title rolls in the direction you scroll. What stands beside it is the page's.
+public struct RollingTitle<Beside: View>: View {
+  private let grid: TimelineModel
+  /// Where nothing says what is on screen.
+  private let name: String
+  private let beside: Beside
+  @Environment(\.strings) private var tr
+
+  public init(_ grid: TimelineModel, name: String, @ViewBuilder beside: () -> Beside) {
+    self.grid = grid
+    self.name = name
+    self.beside = beside()
+  }
+
+  /// With the largest type a title still leaves the photos room.
+  private let most = DynamicTypeSize.accessibility1
+  private var roll: (Double) -> ContentTransition {
+    { MotionPolicy.grid.reduced ? .opacity : .numericText(value: $0) }
+  }
+
+  public var body: some View {
+    let m = grid.titleMonth
+    HStack(alignment: .center, spacing: 10) {
+      VStack(alignment: .leading, spacing: 0) {
+        if m >= 0, grid.mode == .all, let r = grid.titleRange {
+          line(r.main).contentTransition(roll(Double(r.day)))
+          if !r.under.isEmpty { under(r.under).contentTransition(roll(Double(r.day))) }
+        } else {
+          line(title(m)).contentTransition(roll(Double(m)))
+          if m >= 0 { under(text(m)).contentTransition(roll(Double(m))) }
+        }
+      }
+      .frame(height: 64, alignment: .topLeading)
+      .accessibilityElement(children: .combine)
+      .accessibilityAddTraits(.isHeader)
+      .accessibilityIdentifier("title")
+      Spacer(minLength: 0)
+      beside
+    }
+    .padding(.horizontal, 18)
+    .padding(.top, 2)
+    // A window of its own on a tablet has its controls in the corner.
+    .containerCornerOffset(.horizontal, sizeToFit: true)
+  }
+
+  private func line(_ text: String) -> some View {
+    Text(text).font(.system(size: 34, weight: .bold)).kerning(-0.5).lineLimit(1).minimumScaleFactor(0.6)
+  }
+
+  private func under(_ text: String) -> some View {
+    Text(text).font(.subheadline.weight(.medium)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+      .dynamicTypeSize(...most)
+  }
+
+  private func title(_ m: Int) -> String {
+    if m < 0 { return name }
+    return switch grid.mode {
+    case .years: tr(S.timeline_grouping_years)
+    case .months: String(m / 12)
+    case .all: grid.words.months[m % 12]
+    }
+  }
+
+  private func text(_ m: Int) -> String {
+    switch grid.mode {
+    case .years:
+      let first = grid.index.size > 0 ? grid.index.month(grid.index.size - 1) / 12 : m / 12
+      return tr(S.timeline_since_year, ["count": .number(grid.index.size), "year": .text(String(first))])
+    case .months: return tr(S.timeline_grouping_months)
+    case .all: return String(m / 12)
+    }
+  }
+}
+
+/// While photos are selected, in the title's place.
+public struct SelectionHeader: View {
+  private let grid: TimelineModel
+  @Environment(\.strings) private var tr
+
+  public init(_ grid: TimelineModel) { self.grid = grid }
+
+  public var body: some View {
+    HStack {
+      Button {
+        grid.view?.clearSelection()
+      } label: {
+        Image(systemName: "xmark").font(.body.weight(.semibold)).frame(width: 44, height: 44).contentShape(.circle)
+      }
+      .glassEffect(.regular.interactive(), in: .circle)
+      .keyboardShortcut(.cancelAction)
+      .accessibilityLabel(tr(S.deselect_all))
+      .accessibilityIdentifier("clear-selection")
+      Spacer()
+      Text(tr(S.selected_count, ["count": .number(grid.selected)])).font(.headline).monospacedDigit()
+        .lineLimit(1)
+        .contentTransition(MotionPolicy.grid.reduced ? .opacity : .numericText(value: Double(grid.selected)))
+        .animation(MotionPolicy.grid.move(Motion.snappy), value: grid.selected)
+        .padding(.horizontal, 18).frame(minHeight: 44)
+        .glassEffect(.regular, in: .capsule)
+        .accessibilityIdentifier("selected")
+      Spacer()
+      Button {
+        grid.view?.selectAll()
+      } label: {
+        Text(tr(S.all)).font(.body.weight(.semibold)).lineLimit(1).frame(minWidth: 28).padding(.horizontal, 10).frame(minHeight: 44)
+          .contentShape(.capsule)
+      }
+      .glassEffect(.regular.interactive(), in: .capsule)
+      .keyboardShortcut("a")
+      .accessibilityLabel(tr(S.select_all))
+      .accessibilityIdentifier("select-all")
+    }
+    .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+    .padding(.horizontal, 16)
+    .padding(.top, 4)
+    .containerCornerOffset(.horizontal, sizeToFit: true)
+  }
+}
+
+/// Where photos will be, while nothing is known of them yet.
+public struct GridSkeleton: View {
+  private let head: CGFloat
+  @State private var isOn = false
+
+  public init(head: CGFloat) { self.head = head }
+
+  public var body: some View {
+    GeometryReader { geo in
+      Canvas { c, size in
+        let columns = Density.columns(Density.initial, width: Double(size.width)), gap = 2.0
+        let cell = (size.width - gap * Double(columns - 1)) / Double(columns)
+        var y = Double(head)
+        while y < size.height {
+          for k in 0..<columns {
+            c.fill(
+              Path(CGRect(x: Double(k) * (cell + gap), y: y, width: cell, height: cell)), with: .color(.gray.opacity(0.16)))
+          }
+          y += cell + gap
+        }
+      }
+      .opacity(isOn ? 1 : 0)
+    }
+    .ignoresSafeArea()
+    .accessibilityHidden(true)
+    // A start that takes a moment shows nothing first, rather than two things.
+    .task {
+      try? await Task.sleep(for: .seconds(Motion.slow / 2))
+      if !Task.isCancelled { withAnimation(MotionPolicy.grid.fade(Motion.base)) { isOn = true } }
+    }
+  }
+}
+#endif
