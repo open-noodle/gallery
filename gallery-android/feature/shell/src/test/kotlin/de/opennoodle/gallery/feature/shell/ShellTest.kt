@@ -245,6 +245,7 @@ class ShellTest {
   @Test
   fun `with search the row lies between the two circles`() {
     stage.hasSearch = true
+    stage.searchGrouping = FakeGrouping()
     show()
     drag(Tab.Photos, -200f)
     assertNear(392f - 56, bounds("dock-search").left)

@@ -160,8 +160,9 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
   }
 
   private fun key(code: Int) {
-    activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
-    activity.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+    val window = activity.window.decorView
+    window.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code))
+    window.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
   }
 
   @Composable
