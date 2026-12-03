@@ -236,7 +236,7 @@ mobile/test/presentation/widgets/people/person_edit_birthday_modal_test.dart,d17
 mobile/test/presentation/widgets/people/person_edit_modals_refresh_test.dart,8395a7244d99,widget,22,todo,,
 mobile/test/presentation/widgets/remote_album/album_option_widget_test.dart,a29affb58e66,widget,17,changed,The menu is the system's; what it offers per role is a pure rule,"swift_test: AlbumPolicyTests, AlbumPageModelTests"
 mobile/test/presentation/widgets/search/quick_date_picker_test.dart,02e9f53ed94a,widget,21,todo,,
-mobile/test/presentation/widgets/slideshow/slideshow_controller_test.dart,7dd0fb54891e,widget,37,ported,,"swift_test: SlideshowClockTests"
+mobile/test/presentation/widgets/slideshow/slideshow_controller_test.dart,7dd0fb54891e,widget,37,ported,,swift_test: SlideshowClockTests
 mobile/test/presentation/widgets/spaces/space_album_bottom_sheet_test.dart,ad0388d4c624,widget,19,changed,"Removing only; download, share and troubleshoot come with the actions' bar through albumSelectionBar (16)","swift_test: SpaceAlbumPageModelTests, SpaceAlbumCallMatrixTests"
 mobile/test/presentation/widgets/spaces/space_album_empty_state_test.dart,984a0ecf103a,widget,19,changed,"The call to action follows the policy (addPhotos, link), tested on the models","swift_test: SpaceAlbumPageModelTests, SpaceAlbumsModelTests"
 mobile/test/presentation/widgets/spaces/space_album_folder_card_test.dart,19e19b8975ee,widget,19,changed,"Count and covers are the model's summaries; the menu is the system's, gated by the policy","swift_test: SpaceAlbumsModelTests, SpaceAlbumPolicyTests"
@@ -322,7 +322,7 @@ mobile/test/services/view_intent_service_test.dart,d1b7e135b514,service,31,todo,
 mobile/test/unit/presentation/actions/album_action_test.dart,890e542d9539,widget,17,ported,,swift_test: AlbumPageModelTests
 mobile/test/unit/presentation/actions/archive_action_test.dart,c559ea4fce1e,widget,16,ported,,"swift_test: PlannedActionTests, PhotoActionsTests, MutationConformanceTests"
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart,504b205412d5,widget,16,todo,,
-mobile/test/unit/presentation/actions/cast_action_test.dart,4956e97a0d7b,widget,37,ported,,"swift_test: CastModelTests"
+mobile/test/unit/presentation/actions/cast_action_test.dart,4956e97a0d7b,widget,37,ported,,swift_test: CastModelTests
 mobile/test/unit/presentation/actions/delete_action_test.dart,31fa632f90e8,widget,16,ported,,"swift_test: PlannedActionTests, PhotoActionsTests, CheckedDeletionTests"
 mobile/test/unit/presentation/actions/download_tag_action_test.dart,5680b3ff38ec,widget,16,todo,,
 mobile/test/unit/presentation/actions/edit_action_test.dart,150055a598b2,widget,34,ported,,"swift_test: EditorEntryTests, EditorModelTests; the date cases are 23's, the location cases 24's"
@@ -355,7 +355,7 @@ mobile/test/unit/utils/semver_test.dart,a844d599383e,pure,5,todo,,
 mobile/test/unit/utils/timezone_test.dart,844622d537bc,pure,13,todo,,
 mobile/test/unit/utils/value_codec_test.dart,79fc171c1901,pure,6,na,Dart EnumCodec persistence: Flutter store internals,
 mobile/test/utils/album_permissions_test.dart,0978092ec8fd,pure,17,ported,,"swift_test: AlbumPolicyTests, AddToTests"
-mobile/test/utils/camera_utils_test.dart,7963fef96a87,pure,23,ported,,swift_test: ViewerItemsTests
+mobile/test/utils/camera_utils_test.dart,7963fef96a87,pure,23,ported,,swift_test: DetailsTextTests
 mobile/test/utils/fallback_localizations_test.dart,f46ca9d2cc44,widget,2,todo,,
 mobile/test/utils/image_url_builder_test.dart,7a9c097065ce,database,22,todo,,addresses of faces: 22
 mobile/test/utils/memory_card_text_test.dart,ba2313dc48d5,pure,25,ported,,swift_test: MemoryWordsTests
