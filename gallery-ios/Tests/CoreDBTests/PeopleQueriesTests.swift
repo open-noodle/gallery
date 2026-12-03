@@ -14,6 +14,26 @@ struct PeopleQueriesTests {
     try await w.upsert(.assetFace, w.id(face), w.id(asset), person.map { w.id($0) }, 10, 10, 0, 0, 1, 1, "machine-learning", visible, nil)
   }
 
+  /// A person's page: the photos they are in, once each, in the timeline; not those of hidden faces, trashed or archived photos.
+  @Test func aPersonsPhotosAreThoseOfTheirFaces() async throws {
+    try await world { w in
+      for a in ["a", "b", "c", "other"] { try await w.asset(a) }
+      try await w.asset("gone", deleted: true)
+      try await w.asset("archived", visibility: "archive")
+      try await person(w, "ann")
+      try await person(w, "bob")
+      try await face(w, "f1", "a", "ann")
+      try await face(w, "f2", "a", "ann")
+      try await face(w, "f3", "b", "ann")
+      try await face(w, "f4", "c", "ann", visible: false)
+      try await face(w, "f5", "gone", "ann")
+      try await face(w, "f6", "archived", "ann")
+      try await face(w, "f7", "other", "bob")
+      let photos = try await w.photos(PersonTimeline(person: w.id("ann")))
+      #expect(photos.count == 2 && Set(photos) == ["a", "b"])
+    }
+  }
+
   /// `person.dart`: on enough photos or named; hidden ones, others' and faces of deleted or archived photos do not count.
   @Test func theViewersOwnAreThoseOnEnoughPhotosOrNamed() async throws {
     try await world { w in

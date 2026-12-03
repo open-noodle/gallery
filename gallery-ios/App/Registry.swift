@@ -130,8 +130,8 @@ enum Registry {
       { route in
         switch route {
         case let .people(space): AnyView(Kept { PeopleModel(f.people, space: space) } content: { PeoplePage($0) })
-        case let .person(id): person(f, PersonRef(id, space: nil))
-        case let .spacePerson(id, space): person(f, PersonRef(id, space: space))
+        case let .person(id): person(main, f, PersonRef(id, space: nil))
+        case let .spacePerson(id, space): person(main, f, PersonRef(id, space: space))
         case .places: AnyView(PlacesPage(f.places))
         case let .place(city):
           AnyView(PlacePage(f.places, city: city) {
@@ -171,10 +171,17 @@ enum Registry {
     ]
   }
 
-  /// A person's page. Their photos are the server's search, which waits for 21; the page says so.
-  private static func person(_ f: Features, _ ref: PersonRef) -> AnyView {
+  /// A person's page. One of the viewer's own people: their photos from the faces synced with them. A space's person has no
+  /// faces here: those are the server's search, which waits for 21.
+  private static func person(_ main: MainModel, _ f: Features, _ ref: PersonRef) -> AnyView {
     AnyView(Kept { PersonModel(f.people, ref) } content: { model in
-      PersonPage(model) { EmptyMessage("person.crop.rectangle.stack", "", "") }
+      PersonPage(model) {
+        if ref.space == nil {
+          list(main, .library) { _ in PersonTimeline(person: ref.id) }
+        } else {
+          EmptyMessage("person.crop.rectangle.stack", "", "")
+        }
+      }
     })
   }
 

@@ -66,3 +66,33 @@ public struct PartnerTimeline: DatabaseTimeline {
     ORDER BY r.group_day DESC, r.created_at DESC, r.row_key DESC
     """
 }
+
+/// The photos one of the viewer's own people is in, from the faces synced with them (`asset_face`, the owner's only): as
+/// Flutter's person page reads them locally, in the timeline, once each however many faces they have in a photo. A space's
+/// people have no faces here; their page waits for the server's search (21).
+public struct PersonTimeline: DatabaseTimeline {
+  private let person: RemoteId
+
+  public init(person: RemoteId) { self.person = person }
+
+  public var statements: [String] { [Self.photos] }
+
+  public func snapshot(_ sql: Sql, version: Int64) throws -> IndexSnapshot {
+    var out = IndexBuilder(expected: 0)
+    try sql.each(Self.photos, [person]) {
+      out.add($0.long(0), Tile($0.long(1)), more: $0.bool(2) ? TileFlags.onDevice.rawValue : 0)
+    }
+    return out.build(version: version)
+  }
+
+  static let photos = """
+    SELECT r.row_key, r.tile, EXISTS (SELECT 1 FROM device_asset d WHERE d.checksum = r.checksum)
+    FROM remote_asset r
+    WHERE r.id IN (
+      SELECT f.asset_id FROM asset_face f INDEXED BY asset_face_person
+      WHERE f.person_id = ?1 AND f.is_visible = 1 AND f.deleted_at IS NULL
+    )
+    AND r.deleted_at IS NULL AND r.visibility = 'timeline'
+    ORDER BY r.group_day DESC, r.created_at DESC, r.row_key DESC
+    """
+}
