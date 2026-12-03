@@ -3,6 +3,7 @@ import CoreREST
 import GalleryStrings
 import SwiftUI
 import UIDesign
+import UIMotion
 
 /// `expired` when the server ended the last session.
 public struct ConnectFrame: Hashable, Sendable {
@@ -22,6 +23,8 @@ public struct ConnectScreen: View {
   private let openSettings: () -> Void
   @Environment(\.strings) private var tr
   @Environment(\.webAuthenticationSession) private var browser
+  /// The intro plays once while this screen is up.
+  @State private var intro = Intro()
 
   public init(_ frame: ConnectFrame, _ model: ConnectModel, openSettings: @escaping () -> Void) {
     self.frame = frame
@@ -44,7 +47,7 @@ public struct ConnectScreen: View {
 
   public var body: some View {
     NavigationStack(path: path) {
-      AddressPage(frame: frame, model: model, openSettings: openSettings)
+      AddressPage(frame: frame, model: model, intro: intro, openSettings: openSettings)
         .navigationDestination(for: Page.self) { page in
           switch page {
           case .login: LoginPage(frame: frame, model: model)
@@ -74,39 +77,123 @@ public struct ConnectScreen: View {
   }
 }
 
+/// The first page, the brand's: dark in every theme, the logo blooming into it (`Bloom.swift`), the form at the bottom.
 private struct AddressPage: View {
   let frame: ConnectFrame
   @Bindable var model: ConnectModel
+  let intro: Intro
   let openSettings: () -> Void
   @Environment(\.strings) private var tr
+  @Environment(\.motionPolicy) private var policy
+  @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
+  @AccessibilityFocusState private var onAddress: Bool
+  @ScaledMetric(relativeTo: .largeTitle) private var nameSize: CGFloat = 40
+  @State private var page = CGPoint.zero
+  @State private var slot = CGPoint.zero
+
+  /// The logo's side at rest, above the name.
+  private static let mark: CGFloat = 82
+  private nonisolated static let space = "bloom"
 
   var body: some View {
-    Form {
-      if frame.expired { Section { Notice(tr(S.connect_session_expired)) } }
-      Section(tr(S.login_form_endpoint_url)) {
-        PlainField(tr(S.login_form_endpoint_url), text: $model.address, content: .address, prompt: tr(S.login_form_endpoint_hint))
-          .submitLabel(.go)
-          .onSubmit(model.find)
-          .accessibilityIdentifier("address")
-        if let problem = model.problem { ProblemRow(problem, from: nil) }
+    ZStack {
+      BloomBackdrop(intro: intro, reduced: policy.reduced)
+        .onGeometryChange(for: CGPoint.self) { Self.center($0.frame(in: .named(Self.space))) } action: { page = $0 }
+      GeometryReader { box in
+        ScrollView {
+          content(height: box.size.height, top: box.safeAreaInsets.top)
+            .frame(maxWidth: 440)
+            .padding(.horizontal, 28)
+            .frame(maxWidth: .infinity, minHeight: box.size.height)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollDismissesKeyboard(.interactively)
       }
-      Section {
-        MainButton(tr(S.next), isBusy: model.busy == .find, action: model.find)
-          .disabled(model.busy != nil)
-          .accessibilityIdentifier("next")
+    }
+    .coordinateSpace(.named(Self.space))
+    // A touch before the form is there ends the intro at once.
+    .simultaneousGesture(TapGesture().onEnded { intro.finish() })
+    .environment(\.colorScheme, .dark)
+    .navigationTitle(frame.appName)
+    .barHidden()
+    .onAppear {
+      intro.begin(expired: frame.expired, still: policy.reduced || voiceOver)
+      if voiceOver { onAddress = true }
+    }
+    .task { await intro.waitForTheEnd() }
+  }
+
+  private nonisolated static func center(_ rect: CGRect) -> CGPoint { CGPoint(x: rect.midX, y: rect.midY) }
+
+  private func content(height: CGFloat, top: CGFloat) -> some View {
+    VStack(spacing: 0) {
+      // The name's top at 30% of the screen, as in the prototype, room allowing.
+      Spacer(minLength: 16).frame(maxHeight: max(16, (height + top) * 0.3 - top - Self.mark - 24))
+      BloomMark(intro: intro, reduced: policy.reduced, start: CGSize(width: page.x - slot.x, height: page.y - slot.y), side: Self.mark)
+        .onGeometryChange(for: CGPoint.self) { Self.center($0.frame(in: .named(Self.space))) } action: { slot = $0 }
+      TimelineView(.animation(paused: intro.isOver || policy.reduced)) { time in
+        let t = intro.at(time.date)
+        VStack(spacing: 0) {
+          Text(frame.appName)
+            .font(.system(size: nameSize, weight: .bold))
+            .kerning(-1)
+            .foregroundStyle(Night.ivory)
+            .lineLimit(1)
+            .minimumScaleFactor(0.5)
+            .textRenderer(BloomLetters(at: t, em: nameSize))
+            .accessibilityAddTraits(.isHeader)
+            .padding(.top, 24)
+          Spacer(minLength: 32)
+          form(t)
+        }
       }
-      Section {
+    }
+  }
+
+  /// The real form, each part rising into place as the intro ends.
+  private func form(_ t: Double) -> some View {
+    VStack(spacing: 14) {
+      VStack(spacing: 10) {
+        if frame.expired { Notice(tr(S.connect_session_expired)) }
+        VStack(alignment: .leading, spacing: 3) {
+          Text(tr(S.login_form_endpoint_url)).font(.caption).opacity(0.65).accessibilityHidden(true)
+          PlainField(tr(S.login_form_endpoint_url), text: $model.address, content: .address, prompt: tr(S.login_form_endpoint_hint))
+            .submitLabel(.go)
+            .onSubmit(model.find)
+            .accessibilityIdentifier("address")
+            .accessibilityFocused($onAddress)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassEffect(.regular, in: .rect(cornerRadius: 18))
+        if let problem = model.problem { ProblemRow(problem, from: nil).frame(maxWidth: .infinity, alignment: .leading) }
+      }
+      .arrive(0, at: t)
+      MainButton(tr(S.next), isBusy: model.busy == .find, action: model.find)
+        .disabled(model.busy != nil)
+        // The brand's ivory with dark words, as the prototype and Android have it: the theme's accent is not this page's.
+        .foregroundStyle(Night.ink)
+        .environment(\.accent, Night.button)
+        .sheen(intro, reduced: policy.reduced)
+        .accessibilityIdentifier("next")
+        .arrive(1, at: t)
+      HStack {
+        Button(tr(S.settings), action: openSettings).accessibilityIdentifier("settings")
+        Spacer(minLength: 16)
         Button(tr(S.login_form_try_demo), action: model.demo)
           .disabled(model.busy != nil)
           .accessibilityIdentifier("demo")
-        Button(tr(S.settings), action: openSettings).accessibilityIdentifier("settings")
-      } footer: {
-        Text("\(tr(S.server_info_box_app_version)) \(frame.version)")
       }
+      .buttonStyle(.borderless)
+      .font(.subheadline)
+      .tint(Night.ivory.opacity(0.75))
+      .arrive(2, at: t)
+      Text("\(tr(S.server_info_box_app_version)) \(frame.version)")
+        .font(.caption2)
+        .opacity(0.35 * BloomMotion.version(at: t))
+        .padding(.vertical, 8)
     }
-    .formWidth()
-    .pageColor()
-    .navigationTitle(frame.appName)
   }
 }
 
