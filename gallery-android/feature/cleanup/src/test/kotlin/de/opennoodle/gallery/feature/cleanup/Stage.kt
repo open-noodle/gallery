@@ -67,6 +67,12 @@ fun rid(n: Int) = RemoteId(5, n.toLong())
 fun photo(n: Int, year: Int = 2020, city: String? = "Lisbon", size: Long = 2_000_000) =
   CleanupPhoto(rid(n), false, "IMG_$n.jpg", "$year-08-15T10:00:00.000Z", 4000, 3000, null, size, false, n % 3 == 0, city, false)
 
+/**
+ * Marks kept in [folder], read and written on the thread that asks. With the store's own IO thread a session became ready whenever that
+ * thread got to run, which Compose's idling does not wait for: on a busy machine a test looked before the page had loaded.
+ */
+fun marks(folder: java.io.File) = de.opennoodle.gallery.core.rest.cleanup.MarksStore({ folder }, kotlinx.coroutines.Dispatchers.Unconfined)
+
 /** A server that answers as the test says and remembers what it was asked. */
 class FakeServer : CleanupServer {
   val calls = mutableListOf<String>()
