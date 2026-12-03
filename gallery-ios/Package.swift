@@ -10,6 +10,19 @@ struct Graph: Decodable {
   let tests: [String: [String]]
   /// Targets of C sources, with what they are compiled with.
   let c: [String: [String: String]]
+  /// Other people's packages, at an exact version, for the modules named (spec 4.8: SQLite and MapLibre only).
+  let external: [String: External]?
+}
+struct External: Decodable {
+  let url: String
+  let exact: String
+  let platforms: [String]
+  let `for`: [String]
+  var package: String { String(url.split(separator: "/").last ?? "") }
+  var condition: TargetDependencyCondition? {
+    let named: [Platform] = platforms.compactMap { ["iOS": .iOS, "macOS": .macOS][$0] }
+    return named.isEmpty ? nil : .when(platforms: named)
+  }
 }
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
 let graph = try! JSONDecoder().decode(Graph.self, from: Data(contentsOf: root.appendingPathComponent("modules.json")))
@@ -31,10 +44,13 @@ let package = Package(
   name: "GalleryKit",
   platforms: [.iOS("26.5"), .macOS(.v26)],
   products: graph.modules.keys.sorted().map { .library(name: $0, targets: [$0]) },
+  dependencies: (graph.external ?? [:]).sorted { $0.key < $1.key }.map { .package(url: $0.value.url, exact: Version($0.value.exact)!) },
   targets: graph.modules.sorted { $0.key < $1.key }.map { name, sees in
     .target(
       name: name,
-      dependencies: sees.sorted().map { .target(name: $0) },
+      dependencies: sees.sorted().map { .target(name: $0) } + (graph.external ?? [:]).sorted { $0.key < $1.key }
+        .filter { $0.value.for.contains(name) }
+        .map { .product(name: $0.key, package: $0.value.package, condition: $0.value.condition) },
       resources: resources[name] ?? [],
       swiftSettings: swift5.contains(name) ? [.swiftLanguageMode(.v5)] : []
     )

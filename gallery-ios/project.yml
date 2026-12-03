@@ -88,12 +88,15 @@ targets:
       - { package: GalleryKit, product: FeatureViewer }
       - { package: GalleryKit, product: FeaturePeople }
       - { package: GalleryKit, product: FeatureDetails }
+      - { package: GalleryKit, product: FeaturePlaces }
       - { package: GalleryKit, product: UIMotion }
       - { package: GalleryKit, product: UITimeline }
     info:
       path: Bench/App/Info.plist
       properties:
         CFBundleDisplayName: Gallery Bench
+        # "Show my location" on the map (24.2); the place only moves the map.
+        NSLocationWhenInUseUsageDescription: Gallery shows where you are on the map of your photos. Your location stays on this device.
         UILaunchScreen: {}
         CADisableMinimumFrameDurationOnPhone: true
         UIApplicationSupportsIndirectInputEvents: true

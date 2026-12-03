@@ -10,6 +10,14 @@ struct GraphTests {
     /// C targets, which only a module that names them sees.
     let c: [String: [String: String]]
     let appleInPlain: [String]
+    /// Other people's packages, and the modules that may import them.
+    let external: [String: External]
+  }
+
+  struct External: Decodable {
+    let url: String
+    let exact: String
+    let `for`: [String]
   }
 
   static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -31,6 +39,7 @@ struct GraphTests {
     let allowed = Set(graph.modules[module] ?? [])
     return imports(source).filter { name in
       if graph.modules[name] != nil || graph.c[name] != nil { return !allowed.contains(name) }
+      if let package = graph.external[name] { return !package.for.contains(module) }
       return graph.plain.contains(module) && !graph.appleInPlain.contains(name)
     }
   }
@@ -73,5 +82,18 @@ struct GraphTests {
     #expect(Self.violations(module: "CoreDB", source: "internal import CSQLite").isEmpty)
     #expect(Self.violations(module: "FeatureConnect", source: "import SwiftUI\nimport CoreAPI").isEmpty)
     #expect(Self.violations(module: "CoreModel", source: "// import UIKit").isEmpty)
+    #expect(Self.violations(module: "FeaturePeople", source: "import MapLibre") == ["MapLibre"])
+    #expect(Self.violations(module: "CoreModel", source: "import MapLibre") == ["MapLibre"])
+    #expect(Self.violations(module: "FeaturePlaces", source: "#if canImport(MapLibre)\nimport MapLibre\n#endif").isEmpty)
+  }
+
+  /// Spec 4.8: a bundled SQLite and MapLibre, nothing else, each at one released version so a build is the same build.
+  @Test func otherPeoplesPackagesAreFewAndPinned() {
+    #expect(Set(Self.graph.external.keys) == ["MapLibre"])
+    for (name, package) in Self.graph.external {
+      #expect(package.exact.wholeMatch(of: /\d+\.\d+\.\d+/) != nil, "\(name) is not at one released version")
+      #expect(package.url.hasPrefix("https://github.com/"), "\(name)")
+      #expect(package.for.allSatisfy { $0.hasPrefix("Feature") }, "\(name) belongs behind a feature, not in the core")
+    }
   }
 }

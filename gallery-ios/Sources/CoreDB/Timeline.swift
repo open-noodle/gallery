@@ -223,7 +223,7 @@ struct Tile {
 }
 
 /// Which server rows show, as sets of row keys, and the spaces they are in.
-private struct SpacePaths {
+struct SpacePaths {
   private let view: LibraryView
   private var shown = RowSet()
   private var hidden = RowSet()
