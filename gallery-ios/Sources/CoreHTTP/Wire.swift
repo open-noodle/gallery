@@ -8,7 +8,7 @@ import Synchronization
 /// (`server/src/gallery/utils/client-version.ts`); the user agent has the form the server reads the app version from; the
 /// device headers fill the sessions list.
 public struct ClientIdentity: Sendable {
-  let headers: [(String, String)]
+  public let headers: [(String, String)]
 
   public init(version: String, deviceModel: String) {
     let model = String(deviceModel.filter { ("\u{20}"..."\u{7E}").contains($0) }).trimmingCharacters(in: .whitespaces)

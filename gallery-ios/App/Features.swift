@@ -586,6 +586,13 @@ import UITimeline
     sheets.present(AnyView(NavigationStack { OverviewScreen(cleanup).cleanupDestinations(cleanup) }))
   }
 
+  /// A photo a link names (31.3), with the page of the album the link names under it. A locked photo never opens: the
+  /// timeline's rows leave it out.
+  func openLinked(_ id: RemoteId, album: RemoteId?) {
+    if let album { main.nav.open(.album(album)) }
+    openPhoto("\(id)")
+  }
+
   /// A photo of the timeline in the viewer, over whatever is on top. One the timeline does not show is not opened.
   private func openPhoto(_ asset: String) {
     guard let id = RemoteId(asset) else { return }

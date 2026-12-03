@@ -172,8 +172,9 @@ public final class PendingLink {
   public init(_ waiting: Route? = nil) { self.waiting = waiting }
 
   /// Where to go now, if anywhere.
-  public func receive(_ link: String, signedIn: Bool) -> Route? {
-    switch DeepLinkParser.parse(link, signedIn: signedIn) {
+  /// `server` is the signed-in session's address: links to it are followed, links to any other server never.
+  public func receive(_ link: String, signedIn: Bool, server: String? = nil) -> Route? {
+    switch DeepLinkParser.parse(link, signedIn: signedIn, server: server) {
     case let .open(route): return route
     case let .needsSession(route):
       waiting = route

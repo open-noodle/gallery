@@ -244,6 +244,34 @@ struct WebLinkTests {
       "https://evil.example/photos/\(a)", "http://my.immich.app/photos/\(a)", "https://my.immich.app.evil.example/photos/\(a)",
     ] { #expect(DeepLinkParser.parse(link, signedIn: true) == .unsupported, "\(link)") }
   }
+
+  /// 31.3: the signed-in server's own web addresses open what they name.
+  @Test(arguments: ["https://photos.example/api", "https://photos.example:443/api/", "https://PHOTOS.example/api"])
+  func theSignedInServersAddressesOpenWhatTheyName(server: String) {
+    let ida = RemoteId(a)!, idb = RemoteId(b)!
+    func route(_ link: String) -> Route? {
+      if case let .open(r) = DeepLinkParser.parse(link, signedIn: true, server: server) { r } else { nil }
+    }
+    #expect(route("https://photos.example/photos/\(a)") == .asset(ida))
+    #expect(route("https://photos.example/albums/\(b)/photos/\(a)") == .asset(ida, album: idb))
+    #expect(route("https://photos.example/spaces/\(a)") == .space(ida) && route("https://photos.example/people/\(a)") == .person(ida))
+    #expect(route("https://photos.example/memory?id=\(a)") == .memory(ida) && route("https://photos.example/memory") == .memory())
+    #expect(route("https://photos.example:443/albums/\(a)") == .album(ida))
+  }
+
+  @Test func aLinkOfAnotherServerIsNotFollowed() {
+    let server = "https://photos.example/gallery/api"
+    for link in [
+      "https://other.example/gallery/photos/\(a)", "http://photos.example/gallery/photos/\(a)",
+      "https://photos.example:8443/gallery/photos/\(a)", "https://photos.example/photos/\(a)",
+      "https://photos.example/gallery-evil/photos/\(a)", "https://photos.example.evil/gallery/photos/\(a)",
+      "https://user@photos.example/gallery/photos/\(a)", "https://photos.example/gallery/nothing/\(a)",
+    ] { #expect(DeepLinkParser.parse(link, signedIn: true, server: server) == .unsupported, "\(link)") }
+    #expect(DeepLinkParser.parse("https://photos.example/gallery/photos/\(a)", signedIn: true, server: server) == .open(.asset(RemoteId(a)!)))
+    // Signed out there is no server it could belong to.
+    #expect(DeepLinkParser.parse("https://photos.example/gallery/photos/\(a)", signedIn: false, server: server) == .unsupported)
+    #expect(DeepLinkParser.parse("http://photos.example/photos/\(a)", signedIn: true) == .unsupported)
+  }
 }
 
 /// space_album_folders_test.dart

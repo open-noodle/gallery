@@ -77,7 +77,7 @@ public struct ServerURL: Hashable, Sendable {
   /// What a request is made for. Never with user name and password.
   var url: URL? { URL(string: clean.text) }
 
-  func sameOrigin(_ other: ServerURL) -> Bool { origin == other.origin }
+  public func sameOrigin(_ other: ServerURL) -> Bool { origin == other.origin }
 
   /// This server over https: the same host, on the same port or on 443 instead of 80.
   func isSecured(by other: ServerURL) -> Bool {
@@ -101,7 +101,7 @@ public struct ServerURL: Hashable, Sendable {
   }
 
   /// This machine by definition, not by what a name server says.
-  var isLoopback: Bool { host == "localhost" || IPAddress(host)?.isLoopback == true }
+  public var isLoopback: Bool { host == "localhost" || IPAddress(host)?.isLoopback == true }
 
   /// How an address is shown: the host in its own script, without user name, password and the `/api` every endpoint ends in.
   public var forDisplay: String { shown(host.contains(":") ? authority : (URLComponents(string: "https://\(host)")?.host ?? host)) }
@@ -120,7 +120,7 @@ public struct ServerURL: Hashable, Sendable {
   // MARK: Building
 
   /// Each segment is encoded here.
-  func appending(_ segments: [String], query: [(String, [String])] = []) -> ServerURL {
+  public func appending(_ segments: [String], query: [(String, [String])] = []) -> ServerURL {
     var copy = self
     copy.path = (path.hasSuffix("/") ? String(path.dropLast()) : path) + segments.map { "/" + Self.segment($0) }.joined()
     let pairs = query.flatMap { name, values in values.map { "\(Self.encode(name))=\(Self.encode($0))" } }

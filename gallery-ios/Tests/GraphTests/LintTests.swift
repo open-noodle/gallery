@@ -16,10 +16,11 @@ struct LintTests {
     Rule(pattern: #"\.(spring|bouncy|snappy|smooth|interpolatingSpring|interactiveSpring)\("#, why: "a spring outside UIMotion", except: ["UIMotion"]),
     Rule(pattern: #"\.(easeInOut|easeIn|easeOut|linear|timingCurve)(\(duration|\b(?=\s*[,)]))"#, why: "a duration outside UIMotion", except: ["UIMotion"]),
     Rule(pattern: #"UI(Impact|Selection|Notification)FeedbackGenerator|\.sensoryFeedback\(|CHHaptic"#, why: "a haptic outside UIMotion", except: ["UIMotion"]),
-    // MapLibre makes its own session for the style's tile hosts; one file hands it a configuration without cookies (24).
+    // MapLibre makes its own session for the style's tile hosts; one file hands it a configuration without cookies (24). The
+    // share extension has its own background session, which carries an upload key and never the account's token (31).
     Rule(
       pattern: #"URLSession\b|URLSessionConfiguration"#, why: "a URLSession outside CoreHTTP and CoreBackup", except: ["CoreHTTP", "CoreBackup"],
-      files: ["MapNetwork.swift"]
+      files: ["MapNetwork.swift", "ShareSender.swift"]
     ),
     Rule(pattern: #"JSONSerialization\.jsonObject"#, why: "JSON whose depth nobody checked (parsedJSON)", except: []),
     Rule(pattern: #"HTTPCookieStorage"#, why: "a cookie store", except: []),
