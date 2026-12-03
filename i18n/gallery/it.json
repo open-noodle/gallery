@@ -1994,6 +1994,8 @@
   "viewer_backed_up": "Salvata",
   "viewer_full_size_not_here": "Dimensione originale non su questo dispositivo",
   "viewer_in_icloud": "Su iCloud",
+  "viewer_live_text": "Testo attivo",
+  "viewer_live_text_description": "Seleziona, copia, traduci e cerca il testo nelle foto. Riconosciuto su questo dispositivo, mai nella cartella privata.",
   "viewer_not_backed_up": "Non ancora salvata",
   "viewer_not_here": "Non su questo dispositivo",
   "viewer_photo_unreadable": "Impossibile mostrare questa foto",

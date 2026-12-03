@@ -1997,6 +1997,8 @@
   "viewer_backed_up": "Gesichert",
   "viewer_full_size_not_here": "Volle Größe nicht auf diesem Gerät",
   "viewer_in_icloud": "In iCloud",
+  "viewer_live_text": "Live Text",
+  "viewer_live_text_description": "Text in Fotos auswählen, kopieren, übersetzen und nachschlagen. Wird auf diesem Gerät erkannt, nie im gesperrten Ordner.",
   "viewer_not_backed_up": "Noch nicht gesichert",
   "viewer_not_here": "Nicht auf diesem Gerät",
   "viewer_photo_unreadable": "Dieses Foto kann nicht angezeigt werden",

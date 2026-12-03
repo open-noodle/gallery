@@ -374,6 +374,7 @@ import UITimeline
     }
     viewer.detailsShown = { edits.load($0) }
     viewer.overlay = { row in row.ref.remote.map { TextLayer(edits, asset: $0) } }
+    viewer.showsServerText = { edits.showsText }
     viewer.items.append(
       ViewerItem(.action(.advancedInfo), S.troubleshoot, symbol: "stethoscope", needsServer: false) { subject, _ in
         if let row = subject.shown { edits.troubleshoot(row) }

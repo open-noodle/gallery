@@ -4,6 +4,7 @@ import CoreAPI
 import CoreModel
 import GalleryImages
 import GalleryStrings
+import Observation
 import PhotosUI
 import UIKit
 import UIMotion
@@ -101,6 +102,11 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     let old = row
     row = new
     dress()
+    // Locked while open: its reading goes now, not when the list lets it go (30.4).
+    if new.visibility == .locked, old?.visibility != .locked {
+      forgetText()
+      reads?.memory.forget(new.ref)
+    }
     if chosen == nil, old?.ratio != new.ratio { shape() }
     describe()
     // Another version of it, or it came to be somewhere else.
@@ -126,6 +132,7 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     view.frame = stage.bounds
     stage.addSubview(view)
     overlay = (id, view)
+    giveWay()
   }
 
   /// Another photo of the stack, or nil for the one the stack stands for.
@@ -134,6 +141,7 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     guard to?.ref.row != chosen?.ref.row else { return }
     reset()
     stopMoving()
+    forgetText()
     chosen = to
     dress()
     loaded = nil
@@ -195,6 +203,7 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     loaded = row.ref.row
     missing = nil
     file = nil
+    forgetText()
     loading?.cancel()
     sleepMoving()
     let pictures = services.pictures
@@ -225,6 +234,8 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
         onShape()
       }
       show(UIImage(cgImage: i))
+      textPicture = i
+      readText()
       if zoomed { sharpen() }
     case .animation(let a):
       wheel.stopAnimating()
@@ -307,6 +318,7 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
 
   /// Not in front any more.
   func rest() {
+    readsText = false
     moving?.cancel()
     moving = nil
     stopMoving()
@@ -365,6 +377,8 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
 
   func viewForZooming(in s: UIScrollView) -> UIView? { stage }
 
+  func scrollViewWillBeginZooming(_ s: UIScrollView, with v: UIView?) { liveText?.pinching(true) }
+
   func scrollViewDidZoom(_ s: UIScrollView) {
     center()
     onZoom(abs(s.zoomScale - 1) > 0.01)
@@ -372,6 +386,7 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
 
   func scrollViewDidEndZooming(_ s: UIScrollView, with v: UIView?, atScale: CGFloat) {
     s.isScrollEnabled = zoomed
+    liveText?.pinching(false)
     onZoom(zoomed)
     if zoomed { sharpen() } else { blunt() }
   }
@@ -418,19 +433,20 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
     guard let file, let fitted, sharp == nil, !isSharp, animation == nil else { return }
     let wanted = Int(Double(max(fitted.width, fitted.height)) * Double(zoom.maximumZoomScale))
     sharp = Task { [weak self] in
-      let picture = await Task.detached(priority: .userInitiated) {
-        file.decode(long: wanted, hdr: true).map { UIImage(cgImage: $0) }
-      }.value
-      guard let self, !Task.isCancelled, let picture, zoomed else { return }
+      let decoded = await Task.detached(priority: .userInitiated) { file.decode(long: wanted, hdr: true) }.value
+      guard let self, !Task.isCancelled, let decoded, zoomed else { return }
       sharp = nil
       isSharp = true
-      image.image = picture
+      image.image = UIImage(cgImage: decoded)
+      sharpPicture = decoded
+      readText()
     }
   }
 
   private func blunt() {
     sharp?.cancel()
     sharp = nil
+    sharpPicture = nil
     guard isSharp else { return }
     isSharp = false
     if let fitted { image.image = UIImage(cgImage: fitted) }
@@ -518,6 +534,103 @@ final class PhotoPage: UIView, UIScrollViewDelegate {
   }
 
   private var liveDelegate: LiveDelegate?
+
+  // MARK: Live Text (40)
+
+  private(set) var liveText: LiveTextLayer?
+  private var reads: LiveTextReads?
+  private var lockedView = false
+  /// The fitted picture of the version shown, and what the zoom decoded, read in its place while it is there.
+  private var textPicture: CGImage?
+  private var sharpPicture: CGImage?
+  private var textFound: LiveTextFound = []
+
+  /// Only the photo in front reads its text; the ones beside it wait their turn.
+  var readsText = false {
+    didSet {
+      guard readsText != oldValue else { return }
+      if readsText { readText() } else { reads?.stop() }
+    }
+  }
+
+  func useLiveText(_ memory: LiveTextMemory, lockedView: Bool) {
+    self.lockedView = lockedView
+    // In the locked folder nothing is read, so nothing of it is kept (30.4).
+    guard let reader = services.liveText, !lockedView else { return }
+    let layer = LiveTextLayer(on: stage, content: image)
+    let reads = LiveTextReads(reader, memory: memory)
+    reads.onReading = { [weak self] r in self?.textRead(r) }
+    liveText = layer
+    self.reads = reads
+    followServerText()
+  }
+
+  /// The best picture there is, once it is the photo's own; the small cover and the square are not read.
+  private func readText() {
+    guard readsText, let reads, let row = shown, let picture = sharpPicture ?? textPicture else { return }
+    reads.picture(picture, of: row, settings: services.settings(), lockedView: lockedView)
+  }
+
+  private func forgetText() {
+    textPicture = nil
+    sharpPicture = nil
+    reads?.stop()
+  }
+
+  private func textRead(_ r: LiveTextReading?) {
+    liveText?.show(r, motion: shown?.isMotion == true)
+    textFound = liveText?.scene.found ?? []
+    if textFound.contains(.text), services.showsServerText?() == true { liveText?.highlight(true) }
+    giveWay()
+    describeText()
+  }
+
+  /// 40.2: the server's boxes only where Apple's recognition is off, unavailable or reads no text.
+  private func giveWay() {
+    guard let view = overlay?.view else { return }
+    let gives = !LiveTextScene(found: textFound).serverBoxes
+    view.alpha = gives ? 0 : 1
+    view.accessibilityElementsHidden = gives
+  }
+
+  /// The details' switch marks Live Text's lines where Live Text owns the photo.
+  private func followServerText() {
+    guard let wanted = services.showsServerText else { return }
+    withObservationTracking { _ = wanted() } onChange: { [weak self] in
+      Task { @MainActor [weak self] in
+        guard let self else { return }
+        if textFound.contains(.text) { liveText?.highlight(wanted()) }
+        followServerText()
+      }
+    }
+  }
+
+  /// VoiceOver reaches the system's button among the photo's elements; this is another way to it (4.8).
+  private func describeText() {
+    let s = services.strings
+    image.accessibilityCustomActions =
+      textFound.contains(.text)
+      ? [UIAccessibilityCustomAction(name: s(S.viewer_live_text)) { [weak self] _ in
+          guard let text = self?.liveText else { return false }
+          text.highlight(!text.scene.highlighted)
+          return true
+        }]
+      : nil
+  }
+
+  /// The viewer's controls show or not, and the photo is at rest or lifted; `bottom` is how much of the screen's bottom
+  /// they cover.
+  func liveTextStage(controls: Bool, away: Bool, bottom: CGFloat) {
+    guard let liveText else { return }
+    liveText.update(controls: controls, away: away)
+    let f = stage.convert(stage.bounds, to: self)
+    let trailing = effectiveUserInterfaceLayoutDirection == .rightToLeft ? f.minX : bounds.width - f.maxX
+    liveText.keepClear(bottom: f.maxY - (bounds.height - bottom), trailing: max(0, safeAreaInsets.right - trailing))
+  }
+
+  func liveTextClaims(_ g: LiveTextScene.Gesture, at p: CGPoint, in view: UIView) -> Bool {
+    liveText?.claims(g, at: p, in: view) ?? false
+  }
 
   private final class LiveDelegate: NSObject, PHLivePhotoViewDelegate {
     let ended: () -> Void

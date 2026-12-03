@@ -148,6 +148,11 @@ import UITimeline
   public var detailsShown: (@MainActor (ViewerRow) -> Void)?
   /// Laid over a photo and zoomed with it, such as the text the server read in it (23.4).
   public var overlay: (@MainActor (ViewerRow) -> UIView?)?
+  /// Whether the details' switch asks for the text in the photo to be shown (23.4). Where Live Text owns the photo it marks
+  /// its lines instead (40.2).
+  public var showsServerText: (@MainActor () -> Bool)?
+  /// Apple's text recognition (40); nil where the device has none.
+  public var liveText: (any LiveTextReader)? = LiveTextLayer.reader()
   public var clock: any ViewerClock = SystemClock()
   public var player: () -> any ViewerPlayer = { SystemPlayer() }
   public var surroundings: any PlaybackSurroundings = SystemSurroundings()

@@ -44,6 +44,8 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   private var stackOf: RemoteId?
   private var stackTask: Task<Void, Never>?
   private var timers: [String: () -> Void] = [:]
+  /// Live Text's readings of the photos seen while it is open, in memory only (40).
+  let liveTextMemory = LiveTextMemory()
 
   /// For tests and slow recordings: seconds of the clock for a second of the motion.
   @_spi(Bench) public static var slowness = 1.0
@@ -100,9 +102,10 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     view.accessibilityViewIsModal = true
     backdrop.alpha = 0
     view.addSubview(backdrop)
-    let services = services, thumbs = surface.thumbs
+    let services = services, thumbs = surface.thumbs, readings = liveTextMemory, locked = kind == .locked
     pager = Pager(index, at: key, rtl: rtl) { [weak self] k in
       let p = PhotoPage(k, services, thumbs)
+      p.useLiveText(readings, lockedView: locked)
       p.onZoom = { [weak self, weak p] z in self?.zoomed(p, z) }
       p.onShape = { [weak self, weak p] in self?.shaped(p) }
       p.onRow = { [weak self, weak p] in self?.read(p) }
@@ -207,6 +210,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       if old != .zero { resized(from: old, to: size) }
     }
     layoutPanel()
+    if opened { placeLiveText(shown: controls.visible && !flight.isMoving) }
   }
 
   private func placeStack() {
@@ -340,6 +344,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     pager.isHidden = false
     flyer.isHidden = true
     pager.page?.wake()
+    frontText()
     if landings == 1 {
       activate(after: 0)
       neighbors()
@@ -541,6 +546,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     stack = []
     stackOf = nil
     p.wake()
+    frontText()
     activate(after: ViewerTimes.settle)
     neighbors()
     update()
@@ -570,6 +576,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
     stackOf = nil
     if landed, let p = page {
       p.wake()
+      frontText()
       // A finger on the filmstrip passes many.
       activate(after: ViewerTimes.settle)
       neighbors()
@@ -783,6 +790,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
       v.accessibilityElementsHidden = !show
     }
     if show { stayAWhile() }
+    placeLiveText(shown: show && !flight.isMoving)
     setNeedsStatusBarAppearanceUpdate()
     setNeedsUpdateOfHomeIndicatorAutoHidden()
   }
@@ -806,6 +814,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   @objc func cameBack() { if presentedViewController == nil, !flight.isMoving { session?.release(.hidden) } }
   @objc private func memory() {
     for p in pager.pages.values { p.release() }
+    liveTextMemory.clear()
   }
 
   @objc func single(_ r: UITapGestureRecognizer) {
@@ -844,6 +853,7 @@ public final class ViewerController: UIViewController, UIGestureRecognizerDelega
   public func gestureRecognizer(_ r: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool {
     if let v = t.view, [strip, stackStrip, videoControls].contains(where: { v.isDescendant(of: $0) }) { return false }
     if let d = panel?.view, let v = t.view, v.isDescendant(of: d) { return r === pan }
+    if liveTextClaims(r, t) { return false }
     var v = t.view
     while let x = v {
       if x is UIControl { return false }

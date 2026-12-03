@@ -1995,6 +1995,8 @@
   "viewer_backed_up": "Con copia de seguridad",
   "viewer_full_size_not_here": "El tamaño completo no está en este dispositivo",
   "viewer_in_icloud": "En iCloud",
+  "viewer_live_text": "Texto en vivo",
+  "viewer_live_text_description": "Selecciona, copia, traduce y consulta el texto de las fotos. Se reconoce en este dispositivo, nunca en la carpeta protegida.",
   "viewer_not_backed_up": "Aún sin copia de seguridad",
   "viewer_not_here": "No está en este dispositivo",
   "viewer_photo_unreadable": "No se puede mostrar esta foto",

@@ -1998,6 +1998,8 @@
   "viewer_backed_up": "Kopia zapasowa wykonana",
   "viewer_full_size_not_here": "Pełnego rozmiaru nie ma na tym urządzeniu",
   "viewer_in_icloud": "W iCloud",
+  "viewer_live_text": "Tekst na żywo",
+  "viewer_live_text_description": "Zaznaczaj, kopiuj, tłumacz i wyszukuj tekst na zdjęciach. Rozpoznawany na tym urządzeniu, nigdy w folderze zablokowanym.",
   "viewer_not_backed_up": "Jeszcze bez kopii zapasowej",
   "viewer_not_here": "Nie ma na tym urządzeniu",
   "viewer_photo_unreadable": "Nie można wyświetlić tego zdjęcia",

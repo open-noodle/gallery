@@ -44,6 +44,7 @@ struct AppSettingsTests {
       $0.originalVideo = true
       $0.dataSaver = false
       $0.videosStartMuted = true
+      $0.liveText = false
       $0.troubleshooting = true
       $0.whatsNewSeen = "5.6.0"
     }
@@ -78,6 +79,16 @@ struct AppSettingsTests {
     #expect(kept.whatsNewSeen == nil && !kept.videosStartMuted)
   }
 
+  /// 40.3: Live Text starts on, and what cannot be read of it is on; what was turned off stays off.
+  @Test func liveTextStartsOnAndStaysAsChosen() {
+    #expect(AppSettings().liveText && ViewerSettings().liveText)
+    #expect(AppSettingsPort(Store(#"{"liveText":"no"}"#)).value.liveText)
+    #expect(!AppSettingsPort(Store(#"{"liveText":false}"#)).value.liveText)
+    let store = Store(), settings = AppSettingsPort(store)
+    settings.change { $0.liveText = false }
+    #expect(!AppSettingsPort(store).value.liveText && !AppSettingsPort(store).value.viewer.liveText)
+  }
+
   @Test func theViewerReadsEveryOneOfItsSettings() {
     var settings = AppSettings()
     settings.loadOriginal = true
@@ -88,9 +99,10 @@ struct AppSettingsTests {
     settings.dataSaver = false
     settings.preferRemote = true
     settings.videosStartMuted = true
+    settings.liveText = false
     let viewer = settings.viewer
     #expect(viewer.loadOriginal && viewer.tapToNavigate && !viewer.autoplay && !viewer.loop && viewer.originalVideo)
-    #expect(!viewer.dataSaver && viewer.preferRemote && viewer.startsMuted)
+    #expect(!viewer.dataSaver && viewer.preferRemote && viewer.startsMuted && !viewer.liveText)
     // Nothing of the viewer's is left at its default by the mapping.
     for (a, b) in zip(Mirror(reflecting: viewer).children, Mirror(reflecting: ViewerSettings()).children) {
       #expect("\(a.value)" != "\(b.value)", "\(a.label ?? "")")
