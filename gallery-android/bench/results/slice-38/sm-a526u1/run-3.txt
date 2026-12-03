@@ -1,0 +1,5 @@
+start {class=phone, window=1080x2400, density=420, hz=120, debuggable=false, cells=200000, variant=none}, p50/p95/max in ms
+1 viewer spatial   z2  120 fps gap    25 | total 9.4/9.6/31 | >33  0.0% >100 0 | wait 0.6/0.8/8 ui 0.7/2.1/9 sync 0.1/0.1/0 issue 1.0/1.2/7 swap 0.8/0.9/17 gpu 6.7/6.9/28 | gc 0 cpu 0.5 pss 184
+2 viewer spatial   z2  120 fps gap    25 | total 9.4/9.6/41 | >33  0.1% >100 0 | wait 0.6/0.8/18 ui 0.7/1.0/9 sync 0.1/0.1/0 issue 1.1/1.2/4 swap 0.8/1.0/13 gpu 6.7/6.9/27 | gc 0 cpu 0.5 pss 272
+3 viewer spatial   z2  120 fps gap    25 | total 9.4/9.7/41 | >33  0.1% >100 0 | wait 0.6/0.8/17 ui 0.7/0.9/3 sync 0.1/0.1/0 issue 1.1/1.2/4 swap 0.8/0.9/13 gpu 6.7/6.9/26 | gc 0 cpu 0.5 pss 274 | allocations 0 in 0 frames, worst 0
+done
