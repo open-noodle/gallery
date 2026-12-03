@@ -400,6 +400,9 @@ class AppCore(
     log = { text, error -> log.write(LogLevel.Warning, "backup", text, error) },
   ).also { ForegroundBackup(scope, it, sessions, backupFacts, foreground.state).start() }
 
+  /** Slice 31: what other apps share with this one or open with it. */
+  val incoming = AppIncoming(app, scope, backup, tasks, strings)
+
   /** Device files stay: no [de.opennoodle.gallery.core.api.DeviceDeletion] but the one that is off is handed to anything. */
   val mutations: AssetMutationsPort = AssetMutations(
     scope, sessions, connection, database, { facts.state.value.capabilities() }, tasks, onChanged = sync::request,

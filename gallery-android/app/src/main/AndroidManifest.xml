@@ -42,12 +42,19 @@
       <category android:name="android.intent.category.BROWSABLE" />
       <data android:scheme="https" />
     </intent>
+    <!-- Whether another app (the Flutter one, Immich's) answers the app's links, before this one claims them (LinkClaim). -->
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="immich" />
+    </intent>
+    <intent>
+      <action android:name="android.intent.action.VIEW" />
+      <data android:scheme="noodle-gallery" />
+    </intent>
   </queries>
 
   <!--
     No backup of any kind: a restored database would map another phone's MediaStore ids to hashes.
-    Deep links are parsed but not claimed while this app is installed beside the Flutter one, whose widgets open
-    immich:// without naming a package: two claims would put a chooser in front of every tap.
   -->
   <application
     android:name=".GalleryApp"
@@ -74,7 +81,60 @@
         <action android:name="android.intent.action.MAIN" />
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
+      <!-- Photos and videos another app shares, to upload (IncomingReader decides what is read of them). -->
+      <intent-filter android:label="@string/intent_upload_to_app">
+        <action android:name="android.intent.action.SEND" />
+        <action android:name="android.intent.action.SEND_MULTIPLE" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:mimeType="image/*" />
+        <data android:mimeType="video/*" />
+      </intent-filter>
+      <!-- "Open with": shown from a copy, imported nowhere. -->
+      <intent-filter android:label="@string/intent_view_in_app">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <data android:scheme="content" />
+        <data android:mimeType="image/*" />
+        <data android:mimeType="video/*" />
+      </intent-filter>
     </activity>
+
+    <!--
+      The app's links, as the Flutter app registers them. Off until LinkClaim finds that no other app answers them: the Flutter
+      app's widgets open immich:// without naming a package, and two claims would put a chooser in front of every tap.
+    -->
+    <activity-alias
+      android:name=".Links"
+      android:enabled="false"
+      android:exported="true"
+      android:targetActivity=".MainActivity">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="immich" />
+        <data android:scheme="noodle-gallery" />
+      </intent-filter>
+      <!-- The web hosts forward to whatever server their visitor uses; here that is the one signed in to (DeepLinkParser). -->
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW" />
+        <category android:name="android.intent.category.DEFAULT" />
+        <category android:name="android.intent.category.BROWSABLE" />
+        <data android:scheme="https" />
+        <data android:host="my.immich.app" />
+        <data android:host="my.noodle.gallery" />
+        <data android:path="/" />
+        <data android:pathPrefix="/albums/" />
+        <data android:pathPrefix="/people/" />
+        <data android:path="/memory" />
+        <data android:pathPrefix="/photos/" />
+        <data android:pathPrefix="/spaces/" />
+        <data android:path="/shared-links" />
+        <data android:pathPrefix="/shared-links/" />
+        <data android:path="/user-settings" />
+        <data android:path="/link" />
+      </intent-filter>
+    </activity-alias>
 
     <!--
       Where a browser without Auth Tabs returns to. Enabled only while such a sign-in is under way (OAuthBrowser), because

@@ -6,9 +6,12 @@ import android.os.StrictMode
 import android.util.Log
 import androidx.work.Configuration
 import de.opennoodle.gallery.app.platform.LanguageSetting
+import de.opennoodle.gallery.app.platform.LinkClaim
 import de.opennoodle.gallery.feature.widget.WidgetHost
 import de.opennoodle.gallery.feature.widget.Widgets
 import de.opennoodle.gallery.ui.design.strings.Strings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 class GalleryApp : Application(), WidgetHost, Configuration.Provider {
   lateinit var graph: AppGraph
@@ -18,6 +21,7 @@ class GalleryApp : Application(), WidgetHost, Configuration.Provider {
     super.onCreate()
     if (BuildConfig.DEBUG) strictMode()
     graph = AppGraph(this)
+    graph.scope.launch(Dispatchers.IO) { LinkClaim.settle(this@GalleryApp) }
   }
 
   override suspend fun widgets(): Widgets = graph.core.await().widgets

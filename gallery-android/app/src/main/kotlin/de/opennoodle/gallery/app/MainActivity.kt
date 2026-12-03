@@ -129,15 +129,35 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun open(intent: Intent) {
+    // Recents start the app again with what started it: a link is not followed twice, and nothing is uploaded or shown twice.
+    if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0 && intent.action in FROM_OTHERS) return
     when (intent.action) {
-      Intent.ACTION_VIEW -> intent.dataString?.let(model::open)
+      Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE -> receive(intent)
+      Intent.ACTION_VIEW -> if (intent.data?.scheme.equals("content", ignoreCase = true)) receive(intent) else intent.dataString?.let(model::open)
       OAuthCallbackActivity.ACTION -> answered(intent.dataString)
       BackupNotices.SHOW -> model.open(Route.Backup)
       BackupNotices.SHOW_FAILED -> model.open(Route.BackupPhotos(BackupGroup.Failed.name))
     }
   }
 
+  /**
+   * Files of another app: read out of the intent now, copied while the sender still allows it, shown at once, after a sign-in where
+   * nobody is signed in. Somebody else has the phone in read-only mode: nothing is read.
+   */
+  private fun receive(intent: Intent) {
+    lifecycleScope.launch {
+      val core = graph.core.await()
+      if (core.appSettings.state.value.readOnly) return@launch model.tell(LinkNotice.ReadOnly)
+      val received = core.incoming.read(intent) ?: return@launch model.tell(LinkNotice.Unsupported)
+      graph.scope.launch { core.incoming.receive(received, model::open) }
+    }
+  }
+
   private fun answered(callback: String?) = connect.oauthAnswered(callback)
+
+  private companion object {
+    val FROM_OTHERS = setOf(Intent.ACTION_VIEW, Intent.ACTION_SEND, Intent.ACTION_SEND_MULTIPLE)
+  }
 
   private fun keepSplashUntilReady() {
     val content = findViewById<android.view.View>(android.R.id.content)
