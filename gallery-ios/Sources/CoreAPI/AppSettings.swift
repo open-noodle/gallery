@@ -34,13 +34,17 @@ public struct AppSettings: Hashable, Sendable {
   /// Cards; a list otherwise.
   public var albumGrid = true
 
+  /// Recent activity first, as the Flutter app starts (`settings_key.dart`).
+  public var spaceSort = SpaceSortMode.recentActivity
+  public var spaceSortReverse = false
+
   public init() {}
 }
 
 extension AppSettings: Codable {
   private enum Keys: String, CodingKey {
     case theme, accent, colorful, haptics, spacesInBar, readOnly, libraryView, dayHeadings, density, preferRemote
-    case storageIndicator, spaceBadges, albumSort, albumSortReverse, albumGrid
+    case storageIndicator, spaceBadges, albumSort, albumSortReverse, albumGrid, spaceSort, spaceSortReverse
   }
 
   public init(from decoder: any Decoder) throws {
@@ -62,6 +66,8 @@ extension AppSettings: Codable {
     albumSort = AlbumSortMode(rawValue: read(.albumSort, "")) ?? standard.albumSort
     albumSortReverse = read(.albumSortReverse, standard.albumSortReverse)
     albumGrid = read(.albumGrid, standard.albumGrid)
+    spaceSort = SpaceSortMode(rawValue: read(.spaceSort, "")) ?? standard.spaceSort
+    spaceSortReverse = read(.spaceSortReverse, standard.spaceSortReverse)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -81,6 +87,8 @@ extension AppSettings: Codable {
     try box.encode(albumSort.rawValue, forKey: .albumSort)
     try box.encode(albumSortReverse, forKey: .albumSortReverse)
     try box.encode(albumGrid, forKey: .albumGrid)
+    try box.encode(spaceSort.rawValue, forKey: .spaceSort)
+    try box.encode(spaceSortReverse, forKey: .spaceSortReverse)
   }
 }
 

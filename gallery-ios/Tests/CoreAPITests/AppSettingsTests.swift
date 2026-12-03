@@ -30,6 +30,8 @@ struct AppSettingsTests {
       $0.albumSort = .title
       $0.albumSortReverse = true
       $0.albumGrid = false
+      $0.spaceSort = .name
+      $0.spaceSortReverse = true
     }
     let made = settings.value
     #expect(AppSettingsPort(store).value == made)
