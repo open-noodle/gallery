@@ -7,6 +7,7 @@ import CoreREST
 import CoreSync
 import CoreDevice
 import FeatureBackup
+import FeatureCleanup
 import FeatureSettings
 import Foundation
 import GalleryPhotos
@@ -32,6 +33,8 @@ struct AppBase: Sendable {
 
   /// Not in the app group: the system ends a suspended app that holds a lock there (spec 2.9).
   static let folder = URL.applicationSupportDirectory.appendingPathComponent("Gallery")
+  /// Cleanup's pending marks, in no backup like the rest of the folder, and the account's: cleared at its end.
+  static let cleanupFolder = folder.appendingPathComponent("cleanup")
 
   static func info(_ key: String) -> String? { Bundle.main.object(forInfoDictionaryKey: key) as? String }
   static let version = info("CFBundleShortVersionString") ?? "0"
@@ -129,6 +132,7 @@ final class AppCore: Sendable {
       clearSyncedData(db, cache), caches.hook, SessionEndHook { _, _ in try cookies.clear() },
       SessionEndHook { try await downloading.value?.hook.onEnd($0, $1) }, endBackup(journal),
       SessionEndHook { account, end in if let uploads = handing.value { try await endHandedOver(journal, uploads).onEnd(account, end) } },
+      clearCleanupMarks(AppBase.cleanupFolder),
     ]
     do {
       sessions = try await SessionManager.restore(store, hooks: hooks) { log.error("session", "end hook", $0) }

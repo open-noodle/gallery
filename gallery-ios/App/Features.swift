@@ -7,7 +7,9 @@ import CoreSync
 import FeatureActions
 import FeatureAlbums
 import FeatureBackup
+import FeatureCleanup
 import FeatureDetails
+import FeatureEditor
 import FeatureMemories
 import FeaturePeople
 import FeaturePhotos
@@ -52,6 +54,15 @@ import UITimeline
   let backup: BackupModel
   /// The Library's shelf; its page has a model of its own.
   let peopleShelf: PeopleModel
+  /// The editor (34): whether Edit is offered, and the selection's rotation.
+  let editing: EditorServices
+  let editorEntry: EditorEntry
+  let rotation: BatchRotation
+  /// Cleanup (39) and its row in the Library.
+  let cleanup: CleanupFeature
+  let cleanupEntry: CleanupLibraryEntry
+  /// One editor at a time: a second one would be left under the first.
+  private var isEditing = false
   private let albumsPort: SyncedAlbums
   /// The photos the map has in sight, which its photos open among.
   var mapPhotos: ListPhotos?
@@ -228,6 +239,60 @@ import UITimeline
     shared.avatar = { person, side in await Self.picture(connection, session, ["users", person.id.description, "profile-image"], side: side) }
     sharing = SharingBook(shared)
 
+    // The editor (34): the photo without its edits, frames of the untrimmed original, the sync's word that files are ready.
+    let originals = VideoLoader(
+      device: nil, streams: ServerVideos(connection, session),
+      settings: {
+        var now = viewerSettings()
+        now.originalVideo = true
+        return now
+      },
+      offered: { false }, cost: { network.isConnected && network.use.costsNothing ? .unmetered : .metered }, offline: offline
+    )
+    var e = EditorServices(
+      server: EditorCalls(caller), readiness: SyncEditReadiness(sync: sync), pictures: EditorServerPictures(connection: connection, session: session),
+      frames: originalVideo(originals), strings: strings, toasts: toasts
+    )
+    e.user = { user }
+    e.support = { facts.value.editorSupport }
+    e.isOffline = offline
+    e.isReadOnly = { settings.value.readOnly }
+    e.feel = { Haptics.shared.play($0) }
+    editing = e
+    editorEntry = EditorEntry(e)
+    rotation = BatchRotation(e)
+
+    // Cleanup (39): pending marks wait in a folder of the account's.
+    let cleanupCalls = CleanupCalls(caller), probe = CleanupProbe(cleanupCalls) { facts.value.cleanupKind }
+    let sessionState = core.sessions.state
+    cleanup = CleanupFeature(
+      CleanupPorts(
+        server: cleanupCalls, figures: CleanupServerFigures(caller), store: CleanupFileStore(folder: AppBase.cleanupFolder),
+        user: { if case let .active(now) = sessionState.value, now == session { user.description } else { nil } },
+        support: { await probe.support() }, trashEnabled: { facts.value.capabilities.contains(.trash) }, isOnline: { !offline() },
+        online: {
+          AsyncStream { put in
+            let task = Task {
+              for await now in link.values() { put.yield(now?.isAvailable == true) }
+              put.finish()
+            }
+            put.onTermination = { _ in task.cancel() }
+          }
+        },
+        picture: { asset, size in
+          let preview = size == .preview
+          guard let data = try? await connection.picture(
+            session, ["assets", asset.id, "thumbnail"], query: [("size", [preview ? "preview" : "thumbnail"]), ("edited", ["true"])],
+            preview ? .preview : .thumbnail
+          ) else { return nil }
+          return PictureFile(data).decode(long: preview ? 1440 : 320)
+        },
+        loadPrefs: { settings.value.cleanupPrefs }, savePrefs: { text in settings.change { $0.cleanupPrefs = text } }
+      ),
+      strings: strings
+    )
+    cleanupEntry = CleanupLibraryEntry(cleanup)
+
     // Backup's screens (10).
     backup = BackupModel(BackupPorts(
       backup: core.backup, background: core.background, catalog: core.library.device, links: connection, sessions: core.sessions,
@@ -261,6 +326,8 @@ import UITimeline
     connectCollections()
     connectMemories()
     connectSharing()
+    connectEditor()
+    connectCleanup()
     let engine = core.backup
     actions.hooks.upload = { _ = try await engine.upload($0) }
     main.photos.hooks.setUpBackup = { [weak self] in self?.showBackup() }
@@ -397,6 +464,58 @@ import UITimeline
     albums.hooks.activity = { nav.open(.albumActivity($0)) }
     places.hooks.openPlace = { nav.open(.place($0)) }
     places.hooks.openMap = { _ in nav.open(.map) }
+  }
+
+  private func connectEditor() {
+    viewer.items.append(EditorItems.edit(editorEntry) { [weak self] row in self?.edit(row) })
+    editorEntry.onKnown = { [weak self] _ in self?.open?.refresh() }
+    let rotation = rotation
+    actions.hooks.more = RotationChoice.all.map { choice in
+      SelectionMore(id: "rotate-\(choice.quarterTurns)", title: choice.title, symbol: choice.symbol, shows: { rotation.isOffered }) {
+        rows, done in
+        Task {
+          await rotation.rotate(rows, quarterTurns: choice.quarterTurns)
+          done()
+        }
+      }
+    }
+  }
+
+  /// Full screen over whatever is on top, the viewer included; it closes itself.
+  private func edit(_ row: ViewerRow) {
+    guard !isEditing, let id = row.ref.remote else { return }
+    let model = EditorModel(editing, id: id)
+    guard let host = sheets.present(AnyView(EditorScreen(model)), fullScreen: true) else { return }
+    isEditing = true
+    model.onClose = { [weak self, weak host] in
+      self?.isEditing = false
+      host?.dismiss(animated: true)
+    }
+  }
+
+  private func connectCleanup() {
+    let toasts = toasts, sync = core.sync
+    cleanup.hooks.say = { text, undo in toasts.say(text, undo: undo) }
+    cleanup.hooks.changed = { sync.request() }
+    cleanup.hooks.openInLibrary = { [weak self] asset in self?.openPhoto(asset.id) }
+    // "Show that day" is the app's search, which waits for 21: until then the details sheet offers nothing for it.
+    cleanup.hooks.showDay = nil
+  }
+
+  /// Cleanup's pages come as a sheet with a stack of their own, as backup's do: the shell's stack holds routes alone.
+  func showCleanup() {
+    let cleanup = cleanup
+    sheets.present(AnyView(NavigationStack { OverviewScreen(cleanup).cleanupDestinations(cleanup) }))
+  }
+
+  /// A photo of the timeline in the viewer, over whatever is on top. One the timeline does not show is not opened.
+  private func openPhoto(_ asset: String) {
+    guard let id = RemoteId(asset) else { return }
+    let timelines = core.library.timelines, grid = main.photos.grid
+    Task { [weak self] in
+      guard let key = try? await timelines.row(of: id), grid.index.find(key) != nil else { return }
+      self?.show(key, nil, over: LooseSurface(grid.index, grid.thumbs))
+    }
   }
 
   /// Backup's screens bring their own navigation stack, so they come as a sheet.

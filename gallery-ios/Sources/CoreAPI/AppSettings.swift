@@ -52,6 +52,9 @@ public struct AppSettings: Hashable, Sendable {
   public var spaceAlbumSort = SpaceAlbumSortMode.recentlyLinked
   public var spaceAlbumSortReverse = false
 
+  /// Cleanup's remembered choices as its own text (`CleanupPrefs.saved`, Flutter's StoreKey 90007). Nil: none yet.
+  public var cleanupPrefs: String?
+
   public init() {}
 }
 
@@ -59,7 +62,7 @@ extension AppSettings: Codable {
   private enum Keys: String, CodingKey {
     case theme, accent, colorful, haptics, spacesInBar, readOnly, libraryView, dayHeadings, density, preferRemote
     case storageIndicator, spaceBadges, thumbnailLimit, previewLimit, albumSort, albumSortReverse, albumGrid, spaceSort, spaceSortReverse
-    case spaceAlbumSort, spaceAlbumSortReverse
+    case spaceAlbumSort, spaceAlbumSortReverse, cleanupPrefs
   }
 
   public init(from decoder: any Decoder) throws {
@@ -87,6 +90,7 @@ extension AppSettings: Codable {
     spaceSortReverse = read(.spaceSortReverse, standard.spaceSortReverse)
     spaceAlbumSort = SpaceAlbumSortMode(rawValue: read(.spaceAlbumSort, "")) ?? standard.spaceAlbumSort
     spaceAlbumSortReverse = read(.spaceAlbumSortReverse, standard.spaceAlbumSortReverse)
+    cleanupPrefs = read(.cleanupPrefs, standard.cleanupPrefs)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -112,6 +116,7 @@ extension AppSettings: Codable {
     try box.encode(spaceSortReverse, forKey: .spaceSortReverse)
     try box.encode(spaceAlbumSort.rawValue, forKey: .spaceAlbumSort)
     try box.encode(spaceAlbumSortReverse, forKey: .spaceAlbumSortReverse)
+    try box.encodeIfPresent(cleanupPrefs, forKey: .cleanupPrefs)
   }
 }
 

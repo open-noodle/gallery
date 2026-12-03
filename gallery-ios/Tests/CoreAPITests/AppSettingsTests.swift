@@ -36,6 +36,7 @@ struct AppSettingsTests {
       $0.spaceSortReverse = true
       $0.spaceAlbumSort = .oldestPhoto
       $0.spaceAlbumSortReverse = true
+      $0.cleanupPrefs = #"{"sort":"largest"}"#
     }
     let made = settings.value
     #expect(AppSettingsPort(store).value == made)
