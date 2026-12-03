@@ -29,8 +29,8 @@ import java.util.concurrent.ConcurrentHashMap
 
 /**
  * One answer as the grid reads it: every photo in the answer's order, as an [IndexSnapshot]. A month of a browse answer is a run of
- * stand-ins of its count until it is read, at its first day, so the grid has its whole length at once and nothing moves when a month
- * comes in; months are read where the grid asks for pictures, and the ones after them. A photo's row is its server id, which no row
+ * stand-ins of its count until it is read, at its first day, so the grid has its whole length at once; a month is read where the grid
+ * asks for its pictures, and nowhere else. A photo's row is its server id, which no row
  * of the database has (theirs have no high half).
  */
 class ResultsIndex(
@@ -73,7 +73,9 @@ class ResultsIndex(
   /** Of those of [rows] that are read. Asks for the months of the others. */
   fun details(rows: Collection<RowKey>): List<AssetDetails> = rows.mapNotNull { row ->
     hits[row]?.let(::details) ?: run {
-      if (row.high == STAND_IN) months.getOrNull((row.low ushr 32).toInt())?.let { at -> read(at); months.getOrNull(months.indexOf(at) + 1)?.let(::read) }
+      // Its own month alone. Reading the next one too made a chain: each month read is a new snapshot, whose new photos the grid
+      // asks for ahead, which read the month after, and so on through all of them, a new list and a redraw for every one.
+      if (row.high == STAND_IN) months.getOrNull((row.low ushr 32).toInt())?.let(::read)
       null
     }
   }

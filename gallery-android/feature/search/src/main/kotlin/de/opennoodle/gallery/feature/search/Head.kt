@@ -115,7 +115,8 @@ internal fun Head(
   modifier: Modifier,
 ) {
   Column(modifier.background(MaterialTheme.colorScheme.surface).statusBarsPadding().padding(top = 8.dp)) {
-    Box(Modifier.zIndex(1f)) { Field(model, state, options, capabilities, online, words, wide, paneOpen, onSheet, onPane) }
+    // Above the chips, which the lines lie over.
+    Column(Modifier.zIndex(1f)) { Field(model, state, options, capabilities, online, words, wide, paneOpen, onSheet, onPane) }
     Chips(model, state, options, online, words, onSheet)
     CountLine(model, state, answer, total, words)
   }
