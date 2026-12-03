@@ -4,6 +4,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -23,8 +24,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.model.Route
 
-/** One row of Library's quiet group (5.3). [leading] is 40 dp at most. */
-class LibraryRow(val tag: String, val route: Route, val label: String, val leading: @Composable () -> Unit)
+/** One row of Library's quiet group (5.3). [leading] is 40 dp at most; [line] says more under the label, where a slice has more to say. */
+class LibraryRow(val tag: String, val route: Route, val label: String, val line: String? = null, val leading: @Composable () -> Unit)
 
 /**
  * What a slice adds to Library, registered with the app and drawn by whoever draws Library. Its rows come and go with what is known;
@@ -44,7 +45,10 @@ fun LibraryRowItem(row: LibraryRow, onOpen: (Route) -> Unit, modifier: Modifier 
     Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
   ) {
     Box(Modifier.size(40.dp), Alignment.Center) { row.leading() }
-    Text(row.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column(Modifier.weight(1f)) {
+      Text(row.label, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      row.line?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+    }
     Icon(Icons.Forward, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
   }
 }

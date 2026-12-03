@@ -335,6 +335,21 @@ order), in the timeline's grid without a selection; those not here yet are count
 - **Library (20)**: `folderRows()` in `Registry.library`. The row needs nothing else, and is never hidden.
 - **Viewer (15)**: a tap opens `Route.Asset` once `Registry.canOpen` says so; until then it does nothing.
 
+## Library Cleanup
+
+`core:rest`'s `cleanup` package holds all of it but the pages: `LiveCleanupServer` sends exactly what the web and the Flutter app send
+(`mobile/test/fixtures/cleanup_contract`), `CleanupHub` is one signed-in session's (the probe, the calendar, the day years the Library row and
+the overview share), `PhotoSession` the rewind and the photo queues, `SeriesSession` Bursts and Duplicates. Marks are local until Apply and
+kept per user and day or queue in `MarksStore`, written in the order they change. `CleanupContractTest` walks the Flutter flows through the
+real sessions against the strict contract server and serves all 76 fixtures.
+
+- **Who is asked**: `ServerKind` (declared sync types, else a fork version). Stock Immich and an unknown server get nothing; a 404 or 403 is
+  "no" for good; a network failure "no for now", unless the account had it before (`ServerCache`), when it says it needs the server.
+- **Trash** goes through `POST /cleanup/commit`; its undo and a burst's stack through slice 16a's `Mutation.Restore` and `Mutation.Stack`
+  (`MutationCleanupActions`). No file of this phone is touched, and the confirmation and the finish screen say so.
+- `feature:cleanup` has the pages (`OverviewPage`, `SessionPage`, `SeriesPage`, `YearPage`) and `cleanupRows` for Library; the app draws
+  them in `CleanupDestination`. Choices are `AppSettings.cleanup`. A photo opens `Route.Asset` once `Registry.canOpen` allows it.
+
 ## Widgets
 
 `feature:widget`: `WidgetRefresher` chooses a photo from what was synced (`WidgetPhotos`), asks the server whether it may still be

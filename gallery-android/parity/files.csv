@@ -41,31 +41,31 @@ mobile/test/domain/utils/background_sync_test.dart,bcc02db70f84,pure,6,changed,T
 mobile/test/drift/main/concurrent_migration_test.dart,91e04cd908da,database,6,na,Drift schema migrations: the native database has its own schema and migrations,
 mobile/test/drift/main/migration_test.dart,e321d0a737b6,database,6,na,Drift schema migrations: the native database has its own schema and migrations,
 mobile/test/gallery/asset_viewer/tag_details_test.dart,6bcd59ea2d49,widget,23,todo,,
-mobile/test/gallery/cleanup/cleanup_bursts_e2e_test.dart,d40928ab49bf,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_core_contract_test.dart,2c124f79c7cf,contract,39,todo,,
-mobile/test/gallery/cleanup/cleanup_day_photos_test.dart,09ed29a3644e,pure,39,todo,,
-mobile/test/gallery/cleanup/cleanup_deck_test.dart,7e9166a8cc7d,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_details_sheet_test.dart,0a14d4c0191a,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_duplicates_e2e_test.dart,8808a993131f,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_overview_e2e_test.dart,37e10894a6c5,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_overview_test.dart,12380bb13a79,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_queue_page_test.dart,9d8694b39f9f,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_queues_e2e_test.dart,ad1137d059d3,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_series_queue_test.dart,510455d79d0f,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_session_consistency_test.dart,01452a4a8976,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_trash_confirm_test.dart,0cfc945de55e,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_year_e2e_test.dart,3e288a6bad35,widget,39,todo,,
-mobile/test/gallery/cleanup/cleanup_year_test.dart,93f14276920f,widget,39,todo,,
-mobile/test/gallery/cleanup/library_cleanup_marks_store_test.dart,16cc7dd0ac3a,pure,39,todo,,
-mobile/test/gallery/cleanup/library_cleanup_marks_test.dart,a20e113b809c,pure,39,todo,,
-mobile/test/gallery/cleanup/library_cleanup_prefs_test.dart,f25df88fb259,pure,39,todo,,
-mobile/test/gallery/cleanup/library_cleanup_queue_test.dart,91aa0de4f16f,pure,39,todo,,
-mobile/test/gallery/cleanup/library_cleanup_session_test.dart,1a4bc2997c1b,pure,39,todo,,
-mobile/test/gallery/cleanup/library_cleanup_support_test.dart,abe557ceb757,pure,39,todo,,
-mobile/test/gallery/cleanup/rewind_e2e_test.dart,cd7e11e2bd0e,widget,39,todo,,
-mobile/test/gallery/cleanup/rewind_grid_e2e_test.dart,cbfe3f1bef9c,widget,39,todo,,
-mobile/test/gallery/cleanup/rewind_grid_test.dart,af8efc945ea7,widget,39,todo,,
-mobile/test/gallery/cleanup/rewind_page_test.dart,4fce77fbe538,widget,39,todo,,
+mobile/test/gallery/cleanup/cleanup_bursts_e2e_test.dart,d40928ab49bf,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/cleanup_core_contract_test.dart,2c124f79c7cf,contract,39,ported,,kotlin_test: CleanupContractTest (all 76 fixtures served across its walks)
+mobile/test/gallery/cleanup/cleanup_day_photos_test.dart,09ed29a3644e,pure,21,todo,,"""Show that day"" opens the search page filtered to a day; offered once search (slice 21) is there"
+mobile/test/gallery/cleanup/cleanup_deck_test.dart,7e9166a8cc7d,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/cleanup_details_sheet_test.dart,0a14d4c0191a,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/cleanup_duplicates_e2e_test.dart,8808a993131f,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/cleanup_overview_e2e_test.dart,37e10894a6c5,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/cleanup_overview_test.dart,12380bb13a79,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/cleanup_queue_page_test.dart,9d8694b39f9f,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/cleanup_queues_e2e_test.dart,ad1137d059d3,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/cleanup_series_queue_test.dart,510455d79d0f,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/cleanup_session_consistency_test.dart,01452a4a8976,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/cleanup_trash_confirm_test.dart,0cfc945de55e,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/cleanup_year_e2e_test.dart,3e288a6bad35,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/cleanup_year_test.dart,93f14276920f,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/library_cleanup_marks_store_test.dart,16cc7dd0ac3a,pure,39,ported,,kotlin_test: MarksTest
+mobile/test/gallery/cleanup/library_cleanup_marks_test.dart,a20e113b809c,pure,39,ported,,kotlin_test: MarksTest
+mobile/test/gallery/cleanup/library_cleanup_prefs_test.dart,f25df88fb259,pure,39,changed,"The choices are a field of AppSettings (CleanupSettings) that SettingsFile stores and reads back; a damaged file follows its rules, not a JSON string of its own under StoreKey 90007",kotlin_test: CleanupScreenTest
+mobile/test/gallery/cleanup/library_cleanup_queue_test.dart,91aa0de4f16f,pure,39,ported,,"kotlin_test: SessionTest, CleanupContractTest"
+mobile/test/gallery/cleanup/library_cleanup_session_test.dart,1a4bc2997c1b,pure,39,ported,,"kotlin_test: SessionTest, CleanupContractTest"
+mobile/test/gallery/cleanup/library_cleanup_support_test.dart,abe557ceb757,pure,39,ported,,"kotlin_test: SessionTest, CleanupTest (server kind), CleanupScreenTest (no row on stock Immich or a Gallery without cleanup); the zone is the device's ZoneId"
+mobile/test/gallery/cleanup/rewind_e2e_test.dart,cd7e11e2bd0e,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/rewind_grid_e2e_test.dart,cbfe3f1bef9c,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/rewind_grid_test.dart,af8efc945ea7,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
+mobile/test/gallery/cleanup/rewind_page_test.dart,4fce77fbe538,widget,39,ported,,"kotlin_test: CleanupScreenTest, CleanupContractTest; not ported: the flights between card and tile, the celebration's confetti and count-up, inline video, the details sheet's map and drag-to-open, iOS back swipe"
 mobile/test/gallery/dock/gallery_dock_test.dart,3ea4f459b965,widget,12,ported,,"kotlin_test: DockGeometryTest, DockFoldTest, ShellTest"
 mobile/test/gallery/gallery_app_header_test.dart,49031de6b58f,pure,5,ported,,kotlin_test: HttpTransportTest
 mobile/test/gallery/library_view_test.dart,e5c4a7a3683d,database,14,ported,,"PhotosModelTest, PhotosTabTest, MarksTest (a space on the timeline)"
@@ -188,7 +188,7 @@ mobile/test/policy/favorite_overlay_policy_test.dart,7a01dda7d303,pure,16,ported
 mobile/test/policy/location_disclosure_copy_test.dart,876b27d067d5,pure,29,ported,,kotlin_test: DisclosureCopyTest
 mobile/test/presentation/actions/remove_from_album_nudge_test.dart,0b8a5022b158,database,17,changed,"every confirmed change asks for a sync, linked or not, so no surface can forget it","kotlin_test: CollectionsTest, MutationConformance"
 mobile/test/presentation/memory/memory_title_test.dart,76b54d29dbbf,pure,25,ported,,MemoryWordsTest
-mobile/test/presentation/pages/cleanup_preview_page_test.dart,efdfc214e4cd,widget,39,todo,,
+mobile/test/presentation/pages/cleanup_preview_page_test.dart,efdfc214e4cd,widget,33,todo,,"upstream Free up space, not Library Cleanup"
 mobile/test/presentation/pages/common/gallery_tab_shell_test.dart,9071e2b53514,widget,12,ported,,"kotlin_test: TabTest, NavigationTest, ShellTest; the route declarations are auto_route's"
 mobile/test/presentation/pages/dev/main_timeline_infinite_scroll_test.dart,0f8a1c76c4f4,widget,21,todo,,search results
 mobile/test/presentation/pages/dev/main_timeline_memory_lane_test.dart,a0d6986b2083,widget,25,changed,Search is a place of the shell and covers the Photos tab,MemoryLaneTest; the lane in the grid is TimelineTest of slice 13
@@ -311,7 +311,7 @@ mobile/test/routing/router_test.dart,6ff3b83ea415,database,2,na,auto_route route
 mobile/test/services/action.service_test.dart,37b5e9b95054,database,16,ported,,kotlin_test: MutationConformanceTest
 mobile/test/services/auth.service_test.dart,945ea2e9c639,database,5,ported,,"kotlin_test: SignInTest, DiscoveryTest; endpoint switching is slice 29, in cases.csv"
 mobile/test/services/background_upload.service_test.dart,0a56154d5b5c,database,8,ported,,see cases
-mobile/test/services/cleanup.service_test.dart,15184fdebdf0,service,39,todo,,
+mobile/test/services/cleanup.service_test.dart,15184fdebdf0,service,33,todo,,"upstream Free up space, not Library Cleanup"
 mobile/test/services/deep_link_service_test.dart,855c73c50472,service,31,todo,,
 mobile/test/services/foreground_upload.service_test.dart,a0209bc36368,database,8,ported,,see cases
 mobile/test/services/immich_logger.service_test.dart,25ce67f18001,widget,6,changed,"The startup failure and the log of an earlier process are shared as in Flutter, but server addresses are redacted in this log too",kotlin_test: StartupTest

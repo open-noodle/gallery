@@ -42,6 +42,40 @@ data class AppSettings(
   val folderOrder: FolderOrder = FolderOrder.Ascending,
   /** What a tap on Share sends; a long press asks. */
   val shareQuality: ShareQuality = ShareQuality.Original,
+  /** Library Cleanup's remembered choices (Flutter's `StoreKey.libraryCleanupPrefs`, 90007). */
+  val cleanup: CleanupSettings = CleanupSettings(),
+)
+
+/**
+ * Library Cleanup: swipe or buttons (one choice for every deck), Swipe or Grid per cleanup, the filters per queue, and the first-run
+ * lessons (`cleanup_prefs.dart`). Queues are named as the server names them.
+ */
+@Serializable
+data class CleanupSettings(
+  val buttons: Boolean = false,
+  val grids: Set<String> = emptySet(),
+  val blurry: CleanupFilterChoice = CleanupFilterChoice(),
+  val spaceHogs: CleanupFilterChoice = CleanupFilterChoice(),
+  /** The gesture lesson of the first photo deck. */
+  val overlaySeen: Boolean = false,
+  /** The series card's own lesson, the first time Bursts or Duplicates opens: its swipes mean other things. */
+  val seriesOverlaySeen: Boolean = false,
+  /** "Hold a photo for details", one flag for every grid. */
+  val gridHintSeen: Boolean = false,
+) {
+  fun isGrid(queue: String) = queue in grids
+
+  fun withGrid(queue: String, grid: Boolean) = copy(grids = if (grid) grids + queue else grids - queue)
+}
+
+/** As the server names them; one it does not know is its default. The web's defaults: balanced, all, faces hidden, videos from 100 MiB. */
+@Serializable
+data class CleanupFilterChoice(
+  val strictness: String = "balanced",
+  val reason: String = "all",
+  val hideFaces: Boolean = true,
+  val type: String = "video",
+  val minSize: Long = 104_857_600,
 )
 
 /**

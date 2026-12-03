@@ -356,6 +356,8 @@ private fun Destination(
     Route.Memories, is Route.Memory -> MemoryDestination(route, core, leave)
     // Somebody else has the phone.
     is Route.Folder -> if (settings.readOnly) LaunchedEffect(id) { leave() } else FolderDestination(route, core, model, leave)
+    Route.Cleanup, is Route.CleanupRewind, is Route.CleanupQueue, is Route.CleanupYear ->
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else CleanupDestination(route, core, model, leave)
     is Route.Troubleshoot -> if (settings.readOnly) LaunchedEffect(id) { leave() } else Troubleshoot(core, route.row, leave)
     is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos ->
       // Somebody else has the phone: Photos is all there is.
