@@ -498,7 +498,7 @@ class AppCore(
   val downloads = Downloads(scope, sessions, connection, AndroidDeviceLibrary(app), device, tasks)
   val shares = OutgoingShares(scope, sessions, connection, app.cacheDir.resolve("outgoing"), tasks).also { scope.launch { it.clearLeftovers() } }
   private val castMedia = ServerCastMedia(
-    { session }, { connection.link.value?.address }, { s -> CastKeys(connection.transport(s)) }, PassFiles(app.noBackupFilesDir.resolve("cast")),
+    { session }, { connection.link.value?.address }, { s -> CastKeys(connection.transport(s)) }, PassFiles(app.noBackupFilesDir.resolve("cast")), scope,
   )
 
   /** Photos on a television (slice 37). A build without it (`-Pgallery.cast=false`) has none, and shows no way to it. */

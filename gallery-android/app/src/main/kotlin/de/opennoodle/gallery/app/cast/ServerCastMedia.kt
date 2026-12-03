@@ -10,28 +10,40 @@ import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.rest.cast.CastKeys
 import de.opennoodle.gallery.core.rest.cast.CastPass
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.io.File
 
-/** The id of a pass that was made and not yet taken back, per account, so that one left by an ended process is taken back later. */
+/** The ids of passes that were made and not yet taken back, per account, so that one left by an ended process is taken back later. */
 interface KeptPasses {
-  fun read(account: AccountKey): RemoteId?
-  fun write(account: AccountKey, id: RemoteId?)
+  fun read(account: AccountKey): Set<RemoteId>
+  fun add(account: AccountKey, id: RemoteId)
+  fun remove(account: AccountKey, id: RemoteId)
 }
 
-/** One small file per account. */
+/** One small file per account, an id a line. */
 class PassFiles(private val folder: File) : KeptPasses {
-  override fun read(account: AccountKey): RemoteId? = runCatching { RemoteId.parse(folder.resolve(account.local).readText().trim()) }.getOrNull()
+  override fun read(account: AccountKey): Set<RemoteId> = synchronized(this) {
+    runCatching { folder.resolve(account.local).readLines().mapNotNull { RemoteId.parse(it.trim()) }.toSet() }.getOrDefault(emptySet())
+  }
 
-  override fun write(account: AccountKey, id: RemoteId?) {
+  override fun add(account: AccountKey, id: RemoteId) = synchronized(this) { write(account, read(account) + id) }
+
+  override fun remove(account: AccountKey, id: RemoteId) = synchronized(this) { write(account, read(account) - id) }
+
+  private fun write(account: AccountKey, ids: Set<RemoteId>) {
     val file = folder.resolve(account.local)
-    if (id == null) {
+    if (ids.isEmpty()) {
       file.delete()
     } else {
       folder.mkdirs()
-      file.writeText("$id")
+      // Whole or not at all: a half-written list would forget a pass.
+      val next = folder.resolve("${account.local}.new")
+      next.writeText(ids.joinToString("\n"))
+      check(next.renameTo(file))
     }
   }
 }
@@ -47,10 +59,20 @@ class ServerCastMedia(
   private val address: () -> String?,
   private val keys: (Session) -> CastKeys,
   private val kept: KeptPasses,
+  /** Where a pass that could not be taken back is asked for again, outliving the screen that ended casting. */
+  private val retry: kotlinx.coroutines.CoroutineScope,
+  private val retryMs: Long = 2_000,
   private val name: String = "Gallery Cast",
 ) : CastMedia {
+  /** Makes one pass at a time. */
   private val lock = Mutex()
+
+  /** Guards [pass], which [release] takes away at once, without waiting for one that is being made. */
+  private val guard = Any()
   private var pass: Pair<Session, CastPass>? = null
+
+  /** Counts releases, so that a pass made while one happened is not handed out. */
+  private var released = 0L
 
   override suspend fun of(photo: AssetDetails): CastItem? {
     val id = photo.ref.remote ?: return null
@@ -65,47 +87,74 @@ class ServerCastMedia(
   }
 
   private suspend fun passFor(now: Session): CastPass = lock.withLock {
-    pass?.takeIf { it.first == now }?.let { return it.second }
-    // One of an account that is no longer signed in cannot be taken back with this session.
-    pass = null
+    val started = synchronized(guard) {
+      pass?.takeIf { it.first == now }?.let { return it.second }
+      // One of another session stays in [kept] and is taken back with its account.
+      pass = null
+      released
+    }
     sweep(now)
     val made = keys(now).create(name)
-    kept.write(now.account, made.id)
-    pass = now to made
+    // Known before it is used, so that no ending of the process can forget it.
+    kept.add(now.account, made.id)
+    val handed = synchronized(guard) { (released == started).also { if (it) pass = now to made } }
+    if (!handed) {
+      // Casting ended while it was made.
+      revoke(now, made.id)
+      throw AppException(AppError.Gone)
+    }
     made
   }
 
-  /** Takes back a pass that an ended process left behind, once its account is signed in. */
+  /** Takes back every pass of this account that an ended process, or a server that did not answer, left behind. */
   suspend fun tidy(now: Session) = lock.withLock { sweep(now) }
 
   private suspend fun sweep(now: Session) {
-    val left = kept.read(now.account) ?: return
-    try {
-      keys(now).delete(left)
-      kept.write(now.account, null)
-    } catch (e: CancellationException) {
-      throw e
-    } catch (_: AppException) {
-      // Offline: next time.
-    }
+    for (left in kept.read(now.account)) if (!delete(now.account, left)) return
   }
 
+  /** The pass is no one's from now on; it is taken back before this returns, or asked for again until it is. */
   override suspend fun release() {
-    lock.withLock {
-      val (owner, made) = pass ?: return
-      pass = null
-      try {
-        keys(owner).delete(made.id)
-        kept.write(owner.account, null)
-      } catch (e: CancellationException) {
-        throw e
-      } catch (_: AppException) {
-        // Kept, and taken back by the next sweep.
+    val (owner, made) = synchronized(guard) {
+      released++
+      pass.also { pass = null }
+    } ?: return
+    revoke(owner, made.id)
+  }
+
+  /**
+   * Once now; if the server does not take it, again and again while its account is signed in, waiting longer each time. A
+   * process that ends meanwhile leaves it in [kept] for [tidy].
+   */
+  private suspend fun revoke(owner: Session, id: RemoteId) {
+    if (delete(owner.account, id)) return
+    retry.launch {
+      var wait = retryMs
+      while (session()?.account == owner.account) {
+        delay(wait)
+        if (delete(owner.account, id)) return@launch
+        wait = (wait * 2).coerceAtMost(RETRY_MOST_MS)
       }
     }
   }
 
+  /** With the session of [account] signed in now, whichever that is. */
+  private suspend fun delete(account: AccountKey, id: RemoteId): Boolean {
+    val now = session()?.takeIf { it.account == account } ?: return false
+    return try {
+      keys(now).delete(id)
+      kept.remove(account, id)
+      true
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: AppException) {
+      false
+    }
+  }
+
   companion object {
+    private const val RETRY_MOST_MS = 5 * 60_000L
+
     /** The server's `/api`, from the address the app uses, with or without it. */
     fun apiBase(address: String) = address.trimEnd('/').removeSuffix("/api").plus("/api").toHttpUrlOrNull()
 

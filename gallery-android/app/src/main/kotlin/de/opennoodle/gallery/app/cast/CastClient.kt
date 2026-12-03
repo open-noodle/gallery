@@ -13,6 +13,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
@@ -209,17 +210,16 @@ class CastClient(
     val made = link ?: return
     link = null
     made.close(goodbye)
+    // Disconnecting returns once the pass is taken back, or left to be asked for again.
     release()
   }
 
-  private fun release() {
-    scope.launch {
-      try {
-        media.release()
-      } catch (e: CancellationException) {
-        throw e
-      } catch (_: Exception) {
-      }
+  private suspend fun release() {
+    try {
+      media.release()
+    } catch (e: CancellationException) {
+      throw e
+    } catch (_: Exception) {
     }
   }
 
@@ -228,7 +228,8 @@ class CastClient(
     if (link !== made) return
     link = null
     scope.launch { made.close(goodbye = false) }
-    release()
+    // At once: the pass is no one's before anybody connects again.
+    scope.launch(start = CoroutineStart.UNDISPATCHED) { release() }
     current.update { CastState(CastPhase.Idle, it.receiver) }
   }
 

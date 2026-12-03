@@ -302,6 +302,10 @@ class CastPassTest {
   private val calls = CopyOnWriteArrayList<String>()
   private val session = Session(AccountKey(RemoteId(5, 5), "here"), 1)
   private val keyId = RemoteId(7, 7)
+  private val made = java.util.concurrent.atomic.AtomicLong(7)
+
+  /** The server answers so many deletions with an error before it takes them. */
+  private val refusing = java.util.concurrent.atomic.AtomicInteger(0)
 
   private fun start() {
     web.dispatcher = object : Dispatcher() {
@@ -311,7 +315,9 @@ class CastPassTest {
         val path = request.url.encodedPath
         return when {
           request.method == "POST" && path == "/api/api-keys" ->
-            MockResponse.Builder().code(201).addHeader("Content-Type", "application/json").body("""{"secret":"scoped-secret","apiKey":{"id":"$keyId","name":"Gallery Cast","permissions":["asset.view","asset.download"]}}""").build()
+            MockResponse.Builder().code(201).addHeader("Content-Type", "application/json")
+              .body("""{"secret":"scoped-secret","apiKey":{"id":"${RemoteId(7, made.getAndIncrement())}","name":"Gallery Cast","permissions":["asset.view","asset.download"]}}""").build()
+          request.method == "DELETE" && refusing.getAndDecrement() > 0 -> MockResponse.Builder().code(503).body("{}").build()
           request.method == "DELETE" -> MockResponse.Builder().code(204).build()
           // As the server does: only the pass opens the photo.
           path.endsWith("/thumbnail") && request.url.queryParameter("apiKey") == "scoped-secret" -> MockResponse.Builder().body("jpeg").build()
@@ -331,7 +337,7 @@ class CastPassTest {
 
   private fun casting(kept: KeptPasses): Pair<CastClient, ServerCastMedia> {
     val transport = HttpTransport(okhttp3.OkHttpClient(), { web.url("/api") })
-    val media = ServerCastMedia({ session }, { "${web.url("/api")}" }, { CastKeys(transport) }, kept)
+    val media = ServerCastMedia({ session }, { "${web.url("/api")}" }, { CastKeys(transport) }, kept, scope, retryMs = 50)
     val living = CastReceiver("tv-1", "Living room")
     return CastClient(scope, { listOf(FoundReceiver(living, "127.0.0.1", tv.port)) }, CastTls, media, CastTimes(heartbeatMs = 10_000)) to media
   }
@@ -359,11 +365,49 @@ class CastPassTest {
     assertEquals(1, calls.count { it.startsWith("POST /api/api-keys") })
     val made = calls.single { it.startsWith("POST /api/api-keys") }
     assertTrue(made, made.isNotEmpty())
-    assertEquals(keyId, kept.read(session.account))
+    assertEquals(setOf(keyId), kept.read(session.account))
     assertTrue("nothing the receiver heard holds the session's token", tv.payloads.none { "Bearer" in it.second.toString() || "sessionKey" in it.second.toString() })
     runBlocking { client.disconnect() }
-    runBlocking { withTimeout(5_000) { while (calls.none { it.startsWith("DELETE /api/api-keys/$keyId") }) delay(10) } }
-    assertNull(kept.read(session.account))
+    // Once disconnecting returns, the pass is gone, not on its way.
+    assertTrue(calls.any { it.startsWith("DELETE /api/api-keys/$keyId") })
+    assertEquals(emptySet<RemoteId>(), kept.read(session.account))
+  }
+
+  @Test
+  fun `a pass the server would not take back is asked for again until it is`() {
+    start()
+    val kept = PassFiles(folder.root)
+    val (client, _) = casting(kept)
+    runBlocking {
+      client.connect(client.discover().single())
+      client.show(photo(1))
+      refusing.set(2)
+      client.disconnect()
+      withTimeout(5_000) { while (kept.read(session.account).isNotEmpty()) delay(10) }
+    }
+    assertEquals(3, calls.count { it.startsWith("DELETE /api/api-keys/$keyId") })
+  }
+
+  @Test
+  fun `a pass that could not be taken back is not forgotten when another is made, and the next start takes both back`() {
+    start()
+    val kept = PassFiles(folder.root)
+    val left = RemoteId(8, 8)
+    kept.add(session.account, left)
+    refusing.set(1)
+    val (client, _) = casting(kept)
+    runBlocking {
+      client.connect(client.discover().single())
+      assertEquals(CastShown.Shown, client.show(photo(1)))
+    }
+    assertEquals("the one left behind is still known beside the new one", setOf(left, keyId), kept.read(session.account))
+    // The process ends here, while casting. The next one takes back what is known.
+    val transport = HttpTransport(okhttp3.OkHttpClient(), { web.url("/api") })
+    val next = ServerCastMedia({ session }, { "${web.url("/api")}" }, { CastKeys(transport) }, PassFiles(folder.root), scope, retryMs = 50)
+    runBlocking { next.tidy(session) }
+    assertEquals(emptySet<RemoteId>(), kept.read(session.account))
+    assertTrue(calls.any { it.startsWith("DELETE /api/api-keys/$keyId") })
+    assertEquals(2, calls.count { it.startsWith("DELETE /api/api-keys/$left") })
   }
 
   @Test
@@ -371,7 +415,7 @@ class CastPassTest {
     start()
     val kept = PassFiles(folder.root)
     val left = RemoteId(8, 8)
-    kept.write(session.account, left)
+    kept.add(session.account, left)
     val (client, _) = casting(kept)
     runBlocking {
       client.discover()
