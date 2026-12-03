@@ -105,6 +105,8 @@ final class AppCore: Sendable {
   let sharingParts: SharingParts
   let shared: SharedUploads
   let shareGrants: ShareGrantKeeper
+  /// The system's upload extension (9c), off while upload keys are (31).
+  let extensionUploads: ExtensionUploads
   let foreground: LiveValue<Bool>
   /// Nil without the app group, as in a build without signing.
   let widgets: HomeScreenWidgets?
@@ -143,6 +145,7 @@ final class AppCore: Sendable {
     network = base.network
     // Made once the connection is: its hook is the session manager's from the start.
     let downloading = Slot<PhotoDownloads>(), handing = Slot<SystemBackgroundUploads>(), sharing = Slot<SharedUploads>()
+    let extending = Slot<ExtensionUploads>()
     let sharingParts = SharingParts()
     self.sharingParts = sharingParts
     foreground = base.foreground.isUp
@@ -151,7 +154,8 @@ final class AppCore: Sendable {
       clearSyncedData(db, cache), caches.hook, SessionEndHook { _, _ in try cookies.clear() },
       SessionEndHook { try await downloading.value?.hook.onEnd($0, $1) }, endBackup(journal),
       SessionEndHook { account, end in if let uploads = handing.value { try await endHandedOver(journal, uploads).onEnd(account, end) } },
-      clearCleanupMarks(AppBase.cleanupFolder), sharingParts.hook(sharing), HomeScreenWidgets.hook(shelf),
+      clearCleanupMarks(AppBase.cleanupFolder), endExtensionUploads { extending.value }, sharingParts.hook(sharing),
+      HomeScreenWidgets.hook(shelf),
       SessionEndHook { account, end in if end.clears.contains(.pin) { Self.pinKeeper { "\(account.local)" }.forget() } },
     ]
     do {
@@ -177,7 +181,9 @@ final class AppCore: Sendable {
     self.facts = facts
     sync = SyncCoordinator(
       sessions, connection, db, cache, foreground: base.foreground.isUp, zone: DeviceZone().zone, log: log,
-      onServerChanged: { await facts.refresh() }
+      onServerChanged: { await facts.refresh() },
+      // What the upload extension sent goes into the journal before the server's rows come (4.1).
+      beforeSync: { _ in await extending.value?.absorb() }
     )
     signIn = ServerSignIn(sessions, store, other, stored, base.network, redactor, cookies)
     let appSettings = AppSettingsPort(DefaultsStore())
@@ -234,6 +240,8 @@ final class AppCore: Sendable {
     )
     parts.handOver = HandOverParts(uploads, folder: AppBase.folder.appendingPathComponent("handed"), freeSpace: freeSpace)
     parts.log = { text, error in log.error("backup", text, error) }
+    // What the upload extension's jobs send is theirs until their outcome, or a day (4.5).
+    parts.elsewhere = { [jobs = sharingParts.uploadJobs] in jobs.pending($0, now: Int64(Date().timeIntervalSince1970 * 1000)) }
     let backup = BackupEngine(parts)
     self.backup = backup
     let background = BackgroundBackup(backup, sessions, library.device, sync, base.system, foreground: base.foreground.isUp)
@@ -261,6 +269,12 @@ final class AppCore: Sendable {
       language: { (UserDefaults.standard.persistentDomain(forName: app)?["AppleLanguages"] as? [String])?.first },
       name: "\(AppBase.name) share"
     ))
+    let extensionUploads = ExtensionUploads(ExtensionUploads.Parts(
+      folder: sharingParts.uploadJobs, grants: sharingParts.grants, engine: backup, system: SystemUploadExtension(),
+      takesRawUploads: { facts.state.value.features?.rawUpload }, token: { try await SystemPhotoLibrary().token() }
+    ))
+    extending.set(extensionUploads)
+    self.extensionUploads = extensionUploads
     library.start(connection.link, appSettings)
     await backup.start()
     background.start()
@@ -277,6 +291,30 @@ final class AppCore: Sendable {
 }
 
 extension AppCore {
+  /// Moves when something the upload extension depends on may have changed: a complete sync, the server's features, backup's
+  /// standing (on, off, network).
+  func extensionMoves() -> AsyncStream<Void> {
+    let (moves, move) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+    let synced = Mutex<Int64?>(nil), standing = Mutex<String?>(nil)
+    let sync = sync, facts = facts, backup = backup
+    Task {
+      for await status in sync.status.values() where synced.withLock({ $0 != status.completedAt }) {
+        synced.withLock { $0 = status.completedAt }
+        move.yield()
+      }
+    }
+    Task { for await _ in facts.state.values() { move.yield() } }
+    Task {
+      for await status in backup.status.values() {
+        let now = status.map { "\(String(describing: $0.reason)) \(String(describing: $0.photos)) \(String(describing: $0.videos))" }
+        if standing.withLock({ $0 == now }) { continue }
+        standing.withLock { $0 = now }
+        move.yield()
+      }
+    }
+    return moves
+  }
+
   /// The account's PIN for Face ID (30.2), in the vault's keychain service and group, so that a fresh install and a reset wipe
   /// it too. `reason` is what the system's question says.
   static func pinKeeper(

@@ -35,6 +35,8 @@ public struct BackupParts: Sendable {
   /// Epoch milliseconds.
   public var now: @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
   public var log: @Sendable (String, (any Error)?) -> Void = { _, _ in }
+  /// Versions (`UploadVersion.id`) the upload extension's jobs are sending (9c): left to the system until their outcome.
+  public var elsewhere: @Sendable (AccountKey) -> Set<String> = { _ in [] }
   var steps: Steps = { _ in }
 
   public init(
@@ -235,7 +237,7 @@ public actor BackupEngine: Backup, RunOwner {
       staging: parts.staging,
       kept: kept, gates: gates, board: board, limits: parts.limits, clock: parts.clock, now: parts.now, steps: parts.steps,
       log: parts.log,
-      following: following, handOver: handOver
+      following: following, handOver: handOver, elsewhere: parts.elsewhere
     )
   }
 

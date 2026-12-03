@@ -58,10 +58,12 @@ targets:
       - { package: GalleryKit, product: UITimeline }
       - { package: GalleryKit, product: ShareHandOver }
       - { package: GalleryKit, product: HomeWidgets }
-      # The extensions are built by the Extensions scheme and embedded by the slice that gives them something to do
-      # (9c background upload): an empty extension would be visible to the user. Share is 31's, Widgets 35's.
+      # The extensions are built by the Extensions scheme and embedded by the slice that gives them something to do.
+      # Share is 31's, Widgets 35's, BackgroundUpload 9c's: the system loads it only from iOS 27 and calls it only once the app
+      # enabled it (ExtensionUploads).
       - { target: Share }
       - { target: Widgets }
+      - { target: BackgroundUpload }
     info:
       path: App/Info.plist
       properties:
@@ -236,11 +238,19 @@ targets:
     # The form of the extension this uses exists from 27 (spec, finding 1b). On 26.5 it is never loaded.
     deploymentTarget: "27.0"
     sources: [Extensions/BackgroundUpload]
-    dependencies: [{ package: GalleryKit, product: CoreModel }]
+    # The share extension's grant and upload key, and the rules and outcome files beside them (9c).
+    dependencies:
+      - { package: GalleryKit, product: CoreModel }
+      - { package: GalleryKit, product: CoreHTTP }
+      - { package: GalleryKit, product: ShareHandOver }
     info:
       path: Extensions/BackgroundUpload/Info.plist
       properties:
         CFBundleDisplayName: Gallery Preview
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroup: $(GROUP_ID)
+        AppIdentifier: $(APP_ID)
         # Required by the system and not enforced (research/2026-12-01-native-ios-background-spike.md). Every user has
         # their own server.
         BackgroundUploadURLBase: "https://opennoodle.de"

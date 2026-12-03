@@ -26,7 +26,16 @@ struct LintTests {
     Rule(pattern: #"HTTPCookieStorage"#, why: "a cookie store", except: []),
     Rule(pattern: #"\bprint\(|\bNSLog\("#, why: "a log that is not redacted", except: []),
     // One file adds to the photo library and does nothing else (16.6), one deletes from it, behind a switch that is off (16d, 11).
-    Rule(pattern: #"performChanges"#, why: "a change to the photo library", except: [], files: ["PhotoAdder.swift", "PhotoDeleter.swift"]),
+    // The upload extension's jobs are the system's, not photos: the extension makes them in one file, the app cancels them in
+    // one (9c).
+    Rule(
+      pattern: #"performChanges"#, why: "a change to the photo library", except: [],
+      files: ["PhotoAdder.swift", "PhotoDeleter.swift", "UploadJobChanges.swift", "UploadJobSwitch.swift"]
+    ),
+    Rule(
+      pattern: #"PHAssetResourceUploadJobChangeRequest"#, why: "an upload job made or changed elsewhere", except: [],
+      files: ["UploadJobChanges.swift", "UploadJobSwitch.swift"]
+    ),
     Rule(
       pattern: #"PHAssetCreationRequest|UIImageWriteToSavedPhotosAlbum|UISaveVideoAtPathToSavedPhotosAlbum"#,
       why: "a photo added to the library", except: [], files: ["PhotoAdder.swift"]
@@ -96,7 +105,8 @@ struct LintTests {
 
   private static func count(_ what: String, in text: String) -> Int { text.components(separatedBy: what).count - 1 }
 
-  /// Everything that is built into the app, not only the package: what may touch the photo library is these two files.
+  /// Everything that is built into the app, not only the package: what may touch the photo library is these two files, and the
+  /// upload extension's one file of jobs (9c).
   @Test func nothingElseOfTheAppChangesThePhotoLibrary() throws {
     let about = Self.rules.filter { $0.why.contains("library") || $0.why.contains("deleter") }
     #expect(about.count == 6)
@@ -104,7 +114,8 @@ struct LintTests {
       let walk = FileManager.default.enumerator(at: GraphTests.root.appendingPathComponent(folder), includingPropertiesForKeys: nil)
       for case let file as URL in try #require(walk) where file.pathExtension == "swift" {
         let text = try String(contentsOf: file, encoding: .utf8)
-        for rule in about {
+        let isJobs = file.path.hasSuffix("/Extensions/BackgroundUpload/UploadJobChanges.swift")
+        for rule in about where !(isJobs && rule.files.contains(file.lastPathComponent)) {
           #expect(text.range(of: rule.pattern, options: .regularExpression) == nil, "\(file.lastPathComponent): \(rule.why)")
         }
       }

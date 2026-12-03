@@ -108,6 +108,7 @@ final class UploadContext: Sendable {
   let log: @Sendable (String, (any Error)?) -> Void
   let following: AsyncLock
   let handOver: HandOver?
+  let elsewhere: @Sendable (AccountKey) -> Set<String>
 
   init(
     session: Session, server: BackupServer, sessions: any SessionPort, facts: any BackupFacts, device: any DeviceCatalog,
@@ -115,8 +116,10 @@ final class UploadContext: Sendable {
     gates: Gates,
     board: UploadBoard, limits: UploadLimits, clock: any Clock<Duration>, now: @escaping @Sendable () -> Int64,
     steps: @escaping Steps,
-    log: @escaping @Sendable (String, (any Error)?) -> Void, following: AsyncLock, handOver: HandOver?
+    log: @escaping @Sendable (String, (any Error)?) -> Void, following: AsyncLock, handOver: HandOver?,
+    elsewhere: @escaping @Sendable (AccountKey) -> Set<String> = { _ in [] }
   ) {
+    self.elsewhere = elsewhere
     self.session = session
     self.server = server
     self.sessions = sessions

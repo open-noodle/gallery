@@ -25,12 +25,16 @@ public struct BackupPorts: Sendable {
   public let albumSync: (any DeviceAlbumSync)?
   /// Epoch milliseconds.
   public let now: @Sendable () -> Int64
+  /// Whether new photos go while the app is closed (9c).
+  public let closed: LiveValue<UploadExtensionState>
 
   public init(
     backup: any Backup, background: any BackgroundBackups, catalog: any DeviceCatalog, links: any ServerLinks,
     sessions: any SessionPort, device: any BackupDevice, albumSync: (any DeviceAlbumSync)? = nil,
-    now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
+    now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
+    closed: LiveValue<UploadExtensionState> = .fixed(.none)
   ) {
+    self.closed = closed
     self.backup = backup
     self.background = background
     self.catalog = catalog
@@ -106,6 +110,8 @@ public final class BackupModel {
   public private(set) var begun: BackUpNowBegun?
   public private(set) var hasFailed = false
   public private(set) var albumSync = AlbumSyncState.idle
+  /// The upload extension's line, if it has one.
+  public private(set) var closed = UploadExtensionState.none
 
   @ObservationIgnored let ports: BackupPorts
   @ObservationIgnored private var verifying: Task<Void, Never>?
@@ -125,8 +131,9 @@ public final class BackupModel {
     async let report: Void = followReport()
     async let facts: Void = followFacts()
     async let sessions: Void = followSessions()
+    async let closed: Void = followClosed()
     await ports.device.refresh()
-    _ = await (status, index, hashing, link, report, facts, sessions)
+    _ = await (status, index, hashing, link, report, facts, sessions, closed)
   }
 
   private func followStatus() async {
@@ -141,6 +148,7 @@ public final class BackupModel {
   private func followLink() async { for await link in ports.links.link.values() { situation.link = link } }
   private func followReport() async { for await report in ports.background.report.values() { situation.report = report } }
   private func followFacts() async { for await facts in ports.device.facts.values() { system = facts } }
+  private func followClosed() async { for await state in ports.closed.values() { closed = state } }
 
   private func followSessions() async {
     for await _ in ports.sessions.state.values() {

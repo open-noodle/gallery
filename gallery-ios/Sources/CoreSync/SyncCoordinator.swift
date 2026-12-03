@@ -67,6 +67,8 @@ public final class SyncCoordinator: SyncStatusPort {
   private let timings: SyncTimings
   /// The server's config or features may have changed.
   private let onServerChanged: @Sendable () async -> Void
+  /// Runs before every sync: what the extensions uploaded goes into the backup journal first (4.1, 9c).
+  private let beforeSync: @Sendable (Session) async -> Void
   private let engine: SyncEngine
   private let events: ServerEvents
   private let state = Mutex(State())
@@ -78,8 +80,9 @@ public final class SyncCoordinator: SyncStatusPort {
     _ sessions: any SessionPort, _ connection: ServerConnection, _ db: CoreDatabase, _ cache: any ServerCache,
     foreground: LiveValue<Bool>, zone: LiveValue<TimeZone>, log: any AppLog, timings: SyncTimings = SyncTimings(),
     now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
-    onServerChanged: @escaping @Sendable () async -> Void = {}
+    onServerChanged: @escaping @Sendable () async -> Void = {}, beforeSync: @escaping @Sendable (Session) async -> Void = { _ in }
   ) {
+    self.beforeSync = beforeSync
     self.sessions = sessions
     self.connection = connection
     self.db = db
@@ -227,6 +230,7 @@ public final class SyncCoordinator: SyncStatusPort {
   }
 
   private func sync(_ session: Session) async throws -> SyncResult {
+    await beforeSync(session)
     let server = SyncServer(connection, session) { [log] in log.write($0, "sync", $1, nil) }
     let version = try await server.version()
     guard let facts = SyncServerFacts.of(version: version, features: try await features(session, server, version)) else {

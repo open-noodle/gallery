@@ -196,7 +196,8 @@ final class App: Sendable {
   init(
     _ install: Install, _ cloud: Cloud, limits: UploadLimits = UploadLimits(), stagingCap: Int64 = Staging.cap,
     originals other: (@Sendable (any Originals) -> any Originals)? = nil,
-    facts otherFacts: (@Sendable (any BackupFacts) -> any BackupFacts)? = nil, system: FakeSystem? = nil
+    facts otherFacts: (@Sendable (any BackupFacts) -> any BackupFacts)? = nil, system: FakeSystem? = nil,
+    adjust: ((inout BackupParts) -> Void)? = nil
   ) async throws {
     self.install = install
     self.cloud = cloud
@@ -247,6 +248,7 @@ final class App: Sendable {
     parts.now = { [wall = install.wall] in wall.value }
     parts.log = { [logged] text, error in logged.add("\(text): \(error.map { "\($0)" } ?? "")") }
     parts.steps = step
+    adjust?(&parts)
     engine = BackupEngine(parts)
     albums = LinkedAlbums(sessions, db, log: log, steps: step, transport: { [connection] in connection.transport($0) }) {}
   }
