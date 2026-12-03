@@ -120,6 +120,8 @@ data class CleanupPhoto(
   val kept: Boolean,
   val reason: BlurReason? = null,
   val sharpness: Double? = null,
+  /** Base64, as the server sends it. */
+  val thumbhash: String? = null,
 ) {
   val year: Int? get() = localDateTime.take(4).toIntOrNull()
 }
@@ -359,6 +361,7 @@ class LiveCleanupServer(private val transport: suspend () -> HttpTransport, priv
       kept = o.bool("kept") ?: false,
       reason = BlurReason.of(o.text("reason")),
       sharpness = o.double("sharpness"),
+      thumbhash = o.text("thumbhash"),
     )
 
     fun burst(o: JsonObject): CleanupSeries? {
@@ -391,6 +394,7 @@ class LiveCleanupServer(private val transport: suspend () -> HttpTransport, priv
         inAlbum = false,
         city = exif?.text("city")?.ifBlank { null },
         kept = false,
+        thumbhash = o.text("thumbhash"),
       )
     }
   }

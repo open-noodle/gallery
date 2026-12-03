@@ -61,6 +61,9 @@ sealed interface CountState {
   data object Hidden : CountState
 }
 
+/** A commit to acknowledge: "Saved · 8 moved to trash · pick up at photo 17 any time", with Undo where the trash has them. */
+class Applied(val result: ApplyResult, val queue: CleanupQueue, val resumeAt: Int?, val undo: () -> Unit)
+
 /** Where a saved rewind left off: "Resume · 16 of 42". */
 data class Resume(val decided: Int, val total: Int)
 
@@ -183,11 +186,24 @@ class CleanupHub(
 
   fun overview(today: () -> Int): OverviewModel = OverviewModel(scope, this, today)
 
-  fun session(key: SessionKey, actions: CleanupActions, filters: CleanupFilters?, saveFilters: (CleanupFilters) -> Unit, pageSize: Int = CleanupServer.PAGE_SIZE, withCount: Boolean = true) =
-    PhotoSession(key, scope, server, actions, store, user, trashEnabled, filters, saveFilters, { refreshCalendar() }, pageSize, withCount = withCount)
+  /** [on] is the page's: the session ends with it. */
+  fun session(
+    key: SessionKey, actions: CleanupActions, filters: CleanupFilters?, saveFilters: (CleanupFilters) -> Unit, pageSize: Int = CleanupServer.PAGE_SIZE,
+    withCount: Boolean = true, on: CoroutineScope = scope,
+  ) = PhotoSession(key, on, server, actions, store, user, trashEnabled, filters, saveFilters, { refreshCalendar() }, pageSize, withCount = withCount)
 
-  fun series(queue: CleanupQueue, actions: CleanupActions, pageSize: Int = CleanupServer.PAGE_SIZE) =
-    SeriesSession(queue, scope, server, actions, store, user, trashEnabled, ::forbidDuplicates, pageSize)
+  fun series(queue: CleanupQueue, actions: CleanupActions, pageSize: Int = CleanupServer.PAGE_SIZE, on: CoroutineScope = scope) =
+    SeriesSession(queue, on, server, actions, store, user, trashEnabled, ::forbidDuplicates, pageSize)
+
+  /**
+   * What was just applied, for the page the user goes back to: it says so and may offer the trash's undo. Taken once by whoever shows
+   * it; [Applied.undo] runs in the hub's scope, which outlives the session's page.
+   */
+  val applied = MutableStateFlow<Applied?>(null)
+
+  fun announce(result: ApplyResult, queue: CleanupQueue, resumeAt: Int?, restore: suspend (ApplyResult) -> List<RemoteId>) {
+    applied.value = Applied(result, queue, resumeAt) { scope.launch { restore(result) } }
+  }
 
   /** The pending marks kept for a date, or null. */
   suspend fun savedDay(monthDay: Int): MarkBook? = store.load(MarksStore.rewindKey(user, monthDay))

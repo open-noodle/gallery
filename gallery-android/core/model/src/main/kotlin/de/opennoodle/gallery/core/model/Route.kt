@@ -160,6 +160,22 @@ sealed interface Route {
   @Serializable
   data class Folder(val path: String = "") : Route
 
+  /** Library Cleanup's overview: today's rewind, the quick wins, the trash, Your year. */
+  @Serializable
+  data object Cleanup : Route
+
+  /** The rewind of a date, month*100+day. */
+  @Serializable
+  data class CleanupRewind(val monthDay: Int) : Route
+
+  /** A cleanup queue, by the server's name for it. One this version does not know leads nowhere. */
+  @Serializable
+  data class CleanupQueue(val queue: String) : Route
+
+  /** Your year, or one [month] of it. */
+  @Serializable
+  data class CleanupYear(val month: Int? = null) : Route
+
   /** Photos behind the PIN, or the question for it. No link leads here, and nobody is taken back to what was open. */
   @Serializable
   data object LockedFolder : Route

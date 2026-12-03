@@ -1,5 +1,12 @@
 package de.opennoodle.gallery.app
 
+import de.opennoodle.gallery.core.rest.cleanup.CleanupActions
+import de.opennoodle.gallery.core.rest.cleanup.CleanupHub
+import de.opennoodle.gallery.core.rest.cleanup.LiveCleanupServer
+import de.opennoodle.gallery.core.rest.cleanup.MarksStore
+import de.opennoodle.gallery.core.rest.cleanup.ServerKind
+import de.opennoodle.gallery.feature.cleanup.CleanupPictures
+import de.opennoodle.gallery.core.model.Capability
 import android.app.Application
 import android.content.ComponentCallbacks2
 import android.content.Intent
@@ -207,6 +214,9 @@ class AppGraph(val app: Application) {
   fun coreNow(): AppCore? = if (core.isCompleted && !core.isCancelled) core.getCompleted() else null
 }
 
+/** What cleanup's probe answered last, per account. */
+private const val CLEANUP_SUPPORTED = "cleanup.supported"
+
 /** What needs the disk or the Keystore to come up. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppCore(
@@ -250,6 +260,9 @@ class AppCore(
   }.also { journal -> ifItFails { journal.close() } }
   private val clearCookies = SessionEndHook { _, _ -> cookies.clear() }
   private val pictures = app.noBackupFilesDir.resolve("pictures")
+  private val cleanupFolder = app.noBackupFilesDir.resolve("cleanup")
+  // Marks not applied belong to the synced library of the account that made them.
+  private val clearCleanup = SessionEndHook { account, reason -> if (AccountData.RemoteTables in reason.clears) cleanupFolder.resolve(account.local).deleteRecursively() }
   private val clearPicture = SessionEndHook { account, reason -> if (AccountData.Caches in reason.clears) picture(account).clear() }
 
   private fun picture(account: AccountKey) = PictureFile(pictures.resolve(account.local))
@@ -284,7 +297,7 @@ class AppCore(
   }
 
   val sessions: SessionManager = runBlocking {
-    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearImages, clearMap, clearPin, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
+    SessionManager.restore(scope, store, listOf(clearCookies, clearAddresses(stored), clearSyncedData(database, serverCache), clearPicture, clearCleanup, clearImages, clearMap, clearPin, clearWidgets, endBackup(journal))) { log.write(LogLevel.Error, "session", "end hook", it) }
   }
 
   /** Who was signed in when the process started. */
@@ -417,6 +430,26 @@ class AppCore(
     },
   )
   val sharingPictures: SharingPictures = AppSharingPictures(images.loader, userPictures, lockedPhotos::contains)
+
+  // Slice 39: Library Cleanup, one hub per signed-in session, on the main thread as its sessions are.
+  val cleanupActions: CleanupActions = MutationCleanupActions(mutations) { sync.request() }
+  val cleanupPictures: CleanupPictures = AppCleanupPictures(images.loader, lockedPhotos::contains)
+  private val cleanupScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+  val cleanup: StateFlow<CleanupHub?> = sessions.state.map { (it as? SessionState.Active)?.session }.distinctUntilChanged().map { session ->
+    session?.let { s ->
+      CleanupHub(
+        cleanupScope, LiveCleanupServer({ connection.transport(s) }) { zone.state.value.id }, MarksStore({ cleanupFolder.resolve(s.account.local) }), s.account.userId,
+        { cleanupKind(facts.state.value) }, { Capability.Trash in facts.state.value.capabilities() },
+        remembered = { serverCache.read(s.account, CLEANUP_SUPPORTED)?.toBooleanStrictOrNull() },
+        remember = { serverCache.write(s.account, CLEANUP_SUPPORTED, "$it") },
+      )
+    }
+  }.stateIn(cleanupScope, SharingStarted.Eagerly, null)
+
+  init {
+    // A server whose kind was not known when Library asked is asked once it is.
+    cleanupScope.launch { facts.state.map(::cleanupKind).distinctUntilChanged().collect { kind -> if (kind != ServerKind.Unknown) cleanup.value?.probe() } }
+  }
   val mapServer: Flow<MapServer> = combine(facts.state, connection.link, ::mapServer).distinctUntilChanged()
   val placePictures = PlacePictures.of(images.loader)
   val mapKit = MapKit(

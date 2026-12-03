@@ -252,6 +252,14 @@ class SeriesSession(
     if (book.undo().isNotEmpty()) changed()
   }
 
+  /** The list's applied button pressed again: the series is open again, its selection as it was. */
+  fun takeBack(series: RemoteId) {
+    if (book.decided[series] == null) return
+    book.decideMany(listOf(series), SeriesDecision.AsSet)
+    book.redecide(series, null)
+    changed()
+  }
+
   fun discard() {
     book.clear()
     changed(restored = false)
