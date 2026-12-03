@@ -175,8 +175,9 @@ class SearchCore(
         }
       }
     }
-    // The remembered whole-scope answer was stale and a filter is set since: this round did not refresh it.
-    if (scopeStale && !_state.value.isEmpty) {
+    // The remembered whole-scope answer was stale and a filter is set since, or search came back with filters set and has none:
+    // this round did not give it.
+    if ((scopeStale || _scopeAvailability.value == null) && !_state.value.isEmpty) {
       try {
         val part = server.options(params(SearchState(), capabilities))
         _scopeAvailability.value = part.availability ?: _scopeAvailability.value

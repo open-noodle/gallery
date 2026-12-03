@@ -262,6 +262,17 @@ class SearchRulesTest {
   }
 
   @Test
+  fun `search that comes back with filters set asks for the whole scope once`() = runTest {
+    val server = Fake().apply { narrow = true }
+    val core = SearchCore(SearchScope.Photos(), server, CoroutineScope(StandardTestDispatcher(testScheduler)), SearchState().place(PlacePick("Japan", city = "Kyoto")), today = { day })
+    advanceUntilIdle()
+    assertEquals(listOf("options availability Kyoto"), server.asked.filter { it.startsWith("options availability") }.take(1))
+    assertTrue("the unfiltered availability was asked", server.asked.contains("options availability null"))
+    assertTrue(core.scopeAvailability.value != null)
+    core.close()
+  }
+
+  @Test
   fun `a stale answer is shown, and asked again after a pause that doubles`() = runTest {
     val server = Fake().apply { stale = true }
     val core = SearchCore(SearchScope.Photos(), server, CoroutineScope(StandardTestDispatcher(testScheduler)), today = { day })
