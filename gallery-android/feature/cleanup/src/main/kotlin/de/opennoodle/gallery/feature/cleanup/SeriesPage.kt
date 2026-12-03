@@ -11,35 +11,23 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -82,6 +70,13 @@ import de.opennoodle.gallery.core.rest.cleanup.SeriesMarks
 import de.opennoodle.gallery.core.rest.cleanup.SeriesPick
 import de.opennoodle.gallery.core.rest.cleanup.SeriesSession
 import de.opennoodle.gallery.core.rest.cleanup.SeriesState
+import de.opennoodle.gallery.ui.design.components.DangerButton
+import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.MainButton
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
@@ -139,54 +134,41 @@ fun SeriesPage(
   }
   OnBack(BackLayer.Selection, finishing || state.pending > 0) { if (finishing) finishing = false else guard = true }
   val grid = settings.isGrid(session.queue.wire)
-  Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Box {
-      Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
-        val what = tr(session.queue.nameKey())
-        val title = if (state.isReady && state.total > 0) tr(S.cleanup_session_title, "what" to what, "index" to (state.decided + 1).coerceAtMost(state.total), "total" to state.total) else what
-        CleanupBar({ if (finishing) finishing = false else if (state.pending > 0) guard = true else nav.leave() }, title) {
-          if (!finishing) DoneButton(state.pending, { finishing = true }, enabled = state.isReady)
-        }
-        if (!finishing) {
-          SingleChoice(grid) { g -> changeSettings { it.withGrid(session.queue.wire, g) } }
-          LinearProgressIndicator({ state.decided.toFloat() / state.total.coerceAtLeast(1) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag("progress"))
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-          when {
-            state.load is Load.Failed -> Missing((state.load as Load.Failed).error, session::retry)
-            !state.isReady -> Box(Modifier.fillMaxSize().padding(16.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("loading"))
-            finishing -> SeriesFinish(state, pictures, session, ::apply) { finishing = false }
-            state.series.isEmpty() -> Note(CleanupIcons.Keep, tr(S.cleanup_all_clear) + "\n" + tr(S.cleanup_queue_empty), "all-clear")
-            grid -> SeriesList(session, state, pictures)
-            else -> {
-              val top = state.undecided.firstOrNull()
-              LaunchedEffect(top == null) { if (top == null) finishing = true }
-              if (top != null) SeriesCard(session, hub, state, top, pictures)
-              if (lesson.value && top != null) {
-                Lesson(
-                  listOfNotNull(
-                    tr(S.cleanup_series_lesson_right) + " →", "← " + tr(S.skip), if (session.queue == CleanupQueue.Bursts) "↑ " + tr(S.stack) else null,
-                    tr(S.cleanup_series_frames_hint),
-                  ),
-                ) { lesson.value = false }
-              }
-            }
+  val what = tr(session.queue.nameKey())
+  val title = if (state.isReady && state.total > 0) tr(S.cleanup_session_title, "what" to what, "index" to (state.decided + 1).coerceAtMost(state.total), "total" to state.total) else what
+  CleanupPage(
+    title, { if (finishing) finishing = false else if (state.pending > 0) guard = true else nav.leave() }, host,
+    actions = { if (!finishing) DoneButton(state.pending, { finishing = true }, enabled = state.isReady) },
+  ) {
+    if (!finishing) {
+      ViewSwitch(grid) { g -> changeSettings { it.withGrid(session.queue.wire, g) } }
+      LinearProgressIndicator({ state.decided.toFloat() / state.total.coerceAtLeast(1) }, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).testTag("progress"))
+    }
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+      when {
+        state.load is Load.Failed -> Missing((state.load as Load.Failed).error, session::retry)
+        !state.isReady -> Box(Modifier.fillMaxSize().padding(16.dp).clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("loading"))
+        finishing -> SeriesFinish(state, pictures, session, ::apply) { finishing = false }
+        state.series.isEmpty() -> Note(CleanupIcons.Keep, tr(S.cleanup_all_clear), "all-clear", tr(S.cleanup_queue_empty))
+        grid -> SeriesList(session, state, pictures)
+        else -> {
+          val top = state.undecided.firstOrNull()
+          LaunchedEffect(top == null) { if (top == null) finishing = true }
+          if (top != null) SeriesCard(session, hub, state, top, pictures)
+          if (lesson.value && top != null) {
+            Lesson(
+              listOfNotNull(
+                tr(S.cleanup_series_lesson_right) + " →", "← " + tr(S.skip), if (session.queue == CleanupQueue.Bursts) "↑ " + tr(S.stack) else null,
+                tr(S.cleanup_series_frames_hint),
+              ),
+            ) { lesson.value = false }
           }
         }
       }
-      SnackbarHost(host, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
     }
   }
   TrashConfirm(question)
   if (guard) CloseGuard(state.pending, false, { guard = false; apply() }, { guard = false; session.discard(); nav.leave() }, { guard = false })
-}
-
-@Composable
-private fun SingleChoice(grid: Boolean, onChange: (Boolean) -> Unit) {
-  Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("view"), Arrangement.spacedBy(8.dp)) {
-    FilterChip(!grid, { onChange(false) }, { Text(tr(S.cleanup_menu_swipe)) }, Modifier.testTag("view-swipe"), leadingIcon = { Icon(CleanupIcons.Cards, null, Modifier.size(18.dp)) })
-    FilterChip(grid, { onChange(true) }, { Text(tr(S.cleanup_mode_grid)) }, Modifier.testTag("view-grid"), leadingIcon = { Icon(CleanupIcons.Grid, null, Modifier.size(18.dp)) })
-  }
 }
 
 /** The series on top: big frame, filmstrip, chips, Undo · the button · Skip. */
@@ -221,7 +203,7 @@ private fun SeriesCard(session: SeriesSession, hub: CleanupHub, state: SeriesSta
       val kept = marks.shownKept(series, frame.id)
       Box(
         Modifier.fillMaxSize().graphicsLayer { translationX = offset.value.x; translationY = offset.value.y; rotationZ = offset.value.x / width * 6f }
-          .clip(RoundedCornerShape(24.dp)).background(Color.Black).testTag("big-frame")
+          .clip(MaterialTheme.shapes.large).background(Color.Black).testTag("big-frame")
           .semantics {
             stateDescription = if (kept) "keep" else "trash"
             customActions = listOf(CustomAccessibilityAction("apply") { session.applySeries(series.id) }, CustomAccessibilityAction("skip") { session.skip(series.id); true })
@@ -264,22 +246,23 @@ private fun SeriesCard(session: SeriesSession, hub: CleanupHub, state: SeriesSta
         Photo(frame, pictures, Modifier.fillMaxSize(), large = true, fit = ContentScale.Fit)
         Text(
           tr(S.cleanup_frame_position, "index" to series.photos.indexOf(frame) + 1, "total" to series.photos.size),
-          Modifier.align(Alignment.TopStart).padding(12.dp).background(Color.Black.copy(alpha = .5f), RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
-          color = Color.White, style = MaterialTheme.typography.labelMedium,
+          Modifier.align(Alignment.TopStart).padding(12.dp).background(OnPhoto.scrim, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 4.dp),
+          color = OnPhoto.content, style = MaterialTheme.typography.labelMedium,
         )
         if (frame.id in series.suggested) {
           Text(
             if (bursts) "★ " + tr(S.cleanup_sharpest) else tr(S.cleanup_series_suggested),
-            Modifier.align(Alignment.TopEnd).padding(12.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp).testTag("suggested"),
+            Modifier.align(Alignment.TopEnd).padding(12.dp).background(MaterialTheme.colorScheme.primary, MaterialTheme.shapes.small).padding(horizontal = 8.dp, vertical = 4.dp).testTag("suggested"),
             color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.labelMedium,
           )
         }
+        val mark = if (kept) Mark.Keep else Mark.Trash
         Text(
-          if (kept) tr(S.cleanup_shortcut_keep) else tr(S.trash),
-          Modifier.align(Alignment.BottomStart).padding(12.dp).background(if (kept) KEEP else MaterialTheme.colorScheme.error, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 4.dp).testTag("frame-mark"),
-          color = Color.White, fontWeight = FontWeight.Bold,
+          tr(mark.key()),
+          Modifier.align(Alignment.BottomStart).padding(12.dp).background(mark.tone(), MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 4.dp).testTag("frame-mark"),
+          color = mark.onTone(), fontWeight = FontWeight.Bold,
         )
-        androidx.compose.material3.IconButton({ details = frame.id }, Modifier.align(Alignment.BottomEnd).testTag("frame-info")) { Icon(CleanupIcons.Info, tr(S.cleanup_photo_details), tint = Color.White) }
+        RoundButton(CleanupIcons.Info, tr(S.cleanup_photo_details), "frame-info", Modifier.align(Alignment.BottomEnd), tint = OnPhoto.content) { details = frame.id }
         leaning?.let { way ->
           val words = when (way) {
             Throw.Right -> if (canApply) outcomeLabel(marks, series) else tr(S.cleanup_series_keep_one_copy)
@@ -287,7 +270,10 @@ private fun SeriesCard(session: SeriesSession, hub: CleanupHub, state: SeriesSta
             Throw.Up -> if (bursts) tr(S.cleanup_series_apply_stack, "count" to series.photos.size) else ""
           }
           if (words.isNotEmpty()) {
-            Text(words.uppercase(), Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = .5f), RoundedCornerShape(10.dp)).padding(12.dp).testTag("stamp"), color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Black)
+            Text(
+              words.uppercase(), Modifier.align(Alignment.Center).background(OnPhoto.scrim, MaterialTheme.shapes.small).padding(12.dp).testTag("stamp"), color = OnPhoto.content,
+              style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+            )
           }
         }
       }
@@ -298,10 +284,9 @@ private fun SeriesCard(session: SeriesSession, hub: CleanupHub, state: SeriesSta
       DeckButton(CleanupIcons.Undo, tr(S.undo), "undo", state.canUndo, small = true, onClick = session::undo)
       val refused = !canApply
       val danger = marks.outcome(series).kind == OutcomeKind.TrashAll
-      Button(
-        { session.applySeries(series.id) }, Modifier.weight(1f).heightIn(min = 52.dp).testTag("apply-series"), enabled = !refused,
-        colors = if (danger) ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error) else ButtonDefaults.buttonColors(),
-      ) { Text(outcomeLabel(marks, series)) }
+      val label = outcomeLabel(marks, series)
+      if (danger) DangerButton(label, { session.applySeries(series.id) }, Modifier.weight(1f).testTag("apply-series"), enabled = !refused, fill = false)
+      else MainButton(label, { session.applySeries(series.id) }, Modifier.weight(1f).testTag("apply-series"), enabled = !refused, fill = false)
       DeckButton(CleanupIcons.Skip, tr(S.skip), "skip", small = true) { session.skip(series.id) }
     }
   }
@@ -330,8 +315,8 @@ private fun Filmstrip(series: CleanupSeries, marks: SeriesMarks, pictures: Clean
       val kept = marks.shownKept(series, photo.id)
       Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-          Modifier.size(64.dp).clip(RoundedCornerShape(10.dp))
-            .border(3.dp, if (photo.id == shown) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(10.dp))
+          Modifier.size(64.dp).clip(MaterialTheme.shapes.small)
+            .border(3.dp, if (photo.id == shown) MaterialTheme.colorScheme.primary else Color.Transparent, MaterialTheme.shapes.small)
             .clickable(role = Role.Button) { onTap(photo.id) }.testTag("frame:${photo.id}")
             .semantics { stateDescription = if (kept) "keep" else "trash"; contentDescription = takenAtLine(photo) },
         ) {
@@ -369,7 +354,7 @@ private fun Chips(session: SeriesSession, series: CleanupSeries, marks: SeriesMa
 private fun SeriesList(session: SeriesSession, state: SeriesState, pictures: CleanupPictures) {
   LazyColumn(Modifier.fillMaxSize().testTag("series-list"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     item("all") {
-      OutlinedButton(session::keepSuggestionForAll, Modifier.fillMaxWidth().padding(horizontal = 16.dp).heightIn(min = 48.dp).testTag("suggestion-for-all")) { Text(tr(S.cleanup_series_keep_suggestion_all)) }
+      SecondButton(tr(S.cleanup_series_keep_suggestion_all), session::keepSuggestionForAll, Modifier.padding(horizontal = 16.dp).testTag("suggestion-for-all"))
     }
     items(state.series, { it.id.toString() }) { series ->
       val marks = state.marks
@@ -378,8 +363,9 @@ private fun SeriesList(session: SeriesSession, state: SeriesState, pictures: Cle
         Filmstrip(series, marks, pictures, series.photos.first().id) { id -> session.flip(series.id, id) }
         Chips(session, series, marks)
         val label = outcomeLabel(marks, series)
-        if (applied) Button({ session.takeBack(series.id) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("applied")) { Text("✓ $label") }
-        else OutlinedButton({ session.applySeries(series.id) }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("apply"), enabled = marks.decisionFor(series) != null) { Text(label) }
+        // Applied shows filled with its tick; a tap takes it back.
+        if (applied) MainButton(label, { session.takeBack(series.id) }, Modifier.testTag("applied"), icon = Icons.Check)
+        else SecondButton(label, { session.applySeries(series.id) }, Modifier.testTag("apply"), enabled = marks.decisionFor(series) != null)
       }
     }
   }
@@ -398,15 +384,17 @@ private fun SeriesFinish(state: SeriesState, pictures: CleanupPictures, session:
         Text(tr(S.cleanup_finish_applying, "done" to applying.done, "total" to applying.total), Modifier.testTag("applying"))
         LinearProgressIndicator({ applying.done.toFloat() / applying.total.coerceAtLeast(1) }, Modifier.fillMaxWidth())
       }
-      Button(onApply, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("apply"), enabled = applying == null && state.pending > 0) { Text(tr(S.cleanup_finish_apply)) }
-      if (trash.isNotEmpty()) TextButton({ review = !review }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("review")) { Text(tr(S.cleanup_finish_review_first, "count" to trash.size)) }
+      val enabled = applying == null && state.pending > 0
+      if (trash.isNotEmpty()) DangerButton(tr(S.cleanup_finish_apply), onApply, Modifier.testTag("apply"), enabled = enabled)
+      else MainButton(tr(S.cleanup_finish_apply), onApply, Modifier.testTag("apply"), enabled = enabled)
+      if (trash.isNotEmpty()) QuietButton(tr(S.cleanup_finish_review_first, "count" to trash.size), "review", Modifier.fillMaxWidth()) { review = !review }
       if (review) {
         Text(tr(S.cleanup_finish_review_hint))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-          for (photo in trash) Photo(photo, pictures, Modifier.size(84.dp).clip(RoundedCornerShape(6.dp)).clickable { session.rescue(photo.id) }.testTag("tile:${photo.id}"))
+          for (photo in trash) Photo(photo, pictures, Modifier.size(84.dp).clip(MaterialTheme.shapes.small).clickable { session.rescue(photo.id) }.testTag("tile:${photo.id}"))
         }
       }
-      TextButton(onBack, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("keep-going")) { Text(tr(S.cleanup_finish_keep_going)) }
+      QuietButton(tr(S.cleanup_finish_keep_going), "keep-going", Modifier.fillMaxWidth(), onClick = onBack)
     }
   }
 }

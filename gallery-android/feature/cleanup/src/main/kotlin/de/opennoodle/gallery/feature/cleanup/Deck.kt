@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -28,11 +27,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +57,7 @@ import de.opennoodle.gallery.core.rest.cleanup.CleanupPhoto
 import de.opennoodle.gallery.core.rest.cleanup.CleanupQueue
 import de.opennoodle.gallery.core.rest.cleanup.Mark
 import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
@@ -199,9 +200,9 @@ internal fun Deck(
     }
     Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
       DeckButton(CleanupIcons.Undo, tr(S.undo), "undo", canUndo, small = true, onClick = onUndo)
-      DeckButton(CleanupIcons.Trash, Throw.Left.label(), "trash", tint = MaterialTheme.colorScheme.error) { thrower.throwIt?.invoke(Throw.Left) }
-      DeckButton(CleanupIcons.Favorite, Throw.Up.label(), "favorite", tint = FAVORITE) { thrower.throwIt?.invoke(Throw.Up) }
-      DeckButton(CleanupIcons.Keep, Throw.Right.label(), "keep", tint = KEEP) { thrower.throwIt?.invoke(Throw.Right) }
+      DeckButton(CleanupIcons.Trash, Throw.Left.label(), "trash", mark = Mark.Trash) { thrower.throwIt?.invoke(Throw.Left) }
+      DeckButton(CleanupIcons.Favorite, Throw.Up.label(), "favorite", mark = Mark.Favorite) { thrower.throwIt?.invoke(Throw.Up) }
+      DeckButton(CleanupIcons.Keep, Throw.Right.label(), "keep", mark = Mark.Keep) { thrower.throwIt?.invoke(Throw.Right) }
       if (onOpen != null) DeckButton(CleanupIcons.Open, tr(S.cleanup_open_in_library), "open", small = true) { onOpen(top.id) }
     }
   }
@@ -219,23 +220,15 @@ internal fun Throw.label(): String = when (this) {
   Throw.Up -> tr(S.favorite)
 }
 
-internal val KEEP = Color(0xFF2E7D32)
-internal val FAVORITE = Color(0xFFE53935)
-
 /** The words over a card past its threshold. */
 @Composable
 private fun Stamp(way: Throw?) {
   if (way == null) return
-  val color = when (way) {
-    Throw.Right -> KEEP
-    Throw.Left -> MaterialTheme.colorScheme.error
-    Throw.Up -> FAVORITE
-  }
   Box(Modifier.fillMaxSize().padding(28.dp), if (way == Throw.Up) Alignment.BottomCenter else if (way == Throw.Right) Alignment.TopStart else Alignment.TopEnd) {
     Text(
       if (way == Throw.Up) "♥" else way.label().uppercase(),
-      Modifier.testTag("stamp").background(Color.Black.copy(alpha = .35f), RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
-      color = color, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black,
+      Modifier.testTag("stamp").background(way.mark.tone(), MaterialTheme.shapes.small).padding(horizontal = 14.dp, vertical = 6.dp),
+      color = way.mark.onTone(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
     )
   }
 }
@@ -251,12 +244,13 @@ internal fun Card(
   large: Boolean,
   over: @Composable () -> Unit = {},
 ) {
-  Surface(modifier, shape = RoundedCornerShape(28.dp), color = Color.Black, shadowElevation = 4.dp) {
+  // The photo's own black around a screenshot shown whole.
+  Surface(modifier, shape = MaterialTheme.shapes.large, color = Color.Black, shadowElevation = 4.dp) {
     Box(Modifier.fillMaxSize()) {
       // Screenshots are shown whole at their own shape, so their text can be read.
       Photo(photo, pictures, Modifier.fillMaxSize(), large = large, fit = if (queue == CleanupQueue.Screenshots) ContentScale.Fit else ContentScale.Crop)
       if (photo.isVideo) {
-        Icon(CleanupIcons.Play, null, Modifier.align(Alignment.Center).size(56.dp).background(Color.Black.copy(alpha = .4f), CircleShape).padding(10.dp), tint = Color.White)
+        Icon(CleanupIcons.Play, null, Modifier.align(Alignment.Center).size(56.dp).background(OnPhoto.scrim, CircleShape).padding(10.dp), tint = OnPhoto.content)
       }
       Signal(photo, queue, Modifier.align(Alignment.TopStart).padding(14.dp))
       InfoStrip(photo, line(photo), Modifier.align(Alignment.BottomStart).fillMaxWidth())
@@ -270,18 +264,18 @@ internal fun Card(
 private fun Signal(photo: CleanupPhoto, queue: CleanupQueue, modifier: Modifier) {
   when (queue) {
     CleanupQueue.Blurry -> photo.reason?.let { reason ->
-      Column(modifier.background(Color.Black.copy(alpha = .5f), RoundedCornerShape(12.dp)).padding(horizontal = 10.dp, vertical = 6.dp).testTag("signal")) {
-        Text(tr(reason.key()), color = Color.White, style = MaterialTheme.typography.labelLarge)
+      Column(modifier.background(OnPhoto.scrim, MaterialTheme.shapes.small).padding(horizontal = 10.dp, vertical = 6.dp).testTag("signal")) {
+        Text(tr(reason.key()), color = OnPhoto.content, style = MaterialTheme.typography.labelLarge)
         photo.sharpness?.let { s ->
-          Box(Modifier.padding(top = 4.dp).size(72.dp, 4.dp).background(Color.White.copy(alpha = .3f), CircleShape)) {
-            Box(Modifier.fillMaxSize().graphicsLayer { scaleX = (s / 100.0).coerceIn(.02, 1.0).toFloat(); transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, .5f) }.background(Color.White, CircleShape))
+          Box(Modifier.padding(top = 4.dp).size(72.dp, 4.dp).background(OnPhoto.content.copy(alpha = .3f), CircleShape)) {
+            Box(Modifier.fillMaxSize().graphicsLayer { scaleX = (s / 100.0).coerceIn(.02, 1.0).toFloat(); transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, .5f) }.background(OnPhoto.content, CircleShape))
           }
         }
       }
     }
     CleanupQueue.SpaceHogs -> Text(
-      bytes(photo.fileSize), modifier.background(Color.Black.copy(alpha = .5f), RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 6.dp).testTag("signal"),
-      color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
+      bytes(photo.fileSize), modifier.background(OnPhoto.scrim, MaterialTheme.shapes.small).padding(horizontal = 12.dp, vertical = 6.dp).testTag("signal"),
+      color = OnPhoto.content, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
     )
     else -> Unit
   }
@@ -290,22 +284,24 @@ private fun Signal(photo: CleanupPhoto, queue: CleanupQueue, modifier: Modifier)
 @Composable
 private fun InfoStrip(photo: CleanupPhoto, line: String, modifier: Modifier) {
   Column(
-    modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .7f)))).padding(16.dp),
+    modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, OnPhoto.scrim))).padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    Text(line, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Text(line, color = OnPhoto.content, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     val chips = listOfNotNull(city(photo), bytes(photo.fileSize), if (photo.inAlbum) tr(S.cleanup_chip_in_album) else null)
-    Text(chips.joinToString(" · "), Modifier.testTag("info"), color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.bodySmall, maxLines = 2)
+    Text(chips.joinToString(" · "), Modifier.testTag("info"), color = OnPhoto.content.copy(alpha = .85f), style = MaterialTheme.typography.bodySmall, maxLines = 2)
   }
 }
 
+/** A round button of the deck; one that marks wears its mark's tone. */
 @Composable
-internal fun DeckButton(
-  icon: ImageVector, label: String, tag: String, enabled: Boolean = true, small: Boolean = false, tint: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit,
-) {
+internal fun DeckButton(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, small: Boolean = false, mark: Mark? = null, onClick: () -> Unit) {
+  val colors = if (mark == null) IconButtonDefaults.filledTonalIconButtonColors()
+  else mark.tone().let { IconButtonDefaults.filledTonalIconButtonColors(containerColor = it.copy(alpha = .16f), contentColor = it) }
   FilledTonalIconButton(
     onClick, Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).size(if (small) 52.dp else 64.dp).testTag(tag).semantics { contentDescription = label }, enabled = enabled,
-  ) { Icon(icon, null, Modifier.size(if (small) 22.dp else 30.dp), tint = if (enabled) tint else tint.copy(alpha = .38f)) }
+    colors = colors,
+  ) { Icon(icon, null, Modifier.size(if (small) 22.dp else 30.dp)) }
 }
 
 /**
@@ -335,21 +331,22 @@ private fun ButtonDeck(
     val shown = cards.getOrNull(pager.currentPage.coerceAtMost(cards.lastIndex))
     Row(Modifier.fillMaxWidth().padding(12.dp), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
       LabelledButton(CleanupIcons.Undo, tr(S.undo), "undo", canUndo) { onUndo() }
-      LabelledButton(CleanupIcons.Trash, tr(S.trash), "trash", shown != null) { shown?.let { haptics.play(Haptic.Confirm); onDecide(it, Mark.Trash) } }
-      LabelledButton(CleanupIcons.Favorite, tr(S.favorite), "favorite", shown != null) { shown?.let { haptics.play(Haptic.Confirm); onDecide(it, Mark.Favorite) } }
-      LabelledButton(CleanupIcons.Keep, tr(S.cleanup_shortcut_keep), "keep", shown != null) { shown?.let { haptics.play(Haptic.Confirm); onDecide(it, Mark.Keep) } }
+      LabelledButton(CleanupIcons.Trash, tr(S.trash), "trash", shown != null, Mark.Trash) { shown?.let { haptics.play(Haptic.Confirm); onDecide(it, Mark.Trash) } }
+      LabelledButton(CleanupIcons.Favorite, tr(S.favorite), "favorite", shown != null, Mark.Favorite) { shown?.let { haptics.play(Haptic.Confirm); onDecide(it, Mark.Favorite) } }
+      LabelledButton(CleanupIcons.Keep, tr(S.cleanup_shortcut_keep), "keep", shown != null, Mark.Keep) { shown?.let { haptics.play(Haptic.Confirm); onDecide(it, Mark.Keep) } }
       if (onOpen != null && shown != null) LabelledButton(CleanupIcons.Open, tr(S.cleanup_open_in_library), "open") { onOpen(shown.id) }
     }
   }
 }
 
 @Composable
-private fun LabelledButton(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun LabelledButton(icon: ImageVector, label: String, tag: String, enabled: Boolean = true, mark: Mark? = null, onClick: () -> Unit) {
+  val ink = (mark?.tone() ?: MaterialTheme.colorScheme.onSurface).let { if (enabled) it else it.copy(alpha = .38f) }
   Column(
-    Modifier.clip(RoundedCornerShape(16.dp)).clickable(enabled = enabled, onClick = onClick).heightIn(min = 64.dp).padding(8.dp).testTag(tag),
+    Modifier.clip(MaterialTheme.shapes.medium).clickable(enabled = enabled, onClick = onClick).heightIn(min = 64.dp).padding(8.dp).testTag(tag),
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
-    Icon(icon, null, tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurface.copy(alpha = .38f))
-    Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+    Icon(icon, null, tint = ink)
+    Text(label, color = ink, style = MaterialTheme.typography.labelMedium, maxLines = 1)
   }
 }

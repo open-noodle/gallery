@@ -1,7 +1,6 @@
 # Files still waiting to move over to ui/design's parts, as path:count per rule. It only shrinks: DesignGuardTest.
 
 [Color(0x] 19
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Deck.kt:2
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpacesTab.kt:1
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/CollectionShelves.kt:8
 feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/Chrome.kt:2
@@ -17,12 +16,6 @@ feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/AlbumPhotosS
 feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/AlbumsScreen.kt:3
 feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/PhotosScreen.kt:4
 feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/StatusScreen.kt:4
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Deck.kt:5
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/OverviewPage.kt:4
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Parts.kt:1
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:9
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:8
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/YearPage.kt:3
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/Parts.kt:2
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/albums/AlbumOptions.kt:4
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/albums/AlbumPage.kt:3
@@ -91,7 +84,6 @@ feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/ViewerChrome
 
 [AlertDialog(] 20
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/ActionDialogs.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Messages.kt:2
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/albums/AlbumDialogs.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/albums/AlbumPage.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpaceAlbumsPage.kt:2
@@ -113,8 +105,6 @@ feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/WhatsNew
 
 [ModalBottomSheet(] 13
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/SelectionBar.kt:1
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/YearPage.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/albums/AlbumOptions.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/pick/AddToSheet.kt:1
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/PinnedRow.kt:2
@@ -128,10 +118,6 @@ feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/SlideshowOve
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/SelectionBar.kt:2
 feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/AlbumsScreen.kt:1
 feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/StatusScreen.kt:1
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/OverviewPage.kt:1
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:3
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:5
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/YearPage.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/pick/UserPicker.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpacesTab.kt:1
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/DeviceAlbumsPage.kt:1
@@ -143,8 +129,6 @@ feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/WhatsNew
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/partners/PartnersScreen.kt:1
 
 [OutlinedButton(] 26
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:4
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/Parts.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/albums/AlbumPage.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpaceAlbumPage.kt:1
@@ -163,11 +147,6 @@ feature/connect/src/main/kotlin/de/opennoodle/gallery/feature/connect/ConnectScr
 
 [TextButton(] 111
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/ActionDialogs.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Messages.kt:5
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/OverviewPage.kt:3
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Parts.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:7
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/PhotosPage.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/albums/AlbumDialogs.kt:2
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/albums/AlbumPage.kt:1

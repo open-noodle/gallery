@@ -10,19 +10,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -30,29 +24,17 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -74,7 +56,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,6 +77,19 @@ import de.opennoodle.gallery.core.rest.cleanup.SessionState
 import de.opennoodle.gallery.core.rest.cleanup.Strictness
 import de.opennoodle.gallery.core.rest.cleanup.Support
 import de.opennoodle.gallery.core.rest.cleanup.nextUnreviewedDay
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import de.opennoodle.gallery.ui.design.components.ActionRow
+import de.opennoodle.gallery.ui.design.components.DangerButton
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.MainButton
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
+import de.opennoodle.gallery.ui.design.components.Sheet
+import de.opennoodle.gallery.ui.design.components.SwitchRow
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
@@ -175,36 +169,33 @@ fun SessionPage(
   }
 
   val grid = settings.isGrid(session.key.queue.wire)
-  Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Box {
-      Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
-        val what = session.key.monthDay?.let { dayName(it) } ?: tr(session.key.queue.nameKey())
-        val title = if (state.isReady && state.total > 0) tr(S.cleanup_session_title, "what" to what, "index" to (state.decided + 1).coerceAtMost(state.total), "total" to state.total) else what
-        CleanupBar({ if (state.pending > 0 && phase == Phase.Cards) guard = true else if (phase == Phase.Cards || phase == Phase.Done) nav.leave() else phase = Phase.Cards }, title) {
-          if (phase == Phase.Cards) {
-            DoneButton(state.pending, { phase = Phase.Finish }, enabled = state.isReady)
-            SessionMenu(session, state, settings, changeSettings, grid) { lesson = true }
-          }
-        }
-        if (phase == Phase.Cards || phase == Phase.Finish) {
-          ViewSwitch(grid) { g -> changeSettings { it.withGrid(session.key.queue.wire, g) } }
-          Progress(state)
-        }
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-          when {
-            phase == Phase.Done -> DayDone(state, support, lastFinish, nav)
-            state.load is Load.Failed -> Missing((state.load as Load.Failed).error, session::retry)
-            !state.isReady -> Skeleton(grid)
-            phase == Phase.Finish -> Finish(state, rewind, { apply(it.first, it.second) }, { phase = Phase.Review }, { phase = Phase.Cards })
-            phase == Phase.Review -> Review(state, pictures, session::rescue)
-            grid -> PhotoGrid(session, state, pictures, settings, changeSettings, hub)
-            state.undecided.isEmpty() && state.photos.isEmpty() && !state.hasMore ->
-              Note(CleanupIcons.Keep, tr(S.cleanup_all_clear) + "\n" + tr(S.cleanup_queue_empty), "all-clear")
-            else -> Cards(session, state, pictures, settings, hub, nav, lesson, { lesson = false }) { phase = Phase.Finish }
-          }
-        }
+  val what = session.key.monthDay?.let { dayName(it) } ?: tr(session.key.queue.nameKey())
+  val title = if (state.isReady && state.total > 0) tr(S.cleanup_session_title, "what" to what, "index" to (state.decided + 1).coerceAtMost(state.total), "total" to state.total) else what
+  CleanupPage(
+    title, { if (state.pending > 0 && phase == Phase.Cards) guard = true else if (phase == Phase.Cards || phase == Phase.Done) nav.leave() else phase = Phase.Cards }, host,
+    actions = {
+      if (phase == Phase.Cards) {
+        DoneButton(state.pending, { phase = Phase.Finish }, enabled = state.isReady)
+        SessionMenu(session, state, settings, changeSettings, grid) { lesson = true }
       }
-      SnackbarHost(host, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
+    },
+  ) {
+    if (phase == Phase.Cards || phase == Phase.Finish) {
+      ViewSwitch(grid) { g -> changeSettings { it.withGrid(session.key.queue.wire, g) } }
+      Progress(state)
+    }
+    Box(Modifier.weight(1f).fillMaxWidth()) {
+      when {
+        phase == Phase.Done -> DayDone(state, support, lastFinish, nav)
+        state.load is Load.Failed -> Missing((state.load as Load.Failed).error, session::retry)
+        !state.isReady -> Skeleton(grid)
+        phase == Phase.Finish -> Finish(state, rewind, { apply(it.first, it.second) }, { phase = Phase.Review }, { phase = Phase.Cards })
+        phase == Phase.Review -> Review(state, pictures, session::rescue)
+        grid -> PhotoGrid(session, state, pictures, settings, changeSettings, hub)
+        state.undecided.isEmpty() && state.photos.isEmpty() && !state.hasMore ->
+          Note(CleanupIcons.Keep, tr(S.cleanup_all_clear), "all-clear", tr(S.cleanup_queue_empty))
+        else -> Cards(session, state, pictures, settings, hub, nav, lesson, { lesson = false }) { phase = Phase.Finish }
+      }
     }
   }
   TrashConfirm(question)
@@ -215,19 +206,6 @@ fun SessionPage(
       onDiscard = { guard = false; session.discard(); nav.leave() },
       onStay = { guard = false },
     )
-  }
-}
-
-/** Swipe or Grid, the same everywhere, also while loading so that nothing jumps. */
-@Composable
-private fun ViewSwitch(grid: Boolean, onChange: (Boolean) -> Unit) {
-  SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("view")) {
-    SegmentedButton(!grid, { onChange(false) }, SegmentedButtonDefaults.itemShape(0, 2), Modifier.testTag("view-swipe"), icon = { Icon(CleanupIcons.Cards, null, Modifier.size(18.dp)) }) {
-      Text(tr(S.cleanup_menu_swipe))
-    }
-    SegmentedButton(grid, { onChange(true) }, SegmentedButtonDefaults.itemShape(1, 2), Modifier.testTag("view-grid"), icon = { Icon(CleanupIcons.Grid, null, Modifier.size(18.dp)) }) {
-      Text(tr(S.cleanup_mode_grid))
-    }
   }
 }
 
@@ -258,10 +236,10 @@ private fun Skeleton(grid: Boolean) {
   Box(Modifier.fillMaxSize().padding(16.dp).testTag("loading"), Alignment.Center) {
     if (grid) {
       Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        repeat(5) { Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(4) { Box(Modifier.size(84.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)) } } }
+        repeat(5) { Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(4) { Box(Modifier.size(84.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh)) } } }
       }
     } else {
-      Box(Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh))
+      Box(Modifier.fillMaxSize().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh))
     }
   }
 }
@@ -297,10 +275,10 @@ private fun Cards(
 /** The first-run lesson, and the one "How it works" plays again. */
 @Composable
 internal fun Lesson(lines: List<String>, onDone: () -> Unit) {
-  Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f)).testTag("lesson"), Alignment.Center) {
+  Box(Modifier.fillMaxSize().background(OnPhoto.scrim).testTag("lesson"), Alignment.Center) {
     Column(Modifier.widthIn(max = 360.dp).padding(24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
-      for (l in lines) Text(l, color = Color.White, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-      Button(onDone, Modifier.heightIn(min = 48.dp).testTag("got-it")) { Text(tr(S.cleanup_overlay_got_it)) }
+      for (l in lines) Text(l, color = OnPhoto.content, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+      MainButton(tr(S.cleanup_overlay_got_it), onDone, Modifier.padding(top = 4.dp).testTag("got-it"), fill = false)
     }
   }
 }
@@ -313,7 +291,7 @@ private fun SessionMenu(
   var open by remember { mutableStateOf(false) }
   var filters by remember { mutableStateOf(false) }
   Box {
-    IconButton({ open = true }, Modifier.testTag("menu")) { Icon(CleanupIcons.More, tr(S.more)) }
+    RoundButton(CleanupIcons.More, tr(S.more), "menu") { open = true }
     DropdownMenu(open, { open = false }) {
       DropdownMenuItem({ Text(tr(if (grid) S.cleanup_menu_swipe else S.cleanup_mode_grid)) }, { open = false; changeSettings { it.withGrid(session.key.queue.wire, !grid) } }, Modifier.testTag("menu-view"))
       DropdownMenuItem(
@@ -334,8 +312,8 @@ private fun SessionMenu(
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun FiltersSheet(queue: CleanupQueue, filters: CleanupFilters, onClose: () -> Unit, onChange: (CleanupFilters) -> Unit) {
-  ModalBottomSheet(onClose, Modifier.semantics { testTagsAsResourceId = true }.testTag("filters")) {
-    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 32.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+  Sheet(tr(S.filters), onClose, Modifier.testTag("filters")) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       if (queue == CleanupQueue.Blurry) {
         Text(tr(S.cleanup_strictness), style = MaterialTheme.typography.titleSmall)
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -346,10 +324,7 @@ private fun FiltersSheet(queue: CleanupQueue, filters: CleanupFilters, onClose: 
             FilterChip(filters.reason == r, { onChange(filters.copy(reason = r)) }, { Text(if (r == BlurReason.All) tr(S.all) else tr(r.key())) }, Modifier.testTag("reason:${r.wire}"))
           }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text(tr(S.cleanup_hide_faces), Modifier.weight(1f))
-          Switch(filters.hideFaces, { onChange(filters.copy(hideFaces = it)) }, Modifier.testTag("hide-faces"))
-        }
+        Group { SwitchRow(Icons.Person, tr(S.cleanup_hide_faces), null, filters.hideFaces, "hide-faces") { onChange(filters.copy(hideFaces = it)) } }
       }
       if (queue == CleanupQueue.SpaceHogs) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -411,7 +386,7 @@ private fun PhotoGrid(
                 listOfNotNull(tr(S.cleanup_years_ago, "count" to now - year.year), city, tr(S.cleanup_photo_count, "count" to year.count)).joinToString(" · "),
                 Modifier.weight(1f), style = MaterialTheme.typography.titleSmall,
               )
-              TextButton({ session.keepTheRest(year.year) }, Modifier.heightIn(min = 48.dp).testTag("keep-rest:${year.year}")) { Text(tr(S.cleanup_keep_all_remaining)) }
+              QuietButton(tr(S.cleanup_keep_all_remaining), "keep-rest:${year.year}") { session.keepTheRest(year.year) }
             }
           }
           tiles(year.photos)
@@ -445,22 +420,22 @@ private fun PhotoGrid(
 @Composable
 private fun Tile(photo: CleanupPhoto, pictures: CleanupPictures, mark: Mark?, picked: Boolean, queue: CleanupQueue, onTap: () -> Unit, onHold: () -> Unit) {
   val ring = when (mark) {
-    Mark.Keep -> KEEP
-    Mark.Favorite -> FAVORITE
+    Mark.Keep -> Mark.Keep.tone()
+    Mark.Favorite -> Mark.Favorite.tone()
     else -> if (picked) MaterialTheme.colorScheme.primary else Color.Transparent
   }
   val said = listOfNotNull(takenLine(photo), mark?.let { tr(it.key()) }, if (picked) tr(S.selected) else null).joinToString(", ")
   Box(
-    Modifier.aspectRatio(if (queue == CleanupQueue.Screenshots) 9f / 19.5f else 1f).clip(RoundedCornerShape(6.dp)).border(3.dp, ring, RoundedCornerShape(6.dp))
+    Modifier.aspectRatio(if (queue == CleanupQueue.Screenshots) 9f / 19.5f else 1f).clip(MaterialTheme.shapes.small).border(3.dp, ring, MaterialTheme.shapes.small)
       .combinedClickable(onLongClick = onHold, role = Role.Button, onClick = onTap).testTag("tile:${photo.id}")
       .semantics { contentDescription = said; stateDescription = mark?.wire ?: "" },
   ) {
     Photo(photo, pictures, Modifier.fillMaxSize().graphicsLayer { alpha = if (mark == Mark.Trash) .35f else 1f }, fit = if (queue == CleanupQueue.Screenshots) androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
     when (mark) {
-      Mark.Trash -> Text(tr(S.trash), Modifier.align(Alignment.Center).background(MaterialTheme.colorScheme.error, RoundedCornerShape(6.dp)).padding(horizontal = 6.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onError, style = MaterialTheme.typography.labelSmall)
+      Mark.Trash -> Text(tr(S.trash), Modifier.align(Alignment.Center).background(MaterialTheme.colorScheme.error, MaterialTheme.shapes.small).padding(horizontal = 6.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onError, style = MaterialTheme.typography.labelSmall)
       Mark.Keep, Mark.Favorite -> Icon(
         if (mark == Mark.Keep) CleanupIcons.Keep else CleanupIcons.Favorite, null,
-        Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).background(ring, CircleShape).padding(3.dp), tint = Color.White,
+        Modifier.align(Alignment.TopEnd).padding(4.dp).size(22.dp).background(ring, CircleShape).padding(3.dp), tint = mark.onTone(),
       )
       null -> Unit
     }
@@ -475,16 +450,17 @@ internal fun Mark.key() = when (this) {
 
 @Composable
 private fun SelectionBar(picked: Set<RemoteId>, state: SessionState, modifier: Modifier, onAll: () -> Unit, onMark: (Mark) -> Unit) {
-  Surface(modifier.padding(12.dp).testTag("selection-bar"), shape = RoundedCornerShape(24.dp), tonalElevation = 6.dp, shadowElevation = 6.dp) {
+  Surface(modifier.padding(12.dp).testTag("selection-bar"), shape = MaterialTheme.shapes.large, tonalElevation = 6.dp, shadowElevation = 6.dp) {
     Row(Modifier.padding(horizontal = 12.dp, vertical = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
       if (picked.isEmpty()) {
-        TextButton(onAll, Modifier.heightIn(min = 48.dp).testTag("select-all")) { Text(tr(S.select_all)) }
+        QuietButton(tr(S.select_all), "select-all", onClick = onAll)
       } else {
         val size = state.photos.filter { it.id in picked }.sumOf { it.fileSize }
         Text(tr(S.selected_count, "count" to picked.size) + " · " + bytes(size), Modifier.padding(horizontal = 8.dp))
-        IconButton({ onMark(Mark.Keep) }, Modifier.testTag("bar-keep")) { Icon(CleanupIcons.Keep, tr(S.cleanup_shortcut_keep), tint = KEEP) }
-        IconButton({ onMark(Mark.Favorite) }, Modifier.testTag("bar-favorite")) { Icon(CleanupIcons.Favorite, tr(S.favorite), tint = FAVORITE) }
-        TextButton({ onMark(Mark.Trash) }, Modifier.heightIn(min = 48.dp).testTag("bar-trash")) { Text(tr(S.cleanup_trash_selected, "count" to picked.size), color = MaterialTheme.colorScheme.error) }
+        // The marks in their tones, Trash last.
+        RoundButton(CleanupIcons.Keep, tr(S.cleanup_shortcut_keep), "bar-keep", tint = Mark.Keep.tone()) { onMark(Mark.Keep) }
+        RoundButton(CleanupIcons.Favorite, tr(S.favorite), "bar-favorite", tint = Mark.Favorite.tone()) { onMark(Mark.Favorite) }
+        RoundButton(CleanupIcons.Trash, tr(S.cleanup_trash_selected, "count" to picked.size), "bar-trash", tint = Mark.Trash.tone()) { onMark(Mark.Trash) }
       }
     }
   }
@@ -514,21 +490,21 @@ private fun Finish(state: SessionState, rewind: Boolean, onApply: (Pair<Boolean,
         LinearProgressIndicator({ applying.done.toFloat() / applying.total.coerceAtLeast(1) }, Modifier.fillMaxWidth())
       }
       val busy = applying != null
-      val danger = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
-      when {
-        rewind && all -> Button(
-          { onApply(true to false) }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("finish-day"), enabled = !busy, colors = if (trash > 0) danger else ButtonDefaults.buttonColors(),
-        ) { Text(if (trash > 0) tr(S.cleanup_finish_move_and_finish, "count" to trash) else tr(S.cleanup_finish_day)) }
-        rewind -> {
-          Button({ onApply(false to false) }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("apply-stop"), enabled = !busy && state.pending > 0) { Text(tr(S.cleanup_finish_apply_and_stop)) }
-          OutlinedButton({ onApply(true to true) }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("keep-rest-finish"), enabled = !busy) { Text(tr(S.cleanup_finish_keep_rest)) }
-        }
-        else -> Button({ onApply(false to false) }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("apply"), enabled = !busy && state.pending > 0, colors = if (trash > 0) danger else ButtonDefaults.buttonColors()) {
-          Text(if (trash > 0) tr(S.cleanup_move_to_trash, "count" to trash) else tr(S.cleanup_finish_apply))
-        }
+      // What moves photos to the trash is red (spec "Buttons"); the rest is the main action.
+      @Composable
+      fun Final(text: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
+        if (trash > 0) DangerButton(text, onClick, Modifier.testTag(tag), enabled = enabled) else MainButton(text, onClick, Modifier.testTag(tag), enabled = enabled)
       }
-      if (trash > 0) TextButton(onReview, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("review")) { Text(tr(S.cleanup_finish_review_first, "count" to trash)) }
-      TextButton(onBack, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("keep-going"), enabled = !busy) { Text(tr(S.cleanup_finish_keep_going)) }
+      when {
+        rewind && all -> Final(if (trash > 0) tr(S.cleanup_finish_move_and_finish, "count" to trash) else tr(S.cleanup_finish_day), "finish-day", !busy) { onApply(true to false) }
+        rewind -> {
+          Final(tr(S.cleanup_finish_apply_and_stop), "apply-stop", !busy && state.pending > 0) { onApply(false to false) }
+          SecondButton(tr(S.cleanup_finish_keep_rest), { onApply(true to true) }, Modifier.testTag("keep-rest-finish"), enabled = !busy)
+        }
+        else -> Final(if (trash > 0) tr(S.cleanup_move_to_trash, "count" to trash) else tr(S.cleanup_finish_apply), "apply", !busy && state.pending > 0) { onApply(false to false) }
+      }
+      if (trash > 0) QuietButton(tr(S.cleanup_finish_review_first, "count" to trash), "review", Modifier.fillMaxWidth(), onClick = onReview)
+      QuietButton(tr(S.cleanup_finish_keep_going), "keep-going", Modifier.fillMaxWidth(), enabled = !busy, onClick = onBack)
     }
   }
 }
@@ -549,7 +525,7 @@ private fun Review(state: SessionState, pictures: CleanupPictures, onRescue: (Re
     Text(tr(S.cleanup_finish_review_hint), Modifier.padding(16.dp))
     LazyVerticalGrid(GridCells.Adaptive(96.dp), Modifier.fillMaxSize().testTag("review-grid"), contentPadding = PaddingValues(8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
       items(trash, { it.id.toString() }) { photo ->
-        Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(6.dp)).combinedClickableCompat { onRescue(photo.id) }.testTag("tile:${photo.id}")) { Photo(photo, pictures, Modifier.fillMaxSize()) }
+        Box(Modifier.aspectRatio(1f).clip(MaterialTheme.shapes.small).combinedClickableCompat { onRescue(photo.id) }.testTag("tile:${photo.id}")) { Photo(photo, pictures, Modifier.fillMaxSize()) }
       }
     }
   }
@@ -581,11 +557,12 @@ private fun DayDone(state: SessionState, support: Support, result: ApplyResult?,
     Spacer(Modifier.height(12.dp))
     if (next != null) {
       val photos = calendar.day(next)?.photos ?: 0
-      Button({ nav.nextDay(next) }, Modifier.fillMaxWidth().widthIn(max = 480.dp).heightIn(min = 52.dp).testTag("next-day")) {
-        Text(tr(S.cleanup_day_done_next, "date" to dayName(next)) + " · " + tr(S.cleanup_photo_count, "count" to photos))
-      }
+      MainButton(
+        tr(S.cleanup_day_done_next, "date" to dayName(next)) + " · " + tr(S.cleanup_photo_count, "count" to photos), { nav.nextDay(next) },
+        Modifier.widthIn(max = 480.dp).testTag("next-day"),
+      )
     }
-    TextButton(nav.leave, Modifier.heightIn(min = 48.dp).testTag("back-to-cleanup")) { Text(tr(S.cleanup_day_done_hub)) }
+    QuietButton(tr(S.cleanup_day_done_hub), "back-to-cleanup", onClick = nav.leave)
   }
 }
 
@@ -600,10 +577,9 @@ internal fun DetailsSheet(
 ) {
   val details by produceState<PhotoDetails?>(null, photo.id) { value = runCatching { hub.server.details(photo.id) }.getOrNull() }
   val albums by produceState<List<String>?>(null, photo.id) { value = runCatching { hub.server.albumsOf(photo.id) }.getOrNull() }
-  ModalBottomSheet(onClose, Modifier.semantics { testTagsAsResourceId = true }.testTag("details")) {
-    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      Photo(photo, pictures, Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(16.dp)), large = true, fit = androidx.compose.ui.layout.ContentScale.Fit)
-      Text(takenLine(photo), style = MaterialTheme.typography.titleMedium)
+  Sheet(takenLine(photo), onClose, Modifier.testTag("details")) {
+    Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Photo(photo, pictures, Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.medium), large = true, fit = androidx.compose.ui.layout.ContentScale.Fit)
       city(photo)?.let { Text(it) }
       val d = details
       val dims = (d?.width ?: photo.width)?.let { w -> (d?.height ?: photo.height)?.let { h -> "$w × $h" } }
@@ -613,12 +589,15 @@ internal fun DetailsSheet(
       d?.people?.takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(", ")) }
       albums?.takeIf { it.isNotEmpty() }?.let { Text(tr(S.cleanup_in_album) + ": " + it.joinToString(", "), Modifier.testTag("details-albums")) }
       if (queue == CleanupQueue.Blurry) photo.reason?.let { r -> Text(tr(r.key()) + (photo.sharpness?.let { " · " + tr(S.cleanup_sharpness) + " ${Math.round(it)}" } ?: "")) }
-      if (openPhoto != null) TextButton({ onClose(); openPhoto(photo.id) }, Modifier.heightIn(min = 48.dp).testTag("details-open")) { Text(tr(S.cleanup_open_in_library)) }
-      if (onMark != null) {
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-          OutlinedButton({ onMark(Mark.Keep) }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("details-keep")) { Text(tr(S.cleanup_shortcut_keep)) }
-          OutlinedButton({ onMark(Mark.Favorite) }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("details-favorite")) { Text(tr(S.favorite)) }
-          OutlinedButton({ onMark(Mark.Trash) }, Modifier.weight(1f).heightIn(min = 48.dp).testTag("details-trash")) { Text(tr(S.trash), color = MaterialTheme.colorScheme.error) }
+      if (openPhoto != null || onMark != null) {
+        Group(Modifier.padding(top = 8.dp)) {
+          if (openPhoto != null) ActionRow(CleanupIcons.Open, tr(S.cleanup_open_in_library), "details-open") { onClose(); openPhoto(photo.id) }
+          if (onMark != null) {
+            ActionRow(CleanupIcons.Keep, tr(S.cleanup_shortcut_keep), "details-keep", tint = Mark.Keep.tone()) { onMark(Mark.Keep) }
+            ActionRow(CleanupIcons.Favorite, tr(S.favorite), "details-favorite", tint = Mark.Favorite.tone()) { onMark(Mark.Favorite) }
+            HorizontalDivider()
+            ActionRow(CleanupIcons.Trash, tr(S.trash), "details-trash", danger = true) { onMark(Mark.Trash) }
+          }
         }
       }
     }

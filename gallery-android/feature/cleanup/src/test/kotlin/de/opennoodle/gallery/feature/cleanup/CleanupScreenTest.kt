@@ -2,6 +2,17 @@ package de.opennoodle.gallery.feature.cleanup
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.text.TextLayoutResult
+import de.opennoodle.gallery.ui.design.theme.good
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -11,7 +22,9 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -64,10 +77,22 @@ class CleanupScreenTest {
 
   @After fun end() = scope.cancel()
 
+  private lateinit var scheme: ColorScheme
+
+  /** The colour a text is drawn in. */
+  private fun SemanticsNodeInteraction.ink(): Color {
+    val results = mutableListOf<TextLayoutResult>()
+    fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(results)
+    return results.single().layoutInput.style.color
+  }
+
+  /** The words of the confirmation's verb. */
+  private fun verb() = compose.onNode(hasAnyAncestor(hasTestTag("confirm")) and hasText("", substring = true), useUnmergedTree = true)
+
   /** Done says how many marks wait. */
   private fun pending(n: Int) {
     compose.waitForIdle()
-    compose.onNodeWithTag("done").assertTextContains("$n", substring = true)
+    compose.onNodeWithTag("done").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "$n"))
   }
 
   private fun day(monthDay: Int = 815) {
@@ -77,6 +102,7 @@ class CleanupScreenTest {
 
   @Composable
   private fun Rewind(monthDay: Int = 815) {
+    scheme = MaterialTheme.colorScheme
     val pageScope = rememberCoroutineScope()
     val session = remember { hub.session(SessionKey(CleanupQueue.Rewind, monthDay), actions, null, {}, on = pageScope) }
     SessionPage(session, hub, settings, { edit -> settings = edit(settings) }, CleanupPictures.None, SessionNav({ left++ }, { nextDays += it }))
@@ -93,12 +119,12 @@ class CleanupScreenTest {
   @Test
   fun `the deck's buttons mark the photo on top, Done counts the marks, undo takes one back, and nothing is sent`() {
     showRewind()
-    compose.onNodeWithTag("title").assertTextContains("1 of 5", substring = true)
+    compose.onNode(isHeading() and hasText("1 of 5", substring = true)).assertExists()
     compose.onNodeWithTag("keep").performClick()
     compose.onNodeWithTag("trash").performClick()
     compose.waitForIdle()
     pending(2)
-    compose.onNodeWithTag("title").assertTextContains("3 of 5", substring = true)
+    compose.onNode(isHeading() and hasText("3 of 5", substring = true)).assertExists()
     compose.onNodeWithTag("undo").performClick()
     pending(1)
     assertTrue("nothing reaches the server before Apply", server.commits.isEmpty())
@@ -143,9 +169,11 @@ class CleanupScreenTest {
     compose.onNodeWithTag("apply-stop").performClick()
     compose.waitForIdle()
     compose.onNode(hasText("shared space", substring = true)).assertExists()
+    compose.onNodeWithText("Move 1 to trash").assertExists()
+    assertEquals(scheme.error, verb().ink())
     // The finish screen says it, and the question says it again.
     compose.onAllNodes(hasText("on this phone stay", substring = true)).assertCountEquals(2)
-    compose.onNodeWithTag("cancel").performClick()
+    compose.onNodeWithTag("other").performClick()
     compose.waitForIdle()
     assertTrue(server.commits.isEmpty())
     compose.onNodeWithTag("finish").assertExists()
@@ -156,11 +184,11 @@ class CleanupScreenTest {
     showRewind()
     compose.onNodeWithTag("keep").performClick()
     compose.onNodeWithTag("back").performClick()
-    compose.onNodeWithTag("close-guard").assertExists()
-    compose.onNodeWithTag("close-stay").performClick()
+    compose.onNodeWithText("1 photo is marked").assertExists()
+    compose.onNodeWithTag("other").assertTextContains("Keep going").performClick()
     assertEquals(0, left)
     compose.onNodeWithTag("back").performClick()
-    compose.onNodeWithTag("close-discard").performClick()
+    compose.onNodeWithTag("discard").assertTextContains("Discard marks").performClick()
     compose.waitForIdle()
     assertEquals(1, left)
     assertTrue(server.commits.isEmpty())
@@ -183,7 +211,7 @@ class CleanupScreenTest {
     compose.waitForIdle()
     pending(2)
     compose.onNodeWithTag("view-swipe").performClick()
-    compose.onNodeWithTag("title").assertTextContains("3 of 5", substring = true)
+    compose.onNode(isHeading() and hasText("3 of 5", substring = true)).assertExists()
   }
 
   @Test
@@ -299,6 +327,7 @@ class CleanupScreenTest {
     server.counts = mapOf(CleanupQueue.Duplicates to QueueCount(0, 0))
     compose.setContent {
       Window(Tablet) {
+        scheme = MaterialTheme.colorScheme
         val model = remember { hub.overview { today } }
         OverviewPage(model, hub, CleanupPictures.None, OverviewActions({ opened += "rewind $it" }, { opened += it.wire }, { opened += "year" }, { true }), { left++ })
       }
@@ -315,11 +344,45 @@ class CleanupScreenTest {
     val order = CleanupQueue.quickWins.map { compose.onNodeWithTag("queue:${it.wire}").fetchSemanticsNode().boundsInRoot.left }
     assertEquals(order.sorted(), order)
     compose.onNodeWithTag("queue:duplicates").assertTextContains("All clear", substring = true)
-    compose.onNodeWithTag("trash-size").assertTextContains("Trash:", substring = true)
+    compose.onNodeWithTag("empty-trash").assertTextContains("Trash:", substring = true)
     compose.onNodeWithTag("start").performScrollTo().performClick()
     compose.onNodeWithTag("queue:bursts").performClick()
     compose.onNodeWithTag("see-all").performScrollTo().performClick()
     assertEquals(listOf("rewind 815", "bursts", "year"), opened)
+  }
+
+  @Test
+  fun `emptying the trash is a red row and asks in red`() {
+    overview()
+    compose.onNodeWithTag("empty-trash").performScrollTo().performClick()
+    compose.onNode(hasText("remove all the assets in trash permanently", substring = true)).assertExists()
+    assertEquals(scheme.error, verb().ink())
+  }
+
+  @Test
+  fun `the marks wear the theme, Keep in good, Trash in red, Favourite in primary`() {
+    var tones = emptyMap<de.opennoodle.gallery.core.rest.cleanup.Mark, Color>()
+    compose.setContent {
+      Window {
+        scheme = MaterialTheme.colorScheme
+        tones = de.opennoodle.gallery.core.rest.cleanup.Mark.entries.associateWith { it.tone() }
+      }
+    }
+    compose.waitForIdle()
+    assertEquals(
+      mapOf(
+        de.opennoodle.gallery.core.rest.cleanup.Mark.Keep to scheme.good, de.opennoodle.gallery.core.rest.cleanup.Mark.Trash to scheme.error,
+        de.opennoodle.gallery.core.rest.cleanup.Mark.Favorite to scheme.primary,
+      ),
+      tones,
+    )
+  }
+
+  @Test
+  fun `bursts switch Swipe and Grid with the same control as the photo queues`() {
+    bursts()
+    compose.onNodeWithTag("view-grid").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)).performClick()
+    compose.onNodeWithTag("series-list").assertExists()
   }
 
   @Test
