@@ -17,6 +17,7 @@ import de.opennoodle.gallery.core.api.CollectionTarget
 import de.opennoodle.gallery.core.model.Navigation
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.core.rest.search.SearchScope
 import de.opennoodle.gallery.feature.collections.albums.AlbumModel
 import de.opennoodle.gallery.feature.collections.albums.AlbumPage
 import de.opennoodle.gallery.feature.collections.albums.CollectionHooks
@@ -54,7 +55,17 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
   val known by core.collectionContext.collectAsStateWithLifecycle(null as CollectionContext?)
   val context = known ?: return
   val scope = rememberCoroutineScope()
-  val hooks = remember(core, model, scope) { collectionHooks(core, scope, model::navigate) }
+  val hooks = remember(core, model, scope) {
+    collectionHooks(core, scope, model::navigate).withSearch { album, space, name ->
+      val scope = when {
+        album != null && space != null -> SearchScope.SpaceAlbum("$album", name)
+        album != null -> SearchScope.Album("$album", name)
+        space != null -> SearchScope.Space("$space", name)
+        else -> null
+      }
+      scope?.let { found -> model.navigate { it.push(searchRoute(found)) } }
+    }
+  }
   val pictures = core.collectionPictures
   @Composable
   fun space(space: RemoteId) = remember(core, space) {
@@ -101,3 +112,7 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
     else -> Unit
   }
 }
+
+/** The same hooks, with search (slice 21). */
+private fun CollectionHooks.withSearch(search: (RemoteId?, RemoteId?, String?) -> Unit) =
+  CollectionHooks(open, openPhoto, spacePick, canOpen, linkPhotos, search)

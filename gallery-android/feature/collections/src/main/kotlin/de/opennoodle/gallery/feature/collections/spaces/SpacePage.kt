@@ -111,6 +111,7 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
     onOpen = hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, null) } },
     actions = {
       if (space == null) return@PhotosPage
+      if (state.context.isOnline) hooks.search?.let { search -> BarIcon(Icons.Search, tr(S.search), "space-search") { search(null, space.id, space.name) } }
       val add = access(SpaceOperation.AddPhotos)
       if (add != CollectionAccess.Hidden) BarIcon(CollectionIcons.AddPhoto, tr(S.add_photos), "space-add", add == CollectionAccess.Allowed) {
         hooks.open(Route.AddPhotos(space = space.id))

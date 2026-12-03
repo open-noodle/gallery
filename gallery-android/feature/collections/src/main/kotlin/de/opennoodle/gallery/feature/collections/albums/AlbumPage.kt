@@ -81,6 +81,8 @@ class CollectionHooks(
   val canOpen: (Route) -> Boolean = { true },
   /** A link to the selected photos, of a space where there is one. Null where links cannot be made yet. */
   val linkPhotos: ((List<AssetFacts>, RemoteId?) -> Unit)? = null,
+  /** Search among the page's photos (slice 21): an album, a space, or an album of a space, with its name. */
+  val search: ((album: RemoteId?, space: RemoteId?, name: String?) -> Unit)? = null,
 )
 
 /** An album (slice 17): its photos, and what its owner and members may do with it. */
@@ -122,6 +124,7 @@ fun AlbumPage(model: AlbumModel, collections: CollectionsPort, grid: PhotoGrid, 
     canSelect = album != null && !state.context.policy.readOnly,
     onOpen = hooks.openPhoto?.let { open -> { id: RemoteId -> open(id, model.album) } },
     actions = {
+      if (album != null && state.context.isOnline) hooks.search?.let { search -> BarIcon(Icons.Search, tr(S.search), "album-search") { search(album.id, null, album.name) } }
       if (album != null && state.hasActivity && hooks.canOpen(Route.AlbumActivity(album.id))) {
         BarIcon(CollectionIcons.Chat, tr(S.activity), "album-activity") { hooks.open(Route.AlbumActivity(album.id)) }
       }
