@@ -116,6 +116,14 @@ struct StreamedVideoTests {
     #expect(movies.asked.dropFirst().allSatisfy { ($0.count ?? .max) <= StreamedVideo.slice })
   }
 
+  /// The editor's trim strip keeps the asset alone (34).
+  @Test func theAssetAloneIsEnough() async throws {
+    let movies = Movies(try await Movies.movie.value)
+    let asset = try asset(movies).asset
+    #expect(try await asset.load(.duration).seconds == 3)
+    #expect(try await pictures(PlayableVideo(asset)) == 30)
+  }
+
   @Test func itIsMadeOfManyParts() async throws {
     let movies = Movies(try await Movies.movie.value)
     #expect(movies.data.count > 1 << 18)

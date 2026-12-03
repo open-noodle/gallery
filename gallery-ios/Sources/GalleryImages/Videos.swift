@@ -155,7 +155,7 @@ public final class StreamedVideo: NSObject, AVAssetResourceLoaderDelegate, Senda
   static func make(_ streams: any VideoStreams, _ path: [String], slice: Int64 = StreamedVideo.slice) -> PlayableVideo? {
     guard let url = URL(string: "\(scheme)://video/\(UUID().uuidString)") else { return nil }
     let loader = StreamedVideo(streams, path, slice)
-    let asset = AVURLAsset(url: url)
+    let asset = StreamedAsset(url, loader)
     asset.resourceLoader.setDelegate(loader, queue: loader.queue)
     return PlayableVideo(asset, keeping: loader)
   }
@@ -262,5 +262,16 @@ public final class StreamedVideo: NSObject, AVAssetResourceLoaderDelegate, Senda
     let plain = mime.map { String($0.prefix { $0 != ";" }).trimmingCharacters(in: .whitespaces) }
     let type = plain.flatMap { UTType(mimeType: $0) }
     return (type?.conforms(to: .audiovisualContent) == true ? type : nil)?.identifier ?? UTType.mpeg4Movie.identifier
+  }
+}
+
+/// The player holds its loader only weakly, so the asset holds it: whoever keeps just the asset, as the editor's trim strip
+/// does, can still read it.
+final class StreamedAsset: AVURLAsset, @unchecked Sendable {
+  let loader: StreamedVideo
+
+  init(_ url: URL, _ loader: StreamedVideo) {
+    self.loader = loader
+    super.init(url: url, options: nil)
   }
 }
