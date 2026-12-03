@@ -52,10 +52,6 @@ feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/PlacesScreen
 feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/Head.kt:2
 feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/SearchScreen.kt:1
 feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/Sheets.kt:3
-feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/Parts.kt:3
-feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/activity/ActivityScreen.kt:4
-feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/SharedLinksScreen.kt:3
-feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/partners/PartnerScreen.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Header.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Rail.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/account/AccountSheet.kt:2
@@ -90,8 +86,6 @@ feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/sp
 feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/LocationScreens.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/AdvancedScreens.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/NetworkingScreen.kt:1
-feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/LinkForm.kt:1
-feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/partners/PartnersScreen.kt:1
 feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/CastDialog.kt:1
 feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/DetailEditors.kt:4
 feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/ViewerChrome.kt:1
@@ -129,7 +123,6 @@ feature/photos/src/main/kotlin/de/opennoodle/gallery/feature/photos/EmptyPhotos.
 feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/LocationScreens.kt:1
 feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/Sheets.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/WhatsNew.kt:1
-feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/partners/PartnersScreen.kt:1
 
 [OutlinedButton(] 26
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:2
@@ -142,9 +135,6 @@ feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/sp
 feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/LockedScreen.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/AdvancedScreens.kt:6
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/NetworkingScreen.kt:2
-feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/Parts.kt:1
-feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/LinkForm.kt:1
-feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/LinkScreens.kt:1
 
 [FilledTonalButton(] 1
 feature/connect/src/main/kotlin/de/opennoodle/gallery/feature/connect/ConnectScreen.kt:1
@@ -183,8 +173,6 @@ feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/DeviceIn
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/LogsScreen.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/NetworkingScreen.kt:6
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/WhatsNew.kt:1
-feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/LinkForm.kt:4
-feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/partners/PartnersScreen.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/account/AccountSheet.kt:4
 feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/CastDialog.kt:3
 feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/DetailEditors.kt:9

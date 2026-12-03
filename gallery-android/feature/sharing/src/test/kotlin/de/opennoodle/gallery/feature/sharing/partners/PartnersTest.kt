@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -154,7 +155,7 @@ class PartnersTest {
     node("other").performClick()
     assertEquals(0, collections.changes.size)
     node("remove:${id("Ann")}").performClick()
-    node("confirm").performClick()
+    node("confirm").assertTextEquals("Remove").performClick()
     assertEquals(listOf<CollectionChange>(CollectionChange.RemovePartner(id("Ann"))), collections.changes)
   }
 
@@ -178,7 +179,7 @@ class PartnersTest {
     list("Ann", by = listOf("Zoe"))
     node("add").assertIsNotEnabled()
     node("remove:${id("Ann")}").assertIsNotEnabled()
-    compose.onNodeWithText("Offline").assertIsDisplayed()
+    node("needs-server").assertIsDisplayed()
     node("by:${id("Zoe")}").assertIsEnabled()
     context = context()
     compose.waitForIdle()

@@ -28,14 +28,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -57,7 +55,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.CustomAccessibilityAction
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -86,7 +83,6 @@ import de.opennoodle.gallery.feature.sharing.Content
 import de.opennoodle.gallery.feature.sharing.LastKnown
 import de.opennoodle.gallery.feature.sharing.MissingNote
 import de.opennoodle.gallery.feature.sharing.Note
-import de.opennoodle.gallery.feature.sharing.RoundButton
 import de.opennoodle.gallery.feature.sharing.SharingIcons
 import de.opennoodle.gallery.feature.sharing.SharingPage
 import de.opennoodle.gallery.feature.sharing.SharingPictures
@@ -97,6 +93,8 @@ import de.opennoodle.gallery.feature.sharing.UserAvatar
 import de.opennoodle.gallery.feature.sharing.ago
 import de.opennoodle.gallery.feature.sharing.content
 import de.opennoodle.gallery.ui.design.components.Confirm
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.ToastHost
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
@@ -178,7 +176,7 @@ fun ActivityScreen(
             else Conversation(content.value, asset == null, context.viewer, pictures, hooks.openPhoto, { album != null && mayRemoveActivity(it.user?.id, album, context) }) { removing = "${it.id}" }
         }
         // Above the box: what was refused is there to be sent again.
-        SnackbarHost(messages, Modifier.align(Alignment.BottomCenter))
+        ToastHost(messages, Modifier.align(Alignment.BottomCenter))
       }
       if (album != null && access != CollectionAccess.Hidden) CommentBox(access, album) { text -> activities.comment(albumId, asset, text).await().also { if (it != null) fail(S.errors_unable_to_add_comment) } == null }
     }
@@ -190,7 +188,7 @@ fun ActivityScreen(
       removing = null
       scope.launch { if (activities.remove(leaving).await() == null) haptics.play(Haptic.Confirm) else fail(S.errors_unable_to_remove_reaction) }
     },
-    { removing = null },
+    { removing = null }, danger = true,
   )
 }
 
@@ -213,7 +211,7 @@ private fun LikeButton(liked: Boolean, enabled: Boolean, onClick: () -> Unit) {
       scaleX = pop.value
       scaleY = pop.value
     },
-    enabled, if (liked) MaterialTheme.colorScheme.primary else Color.Unspecified, onClick,
+    if (liked) MaterialTheme.colorScheme.primary else Color.Unspecified, enabled, onClick,
   )
 }
 
@@ -245,7 +243,7 @@ private fun Conversation(
 private fun Entry(
   one: Activity, ofAlbum: Boolean, isOwn: Boolean, pictures: SharingPictures, openPhoto: ((RemoteId) -> Unit)?, mayRemove: Boolean, onRemove: () -> Unit, modifier: Modifier,
 ) {
-  SwipeToAsk(mayRemove, RoundedCornerShape(20.dp), .7f, true, onRemove, modifier.widthIn(max = 720.dp)) {
+  SwipeToAsk(mayRemove, MaterialTheme.shapes.medium, .7f, true, onRemove, modifier.widthIn(max = 720.dp)) {
     Bubble(one, ofAlbum, isOwn, pictures, openPhoto, if (mayRemove) onRemove else null)
   }
 }
@@ -289,7 +287,7 @@ private fun Bubble(one: Activity, ofAlbum: Boolean, isOwn: Boolean, pictures: Sh
       Column(horizontalAlignment = if (isOwn) Alignment.End else Alignment.Start, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (photo != null) Box {
           Thumbnail(
-            photo, pictures, RoundedCornerShape(16.dp),
+            photo, pictures, MaterialTheme.shapes.medium,
             // A screen reader has it as an action of the whole.
             Modifier.size(132.dp).clearAndSetSemantics { testTag = "photo:${one.id}" }.then(if (openPhoto != null) Modifier.clickable { openPhoto(photo) } else Modifier),
           )
@@ -298,7 +296,7 @@ private fun Bubble(one: Activity, ofAlbum: Boolean, isOwn: Boolean, pictures: Sh
           LikeMark()
         }
         if (one.text.isNotEmpty()) Surface(
-          Modifier.widthIn(max = most), RoundedCornerShape(20.dp), if (isOwn) colors.primaryContainer else colors.surfaceContainerHigh,
+          Modifier.widthIn(max = most), MaterialTheme.shapes.medium, if (isOwn) colors.primaryContainer else colors.surfaceContainerHigh,
         ) { Text(one.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp), style = MaterialTheme.typography.bodyLarge) }
         Text("${apart(who)} • ${apart(time)}", Modifier.widthIn(max = most), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
       }
@@ -353,14 +351,14 @@ private fun CommentBox(access: CollectionAccess, album: Album, onSend: suspend (
     HorizontalDivider(color = colors.outlineVariant)
     Row(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
       TextField(
-        text, { text = it }, Modifier.weight(1f).heightIn(min = 52.dp).testTag("comment"), enabled, placeholder = { Text(hint) }, maxLines = 5, shape = RoundedCornerShape(26.dp),
+        text, { text = it }, Modifier.weight(1f).heightIn(min = 52.dp).testTag("comment"), enabled, placeholder = { Text(hint) }, maxLines = 5, shape = MaterialTheme.shapes.large,
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }),
         colors = TextFieldDefaults.colors(
           focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
           focusedContainerColor = colors.surfaceContainerHigh, unfocusedContainerColor = colors.surfaceContainerHigh, disabledContainerColor = colors.surfaceContainerLow,
         ),
       )
-      RoundButton(SharingIcons.Send, tr(S.send_message), "send", Modifier, enabled && text.isNotBlank() && !sending, colors.primary, send)
+      RoundButton(SharingIcons.Send, tr(S.send_message), "send", Modifier, colors.primary, enabled && text.isNotBlank() && !sending, send)
     }
   }
 }
