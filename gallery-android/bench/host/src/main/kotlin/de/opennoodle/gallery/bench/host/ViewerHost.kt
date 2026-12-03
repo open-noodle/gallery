@@ -78,8 +78,8 @@ class ViewerHost(activity: ComponentActivity, stage: FrameLayout, private val gr
   private val layer: ComposeView
 
   init {
+    // Seen until the viewer has warmed up, as in the app, and then only while a photo is open.
     layer = ComposeView(activity).apply {
-      visibility = View.GONE
       setContent {
         val order = remember { BackOrder() }
         CompositionLocalProvider(LocalBackOrder provides order) {
@@ -92,7 +92,7 @@ class ViewerHost(activity: ComponentActivity, stage: FrameLayout, private val gr
                 // What it covers is not drawn, as in the app.
                 GalleryTheme { ViewerOverlay(viewer, { covers -> grid.visibility = if (covers) View.INVISIBLE else View.VISIBLE }, immersive = false) }
                 // Closed, it is not drawn at all.
-                LaunchedEffect(viewer.opened == null) { if (viewer.opened == null) layer.visibility = View.GONE }
+                LaunchedEffect(viewer.opened == null, viewer.isWarm) { if (viewer.opened == null && viewer.isWarm) layer.visibility = View.GONE }
               }
             }
           }

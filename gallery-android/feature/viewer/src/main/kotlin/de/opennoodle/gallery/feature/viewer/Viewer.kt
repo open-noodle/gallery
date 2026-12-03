@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.LayoutDirection
@@ -90,9 +91,41 @@ fun ViewerOverlay(
   val opened = stage.opened
   if (opened == null) {
     LaunchedEffect(Unit) { onCovers(false) }
+    if (!stage.isWarm) Warm(stage)
     return
   }
   key(stage.visit) { Viewer(stage, opened, onCovers, modifier, immersive, details) }
+}
+
+/**
+ * The viewer's parts, composed, measured and drawn once unseen a while after the screen came up: the first opening found its
+ * code cold and took 75 ms on the A52, then 15 (slice 15's bench).
+ */
+@Composable
+private fun Warm(stage: ViewerStage) {
+  var now by remember { mutableStateOf(false) }
+  LaunchedEffect(Unit) {
+    delay(WARM_AFTER_MS)
+    now = true
+    repeat(WARM_FRAMES) { withFrameNanos { } }
+    stage.isWarm = true
+  }
+  if (!now) return
+  val photo = remember {
+    AssetDetails(
+      de.opennoodle.gallery.core.model.AssetRef(RowKey(0, 0), de.opennoodle.gallery.core.model.RemoteId(0, 0), null), null, de.opennoodle.gallery.core.api.AssetKind.Image, "", 0, null, null, null, null,
+      false, false, null, false, false, null, null, null, null, null, null, null, 0,
+    )
+  }
+  Box(Modifier.fillMaxSize().graphicsLayer { alpha = 0f }.clearAndSetSemantics { }) {
+    val pager = rememberPagerState { 2 }
+    HorizontalPager(pager, Modifier.fillMaxSize()) { Canvas(Modifier.fillMaxSize()) { drawRect(Color.Black) } }
+    ViewerChrome(
+      stage, de.opennoodle.gallery.core.api.ViewerOrigin.Main, photo, emptyList(), true, true, false, remember { Player() }, remember { PictureNote() },
+      onStack = {}, stackShown = null, onBack = {}, onDetails = {}, onMotion = {},
+    )
+    VideoControls(remember { Player() })
+  }
 }
 
 /** What moves while the viewer is open. */
@@ -146,6 +179,8 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
   val m = remember { ViewerMotion(policy.reduced) }
   val snapshot = session.snapshot
   LaunchedEffect(Unit) { m.first = stage.prepared(opened.row) }
+  // The flight's picture goes with the viewer; the stage let go of what it had prepared when it closed.
+  DisposableEffect(Unit) { onDispose { m.first?.takeIf { stage.opened == null }?.recycle() } }
   // A list that is still being read after a start may be empty at first: it is waited for, not taken for one that emptied.
   val seen = remember { BooleanArray(1) }
   if (snapshot == null || snapshot.size == 0) {
@@ -508,6 +543,8 @@ internal fun IndexSnapshot.flagsAt(position: Int) = flags.getOrNull(position) ?:
 private val PAGE_GAP = 16.dp
 private const val FIRST_PICTURE_MS = 80L
 private const val FIRST_LIST_MS = 10_000L
+private const val WARM_AFTER_MS = 1_500L
+private const val WARM_FRAMES = 3
 internal const val CELL_SIDE = 360
 private const val BACK_PULL = .38f
 private const val BACKDROP_TINT = .2f
