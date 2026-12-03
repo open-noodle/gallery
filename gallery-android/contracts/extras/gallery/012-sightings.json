@@ -1,0 +1,35 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/faces/00000000-0000-4000-8000-000000000008/sightings"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "sightings": [
+        {
+          "time": 0.5,
+          "score": 0.8,
+          "isBest": false,
+          "box": {
+            "x1": 0.125,
+            "y1": 0.125,
+            "x2": 0.375,
+            "y2": 0.5
+          }
+        },
+        {
+          "time": 2.5,
+          "score": 0.9,
+          "isBest": true,
+          "box": {
+            "x1": 0.1875,
+            "y1": 0.125,
+            "x2": 0.4375,
+            "y2": 0.5
+          }
+        }
+      ]
+    }
+  }
+}

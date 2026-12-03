@@ -23,6 +23,9 @@ enum class Capability {
 
   /** Photos that only a PIN shows. */
   LockedFolder,
+
+  /** Photos with a depth map may be seen in depth (Spatial Scene); the administrator turns it on and off. */
+  SpatialScene,
 }
 
 /**

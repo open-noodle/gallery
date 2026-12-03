@@ -1,0 +1,80 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/faces",
+    "query": {
+      "id": "00000000-0000-4000-8000-000000000005"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": [
+      {
+        "id": "00000000-0000-4000-8000-000000000008",
+        "boundingBoxX1": 40,
+        "boundingBoxY1": 30,
+        "boundingBoxX2": 120,
+        "boundingBoxY2": 120,
+        "imageWidth": 320,
+        "imageHeight": 240,
+        "sourceType": "manual",
+        "person": {
+          "id": "00000000-0000-4000-8000-000000000006",
+          "name": "Alex",
+          "birthDate": null,
+          "thumbnailPath": "/data/thumbs/00000000-0000-4000-8000-000000000001/37/d7/00000000-0000-4000-8000-000000000006.jpeg",
+          "isHidden": false,
+          "isFavorite": false,
+          "updatedAt": "2026-12-03T03:56:39.299851+00:00",
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000009",
+        "boundingBoxX1": 40,
+        "boundingBoxY1": 30,
+        "boundingBoxX2": 120,
+        "boundingBoxY2": 120,
+        "imageWidth": 320,
+        "imageHeight": 240,
+        "sourceType": "manual",
+        "person": {
+          "id": "00000000-0000-4000-8000-000000000006",
+          "name": "Alex",
+          "birthDate": null,
+          "thumbnailPath": "/data/thumbs/00000000-0000-4000-8000-000000000001/37/d7/00000000-0000-4000-8000-000000000006.jpeg",
+          "isHidden": false,
+          "isFavorite": false,
+          "updatedAt": "2026-12-03T03:56:39.299851+00:00",
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        }
+      },
+      {
+        "id": "00000000-0000-4000-8000-00000000000d",
+        "boundingBoxX1": 40,
+        "boundingBoxY1": 30,
+        "boundingBoxX2": 120,
+        "boundingBoxY2": 120,
+        "imageWidth": 320,
+        "imageHeight": 240,
+        "sourceType": "manual",
+        "person": {
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "Bo",
+          "birthDate": null,
+          "thumbnailPath": "/data/thumbs/00000000-0000-4000-8000-000000000001/2d/3d/00000000-0000-4000-8000-000000000007.jpeg",
+          "isHidden": false,
+          "isFavorite": false,
+          "updatedAt": "2026-12-03T03:56:39.312223+00:00",
+          "otherPeople": [],
+          "sharedBy": [],
+          "sharedWith": []
+        }
+      }
+    ]
+  }
+}
