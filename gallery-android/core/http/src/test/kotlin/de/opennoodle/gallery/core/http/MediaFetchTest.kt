@@ -155,6 +155,18 @@ class MediaFetchTest {
   }
 
   @Test
+  fun `a screen of pictures is fetched over the connections of the one before`() = runBlocking {
+    answer(image(ByteArray(12_000)).headersDelay(100, TimeUnit.MILLISECONDS).build())
+    repeat(3) {
+      List(32) { async(Dispatchers.Default) { connection.fetchMedia(session, path) } }.forEach { it.await() }
+      // Somebody looks at them.
+      delay(300)
+    }
+    val connections = server.requests.filter { it.url.encodedPath.endsWith("thumbnail") }.map { it.connectionIndex }.toSet()
+    assertTrue("${connections.size}", connections.size <= 36)
+  }
+
+  @Test
   fun `cancelling ends the request`() = runBlocking {
     answer(image().throttleBody(1_000, 1, TimeUnit.SECONDS).build())
     val fetching = async(Dispatchers.Default) { connection.fetchMedia(session, path) }

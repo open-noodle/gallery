@@ -62,8 +62,8 @@ internal class FakePictures(var loads: Boolean = true, var now: () -> Long = { 0
   }
   private val squares = Squares(SoftwareGraphics)
   val pictures = GridPictures(
-    { Pages(scope, SoftwareGraphics, photos, load, squares, Dispatchers.Unconfined, { now() }, 1, it) },
-    { Tiles(scope, SoftwareGraphics, photos, load, { photo(0, 8) }, squares, Dispatchers.Unconfined, { now() }, 1, it) },
+    { Pages(scope, SoftwareGraphics, photos, { photo, side, _ -> load(photo, side) }, squares, Dispatchers.Unconfined, { now() }, 1, reach = 1, onReady = it) },
+    { Tiles(scope, SoftwareGraphics, photos, { photo, side, _ -> load(photo, side) }, { photo(0, 8) }, squares, Dispatchers.Unconfined, { now() }, 1, reach = 1, onReady = it) },
     ImageBudgets.of(8L shl 30, false),
   )
 }

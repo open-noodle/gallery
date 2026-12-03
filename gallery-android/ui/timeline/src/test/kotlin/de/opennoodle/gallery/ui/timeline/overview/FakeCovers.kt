@@ -43,7 +43,7 @@ internal class FakeCovers(var serving: Serving = Serving.Photos, var now: () -> 
   val tiles = OverviewTiles { onReady ->
     Tiles(
       scope, SoftwareGraphics, { rows -> asked += rows.size; rows.map { ImageSubject.Photo(AssetRef(it, RemoteId(1, it.low)), 1) } },
-      { photo, side ->
+      { photo, side, _ ->
         requested += photo.ref.row.low to side
         when (serving) {
           Serving.Photos -> Loaded(photo(photo.ref.row.low, side), true)
@@ -51,7 +51,7 @@ internal class FakeCovers(var serving: Serving = Serving.Photos, var now: () -> 
           Serving.Failing -> throw ImageError.Unavailable(null)
         }
       },
-      BitmapGraphics::hash, Squares(SoftwareGraphics), Dispatchers.Unconfined, { now() }, 1, onReady,
+      BitmapGraphics::hash, Squares(SoftwareGraphics), Dispatchers.Unconfined, { now() }, 1, reach = 1, onReady = onReady,
     )
   }
 }
