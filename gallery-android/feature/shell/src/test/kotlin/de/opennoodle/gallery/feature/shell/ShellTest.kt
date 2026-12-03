@@ -259,6 +259,24 @@ class ShellTest {
   }
 
   @Test
+  fun `in search the row is search's own, and the tab's comes back after it`() {
+    stage.hasSearch = true
+    val search = FakeGrouping()
+    stage.searchGrouping = search
+    show()
+    tab("Search").performClick()
+    compose.onNodeWithTag("grouping:Years").performClick()
+    assertEquals(Grouping.Years, search.current)
+    assertEquals("the tab's photos stay as they were", Grouping.All, stage.grouping!!.current)
+    stage.searchGrouping = null
+    compose.waitForIdle()
+    assertGone("grouping:Years")
+    tab(Tab.Photos).performClick()
+    compose.onNodeWithTag("grouping:Months").performClick()
+    assertEquals(Grouping.Months, stage.grouping!!.current)
+  }
+
+  @Test
   fun `the circle unfolds and never changes the tab`() {
     show()
     tab(Tab.Library).performClick()

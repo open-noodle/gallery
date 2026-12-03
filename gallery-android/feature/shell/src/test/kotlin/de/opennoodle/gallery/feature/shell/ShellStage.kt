@@ -117,6 +117,8 @@ class ShellStage {
   var hasSearch by mutableStateOf(false)
   var selecting by mutableStateOf(false)
   var grouping by mutableStateOf<FakeGrouping?>(FakeGrouping())
+  /** Search's own Years, Months and All. */
+  var searchGrouping by mutableStateOf<FakeGrouping?>(null)
   var display by mutableStateOf<DisplayOptions?>(null)
   var accounts = 0
 
@@ -169,7 +171,11 @@ class ShellStage {
   fun Show() = Shell(
     ShellState(navigation, capabilities, Policy(readOnly = readOnly), spacesInDock, connection, syncing, AccountMark("Anna", "pink", null, backup, hasNotice)),
     ShellContent(
-      pages, if (hasSearch) SearchPage { Box(Modifier.fillMaxSize().testTag("search").background(MaterialTheme.colorScheme.surface)) } else null,
+      pages,
+      if (hasSearch) SearchPage { host ->
+        LaunchedEffect(host, searchGrouping) { host.grouping = searchGrouping }
+        Box(Modifier.fillMaxSize().testTag("search").background(MaterialTheme.colorScheme.surface))
+      } else null,
       over = { host ->
         over = host
         if (hasOver) {
