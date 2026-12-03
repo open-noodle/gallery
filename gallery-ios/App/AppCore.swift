@@ -4,8 +4,11 @@ import CoreHTTP
 import CoreModel
 import CoreREST
 import CoreSync
+import CoreDevice
 import FeatureSettings
 import Foundation
+import GalleryPhotos
+import Synchronization
 import UIKit
 
 /// What there is before anything is read: the log, and whether a screen is up.
@@ -69,6 +72,15 @@ final class AppCore: Sendable {
   let appSettings: AppSettingsPort
   let account: any Account
   let library: Library
+  let log: FileLog
+  let network: SystemNetwork
+  /// The server's answers that outlive a request, such as its memories.
+  let cache: DatabaseServerCache
+  /// Favorites, archive, trash and the rest, asked of the server and written here (16).
+  let mutations: SyncedMutations
+  let share: ShareFolder
+  let downloads: PhotoDownloads
+  let memories: LiveMemories
 
   init(_ base: AppBase) async throws {
     let log = base.log, vault = base.vault, redactor = base.redactor
@@ -90,7 +102,15 @@ final class AppCore: Sendable {
     let db = try await CoreDatabase.open(path: database.appendingPathComponent("core.sqlite").path)
     self.db = db
     let cache = DatabaseServerCache(db), caches = PictureCache()
-    let hooks = [clearSyncedData(db, cache), caches.hook, SessionEndHook { _, _ in try cookies.clear() }]
+    self.cache = cache
+    self.log = log
+    network = base.network
+    // Made once the connection is: its hook is the session manager's from the start.
+    let downloading = Slot<PhotoDownloads>()
+    let hooks = [
+      clearSyncedData(db, cache), caches.hook, SessionEndHook { _, _ in try cookies.clear() },
+      SessionEndHook { try await downloading.value?.hook.onEnd($0, $1) },
+    ]
     do {
       sessions = try await SessionManager.restore(store, hooks: hooks) { log.error("session", "end hook", $0) }
     } catch {
@@ -123,6 +143,24 @@ final class AppCore: Sendable {
       download: { try await connection.picture($0, $1, query: $2, .thumbnail) }
     )
     library = Library(db, sessions, connection, appSettings, base)
+    let sessions = sessions, sync = sync
+    mutations = SyncedMutations(
+      sessions, connection, db, log: log, capabilities: { facts.state.value.capabilities }, onChanged: { sync.request() }
+    )
+    let files: @Sendable () -> (any FileSource)? = {
+      if case let .active(session) = sessions.state.value { ServerFiles(connection, session) } else { nil }
+    }
+    share = ShareFolder(URL.temporaryDirectory.appendingPathComponent("share"), device: PhotoExport(SystemPhotoReader()), log: log, source: files)
+    share.sweep()
+    let saved = SavedPhotos(library.device, SystemPhotoLibrary(), SystemPhotoReader())
+    downloads = PhotoDownloads(
+      AppBase.folder.appendingPathComponent("downloads"), saver: PhotoAdder(), log: log, onSaved: { _ = await saved.take($0) }
+    ) { ServerFiles(connection, $0) }
+    downloading.set(downloads)
+    memories = LiveMemories(
+      sessions, link: connection.link, sync: sync, local: DatabaseMemories(db), cache: cache, transport: { connection.transport($0) },
+      onProblem: { log.error("memories", $0, $1) }
+    )
     caches.filled(by: library.pictures)
     settings = SettingsTools(
       connection: DeviceConnectionSettings(stored, certificates, redactor) {
@@ -132,5 +170,13 @@ final class AppCore: Sendable {
       log: LogBook(log, stored, about: AppBase.about), app: appSettings, pictures: library.caches
     )
     library.start(connection.link, appSettings)
+    if case let .active(session) = sessions.state.value { Task { [downloads] in await downloads.begin(session) } }
   }
+}
+
+/// Something made after the hooks that need it, which the session manager takes at its start.
+final class Slot<Value: Sendable>: Sendable {
+  private let held = Mutex<Value?>(nil)
+  var value: Value? { held.withLock { $0 } }
+  func set(_ value: Value) { held.withLock { $0 = value } }
 }

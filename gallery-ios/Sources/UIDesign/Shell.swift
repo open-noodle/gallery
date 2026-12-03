@@ -50,10 +50,19 @@ public final class ShellContext {
   public var isAccountOpen = false
   public private(set) var toast: Toast?
   @ObservationIgnored public var onReadOnly: (Bool) -> Void = { _ in }
+  /// The actions' toasts (16), which stand above the viewer and keep a cover and a longer time under VoiceOver. Once they are
+  /// there everything is said through them, so that two toasts never stand on each other.
+  @ObservationIgnored public var toasts: Toasts?
 
   public init() {}
 
-  public func say(_ text: String, undo: (() -> Void)? = nil) { toast = Toast(text: text, undo: undo) }
+  public func say(_ text: String, undo: (() -> Void)? = nil) {
+    if let toasts {
+      let then: (@MainActor () -> Void)? = if let undo { { undo() } } else { nil }
+      return toasts.say(text, undo: then)
+    }
+    toast = Toast(text: text, undo: undo)
+  }
 
   public func dismissToast(_ toast: Toast) { if self.toast?.id == toast.id { self.toast = nil } }
 }

@@ -58,6 +58,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   var look = Look()
 
   public weak var details: (any TimelineDetails)?
+  /// The model it shows, for whoever is handed only the grid and opens a photo over its list (the viewer, 15).
+  public internal(set) weak var timeline: TimelineModel?
   public var strings: Strings
   public var words: DateText { didSet { reload() } }
 

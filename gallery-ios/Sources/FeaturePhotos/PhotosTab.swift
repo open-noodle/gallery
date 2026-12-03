@@ -18,6 +18,12 @@ public struct PhotosHooks {
   public var selectionBar: ((TimelineModel) -> AnyView)?
   /// Above the first day, and how high it is (25).
   public var lane: (view: () -> UIView, height: Double)?
+  /// Whether the lane has anything to show now; `PhotosPage.laneChanged` asks again.
+  public var laneShows: () -> Bool = { true }
+  /// The grid came to rest with these photos on screen: what opens them is read now (15).
+  public var rest: (([RowKey]) -> Void)?
+  /// What VoiceOver offers on a photo (16).
+  public var tileActions: ((RowKey) -> [UIAccessibilityCustomAction])?
   /// Backup screens (10).
   public var setUpBackup: (() -> Void)?
 
@@ -65,6 +71,18 @@ public final class PhotosPage {
 
   public func keepDensity() { if let view = grid.view { model.keep(density: view.settled) } }
 
+  /// The lane came or went: nothing else redraws it.
+  public func laneChanged() { if let view = grid.view { placeLane(view) } }
+
+  /// Memories sit above the first day, unless the list is narrowed or they have nothing to show.
+  func placeLane(_ view: GridView) {
+    guard let lane = hooks.lane else { return }
+    if model.view != .both || grid.index.size == 0 || !hooks.laneShows() { return view.banner = nil }
+    if self.lane == nil { self.lane = lane.view() }
+    view.bannerHeight = lane.height
+    view.banner = self.lane
+  }
+
   // MARK: The shell's
 
   /// The tab was tapped while it shows: All first, then the top.
@@ -95,14 +113,19 @@ public struct PhotosTab: View {
         TimelineLayers(
           grid, head: top + Approved.Shell.head, foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0),
           overviewHead: top + Approved.Shell.overviewHead, rtl: direction == .rightToLeft
-        ) { lane($0) }
+        ) { view in
+          page.placeLane(view)
+          if let rest = page.hooks.rest { view.onRest = { [weak view] in if let view { rest(view.onScreen) } } }
+          if let actions = page.hooks.tileActions { view.photoActions = actions }
+        }
         switch model.content {
         case .loading: GridSkeleton(head: top + Approved.Shell.head).transition(.opacity)
         case .photos: EmptyView()
         case .failed, .empty: EmptyPhotos(page: page).padding(.top, Approved.Shell.head).transition(.opacity)
         }
         Scrim(height: top + Approved.Shell.scrim).ignoresSafeArea()
-        if grid.selecting {
+        // While photos fly into the bar nothing is selected any more: the title is back, the bar stays (16).
+        if grid.selected > 0 {
           SelectionHeader(grid).transition(.opacity)
         } else {
           header(grid).transition(.opacity)
@@ -149,14 +172,6 @@ public struct PhotosTab: View {
     grid.onVanished = { [page] gone in page.hooks.vanished(gone) }
   }
 
-  /// Memories sit above the first day, unless the list is narrowed.
-  private func lane(_ view: GridView) {
-    guard let lane = page.hooks.lane else { return }
-    if page.model.view != .both || page.grid.index.size == 0 { return view.banner = nil }
-    if page.lane == nil { page.lane = lane.view() }
-    view.bannerHeight = lane.height
-    view.banner = page.lane
-  }
 }
 
 /// What is shown, and how.

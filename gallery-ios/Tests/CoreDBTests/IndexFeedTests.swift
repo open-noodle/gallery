@@ -256,6 +256,26 @@ struct DatabaseTimelinesTests {
     }
   }
 
+  @Test(.timeLimit(.minutes(1))) func aListOfItsOwnIsReadForTheSignedInViewerAndNobodyElse() async throws {
+    try await world { w in
+      let rig = rig(w)
+      let source = rig.timelines.open(.main(.both)) { viewer in PartnerTimeline(partner: viewer == w.id("viewer") ? w.id("peer") : viewer) }
+      try await w.partner("peer", inTimeline: false)
+      try await w.asset("theirs", owner: "peer")
+      try await w.asset("mine")
+      var states = source.states().makeAsyncIterator()
+      let first = try #require(await next(&states) { $0.count == 1 })
+      #expect(try await w.names(first) == ["theirs"])
+      rig.session.set(.signedOut)
+      rig.session.set(.active(Session(account: AccountKey(userId: w.id("other"), local: "there"), generation: 2)))
+      guard case .loading? = await states.next() else {
+        Issue.record("something was shown before it was read")
+        return
+      }
+      #expect(try await w.names(try #require(await next(&states))) == [])
+    }
+  }
+
   @Test func theRowOfAServersPhotoIsFoundUnlessItIsLocked() async throws {
     try await world { w in
       let timelines = rig(w).timelines

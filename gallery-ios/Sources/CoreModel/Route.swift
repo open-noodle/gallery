@@ -19,4 +19,18 @@ public enum Route: Hashable, Codable, Sendable {
   case memory(RemoteId? = nil)
   /// All of them.
   case memories
+  // Pages of the Library and what they lead to. A path saved with one of them by a later version is dropped by an earlier one.
+  case albums
+  case spaces
+  /// Everybody; with a space, its people.
+  case people(space: RemoteId? = nil)
+  case spacePerson(RemoteId, space: RemoteId)
+  case places
+  case place(String)
+  case map
+  case sharedLinks
+  case sharedLink(RemoteId)
+  case partners
+  case partner(RemoteId)
+  case backup
 }

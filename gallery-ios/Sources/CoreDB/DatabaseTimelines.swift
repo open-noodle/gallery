@@ -32,6 +32,14 @@ public final class DatabaseTimelines: TimelinePort {
 
   public func open(_ scope: TimelineScope) -> any TimelineSource { Source(scope, db, session, pace, onFailure) }
 
+  /// A list no scope names: a partner's photos, a city's, those of the map in sight (24, 27). It follows the session as every
+  /// other does, so another account never sees it; `scope` only says what it stands beside.
+  public func open(
+    _ scope: TimelineScope, _ query: @escaping @Sendable (_ viewer: RemoteId) -> any DatabaseTimeline
+  ) -> any TimelineSource {
+    Source(scope, db, session, pace, onFailure, query: query)
+  }
+
   public func facts(_ rows: [RowKey]) async throws -> [RowKey: PhotoFacts] {
     if rows.isEmpty { return [:] }
     return try await db.read { try $0.photoFacts(rows) }
@@ -85,17 +93,19 @@ public final class DatabaseTimelines: TimelinePort {
     private let session: LiveValue<SessionState>
     private let pace: Pace
     private let onFailure: @Sendable (any Error) -> Void
+    private let custom: (@Sendable (RemoteId) -> any DatabaseTimeline)?
     private let feed = Mutex<(account: AccountKey?, index: IndexFeed)?>(nil)
 
     init(
       _ scope: TimelineScope, _ db: CoreDatabase, _ session: LiveValue<SessionState>, _ pace: Pace,
-      _ onFailure: @escaping @Sendable (any Error) -> Void
+      _ onFailure: @escaping @Sendable (any Error) -> Void, query: (@Sendable (RemoteId) -> any DatabaseTimeline)? = nil
     ) {
       self.scope = scope
       self.db = db
       self.session = session
       self.pace = pace
       self.onFailure = onFailure
+      custom = query
     }
 
     func refresh() { feed.withLock { $0?.index }?.refresh() }
@@ -132,6 +142,7 @@ public final class DatabaseTimelines: TimelinePort {
 
     private func query(_ account: AccountKey?) -> any DatabaseTimeline {
       let viewer = account?.userId ?? MainTimeline.nobody
+      if let custom { return custom(viewer) }
       return switch scope {
       case let .main(view): MainTimeline(account: account, view: view)
       case let .album(album): AlbumTimeline(viewer: viewer, album: album)
