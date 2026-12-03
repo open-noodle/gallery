@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/api/auth/pin-code",
+    "body": {
+      "password": "password"
+    }
+  },
+  "response": {
+    "status": 204
+  }
+}

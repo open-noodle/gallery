@@ -49,7 +49,9 @@ class DatabaseTimelinesTest {
     val zone = MutableStateFlow(world.zone)
     val failures = CopyOnWriteArrayList<Throwable>()
     val searches = TimelineProvider { error("$it") }
-    val timelines = DatabaseTimelines(app, world.db, session, zone, mapOf("search" to searches), { failures += it }, Pace(rest = 0, least = 0.milliseconds))
+    val lockedFolder = MutableStateFlow(false)
+    val timelines =
+      DatabaseTimelines(app, world.db, session, zone, mapOf("search" to searches), { failures += it }, Pace(rest = 0, least = 0.milliseconds), lockedFolder)
 
     fun open(scope: TimelineScope = TimelineScope.Main()): TimelineSource = timelines.open(scope)!!
 
@@ -94,6 +96,7 @@ class DatabaseTimelinesTest {
       TimelineScope.Favorites to copies + member + "partner" + "shared_space_album_hidden",
       TimelineScope.Archive to copies,
       TimelineScope.Trash to copies,
+      TimelineScope.Locked to copies,
       TimelineScope.Videos to copies + member + "partner",
       TimelineScope.RecentlyAdded to copies,
       TimelineScope.RecentlyTaken to copies,
@@ -372,5 +375,99 @@ class DatabaseTimelinesTest {
     assertEquals("Other(kind=search, argument=x)", runCatching { timelines.open(TimelineScope.Other("search", "x")) }.exceptionOrNull()!!.message)
     assertEquals(setOf(TimelineCapability.Days, TimelineCapability.DevicePhotos), open().capabilities)
     assertEquals(setOf(TimelineCapability.Days), open(TimelineScope.Trash).capabilities)
+  }
+
+  // The locked folder
+
+  private suspend fun <T> never(what: String, of: suspend () -> T?) {
+    repeat(20) {
+      assertNull(what, of())
+      kotlinx.coroutines.delay(10)
+    }
+  }
+
+  private fun TimelineSource.photos() = (state.value as? TimelineState.Ready)?.snapshot
+
+  @Test
+  fun `the locked folder is closed until it is opened, whoever asks`() = scene {
+    world.asset("secret", visibility = "locked")
+    val source = open(TimelineScope.Locked)
+    val row = RowKey(0, world.db.read { long("SELECT row_key FROM remote_asset") })
+    never("nothing is read") { source.photos() }
+    assertEquals(emptyList<Any>(), source.details(listOf(row)))
+    lockedFolder.value = true
+    assertEquals(row, source.until("secret").key(0))
+    assertEquals(listOf(world.id("secret")), source.details(listOf(row)).map { it.ref.remote })
+    assertEquals("and it is that folder's alone", emptyList<Any>(), open().details(listOf(row)))
+  }
+
+  @Test
+  fun `closing it takes everything back at once, also where nobody looks`() = scene {
+    world.asset("secret", visibility = "locked")
+    lockedFolder.value = true
+    val source = open(TimelineScope.Locked)
+    val row = source.until("secret").key(0)
+    lockedFolder.value = false
+    assertEquals("not even a moment later", emptyList<Any>(), source.details(listOf(row)))
+    withTimeout(5_000) { source.state.first { it == TimelineState.Loading } }
+    world.asset("another", visibility = "locked")
+    never("what comes meanwhile is not read") { source.photos() }
+    lockedFolder.value = true
+    assertEquals(2, withTimeout(5_000) { source.state.filterIsInstance<TimelineState.Ready>().first { it.snapshot.size == 2 } }.snapshot.size)
+  }
+
+  @Test
+  fun `what a page showed last is not kept for one that comes back`() = scene {
+    world.asset("secret", visibility = "locked")
+    lockedFolder.value = true
+    val source = open(TimelineScope.Locked)
+    source.until("secret")
+    // Longer than any other timeline is kept up to date without a page.
+    kotlinx.coroutines.delay(5_500)
+    lockedFolder.value = false
+    withTimeout(5_000) { while (source.state.value != TimelineState.Loading) kotlinx.coroutines.delay(10) }
+  }
+
+  @Test
+  fun `it closes with the session, also after a 401`() = scene {
+    world.asset("secret", visibility = "locked")
+    lockedFolder.value = true
+    val source = open(TimelineScope.Locked)
+    source.until("secret")
+    session.value = SessionState.SignedOut
+    withTimeout(5_000) { source.state.first { it == TimelineState.Loading } }
+  }
+
+  @Test
+  fun `it follows photos that are locked and unlocked`() = scene {
+    lockedFolder.value = true
+    val source = open(TimelineScope.Locked)
+    source.until()
+    world.asset("a")
+    world.asset("b")
+    world.db.write(urgent = true) { patchVisibility(listOf(world.id("a")), "locked", 1) }
+    source.until("a")
+    open().until("b")
+    world.db.write(urgent = true) { patchVisibility(listOf(world.id("a")), "timeline", 2) }
+    source.until()
+  }
+
+  @Test
+  fun `what is locked is known by what its pictures were kept under`() = scene {
+    val photos = DatabaseLockedPhotos(world.db)
+    world.asset("a", thumbHash = byteArrayOf(1, 2, 3))
+    world.asset("theirs", owner = "peer")
+    assertEquals(emptySet<Any>(), photos.rows.first())
+    world.db.write(urgent = true) { patchVisibility(listOf(world.id("a")), "locked", 1) }
+    val rows = photos.rows.first()
+    val found = photos.details(rows).single()
+    assertEquals(world.id("a") to listOf<Byte>(1, 2, 3), found.ref.remote to found.thumbHash!!.toList())
+    assertTrue(photos.contains(world.id("a")))
+    assertEquals(false, photos.contains(world.id("theirs")))
+    assertEquals(false, photos.contains(world.id("nowhere")))
+    world.asset("theirs", owner = "peer", visibility = "locked")
+    val both = withTimeout(5_000) { photos.rows.first { it.size == 2 } }
+    world.asset("theirs", owner = "peer")
+    assertEquals("unlocked meanwhile", listOf(world.id("a")), photos.details(both).map { it.ref.remote })
   }
 }
