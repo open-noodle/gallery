@@ -94,7 +94,10 @@ class FakeTimelines : TimelinePort {
 
   fun show(vararg photos: AssetDetails) {
     for (one in photos) this.photos[one.ref.row] = one
-    state.value = TimelineState.Ready(list(*photos.map { it.ref.row.low }.toLongArray()))
+    val shown = list(*photos.map { it.ref.row.low }.toLongArray())
+    // Videos are marked as the database marks them.
+    val flags = IntArray(photos.size) { if (photos[it].kind == AssetKind.Video) de.opennoodle.gallery.core.api.TileFlags.VIDEO else 0 }
+    state.value = TimelineState.Ready(shown.with(shown.version, shown.colors, flags))
   }
 
   override fun open(scope: TimelineScope): TimelineSource {
@@ -136,7 +139,9 @@ class FakeActions(var online: Boolean = true, var readOnly: Boolean = false) : V
   var outcome: ActOutcome = ActOutcome.Done
   override fun context(photo: AssetDetails, origin: ViewerOrigin) =
     ViewerContext(AssetFacts(photo.ref, photo.owner, photo.kind, photo.visibility, photo.deletedAt != null, photo.isFavorite, photo.stack), me, origin, isOnline = online, readOnly = readOnly)
-  override fun handles(action: ViewerAction) = action != ViewerAction.Slideshow && action != ViewerAction.Cast
+  /** Slideshow and Cast, which a slice adds, are handled once listed here. */
+  var also = emptySet<ViewerAction>()
+  override fun handles(action: ViewerAction) = action != ViewerAction.Slideshow && action != ViewerAction.Cast || action in also
   override fun handles(button: ViewerButton) = button != ViewerButton.Edit
   override fun mayFavorite(photo: AssetDetails, origin: ViewerOrigin) = photo.ref.remote != null
   override suspend fun act(act: ViewerAct, photo: AssetDetails, origin: ViewerOrigin): ActOutcome {
@@ -163,15 +168,15 @@ class FakePlaces(private val rows: () -> List<RowKey>) : PhotoPlaces {
 }
 
 /** Clips of videos that play as the test says, recording what is asked of them. Off until [on]. */
-class FakeClips : ClipSources {
+class MomentClips : ClipSources {
   var on = false
   val asked = ArrayList<String>()
-  var clip: FakeClip? = null
+  var clip: MomentClip? = null
 
-  override fun open(photo: AssetDetails, original: Boolean): Clip? = if (!on) null else FakeClip(asked).also { clip = it; asked += "open" }
+  override fun open(photo: AssetDetails, original: Boolean): Clip? = if (!on) null else MomentClip(asked).also { clip = it; asked += "open" }
 }
 
-class FakeClip(private val asked: MutableList<String>) : Clip {
+class MomentClip(private val asked: MutableList<String>) : Clip {
   var listener: Clip.Listener? = null
   override var isPlaying = false
   override var position = 0L
@@ -253,15 +258,15 @@ class FakeExtras : ViewerExtras {
   override suspend fun face(person: RemoteId, side: Int): Bitmap = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
 }
 
-class Scene(scope: CoroutineScope) {
+class Scene(scope: CoroutineScope, casting: de.opennoodle.gallery.core.api.Casting = de.opennoodle.gallery.core.api.Casting.None, given: ClipSources? = null) {
   val timelines = FakeTimelines()
   val pictures = FakePictures()
   val actions = FakeActions()
   val online = MutableStateFlow(true)
   val settings = MutableStateFlow(ViewerSettings())
-  val clips = FakeClips()
+  val clips = MomentClips()
   val extras = FakeExtras()
-  val stage = ViewerStage(scope, timelines, pictures, clips, actions, online, settings, extras) { 1080 }
+  val stage = ViewerStage(scope, timelines, pictures, given ?: clips, actions, online, settings, { 1080 }, casting, { edit -> settings.value = edit(settings.value) }, extras)
   var covers = false
   val places = FakePlaces { timelines.photos.keys.sortedBy { it.low } }
 }

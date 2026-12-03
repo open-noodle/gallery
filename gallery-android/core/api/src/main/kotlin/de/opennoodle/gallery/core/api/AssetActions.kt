@@ -50,6 +50,9 @@ enum class AssetAction {
   Troubleshoot, Share, ShareLink, Download, Delete, Favorite, Archive, RemoveFromSpaces, Tag, EditDateTime, EditLocation, Lock, Stack,
   RemoveDeviceCopy, Upload, RemoveFromSpace, RemoveFromAlbum, SetAlbumCover, Restore,
 
+  /** A quarter or half turn of the photos, keeping their other edits (Gallery's, as on the web; the Flutter app has none). */
+  Rotate,
+
   /** The picker of albums and spaces. */
   AddTo,
 }
@@ -58,7 +61,7 @@ enum class AssetAction {
 enum class ActionVerb {
   Troubleshoot, Share, ShareLink, Download, Trash, DeleteForever, DeleteFromDevice, Favorite, Unfavorite, Archive, Unarchive,
   RemoveFromSpaces, Tag, EditDateTime, EditLocation, Lock, Unlock, Stack, Unstack, RemoveDeviceCopy, Upload, RemoveFromSpace,
-  RemoveFromAlbum, SetAlbumCover, Restore, AddTo, AddToAlbum,
+  RemoveFromAlbum, SetAlbumCover, Restore, AddTo, AddToAlbum, Rotate,
 }
 
 enum class DisabledReason {
@@ -91,6 +94,8 @@ class AssetFacts(
   val isTrashed: Boolean = false,
   val isFavorite: Boolean = false,
   val stack: RemoteId? = null,
+  /** A still the server edits: not a live photo, a moving one, a GIF, an SVG or a panorama it knows by its name. */
+  val isEditableStill: Boolean = false,
 ) {
   val isServerPhoto: Boolean get() = owner != null
   val isArchived: Boolean get() = visibility == AssetVisibility.Archive
@@ -98,10 +103,16 @@ class AssetFacts(
 
   internal fun isSame(other: AssetFacts) = ref == other.ref && ref.remote == other.ref.remote && ref.device == other.ref.device &&
     owner == other.owner && kind == other.kind && visibility == other.visibility && isTrashed == other.isTrashed &&
-    isFavorite == other.isFavorite && stack == other.stack
+    isFavorite == other.isFavorite && stack == other.stack && isEditableStill == other.isEditableStill
 }
 
-fun AssetDetails.facts() = AssetFacts(ref, owner, kind, visibility, deletedAt != null, isFavorite, stack)
+fun AssetDetails.facts() = AssetFacts(ref, owner, kind, visibility, deletedAt != null, isFavorite, stack, isEditableStill)
+
+/** What the server's editor takes (`AssetService.editAsset`), as far as this phone can tell: an image that does not move. */
+val AssetDetails.isEditableStill: Boolean
+  get() = kind == AssetKind.Image && !isMotion && !isAnimated && motionVideo == null && name.substringAfterLast('.', "").lowercase() !in NOT_EDITABLE
+
+private val NOT_EDITABLE = setOf("gif", "svg", "insp")
 
 /**
  * Everything but the selection that actions depend on. What is not known is absent: no capability, no role, no preference,
@@ -168,6 +179,9 @@ private class Rule(private val selection: List<AssetFacts>, private val surface:
     AssetAction.Tag -> offer(ActionVerb.Tag, owned.takeIf { context.preferences?.tags == true })
     AssetAction.EditDateTime -> offer(ActionVerb.EditDateTime, owned)
     AssetAction.EditLocation -> offer(ActionVerb.EditLocation, owned)
+    AssetAction.Rotate -> offer(
+      ActionVerb.Rotate, owned.filter { it.isEditableStill && !it.isTrashed && !it.isLocked }.takeIf { Capability.AssetEdits in context.capabilities },
+    )
     AssetAction.Lock -> owned.filter { !it.isLocked }.let { if (it.isNotEmpty()) offer(ActionVerb.Lock, it) else offer(ActionVerb.Unlock, owned) }
     AssetAction.Stack -> stack()
     AssetAction.RemoveDeviceCopy -> offer(ActionVerb.RemoveDeviceCopy, selection.filter { it.ref.isMerged }.takeIf { context.deviceDeletion })
@@ -246,22 +260,22 @@ private val SpaceRole?.mayEdit: Boolean get() = this == SpaceRole.Editor || this
 
 private val PHOTOS = listOf(
   AssetAction.Troubleshoot, AssetAction.Share, AssetAction.ShareLink, AssetAction.Download, AssetAction.Delete, AssetAction.Favorite,
-  AssetAction.Archive, AssetAction.RemoveFromSpaces, AssetAction.Tag, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Lock,
+  AssetAction.Archive, AssetAction.RemoveFromSpaces, AssetAction.Tag, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Rotate, AssetAction.Lock,
   AssetAction.Stack, AssetAction.RemoveDeviceCopy, AssetAction.Upload, AssetAction.AddTo,
 )
 private val FAVORITES = listOf(
   AssetAction.Troubleshoot, AssetAction.Share, AssetAction.ShareLink, AssetAction.Favorite, AssetAction.Archive, AssetAction.Download,
-  AssetAction.Delete, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Lock, AssetAction.Stack, AssetAction.RemoveDeviceCopy,
+  AssetAction.Delete, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Rotate, AssetAction.Lock, AssetAction.Stack, AssetAction.RemoveDeviceCopy,
   AssetAction.AddTo,
 )
 private val ARCHIVE = listOf(
   AssetAction.Troubleshoot, AssetAction.Share, AssetAction.ShareLink, AssetAction.Archive, AssetAction.Favorite, AssetAction.Download,
-  AssetAction.Delete, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Lock, AssetAction.Stack, AssetAction.RemoveDeviceCopy,
+  AssetAction.Delete, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Rotate, AssetAction.Lock, AssetAction.Stack, AssetAction.RemoveDeviceCopy,
   AssetAction.AddTo,
 )
 private val OWN_ALBUM = listOf(
   AssetAction.Troubleshoot, AssetAction.Share, AssetAction.ShareLink, AssetAction.Archive, AssetAction.Favorite, AssetAction.Download,
-  AssetAction.Delete, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Lock, AssetAction.Stack, AssetAction.RemoveDeviceCopy,
+  AssetAction.Delete, AssetAction.EditDateTime, AssetAction.EditLocation, AssetAction.Rotate, AssetAction.Lock, AssetAction.Stack, AssetAction.RemoveDeviceCopy,
   AssetAction.RemoveFromAlbum, AssetAction.SetAlbumCover, AssetAction.AddTo,
 )
 private val OTHERS_ALBUM = listOf(

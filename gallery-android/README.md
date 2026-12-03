@@ -403,6 +403,31 @@ moment seen before opens offline; the rest says it needs the server. `ExtrasCont
 - **A person's page**: `PersonVideos` lists their videos; one opens with `ViewerStage.open(…, person =)`, their moments open and the
   video goes to the starred one.
 
+## Editor
+
+`core:rest`'s `editor` package holds all of it but the pages. Crop, mirror and turn are Immich's (`/assets/{id}/edits`, from 2.6.0 or
+where `AssetEditsV1` is declared); colours (`/adjust`) and trims (`/trim`) are Gallery's side tables, from 5.11.1 only, because an older
+Gallery kept trims as an action of `asset_edit` and every installed app fails its sync on an action it cannot decode. Only those three
+actions are ever sent (`EditAction.wire`), and a photo whose edits hold one of a kind this app does not know keeps them: crop and turn are
+then not offered (`TransformEdits.of` is null). `EditorServer` and `EditTools` say who gets what: the owner's own stills and videos of two
+seconds, as appendix B has edits.
+
+- `Orientation` is one of the eight a photo can have, so any list of mirrors and turns compares by what it does; `CropFrame` is the crop
+  as seen and dragged, in pixels of the photo as seen. `AdjustPixels` draws colours as the server saves them (each step clamped, as the
+  web's CSS filters), within one step of its values; `AdjustRenderer` runs it off the main thread into two bitmaps that take turns.
+- `EditSession` reads, keeps the undo history (`EditHistory`: a drag is one step) and saves in the server's order: colours, then crop and
+  turn once the server has drawn those (the sync's `edited`), so two jobs never draw one photo at once; a trim on its own. What was saved
+  before a failure is not sent again. Its `Kept` form survives the process.
+- `Rotations` turns a selection, keeping each photo's crop and mirror (`AssetAction.Rotate`, Gallery's: the Flutter app has none).
+- `feature:editor`: `EditorStage` lies over the viewer in `ShellContent.over` and is kept across process death; `EditorPorts` is the
+  app's (`app/Editor.kt`): the unedited preview (`edited=false`), the original video for trimming, the session's calls. Offline the
+  viewer's Edit is dimmed and the editor does not open; a server lost while it is open holds Save and keeps the changes. Saved edits
+  reach the grid and the viewer through the sync, which stores the edit's event (`AssetEditReadyV2`) with the asset's new thumbhash.
+
+`GNA_SET=… GNA_PORT_OFFSET=… tools/record_editor.py` records what the three servers answer: `contracts/editor`, for `EditContractTest`.
+`bench`'s `EditorTest` runs it on an emulator against them; `bench/host`'s `EditorBench` has the scenes `editor colors`, `editor crop` and
+`editor turn`.
+
 ## Widgets
 
 `feature:widget`: `WidgetRefresher` chooses a photo from what was synced (`WidgetPhotos`), asks the server whether it may still be
@@ -413,6 +438,22 @@ without the system's network constraint, which asks for the internet. The names 
 
 `./gradlew :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.app.WidgetOnDeviceTest`
 binds them as a launcher does, on an emulator where nobody is signed in.
+
+## Slideshow and cast
+
+`ViewerStage.play(scope, from)` plays any `TimelineScope` over everything (`SlideshowOverlay`): from the viewer's menu, an album's bar
+and an album's selection. `SlideClock` is Flutter's controller (a video plays to its end, its time only watches for a stall) with time
+given by the caller; `SlideOrder` is forward, backward or shuffle (each slide once per round, seeded, so process death keeps the order).
+`OpenShow` is what survives process death. Settings: `ViewerSettings.slideshow`, drawn by `SlideshowOptions` in Viewer settings and in
+the slideshow's own sheet.
+
+`Casting` (core:api) is the port; `app/cast` speaks Google Cast's channel itself, as Flutter's `cast` package does: mDNS
+`_googlecast._tcp` (`CastNsd`), TLS to the receiver (`CastTls`, unchecked, as Flutter), the default media receiver `CC1AD845`. No
+Google library, so no licence or Play services: a build for F-Droid keeps it, and `-Pgallery.cast=false` builds `Casting.None`, which
+hides every way in. The receiver fetches each photo itself with `apiKey=` of a key that may only view and download photos
+(`core:rest` `CastKeys`), made when the first photo is cast and deleted when casting ends; one an ended process left is deleted at the
+next start of that account (`ServerCastMedia`). Flutter sends `sessionKey=` of a new 15-minute session instead (`CastKeysEndToEndTest`
+shows what that session can do). Tests: `FakeReceiver` is a television over TLS that can fetch what it is sent.
 
 ## Addresses, and the rest of the settings
 

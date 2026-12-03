@@ -46,6 +46,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.ViewerSettings
 import de.opennoodle.gallery.ui.design.strings.S
@@ -118,7 +119,9 @@ internal fun VideoLayer(
   faceBox: FaceBox? = null,
 ) {
   val isFilm = photo.isVideo()
-  val wanted = isSettled && m.landed && !m.isClosing && (isFilm || motionPlaying)
+  // A television plays it instead (`video_viewer.widget.dart`: no player while casting).
+  val cast by stage.casting.state.collectAsStateWithLifecycle()
+  val wanted = isSettled && m.landed && !m.isClosing && (isFilm || motionPlaying) && !(isFilm && cast.isConnected && photo.ref.remote != null)
   if (!wanted) return
   val clip = remember(photo.ref, settings.originalVideo, online) { stage.clips.open(photo, settings.originalVideo && isFilm) }
   if (clip == null) return

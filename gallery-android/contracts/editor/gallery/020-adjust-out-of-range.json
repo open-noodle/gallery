@@ -1,0 +1,30 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000003/adjust",
+    "body": {
+      "exposure": 101,
+      "contrast": 0,
+      "saturation": 0,
+      "invert": false
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Validation failed",
+      "errors": [
+        {
+          "origin": "number",
+          "code": "too_big",
+          "maximum": 100,
+          "inclusive": true,
+          "path": [
+            "exposure"
+          ],
+          "message": "Too big: expected number to be <=100"
+        }
+      ]
+    }
+  }
+}

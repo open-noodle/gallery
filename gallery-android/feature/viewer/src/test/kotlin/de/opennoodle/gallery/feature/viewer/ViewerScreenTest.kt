@@ -39,11 +39,14 @@ class ViewerScreenTest {
 
   private lateinit var scene: Scene
 
+  private val casting = FakeCasting()
+  private var clips: ClipSources = ClipSources.None
+
   private fun show(vararg photos: de.opennoodle.gallery.core.api.AssetDetails, open: Long = photos.first().ref.row.low, origin: ViewerOrigin = ViewerOrigin.Main, fromTile: Boolean = true, prepare: Scene.() -> Unit = {}) {
     compose.setContent {
       val scope = rememberCoroutineScope()
       Window {
-        val made = androidx.compose.runtime.remember { Scene(scope).also { scene = it } }
+        val made = androidx.compose.runtime.remember { Scene(scope, casting, clips).also { scene = it } }
         ViewerOverlay(made.stage, { made.covers = it })
       }
     }
@@ -222,6 +225,67 @@ class ViewerScreenTest {
     compose.onNodeWithTag("viewer-undo").performClick()
     compose.waitForIdle()
     assertTrue(undone)
+  }
+
+  @Test
+  fun `the slideshow starts at the open photo, over the viewer`() {
+    show(photo(1), photo(2), open = 2) { actions.also = setOf(ViewerAction.Slideshow) }
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.onNodeWithTag("menu:Slideshow").performClick()
+    compose.waitForIdle()
+    assertEquals(TimelineScope.Main(), scene.stage.show?.scope)
+    assertEquals(row(2), scene.stage.show?.row)
+    assertTrue("nothing went to the app", scene.actions.acts.isEmpty())
+  }
+
+  @Test
+  fun `cast lists the screens, and once connected the screen follows the photo that is open`() {
+    show(photo(1), photo(2)) { actions.also = setOf(ViewerAction.Cast) }
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.onNodeWithTag("menu:Cast").performClick()
+    compose.onNodeWithTag("cast-dialog").assertIsDisplayed()
+    compose.onNodeWithText("Living room").performClick()
+    compose.waitForIdle()
+    assertTrue(casting.state.value.isConnected)
+    compose.onNodeWithTag("cast-close").performClick()
+    compose.waitForIdle()
+    assertEquals(listOf(row(1)), casting.shown.map { it.ref.row })
+    compose.onNodeWithTag("viewer-pages").performTouchInput { swipeLeft() }
+    compose.waitForIdle()
+    assertEquals(listOf(row(1), row(2)), casting.shown.map { it.ref.row })
+  }
+
+  @Test
+  fun `while casting a video plays on the television and not here, with its controls`() {
+    val made = FakeClips()
+    clips = made
+    casting.state.value = de.opennoodle.gallery.core.api.CastState(de.opennoodle.gallery.core.api.CastPhase.Connected, de.opennoodle.gallery.core.api.CastReceiver("tv", "Living room"))
+    show(photo(1, kind = AssetKind.Video))
+    compose.waitForIdle()
+    assertEquals(listOf(row(1)), casting.shown.map { it.ref.row })
+    assertTrue("nothing plays here", made.made.isEmpty())
+    compose.onNodeWithTag("viewer-pages").performTouchInput { click(center) }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.onNodeWithTag("cast-controls").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a photo only this phone has is not cast, and that is said`() {
+    casting.state.value = de.opennoodle.gallery.core.api.CastState(de.opennoodle.gallery.core.api.CastPhase.Connected, de.opennoodle.gallery.core.api.CastReceiver("tv", "Living room"))
+    show(photo(1, remote = false, device = true))
+    compose.onNodeWithText("Unable to cast an asset that is not uploaded to the server").assertIsDisplayed()
+    assertTrue(casting.shown.isEmpty())
+  }
+
+  @Test
+  fun `without the server there is nothing to cast to, and it says so`() {
+    show(photo(1)) {
+      actions.also = setOf(ViewerAction.Cast)
+      actions.online = false
+      online.value = false
+    }
+    compose.onNodeWithTag("viewer-menu").performClick()
+    compose.onNodeWithTag("menu:Cast").assertIsNotEnabled()
   }
 
   @Test

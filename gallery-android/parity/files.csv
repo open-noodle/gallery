@@ -202,7 +202,7 @@ mobile/test/presentation/pages/drift_favorite_page_test.dart,05c1e3d10a60,databa
 mobile/test/presentation/pages/drift_people_collection_test.dart,68950f162b0b,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest"
 mobile/test/presentation/pages/drift_remote_album_page_test.dart,6ee9700abeeb,database,17,ported,,kotlin_test: AlbumPageTest
 mobile/test/presentation/pages/library_page_test.dart,34bbb251145c,widget,20,changed,"Albums is a shelf of its own slice (17), registered in LibrarySlots; Library leads with it where Spaces is in the dock",kotlin_test: LibraryPageTest
-mobile/test/presentation/pages/slideshow_page_test.dart,f712b8ab3bd7,widget,37,todo,,
+mobile/test/presentation/pages/slideshow_page_test.dart,f712b8ab3bd7,widget,37,ported,,"kotlin_test: SlideshowScreenTest, SlideshowTest; not ported: the loading spinner of a slide not yet read (a slide shows its color, then its picture)"
 mobile/test/presentation/pages/space_album_detail_page_test.dart,e15aa623f4d5,widget,19,ported,,kotlin_test: SpacePagesTest
 mobile/test/presentation/pages/space_albums_link_wiring_test.dart,13a033833770,database,19,ported,,kotlin_test: SpacePagesTest
 mobile/test/presentation/pages/space_albums_page_test.dart,7db017e340fc,database,19,ported,,kotlin_test: SpacePagesTest
@@ -237,7 +237,7 @@ mobile/test/presentation/widgets/people/person_edit_birthday_modal_test.dart,d17
 mobile/test/presentation/widgets/people/person_edit_modals_refresh_test.dart,8395a7244d99,widget,22,ported,,"kotlin_test: PeopleTest, PeopleScreenTest, PersonScreenTest"
 mobile/test/presentation/widgets/remote_album/album_option_widget_test.dart,a29affb58e66,widget,17,ported,,kotlin_test: AlbumPageTest
 mobile/test/presentation/widgets/search/quick_date_picker_test.dart,02e9f53ed94a,widget,21,todo,,
-mobile/test/presentation/widgets/slideshow/slideshow_controller_test.dart,7dd0fb54891e,widget,37,todo,,
+mobile/test/presentation/widgets/slideshow/slideshow_controller_test.dart,7dd0fb54891e,widget,37,ported,,kotlin_test: SlideshowTest
 mobile/test/presentation/widgets/spaces/space_album_bottom_sheet_test.dart,ad0388d4c624,widget,19,ported,,kotlin_test: SpacePagesTest
 mobile/test/presentation/widgets/spaces/space_album_empty_state_test.dart,984a0ecf103a,widget,19,ported,,kotlin_test: SpacePagesTest
 mobile/test/presentation/widgets/spaces/space_album_folder_card_test.dart,19e19b8975ee,widget,19,ported,,kotlin_test: SpacePagesTest
@@ -323,10 +323,10 @@ mobile/test/services/view_intent_service_test.dart,d1b7e135b514,service,31,porte
 mobile/test/unit/presentation/actions/album_action_test.dart,890e542d9539,widget,17,ported,,see cases
 mobile/test/unit/presentation/actions/archive_action_test.dart,c559ea4fce1e,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart,504b205412d5,widget,16,ported,,kotlin_test: EligibilityTest
-mobile/test/unit/presentation/actions/cast_action_test.dart,4956e97a0d7b,widget,37,todo,,
+mobile/test/unit/presentation/actions/cast_action_test.dart,4956e97a0d7b,widget,37,ported,,"kotlin_test: ShellTest, ViewerScreenTest, CastClientTest"
 mobile/test/unit/presentation/actions/delete_action_test.dart,31fa632f90e8,widget,16,ported,,see cases; device deletion is 16d
 mobile/test/unit/presentation/actions/download_tag_action_test.dart,5680b3ff38ec,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest, TransferTest; removing a tag from its chip 23"
-mobile/test/unit/presentation/actions/edit_action_test.dart,150055a598b2,widget,34,todo,,
+mobile/test/unit/presentation/actions/edit_action_test.dart,150055a598b2,widget,34,ported,,see cases; date and location are slices 23 and 24
 mobile/test/unit/presentation/actions/favorite_action_test.dart,d2c2c9824825,widget,16,ported,,see cases
 mobile/test/unit/presentation/actions/lock_action_test.dart,2c4e9a508571,widget,30,ported,,see cases
 mobile/test/unit/presentation/actions/open_in_browser_action_test.dart,c546b59638ae,widget,16,ported,,kotlin_test: EligibilityTest
@@ -349,7 +349,7 @@ mobile/test/unit/services/gallery_permission_service_test.dart,3074e906ae5c,serv
 mobile/test/unit/services/hash_service_test.dart,ce446868be23,service,7,ported,,kotlin_test: HasherTest
 mobile/test/unit/services/remote_album_service_test.dart,0278a51fff4d,service,17,ported,,kotlin_test: MutationConformance
 mobile/test/unit/utils/asset_filter_test.dart,035768c28397,pure,16,ported,,kotlin_test: EligibilityTest
-mobile/test/unit/utils/editor_test.dart,003763f000de,pure,34,todo,,
+mobile/test/unit/utils/editor_test.dart,003763f000de,pure,34,ported,,kotlin_test: EditsTest
 mobile/test/unit/utils/isolate_worker_test.dart,0112606ffe8f,pure,6,na,"Dart isolate pool: coroutines, ended with the session (SessionManagerTest)",
 mobile/test/unit/utils/option_test.dart,a7ba8a0f7c54,pure,2,todo,,
 mobile/test/unit/utils/semver_test.dart,a844d599383e,pure,5,ported,,"kotlin_test: ServerFactsTest; difference types are slice 12, in cases.csv"

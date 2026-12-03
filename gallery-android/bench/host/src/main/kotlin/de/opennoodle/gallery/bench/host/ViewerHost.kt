@@ -79,8 +79,8 @@ class ViewerHost(activity: ComponentActivity, stage: FrameLayout, private val gr
   val viewer = ViewerStage(
     scope, timelines,
     { photo, purpose, side -> images.loader.load(ImageRequest(ImageSubject.Photo.of(photo), purpose, side)).let { ViewerPicture(it.picture, it.isExact) } },
-    ClipSources.None, Owner, MutableStateFlow(true), MutableStateFlow(ViewerSettings()), Depths,
-  ) { min(metrics.widthPixels, metrics.heightPixels) }
+    ClipSources.None, Owner, MutableStateFlow(true), MutableStateFlow(ViewerSettings()), screenSide = { min(metrics.widthPixels, metrics.heightPixels) }, extras = Depths,
+  )
 
   /** The viewer's Spatial button, beside its menu at the top end, in pixels of the window (`ViewerChrome`'s top bar). */
   fun spatialButton(): Point {

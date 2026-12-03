@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.Casting
 import de.opennoodle.gallery.core.api.IndexSnapshot
 import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.TimelineScope
@@ -37,10 +38,14 @@ class ViewerStage(
   internal val actions: ViewerActions,
   internal val isOnline: StateFlow<Boolean>,
   internal val settings: StateFlow<ViewerSettings>,
-  /** Spatial Scene and people's moments in videos (slice 38). */
-  internal val extras: ViewerExtras = ViewerExtras.None,
   /** The shorter side of the screen in pixels, for the size of a preview. */
   internal val screenSide: () -> Int,
+  /** Photos on a television; [Casting.None] in a build without it. */
+  val casting: Casting = Casting.None,
+  /** Changes what the user chose, from the slideshow's own settings. */
+  internal val changeSettings: ((ViewerSettings) -> ViewerSettings) -> Unit = {},
+  /** Spatial Scene and people's moments in videos (slice 38). */
+  internal val extras: ViewerExtras = ViewerExtras.None,
 ) {
   /** The open photo; null when the viewer is closed. */
   var opened by mutableStateOf<OpenPhoto?>(null)
@@ -98,6 +103,44 @@ class ViewerStage(
   internal fun moved(row: RowKey) {
     val now = opened ?: return
     if (now.row != row) opened = now.copy(row = row)
+  }
+
+  // ---- the slideshow, over the viewer and everything else
+
+  /** The slideshow that plays; null when none does. */
+  var show by mutableStateOf<OpenShow?>(null)
+    private set
+
+  /** Counts slideshows, so that one started twice is two. */
+  internal var showVisit by mutableStateOf(0)
+    private set
+
+  /** Plays the photos of [scope] one after another, from [from] or from the first. */
+  fun play(scope: TimelineScope, from: RowKey? = null) {
+    showVisit++
+    show = OpenShow(scope, from, seed = kotlin.random.Random.nextLong())
+  }
+
+  /** What [show] last was, after the process was ended. */
+  fun restoreShow(saved: OpenShow?) {
+    if (saved == null || show != null) return
+    showVisit++
+    show = saved
+  }
+
+  /** At once: the user left it, or the session ended. */
+  fun stopShow() {
+    show = null
+  }
+
+  internal fun showMoved(row: RowKey?, round: Int, paused: Boolean) {
+    val now = show ?: return
+    val next = now.copy(row = row, round = round, paused = paused)
+    if (next != now) show = next
+  }
+
+  internal fun showEnded(visit: Int) {
+    if (visit == showVisit) stopShow()
   }
 
   // ---- what a finger on a tile prepares

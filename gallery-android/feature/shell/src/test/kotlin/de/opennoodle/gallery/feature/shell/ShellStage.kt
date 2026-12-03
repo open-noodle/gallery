@@ -119,6 +119,8 @@ class ShellStage {
   var grouping by mutableStateOf<FakeGrouping?>(FakeGrouping())
   var display by mutableStateOf<DisplayOptions?>(null)
   var accounts = 0
+  var castingTo by mutableStateOf<String?>(null)
+  var casts = 0
 
   /** Something over everything. Null: there is nothing. */
   var over by mutableStateOf<OverHost?>(null)
@@ -140,6 +142,9 @@ class ShellStage {
     override fun toggleReadOnly() {
       readOnly = !readOnly
       if (readOnly) navigation = navigation.readOnly()
+    }
+    override fun openCast() {
+      casts++
     }
   }
 
@@ -167,7 +172,7 @@ class ShellStage {
 
   @Composable
   fun Show() = Shell(
-    ShellState(navigation, capabilities, Policy(readOnly = readOnly), spacesInDock, connection, syncing, AccountMark("Anna", "pink", null, backup, hasNotice)),
+    ShellState(navigation, capabilities, Policy(readOnly = readOnly), spacesInDock, connection, syncing, AccountMark("Anna", "pink", null, backup, hasNotice), castingTo),
     ShellContent(
       pages, if (hasSearch) SearchPage { Box(Modifier.fillMaxSize().testTag("search").background(MaterialTheme.colorScheme.surface)) } else null,
       over = { host ->

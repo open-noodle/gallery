@@ -130,6 +130,7 @@ data class ServerFacts(
       if (Capability.SharedSpaces in this && version >= ServerVersion(5, 5, 0)) add(Capability.SpaceLinks)
       if (features.dataSaverVideo == true) add(Capability.DataSaverVideo)
       if (features.spatialScene == true) add(Capability.SpatialScene)
+      if (declared?.contains("AssetEditsV1") ?: (version >= ServerVersion(2, 6, 0))) add(Capability.AssetEdits)
     }
     return Capabilities(available, loaded = true)
   }
