@@ -1,20 +1,13 @@
 package de.opennoodle.gallery.feature.actions
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -26,15 +19,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetAction
 import de.opennoodle.gallery.core.api.ShareQuality
+import androidx.compose.material3.ExperimentalMaterial3Api
+import de.opennoodle.gallery.ui.design.components.ChoiceSheet
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.Sheet
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
@@ -75,7 +69,7 @@ fun ActionQuestions(actions: SelectionActions) {
     is Question.Trash -> Confirm(
       tr(S.control_bottom_app_bar_trash_from_immich),
       "${tr(S.actions_trash_text, "count" to question.count)} ${tr(S.actions_device_copies_stay, "count" to question.copiesStay)}",
-      tr(S.trash), { actions.answer(yes = true) }, { actions.answer(yes = false) },
+      tr(S.trash), { actions.answer(yes = true) }, { actions.answer(yes = false) }, danger = true,
     )
     is Question.DeleteForever -> Confirm(
       tr(S.delete_dialog_title),
@@ -83,7 +77,7 @@ fun ActionQuestions(actions: SelectionActions) {
         tr(S.actions_delete_forever_text, "count" to question.count),
         question.copiesStay.takeIf { it > 0 }?.let { tr(S.actions_device_copies_stay, "count" to it) },
       ).joinToString(" "),
-      tr(S.delete_permanently), { actions.answer(yes = true) }, { actions.answer(yes = false) },
+      tr(S.delete_permanently), { actions.answer(yes = true) }, { actions.answer(yes = false) }, danger = true,
     )
     is Question.Quality -> Quality(question.choices, { actions.answer(yes = true, it) }) { actions.answer(yes = false) }
     null -> Unit
@@ -94,45 +88,32 @@ fun ActionQuestions(actions: SelectionActions) {
 private const val QUALITY = "quality"
 private const val DELETE = "delete"
 
+/** Choosing from a list: a sheet (spec "Modals"). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Quality(choices: List<ShareQuality>, onChoose: (ShareQuality) -> Unit, onDismiss: () -> Unit) {
-  AlertDialog(
-    onDismiss, { TextButton(onDismiss, Modifier.testTag("other")) { Text(tr(S.cancel)) } },
-    Modifier.semantics { testTagsAsResourceId = true }.testTag("quality"),
-    title = { Text(tr(S.select_quality)) },
-    text = {
-      Column {
-        for (quality in choices) {
-          Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag("quality:$quality").clickable(role = Role.Button) { onChoose(quality) },
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Icon(if (quality == ShareQuality.Original) ActionIcons.Original else ActionIcons.Preview, null, Modifier.size(24.dp))
-            Text(tr(if (quality == ShareQuality.Original) S.share_original else S.share_preview), Modifier.padding(start = 16.dp))
-          }
-        }
-      }
-    },
+  val original = tr(S.share_original)
+  val preview = tr(S.share_preview)
+  ChoiceSheet(
+    tr(S.select_quality), choices, { if (it == ShareQuality.Original) original else preview }, onChoose, onDismiss, Modifier.testTag("quality"),
+    tag = { "$it" }, icon = { if (it == ShareQuality.Original) ActionIcons.Original else ActionIcons.Preview },
   )
 }
 
+/** What is being made ready to share, and the way out of it. Going away calls it off. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Preparing(fraction: Float?, onCancel: () -> Unit) {
-  AlertDialog(
-    onCancel, {}, Modifier.semantics { testTagsAsResourceId = true }.testTag("preparing"),
-    dismissButton = { TextButton(onCancel, Modifier.testTag("cancel")) { Text(tr(S.cancel)) } },
-    text = {
-      Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-        Text(tr(S.share_dialog_preparing), Modifier.padding(bottom = 12.dp))
-        if (fraction == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-        else {
-          LinearProgressIndicator({ fraction.coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
-          Text("${(fraction.coerceIn(0f, 1f) * 100).toInt()}%", Modifier.padding(top = 8.dp))
-        }
+  Sheet(tr(S.share_dialog_preparing), onCancel, Modifier.testTag("preparing")) {
+    Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+      if (fraction == null) LinearProgressIndicator(Modifier.fillMaxWidth())
+      else {
+        LinearProgressIndicator({ fraction.coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
+        Text("${(fraction.coerceIn(0f, 1f) * 100).toInt()}%", Modifier.padding(top = 8.dp))
       }
-    },
-    properties = DialogProperties(dismissOnClickOutside = false),
-  )
+    }
+    QuietButton(tr(S.cancel), "cancel", Modifier.align(Alignment.End), onClick = onCancel)
+  }
 }
 
 /** What is said after an action, in [host]; an undo where it can be. */

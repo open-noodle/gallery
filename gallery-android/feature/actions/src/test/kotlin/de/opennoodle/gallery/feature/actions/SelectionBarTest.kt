@@ -33,6 +33,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -51,7 +52,12 @@ class SelectionBarTest {
   fun end() = scope.cancel()
 
   private fun show(stage: Stage): Stage {
-    compose.setContent { Themed { Box(Modifier.fillMaxSize().testTag("page")) { SelectionActionsLayer(stage.actions, bottom = androidx.compose.ui.unit.Dp(80f)) } } }
+    compose.setContent {
+      Themed {
+        scheme = androidx.compose.material3.MaterialTheme.colorScheme
+        Box(Modifier.fillMaxSize().testTag("page")) { SelectionActionsLayer(stage.actions, bottom = androidx.compose.ui.unit.Dp(80f)) }
+      }
+    }
     return stage
   }
 
@@ -59,6 +65,17 @@ class SelectionBarTest {
     Stage(scope, photos.toList(), surface, context(online = online))
 
   private fun node(tag: String) = compose.onNodeWithTag(tag, useUnmergedTree = true)
+
+  private lateinit var scheme: androidx.compose.material3.ColorScheme
+
+  /** The colour of the words inside [tag]. */
+  private fun ink(tag: String): androidx.compose.ui.graphics.Color {
+    val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+    compose.onAllNodes(androidx.compose.ui.test.hasAnyAncestor(androidx.compose.ui.test.hasTestTag(tag)), useUnmergedTree = true)
+      .fetchSemanticsNodes().first { androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult in it.config }
+      .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(results)
+    return results.single().layoutInput.style.color
+  }
   private fun text(text: String) = compose.onNodeWithText(text, substring = true, useUnmergedTree = true)
 
   @Test
@@ -78,6 +95,11 @@ class SelectionBarTest {
     show(stage(Photo(), Photo()))
     node("action:more").performClick()
     for (name in listOf("Download", "Stack", "Archive")) text(name).assertIsDisplayed()
+    assertEquals("what removes is red", scheme.error, ink("sheet:${AssetAction.Delete}"))
+    assertNotEquals(scheme.error, ink("sheet:${AssetAction.Archive}"))
+    val first = compose.onNodeWithTag("sheet:${AssetAction.Share}").fetchSemanticsNode().boundsInRoot
+    val trash = compose.onNodeWithTag("sheet:${AssetAction.Delete}").fetchSemanticsNode().boundsInRoot
+    assertTrue("trash last in its group: $first, $trash", first.bottom <= trash.top)
   }
 
   @Test
@@ -95,6 +117,7 @@ class SelectionBarTest {
     val stage = show(stage(Photo(device = true), Photo()))
     node("action:${AssetAction.Delete}").performClick()
     text("2 photos go to the trash on your server. The copy on this phone stays.").assertIsDisplayed()
+    assertEquals("the verb removes: red", scheme.error, ink("confirm"))
     node("confirm").performClick()
     assertTrue((stage.mutations.started.single() as Mutation.Trash).deviceCopies.isEmpty())
     text("The copy on this phone stays.").assertIsDisplayed()
@@ -106,6 +129,7 @@ class SelectionBarTest {
     node("action:${AssetAction.Delete}").performClick()
     text("1 photo is deleted from your server for good. This cannot be undone. The copy on this phone stays.").assertIsDisplayed()
     compose.onAllNodesWithTag("confirm").assertCountEquals(1)
+    assertEquals("the verb removes: red", scheme.error, ink("confirm"))
     compose.onNodeWithText("from your device", substring = true).assertDoesNotExist()
   }
 
@@ -143,7 +167,7 @@ class SelectionBarTest {
   fun `a long press on share asks which copy`() {
     val stage = show(stage(Photo()))
     node("action:${AssetAction.Share}").performTouchInput { longClick() }
-    node("quality:${ShareQuality.Preview}").performClick()
+    node("choice:${ShareQuality.Preview}").performClick()
     assertEquals(ShareQuality.Preview, stage.transfers.shared.single().second)
   }
 

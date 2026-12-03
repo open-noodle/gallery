@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -24,13 +23,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -49,17 +46,22 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.AssetAction
+import de.opennoodle.gallery.core.api.ActionVerb
 import de.opennoodle.gallery.core.api.DisabledReason
 import de.opennoodle.gallery.core.api.Eligibility
 import de.opennoodle.gallery.core.api.SelectionState
+import androidx.compose.material3.HorizontalDivider
+import de.opennoodle.gallery.ui.design.components.ActionRow
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.Notice
+import de.opennoodle.gallery.ui.design.components.Sheet
+import de.opennoodle.gallery.ui.design.components.ToastHost
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
@@ -88,7 +90,7 @@ fun BoxScope.SelectionActionsLayer(
   ActionMessages(actions, messages)
   SelectionBar(actions, Modifier.align(Alignment.BottomCenter).then(modifier))
   ActionQuestions(actions)
-  androidx.compose.material3.SnackbarHost(
+  ToastHost(
     messages,
     Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (selected.isEmpty) bottom else BAR_HEIGHT).testTag("action-messages"),
   )
@@ -114,7 +116,7 @@ fun SelectionBar(actions: SelectionActions, modifier: Modifier = Modifier) {
     val (state, shown) = kept[0] ?: return@AnimatedVisibility
     Bar(actions, state, shown, offered == null, busy) { sheet = true }
   }
-  if (sheet && !selected.isEmpty) Sheet(actions, selected, offered.orEmpty(), busy) { sheet = false }
+  if (sheet && !selected.isEmpty) ActionSheet(actions, selected, offered.orEmpty(), busy) { sheet = false }
   else if (sheet) sheet = false
 }
 
@@ -127,7 +129,7 @@ private fun Bar(
   val offline = offered.any { (it.second as? Eligibility.Disabled)?.reason == DisabledReason.Offline }
   Surface(
     Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp).widthIn(max = 480.dp).testTag("selection-bar"),
-    RoundedCornerShape(34.dp), colors.surfaceContainerHigh, shadowElevation = 10.dp, border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .35f)),
+    MaterialTheme.shapes.large, colors.surfaceContainerHigh, shadowElevation = 10.dp, border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .35f)),
   ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
       if (offline) OfflineNote(Modifier.padding(start = 18.dp, end = 18.dp, top = 12.dp))
@@ -136,7 +138,7 @@ private fun Bar(
         Row(Modifier.padding(start = 8.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
           for ((action, eligibility) in quick) {
             val face = faceOf(eligibility.verb ?: continue)
-            Button(action, face.icon, tr(face.label), eligibility, busy, actions)
+            BarButton(action, face.icon, tr(face.label), eligibility, busy, actions)
           }
           if (offered.size > quick.size) Plain(ActionIcons.More, tr(S.more), "action:more", enabled = true, why = null, onClick = onMore)
         }
@@ -171,7 +173,7 @@ private fun Count(count: Int, working: Boolean, onClear: () -> Unit) {
 }
 
 @Composable
-private fun Button(action: AssetAction, icon: ImageVector, label: String, eligibility: Eligibility, busy: Boolean, actions: SelectionActions) {
+private fun BarButton(action: AssetAction, icon: ImageVector, label: String, eligibility: Eligibility, busy: Boolean, actions: SelectionActions) {
   val why = (eligibility as? Eligibility.Disabled)?.reason?.let { reasonOf(it) }
   val enabled = eligibility is Eligibility.Enabled && !busy
   Plain(icon, label, "action:$action", enabled, why, onLong = if (action == AssetAction.Share) ({ actions.runChoosing(action) }) else null) { actions.run(action) }
@@ -215,27 +217,25 @@ private fun OfflineNote(modifier: Modifier = Modifier) {
 /** Every action with its name, in groups. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Sheet(actions: SelectionActions, selected: SelectionState, offered: List<Pair<AssetAction, Eligibility>>, busy: Boolean, onClose: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  // A sheet is a window of its own and does not inherit it.
-  ModalBottomSheet(onClose, Modifier.semantics { testTagsAsResourceId = true }.testTag("action-sheet"), rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = colors.surfaceContainerLow) {
-    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp)) {
-      Text(
-        tr(S.selected_count, "count" to selected.size), Modifier.padding(start = 4.dp, bottom = 12.dp).semantics { heading() },
-        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold,
-      )
-      if (offered.any { (it.second as? Eligibility.Disabled)?.reason == DisabledReason.Offline }) OfflineNote(Modifier.padding(start = 4.dp, bottom = 14.dp))
+private fun ActionSheet(actions: SelectionActions, selected: SelectionState, offered: List<Pair<AssetAction, Eligibility>>, busy: Boolean, onClose: () -> Unit) {
+  Sheet(tr(S.selected_count, "count" to selected.size), onClose, Modifier.testTag("action-sheet"), rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
+      if (offered.any { (it.second as? Eligibility.Disabled)?.reason == DisabledReason.Offline }) {
+        Notice(tr(S.backup_verify_offline), Modifier.testTag("sheet-offline-note"), warning = false)
+      }
       val groups = offered.groupBy { (_, it) -> it.verb?.let(::faceOf)?.group ?: 0 }.toSortedMap()
       for ((_, rows) in groups) {
-        Column(Modifier.padding(bottom = 10.dp).fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(colors.surfaceContainerHigh)) {
-          for ((action, eligibility) in rows) {
-            val face = faceOf(eligibility.verb ?: continue)
+        // What removes comes last in its group, after a divider, in red.
+        val ordered = rows.filter { (_, it) -> it.verb != null }.sortedBy { (_, it) -> it.verb in removing }
+        Group {
+          ordered.forEachIndexed { i, (action, eligibility) ->
+            val verb = eligibility.verb ?: return@forEachIndexed
+            val face = faceOf(verb)
             val why = (eligibility as? Eligibility.Disabled)?.reason?.let { reasonOf(it) }
             val enabled = eligibility is Eligibility.Enabled && !busy
-            de.opennoodle.gallery.ui.design.components.ActionRow(
-              face.icon, tr(face.label), "sheet:$action", Modifier.semantics { if (why != null) stateDescription = why }, sub = why, enabled = enabled,
-              tint = if (face.icon == ActionIcons.DeleteForever || face.icon == ActionIcons.Trash) colors.error else androidx.compose.ui.graphics.Color.Unspecified,
-            ) {
+            val danger = verb in removing
+            if (danger && i > 0 && ordered[i - 1].second.verb !in removing) HorizontalDivider()
+            ActionRow(face.icon, tr(face.label), "sheet:$action", Modifier.semantics { if (why != null) stateDescription = why }, sub = why, enabled = enabled, danger = danger) {
               onClose()
               actions.run(action)
             }
@@ -245,3 +245,9 @@ private fun Sheet(actions: SelectionActions, selected: SelectionState, offered: 
     }
   }
 }
+
+/** What takes photos away from somewhere: red (spec "Colour"). */
+private val removing = setOf(
+  ActionVerb.Trash, ActionVerb.DeleteForever, ActionVerb.DeleteFromDevice, ActionVerb.RemoveFromSpaces, ActionVerb.RemoveFromSpace, ActionVerb.RemoveFromAlbum,
+  ActionVerb.RemoveDeviceCopy,
+)
