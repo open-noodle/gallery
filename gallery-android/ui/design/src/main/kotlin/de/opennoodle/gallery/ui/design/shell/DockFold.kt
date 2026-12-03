@@ -26,6 +26,9 @@ class DockFold(private val density: Float) {
   var folded by mutableStateOf(false)
     private set
 
+  /** While set, a page's top does not unfold it: one composed ahead and unseen says where its top is, which is not the shown page's. */
+  var isHeld = false
+
   /** Travel in the present direction. A jittery finger does not flap the dock. */
   private var run = 0f
 
@@ -38,6 +41,11 @@ class DockFold(private val density: Float) {
     if (atEnd || by == 0f) return
     run = if (run * by < 0) by else run + by
     if (run > TRAVEL * density) folded = true else if (run < -TRAVEL * density) folded = false
+  }
+
+  /** A page is at its top: unfolds, unless that page is composed ahead and unseen ([isHeld]). */
+  fun atTop() {
+    if (!isHeld) unfold()
   }
 
   /** Another tab, the circle was tapped, or the content is at its top without having scrolled there. */
@@ -58,7 +66,7 @@ class DockFold(private val density: Float) {
 /** [offset] in pixels from the top, anything large once the top is far; [atEnd] when the last of it is on screen. */
 @Composable
 fun Modifier.foldsDock(fold: DockFold, offset: () -> Float, atEnd: () -> Boolean): Modifier {
-  LaunchedEffect(fold) { snapshotFlow { offset() <= 0f }.collect { if (it) fold.unfold() } }
+  LaunchedEffect(fold) { snapshotFlow { offset() <= 0f }.collect { if (it) fold.atTop() } }
   val connection = remember(fold) {
     object : NestedScrollConnection {
       override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {

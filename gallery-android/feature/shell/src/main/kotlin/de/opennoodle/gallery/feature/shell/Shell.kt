@@ -29,6 +29,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -242,7 +243,7 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
     scaleY = scale
   }) {
     Box(Modifier.fillMaxSize().padding(start = start)) {
-      Tabs(tab, pull, hosts, content.tabs)
+      Tabs(tab, pull, hosts, content.tabs, tabs)
       if (navigation.searching) content.search?.let { page -> Box(Modifier.fillMaxSize().zIndex(1f)) { page.content(searchHost) } }
       if (!navigation.searching) Header(host, tr(tab.label), state.connection, state.account, actions::openAccount, actions::toggleReadOnly, Modifier.zIndex(2f), state.castingTo, actions::openCast)
       ReadOnlyBanner(state.policy.readOnly, Modifier.align(Alignment.TopCenter).padding(top = topInset() + headerHeight() + 6.dp).zIndex(3f))
@@ -269,9 +270,9 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
   }
 }
 
-/** Each tab stays composed once it was shown, and is neither drawn nor touched while another one is. */
+/** Each tab stays composed once it was shown or composed ahead, and is neither drawn nor touched while another one is. */
 @Composable
-private fun Tabs(tab: Tab, pull: BackPull, hosts: Map<Tab, TabHost>, pages: List<TabPage>) {
+private fun Tabs(tab: Tab, pull: BackPull, hosts: Map<Tab, TabHost>, pages: List<TabPage>, shown: List<Tab>) {
   val policy = LocalMotionPolicy.current
   val surface = MaterialTheme.colorScheme.surface
   val states = rememberSaveableStateHolder()
@@ -280,6 +281,26 @@ private fun Tabs(tab: Tab, pull: BackPull, hosts: Map<Tab, TabHost>, pages: List
   seen[tab] = true
   // Back leads to Photos, which then has to be there under the finger.
   if (pull.amount.value > 0f) seen[Tab.Photos] = true
+  // Once the start has settled, the others are composed ahead, one at a time and unseen, so that a first visit is not their
+  // first composition (spec 9: a tab's first frame within the transition budget).
+  val bar by rememberUpdatedState(shown)
+  LaunchedEffect(pages) {
+    delay(AHEAD_MS)
+    for (page in pages) {
+      if (seen[page.tab] == true || page.tab !in bar) continue
+      withFrameNanos { }
+      val fold = hosts.getValue(page.tab).dock
+      // Its first frames report its top, which is not where the shown page is.
+      fold.isHeld = true
+      try {
+        seen[page.tab] = true
+        repeat(HELD_FRAMES) { withFrameNanos { } }
+      } finally {
+        fold.isHeld = false
+      }
+      delay(AHEAD_GAP_MS)
+    }
+  }
   for (page in pages) {
     if (seen[page.tab] != true) continue
     key(page.tab) {
@@ -351,3 +372,8 @@ private val KEYBOARD = 80.dp
 /** Above the zone where a swipe up is the system's. */
 @Composable
 internal fun dockBottom(): Dp = max(26.dp, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())
+
+/** After the first frames, while the user takes in what is there. */
+private const val AHEAD_MS = 2_000L
+private const val AHEAD_GAP_MS = 400L
+private const val HELD_FRAMES = 4
