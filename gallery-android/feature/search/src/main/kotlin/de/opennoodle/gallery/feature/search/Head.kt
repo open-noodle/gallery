@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -16,14 +15,11 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -32,7 +28,6 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.foundation.verticalScroll
@@ -57,7 +52,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -76,7 +70,10 @@ import de.opennoodle.gallery.core.rest.search.Suggestion
 import de.opennoodle.gallery.core.rest.search.SuggestionMatcher
 import de.opennoodle.gallery.core.rest.search.TagPick
 import de.opennoodle.gallery.core.rest.search.WordsIn
+import de.opennoodle.gallery.ui.design.components.ChoiceSheet
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBack
 import de.opennoodle.gallery.ui.design.strings.S
@@ -198,9 +195,9 @@ private fun Field(
   OnBack(BackLayer.Selection, focused) { focus.clearFocus() }
 
     Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-      Surface(Modifier.weight(1f).heightIn(min = 56.dp), RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surfaceContainerHigh) {
+      Surface(Modifier.weight(1f).heightIn(min = 56.dp), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          IconButton({ model.leave() }, Modifier.testTag("search-leave")) { Icon(Icons.Back, tr(S.back)) }
+          RoundButton(Icons.Back, tr(S.back), "search-leave") { model.leave() }
           when (val query = state.query) {
             is Query.Text -> Token(query.text, words.remove(query.text)) { model.update { it.clearQuery() }; setTyped(typed) }
             is Query.SimilarTo -> Token(tr(S.search_mode_similar_to), tr(S.search_mode_remove_similar)) { model.update { it.clearQuery() }; setTyped(typed) }
@@ -239,7 +236,7 @@ private fun Field(
               keyboardActions = KeyboardActions(onSearch = { submit() }),
             )
           }
-          if (typed.isNotEmpty()) IconButton({ setTyped("") }) { Icon(Icons.Close, tr(S.clear)) }
+          if (typed.isNotEmpty()) RoundButton(Icons.Close, tr(S.clear), "search-clear") { setTyped("") }
           val set = extras(state, model.scope).size
           IconButton({ if (wide) onPane() else onSheet(Sheet.Filters) }, Modifier.testTag("search-filters").semantics { stateDescription = if (wide && paneOpen) "✓" else "" }) {
             BadgedBox({ if (set > 0) Badge { Text("$set") } }) { Icon(Icons.Tune, if (set > 0) "${words.filters}, $set" else words.filters) }
@@ -282,7 +279,7 @@ private fun Lines(
 ) {
   // A plain column: a few lines, which keep their places as the text changes, so a key press composes and measures only what
   // changed. A lazy list composed them all anew each time, inside its measuring.
-  Surface(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth(), RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surfaceContainer) {
+  Surface(Modifier.padding(horizontal = 12.dp, vertical = 6.dp).fillMaxWidth(), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainer) {
     Column(Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()).testTag("search-lines")) {
       if (typed.isBlank()) {
         if (recent.isNotEmpty()) Text(tr(S.recent_searches), Modifier.padding(16.dp, 12.dp).semantics { heading() }, style = MaterialTheme.typography.labelLarge)
@@ -290,7 +287,7 @@ private fun Lines(
           Row(Modifier.fillMaxWidth().clickable { onRecent(text) }.heightIn(min = 48.dp).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Clock, null, Modifier.size(20.dp))
             Text(text, Modifier.weight(1f).padding(horizontal = 12.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            IconButton({ onForget(text) }) { Icon(Icons.Close, tr(S.search_mode_forget_recent, "text" to text)) }
+            RoundButton(Icons.Close, tr(S.search_mode_forget_recent, "text" to text), "search-forget") { onForget(text) }
           }
         }
         Line(null, "@", words.people, null) { onType("@") }
@@ -386,7 +383,7 @@ private fun Chips(model: SearchModel, state: SearchState, options: Options, onli
       )
     }
     if (activeCount(state, model.scope) >= 2) {
-      TextButton({ haptics.play(Haptic.ToggleOff); model.update { it.cleared() } }, Modifier.testTag("search-clear-all")) { Text(words.clearAll) }
+      QuietButton(words.clearAll, "search-clear-all") { haptics.play(Haptic.ToggleOff); model.update { it.cleared() } }
     }
   }
 }
@@ -405,22 +402,19 @@ private fun CountLine(model: SearchModel, state: SearchState, answer: Answer, to
     }
     Text(
       text, Modifier.weight(1f).testTag("search-count").semantics { liveRegion = LiveRegionMode.Polite },
-      style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 2,
+      style = MaterialTheme.typography.titleSmall, maxLines = 2,
     )
     val orderTitle = "${tr(S.search_sort_title)}, ${words.order(state.order)}"
-    Box {
-      TextButton({ ordering = true }, Modifier.testTag("search-order").semantics { contentDescription = orderTitle }) {
-        Text(words.order(state.order))
-      }
-      DropdownMenu(ordering, { ordering = false }) {
-        val orders = if (state.isQueryMode) SearchOrder.entries else listOf(SearchOrder.Newest, SearchOrder.Oldest)
-        for (order in orders) {
-          DropdownMenuItem({ Text(words.order(order)) }, {
-            ordering = false
-            model.update { it.order(order) }
-          }, leadingIcon = { if (order == state.order) Icon(Icons.Check, null) else Spacer(Modifier.size(24.dp)) })
-        }
-      }
+    QuietButton(words.order(state.order), "search-order", Modifier.semantics { contentDescription = orderTitle }) { ordering = true }
+    if (ordering) {
+      val orders = if (state.isQueryMode) SearchOrder.entries else listOf(SearchOrder.Newest, SearchOrder.Oldest)
+      ChoiceSheet(
+        tr(S.search_sort_title), orders, { words.order(it) }, { order ->
+          ordering = false
+          model.update { it.order(order) }
+        },
+        { ordering = false }, selected = state.order, tag = { it.name },
+      )
     }
   }
 }

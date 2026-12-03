@@ -24,9 +24,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +57,7 @@ import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.rest.search.SearchCapabilities
+import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.shell.Grouping
 import de.opennoodle.gallery.ui.design.shell.TabHost
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
@@ -284,11 +283,11 @@ internal fun Message(answer: Answer, isEmpty: Boolean, words: Words, retry: () -
   // On a surface of its own: offline it lies on the last photos, and has to be read on any of them, light or dark.
   Surface(
     modifier.padding(32.dp).testTag("search-message").semantics { liveRegion = LiveRegionMode.Polite },
-    RoundedCornerShape(24.dp), MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 2.dp,
+    MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 2.dp,
   ) {
     Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
       Text(text, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-      if (answer == Answer.Failed) TextButton(retry, Modifier.testTag("search-retry")) { Text(words.retry) }
+      if (answer == Answer.Failed) SecondButton(words.retry, retry, Modifier.padding(top = 12.dp).testTag("search-retry"), fill = false)
       if (answer == Answer.Nothing && isEmpty) Text(words.emptyAccount, style = MaterialTheme.typography.bodyMedium)
     }
   }
