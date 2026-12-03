@@ -11,7 +11,9 @@ import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.SessionState
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -23,15 +25,35 @@ import kotlinx.serialization.json.Json
 /** [pending] waits for a session. */
 data class MainState(val session: SessionState, val pending: Route?, val navigation: Navigation)
 
-/** Where the user is, across rotation and process death. [canOpen]: a slice has registered a page for it. */
+/** Why a link, or what another app handed over, opened nothing. */
+enum class LinkNotice {
+  /** No page of this app is what it names. */
+  Unsupported,
+
+  /** Somebody else has the phone. */
+  ReadOnly,
+
+  /** A photo that is not here, or not to be seen from a link. */
+  NotHere,
+}
+
+/**
+ * Where the user is, across rotation and process death. [canOpen]: a slice has registered a page for it. [readOnly]: nothing from
+ * outside opens. [onNotice] hears of every link that opened nothing.
+ */
 class MainViewModel(
   private val saved: SavedStateHandle,
   private val session: Deferred<SessionPort>,
   private val canOpen: (Route) -> Boolean,
-  private val onUnsupportedLink: () -> Unit,
+  private val readOnly: () -> Boolean = { false },
+  private val onNotice: (LinkNotice) -> Unit,
 ) : ViewModel() {
   private val pending = saved.getStateFlow<String?>(PENDING, null)
   private val navigation = saved.getStateFlow<String?>(NAVIGATION, null)
+  private val shownNotice = MutableStateFlow<LinkNotice?>(null)
+
+  /** Said once, until [noticed]. Not kept over a process death: it was about the moment. */
+  val notice: StateFlow<LinkNotice?> = shownNotice.asStateFlow()
 
   /** Null until the stored session is read. */
   val state: StateFlow<MainState?> = flow {
@@ -65,9 +87,19 @@ class MainViewModel(
       when (val parsed = DeepLinkParser.parse(link, signedIn)) {
         is DeepLink.NeedsSession -> saved[PENDING] = Json.encodeToString<Route>(parsed.route)
         is DeepLink.Open -> go(parsed.route)
-        DeepLink.Unsupported -> onUnsupportedLink()
+        DeepLink.Unsupported -> tell(LinkNotice.Unsupported)
+        DeepLink.Home -> Unit
       }
     }
+  }
+
+  fun tell(notice: LinkNotice) {
+    onNotice(notice)
+    shownNotice.value = notice
+  }
+
+  fun noticed() {
+    shownNotice.value = null
   }
 
   /** From a notification of the app's own. */
@@ -88,7 +120,11 @@ class MainViewModel(
     go(route)
   }
 
-  private fun go(route: Route) = if (canOpen(route)) navigate { it.push(route) } else onUnsupportedLink()
+  private fun go(route: Route) = when {
+    readOnly() -> tell(LinkNotice.ReadOnly)
+    canOpen(route) -> navigate { it.push(route) }
+    else -> tell(LinkNotice.Unsupported)
+  }
 
   /** What an older version of the app saved may mean nothing here. */
   private fun navigation(text: String?): Navigation = text?.let { decode<Navigation>(it) } ?: Navigation()

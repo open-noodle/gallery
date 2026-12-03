@@ -60,13 +60,34 @@ class ManifestTest {
     assertEquals("true", application.getAttribute("android:supportsRtl"))
   }
 
+  private fun filtersOf(component: Element) = component.getElementsByTagName("intent-filter").elements()
+  private fun Element.data(attribute: String) = getElementsByTagName("data").elements().map { it.getAttribute("android:$attribute") }.filter { it.isNotEmpty() }
+  private fun Element.actions() = getElementsByTagName("action").elements().map { it.getAttribute("android:name").substringAfterLast('.') }
+
   @Test
-  fun `the preview claims no link, and the sign-in callback only while it waits for one, never the branded one`() {
-    val claims = application.getElementsByTagName("data").elements().map { it to (it.parentNode.parentNode as Element) }
-    val (data, activity) = claims.single()
-    assertEquals("app.immich", data.getAttribute("android:scheme"))
-    assertEquals(".OAuthCallbackActivity", activity.getAttribute("android:name"))
-    assertEquals("false", activity.getAttribute("android:enabled"))
+  fun `links are claimed only by an alias that is off until nobody else answers them, and the sign-in callback only while it waits`() {
+    val components = listOf("activity", "activity-alias").flatMap { application.getElementsByTagName(it).elements() }
+    val schemes = components.associate { it.getAttribute("android:name") to filtersOf(it).flatMap { f -> f.data("scheme") }.toSet() }
+    assertEquals(
+      mapOf(".MainActivity" to setOf("content"), ".OAuthCallbackActivity" to setOf("app.immich"), ".Links" to setOf("immich", "noodle-gallery", "https")),
+      schemes.filterValues { it.isNotEmpty() },
+    )
+    for (name in listOf(".OAuthCallbackActivity", ".Links")) assertEquals(name, "false", components.single { it.getAttribute("android:name") == name }.getAttribute("android:enabled"))
+    val links = components.single { it.getAttribute("android:name") == ".Links" }
+    assertEquals(".MainActivity", links.getAttribute("android:targetActivity"))
+    val web = filtersOf(links).single { "https" in it.data("scheme") }
+    assertEquals("the hosts DeepLinkParser reads, and no other", de.opennoodle.gallery.core.model.DeepLinkParser.webHosts, web.data("host").toSet())
+    assertEquals(listOf("https"), web.data("scheme"))
+  }
+
+  @Test
+  fun `of other apps only photos and videos are taken, to upload or to show, and never by a path`() {
+    val main = application.getElementsByTagName("activity").elements().single { it.getAttribute("android:name") == ".MainActivity" }
+    val taking = filtersOf(main).filter { "MAIN" !in it.actions() }
+    assertEquals(listOf(listOf("SEND", "SEND_MULTIPLE"), listOf("VIEW")), taking.map { it.actions() })
+    for (filter in taking) assertEquals(listOf("image/*", "video/*"), filter.data("mimeType"))
+    assertEquals(listOf(emptyList(), listOf("content")), taking.map { it.data("scheme") })
+    assertEquals(listOf("@string/intent_upload_to_app", "@string/intent_view_in_app"), taking.map { it.getAttribute("android:label") })
   }
 
   @Test

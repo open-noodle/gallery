@@ -5,6 +5,7 @@ import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -22,13 +23,18 @@ import de.opennoodle.gallery.feature.shell.Shell
 import de.opennoodle.gallery.feature.shell.ShellActions
 import de.opennoodle.gallery.feature.shell.ShellContent
 import de.opennoodle.gallery.feature.shell.ShellState
+import de.opennoodle.gallery.feature.library.LibraryPage
 import de.opennoodle.gallery.feature.shell.skeletonPage
+import de.opennoodle.gallery.ui.design.shell.TabPage
 import de.opennoodle.gallery.ui.design.strings.ProvideStrings
 import de.opennoodle.gallery.ui.design.strings.rememberStringsLoader
 import de.opennoodle.gallery.ui.design.theme.GalleryTheme
 
-/** The shell over the pages that stand in for the tabs, in place of the grid while its scenes run. */
-class ShellStage(private val activity: ComponentActivity, private val stage: FrameLayout, private val grid: View) {
+/** The shell over the pages that stand in for the tabs, and the real Library, in place of the grid while its scenes run. */
+class ShellStage(private val activity: ComponentActivity, private val stage: FrameLayout, private val grid: View, private val library: LibraryBench) {
+  /** A new one makes the Library anew, as at its first opening. */
+  private var generation by mutableStateOf(0)
+
   private var view: ComposeView? = null
   private val isTablet = activity.resources.configuration.smallestScreenWidthDp >= 600
   val tabs = if (isTablet) 4 else 3
@@ -45,6 +51,11 @@ class ShellStage(private val activity: ComponentActivity, private val stage: Fra
     view?.let(stage::removeView)
     view = null
     grid.visibility = View.VISIBLE
+  }
+
+  /** The Library's page is made anew when it is next shown; its lists are read again. */
+  fun renewLibrary() {
+    generation++
   }
 
   /** Where a tab's place is in the unfolded bar. */
@@ -67,7 +78,12 @@ class ShellStage(private val activity: ComponentActivity, private val stage: Fra
         override fun toggleReadOnly() = Unit
       }
     }
-    val content = remember { ShellContent(Tab.entries.map(::skeletonPage), null) { _, _ -> } }
+    val content = remember {
+      val pages = Tab.entries.map { tab ->
+        if (tab != Tab.Library) skeletonPage(tab) else TabPage(tab) { host -> key(generation) { LibraryPage(host, library.model, library.pictures, library.slots) } }
+      }
+      ShellContent(pages, null) { _, _ -> }
+    }
     ProvideStrings(rememberStringsLoader()) {
       GalleryTheme {
         Shell(
