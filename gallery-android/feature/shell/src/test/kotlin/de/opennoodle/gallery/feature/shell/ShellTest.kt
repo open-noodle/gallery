@@ -219,9 +219,37 @@ class ShellTest {
   }
 
   @Test
-  fun `tabs are composed when first shown, and kept`() {
+  fun `the other tabs are composed ahead once the start has settled, unseen, one at a time`() {
+    compose.mainClock.autoAdvance = false
     show()
     assertEquals(setOf(Tab.Photos), stage.composed)
+    compose.mainClock.advanceTimeBy(1_500)
+    assertEquals("not while the start settles", setOf(Tab.Photos), stage.composed)
+    compose.mainClock.advanceTimeBy(700)
+    assertEquals("one first", 2, stage.composed.size)
+    compose.mainClock.advanceTimeBy(2_000)
+    assertEquals("those of the bar, and no other", setOf(Tab.Photos, Tab.Spaces, Tab.Library), stage.composed)
+    compose.onNodeWithText("Library 0").assertIsNotDisplayed()
+    compose.mainClock.autoAdvance = true
+  }
+
+  @Test
+  fun `a tab composed ahead leaves the dock folded as the shown page has it`() {
+    show()
+    drag(Tab.Photos, -200f)
+    assertNear(56f, bounds("dock-tabs").width)
+    compose.mainClock.advanceTimeBy(4_000)
+    compose.waitForIdle()
+    assertEquals(setOf(Tab.Photos, Tab.Spaces, Tab.Library), stage.composed)
+    assertNear(56f, bounds("dock-tabs").width)
+  }
+
+  @Test
+  fun `tabs are composed when first shown, and kept`() {
+    compose.mainClock.autoAdvance = false
+    show()
+    assertEquals(setOf(Tab.Photos), stage.composed)
+    compose.mainClock.autoAdvance = true
     tab(Tab.Library).performClick()
     compose.waitForIdle()
     drag(Tab.Library, -300f)
