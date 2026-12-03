@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/shared-spaces/00000000-0000-4000-8000-00000000000c/album-folders",
+    "body": {
+      "name": "Trips"
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "id": "00000000-0000-4000-8000-00000000000e",
+      "spaceId": "00000000-0000-4000-8000-00000000000c",
+      "parentId": null,
+      "name": "Trips",
+      "createdById": "00000000-0000-4000-8000-000000000001",
+      "createdAt": "2026-12-01T18:34:56.953Z",
+      "updatedAt": "2026-12-01T18:34:56.953Z"
+    }
+  }
+}

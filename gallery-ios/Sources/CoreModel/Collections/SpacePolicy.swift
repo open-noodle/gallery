@@ -53,12 +53,14 @@ public enum MemberPermission: String, CaseIterable, Sendable {
 public struct SpaceContext: Hashable, Sendable {
   public var hasSpaces: Bool
   public var hasSpaceAlbums: Bool
+  public var hasAlbumFolders: Bool
   public var readOnly: Bool
   public var isOnline: Bool
 
   public init(_ capabilities: Capabilities = .unknown, readOnly: Bool = false, isOnline: Bool = true) {
     hasSpaces = capabilities.contains(.sharedSpaces)
     hasSpaceAlbums = capabilities.contains(.spaceAlbums)
+    hasAlbumFolders = hasSpaceAlbums && capabilities.contains(.spaceAlbumFolders)
     self.readOnly = readOnly
     self.isOnline = isOnline
   }

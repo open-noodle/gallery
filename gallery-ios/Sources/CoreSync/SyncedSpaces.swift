@@ -22,16 +22,16 @@ public final class SyncedSpaces: SpacesPort {
     var running: [Running] = []
   }
 
-  private let sessions: any SessionPort
-  private let transport: @Sendable (Session) -> any HTTPTransport
-  private let db: CoreDatabase
-  private let read: DatabaseSpaces
-  private let others: DatabaseAlbums
-  private let uploads: any CollectionUploads
+  let sessions: any SessionPort
+  let transport: @Sendable (Session) -> any HTTPTransport
+  let db: CoreDatabase
+  let read: DatabaseSpaces
+  let others: DatabaseAlbums
+  let uploads: any CollectionUploads
   /// The server has more to say: other people's changes come with the sync it asks for.
-  private let onChanged: @Sendable () -> Void
-  private let log: any AppLog
-  private let now: @Sendable () -> Int64
+  let onChanged: @Sendable () -> Void
+  let log: any AppLog
+  let now: @Sendable () -> Int64
   private let state = Mutex(State())
 
   public init(
@@ -118,7 +118,7 @@ public final class SyncedSpaces: SpacesPort {
   private struct Adding: Hashable { let space: RemoteId, rows: [RowKey] }
   private struct Removing: Hashable { let space: RemoteId, assets: [RemoteId] }
 
-  private func note(_ name: String, _ error: AppError?) {
+  func note(_ name: String, _ error: AppError?) {
     switch error {
     case nil: break
     case let .bug(cause): log.error("spaces", "\(name) failed", cause)
@@ -127,7 +127,7 @@ public final class SyncedSpaces: SpacesPort {
   }
 
   /// What is about the same space waits for what is under way; the very same thing is under way already, if nothing came after it.
-  private func inTurn<T: Sendable>(
+  func inTurn<T: Sendable>(
     _ space: RemoteId?, _ what: some Hashable & Sendable, _ work: @escaping @Sendable (Session?) async -> T
   ) -> Task<T, Never> {
     // The session that asked, even if it is over by the time this runs.
@@ -150,7 +150,7 @@ public final class SyncedSpaces: SpacesPort {
   }
 
   /// What one change does with the server and the database.
-  private struct Changing: Sendable {
+  struct Changing: Sendable {
     let owner: SyncedSpaces
     let session: Session
     let server: SpaceServer
@@ -161,7 +161,7 @@ public final class SyncedSpaces: SpacesPort {
       server = SpaceServer(transport: owner.transport(session))
     }
 
-    private var viewer: RemoteId { session.account.userId }
+    var viewer: RemoteId { session.account.userId }
 
     func change(_ change: SpaceChange) async -> SpaceResult {
       let server = server, viewer = viewer, now = owner.now()

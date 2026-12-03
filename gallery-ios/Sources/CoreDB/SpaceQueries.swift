@@ -5,7 +5,7 @@ import Foundation
 /// Spaces as they were synced, with what the server said of them last. Every read is one snapshot, done again when something it
 /// reads changed, the server's words included.
 public final class DatabaseSpaces: Sendable {
-  private let db: CoreDatabase
+  let db: CoreDatabase
   private let session: LiveValue<SessionState>
   private let onFailure: @Sendable (any Error) -> Void
   /// A sync commits often, and a space counts every photo of its three ways in.
@@ -48,7 +48,7 @@ public final class DatabaseSpaces: Sendable {
   }
 
   /// `first` goes ahead of an account's first answer, so that what another one had is not taken for it.
-  private func follow<T: Sendable & Equatable>(
+  func follow<T: Sendable & Equatable>(
     first: T?, signedOut: T, failed: T?, _ statements: [String], _ query: @escaping @Sendable (AccountKey, Sql) throws -> T
   ) -> AsyncStream<T> {
     let (stream, put) = AsyncStream.makeStream(of: T.self, bufferingPolicy: .bufferingNewest(1))
