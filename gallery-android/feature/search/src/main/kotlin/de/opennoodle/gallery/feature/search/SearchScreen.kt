@@ -38,6 +38,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -158,6 +159,13 @@ fun SearchScreen(host: TabHost, model: SearchModel, pictures: SearchPictures, ho
     }
   }
 
+  // The grid a frame after the field and chips: composed together they were one frame of 23 ms when search opened.
+  var gridReady by rememberSaveable { mutableStateOf(false) }
+  LaunchedEffect(Unit) {
+    withFrameNanos { }
+    gridReady = true
+  }
+
   val density = LocalDensity.current
   var headHeight by remember { mutableIntStateOf(0) }
   val head = with(density) { headHeight.toDp() }
@@ -169,7 +177,7 @@ fun SearchScreen(host: TabHost, model: SearchModel, pictures: SearchPictures, ho
     Row(Modifier.fillMaxSize()) {
       Box(Modifier.weight(1f).fillMaxHeight()) {
         val shown = snapshot
-        if (shown != null) {
+        if (shown != null && gridReady) {
           Results(
             host, model, pictures, hooks, shown, ranked, timeline, overview, overviewIndex, head,
             Modifier.fillMaxSize().graphicsLayer { alpha = dim },
