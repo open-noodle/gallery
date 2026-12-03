@@ -450,7 +450,7 @@ private fun Destination(
           )
         }
       }
-      if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave, onSearch = search)
+      if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave, onSearch = search, videos = rememberPersonVideos(core))
     }
     is Route.Search -> if (settings.readOnly) LaunchedEffect(id) { leave() } else SearchDestination(route, core, model, leave)
     is Route.Photos, Route.DeviceAlbums, is Route.DeviceAlbum ->

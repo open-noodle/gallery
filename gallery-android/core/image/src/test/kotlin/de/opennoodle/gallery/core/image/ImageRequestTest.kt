@@ -94,6 +94,28 @@ class ImageRequestTest {
   }
 
   @Test
+  fun `a depth map is asked for by its photo and kept by when it was made, a server's that does not say by the photo`() {
+    val made = server(ImageRequest(ImageSubject.Depth(remoteId, "2026-11-17T10:00:00.000Z", "hash"), ImagePurpose.Preview, 600))
+    assertEquals(listOf("assets", "$remoteId", "depth") to listOf("c" to "hash", "v" to "2026-11-17T10:00:00.000Z"), made.path to made.query)
+    val again = server(ImageRequest(ImageSubject.Depth(remoteId, "2026-11-18T10:00:00.000Z", "hash"), ImagePurpose.Preview, 600))
+    assertNotEquals("a map made again is not the one kept", made.cacheKey, again.cacheKey)
+    val unsaid = server(ImageRequest(ImageSubject.Depth(remoteId, null, null), ImagePurpose.Preview, 600))
+    assertEquals(emptyList<Any>(), unsaid.query)
+    assertTrue("kept for offline", unsaid.cacheKey != null && unsaid.size == ServerSize.Preview)
+    assertNotEquals("not the photo's own preview", server(ImageRequest(photo(), ImagePurpose.Preview, 600)).cacheKey, unsaid.cacheKey)
+  }
+
+  @Test
+  fun `a moment's picture is cut at the time the server listed it, and kept like a thumbnail`() {
+    val face = RemoteId(5, 6)
+    val moment = server(cell(ImageSubject.Moment(face, 31.5)))
+    assertEquals(listOf("faces", "$face", "sightings", "thumbnail") to listOf("time" to "31.5"), moment.path to moment.query)
+    assertEquals(ServerSize.Thumbnail, moment.size)
+    assertNotEquals(moment.cacheKey, server(cell(ImageSubject.Moment(face, 2.0))).cacheKey)
+    assertEquals("a whole second is written as the server listed it", listOf("time" to "2.0"), server(cell(ImageSubject.Moment(face, 2.0))).query)
+  }
+
+  @Test
   fun `what is kept is kept by content, and a locked photo and an original are not`() {
     val key = { subject: ImageSubject, purpose: ImagePurpose -> server(ImageRequest(subject, purpose, 100)).cacheKey }
     val one = key(photo(), ImagePurpose.Cell)

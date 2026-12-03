@@ -103,6 +103,14 @@ class ServerFactsTest {
   }
 
   @Test
+  fun `Spatial Scene is there while the administrator has it on, and absent on older servers and stock Immich is no`() {
+    fun has(value: Boolean?) = Capability.SpatialScene in ServerFacts(ServerVersion(5, 11, 1), ServerFeatures(spatialScene = value)).capabilities()
+    assertTrue(has(true))
+    assertFalse(has(false))
+    assertFalse(has(null))
+  }
+
+  @Test
   fun `links of a space are by the release that brought them, and only where there are spaces`() {
     fun has(major: Int, minor: Int, patch: Int, types: Set<String>? = null) =
       Capability.SpaceLinks in ServerFacts(ServerVersion(major, minor, patch), ServerFeatures(syncRequestTypes = types)).capabilities()

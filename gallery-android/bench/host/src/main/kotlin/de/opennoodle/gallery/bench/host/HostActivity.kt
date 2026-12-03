@@ -253,6 +253,22 @@ private class GridScenes(
         pause(600)
       }
     }
+    // Slice 38: the photo in depth, swaying on its own and steered by a held finger, then the photo again.
+    step {
+      viewer.close()
+      pause(500)
+      tap(screen.at(.5f, .5f))
+      await(2000) { viewer.isOpen }
+      pause(900)
+    }
+    scene("viewer spatial", Kind.VIEWER) {
+      tap(viewer.spatialButton())
+      pause(4500)
+      longPressDrag(screen.at(.3f, .55f), screen.at(.7f, .4f), 1400)
+      pause(1500)
+      tap(viewer.spatialButton())
+      pause(700)
+    }
     scene("viewer close", Kind.VIEWER) {
       drag(screen.at(.5f, .45f), screen.at(.5f, .8f), 180)
       await(2000) { !viewer.isOpen }

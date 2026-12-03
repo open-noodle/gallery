@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.LayoutDirection
 import androidx.compose.ui.test.then
@@ -166,13 +167,106 @@ class FakePlaces(private val rows: () -> List<RowKey>) : PhotoPlaces {
     }
 }
 
-class Scene(scope: CoroutineScope, casting: de.opennoodle.gallery.core.api.Casting = de.opennoodle.gallery.core.api.Casting.None, clips: ClipSources = ClipSources.None) {
+/** Clips of videos that play as the test says, recording what is asked of them. Off until [on]. */
+class MomentClips : ClipSources {
+  var on = false
+  val asked = ArrayList<String>()
+  var clip: MomentClip? = null
+
+  override fun open(photo: AssetDetails, original: Boolean): Clip? = if (!on) null else MomentClip(asked).also { clip = it; asked += "open" }
+}
+
+class MomentClip(private val asked: MutableList<String>) : Clip {
+  var listener: Clip.Listener? = null
+  override var isPlaying = false
+  override var position = 0L
+  override var duration = 61_000L
+
+  override fun start(into: android.view.TextureView, listener: Clip.Listener) {
+    this.listener = listener
+    asked += "start"
+    listener.onFrame()
+  }
+
+  override fun play(on: Boolean) {
+    isPlaying = on
+    asked += if (on) "play" else "pause"
+  }
+
+  override fun loop(on: Boolean) = Unit
+  override fun mute(on: Boolean) = Unit
+  override fun seek(to: Long) {
+    position = to
+    asked += "seek $to"
+  }
+
+  override fun release() = Unit
+}
+
+/** Spatial Scene and moments as a server would answer, recording what is asked. */
+class FakeExtras : ViewerExtras {
+  var spatial = true
+  var moments = true
+  var away = false
+  val facts = HashMap<RowKey, de.opennoodle.gallery.core.rest.extras.SpatialFacts>()
+  val people = HashMap<RowKey, List<de.opennoodle.gallery.core.rest.extras.MomentPerson>?>()
+  val seen = HashMap<RemoteId, List<de.opennoodle.gallery.core.rest.extras.VideoMoment>>()
+  var depthFails = false
+  val asked = ArrayList<String>()
+
+  private fun reach() {
+    if (away) throw de.opennoodle.gallery.core.model.AppException(de.opennoodle.gallery.core.model.AppError.Unreachable)
+  }
+
+  override fun hasSpatial() = spatial
+  override suspend fun spatialFacts(photo: AssetDetails): de.opennoodle.gallery.core.rest.extras.SpatialFacts {
+    asked += "facts ${photo.ref.row.low}"
+    reach()
+    return facts[photo.ref.row] ?: de.opennoodle.gallery.core.rest.extras.SpatialFacts.None
+  }
+
+  override suspend fun depthMap(photo: AssetDetails, facts: de.opennoodle.gallery.core.rest.extras.SpatialFacts): Bitmap {
+    asked += "depth ${photo.ref.row.low}"
+    if (depthFails) throw de.opennoodle.gallery.core.model.AppException(de.opennoodle.gallery.core.model.AppError.Gone)
+    return Bitmap.createBitmap(8, 6, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.GRAY) }
+  }
+
+  override suspend fun refreshDepth(photo: AssetDetails) {
+    asked += "refresh ${photo.ref.row.low}"
+    reach()
+  }
+
+  override suspend fun offer(photo: AssetDetails, offered: Boolean?) {
+    asked += "offer ${photo.ref.row.low} $offered"
+    reach()
+  }
+
+  override fun mayHaveMoments() = moments
+  override suspend fun peopleInVideo(photo: AssetDetails): List<de.opennoodle.gallery.core.rest.extras.MomentPerson>? {
+    asked += "people ${photo.ref.row.low}"
+    reach()
+    return people[photo.ref.row] ?: emptyList()
+  }
+
+  override suspend fun moments(person: de.opennoodle.gallery.core.rest.extras.MomentPerson): List<de.opennoodle.gallery.core.rest.extras.VideoMoment> {
+    asked += "moments ${person.name}"
+    reach()
+    return seen[person.person].orEmpty()
+  }
+
+  override suspend fun momentPicture(moment: de.opennoodle.gallery.core.rest.extras.VideoMoment, side: Int): Bitmap = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+  override suspend fun face(person: RemoteId, side: Int): Bitmap = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888)
+}
+
+class Scene(scope: CoroutineScope, casting: de.opennoodle.gallery.core.api.Casting = de.opennoodle.gallery.core.api.Casting.None, given: ClipSources? = null) {
   val timelines = FakeTimelines()
   val pictures = FakePictures()
   val actions = FakeActions()
   val online = MutableStateFlow(true)
   val settings = MutableStateFlow(ViewerSettings())
-  val stage = ViewerStage(scope, timelines, pictures, clips, actions, online, settings, { 1080 }, casting) { edit -> settings.value = edit(settings.value) }
+  val clips = MomentClips()
+  val extras = FakeExtras()
+  val stage = ViewerStage(scope, timelines, pictures, given ?: clips, actions, online, settings, { 1080 }, casting, { edit -> settings.value = edit(settings.value) }, extras)
   var covers = false
   val places = FakePlaces { timelines.photos.keys.sortedBy { it.low } }
 }
@@ -181,9 +275,10 @@ val Phone = DpSize(412.dp, 915.dp)
 
 /** The window, with back as the shell has it. */
 @Composable
-fun Window(size: DpSize = Phone, rtl: Boolean = false, content: @Composable () -> Unit) {
+fun Window(size: DpSize = Phone, rtl: Boolean = false, font: Float = 1f, content: @Composable () -> Unit) {
   DeviceConfigurationOverride(
-    DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.LayoutDirection(if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr),
+    DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.LayoutDirection(if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) then
+      DeviceConfigurationOverride.FontScale(font),
   ) {
     val order = remember { BackOrder() }
     CompositionLocalProvider(LocalBackOrder provides order) {

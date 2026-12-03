@@ -1,0 +1,73 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/assets/00000000-0000-4000-8000-000000000005"
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "00000000-0000-4000-8000-000000000005",
+      "createdAt": "2026-12-03T03:56:31.225Z",
+      "ownerId": "00000000-0000-4000-8000-000000000001",
+      "owner": {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "email": "me@test.local",
+        "name": "Me",
+        "profileImagePath": "",
+        "avatarColor": "amber",
+        "profileChangedAt": "2026-12-03T03:56:30.853682+00:00"
+      },
+      "libraryId": null,
+      "type": "VIDEO",
+      "originalPath": "/data/upload/00000000-0000-4000-8000-000000000001/5b/aa/00000000-0000-4000-8000-00000000000c.mp4",
+      "originalFileName": "v1.mp4",
+      "originalMimeType": "video/mp4",
+      "thumbhash": "4PcNLYaFgXB3d3dHZ4iIeHAoyK+Y",
+      "fileCreatedAt": "2024-03-01T10:00:00.000Z",
+      "fileModifiedAt": "2024-03-01T10:00:00.000Z",
+      "localDateTime": "2024-03-01T10:00:00.000Z",
+      "updatedAt": "2026-12-03T03:56:31.369Z",
+      "isFavorite": false,
+      "isArchived": false,
+      "isTrashed": false,
+      "visibility": "timeline",
+      "duration": 4000,
+      "exifInfo": {
+        "make": null,
+        "model": null,
+        "exifImageWidth": 320,
+        "exifImageHeight": 240,
+        "fileSizeInByte": 17311,
+        "orientation": "1",
+        "dateTimeOriginal": "2024-03-01T10:00:00+00:00",
+        "modifyDate": "2024-03-01T10:00:00+00:00",
+        "timeZone": "UTC",
+        "lensModel": null,
+        "fNumber": null,
+        "focalLength": null,
+        "iso": null,
+        "exposureTime": null,
+        "latitude": null,
+        "longitude": null,
+        "city": null,
+        "state": null,
+        "country": null,
+        "description": "",
+        "projectionType": null,
+        "rating": null
+      },
+      "livePhotoVideoId": null,
+      "tags": [],
+      "people": [],
+      "checksum": "1dV9vMoIN2pZlmOx+spMNl5T3Ms=",
+      "stack": null,
+      "isOffline": false,
+      "hasMetadata": true,
+      "duplicateId": null,
+      "resized": true,
+      "width": 320,
+      "height": 240,
+      "isEdited": false
+    }
+  }
+}

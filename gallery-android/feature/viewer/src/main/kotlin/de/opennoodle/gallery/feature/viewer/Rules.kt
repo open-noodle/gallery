@@ -115,7 +115,13 @@ fun mayShow(visibility: AssetVisibility?, origin: ViewerOrigin): Boolean = visib
 
 /** The open photo, as it is kept across process death: ids only. */
 @Serializable
-data class OpenPhoto(val scope: TimelineScope, val row: RowKey, val origin: ViewerOrigin) {
+data class OpenPhoto(
+  val scope: TimelineScope,
+  val row: RowKey,
+  val origin: ViewerOrigin,
+  /** Opened from somebody's page, whose moments a video shows. */
+  val person: de.opennoodle.gallery.core.model.RemoteId? = null,
+) {
   fun save(): String = Json.encodeToString(this)
 
   companion object {
