@@ -587,7 +587,71 @@ import XCTest
       if b.bounds.width > 0, b.superview is UIStackView || b.superview === viewer.chrome { XCTAssertGreaterThanOrEqual(b.bounds.height, 44) }
     }
     XCTAssertFalse((viewer.page?.image.accessibilityLabel ?? "").isEmpty)
-    XCTAssertEqual(viewer.accessibilityCustomActions?.count, 2)
+    XCTAssertEqual(viewer.page?.image.accessibilityCustomActions?.count, 5)
+  }
+
+  // MARK: VoiceOver, Voice Control and keys
+
+  private func act(_ name: String, line: UInt = #line) throws -> Bool {
+    let actions = try XCTUnwrap(viewer.page?.image.accessibilityCustomActions, line: line)
+    let action = try XCTUnwrap(actions.first { $0.name == name }, "no \(name) in \(actions.map(\.name))", line: line)
+    return try XCTUnwrap(action.actionHandler, line: line)(action)
+  }
+
+  /// VoiceOver offers the actions of the element in focus: the photo, not the controller around it.
+  func testThePhotoInFocusCarriesNextPreviousZoomDetailsAndClose() async throws {
+    ViewerController.motion = MotionPolicy(reduced: true)
+    let key = try photo
+    let at = try XCTUnwrap(timeline.index.find(key))
+    await opened(key)
+    XCTAssertEqual(
+      viewer.page?.image.accessibilityCustomActions?.map(\.name), ["Next photo", "Previous photo", "Zoom in", "Details", "Close"])
+    XCTAssertTrue(viewer.page?.image.accessibilityTraits.contains(.image) == true)
+    XCTAssertTrue(try act("Next photo"))
+    XCTAssertEqual(viewer.key, timeline.index.key(at + 1))
+    XCTAssertTrue(try act("Previous photo"))
+    XCTAssertEqual(viewer.key, key)
+    XCTAssertTrue(try act("Zoom in"))
+    XCTAssertEqual(viewer.page?.zoomed, true)
+    XCTAssertEqual(viewer.page?.image.accessibilityCustomActions?[2].name, "Zoom out")
+    XCTAssertTrue(try act("Zoom out"))
+    XCTAssertEqual(viewer.page?.zoomed, false)
+    XCTAssertTrue(try act("Details"))
+    XCTAssertEqual(viewer.info.target, 1)
+    viewer.escapeKey()
+    XCTAssertTrue(try act("Close"))
+    await until("closed") { closed == 1 }
+  }
+
+  /// Every new page gets them, not only the first.
+  func testAPhotoTurnedToHasTheActionsToo() async throws {
+    ViewerController.motion = MotionPolicy(reduced: true)
+    await opened(try photo)
+    viewer.rightKey()
+    XCTAssertEqual(viewer.page?.image.accessibilityCustomActions?.count, 5)
+  }
+
+  /// What it was opened over is out of every assistive technology's reach while it is up, and back once it closed.
+  func testTheListBehindIsHiddenWhileItIsUpAndComesBack() async throws {
+    ViewerController.motion = MotionPolicy(reduced: true)
+    XCTAssertFalse(root.view.accessibilityElementsHidden)
+    await opened(try photo)
+    XCTAssertTrue(root.view.accessibilityElementsHidden)
+    XCTAssertFalse(viewer.view.accessibilityElementsHidden)
+    viewer.close()
+    await until("closed") { closed == 1 && viewer.presentingViewController == nil }
+    XCTAssertFalse(root.view.accessibilityElementsHidden)
+  }
+
+  /// Escape goes to the viewer, which is the first responder of the key window. The simulator's test runner cannot send
+  /// Escape or Delete (they never reach the app; arrows and letters do), so this is the part a test can see.
+  func testEscapeIsAKeyOfTheViewerInFront() async throws {
+    await opened(try photo)
+    await until("first responder") { viewer.isFirstResponder }
+    XCTAssertTrue(viewer.view.window?.isKeyWindow == true)
+    let escape = try XCTUnwrap(viewer.keyCommands?.first { $0.input == UIKeyCommand.inputEscape })
+    XCTAssertEqual(escape.action, #selector(ViewerController.escapeKey))
+    XCTAssertTrue(escape.wantsPriorityOverSystemBehavior)
   }
 
   func testOfflineWhatNeedsTheServerIsDisabledAndAPhotoThatIsNotHereSaysSo() async throws {
