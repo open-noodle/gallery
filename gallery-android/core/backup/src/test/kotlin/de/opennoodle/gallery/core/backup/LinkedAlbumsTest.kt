@@ -2,6 +2,9 @@ package de.opennoodle.gallery.core.backup
 
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.device.Phone
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.testing.conformance.SyncServerModel
+import kotlinx.serialization.json.JsonArray
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -301,5 +304,45 @@ class LinkedAlbumsTest(private val gallery: Boolean) : BackupTest() {
     engine.organize()
     assertEquals(listOf("a.jpg", "b.jpg"), names().sorted())
     assertEquals(listOf("a.jpg"), albums()["Trips"])
+  }
+
+  @Test
+  fun `a photo the server would not add is asked about again`() = app {
+    phone.add("a.jpg", TRIPS)
+    ready(sync = false)
+    assertDone(1, backUp())
+    syncAlbums()
+    val asset = cloud.of(me).single().id
+    var refusals = 1
+    cloud.before = {
+      if (it.method == "PUT" && it.url.encodedPath.contains("/albums/") && refusals-- > 0) {
+        SyncServerModel.json(JsonArray(listOf(SyncServerModel.data("id" to asset, "success" to false, "error" to "no_permission"))))
+      } else {
+        null
+      }
+    }
+    assertEquals(Organized.Done(0), engine.organize(relink = true))
+    assertEquals(Organized.Done(1), engine.organize())
+    assertEquals(listOf("a.jpg"), albums()["Trips"])
+  }
+
+  @Test
+  fun `an album deleted while it is being filled is unlinked at once`() = app {
+    phone.add("a.jpg", TRIPS)
+    ready(sync = false)
+    assertDone(1, backUp())
+    syncAlbums()
+    cloud.before = { request ->
+      if (request.method == "PUT" && request.url.encodedPath.contains("/albums/")) {
+        synchronized(cloud) {
+          val id = request.url.encodedPath.split('/')[3]
+          cloud.listed -= id
+          cloud.albums -= id
+        }
+      }
+      null
+    }
+    assertEquals(Organized.Done(0), engine.organize(relink = true))
+    assertEquals(listOf<RemoteId?>(null), journal.links(account).map { it.remote })
   }
 }

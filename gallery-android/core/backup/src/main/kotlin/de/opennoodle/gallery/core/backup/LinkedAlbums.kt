@@ -136,8 +136,8 @@ internal class LinkedAlbums(
   }
 
   /**
-   * Adds to each linked album what the server has of its device album and was never put there from here: also what was uploaded
-   * by another app or device, and what was accepted and not synced yet. Returns how many went in.
+   * Adds to each linked album what the server has of its device album, as of the last sync, and was never put there from here: also
+   * what another app or device uploaded. An upload of this one goes in as its follow-up. Returns how many went in.
    */
   private suspend fun fill(session: Session, server: BackupServer): Int {
     val account = session.account
@@ -149,7 +149,6 @@ internal class LinkedAlbums(
     steps.at("albums: after")
     gone(session, owned, journal.links(account))
     val live = owned.mapTo(HashSet()) { it.id }
-    val accepted = journal.accepted(account).filter { it.relation != Relation.Other && !it.trashed }.associate { it.sha1 to it.id }
     val wanted = HashMap<RemoteId, LinkedHashSet<RemoteId>>()
     var cursor: BackupCursor? = null
     while (true) {
@@ -157,8 +156,7 @@ internal class LinkedAlbums(
       val ours = page.filter { it.item.album in targets && it.item.sha1 != null && targets.getValue(it.item.album) in live }
       val copies = facts.copies(session, ours.map { checkNotNull(it.item.sha1) })
       ours.forEachIndexed { i, file ->
-        val sha1 = Sha1(checkNotNull(file.item.sha1))
-        val id = copies[i].takeIf { it.copy == ServerCopy.Untrashed }?.id ?: accepted[sha1]?.takeIf { copies[i].copy == ServerCopy.None }
+        val id = copies[i].takeIf { it.copy == ServerCopy.Untrashed }?.id
         if (id != null) wanted.getOrPut(targets.getValue(file.item.album)) { LinkedHashSet() } += id
       }
       if (page.size < PAGE) break
