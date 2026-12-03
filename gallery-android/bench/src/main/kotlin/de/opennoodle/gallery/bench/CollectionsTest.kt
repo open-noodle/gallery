@@ -58,7 +58,11 @@ class CollectionsTest(private val variant: String, private val server: Int) {
 
   private fun tag(tag: String, timeout: Long = TIMEOUT): UiObject2 {
     val found = device.wait(Until.findObject(By.res(tag)), timeout)
-    assertNotNull(tag, found)
+    if (found == null) {
+      val seen = device.findObjects(By.res(java.util.regex.Pattern.compile("[^:]+"))).mapNotNull { runCatching { it.resourceName }.getOrNull() }
+      val words = device.findObjects(By.text(java.util.regex.Pattern.compile(".+"))).mapNotNull { runCatching { it.text }.getOrNull() }
+      throw AssertionError("$tag not shown; there are $seen $words")
+    }
     return found
   }
 
@@ -81,8 +85,6 @@ class CollectionsTest(private val variant: String, private val server: Int) {
   }
 
   private fun launch() = shell("am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n $ACTIVITY")
-
-  private fun link(path: String) = shell("am start -W -a android.intent.action.VIEW -d immich://$path -n $ACTIVITY")
 
   private fun kill() {
     device.pressHome()
@@ -121,7 +123,8 @@ class CollectionsTest(private val variant: String, private val server: Int) {
         if (device.findObject(By.res("plain-http")) != null) device.swipe(device.displayWidth / 2, device.displayHeight * 3 / 4, device.displayWidth / 2, device.displayHeight / 4, 20)
         continue
       }
-      if (shown.resourceName == "signed-in") return
+      // It may be drawn anew between finding and asking.
+      if ((runCatching { shown.resourceName }.getOrNull() ?: continue) == "signed-in") return
       runCatching { shown.click() }
       device.waitForIdle()
     }
@@ -139,9 +142,22 @@ class CollectionsTest(private val variant: String, private val server: Int) {
 
   private fun albumName(): String? = http("GET", "/albums/$album", alice, fails = true).let { runCatching { JSONObject(it).getString("albumName") }.getOrNull() }
 
+  /** Spaces take the place of Albums in a phone's dock; Albums comes back when the user says so. */
+  private fun albumsInDock() {
+    if (variant == "immich") return
+    tap("account")
+    tap("settings")
+    tap("preferences")
+    tap("spaces-in-dock")
+    device.pressBack()
+    device.pressBack()
+  }
+
   @Test
   fun albumPage() {
-    link("album?id=$album")
+    albumsInDock()
+    tap("tab:Albums")
+    tap("album:$album")
     tag("album-header", TIMEOUT * 2)
     tag("album-empty")
     tap("album-menu")
@@ -153,9 +169,12 @@ class CollectionsTest(private val variant: String, private val server: Int) {
     launch()
     until("the page comes back with the process", "Trip $stamp, renamed") { of("title") { it.text } }
     // Without the server the album is there, and what needs it is shown and does nothing.
+    // A force stop is the user's own: nothing comes back with the app, so the album is opened again.
     forwarder.mode = Forwarder.Mode.Refuse
     shell("am force-stop $APP")
     launch()
+    tap("tab:Albums")
+    tap("album:$album")
     tag("album-header", TIMEOUT * 2)
     tap("album-menu")
     assertFalse("offline", of("menu-delete") { it.isEnabled })
@@ -163,6 +182,8 @@ class CollectionsTest(private val variant: String, private val server: Int) {
     forwarder.mode = Forwarder.Mode.Forward
     shell("am force-stop $APP")
     launch()
+    tap("tab:Albums")
+    tap("album:$album")
     tag("album-header", TIMEOUT * 2)
     // Reachability is noticed in a while; until then delete stays off.
     val deadline = System.currentTimeMillis() + TIMEOUT * 4
@@ -179,15 +200,7 @@ class CollectionsTest(private val variant: String, private val server: Int) {
 
   @Test
   fun albumsTab() {
-    if (variant != "immich") {
-      // Spaces take the place of Albums in a phone's dock; Albums comes back when the user says so.
-      tap("account")
-      tap("settings")
-      tap("preferences")
-      tap("spaces-in-dock")
-      device.pressBack()
-      device.pressBack()
-    }
+    albumsInDock()
     tap("tab:Albums")
     tag("album:$album", TIMEOUT * 2)
     type("albums-query", "zzz $stamp")
