@@ -135,15 +135,23 @@ struct FixtureCoverageTests {
   }
 
   @Test func iOSFixturesAreRunToo() throws {
-    // Pictures are decoded by DecodeTests, which names each of them.
+    // Pictures are decoded by DecodeTests, which names each of them; recordings of servers are replayed whole by their contract tests.
     let files = Fixtures.files(in: Fixtures.iosRoot), pictures = files.filter { $0.hasPrefix("images/") }
-    #expect(files.filter { !$0.hasPrefix("images/") } == ["README.md", "actions.json"])
-    let decode = Fixtures.repo.appendingPathComponent("gallery-ios/Tests/GalleryImagesTests/DecodeTests.swift")
-    let source = try String(contentsOf: decode, encoding: .utf8)
+    let contracts = ["albums_contract/": "AlbumContractTests", "spaces_contract/": "SpaceContractTests"]
+    #expect(files.filter { file in !file.hasPrefix("images/") && !contracts.keys.contains { file.hasPrefix($0) } } == ["README.md", "actions.json"])
+    let tests = Fixtures.repo.appendingPathComponent("gallery-ios/Tests")
+    let source = try String(contentsOf: tests.appendingPathComponent("GalleryImagesTests/DecodeTests.swift"), encoding: .utf8)
     #expect(!pictures.isEmpty)
     for picture in pictures {
       let name = picture.dropFirst("images/".count)
       #expect(source.contains("\"\(name)\""), "\(picture)")
+    }
+    let replayed = try ["CoreSyncTests/AlbumsTests.swift", "CoreSyncTests/SpacesTests.swift"].map {
+      try String(contentsOf: tests.appendingPathComponent($0), encoding: .utf8)
+    }.joined()
+    for (folder, test) in contracts {
+      #expect(files.contains { $0.hasPrefix(folder) }, "\(folder)")
+      #expect(replayed.contains("struct \(test)") && replayed.contains("gallery-ios/fixtures/\(folder)"), "\(test)")
     }
   }
 

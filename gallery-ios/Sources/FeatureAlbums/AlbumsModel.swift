@@ -1,0 +1,160 @@
+import CoreAPI
+import CoreModel
+import Foundation
+import GalleryStrings
+import Observation
+
+/// Why the list shows no album.
+public enum EmptyAlbums: Hashable, Sendable {
+  /// The first sync is not through.
+  case arriving, unreachable
+  case none
+  /// The query or the filter leaves every one out.
+  case noMatch
+}
+
+public enum AlbumsContent: Hashable, Sendable {
+  case loading, albums, failed
+  case empty(EmptyAlbums)
+}
+
+/// The album list (17.1). Reads only while `run` does.
+@MainActor @Observable
+public final class AlbumsModel {
+  public private(set) var content = AlbumsContent.loading
+  /// What is shown, in its order.
+  public private(set) var shown: [Album] = []
+  public private(set) var all: [Album] = []
+  public private(set) var status = AlbumsStatus.unknown
+  public private(set) var sort: AlbumSort
+  public private(set) var isGrid: Bool
+  public var query = "" { didSet { if query != oldValue { arrange() } } }
+  public var filter = AlbumFilter.all { didSet { if filter != oldValue { arrange() } } }
+  /// Albums that are being deleted or left: out of the list until the server has answered.
+  public private(set) var leaving: Set<RemoteId> = []
+
+  @ObservationIgnored private let ports: AlbumsPorts
+  @ObservationIgnored private var state = AlbumsState.loading
+
+  public init(_ ports: AlbumsPorts) {
+    self.ports = ports
+    let settings = ports.settings.value
+    sort = AlbumSort(settings.albumSort, reverse: settings.albumSortReverse)
+    isGrid = settings.albumGrid
+  }
+
+  /// Until it is cancelled.
+  public func run() async {
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { for await now in self.ports.albums.albums() { await self.set(now) } }
+      group.addTask { for await now in self.ports.status() { await self.set(now) } }
+      group.addTask { for await now in self.ports.settings.state.values() { await self.set(now) } }
+    }
+  }
+
+  private func set(_ state: AlbumsState) {
+    self.state = state
+    if case let .ready(albums) = state { all = albums }
+    // Of another account, or not known to be there.
+    if state == .loading { all = [] }
+    arrange()
+  }
+
+  private func set(_ status: AlbumsStatus) {
+    if self.status == status { return }
+    self.status = status
+    arrange()
+  }
+
+  private func set(_ settings: AppSettings) {
+    let sort = AlbumSort(settings.albumSort, reverse: settings.albumSortReverse)
+    if isGrid != settings.albumGrid { isGrid = settings.albumGrid }
+    if self.sort != sort {
+      self.sort = sort
+      arrange()
+    }
+  }
+
+  private func arrange() {
+    let here = all.filter { !leaving.contains($0.id) }
+    let next = sortAlbums(filterAlbums(here, query: query, filter), sort)
+    if shown != next { shown = next }
+    let now: AlbumsContent = switch state {
+    case .loading: .loading
+    case .failed: all.isEmpty ? .failed : .albums
+    case .ready:
+      if !next.isEmpty { .albums } else if !here.isEmpty { .empty(.noMatch) } else if status.hasSynced, !status.isSyncing { .empty(.none) } else {
+        .empty(status.context.isOnline ? .arriving : .unreachable)
+      }
+    }
+    if content != now { content = now }
+  }
+
+  // MARK: What the user does
+
+  public func choose(_ mode: AlbumSortMode) {
+    let next = sort.choosing(mode)
+    ports.settings.change {
+      $0.albumSort = next.mode
+      $0.albumSortReverse = next.reverse
+    }
+    set(ports.settings.value)
+  }
+
+  public func showGrid(_ on: Bool) {
+    ports.settings.change { $0.albumGrid = on }
+    set(ports.settings.value)
+  }
+
+  /// Everything again, where nothing is left to see.
+  public func clearSearch() {
+    query = ""
+    filter = .all
+  }
+
+  public func refresh() async { await ports.refresh() }
+
+  public func access(_ operation: AlbumOperation, _ album: Album) -> AlbumAccess { albumAccess(operation, album.role, status.context) }
+
+  public var canCreate: AlbumAccess { status.context.readOnly ? .hidden : status.context.isOnline ? .allowed : .offline }
+
+  /// Gone from the list at once, and back when the server refuses. Returns whether it did it.
+  public func delete(_ album: Album) async -> Bool { await go(album, .delete(album.id)) }
+  public func leave(_ album: Album) async -> Bool { await go(album, .leave(album.id)) }
+
+  private func go(_ album: Album, _ change: AlbumChange) async -> Bool {
+    leaving.insert(album.id)
+    arrange()
+    let result = await ports.albums.start(change).value
+    if result.error == nil {
+      // What was read before it went may still be on its way here.
+      all.removeAll { $0.id == album.id }
+    }
+    leaving.remove(album.id)
+    arrange()
+    return result.error == nil
+  }
+}
+
+extension AlbumSortMode {
+  var label: StringKey {
+    switch self {
+    case .title: S.library_page_sort_title
+    case .photoCount: S.library_page_sort_asset_count
+    case .lastModified: S.library_page_sort_last_modified
+    case .created: S.library_page_sort_created
+    case .mostRecent: S.sort_recent
+    case .oldest: S.sort_oldest
+    }
+  }
+}
+
+extension AlbumFilter {
+  var label: StringKey {
+    switch self {
+    case .all: S.all
+    case .sharedWithMe: S.shared_with_me
+    case .mine: S.my_albums
+    }
+  }
+}

@@ -29,7 +29,7 @@ mobile/test/domain/services/local_sync_service_test.dart,ce85e49779c6,database,7
 mobile/test/domain/services/log_service_test.dart,b3f0ee1a5086,database,5,todo,,
 mobile/test/domain/services/memory_service_test.dart,19d32bc32663,service,25,ported,,"swift_test: LiveMemoriesTests, MemoryListTests"
 mobile/test/domain/services/people_service_test.dart,8a17095840b8,service,22,todo,,"fallback and routing: PeopleModelTests, PeopleCallsTests; a space person's photos (getSharedSpacePersonAssetIds) not built"
-mobile/test/domain/services/remote_album_service_test.dart,674e1c00ba9f,service,17,todo,,
+mobile/test/domain/services/remote_album_service_test.dart,674e1c00ba9f,service,17,ported,,"swift_test: AlbumListsTests, AlbumChangesTests, AlbumContractTests"
 mobile/test/domain/services/space_sync_remote_album_service_test.dart,26c9e2eda907,service,18,todo,,
 mobile/test/domain/services/store_service_test.dart,a593f4292454,service,6,na,Dart key-value store: Flutter preference store internals,
 mobile/test/domain/services/sync_linked_album_service_test.dart,a3761bb70f95,database,32,todo,,
@@ -109,9 +109,9 @@ mobile/test/gallery/server_update_notification_test.dart,6ccf405c5e89,widget,12,
 mobile/test/gallery/shared_space_timeline_drift_test.dart,b8a25c51bc40,database,18,todo,,
 mobile/test/gallery/space_badge_test.dart,81f662e0850b,database,18,todo,,
 mobile/test/gallery/space_badge_tile_test.dart,d204f0c90d70,database,18,todo,,
-mobile/test/gallery/space_removal_test.dart,ee7f2fa9a85e,service,18,todo,,
+mobile/test/gallery/space_removal_test.dart,ee7f2fa9a85e,service,18,ported,,"swift_test: SpaceChangesTests, SpaceFormsTests, SpaceContractTests"
 mobile/test/gallery/space_remove_provider_test.dart,5c0d78f6e97b,database,18,todo,,
-mobile/test/gallery/spaces/space_member_permissions_test.dart,4c3145603ed6,service,18,todo,,
+mobile/test/gallery/spaces/space_member_permissions_test.dart,4c3145603ed6,service,18,ported,,"swift_test: SpacePolicyTests, SpaceChangesTests, MembersModelTests"
 mobile/test/gallery/spatial/depth_test.dart,f18c73006b03,pure,38,todo,,
 mobile/test/gallery/spatial/spatial_scene_providers_test.dart,d8fa7503e915,service,38,todo,,
 mobile/test/gallery/spatial/spatial_scene_widgets_test.dart,9e997466e19b,widget,38,todo,,
@@ -127,7 +127,7 @@ mobile/test/gallery/widgets/demo_login_button_test.dart,c32f2eadc2bd,widget,5,to
 mobile/test/gallery/widgets/library_collection_order_test.dart,c751cabff7f7,pure,20,todo,,
 mobile/test/infrastructure/db_watchers_test.dart,6a3bdca14c0e,pure,6,na,Drift watcher internals,
 mobile/test/infrastructure/loaders/remote_image_request_test.dart,dc51d62d2609,pure,15,ported,,"swift_test: PictureFileTests, PictureLoaderTests; tiles of other sizes are 13.8"
-mobile/test/infrastructure/repositories/local_album_repository_test.dart,91e7cb760eea,database,17,todo,,
+mobile/test/infrastructure/repositories/local_album_repository_test.dart,91e7cb760eea,database,10,todo,,"device albums: backup selection, not 17"
 mobile/test/infrastructure/repositories/map_repository_test.dart,2f0ed6c2f4d8,database,24,ported,,swift_test: PlaceQueriesTests
 mobile/test/infrastructure/repositories/merged_asset_drift_test.dart,d8ef62105793,database,13,ported,,swift_test: MainTimelineTests
 mobile/test/infrastructure/repositories/people_repository_test.dart,57ee130f0cbf,database,22,todo,,local query: PeopleQueriesTests; not compared case by case
@@ -142,12 +142,12 @@ mobile/test/infrastructure/repositories/timeline_year_grouping_test.dart,bf49063
 mobile/test/infrastructure/repositories/viewer_visibility_test.dart,a5e68f3841e2,database,15,na,Counts the joins of a Drift query builder; what is visible is SpaceTimelineTests and MainTimelineTests,
 mobile/test/medium/providers/view_in_timeline_destination_test.dart,71cbf96b8ed2,database,15,ported,,"swift_test: ViewInTimelineTests, ViewerLibraryTests"
 mobile/test/medium/repositories/backup_repository_test.dart,cfa3aec55a00,database,8,ported,,swift_test: BackupTests
-mobile/test/medium/repositories/local_album_repository_test.dart,1f0657f922cb,database,17,todo,,
+mobile/test/medium/repositories/local_album_repository_test.dart,1f0657f922cb,database,10,todo,,"device albums: backup selection, not 17"
 mobile/test/medium/repositories/local_asset_repository_test.dart,91a0f3246a10,database,7,ported,,"swift_test: DeviceRowsTests, IdentityTests, BackupTests; per case; removal candidates are 33, the previous remote id 8"
 mobile/test/medium/repositories/memory_repository_test.dart,f673c33da74f,database,25,ported,,swift_test: MemoryRowsTests
 mobile/test/medium/repositories/partner_repository_test.dart,3a37681516db,database,27,todo,,
 mobile/test/medium/repositories/people_repository_test.dart,33950ecc402c,database,22,todo,,
-mobile/test/medium/repositories/remote_album_repository_test.dart,b49855f83879,database,17,todo,,
+mobile/test/medium/repositories/remote_album_repository_test.dart,b49855f83879,database,17,ported,,"swift_test: AlbumQueriesTests, AlbumPatchTests, AlbumListsTests"
 mobile/test/medium/repositories/remote_asset_repository_test.dart,f3723dcf16bf,database,6,todo,,
 mobile/test/medium/repositories/settings_repository_test.dart,3ae53483735f,database,29,todo,,
 mobile/test/medium/repositories/shared_space_repository_test.dart,a2565d38d978,database,18,todo,,
@@ -165,7 +165,7 @@ mobile/test/models/search/search_filter_sort_test.dart,9c330cba9af7,pure,21,todo
 mobile/test/modules/extensions/builtin_extensions_test.dart,46ca20c6b6b9,pure,2,todo,,
 mobile/test/modules/extensions/datetime_extensions_test.dart,a62384231dea,pure,2,todo,,
 mobile/test/modules/map/map_theme_override_test.dart,c434f3c8b461,database,24,ported,,"swift_test: PlacesValuesTests, PlacesModelTests; the system switch itself is SwiftUI's colorScheme"
-mobile/test/modules/spaces/shared_space_api_repository_test.dart,bfa922e34cdf,service,18,todo,,
+mobile/test/modules/spaces/shared_space_api_repository_test.dart,bfa922e34cdf,service,18,changed,Against recordings of three servers instead of a mocked client; updateSpacePerson is slice 22's,"swift_test: SpaceContractTests, SpaceChangesTests"
 mobile/test/modules/spaces/shared_space_provider_test.dart,a9862355ce3b,service,18,todo,,
 mobile/test/modules/utils/async_mutex_test.dart,eacde3f80f51,pure,6,ported,,swift_test: SyncEngineTests
 mobile/test/modules/utils/datetime_helpers_test.dart,1cf59f796fec,pure,2,todo,,
@@ -185,7 +185,7 @@ mobile/test/platform/background_worker_native_files_test.dart,7d7b63b21b1b,pure,
 mobile/test/policy/app_title_branding_test.dart,f213b6f8d394,pure,12,todo,,
 mobile/test/policy/favorite_overlay_policy_test.dart,7a01dda7d303,pure,12,todo,,
 mobile/test/policy/location_disclosure_copy_test.dart,876b27d067d5,pure,29,todo,,
-mobile/test/presentation/actions/remove_from_album_nudge_test.dart,0b8a5022b158,database,17,todo,,
+mobile/test/presentation/actions/remove_from_album_nudge_test.dart,0b8a5022b158,database,17,ported,,swift_test: AlbumPhotosTests
 mobile/test/presentation/memory/memory_title_test.dart,76b54d29dbbf,pure,25,ported,,swift_test: MemoryWordsTests
 mobile/test/presentation/pages/cleanup_preview_page_test.dart,efdfc214e4cd,widget,39,todo,,
 mobile/test/presentation/pages/common/gallery_tab_shell_test.dart,9071e2b53514,widget,12,changed,The router and its guards are Flutter's; which page stands in a slot and where one stays after a swap are ported,"swift_test: ShellBarTests, ShellModelTests"
@@ -195,22 +195,22 @@ mobile/test/presentation/pages/dev/main_timeline_orientation_test.dart,39ec0c867
 mobile/test/presentation/pages/dev/main_timeline_page_test.dart,0f186746e351,database,13,todo,,
 mobile/test/presentation/pages/dev/main_timeline_zoom_test.dart,a43146d67c9d,database,14,todo,,
 mobile/test/presentation/pages/dev/timeline_filter_grouping_integration_test.dart,4be7225e3335,widget,14,todo,,
-mobile/test/presentation/pages/drift_album_options_page_test.dart,015ccc4312c1,database,17,todo,,
+mobile/test/presentation/pages/drift_album_options_page_test.dart,015ccc4312c1,database,17,ported,,swift_test: AlbumFormsTests
 mobile/test/presentation/pages/drift_asset_selection_timeline_page_test.dart,6a578ed85e13,database,13,todo,,
 mobile/test/presentation/pages/drift_favorite_page_test.dart,05c1e3d10a60,database,20,todo,,
 mobile/test/presentation/pages/drift_people_collection_test.dart,68950f162b0b,database,22,todo,,"logic: PeopleModelTests, PeopleTests; screen not driven"
-mobile/test/presentation/pages/drift_remote_album_page_test.dart,6ee9700abeeb,database,17,todo,,
+mobile/test/presentation/pages/drift_remote_album_page_test.dart,6ee9700abeeb,database,17,changed,Layout rows are the prototype's; the edit and date rules are tested on the models,"swift_test: AlbumPageModelTests, AlbumFormsTests"
 mobile/test/presentation/pages/library_page_test.dart,34bbb251145c,widget,20,todo,,
 mobile/test/presentation/pages/slideshow_page_test.dart,f712b8ab3bd7,widget,37,todo,,
 mobile/test/presentation/pages/space_album_detail_page_test.dart,e15aa623f4d5,widget,19,todo,,
 mobile/test/presentation/pages/space_albums_link_wiring_test.dart,13a033833770,database,19,todo,,
 mobile/test/presentation/pages/space_albums_page_test.dart,7db017e340fc,database,19,todo,,
 mobile/test/presentation/pages/space_b6_mutations_test.dart,d6e42a44db86,database,18,todo,,
-mobile/test/presentation/pages/space_detail_top_sliver_test.dart,c42eed2dc8ae,database,18,todo,,
+mobile/test/presentation/pages/space_detail_top_sliver_test.dart,c42eed2dc8ae,database,18,changed,Which shelf shows is decided in the page view by the policy; what it holds is read from the database,"swift_test: SpaceQueriesTests, SpacePolicyTests"
 mobile/test/presentation/pages/space_link_album_page_test.dart,df69dbf8c284,widget,19,todo,,
-mobile/test/presentation/pages/space_members_page_test.dart,8a8d909fe582,widget,18,todo,,
+mobile/test/presentation/pages/space_members_page_test.dart,8a8d909fe582,widget,18,ported,,"swift_test: MembersModelTests, SpacePolicyTests"
 mobile/test/presentation/pages/space_people_page_test.dart,d390e7f03a3e,database,22,todo,,logic: PeopleTests (space list); screen not driven
-mobile/test/presentation/pages/spaces_page_test.dart,f6e7d59a9ddb,database,18,todo,,
+mobile/test/presentation/pages/spaces_page_test.dart,f6e7d59a9ddb,database,18,changed,The floating bar and its clearance are the system's on iOS (spec 5); the rest as the model's states,"swift_test: SpacesModelTests, SpaceQueriesTests"
 mobile/test/presentation/pages/timeline_route_adoption_test.dart,c513c9eb85e4,database,13,todo,,
 mobile/test/presentation/widgets/asset_viewer/asset_page_controls_test.dart,a5b7d0cf5376,widget,15,ported,,swift_test: ViewerControlsTests
 mobile/test/presentation/widgets/asset_viewer/asset_page_zoom_reset_test.dart,bf4860bcd9de,widget,15,ported,,swift_test: FollowTests; on screen in Bench/Tests ViewerTests
@@ -221,8 +221,8 @@ mobile/test/presentation/widgets/asset_viewer/video_viewer_test.dart,5682098632c
 mobile/test/presentation/widgets/bottom_sheet/add_to_collection_surfaces_test.dart,dd6d5c8f5341,widget,16,todo,,
 mobile/test/presentation/widgets/bottom_sheet/map_bottom_sheet_timeline_test.dart,44722f95f135,widget,24,todo,,
 mobile/test/presentation/widgets/bottom_sheet/space_bottom_sheet_share_link_test.dart,7f006a7970b3,database,18,todo,,
-mobile/test/presentation/widgets/collection/collection_picker_test.dart,a71f1801b89c,widget,17,todo,,
-mobile/test/presentation/widgets/collection/space_collection_section_test.dart,26ee9399410b,widget,18,todo,,
+mobile/test/presentation/widgets/collection/collection_picker_test.dart,a71f1801b89c,widget,17,changed,Albums half; the spaces section is slice 18,swift_test: AddToTests
+mobile/test/presentation/widgets/collection/space_collection_section_test.dart,26ee9399410b,widget,18,changed,"Space albums as targets are slice 19's; the space rows, their gates and the search here","swift_test: SpaceTargetsTests, SpacePolicyTests"
 mobile/test/presentation/widgets/gallery_nav/gallery_bottom_nav_test.dart,be9be44d0718,widget,12,todo,,
 mobile/test/presentation/widgets/images/cache_aware_listener_tracker_mixin_test.dart,9a5ead8edd0b,widget,15,na,Flutter image-cache listeners; that nobody listening ends a load is PictureLoaderTests,
 mobile/test/presentation/widgets/images/image_provider_test.dart,f984c707134a,widget,15,na,Flutter image providers. Faces are 22,
@@ -234,7 +234,7 @@ mobile/test/presentation/widgets/people/people_grid_test.dart,111d8df02235,datab
 mobile/test/presentation/widgets/people/people_sort_button_test.dart,a8479975defd,database,22,todo,,
 mobile/test/presentation/widgets/people/person_edit_birthday_modal_test.dart,d17cb6f1a951,pure,22,todo,,
 mobile/test/presentation/widgets/people/person_edit_modals_refresh_test.dart,8395a7244d99,widget,22,todo,,
-mobile/test/presentation/widgets/remote_album/album_option_widget_test.dart,a29affb58e66,widget,17,todo,,
+mobile/test/presentation/widgets/remote_album/album_option_widget_test.dart,a29affb58e66,widget,17,changed,The menu is the system's; what it offers per role is a pure rule,"swift_test: AlbumPolicyTests, AlbumPageModelTests"
 mobile/test/presentation/widgets/search/quick_date_picker_test.dart,02e9f53ed94a,widget,21,todo,,
 mobile/test/presentation/widgets/slideshow/slideshow_controller_test.dart,7dd0fb54891e,widget,37,todo,,
 mobile/test/presentation/widgets/spaces/space_album_bottom_sheet_test.dart,ad0388d4c624,widget,19,todo,,
@@ -242,8 +242,8 @@ mobile/test/presentation/widgets/spaces/space_album_empty_state_test.dart,984a0e
 mobile/test/presentation/widgets/spaces/space_album_folder_card_test.dart,19e19b8975ee,widget,19,todo,,
 mobile/test/presentation/widgets/spaces/space_album_kebab_test.dart,bf76fde0732e,widget,19,todo,,
 mobile/test/presentation/widgets/spaces/space_albums_shelf_test.dart,f17cbc30ef68,database,19,todo,,
-mobile/test/presentation/widgets/spaces/space_detail_kebab_test.dart,689e582f0ee3,widget,18,todo,,
-mobile/test/presentation/widgets/spaces/space_edit_sheet_test.dart,5310fa6bf306,widget,18,todo,,
+mobile/test/presentation/widgets/spaces/space_detail_kebab_test.dart,689e582f0ee3,widget,18,ported,,"swift_test: SpacePolicyTests, SpacePageModelTests"
+mobile/test/presentation/widgets/spaces/space_edit_sheet_test.dart,5310fa6bf306,widget,18,changed,Focus and selection of the field are the system's text field's,"swift_test: SpaceFormsTests, SpaceChangesTests"
 mobile/test/presentation/widgets/timeline/asset_scan_test.dart,3d5cede5881c,pure,13,todo,,
 mobile/test/presentation/widgets/timeline/fixed_segment_builder_test.dart,9d96219739b7,pure,13,todo,,
 mobile/test/presentation/widgets/timeline/fixed_segment_row_test.dart,35532b5bf635,widget,13,todo,,
@@ -279,7 +279,7 @@ mobile/test/providers/gallery_nav/gallery_nav_destination_test.dart,243c1bb01517
 mobile/test/providers/gallery_nav/gallery_search_action_test.dart,64036764cf4a,pure,12,todo,,
 mobile/test/providers/gallery_nav/gallery_tab_enum_test.dart,03bf517ed685,pure,12,ported,,"swift_test: ShellBarTests, ShellModelTests"
 mobile/test/providers/infrastructure/asset_provider_test.dart,692f3c15219d,service,13,todo,,
-mobile/test/providers/infrastructure/collection_dispatch_test.dart,5f8e3ac155bd,service,17,todo,,
+mobile/test/providers/infrastructure/collection_dispatch_test.dart,5f8e3ac155bd,service,18,todo,,mostly spaces; its album add is in AddToTests
 mobile/test/providers/infrastructure/invalidate_server_people_lists_test.dart,061979a488ea,widget,22,todo,,
 mobile/test/providers/infrastructure/memory_provider_test.dart,61c6203996af,database,25,ported,,swift_test: LiveMemoriesTests
 mobile/test/providers/infrastructure/people_provider_stream_test.dart,307e4596a12e,database,22,todo,,
@@ -298,7 +298,7 @@ mobile/test/providers/timeline/timeline_grouping_spec_test.dart,92f961b703bb,dat
 mobile/test/providers/timeline/zoom_anchor_provider_test.dart,0e418833a565,pure,14,todo,,
 mobile/test/providers/view_intent/view_intent_handler_android_test.dart,95715aeb97d9,widget,31,na,"Android view intents (spec 7); opening files here is 31.2, with tests of its own",
 mobile/test/providers/view_intent/view_intent_pending_provider_test.dart,9e4994326a32,pure,31,todo,,
-mobile/test/repositories/album_api_repository_test.dart,b2f6b2e5c2c6,service,17,todo,,
+mobile/test/repositories/album_api_repository_test.dart,b2f6b2e5c2c6,service,17,ported,,"swift_test: AlbumPhotosTests, AlbumContractTests"
 mobile/test/repositories/api_repository_lazy_resolution_test.dart,5f76f9cd717e,service,5,todo,,
 mobile/test/repositories/asset_api_repository_test.dart,2eea785914dc,service,16,ported,,swift_test: MutationConformanceTests
 mobile/test/repositories/asset_media_repository_test.dart,cf50f3ca7c56,database,16,ported,,swift_test: ShareFolderTests
@@ -319,7 +319,7 @@ mobile/test/services/oauth_service_test.dart,46d1ff9ac671,pure,5,todo,,
 mobile/test/services/shared_link.service_test.dart,e08d0b06695d,service,26,todo,,
 mobile/test/services/view_intent_asset_resolver_test.dart,fb1e1aa20287,database,31,todo,,
 mobile/test/services/view_intent_service_test.dart,d1b7e135b514,service,31,todo,,
-mobile/test/unit/presentation/actions/album_action_test.dart,890e542d9539,widget,17,todo,,
+mobile/test/unit/presentation/actions/album_action_test.dart,890e542d9539,widget,17,ported,,swift_test: AlbumPageModelTests
 mobile/test/unit/presentation/actions/archive_action_test.dart,c559ea4fce1e,widget,16,ported,,"swift_test: PlannedActionTests, PhotoActionsTests, MutationConformanceTests"
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart,504b205412d5,widget,16,todo,,
 mobile/test/unit/presentation/actions/cast_action_test.dart,4956e97a0d7b,widget,37,todo,,
@@ -346,7 +346,7 @@ mobile/test/unit/repositories/settings_repository_test.dart,7edb0bb5d435,pure,29
 mobile/test/unit/services/asset_service_test.dart,16f137e00320,database,13,todo,,
 mobile/test/unit/services/gallery_permission_service_test.dart,3074e906ae5c,service,18,todo,,
 mobile/test/unit/services/hash_service_test.dart,ce446868be23,service,7,ported,,swift_test: HasherTests; per case
-mobile/test/unit/services/remote_album_service_test.dart,0278a51fff4d,service,17,todo,,
+mobile/test/unit/services/remote_album_service_test.dart,0278a51fff4d,service,17,ported,,swift_test: AlbumPhotosTests
 mobile/test/unit/utils/asset_filter_test.dart,035768c28397,pure,13,todo,,
 mobile/test/unit/utils/editor_test.dart,003763f000de,pure,34,todo,,
 mobile/test/unit/utils/isolate_worker_test.dart,0112606ffe8f,pure,6,na,"Dart isolate pool: tasks, ended with the session (SessionManagerTests)",
@@ -354,7 +354,7 @@ mobile/test/unit/utils/option_test.dart,a7ba8a0f7c54,pure,2,todo,,
 mobile/test/unit/utils/semver_test.dart,a844d599383e,pure,5,todo,,
 mobile/test/unit/utils/timezone_test.dart,844622d537bc,pure,13,todo,,
 mobile/test/unit/utils/value_codec_test.dart,79fc171c1901,pure,6,na,Dart EnumCodec persistence: Flutter store internals,
-mobile/test/utils/album_permissions_test.dart,0978092ec8fd,pure,17,todo,,
+mobile/test/utils/album_permissions_test.dart,0978092ec8fd,pure,17,ported,,"swift_test: AlbumPolicyTests, AddToTests"
 mobile/test/utils/camera_utils_test.dart,7963fef96a87,pure,23,ported,,swift_test: ViewerItemsTests
 mobile/test/utils/fallback_localizations_test.dart,f46ca9d2cc44,widget,2,todo,,
 mobile/test/utils/image_url_builder_test.dart,7a9c097065ce,database,22,todo,,addresses of faces: 22
@@ -365,9 +365,9 @@ mobile/test/utils/selection_targets_test.dart,c883dd157341,pure,16,ported,,swift
 mobile/test/utils/space_album_folders_test.dart,ad9a1ac22e63,pure,19,ported,,swift_test: SpaceFolderTests
 mobile/test/utils/space_face_recognition_test.dart,a1d83a4220ec,pure,22,ported,,swift_test: PeopleTests
 mobile/test/utils/space_link_album_candidates_test.dart,23323447ab2a,pure,19,todo,,
-mobile/test/utils/space_permissions_test.dart,c70cfa9d06fe,pure,18,todo,,
+mobile/test/utils/space_permissions_test.dart,c70cfa9d06fe,pure,18,ported,,"swift_test: SpacePolicyTests, SpaceQueriesTests"
 mobile/test/utils_legacy/action_button_utils_test.dart,e9aeab601867,pure,16,todo,,see cases
-mobile/test/widgets/common/collection_sort_button_test.dart,f16509a596f2,widget,17,todo,,
+mobile/test/widgets/common/collection_sort_button_test.dart,f16509a596f2,widget,17,ported,,"swift_test: AlbumListsTests, AlbumsModelTests"
 mobile/test/widgets/common/immich_sliver_app_bar_logo_test.dart,46fcd3a7bd70,database,12,todo,,
 mobile/test/widgets/common/location_picker_test.dart,ba2fa78a2c3b,widget,24,ported,,swift_test: PlacesValuesTests
 mobile/test/widgets/map_utils_location_permission_test.dart,d58bd23bd45e,widget,24,changed,iOS asks with its own prompt and cannot open its location settings; a refusal is explained before the app settings open,swift_test: PlacesValuesTests; whatShowMyLocationDoes
@@ -376,4 +376,4 @@ mobile/test/widgets/settings/asset_list_group_settings_test.dart,9a3dd5d0b301,da
 mobile/test/widgets/settings/beta_sync_settings/sync_status_and_actions_test.dart,88cd1b74546f,database,6,todo,,
 mobile/test/widgets/settings/nav_setting_test.dart,599f1241f15d,database,29,todo,,
 mobile/test/widgets/settings/networking_settings_test.dart,e376735a73d6,database,29,todo,,
-mobile/test/widgets/spaces/space_card_test.dart,0ec83efd3f75,widget,18,todo,,
+mobile/test/widgets/spaces/space_card_test.dart,0ec83efd3f75,widget,18,changed,"The long press is the system's context menu, which never also opens the card","swift_test: SpacesModelTests, SpacePolicyTests"

@@ -1,0 +1,72 @@
+import CoreAPI
+import CoreModel
+import Foundation
+import Observation
+
+/// A new space: its name and, if given, a description (`spaces.page.dart`).
+@MainActor @Observable
+public final class CreateSpaceModel {
+  public var name = ""
+  public var description = ""
+  public private(set) var isCreating = false
+  @ObservationIgnored let ports: SpacesPorts
+
+  public init(_ ports: SpacesPorts) { self.ports = ports }
+
+  public var canCreate: Bool { !name.trimmed.isEmpty && !isCreating }
+
+  /// Nil while it is being made already.
+  public func create() async -> SpaceResult? {
+    guard canCreate else { return nil }
+    isCreating = true
+    defer { isCreating = false }
+    return await ports.spaces.start(.create(name: name, description: description)).value
+  }
+}
+
+/// Name, description and color of a space (`space_edit_sheet.widget.dart`). What was not changed is not sent: a space without a
+/// description has none on the server, and a rename must not give it an empty one.
+@MainActor @Observable
+public final class EditSpaceModel {
+  public var name: String
+  public var description: String
+  public var color: SpaceColor
+  public private(set) var isSaving = false
+  @ObservationIgnored private let original: Space
+  @ObservationIgnored private let save: (SpaceEdit) async -> AppError?
+
+  /// The longest the server takes (`SharedSpaceUpdateDto`), as the Flutter app limits them.
+  public static let mostName = 100
+  public static let mostDescription = 500
+
+  public init(_ space: Space, save: @escaping (SpaceEdit) async -> AppError?) {
+    original = space
+    self.save = save
+    name = space.name
+    description = space.description
+    color = space.color ?? .primary
+  }
+
+  public var edit: SpaceEdit {
+    SpaceEdit(
+      name: name.trimmed == original.name ? nil : name, description: description == original.description ? nil : description,
+      color: color == (original.color ?? .primary) ? nil : color
+    )
+  }
+
+  public var canSave: Bool {
+    !name.trimmed.isEmpty && name.count <= Self.mostName && description.count <= Self.mostDescription && !isSaving && edit != SpaceEdit()
+  }
+
+  /// Nil when the server did it.
+  public func commit() async -> AppError? {
+    guard canSave else { return nil }
+    isSaving = true
+    defer { isSaving = false }
+    return await save(edit)
+  }
+}
+
+extension String {
+  var trimmed: String { trimmingCharacters(in: .whitespacesAndNewlines) }
+}

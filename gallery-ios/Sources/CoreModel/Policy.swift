@@ -3,6 +3,8 @@ public enum Capability: CaseIterable, Sendable {
   case sharedSpaces, spaceAlbums, trash, smartSearch, map, memories, declaredSyncTypes
   /// A favorite is the viewer's own, for anyone's photo.
   case viewerFavorites
+  /// Editors of an album may change its name, description and date.
+  case albumEditors
 }
 
 /// Absent means "no" and "not known yet" alike, so a control is hidden until the server says otherwise. `loaded` tells the

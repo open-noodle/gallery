@@ -1,0 +1,396 @@
+#if canImport(UIKit)
+import CoreAPI
+import CoreModel
+import GalleryStrings
+import SwiftUI
+import UIDesign
+import UIMotion
+import UITimeline
+
+/// One album: its picture and its words on top, its photos under them.
+public struct AlbumPage: View {
+  private let albums: AlbumsFeature
+  private let id: RemoteId
+  @State private var scene: AlbumScene?
+
+  public init(_ albums: AlbumsFeature, _ id: RemoteId) {
+    self.albums = albums
+    self.id = id
+  }
+
+  public var body: some View {
+    ZStack {
+      Color(.systemBackground).ignoresSafeArea()
+      if let scene { AlbumPageContentView(albums: albums, scene: scene) }
+    }
+    // Not where the view is described: that is done again and again.
+    .onAppear { if scene == nil { scene = AlbumScene(id, albums) } }
+    .modifier(ZoomIn(id: id))
+  }
+}
+
+private struct ZoomIn: ViewModifier {
+  let id: RemoteId
+  @State private var space = ZoomOrigin.space
+  func body(content: Content) -> some View { content.zoomPage(id, in: space) }
+}
+
+private enum AlbumSheet: Identifiable {
+  case edit(Album), options, invite, uploads
+  var id: String { String(describing: self).prefix { $0 != "(" }.description }
+}
+
+private struct AlbumPageContentView: View {
+  let albums: AlbumsFeature
+  let scene: AlbumScene
+  @State private var sheet: AlbumSheet?
+  @State private var picking = false
+  @State private var deleting: Album?
+  @State private var leaving = false
+  @Environment(ShellContext.self) private var shell
+  @Environment(GridStage.self) private var stage
+  @Environment(\.shellPlace) private var place
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.horizontalSizeClass) private var width
+  @Environment(\.layoutDirection) private var direction
+  @Environment(\.strings) private var tr
+  @Environment(\.scenePhase) private var phase
+  @Environment(\.motionPolicy) private var policy
+
+  private var model: AlbumPageModel { scene.model }
+  private var grid: TimelineModel { scene.grid }
+
+  var body: some View {
+    GeometryReader { geo in
+      let hero = model.count > 0 ? min(Approved.Hero.height, geo.size.height * 0.62) : 0
+      let top = geo.safeAreaInsets.top
+      ZStack(alignment: .top) {
+        TimelineLayers(
+          grid, head: hero > 0 ? hero + 4 : top + 10,
+          foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0) + (summary == nil ? 0 : 56),
+          overviewHead: hero > 0 ? hero + 12 : top + 12, rtl: direction == .rightToLeft
+        )
+        if hero > 0, let album = model.album {
+          HeroHeader(grid, cover: album.cover, color: album.coverColor, height: hero) { words(album) }.ignoresSafeArea()
+        }
+        states
+        pendingPill
+        GroupingPill(grid)
+        if grid.selecting {
+          if let bar = albums.hooks.selectionBar { bar(scene) } else { AlbumSelectionBar(albums: albums, scene: scene) }
+        }
+      }
+    }
+    .navigationTitle(title)
+    .navigationBarTitleDisplayMode(.inline)
+    .navigationBarBackButtonHidden(grid.selecting)
+    .toolbar { items }
+    .toolbarVisibility(grid.selecting ? .hidden : .automatic, for: .tabBar)
+    .sheet(item: $sheet) { shown(in: $0) }
+    .fullScreenCover(isPresented: $picking) {
+      PhotoPickerScreen(albums, locked: { await model.lockedRows() }) { photos in add(photos) }
+    }
+    .confirmsDeleting($deleting) { _ in finish(S.album_deleted, S.album_viewer_appbar_share_err_delete) { await model.delete() } }
+    .alert(tr(S.leave_album), isPresented: $leaving) {
+      Button(tr(S.leave_album), role: .destructive) { finish(nil, S.shared_album_section_people_action_error) { await model.leave() } }
+      Button(tr(S.cancel), role: .cancel) {}
+    } message: {
+      Text(tr(S.album_leave_confirmation, ["album": .text(model.album?.name ?? "")]))
+    }
+    .onAppear {
+      prepare()
+      stage.appear(grid, in: place)
+    }
+    .onDisappear {
+      scene.keep()
+      stage.disappear(grid, in: place)
+    }
+    .onChange(of: shell.readOnly, initial: true) { _, on in
+      grid.selectable = !on
+      if on { grid.view?.clearSelection() }
+    }
+    .onChange(of: phase) { if phase == .background { scene.keep() } }
+    .onChange(of: model.content) { _, now in if now == .gone { closeGone() } }
+    .task(id: phase == .background) { if phase != .background { await model.run() } }
+  }
+
+  private var summary: PendingSummary? { PendingSummary(model.pending) }
+
+  // MARK: What is said on top
+
+  private func words(_ album: Album) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text(album.name).font(.system(size: 36, weight: .bold)).kerning(-0.8).lineLimit(2).minimumScaleFactor(0.6)
+        .accessibilityAddTraits(.isHeader)
+      Text([grid.strings(S.memory_assets_count, ["count": .number(model.count)]), albums.dates(album)].compactMap { $0 }.joined(separator: ", "))
+        .font(.subheadline.weight(.medium)).opacity(0.88)
+      if !album.description.isEmpty { Text(album.description).font(.subheadline).opacity(0.75).lineLimit(2) }
+      if album.isShared, let members = model.details?.members { MemberCircles(members.map { albums.person($0.user) }).padding(.top, 8) }
+    }
+    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("album-header")
+  }
+
+  private var title: String {
+    if grid.selecting { return tr(S.selected_count, ["count": .number(grid.selected)]) }
+    if model.content == .photos, grid.scrollY < 190, grid.mode == .all { return "" }
+    return model.album?.name ?? ""
+  }
+
+  /// Without day headings this is where the time on screen can be read.
+  private var under: String {
+    guard !grid.selecting, grid.mode == .all, !title.isEmpty, let range = grid.titleRange else { return "" }
+    return range.under.isEmpty ? range.main : "\(range.main) \(range.under)"
+  }
+
+  @ToolbarContentBuilder private var items: some ToolbarContent {
+    if !under.isEmpty {
+      ToolbarItem(placement: .principal) {
+        VStack(spacing: 0) {
+          Text(title).font(.headline).lineLimit(1)
+          Text(under).font(.footnote.weight(.semibold)).foregroundStyle(.primary.opacity(0.78)).lineLimit(1).monospacedDigit()
+            .contentTransition(policy.reduced ? .opacity : .numericText(value: Double(grid.titleRange?.day ?? 0)))
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, 16)
+        .frame(height: 44)
+        .glassEffect(.regular, in: .capsule)
+        .accessibilityElement(children: .combine)
+      }
+    }
+    if grid.selecting {
+      ToolbarItem(placement: .topBarLeading) {
+        Button(tr(S.deselect_all), systemImage: "xmark") { grid.view?.clearSelection() }
+          .keyboardShortcut(.cancelAction).accessibilityIdentifier("clear-selection")
+      }
+      ToolbarItem(placement: .topBarTrailing) {
+        Button(tr(S.all)) { grid.view?.selectAll() }.accessibilityLabel(tr(S.select_all)).accessibilityIdentifier("select-all")
+      }
+    } else {
+      if let open = albums.hooks.activity, let album = model.album, album.isActivityEnabled, album.isShared {
+        ToolbarItem(placement: .topBarTrailing) { Button(tr(S.activity), systemImage: "bubble") { open(album.id) } }
+      }
+      if model.content == .photos, !shell.readOnly {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button(tr(S.select)) {
+            let index = model.index
+            if index.size > 0 { grid.view?.select(index.key(min(max(grid.view?.topPosition ?? 0, 0), index.size - 1))) }
+          }
+          .accessibilityIdentifier("select")
+        }
+      }
+      if model.album != nil, !shell.readOnly { ToolbarItem(placement: .topBarTrailing) { menu } }
+    }
+  }
+
+  // MARK: The menu
+
+  private var menu: some View {
+    Menu {
+      button(.edit, S.edit_album, "pencil") { if let album = model.album { sheet = .edit(album) } }
+      button(.addPhotos, S.add_photos, "photo.badge.plus") { picking = true }
+      button(.addUsers, S.album_viewer_page_share_add_users, "person.badge.plus") { sheet = .invite }
+      button(.changeOrder, S.change_display_order, "arrow.up.arrow.down") { turnAround() }
+      if let share = albums.hooks.shareLink { button(.shareLink, S.create_shared_link, "link") { share(model.id) } }
+      if let link = albums.hooks.linkToSpace { button(.linkToSpace, S.link_album_to_space, "person.2.badge.plus") { link(model.id) } }
+      if let slideshow = albums.hooks.slideshow, model.content == .photos {
+        Button(tr(S.slideshow), systemImage: "play.rectangle") { slideshow(scene) }
+      }
+      Button(tr(S.options), systemImage: "gearshape") { sheet = .options }
+      Section {
+        button(.leave, S.leave_album, "rectangle.portrait.and.arrow.right", .destructive) { leaving = true }
+        button(.delete, S.delete_album, "trash", .destructive) { deleting = model.album }
+      }
+    } label: {
+      Label(tr(S.show_album_options), systemImage: "ellipsis")
+    }
+    .accessibilityIdentifier("album-menu")
+  }
+
+  @ViewBuilder private func button(
+    _ operation: AlbumOperation, _ title: StringKey, _ symbol: String, _ role: ButtonRole? = nil, _ run: @escaping () -> Void
+  ) -> some View {
+    let access = model.access(operation)
+    if access != .hidden {
+      Button(tr(title), systemImage: symbol, role: role, action: run)
+        .disabled(access == .offline || model.isBusy)
+        .accessibilityHint(access == .offline ? tr(S.album_needs_server) : "")
+    }
+  }
+
+  // MARK: States
+
+  @ViewBuilder private var states: some View {
+    switch model.content {
+    case .photos, .gone: EmptyView()
+    case .loading: GridSkeleton(head: Approved.Shell.head).transition(.opacity)
+    case .arriving: message("rectangle.stack", tr(S.timeline_arriving_title), "")
+    case .failed:
+      message("exclamationmark.triangle", tr(S.timeline_failed_title), tr(S.timeline_failed_subtitle), (tr(S.retry), { model.retry() }))
+    case .empty:
+      message(
+        "photo.on.rectangle.angled", tr(S.space_album_empty_title), model.album?.description ?? "",
+        model.access(.addPhotos) == .allowed ? (tr(S.add_photos), { picking = true }) : nil
+      )
+    }
+  }
+
+  private func message(_ symbol: String, _ title: String, _ text: String, _ action: (title: String, run: () -> Void)? = nil) -> some View {
+    EmptyMessage(symbol, title, text, action: action).padding(.top, 60).accessibilityIdentifier("album-\(model.content)")
+  }
+
+  @ViewBuilder private var pendingPill: some View {
+    if let summary, !grid.selecting {
+      VStack {
+        Spacer()
+        PendingPill(summary: summary) { sheet = .uploads }.padding(.bottom, 8 + (width == .regular ? GroupingPill.height : 0))
+      }
+      .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    }
+  }
+
+  @ViewBuilder private func shown(in sheet: AlbumSheet) -> some View {
+    switch sheet {
+    case let .edit(album): EditAlbumScreen(EditAlbumModel(album) { await model.edit($0) })
+    case .options:
+      AlbumOptionsScreen(albums, AlbumOptionsModel(model.id, albums.ports)) {
+        self.sheet = nil
+        dismiss()
+      }
+    case .invite: InviteScreen(albums, InviteModel(model.id, albums.ports)) { shell.say(tr(S.users_added_to_album_count, ["count": .number($0)])) }
+    case .uploads: PendingUploadsScreen(albums, model)
+    }
+  }
+
+  // MARK: What is done
+
+  private func prepare() {
+    grid.onOpen = { [albums, scene] key, rect in if let view = scene.grid.view { albums.hooks.open(key, rect, view, scene.model.id) } }
+    grid.onVanished = { [albums] gone in albums.hooks.vanished(gone) }
+    grid.menu = { [grid] in
+      AnyView(
+        Toggle(
+          grid.strings(S.timeline_day_headings), systemImage: "list.bullet.below.rectangle",
+          isOn: Binding { grid.headings } set: { grid.headings = $0 }
+        ))
+    }
+  }
+
+  private func turnAround() {
+    Task { if await model.turnAround() != nil { refused(S.errors_unable_to_update_album_info) } }
+  }
+
+  private func add(_ photos: [AssetRef]) {
+    if photos.isEmpty { return }
+    Task {
+      let message = AddMessage(await model.add(photos))
+      if !message.isDone { Haptics.shared.play(.reject) }
+      shell.say(message.text(tr, album: nil))
+    }
+  }
+
+  /// The page closes when the server has done it, and stays when it has not.
+  private func finish(_ done: StringKey?, _ failed: StringKey, _ run: @escaping () async -> AppError?) {
+    Task {
+      if await run() != nil { return refused(failed) }
+      if let done { shell.say(tr(done)) }
+      dismiss()
+    }
+  }
+
+  private func refused(_ text: StringKey) {
+    Haptics.shared.play(.reject)
+    shell.say(tr(text))
+  }
+
+  /// Somebody else deleted it, or took the viewer out of it.
+  private func closeGone() {
+    if !model.isBusy { shell.say(tr(S.cmdk_toast_album_unavailable)) }
+    sheet = nil
+    picking = false
+    dismiss()
+  }
+}
+
+/// What can be done with selected photos of an album until the actions bring their own bar.
+private struct AlbumSelectionBar: View {
+  let albums: AlbumsFeature
+  let scene: AlbumScene
+  @State private var adding: AddToRequest?
+  @Environment(ShellContext.self) private var shell
+  @Environment(\.strings) private var tr
+  @Environment(\.motionPolicy) private var policy
+
+  var body: some View {
+    let model = scene.model, count = scene.grid.selected
+    VStack {
+      Spacer()
+      HStack(spacing: 0) {
+        item(S.add_to_bottom_bar, "plus.rectangle.on.rectangle", model.status.context.isOnline ? .allowed : .offline) { add() }
+        item(S.remove_from_album, "rectangle.stack.badge.minus", model.access(.removePhotos)) { remove() }
+        if count == 1 { item(S.set_as_album_cover, "photo.badge.checkmark", model.access(.setCover)) { setCover() } }
+      }
+      .padding(.horizontal, 8)
+      .frame(minHeight: 62)
+      .glassEffect(.regular, in: .capsule)
+      .padding(.horizontal, 20)
+      .padding(.bottom, 4)
+      .frame(maxWidth: 560)
+    }
+    .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    .sheet(item: $adding) { AddToSheet(albums, $0) { shell.say($0) } }
+  }
+
+  @ViewBuilder private func item(_ title: StringKey, _ symbol: String, _ access: AlbumAccess, _ run: @escaping () -> Void) -> some View {
+    if access != .hidden {
+      Button(action: run) {
+        VStack(spacing: 4) {
+          Image(systemName: symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
+          Text(tr(access == .offline ? S.offline : title)).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(.rect)
+      }
+      .buttonStyle(PressStyle(scale: 0.86))
+      .disabled(access == .offline || scene.model.isBusy)
+      .opacity(access == .offline ? 0.4 : 1)
+      .accessibilityLabel(tr(title))
+      .accessibilityIdentifier("action-\(symbol)")
+    }
+  }
+
+  private var rows: [RowKey] { Array(scene.chosen) }
+
+  private func add() {
+    let rows = rows
+    Task {
+      guard let photos = try? await scene.model.ports.albums.refs(rows), !photos.isEmpty else { return }
+      adding = AddToRequest(photos, inAlbum: scene.model.id) { scene.clearSelection() }
+    }
+  }
+
+  private func remove() {
+    let rows = rows
+    Task {
+      let result = await scene.model.remove(rows)
+      if !result.removed.isEmpty { scene.clearSelection() }
+      if result.error != nil { Haptics.shared.play(.reject) }
+      if result.error == nil || !result.removed.isEmpty {
+        shell.say(tr(S.remove_from_album_action_prompt, ["count": .number(result.removed.count)]))
+      } else {
+        shell.say(tr(S.assets_remove_failed_count, ["count": .number(rows.count)]))
+      }
+    }
+  }
+
+  private func setCover() {
+    guard let row = rows.first else { return }
+    Task {
+      let error = await scene.model.setCover(row)
+      if error == nil { scene.clearSelection() } else { Haptics.shared.play(.reject) }
+      shell.say(tr(error == nil ? S.album_cover_updated : S.errors_unable_to_update_album_cover))
+    }
+  }
+}
+#endif

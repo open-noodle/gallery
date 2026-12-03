@@ -1,0 +1,297 @@
+#if canImport(UIKit)
+import CoreAPI
+import CoreModel
+import GalleryStrings
+import SwiftUI
+import UIDesign
+import UIMotion
+import UITimeline
+
+/// The album list, as a place of the bar or a page of the Library. Its bar's items are the shell's to add.
+public struct AlbumsScreen: View {
+  private let albums: AlbumsFeature
+  @State private var creating = false
+  @State private var deleting: Album?
+  @State private var made: RemoteId?
+  @Namespace private var space
+  @Environment(ShellContext.self) private var shell
+  @Environment(\.strings) private var tr
+  @Environment(\.scenePhase) private var phase
+  private let open: (RemoteId) -> Void
+
+  /// `open` shows an album's page: a new one's too.
+  public init(_ albums: AlbumsFeature, open: @escaping (RemoteId) -> Void) {
+    self.albums = albums
+    self.open = open
+  }
+
+  public var body: some View {
+    let model = albums.list
+    content(model)
+      .pageColor()
+      .navigationTitle(tr(S.albums))
+      .searchable(text: Binding { model.query } set: { model.query = $0 }, prompt: tr(S.search_albums))
+      .refreshable { await model.refresh() }
+      .toolbar { items(model) }
+      .sheet(isPresented: $creating, onDismiss: showMade) { CreateAlbumScreen(albums) { made = $0 } }
+      .confirmsDeleting($deleting) { album in delete(album, model) }
+      .onAppear { ZoomOrigin.space = space }
+      .task(id: phase == .background) { if phase != .background { await model.run() } }
+  }
+
+  @ToolbarContentBuilder private func items(_ model: AlbumsModel) -> some ToolbarContent {
+    ToolbarItem(placement: .topBarTrailing) { AlbumsMenu(model: model) }
+    if model.canCreate != .hidden {
+      ToolbarItem(placement: .topBarTrailing) {
+        Button(tr(S.create_album), systemImage: "plus") { creating = true }
+          .disabled(model.canCreate == .offline)
+          .accessibilityHint(model.canCreate == .offline ? tr(S.album_needs_server) : "")
+          .accessibilityIdentifier("create-album")
+      }
+    }
+  }
+
+  @ViewBuilder private func content(_ model: AlbumsModel) -> some View {
+    if model.isGrid || model.content != .albums {
+      ScrollView {
+        if !model.all.isEmpty { FilterRow(model: model).padding(.horizontal, 18).padding(.vertical, 4) }
+        switch model.content {
+        case .loading: Waiting()
+        case .albums: grid(model)
+        case .failed, .empty: EmptyAlbumsView(model: model) { creating = true }.padding(.top, 40)
+        }
+      }
+      .scrollDismissesKeyboard(.interactively)
+    } else {
+      list(model)
+    }
+  }
+
+  private func grid(_ model: AlbumsModel) -> some View {
+    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)], spacing: 20) {
+      ForEach(model.shown) { album in
+        AlbumCard(albums: albums, album: album, space: space) { open(album.id) }
+          .contextMenu { actions(album, model) }
+          .accessibilityActions { actions(album, model) }
+      }
+    }
+    .padding(.horizontal, 18).padding(.vertical, 8)
+  }
+
+  private func list(_ model: AlbumsModel) -> some View {
+    List {
+      FilterRow(model: model).listRowSeparator(.hidden).listRowBackground(Color.clear)
+      ForEach(model.shown) { album in
+        AlbumRow(albums: albums, album: album, space: space) { open(album.id) }
+          .listRowBackground(Color.clear)
+          .swipeActions(edge: .trailing) { actions(album, model) }
+          .contextMenu { actions(album, model) }
+      }
+    }
+    .listStyle(.plain)
+    .scrollDismissesKeyboard(.interactively)
+  }
+
+  @ViewBuilder private func actions(_ album: Album, _ model: AlbumsModel) -> some View {
+    if model.access(.delete, album) != .hidden {
+      Button(tr(S.delete_album), systemImage: "trash", role: .destructive) { deleting = album }
+        .disabled(model.access(.delete, album) == .offline)
+    }
+  }
+
+  private func delete(_ album: Album, _ model: AlbumsModel) {
+    Task {
+      let done = await model.delete(album)
+      if !done { Haptics.shared.play(.reject) }
+      shell.say(tr(done ? S.album_deleted : S.album_viewer_appbar_share_err_delete))
+    }
+  }
+
+  /// After the form has gone, or the page would open under it.
+  private func showMade() {
+    if let made { open(made) }
+    made = nil
+  }
+}
+
+extension View {
+  /// What is deleted is the album: its photos stay, and that is said.
+  func confirmsDeleting(_ album: Binding<Album?>, _ delete: @escaping (Album) -> Void) -> some View { modifier(ConfirmDeleting(album: album, delete: delete)) }
+}
+
+private struct ConfirmDeleting: ViewModifier {
+  @Binding var album: Album?
+  let delete: (Album) -> Void
+  @Environment(\.strings) private var tr
+
+  func body(content: Content) -> some View {
+    content.alert(
+      tr(S.delete_album), isPresented: Binding { album != nil } set: { if !$0 { album = nil } }, presenting: album
+    ) { album in
+      Button(tr(S.delete_album), role: .destructive) { delete(album) }
+      Button(tr(S.cancel), role: .cancel) {}
+    } message: { album in
+      Text(
+        [
+          tr(S.album_delete_confirmation, ["album": .text(album.name)]), album.isShared ? tr(S.album_delete_confirmation_description) : nil,
+          tr(S.album_delete_photos_stay),
+        ].compactMap { $0 }.joined(separator: " "))
+    }
+  }
+}
+
+/// All, shared with me, my albums.
+private struct FilterRow: View {
+  let model: AlbumsModel
+  @Environment(\.strings) private var tr
+  @Environment(\.dynamicTypeSize) private var type
+
+  var body: some View {
+    let picker = Picker(tr(S.filter), selection: Binding { model.filter } set: { model.filter = $0 }) {
+      ForEach(AlbumFilter.allCases, id: \.self) { Text(tr($0.label)).tag($0) }
+    }
+    .accessibilityIdentifier("album-filter")
+    // Three words in one line have no room with the largest type.
+    if type.isAccessibilitySize { picker.pickerStyle(.menu) } else { picker.pickerStyle(.segmented) }
+  }
+}
+
+private struct AlbumsMenu: View {
+  let model: AlbumsModel
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    Menu {
+      Picker(tr(S.display_options), selection: Binding { model.isGrid } set: { model.showGrid($0) }) {
+        Label(tr(S.cleanup_mode_grid), systemImage: "square.grid.2x2").tag(true)
+        Label(tr(S.list), systemImage: "list.bullet").tag(false)
+      }
+      .pickerStyle(.inline)
+      Section(tr(S.sort_albums_by)) {
+        ForEach(AlbumSortMode.allCases, id: \.self) { mode in
+          // The one that is chosen says which way; tapped again, it turns around.
+          Button {
+            model.choose(mode)
+          } label: {
+            if mode == model.sort.mode {
+              Label(tr(mode.label), systemImage: model.sort.order == .asc ? "arrow.up" : "arrow.down")
+            } else {
+              Text(tr(mode.label))
+            }
+          }
+          .accessibilityAddTraits(mode == model.sort.mode ? .isSelected : [])
+        }
+      }
+    } label: {
+      Label(tr(S.display_options), systemImage: "line.3.horizontal.decrease")
+    }
+    .accessibilityIdentifier("album-options")
+  }
+}
+
+/// What takes a moment shows nothing first, rather than two things.
+struct Waiting: View {
+  @State private var isLate = false
+
+  var body: some View {
+    ProgressView()
+      .opacity(isLate ? 1 : 0)
+      .frame(maxWidth: .infinity)
+      .padding(.top, 80)
+      .task {
+        try? await Task.sleep(for: .seconds(Motion.slow))
+        isLate = !Task.isCancelled
+      }
+  }
+}
+
+private struct EmptyAlbumsView: View {
+  let model: AlbumsModel
+  let create: () -> Void
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    switch model.content {
+    case .failed:
+      EmptyMessage("exclamationmark.triangle", tr(S.failed_to_load_albums), tr(S.timeline_failed_subtitle)).accessibilityIdentifier("empty-failed")
+    case let .empty(why):
+      Group {
+        switch why {
+        case .arriving: EmptyMessage("rectangle.stack", tr(S.timeline_arriving_title), "")
+        case .unreachable: EmptyMessage("icloud.slash", tr(S.timeline_unreachable_title), "")
+        case .none:
+          EmptyMessage(
+            "rectangle.stack", tr(S.no_albums_yet), tr(S.no_albums_message),
+            action: model.canCreate == .allowed ? (tr(S.create_album), create) : nil
+          )
+        case .noMatch:
+          EmptyMessage(
+            "magnifyingglass", tr(S.album_search_not_found), "", action: (tr(S.all_albums), { model.clearSearch() })
+          )
+        }
+      }
+      .accessibilityIdentifier("empty-\(why)")
+    case .loading, .albums: EmptyView()
+    }
+  }
+}
+
+/// The page grows out of it.
+struct AlbumCard: View {
+  let albums: AlbumsFeature
+  let album: Album
+  let space: Namespace.ID?
+  let open: () -> Void
+
+  var body: some View {
+    Button {
+      if !Fingers.several { open() }
+    } label: {
+      VStack(alignment: .leading, spacing: 1) {
+        PhotoCover(albums.pictures.thumbs, album.cover, color: album.coverColor)
+          .aspectRatio(1, contentMode: .fit)
+          .clipShape(.rect(cornerRadius: 26, style: .continuous))
+          .zoomSource(album.id, in: space, radius: 26)
+        Text(album.name).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading).padding(.top, 6)
+        Text(albums.line(album)).font(.footnote).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .contentShape(.rect(cornerRadius: 26))
+    }
+    .buttonStyle(PressStyle())
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("album")
+  }
+}
+
+struct AlbumRow: View {
+  let albums: AlbumsFeature
+  let album: Album
+  var space: Namespace.ID?
+  let open: () -> Void
+  @Environment(\.dynamicTypeSize) private var type
+
+  var body: some View {
+    Button {
+      if !Fingers.several { open() }
+    } label: {
+      HStack(spacing: 14) {
+        PhotoCover(albums.pictures.thumbs, album.cover, color: album.coverColor)
+          .frame(width: 56, height: 56)
+          .clipShape(.rect(cornerRadius: 14, style: .continuous))
+          .zoomSource(album.id, in: space, radius: 14)
+        VStack(alignment: .leading, spacing: 2) {
+          Text(album.name).font(.body.weight(.medium)).lineLimit(type.isAccessibilitySize ? 3 : 2)
+          Text(albums.line(album)).font(.footnote).foregroundStyle(.secondary).lineLimit(type.isAccessibilitySize ? 3 : 1)
+        }
+        Spacer(minLength: 0)
+      }
+      .contentShape(.rect)
+    }
+    .buttonStyle(.plain)
+    .accessibilityElement(children: .combine)
+    .accessibilityAddTraits(.isButton)
+    .accessibilityIdentifier("album")
+  }
+}
+#endif

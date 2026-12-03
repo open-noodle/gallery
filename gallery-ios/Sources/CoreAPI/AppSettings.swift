@@ -39,13 +39,22 @@ public struct AppSettings: Hashable, Sendable {
   public var thumbnailLimit = CacheLimit.standard
   public var previewLimit = CacheLimit.standard
 
+  public var albumSort = AlbumSortMode.mostRecent
+  public var albumSortReverse = false
+  /// Cards; a list otherwise.
+  public var albumGrid = true
+
+  /// Recent activity first, as the Flutter app starts (`settings_key.dart`).
+  public var spaceSort = SpaceSortMode.recentActivity
+  public var spaceSortReverse = false
+
   public init() {}
 }
 
 extension AppSettings: Codable {
   private enum Keys: String, CodingKey {
     case theme, accent, colorful, haptics, spacesInBar, readOnly, libraryView, dayHeadings, density, preferRemote
-    case storageIndicator, spaceBadges, thumbnailLimit, previewLimit
+    case storageIndicator, spaceBadges, thumbnailLimit, previewLimit, albumSort, albumSortReverse, albumGrid, spaceSort, spaceSortReverse
   }
 
   public init(from decoder: any Decoder) throws {
@@ -66,6 +75,11 @@ extension AppSettings: Codable {
     spaceBadges = read(.spaceBadges, standard.spaceBadges)
     thumbnailLimit = read(.thumbnailLimit, standard.thumbnailLimit)
     previewLimit = read(.previewLimit, standard.previewLimit)
+    albumSort = AlbumSortMode(rawValue: read(.albumSort, "")) ?? standard.albumSort
+    albumSortReverse = read(.albumSortReverse, standard.albumSortReverse)
+    albumGrid = read(.albumGrid, standard.albumGrid)
+    spaceSort = SpaceSortMode(rawValue: read(.spaceSort, "")) ?? standard.spaceSort
+    spaceSortReverse = read(.spaceSortReverse, standard.spaceSortReverse)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -84,6 +98,11 @@ extension AppSettings: Codable {
     try box.encode(spaceBadges, forKey: .spaceBadges)
     try box.encode(thumbnailLimit, forKey: .thumbnailLimit)
     try box.encode(previewLimit, forKey: .previewLimit)
+    try box.encode(albumSort.rawValue, forKey: .albumSort)
+    try box.encode(albumSortReverse, forKey: .albumSortReverse)
+    try box.encode(albumGrid, forKey: .albumGrid)
+    try box.encode(spaceSort.rawValue, forKey: .spaceSort)
+    try box.encode(spaceSortReverse, forKey: .spaceSortReverse)
   }
 }
 

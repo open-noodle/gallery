@@ -1,5 +1,8 @@
+import CoreModel
+import FeatureAlbums
 import FeatureMemories
 import FeatureShell
+import FeatureSpaces
 import GalleryStrings
 import SwiftUI
 import UIDesign
@@ -13,18 +16,45 @@ struct BenchShell: View {
   @State private var shell = ShellContext()
   @State private var stage = GridStage()
   @State private var remembering: Remembering?
+  @State private var albums: BenchAlbums?
+  @State private var spaces: BenchSpaces?
   @State private var model = ShellModel(ShellBar(registered: Set(ShellPlace.allCases), spacesInBar: !UserDefaults.standard.bool(forKey: "albums")))
 
   var body: some View {
+    ZStack { if let albums, let spaces { content(albums.feature, spaces.feature) } }
+      .onAppear {
+        guard albums == nil else { return }
+        let made = BenchAlbums(t), madeSpaces = BenchSpaces(t)
+        // The spaces above the albums of the add-to picker (18.1), as the app wires them.
+        made.feature.hooks.spacesSection = { request, query, added in
+          AnyView(madeSpaces.feature.addSection(request.photos, except: request.inSpace, query: query, done: added))
+        }
+        albums = made
+        spaces = madeSpaces
+      }
+  }
+
+  private func content(_ albums: AlbumsFeature, _ spaces: SpacesFeature) -> some View {
     ShellView(
       model,
       tabs: [
         ShellTab(
           .photos, hasOwnHeader: true, root: { AnyView(BenchPhotos(t: t, o: o, remembering: remembering)) },
           again: { if t.model.mode == .all { t.model.view?.toTop() } else { t.model.go(.all) } }),
-        stand(.albums, "Albums"), stand(.spaces, "Spaces"), library, stand(.search, "Search"),
+        ShellTab(.albums, root: { AnyView(AlbumsScreen(albums) { model.open(.album($0)) }.shellToolbar()) }),
+        ShellTab(.spaces, root: { AnyView(SpacesScreen(spaces) { model.open(.space($0)) }.shellToolbar()) }), library,
+        stand(.search, "Search"),
       ],
-      destinations: []
+      destinations: [
+        { route in
+          guard case let .album(id) = route else { return nil }
+          return AnyView(AlbumPage(albums, id).environment(\.shellPlace, ShellPlace.albums.rawValue))
+        },
+        { route in
+          guard case let .space(id) = route else { return nil }
+          return AnyView(SpacePage(spaces, id).environment(\.shellPlace, ShellPlace.spaces.rawValue))
+        },
+      ]
     )
     .overlay { if let remembering { RememberingOverlay(remembering: remembering) } }
     .environment(shell)

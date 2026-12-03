@@ -20,9 +20,9 @@ struct ServerFactsTests {
 
   @Test func eachServerOffersWhatItHas() throws {
     #expect(
-      try can(facts("gallery-5.11.1")) == [.memories, .trash, .map, .declaredSyncTypes, .sharedSpaces, .spaceAlbums, .viewerFavorites])
-    #expect(try can(facts("gallery-5.2.0")) == [.memories, .trash, .map, .sharedSpaces, .spaceAlbums], "by version where nothing is declared")
-    #expect(try can(facts("immich-3.4.2")) == [.memories, .trash, .map], "no fork feature on stock Immich")
+      try can(facts("gallery-5.11.1")) == [.memories, .trash, .map, .declaredSyncTypes, .sharedSpaces, .spaceAlbums, .viewerFavorites, .albumEditors])
+    #expect(try can(facts("gallery-5.2.0")) == [.memories, .trash, .map, .sharedSpaces, .spaceAlbums, .albumEditors], "by version where nothing is declared")
+    #expect(try can(facts("immich-3.4.2")) == [.memories, .trash, .map, .albumEditors], "no fork feature on stock Immich")
     for server in ["gallery-5.11.1", "gallery-5.2.0", "immich-3.4.2"] {
       let facts = try facts(server)
       #expect(facts.isComplete && facts.capabilities.loaded && facts.config?.oauthButtonText == "Sign in with Test IdP", "\(server)")

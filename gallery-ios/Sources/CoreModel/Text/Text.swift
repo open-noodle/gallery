@@ -5,7 +5,7 @@ import Foundation
 
 /// Swift compares strings by canonical equivalence, where "é" written in two ways is equal. Dart compares UTF-16 units,
 /// and the order must be the same in every app.
-func utf16Order(_ a: String, _ b: String) -> Int {
+package func utf16Order(_ a: String, _ b: String) -> Int {
   for (x, y) in zip(a.utf16, b.utf16) where x != y { return x < y ? -1 : 1 }
   return a.utf16.count - b.utf16.count
 }

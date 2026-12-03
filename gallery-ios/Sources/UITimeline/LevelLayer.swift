@@ -333,7 +333,7 @@ final class LevelLayer: Still {
     h.removeAllAnimations()
     h.set(g, s, view.look, view.words, view.details)
     h.position = CGPoint(x: 0, y: g.tops[s] - base)
-    h.mark(g, s, view.chosen, view.look)
+    h.mark(g, s, view.ticked, view.look)
     over.addSublayer(h)
     heads[s] = h
   }
@@ -342,7 +342,7 @@ final class LevelLayer: Still {
   @MainActor func refreshHeads(_ view: GridView) {
     for (s, h) in heads where h.isWaiting && s < g.sections {
       h.set(g, s, view.look, view.words, view.details)
-      h.mark(g, s, view.chosen, view.look)
+      h.mark(g, s, view.ticked, view.look)
     }
   }
 
@@ -352,7 +352,7 @@ final class LevelLayer: Still {
     t.position = CGPoint(x: Double(col) * g.pitch + g.cell / 2, y: top + g.cell / 2 - base)
     t.isHidden = view.veiled(t.key)
     t.show(view.thumbs, instant: true)
-    if view.chosen.contains(t.key) { t.select(true, animated: false, view.look.accent, view.look.scale) }
+    if view.chosen.contains(t.key) || view.locked.contains(t.key) { view.tick(t, animated: false) }
     if view.badges { t.badge(g.index.tile(i), view.details?.detail(t.key), view.badgeRules, view.look.scale) }
     addSublayer(t)
     tiles[key] = t
@@ -393,7 +393,7 @@ final class LevelLayer: Still {
     if let l = pages[span.first] { return l }
     let l = PageLayer(Page(g, span, Double(view.look.scale)), gapMask: gapMask, scale: view.look.scale)
     l.position = CGPoint(x: 0, y: span.top - base)
-    l.mark(view.chosen, view.veiled, view.veils, view.look)
+    l.mark(view.ticked, view.veiled, view.veils, view.look)
     pageBox.addSublayer(l)
     pages[span.first] = l
     return l
@@ -436,8 +436,9 @@ final class LevelLayer: Still {
 
   @MainActor func markAll() {
     guard let view else { return }
-    for p in pages.values { p.mark(view.chosen, view.veiled, view.veils, view.look) }
-    for (s, h) in heads { h.mark(g, s, view.chosen, view.look) }
+    let ticked = view.ticked
+    for p in pages.values { p.mark(ticked, view.veiled, view.veils, view.look) }
+    for (s, h) in heads { h.mark(g, s, ticked, view.look) }
   }
 
   // MARK: a new snapshot

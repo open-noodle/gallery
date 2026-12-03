@@ -1,0 +1,523 @@
+#if canImport(UIKit)
+import CoreAPI
+import CoreModel
+import GalleryStrings
+import SwiftUI
+import UIDesign
+import UIMotion
+import UITimeline
+
+/// One space: its picture and its words on top, its albums and its photos under them (18a).
+public struct SpacePage: View {
+  private let spaces: SpacesFeature
+  private let id: RemoteId
+  @State private var scene: SpaceScene?
+
+  public init(_ spaces: SpacesFeature, _ id: RemoteId) {
+    self.spaces = spaces
+    self.id = id
+  }
+
+  public var body: some View {
+    ZStack {
+      Color(.systemBackground).ignoresSafeArea()
+      if let scene { SpacePageContentView(spaces: spaces, scene: scene) }
+    }
+    // Not where the view is described: that is done again and again.
+    .onAppear { if scene == nil { scene = SpaceScene(id, spaces) } }
+    .modifier(ZoomIn(id: id))
+  }
+}
+
+private struct ZoomIn: ViewModifier {
+  let id: RemoteId
+  @State private var zoom = ZoomOrigin.space
+  func body(content: Content) -> some View { content.zoomPage(id, in: zoom) }
+}
+
+private enum SpaceSheet: Identifiable {
+  case edit(Space), members
+  var id: String { String(describing: self).prefix { $0 != "(" }.description }
+}
+
+/// The banner and the shelf, under the picture.
+private enum Top {
+  static let banner: CGFloat = 52
+  static let shelf: CGFloat = 176
+}
+
+private struct SpacePageContentView: View {
+  let spaces: SpacesFeature
+  let scene: SpaceScene
+  @State private var sheet: SpaceSheet?
+  @State private var picking = false
+  @State private var deleting: Space?
+  @State private var asksUploads = false
+  @Environment(ShellContext.self) private var shell
+  @Environment(GridStage.self) private var stage
+  @Environment(\.shellPlace) private var place
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.horizontalSizeClass) private var width
+  @Environment(\.layoutDirection) private var direction
+  @Environment(\.strings) private var tr
+  @Environment(\.scenePhase) private var phase
+  @Environment(\.motionPolicy) private var policy
+
+  private var model: SpacePageModel { scene.model }
+  private var grid: TimelineModel { scene.grid }
+
+  var body: some View {
+    GeometryReader { geo in
+      let hero = model.count > 0 ? min(Approved.Hero.height, geo.size.height * 0.62) : 0
+      let top = geo.safeAreaInsets.top
+      let base = hero > 0 ? hero : top
+      let extra = (model.isFirstLoad ? Top.banner : 0) + (hasShelf ? Top.shelf : 0)
+      ZStack(alignment: .top) {
+        TimelineLayers(
+          grid, head: base + extra + (hero > 0 ? 4 : 10),
+          foot: geo.safeAreaInsets.bottom + Approved.Shell.foot + (width == .regular ? GroupingPill.height : 0) + (model.pending.isEmpty ? 0 : 56),
+          overviewHead: base + 12, rtl: direction == .rightToLeft
+        )
+        if hero > 0, let space = model.space {
+          HeroHeader(grid, cover: space.cover, color: space.coverColor, height: hero) { words(space) }.ignoresSafeArea()
+        }
+        if extra > 0 {
+          under
+            .padding(.top, base)
+            .offset(y: -CGFloat(grid.mode == .all ? max(0, grid.scrollY) : 0))
+            .opacity(grid.mode == .all ? 1 : 0)
+            // Measured from the top of the screen, as the grid's head is.
+            .ignoresSafeArea(edges: .top)
+        }
+        states
+        pendingPill
+        GroupingPill(grid)
+        if grid.selecting {
+          if let bar = spaces.hooks.selectionBar { bar(scene) } else { SpaceSelectionBar(spaces: spaces, scene: scene) }
+        }
+      }
+    }
+    .navigationTitle(title)
+    .navigationBarTitleDisplayMode(.inline)
+    .navigationBarBackButtonHidden(grid.selecting)
+    .toolbar { items }
+    .toolbarVisibility(grid.selecting ? .hidden : .automatic, for: .tabBar)
+    .sheet(item: $sheet) { shown(in: $0) }
+    .fullScreenCover(isPresented: $picking) {
+      SpacePhotoPicker(spaces, locked: { await model.lockedRows() }) { photos in add(photos) }
+    }
+    .confirmsDeleting($deleting) { _ in finish(S.spaces_deleted, S.spaces_delete_failed) { await model.delete() } }
+    .confirmationDialog(tr(S.uploading), isPresented: $asksUploads, titleVisibility: .visible) {
+      if model.pending.contains(where: { !$0.isFailed }) { Button(tr(S.cancel), role: .destructive) { Task { await model.cancelUploads() } } }
+      if model.pending.contains(where: \.isFailed) { Button(tr(S.clear_failed_count, ["count": .number(model.pending.filter(\.isFailed).count)])) { Task { await model.clearFailedUploads() } } }
+    }
+    .onAppear {
+      prepare()
+      stage.appear(grid, in: place)
+    }
+    .onDisappear {
+      scene.keep()
+      stage.disappear(grid, in: place)
+    }
+    .onChange(of: shell.readOnly, initial: true) { _, on in
+      grid.selectable = !on
+      if on { grid.view?.clearSelection() }
+    }
+    .onChange(of: phase) { if phase == .background { scene.keep() } }
+    .onChange(of: model.content) { _, now in if now == .gone { closeGone() } }
+    .task(id: phase == .background) { if phase != .background { await model.run() } }
+  }
+
+  /// Editors see the shelf with its Link tile even without albums (`space_albums_shelf.widget.dart`).
+  private var hasShelf: Bool {
+    guard spaces.hooks.openAlbum != nil, model.access(.viewAlbums) == .allowed else { return false }
+    return !model.albums.isEmpty || canLink
+  }
+
+  private var canLink: Bool { spaces.hooks.linkAlbum != nil && model.access(.linkAlbum) == .allowed }
+
+  // MARK: What is said on top
+
+  private func words(_ space: Space) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text(space.name).font(.system(size: 36, weight: .bold)).kerning(-0.8).lineLimit(2).minimumScaleFactor(0.6)
+        .accessibilityAddTraits(.isHeader)
+      Text(spaces.line(space, photos: model.count)).font(.subheadline.weight(.medium)).opacity(0.88)
+      if !space.description.isEmpty { Text(space.description).font(.subheadline).opacity(0.75).lineLimit(2) }
+      if !model.isShownInTimeline { Label(tr(S.space_albums_hidden_from_timeline), systemImage: "eye.slash").font(.footnote).opacity(0.8) }
+      MemberCircles(space.members.map { spaces.person($0.user) }).padding(.top, 8)
+    }
+    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    .accessibilityElement(children: .combine)
+    .accessibilityIdentifier("space-header")
+  }
+
+  @ViewBuilder private var under: some View {
+    VStack(spacing: 0) {
+      if model.isFirstLoad {
+        HStack(spacing: 12) {
+          ProgressView().controlSize(.small)
+          Text(tr(S.space_sync_banner_first_load)).font(.subheadline).lineLimit(2).minimumScaleFactor(0.8)
+          Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .frame(height: Top.banner)
+        .background(.fill.tertiary, in: .rect(cornerRadius: 14))
+        .padding(.horizontal, 12)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("first-load")
+        .transition(policy.reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
+      }
+      if hasShelf {
+        SpaceAlbumsShelf(spaces: spaces, model: model, canLink: canLink).frame(height: Top.shelf)
+      }
+    }
+    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+  }
+
+  private var title: String {
+    if grid.selecting { return tr(S.selected_count, ["count": .number(grid.selected)]) }
+    if model.content == .photos, grid.scrollY < 190, grid.mode == .all { return "" }
+    return spaces.title(model.space)
+  }
+
+  /// Without day headings this is where the time on screen can be read.
+  private var underTitle: String {
+    guard !grid.selecting, grid.mode == .all, !title.isEmpty, let range = grid.titleRange else { return "" }
+    return range.under.isEmpty ? range.main : "\(range.main) \(range.under)"
+  }
+
+  @ToolbarContentBuilder private var items: some ToolbarContent {
+    if !underTitle.isEmpty {
+      ToolbarItem(placement: .principal) {
+        VStack(spacing: 0) {
+          Text(title).font(.headline).lineLimit(1)
+          Text(underTitle).font(.footnote.weight(.semibold)).foregroundStyle(.primary.opacity(0.78)).lineLimit(1).monospacedDigit()
+            .contentTransition(policy.reduced ? .opacity : .numericText(value: Double(grid.titleRange?.day ?? 0)))
+        }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .padding(.horizontal, 16)
+        .frame(height: 44)
+        .glassEffect(.regular, in: .capsule)
+        .accessibilityElement(children: .combine)
+      }
+    }
+    if grid.selecting {
+      ToolbarItem(placement: .topBarLeading) {
+        Button(tr(S.deselect_all), systemImage: "xmark") { grid.view?.clearSelection() }
+          .keyboardShortcut(.cancelAction).accessibilityIdentifier("clear-selection")
+      }
+      ToolbarItem(placement: .topBarTrailing) {
+        Button(tr(S.all)) { grid.view?.selectAll() }.accessibilityLabel(tr(S.select_all)).accessibilityIdentifier("select-all")
+      }
+    } else {
+      // Adding photos is the one action on the bar; everything else is in the menu (`space_detail.page.dart`).
+      if model.access(.addPhotos) != .hidden, !shell.readOnly {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button(tr(S.add_photos), systemImage: "photo.badge.plus") { picking = true }
+            .disabled(model.access(.addPhotos) == .offline || model.isBusy)
+            .accessibilityHint(model.access(.addPhotos) == .offline ? tr(S.sharing_changes_need_server) : "")
+            .accessibilityIdentifier("add-photos")
+        }
+      }
+      if model.content == .photos, !shell.readOnly {
+        ToolbarItem(placement: .topBarTrailing) {
+          Button(tr(S.select)) {
+            let index = model.index
+            if index.size > 0 { grid.view?.select(index.key(min(max(grid.view?.topPosition ?? 0, 0), index.size - 1))) }
+          }
+          .accessibilityIdentifier("select")
+        }
+      }
+      if model.space != nil, !shell.readOnly { ToolbarItem(placement: .topBarTrailing) { menu } }
+    }
+  }
+
+  // MARK: The menu (`space_detail_kebab.widget.dart`): everything but adding photos, each item with its own gate
+
+  private var menu: some View {
+    Menu {
+      button(.showInTimeline, model.isShownInTimeline ? S.spaces_hide_from_timeline : S.spaces_show_on_timeline,
+             model.isShownInTimeline ? "eye.slash" : "eye") { toggleTimeline() }
+      if let people = spaces.hooks.people { button(.viewPeople, S.people, "person.crop.square") { people(model.id) } }
+      button(.viewMembers, S.members, "person.2") { sheet = .members }
+      if let share = spaces.hooks.shareLink { button(.edit, S.create_shared_link, "link") { share(model.id) } }
+      button(.edit, S.spaces_edit, "pencil") { if let space = model.space { sheet = .edit(space) } }
+      Section { button(.delete, S.spaces_delete, "trash", .destructive) { deleting = model.space } }
+    } label: {
+      Label(tr(S.options), systemImage: "ellipsis")
+    }
+    .accessibilityIdentifier("space-menu")
+  }
+
+  @ViewBuilder private func button(
+    _ operation: SpaceOperation, _ title: StringKey, _ symbol: String, _ role: ButtonRole? = nil, _ run: @escaping () -> Void
+  ) -> some View {
+    let access = model.access(operation)
+    if access != .hidden {
+      Button(tr(title), systemImage: symbol, role: role, action: run)
+        .disabled(access == .offline || model.isBusy)
+        .accessibilityHint(access == .offline ? tr(S.sharing_changes_need_server) : "")
+    }
+  }
+
+  // MARK: States
+
+  @ViewBuilder private var states: some View {
+    switch model.content {
+    case .photos, .gone: EmptyView()
+    case .loading: GridSkeleton(head: Approved.Shell.head).transition(.opacity)
+    case .arriving: message("rectangle.stack", tr(S.timeline_arriving_title), "")
+    case .failed:
+      message("exclamationmark.triangle", tr(S.timeline_failed_title), tr(S.timeline_failed_subtitle), (tr(S.retry), { model.retry() }))
+    case .empty:
+      // The banner says why it may be empty yet.
+      if !model.isFirstLoad {
+        message(
+          "photo.on.rectangle.angled", tr(S.spaces_no_assets), model.space?.description ?? "",
+          model.access(.addPhotos) == .allowed && !shell.readOnly ? (tr(S.add_photos), { picking = true }) : nil
+        )
+      }
+    }
+  }
+
+  private func message(_ symbol: String, _ title: String, _ text: String, _ action: (title: String, run: () -> Void)? = nil) -> some View {
+    EmptyMessage(symbol, title, text, action: action)
+      .padding(.top, 60 + (model.isFirstLoad ? Top.banner : 0) + (hasShelf ? Top.shelf : 0))
+      .accessibilityIdentifier("space-\(model.content)")
+  }
+
+  @ViewBuilder private var pendingPill: some View {
+    if !model.pending.isEmpty, !grid.selecting {
+      VStack {
+        Spacer()
+        Button { asksUploads = true } label: {
+          HStack(spacing: 10) {
+            if model.pending.allSatisfy(\.isFailed) { Image(systemName: "exclamationmark.circle").foregroundStyle(.red) } else { ProgressView().controlSize(.small) }
+            Text("\(tr(S.uploading)) \(model.pending.count.formatted(.number.locale(tr.locale.locale)))").font(.subheadline.weight(.medium)).lineLimit(1)
+          }
+          .padding(.horizontal, 16)
+          .frame(minHeight: 44)
+          .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+        .accessibilityIdentifier("pending-uploads")
+        .padding(.bottom, 8 + (width == .regular ? GroupingPill.height : 0))
+      }
+      .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    }
+  }
+
+  @ViewBuilder private func shown(in sheet: SpaceSheet) -> some View {
+    switch sheet {
+    case let .edit(space): EditSpaceScreen(EditSpaceModel(space) { await model.edit($0) }) { shell.say(tr(S.spaces_edit_success)) }
+    case .members:
+      MembersScreen(spaces, MembersModel(model.id, spaces.ports)) {
+        let error = await model.leave()
+        if error == nil { shell.say(tr(S.spaces_leave_success, ["name": .text(model.space?.name ?? "")])) }
+        return error
+      }
+    }
+  }
+
+  // MARK: What is done
+
+  private func prepare() {
+    grid.onOpen = { [spaces, scene] key, rect in if let view = scene.grid.view { spaces.hooks.open(key, rect, view, scene.model.id) } }
+    grid.onVanished = { [spaces] gone in spaces.hooks.vanished(gone) }
+    grid.menu = { [grid] in
+      AnyView(
+        Toggle(
+          grid.strings(S.timeline_day_headings), systemImage: "list.bullet.below.rectangle",
+          isOn: Binding { grid.headings } set: { grid.headings = $0 }
+        ))
+    }
+  }
+
+  private func toggleTimeline() {
+    let showing = !model.isShownInTimeline
+    Task {
+      if await model.toggleTimeline() != nil {
+        Haptics.shared.play(.reject)
+        shell.say(tr(S.space_album_timeline_update_failed))
+      } else {
+        shell.say(tr(showing ? S.spaces_added_to_timeline : S.spaces_removed_from_timeline))
+      }
+    }
+  }
+
+  private func add(_ photos: [AssetRef]) {
+    if photos.isEmpty { return }
+    Task {
+      let message = SpaceAddMessage(await model.add(photos))
+      Haptics.shared.play(message.isDone ? .confirm : .reject)
+      shell.say(message.text(tr))
+    }
+  }
+
+  /// The page closes when the server has done it, and stays when it has not.
+  private func finish(_ done: StringKey, _ failed: StringKey, _ run: @escaping () async -> AppError?) {
+    Task {
+      if await run() != nil {
+        Haptics.shared.play(.reject)
+        shell.say(tr(failed))
+        return
+      }
+      shell.say(tr(done))
+    }
+  }
+
+  /// Deleted or left here, deleted elsewhere, or the viewer taken out of it: it closes without asking anything again.
+  private func closeGone() {
+    if !model.isLeft { shell.say(tr(S.cmdk_toast_space_unavailable)) }
+    sheet = nil
+    picking = false
+    dismiss()
+  }
+}
+
+/// The albums of a space, newest link first, with the editors' Link tile at the end (`space_albums_shelf.widget.dart`). Their pages
+/// are slice 19's.
+private struct SpaceAlbumsShelf: View {
+  let spaces: SpacesFeature
+  let model: SpacePageModel
+  let canLink: Bool
+  @Environment(\.strings) private var tr
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 8) {
+      HStack {
+        Text(tr(S.space_albums_shelf_title, ["count": .number(model.albums.count)])).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
+        Spacer()
+        if let all = spaces.hooks.allAlbums, !model.albums.isEmpty {
+          Button(tr(S.cleanup_see_all)) { all(model.id) }.font(.subheadline.weight(.semibold)).accessibilityIdentifier("all-albums")
+        }
+      }
+      .padding(.horizontal, 18)
+      ScrollView(.horizontal, showsIndicators: false) {
+        LazyHStack(spacing: 12) {
+          ForEach(model.albums.prefix(Self.most)) { album in tile(album) }
+          if canLink, let link = spaces.hooks.linkAlbum { linkTile(link) }
+        }
+        .padding(.horizontal, 18)
+      }
+    }
+    .padding(.top, 10)
+  }
+
+  static let most = 12
+
+  private func tile(_ album: SpaceAlbumCard) -> some View {
+    Button {
+      spaces.hooks.openAlbum?(model.id, album.id)
+    } label: {
+      VStack(alignment: .leading, spacing: 2) {
+        PhotoCover(spaces.pictures.thumbs, album.cover, color: album.coverColor)
+          .frame(width: 104, height: 104)
+          .clipShape(.rect(cornerRadius: 18, style: .continuous))
+          .overlay(alignment: .topTrailing) {
+            if !album.showsInSpace { Image(systemName: "eye.slash").font(.caption.weight(.bold)).foregroundStyle(.white).padding(6) }
+          }
+        Text(album.name).font(.footnote.weight(.semibold)).lineLimit(1)
+        Text(tr(S.space_album_photo_count, ["count": .number(album.photos)])).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+      }
+      .frame(width: 104, alignment: .leading)
+    }
+    .buttonStyle(PressStyle())
+    .accessibilityElement(children: .combine)
+    .accessibilityValue(album.showsInSpace ? "" : tr(S.space_albums_hidden_from_space_photos))
+    .accessibilityIdentifier("space-album")
+  }
+
+  private func linkTile(_ link: @escaping (RemoteId) -> Void) -> some View {
+    Button {
+      link(model.id)
+    } label: {
+      VStack(spacing: 6) {
+        Image(systemName: "link.badge.plus").font(.title2)
+        Text(tr(model.albums.isEmpty ? S.space_albums_empty_editor_cta : S.link)).font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
+      }
+      .foregroundStyle(.tint)
+      .frame(width: 104, height: 104)
+      .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.tint, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])) }
+    }
+    .buttonStyle(PressStyle())
+    .accessibilityIdentifier("link-album")
+  }
+}
+
+/// What can be done with selected photos of a space until the actions bring their own bar (16).
+private struct SpaceSelectionBar: View {
+  let spaces: SpacesFeature
+  let scene: SpaceScene
+  @State private var removing: [RowKey]?
+  @Environment(ShellContext.self) private var shell
+  @Environment(\.strings) private var tr
+  @Environment(\.motionPolicy) private var policy
+
+  var body: some View {
+    let model = scene.model
+    VStack {
+      Spacer()
+      HStack(spacing: 0) {
+        if spaces.hooks.addTo != nil { item(S.add_to_bottom_bar, "plus.rectangle.on.rectangle", model.status.context.isOnline ? .allowed : .offline) { add() } }
+        item(S.remove_from_space, "rectangle.stack.badge.minus", model.access(.removePhotos)) { removing = Array(scene.chosen) }
+      }
+      .padding(.horizontal, 8)
+      .frame(minHeight: 62)
+      .glassEffect(.regular, in: .capsule)
+      .padding(.horizontal, 20)
+      .padding(.bottom, 4)
+      .frame(maxWidth: 560)
+    }
+    .transition(policy.reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    .alert(
+      tr(S.remove_from_space), isPresented: Binding { removing != nil } set: { if !$0 { removing = nil } }, presenting: removing
+    ) { rows in
+      Button(tr(S.remove), role: .destructive) { remove(rows) }
+      Button(tr(S.cancel), role: .cancel) {}
+    } message: { rows in
+      Text(tr(S.remove_assets_shared_space_confirmation, ["count": .number(rows.count)]))
+    }
+  }
+
+  @ViewBuilder private func item(_ title: StringKey, _ symbol: String, _ access: AlbumAccess, _ run: @escaping () -> Void) -> some View {
+    if access != .hidden {
+      Button(action: run) {
+        VStack(spacing: 4) {
+          Image(systemName: symbol).font(.system(size: 20, weight: .medium)).frame(height: 24)
+          Text(tr(access == .offline ? S.offline : title)).font(.system(size: 10, weight: .medium)).lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+        .contentShape(.rect)
+      }
+      .buttonStyle(PressStyle(scale: 0.86))
+      .disabled(access == .offline || scene.model.isBusy)
+      .opacity(access == .offline ? 0.4 : 1)
+      .accessibilityLabel(tr(title))
+      .accessibilityIdentifier("action-\(symbol)")
+    }
+  }
+
+  private func add() {
+    let rows = Array(scene.chosen)
+    Task {
+      guard let photos = try? await spaces.ports.spaces.refs(rows), !photos.isEmpty else { return }
+      spaces.hooks.addTo?(photos, scene.model.id) { scene.clearSelection() }
+    }
+  }
+
+  /// What stays in it through an album or a library is said, and stays selected (`space_removal.dart`).
+  private func remove(_ rows: [RowKey]) {
+    Task {
+      let removal = await scene.model.remove(rows)
+      if removal.error == nil, removal.kept == 0 { scene.clearSelection() }
+      if removal.error != nil || removal.kept > 0 { Haptics.shared.play(.reject) }
+      shell.say(removalText(removal, tr))
+    }
+  }
+}
+
+#endif

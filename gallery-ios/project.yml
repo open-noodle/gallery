@@ -31,6 +31,7 @@ targets:
       - { package: GalleryKit, product: GalleryImages }
       - { package: GalleryKit, product: FeatureConnect }
       - { package: GalleryKit, product: FeaturePhotos }
+      - { package: GalleryKit, product: FeatureAlbums }
       - { package: GalleryKit, product: FeatureShell }
       - { package: GalleryKit, product: FeatureSettings }
       - { package: GalleryKit, product: FeatureMemories }
@@ -98,6 +99,8 @@ targets:
       - { package: GalleryKit, product: FeaturePlaces }
       - { package: GalleryKit, product: UIMotion }
       - { package: GalleryKit, product: UITimeline }
+      - { package: GalleryKit, product: FeatureAlbums }
+      - { package: GalleryKit, product: FeatureSpaces }
       - { package: GalleryKit, product: FeatureShell }
       - { package: GalleryKit, product: FeatureMemories }
     info:

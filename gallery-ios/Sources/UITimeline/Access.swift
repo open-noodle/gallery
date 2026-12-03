@@ -58,7 +58,11 @@ final class PhotoElement: UIAccessibilityElement {
   }
 
   override var accessibilityTraits: UIAccessibilityTraits {
-    get { view?.chosen.contains(key) == true ? [.image, .button, .selected] : [.image, .button] }
+    get {
+      guard let view else { return [.image, .button] }
+      if view.locked.contains(key) { return [.image, .button, .selected, .notEnabled] }
+      return view.chosen.contains(key) ? [.image, .button, .selected] : [.image, .button]
+    }
     set {}
   }
 
