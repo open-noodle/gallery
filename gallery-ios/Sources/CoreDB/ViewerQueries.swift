@@ -97,7 +97,7 @@ private let stackRows = remoteRow + """
 
 private let remoteFacts = """
   SELECT e.date_time_original, e.time_zone, e.description, e.city, e.state, e.country, e.latitude, e.longitude, e.make, e.model,
-    e.lens, e.exposure_time, e.f_number, e.focal_length, e.iso, e.file_size, u.name
+    e.lens, e.exposure_time, e.f_number, e.focal_length, e.iso, e.file_size, u.name, e.rating
   FROM remote_asset r
   LEFT JOIN remote_exif e ON e.asset_id = r.id
   LEFT JOIN user u ON u.id = r.owner_id AND NOT EXISTS (SELECT 1 FROM auth_user a WHERE a.id = r.owner_id)
@@ -185,5 +185,7 @@ extension PhotoFacts {
     iso = row.longOrNil(14).map(Int.init)
     fileSize = row.longOrNil(15)
     ownerName = row.textOrNil(16)
+    // Older servers said 0 for none; there are no stars below one.
+    rating = row.longOrNil(17).map(Int.init).flatMap { $0 >= 1 ? $0 : nil }
   }
 }

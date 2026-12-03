@@ -1,0 +1,29 @@
+import CoreModel
+import Foundation
+
+/// People as the server knows them (22). Hidden people are in no list. Every call goes to the server; none is kept for later
+/// (4.12).
+public protocol PeopleServer: Sendable {
+  /// The viewer's own and those of spaces that show in the timeline, as the web's People page asks (`withSharedSpaces`).
+  func everybody(_ filter: PeopleFilter) async throws -> [Person]
+  /// The people of one space.
+  func people(of space: RemoteId, _ filter: PeopleFilter) async throws -> [Person]
+  func person(_ ref: PersonRef) async throws -> Person
+  /// Who is on a photo, as the server resolves them: a space's people where it reached the viewer through a space.
+  func people(on asset: RemoteId, ownedByViewer: Bool) async throws -> [Person]
+  /// To the endpoint `ref.write` names. Returns the person as the server now has them.
+  func rename(_ ref: PersonRef, to name: String) async throws -> Person?
+  func setBirthday(_ ref: PersonRef, to day: BirthDay) async throws -> Person?
+}
+
+/// The viewer's own people, as they were synced: for when the server cannot be asked.
+public protocol OwnPeople: Sendable {
+  func people(of user: RemoteId, minimumFaces: Int) async throws -> [Person]
+  /// On one of the viewer's own photos.
+  func people(on asset: RemoteId) async throws -> [Person]
+}
+
+/// The picture of a face. Nil where there is none, or it cannot be had.
+public protocol FacePictures: Sendable {
+  func picture(of ref: PersonRef, version: String?) async -> Data?
+}

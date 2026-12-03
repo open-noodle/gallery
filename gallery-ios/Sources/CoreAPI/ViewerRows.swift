@@ -63,6 +63,8 @@ public struct PhotoFacts: Hashable, Sendable {
   public var focalLength: Double?
   public var iso: Int?
   public var fileSize: Int64?
+  /// Stars, 1 to 5; nil for none (23.1).
+  public var rating: Int?
   /// Name of who it belongs to, when that is somebody else.
   public var ownerName: String?
   public init() {}
