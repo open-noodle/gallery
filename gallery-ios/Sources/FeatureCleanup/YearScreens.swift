@@ -54,7 +54,7 @@ public struct YearScreen: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 14) {
         if let calendar = model.calendar {
-          Text(tr(S.cleanup_days_reviewed, ["count": .text(calendar.daysReviewed.formatted())])).font(.subheadline)
+          Text(tr(S.cleanup_days_reviewed, ["count": .text(calendar.daysReviewed.text(tr))])).font(.subheadline)
             .foregroundStyle(.secondary)
         } else if model.failed {
           InlineError(text: tr(S.cleanup_overview_load_failed)) { Task { await model.load() } }
@@ -238,7 +238,7 @@ struct DaySheetView: View {
               .clipShape(.rect(cornerRadius: 12))
               Button { start(sheet.monthDay) } label: {
                 Text(photos.resume.map {
-                  tr(S.cleanup_resume_position, ["decided": .text($0.decided.formatted()), "total": .text($0.total.formatted())])
+                  tr(S.cleanup_resume_position, ["decided": .text($0.decided.text(tr)), "total": .text($0.total.text(tr))])
                 } ?? tr(S.cleanup_rewind_this_day))
                 .frame(maxWidth: .infinity, minHeight: 32)
               }

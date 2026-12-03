@@ -193,7 +193,7 @@ struct DeckButtons: View {
   @Environment(\.strings) private var tr
 
   var body: some View {
-    HStack(spacing: 14) {
+    HStack(spacing: 8) {
       round("arrow.uturn.backward", tr(S.undo), .secondary) { model.undo() }.disabled(!model.canUndo)
       round("xmark", tr(S.trash), .red) { if let current { model.mark(current.id, .trash) } }
       round("heart.fill", tr(S.favorite), .pink) { if let current { model.mark(current.id, .favorite) } }
@@ -205,14 +205,17 @@ struct DeckButtons: View {
       }
     }
     .disabled(current == nil)
+    .frame(maxWidth: .infinity)
     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
   }
 
   private func round(_ symbol: String, _ title: String, _ tint: Color, action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      Image(systemName: symbol).font(.title2.weight(.semibold)).frame(width: 52, height: 52)
+      // Five must fit the narrowest phone: the row never makes the page wider than the screen.
+      Image(systemName: symbol).font(.title3.weight(.semibold)).frame(maxWidth: 52, minHeight: 44)
     }
     .buttonStyle(.glass)
+    .buttonBorderShape(.circle)
     .tint(tint)
     .accessibilityLabel(title)
   }
@@ -230,10 +233,12 @@ struct PhotoCard: View {
   var body: some View {
     ZStack(alignment: .bottom) {
       Color.black
-      CleanupPicture(asset: asset, pictures: model.pictures, fit: isScreenshot)
-        .aspectRatio(isScreenshot ? shape : nil, contentMode: .fit)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .clipped()
+      // The picture fills what the card is given and never sizes it: a filled photo is wider than the screen.
+      Color.clear.overlay {
+        CleanupPicture(asset: asset, pictures: model.pictures, fit: isScreenshot)
+          .aspectRatio(isScreenshot ? shape : nil, contentMode: .fit)
+      }
+      .clipped()
       VStack(alignment: .leading, spacing: 6) {
         signal
         InfoStrip(model: model, asset: asset) { details(asset) }
@@ -267,7 +272,7 @@ struct PhotoCard: View {
         }
         if let sharpness = asset.sharpness {
           ProgressView(value: min(max(sharpness, 0), 110), total: 110).frame(maxWidth: 120).tint(.white)
-            .accessibilityLabel(tr(S.cleanup_sharpness)).accessibilityValue(Int(sharpness).formatted())
+            .accessibilityLabel(tr(S.cleanup_sharpness)).accessibilityValue(Int(sharpness).text(tr))
         }
       }
       .foregroundStyle(.white)

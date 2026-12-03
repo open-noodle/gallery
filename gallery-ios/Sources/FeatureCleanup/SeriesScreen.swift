@@ -188,7 +188,7 @@ struct SeriesCard: View {
       Text(header).font(.subheadline.weight(.semibold)).accessibilityAddTraits(.isHeader)
       ZStack(alignment: .topLeading) {
         Color.black
-        CleanupPicture(asset: shown, pictures: model.pictures, fit: true)
+        Color.clear.overlay { CleanupPicture(asset: shown, pictures: model.pictures, fit: true) }
           .id(shown.id)
           .transition(.opacity)
         HStack {
@@ -196,9 +196,10 @@ struct SeriesCard: View {
             Label(model.isDuplicates ? tr(S.cleanup_series_suggested) : tr(S.cleanup_sharpest), systemImage: "star.fill")
               .font(.caption.bold()).padding(6).background(.yellow, in: .capsule).foregroundStyle(.black)
           }
-          Spacer()
+          // Left of the corner, where the frame's own mark is.
           Text(tr(S.cleanup_frame_position, ["index": .number(index + 1), "total": .number(series.assets.count)]))
             .font(.caption.bold()).padding(6).background(.black.opacity(0.5), in: .capsule).foregroundStyle(.white)
+          Spacer(minLength: 40)
         }
         .padding(8)
         MarkLayer(mark: model.state.showsKept(series, shown.id) ? .keep : .trash)
@@ -238,7 +239,7 @@ struct SeriesCard: View {
     } else {
       let times = series.assets.compactMap { CleanupWords.wallClock($0.localDateTime) }
       let seconds = Int(((times.max() ?? .now).timeIntervalSince(times.min() ?? .now)).rounded())
-      what = tr(S.cleanup_series_burst_header, ["count": .number(series.assets.count), "seconds": .text(seconds.formatted())])
+      what = tr(S.cleanup_series_burst_header, ["count": .number(series.assets.count), "seconds": .text(seconds.text(tr))])
     }
     return [what, date, dominantCity(series.assets)].compactMap { $0 }.joined(separator: " · ")
   }
@@ -347,7 +348,7 @@ struct SeriesFinish: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
         Text(model.words.queue(model.queue)).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-        Text(tr(S.cleanup_bar_summary, ["kept": .text(s.keep.formatted()), "trash": .text(s.trash.formatted())]))
+        Text(tr(S.cleanup_bar_summary, ["kept": .text(s.keep.text(tr)), "trash": .text(s.trash.text(tr))]))
         if s.trashBytes > 0 { Text(model.words.size(s.trashBytes)).foregroundStyle(.secondary) }
         if let progress = model.applying { ApplyingBar(progress: progress) }
         if !model.isOnline { Notice(tr(S.sharing_changes_need_server)) }

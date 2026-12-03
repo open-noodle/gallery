@@ -80,7 +80,6 @@ public struct OverviewScreen: View {
       .frame(maxWidth: .infinity)
     }
     .navigationTitle(tr(S.cleanup))
-    .inlineTitle()
     .refreshable { await model.load() }
     .confirmationDialog(tr(S.empty_trash), isPresented: $emptying, titleVisibility: .visible) {
       Button(tr(S.empty_trash), role: .destructive) { Task { await model.emptyTrash() } }
@@ -106,7 +105,6 @@ public struct OverviewScreen: View {
   private var header: some View {
     HStack(alignment: .lastTextBaseline) {
       VStack(alignment: .leading, spacing: 2) {
-        Text(tr(S.cleanup)).font(.largeTitle.bold()).accessibilityAddTraits(.isHeader)
         Text(model.progress ?? " ").font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("cleanup-overview-progress")
       }
       Spacer()
@@ -185,8 +183,8 @@ struct TodayCard: View {
           if model.todayDay?.isReviewed == true { Text(tr(S.cleanup_banner_reviewed)).font(.subheadline).foregroundStyle(.green) }
         }
         NavigationLink(value: CleanupRoute.rewind(monthDay: model.monthDay)) {
-          Text(model.day?.resume.map { tr(S.cleanup_resume_position, ["decided": .text($0.decided.formatted()),
-                                                                       "total": .text($0.total.formatted())]) }
+          Text(model.day?.resume.map { tr(S.cleanup_resume_position, ["decided": .text($0.decided.text(tr)),
+                                                                       "total": .text($0.total.text(tr))]) }
             ?? tr(S.cleanup_start_todays_rewind))
             .frame(maxWidth: .infinity, minHeight: 32)
         }
@@ -212,7 +210,11 @@ struct QuickWinCard: View {
     let isClear: Bool = if case let .loaded(count) = model.cards[queue] { count.count == 0 } else { false }
     ZStack(alignment: .bottomLeading) {
       if let cover = model.covers[queue] {
-        CleanupTile(asset: cover, pictures: model.pictures, mark: nil)
+        Color.clear.overlay {
+          if let image = model.pictures.best(cover.id) {
+            Image(decorative: image, scale: 1).resizable().scaledToFill()
+          }
+        }
       } else {
         Rectangle().fill(.tint.opacity(0.25))
           .overlay { Image(systemName: icon).font(.largeTitle).foregroundStyle(.tint) }

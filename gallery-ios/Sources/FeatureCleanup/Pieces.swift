@@ -5,6 +5,11 @@ import SwiftUI
 import UIDesign
 import UIMotion
 
+extension Int {
+  /// In the app's language, which may not be the device's.
+  func text(_ tr: Strings) -> String { formatted(.number.locale(tr.locale.locale)) }
+}
+
 /// A photo of a cleanup: its preview once decoded, else its thumbnail over its thumbhash. Never blank (39.8).
 struct CleanupPicture: View {
   let asset: CleanupAsset
@@ -137,7 +142,7 @@ struct DoneButton: View {
       HStack(spacing: 6) {
         Text(tr(S.done)).fontWeight(.semibold)
         if pending > 0 {
-          Text(pending.formatted()).font(.caption.bold().monospacedDigit()).foregroundStyle(.white)
+          Text(pending.text(tr)).font(.caption.bold().monospacedDigit()).foregroundStyle(.white)
             .padding(.horizontal, 6).padding(.vertical, 2).background(Color.accentColor, in: .capsule)
             .contentTransition(.numericText(value: Double(pending)))
             .transition(policy.reduced ? .opacity : .scale.combined(with: .opacity))
@@ -186,7 +191,7 @@ struct ApplyingBar: View {
   var body: some View {
     VStack(spacing: 8) {
       ProgressView(value: Double(progress.done), total: Double(max(progress.total, 1)))
-      Text(tr(S.cleanup_finish_applying, ["done": .text(progress.done.formatted()), "total": .text(progress.total.formatted())]))
+      Text(tr(S.cleanup_finish_applying, ["done": .text(progress.done.text(tr)), "total": .text(progress.total.text(tr))]))
         .font(.footnote).foregroundStyle(.secondary)
     }
     .keepsScreenOn()

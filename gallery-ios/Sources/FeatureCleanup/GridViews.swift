@@ -127,7 +127,7 @@ struct QueueGrid: View {
   @ViewBuilder private var buttons: some View {
     Button(tr(S.keep), systemImage: "checkmark") { model.markSelection(.keep) }.buttonStyle(.bordered).tint(.green)
     Button(tr(S.favorite), systemImage: "heart.fill") { model.markSelection(.favorite) }.buttonStyle(.bordered).tint(.pink)
-    Button(tr(S.cleanup_trash_selected, ["count": .text(model.selection.count.formatted())]), systemImage: "trash") {
+    Button(tr(S.cleanup_trash_selected, ["count": .text(model.selection.count.text(tr))]), systemImage: "trash") {
       model.markSelection(.trash)
     }
     .buttonStyle(.borderedProminent).tint(.red)

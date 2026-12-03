@@ -20,12 +20,12 @@ struct FinishView: View {
           .font(.title2.bold())
           .accessibilityAddTraits(.isHeader)
         Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 10) {
-          row("checkmark.circle", .green, tr(S.cleanup_day_done_kept), s.kept.formatted())
-          row("heart.circle", .pink, tr(S.favorite), s.favorited.formatted())
-          row("trash.circle", .red, tr(S.cleanup_finish_to_trash), "\(s.trash.formatted()) · \(model.words.size(s.trashBytes))")
+          row("checkmark.circle", .green, tr(S.cleanup_day_done_kept), s.kept.text(tr))
+          row("heart.circle", .pink, tr(S.favorite), s.favorited.text(tr))
+          row("trash.circle", .red, tr(S.cleanup_finish_to_trash), "\(s.trash.text(tr)) · \(model.words.size(s.trashBytes))")
         }
         if !s.allDecided {
-          Text(tr(S.cleanup_finish_gone_through, ["done": .text(s.decided.formatted()), "total": .text(s.total.formatted())]))
+          Text(tr(S.cleanup_finish_gone_through, ["done": .text(s.decided.text(tr)), "total": .text(s.total.text(tr))]))
             .font(.subheadline).foregroundStyle(.secondary)
         }
         if let progress = model.applying {
@@ -45,7 +45,7 @@ struct FinishView: View {
     VStack(spacing: 10) {
       if model.isRewind {
         if s.allDecided {
-          MainButton(s.trash > 0 ? tr(S.cleanup_finish_move_and_finish, ["count": .text(s.trash.formatted())]) : tr(S.cleanup_finish_day),
+          MainButton(s.trash > 0 ? tr(S.cleanup_finish_move_and_finish, ["count": .text(s.trash.text(tr))]) : tr(S.cleanup_finish_day),
                      isBusy: busy) { apply(.finishDay) }
             .disabled(busy || offline)
             .accessibilityIdentifier("cleanup-finish-day")
@@ -64,7 +64,7 @@ struct FinishView: View {
           .accessibilityIdentifier("cleanup-apply")
       }
       if s.trash > 0 {
-        Button(tr(S.cleanup_finish_review_first, ["count": .text(s.trash.formatted())])) { model.phase = .review }
+        Button(tr(S.cleanup_finish_review_first, ["count": .text(s.trash.text(tr))])) { model.phase = .review }
           .buttonStyle(.bordered).frame(maxWidth: .infinity).disabled(busy)
           .accessibilityIdentifier("cleanup-review")
       }
@@ -117,7 +117,7 @@ struct DayDoneView: View {
           Text(tr(S.cleanup_day_done_freed, ["size": .text(words.size(done.freed))])).font(.headline).foregroundStyle(.green)
         }
         if let streak = done.streak, streak > 0 {
-          Text("🔥 " + tr(S.cleanup_streak, ["count": .text(streak.formatted())])).font(.headline)
+          Text("🔥 " + tr(S.cleanup_streak, ["count": .text(streak.text(tr))])).font(.headline)
             .accessibilityIdentifier("cleanup-streak")
         }
         VStack(spacing: 10) {
@@ -143,7 +143,7 @@ struct DayDoneView: View {
 
   private func figure(_ title: String, _ value: Int) -> some View {
     VStack {
-      Text(value.formatted()).font(.title.bold().monospacedDigit())
+      Text(value.text(tr)).font(.title.bold().monospacedDigit())
       Text(title).font(.footnote).foregroundStyle(.secondary)
     }
     .accessibilityElement(children: .combine)
