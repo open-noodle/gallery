@@ -58,7 +58,7 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 - Person pages have no photos (needs a person timeline, with 21); uploads into albums and spaces (`CollectionUploads`) not built; view in timeline jumps by index; map options last a session.
 - Public names in two modules (qualify where both are imported): BackupMark, InviteModel, Problem, Said, TileUpload. `CoreAPI.TileUpload` and FeaturePhotos' are different types, so tile marks are not wired.
 - The bench needs `prototypes/native-ios/fx` although `project.yml` says optional.
-- **Load-only test failures, open:** now and then a request to a local fake server gets no answer for the system's full 60 s (`aQuestionOfAnOAuthAttemptIsOverOnceSomeoneElseSignedIn`, earlier a fake-proxy and an upload test); `OrderTests.whatIsNotAheadAnyMoreIsNotFetched` once found 55...62 not asked within 10 s (its message now prints the order). Both pass alone every time. Not explained.
+- **Load-only test failures, open:** now and then a request to a local fake server gets no answer for the system's full 60 s (`aQuestionOfAnOAuthAttemptIsOverOnceSomeoneElseSignedIn`, earlier a fake-proxy and an upload test); `OrderTests.whatIsNotAheadAnyMoreIsNotFetched` explained 2026-12-03: a worker takes a photo from the ahead list just before it is replaced and asks for it after the rest was let go, so one photo per worker may still be fetched; the test allows that one. The fake-server stalls remain unexplained.
 
 ## Needs the owner, so skipped
 
