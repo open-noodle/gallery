@@ -92,7 +92,7 @@ class Images(
 
   /** Main thread. [onReady] may come on any. */
   fun pages(details: suspend (List<RowKey>) -> List<AssetDetails>, onReady: () -> Unit): Pages<Bitmap> {
-    val pages = Pages(scope, BitmapGraphics, photosOf(details), ::cell, squares, threads, SystemClock::uptimeMillis, WORKERS, onReady)
+    val pages = Pages(scope, BitmapGraphics, photosOf(details), ::cell, squares, threads, SystemClock::uptimeMillis, WORKERS, near = ::nearCell, onReady = onReady)
     register(object : Open {
       override fun recovered() = pages.recovered()
       override fun release() = pages.clear()
@@ -103,7 +103,7 @@ class Images(
 
   /** Main thread. [onReady] may come on any. */
   fun tiles(details: suspend (List<RowKey>) -> List<AssetDetails>, onReady: () -> Unit): Tiles<Bitmap> {
-    val tiles = Tiles(scope, BitmapGraphics, photosOf(details), ::cell, { BitmapGraphics.toScreen(BitmapGraphics.hash(it)) }, squares, threads, SystemClock::uptimeMillis, WORKERS, onReady)
+    val tiles = Tiles(scope, BitmapGraphics, photosOf(details), ::cell, { BitmapGraphics.toScreen(BitmapGraphics.hash(it)) }, squares, threads, SystemClock::uptimeMillis, WORKERS, near = ::nearCell, onReady = onReady)
     tiles.budget = budgets.tiles
     register(object : Open {
       override fun recovered() = tiles.recovered()
@@ -115,7 +115,7 @@ class Images(
 
   /** Photos large on cards: not cut to a square, as [tiles] of cells are. Main thread; [onReady] may come on any. */
   fun covers(details: suspend (List<RowKey>) -> List<AssetDetails>, onReady: () -> Unit): Tiles<Bitmap> {
-    val tiles = Tiles(scope, BitmapGraphics, photosOf(details), ::cover, BitmapGraphics::hash, squares, threads, SystemClock::uptimeMillis, WORKERS / 2, onReady)
+    val tiles = Tiles(scope, BitmapGraphics, photosOf(details), ::cover, BitmapGraphics::hash, squares, threads, SystemClock::uptimeMillis, WORKERS / 2, near = ::nearCover, onReady = onReady)
     register(object : Open {
       override fun recovered() = tiles.recovered()
       override fun release() = tiles.clear()
@@ -163,9 +163,13 @@ class Images(
   private fun photosOf(details: suspend (List<RowKey>) -> List<AssetDetails>): suspend (List<RowKey>) -> List<ImageSubject.Photo> =
     { rows -> details(rows).map(ImageSubject.Photo::of) }
 
-  private suspend fun cell(photo: ImageSubject.Photo, side: Int) = loader.load(ImageRequest(photo, ImagePurpose.Cell, side))
+  private suspend fun cell(photo: ImageSubject.Photo, side: Int, isLater: () -> Boolean) = loader.load(ImageRequest(photo, ImagePurpose.Cell, side), isLater)
 
-  private suspend fun cover(photo: ImageSubject.Photo, side: Int) = loader.load(ImageRequest(photo, coverPurpose(side), side))
+  private suspend fun nearCell(photo: ImageSubject.Photo, side: Int) = loader.near(ImageRequest(photo, ImagePurpose.Cell, side))
+
+  private suspend fun cover(photo: ImageSubject.Photo, side: Int, isLater: () -> Boolean) = loader.load(ImageRequest(photo, coverPurpose(side), side), isLater)
+
+  private suspend fun nearCover(photo: ImageSubject.Photo, side: Int) = loader.near(ImageRequest(photo, coverPurpose(side), side))
 
   private fun register(entry: Open, onClose: (() -> Unit) -> Unit) {
     synchronized(open) { open += entry }

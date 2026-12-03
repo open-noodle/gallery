@@ -64,7 +64,8 @@ jobs:
       # Includes :testing:fixtures: it replays gallery-android/fixtures and the recorded search and cleanup contracts, and
       # fails when a fixture file holds a case, function or suite no runner consumes.
       - name: Unit tests, fixtures, lint, module graph, motion rules, 16 KB pages, APKs
-        run: ./gradlew check assembleDebug assembleRelease --continue --no-daemon
+        # On-device tests are compiled too, so a type change cannot break them unseen.
+        run: ./gradlew check assembleDebug assembleRelease compileDebugAndroidTestKotlin --continue --no-daemon
 
       - name: Summarize sizes
         run: |

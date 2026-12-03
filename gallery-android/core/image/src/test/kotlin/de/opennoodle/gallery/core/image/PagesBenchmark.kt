@@ -13,7 +13,7 @@ class PagesBenchmark {
   private val index = index(List(200_000) { it + 1L })
 
   private fun pages() = Pages(
-    CoroutineScope(Job()), graphics, { emptyList() }, { _, _ -> throw ImageError.Missing() }, Squares(graphics), Dispatchers.Default, { 0 }, workers = 0,
+    CoroutineScope(Job()), graphics, { emptyList() }, { _, _, _ -> throw ImageError.Missing() }, Squares(graphics), Dispatchers.Default, { 0 }, workers = 0,
   ) { }
 
   @Test

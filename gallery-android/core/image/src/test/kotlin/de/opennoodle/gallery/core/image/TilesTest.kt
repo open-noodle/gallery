@@ -30,15 +30,19 @@ class TilesTest {
     val versions = HashMap<Long, Long>()
     val loads = mutableListOf<String>()
     var load: suspend (ImageSubject.Photo, Int) -> Loaded<FakePicture> = { photo, side -> picture(photo, side) }
+    var near: suspend (ImageSubject.Photo, Int) -> Loaded<FakePicture>? = { _, _ -> null }
+    val later = mutableListOf<Long>()
     var readies = 0
     val tiles = Tiles(
       test.backgroundScope, graphics,
       { rows -> rows.mapNotNull { row -> versions[row.low]?.let { photo(row, it) } } },
-      { photo, side ->
+      { photo, side, isLater ->
+        if (isLater()) later += photo.ref.row.low
         loads += "${photo.ref.row.low}v${photo.version} $side"
         load(photo, side)
       },
-      { graphics.picture("blur", 8) }, squares, StandardTestDispatcher(test.testScheduler), { test.currentTime },
+      { graphics.picture("blur", 8) }, squares, StandardTestDispatcher(test.testScheduler), { test.currentTime }, reach = 8,
+      near = { photo, side -> near(photo, side) },
     ) { readies++ }
 
     fun photo(row: RowKey, version: Long) =
@@ -119,6 +123,55 @@ class TilesTest {
     repeat(3) { frame(index, *IntArray(30) { it }) }
     pass(1_000)
     assertEquals("30v1 320", loads.first())
+  }
+
+  @Test
+  fun `what is here does not wait for what the server has`() = scene {
+    val index = rows(*LongArray(60) { it + 1L })
+    load = { _, _ -> awaitCancellation() }
+    near = { photo, side -> if (photo.ref.row.low % 2 == 0L) picture(photo, side) else null }
+    val all = IntArray(60) { it }
+    frames(6, index, *all)
+    assertEquals((1 until 60 step 2).toList(), all.filter { tiles.tile(index, it, TileTier.Medium) != null })
+    assertEquals(8, loads.size)
+  }
+
+  @Test
+  fun `what is drawn comes before what will be`() = scene {
+    val index = rows(*LongArray(40) { it + 1L })
+    load = { photo, side -> delay(50); picture(photo, side) }
+    fun draw(from: Int) {
+      for (i in from until from + 20) tiles.request(index, i, TileTier.Medium)
+      for (i in 0 until 40) if (i !in from until from + 20) tiles.request(index, i, TileTier.Medium, isAhead = true)
+      tiles.endFrame(0)
+      test.runCurrent()
+    }
+    repeat(6) { draw(0) }
+    assertEquals(8, loads.size)
+    assertTrue("$loads", loads.all { it.substringBefore('v').toInt() <= 20 })
+    assertEquals(emptyList<Long>(), later)
+    // Those ahead come on screen.
+    repeat(3) { draw(20) }
+    pass(60)
+    assertTrue("$loads", loads.drop(8).all { it.substringBefore('v').toInt() > 20 })
+    assertEquals(emptyList<Long>(), later)
+    repeat(12) { draw(20); pass(60) }
+    assertEquals("and then the rest, for later", 40, loads.toSet().size)
+    assertTrue(later.isNotEmpty() && later.all { it <= 20 })
+  }
+
+  @Test
+  fun `what waits for the server and is asked for no more is not asked of it`() = scene {
+    val index = rows(*LongArray(30) { it + 1L })
+    load = { photo, side -> delay(5_000); picture(photo, side) }
+    frames(4, index, *IntArray(20) { it })
+    assertEquals(8, loads.size)
+    frames(Tiles.FORGOTTEN.toInt() + 5, index, 25)
+    pass(20_000)
+    assertEquals("the one that is", 9, loads.size)
+    frames(4, index, 0)
+    pass(6_000)
+    assertTrue("and again when it is", loads.count { it.startsWith("1v1") } >= 1)
   }
 
   @Test

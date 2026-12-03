@@ -410,7 +410,7 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
       val tier = tierOf(layout.cell)
       val a = layout.at(if (layout.rtl) model.metrics.width.toFloat() else 0f, low, false)
       val b = layout.at(if (layout.rtl) 0f else model.metrics.width.toFloat(), high, false)
-      for (i in a..min(b, a + 400)) pictures.tiles.request(snapshot, i, tier)
+      for (i in a..min(b, a + 400)) pictures.tiles.request(snapshot, i, tier, isAhead = true)
       return
     }
     val geometry = geometry(level)
@@ -441,8 +441,8 @@ internal class GridPainter(private val model: GridModel, private val dp: Float, 
     if (isScrubbing || firstSeen > lastSeen) return
     val n = min(300, lastSeen - firstSeen + 1)
     val tier = tierOf(layout.cell)
-    for (i in lastSeen + 1..min(snapshot.size - 1, lastSeen + n)) pictures.tiles.request(snapshot, i, tier)
-    for (i in max(0, firstSeen - n / 2) until firstSeen) pictures.tiles.request(snapshot, i, tier)
+    for (i in lastSeen + 1..min(snapshot.size - 1, lastSeen + n)) pictures.tiles.request(snapshot, i, tier, isAhead = true)
+    for (i in max(0, firstSeen - n / 2) until firstSeen) pictures.tiles.request(snapshot, i, tier, isAhead = true)
   }
 
   private fun prefetchPage(pictures: GridPictures, snapshot: IndexSnapshot, layout: GridLayout, y: Double) {

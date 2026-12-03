@@ -50,7 +50,7 @@ class OverviewOnDeviceTest {
   }
 
   private fun tiles() = OverviewTiles { onReady ->
-    Tiles(CoroutineScope(Job()), BitmapGraphics, { emptyList() }, { _, _ -> throw ImageError.Unavailable(null) }, BitmapGraphics::hash, Squares(BitmapGraphics), Dispatchers.Default, { 0 }, 1, onReady)
+    Tiles(CoroutineScope(Job()), BitmapGraphics, { emptyList() }, { _, _, _ -> throw ImageError.Unavailable(null) }, BitmapGraphics::hash, Squares(BitmapGraphics), Dispatchers.Default, { 0 }, 1, onReady = onReady)
   }
 
   @Before fun show() {

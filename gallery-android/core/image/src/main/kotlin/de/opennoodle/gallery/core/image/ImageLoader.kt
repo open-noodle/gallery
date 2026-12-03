@@ -11,9 +11,11 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Bytes of the server's pictures. Fails with an `AppException`, at once while the server is known not to answer. */
 fun interface ServerImages {
@@ -49,25 +51,51 @@ class ImageLoader<B : Any>(
   private val preferRemote: () -> Boolean,
   private val io: CoroutineDispatcher,
   private val cpu: CoroutineDispatcher,
-  fetches: Int = 8,
   decodes: Int = 2,
+  now: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
   private val scope = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext.job))
-  private val fetching = Semaphore(fetches)
+  private val fetching = Fetches(now = now)
+
+  /** Previews and originals, which are large: these neither wait for thumbnails nor say how long one takes. */
+  private val fetchingLarge = Fetches(LARGE, LARGE, now)
   private val decoding = Semaphore(decodes)
 
-  private class Flight(val bytes: Deferred<ByteArray>) {
-    var waiting = 0
+  private class Flight {
+    lateinit var bytes: Deferred<ByteArray>
+
+    /** Of each who waits, whether it is for later. */
+    val waiting = ArrayList<() -> Boolean>()
+    @Volatile var isSent = false
+
+    val isLater get() = waiting.all { it() }
   }
 
   private val flights = HashMap<String, Flight>()
 
-  /** Fails with an [ImageError]. */
-  suspend fun load(request: ImageRequest): Loaded<B> {
+  /** What needs no server: null where that would have to be asked, and where [load] says what is wrong. */
+  suspend fun near(request: ImageRequest): Loaded<B>? {
+    for (location in locations(request, preferRemote())) {
+      try {
+        val picture = when (location) {
+          is ImageLocation.Device -> device.load(location, request.side, request.isSquare)
+          is ImageLocation.Server -> decoded(location, cached(location) ?: return null, request)
+        }
+        return Loaded(picture, isExact = true)
+      } catch (e: Exception) {
+        if (e is CancellationException) currentCoroutineContext().ensureActive()
+        if (location is ImageLocation.Server) return null
+      }
+    }
+    return null
+  }
+
+  /** Fails with an [ImageError]. While [isLater] is true others are asked for first; it may be asked on any thread. */
+  suspend fun load(request: ImageRequest, isLater: () -> Boolean = { false }): Loaded<B> {
     var error: ImageError? = null
     for (location in locations(request, preferRemote())) {
       try {
-        return Loaded(load(location, request), isExact = true)
+        return Loaded(load(location, request, isLater), isExact = true)
       } catch (e: Exception) {
         if (e is CancellationException) currentCoroutineContext().ensureActive()
         error = preferred(error, ImageError.of(e))
@@ -90,7 +118,7 @@ class ImageLoader<B : Any>(
     val location = locations(request, preferRemote = true).filterIsInstance<ImageLocation.Server>().firstOrNull() ?: return false
     val cache = cacheOf(location) ?: return false
     if (withContext(io) { location.cacheKey!! in cache }) return false
-    fetched(location)
+    fetched(location) { true }
     return true
   }
 
@@ -113,7 +141,7 @@ class ImageLoader<B : Any>(
     }
   }
 
-  private suspend fun load(location: ImageLocation, request: ImageRequest): B = when (location) {
+  private suspend fun load(location: ImageLocation, request: ImageRequest, isLater: () -> Boolean): B = when (location) {
     is ImageLocation.Device -> device.load(location, request.side, request.isSquare)
     is ImageLocation.Server -> {
       val kept = cached(location)
@@ -122,7 +150,7 @@ class ImageLoader<B : Any>(
       } catch (_: ImageError.Undecodable) {
         null
       }
-      fromCache ?: decoded(location, fetched(location), request)
+      fromCache ?: decoded(location, fetched(location, isLater), request)
     }
   }
 
@@ -150,19 +178,25 @@ class ImageLoader<B : Any>(
     else -> null
   }
 
-  /** Those who want the same bytes share one request. It ends with the last of them. */
-  private suspend fun fetched(location: ImageLocation.Server): ByteArray {
-    val key = location.cacheKey ?: return fetch(location)
+  /**
+   * Those who want the same bytes share one request. It ends with the last of them: at once while it waits for its turn, and
+   * [LINGER] later when it was sent. Ending it costs the connection and the answer, and while photos are added the page it was for
+   * is another page a moment later, with the same photos to ask for.
+   */
+  private suspend fun fetched(location: ImageLocation.Server, isLater: () -> Boolean): ByteArray {
+    val key = location.cacheKey ?: return fetch(location, isLater)
     val flight = synchronized(flights) {
-      val flight = flights.getOrPut(key) {
-        Flight(scope.async(start = CoroutineStart.LAZY) {
-          fetch(location).also { bytes -> cacheOf(location)?.let { withContext(io) { it.put(key, bytes) } } }
-        })
-      }
-      flight.waiting++
-      flight
+      flights.getOrPut(key) {
+        Flight().also { flight ->
+          flight.bytes = scope.async(start = CoroutineStart.LAZY) {
+            fetch(location, { synchronized(flights) { flight.isLater } }) { flight.isSent = true }
+              .also { bytes -> cacheOf(location)?.let { withContext(io) { it.put(key, bytes) } } }
+          }
+        }
+      }.also { it.waiting += isLater }
     }
     try {
+      fetchesOf(location).changed()
       return flight.bytes.await()
     } catch (e: CancellationException) {
       currentCoroutineContext().ensureActive()
@@ -170,17 +204,42 @@ class ImageLoader<B : Any>(
       throw ImageError.Unavailable(e, standIn = false)
     } finally {
       val last = synchronized(flights) {
-        (--flight.waiting == 0).also { if (it && flights[key] === flight) flights.remove(key) }
+        flight.waiting -= isLater
+        flight.waiting.isEmpty()
       }
-      if (last) flight.bytes.cancel()
+      if (last && flight.isSent && !flight.bytes.isCompleted) scope.launch {
+        withTimeoutOrNull(LINGER) { flight.bytes.join() }
+        leave(key, flight)
+      } else if (last) leave(key, flight)
     }
   }
 
-  private suspend fun fetch(location: ImageLocation.Server): ByteArray =
-    fetching.withPermit { server.fetch(location) }.also { if (it.isEmpty()) throw ImageError.Unavailable(null) }
+  private fun leave(key: String, flight: Flight) {
+    synchronized(flights) {
+      // Somebody has come meanwhile.
+      if (flight.waiting.isNotEmpty()) return
+      if (flights[key] === flight) flights.remove(key)
+    }
+    flight.bytes.cancel()
+  }
+
+  private suspend fun fetch(location: ImageLocation.Server, isLater: () -> Boolean, onSent: () -> Unit = {}): ByteArray =
+    fetchesOf(location).run(isLater) {
+      onSent()
+      server.fetch(location).also { if (it.isEmpty()) throw ImageError.Unavailable(null) }
+    }
+
+  private fun fetchesOf(location: ImageLocation.Server) = if (location.size == ServerSize.Thumbnail) fetching else fetchingLarge
 
   private val ImageRequest.isSquare get() = purpose == ImagePurpose.Cell
 
   /** What may yet work says more than what will not. */
   private fun preferred(one: ImageError?, other: ImageError) = if (one is ImageError.Unavailable) one else other
+
+  companion object {
+    private const val LARGE = 8
+
+    /** As long as a request is not doubted by `Reachability`. */
+    const val LINGER = 1_500L
+  }
 }
