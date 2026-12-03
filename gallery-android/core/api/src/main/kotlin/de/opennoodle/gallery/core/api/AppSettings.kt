@@ -28,6 +28,8 @@ data class AppSettings(
   val map: MapSettings = MapSettings(),
   /** Android says whether it may ask for the location, but not whether it was ever asked. */
   val askedForLocation: Boolean = false,
+  /** What a tap on Share sends; a long press asks. */
+  val shareQuality: ShareQuality = ShareQuality.Original,
 )
 
 /** How photos are laid out and marked. */
