@@ -46,7 +46,6 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.ViewerSettings
 import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.model.RowKey
-import de.opennoodle.gallery.feature.viewer.spatial.drawsScenes
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -307,8 +306,8 @@ internal fun PhotoPage(
           native.clipPath(clip)
         }
         val alpha = if (isCurrent && m.cell == null && stage.fromTile.not()) p.coerceIn(0f, 1f) else 1f
-        val scene = spatial.scene?.takeIf { inDepth && it.row == row && drawsScenes }
-        if (scene != null) {
+        val scene = spatial.scene?.takeIf { inDepth && it.row == row }
+        if (scene != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
           // Read here, so that each frame draws again and composes nothing.
           spatial.frame.longValue
           spatial.painter?.draw(native, scene.image, scene.depth, scene.focus, dst, spatial.x.position, spatial.y.position, alpha)

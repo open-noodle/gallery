@@ -387,6 +387,22 @@ real sessions against the strict contract server and serves all 76 fixtures.
 - `feature:cleanup` has the pages (`OverviewPage`, `SessionPage`, `SeriesPage`, `YearPage`) and `cleanupRows` for Library; the app draws
   them in `CleanupDestination`. Choices are `AppSettings.cleanup`. A photo opens `Route.Asset` once `Registry.canOpen` allows it.
 
+## Spatial Scene and moments in videos
+
+`core:rest`'s `extras`: what the server says of a photo's depth (`spatialFactsOf`, read by hand from `GET /assets/{id}`), its actions
+(`refreshDepth`, `offerSpatialScene`), who is in a video (`peopleInVideo`) and when (`momentsOf`). Nothing of it is synced. Pictures go
+through the image loader as `ImageSubject.Depth` (kept with previews) and `ImageSubject.Moment` (with thumbnails), so a scene or a
+moment seen before opens offline; the rest says it needs the server. `ExtrasContractTest` replays `tools/record_extras.py`.
+
+- **Who has it**: `Capability.SpatialScene` (the server's feature flag) and Android 13 for the shader (`drawsScenes`); a photo's own
+  actions only where the server sends `spatialSceneChoice` (releases after 5.11.1) and lets this viewer edit it (`SpatialFacts.mayChange`).
+  Moments where the server is a Gallery and answers `GET /faces/{id}/sightings` (`listsMoments`: only a missing route says no).
+- **The viewer**: `ViewerExtras` is the app's (`AppViewerExtras`); `SpatialState` and `MomentsState` live for one opening. The scene is
+  drawn in the page's own canvas by `ScenePainter` (AGSL), moved by `SceneMotion` (frames and the accelerometer while it shows and
+  the app is in front), a held finger (`steering`), or the page's "Look around" action.
+- **A person's page**: `PersonVideos` lists their videos; one opens with `ViewerStage.open(…, person =)`, their moments open and the
+  video goes to the starred one.
+
 ## Widgets
 
 `feature:widget`: `WidgetRefresher` chooses a photo from what was synced (`WidgetPhotos`), asks the server whether it may still be

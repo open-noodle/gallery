@@ -8,10 +8,12 @@ import android.graphics.RectF
 import android.graphics.RuntimeShader
 import android.graphics.Shader
 import android.os.Build
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.annotation.RequiresApi
 import kotlin.math.max
 
 /** The shader needs Android 13 (AGSL); below, the photo is drawn as it is and Spatial Scene is not offered, as the web without WebGL 2. */
+@get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.TIRAMISU)
 val drawsScenes: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
 /** Largest shift, as a share of the picture: small enough that the stretched background is hard to notice. */

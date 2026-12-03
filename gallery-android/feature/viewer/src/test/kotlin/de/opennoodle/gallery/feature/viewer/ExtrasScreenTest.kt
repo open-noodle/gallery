@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
@@ -51,10 +52,18 @@ class ExtrasScreenTest {
   private val early = VideoMoment(id("f1"), 8.5, .9, true, box)
   private val late = VideoMoment(id("f2"), 31.5, .8, true, box)
 
-  private fun show(vararg photos: AssetDetails, open: Long = photos.first().ref.row.low, person: RemoteId? = null, prepare: Scene.() -> Unit = {}) {
+  private fun show(
+    vararg photos: AssetDetails,
+    open: Long = photos.first().ref.row.low,
+    person: RemoteId? = null,
+    size: androidx.compose.ui.unit.DpSize = Phone,
+    rtl: Boolean = false,
+    font: Float = 1f,
+    prepare: Scene.() -> Unit = {},
+  ) {
     compose.setContent {
       val scope = rememberCoroutineScope()
-      Window {
+      Window(size, rtl, font) {
         val made = androidx.compose.runtime.remember { Scene(scope).also { scene = it } }
         ViewerOverlay(made.stage, { made.covers = it })
       }
@@ -336,5 +345,24 @@ class ExtrasScreenTest {
     compose.onNodeWithText("Alex").performClick()
     compose.waitForIdle()
     said("Moments in this video need the server")
+  }
+
+  @Test
+  fun `the moments read right to left at twice the font on a tablet, every one of them reachable`() {
+    show(video(1), size = androidx.compose.ui.unit.DpSize(1280.dp, 800.dp), rtl = true, font = 2f) {
+      extras.people[row(1)] = listOf(alex, bo)
+      extras.seen[alex.person] = listOf(early, late)
+    }
+    bars()
+    compose.onNodeWithTag("viewer-moments-button").performClick()
+    compose.onNodeWithText("Alex").performClick()
+    compose.waitForIdle()
+    compose.onAllNodesWithTag("viewer-moment").assertCountEquals(2)
+    val panel = compose.onNodeWithTag("viewer-moments").fetchSemanticsNode().boundsInRoot
+    val first = compose.onAllNodesWithTag("viewer-moment")[0].fetchSemanticsNode().boundsInRoot
+    val second = compose.onAllNodesWithTag("viewer-moment")[1].fetchSemanticsNode().boundsInRoot
+    assertTrue("the first is at the right", first.left > second.left)
+    assertTrue("within the panel", first.right <= panel.right + 1 && second.left >= panel.left - 1)
+    compose.onNodeWithText("0:31").assertIsDisplayed()
   }
 }

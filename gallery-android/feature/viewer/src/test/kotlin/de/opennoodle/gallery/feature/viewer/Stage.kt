@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.FontScale
 import androidx.compose.ui.test.ForcedSize
 import androidx.compose.ui.test.LayoutDirection
 import androidx.compose.ui.test.then
@@ -269,9 +270,10 @@ val Phone = DpSize(412.dp, 915.dp)
 
 /** The window, with back as the shell has it. */
 @Composable
-fun Window(size: DpSize = Phone, rtl: Boolean = false, content: @Composable () -> Unit) {
+fun Window(size: DpSize = Phone, rtl: Boolean = false, font: Float = 1f, content: @Composable () -> Unit) {
   DeviceConfigurationOverride(
-    DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.LayoutDirection(if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr),
+    DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.LayoutDirection(if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) then
+      DeviceConfigurationOverride.FontScale(font),
   ) {
     val order = remember { BackOrder() }
     CompositionLocalProvider(LocalBackOrder provides order) {
