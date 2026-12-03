@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.Dp
 import de.opennoodle.gallery.app.platform.shareIntent
 import de.opennoodle.gallery.core.api.AssetAction
 import de.opennoodle.gallery.core.api.AssetDetails
+import de.opennoodle.gallery.core.api.AssetFacts
 import de.opennoodle.gallery.core.api.Selection
 import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.Surface
@@ -35,7 +36,9 @@ import de.opennoodle.gallery.feature.actions.Downloaded
 import de.opennoodle.gallery.feature.actions.SelectionActions
 import de.opennoodle.gallery.feature.actions.SelectionActionsLayer
 import de.opennoodle.gallery.feature.actions.Shared
+import de.opennoodle.gallery.feature.collections.pick.AddToSheet
 import de.opennoodle.gallery.feature.locked.rememberLockPhotos
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -46,7 +49,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The bar of a selection on any page: [surface] says what it offers. The actions of other slices that are there join it here:
- * the locked folder (30), locations (24), links (26) and troubleshooting. Albums, spaces, tags and dates come with 17 to 23.
+ * the locked folder (30), locations (24), links (26), albums and spaces (17 to 19) and troubleshooting. Tags and dates come with 23.
  */
 @Composable
 fun BoxScope.PhotoActions(
@@ -56,12 +59,14 @@ fun BoxScope.PhotoActions(
   val messages = remember { SnackbarHostState() }
   val lock = rememberLockPhotos(core.mutations, messages)
   var placing by remember { mutableStateOf<List<RemoteId>?>(null) }
+  var adding by remember { mutableStateOf<List<AssetFacts>?>(null) }
   val handlers = remember(core, lock, open) {
     mapOf(
       AssetAction.Lock to ActionHandler { eligible, selected ->
         lock.start(eligible, onBegin = { selected.leaves(it.mutation.assets) }, onEnd = { if (it.isSuccess) selected.clear() else selected.settled(it.done) })
       },
       AssetAction.EditLocation to ActionHandler { eligible, _ -> placing = eligible.targets.mapNotNull { it.ref.remote } },
+      AssetAction.AddTo to ActionHandler { eligible, _ -> adding = eligible.targets },
       AssetAction.ShareLink to ActionHandler { eligible, selected ->
         scope.launch {
           open(core.linkPhotos.routeOf(LinkDraft.of(eligible.targets, core.viewer())))
@@ -80,6 +85,22 @@ fun BoxScope.PhotoActions(
   SelectionActionsLayer(actions, bottom, messages = messages)
   placing?.let { assets ->
     EditLocationOf(assets, core, onEdited = { if (it.isSuccess) selection.clear() }) { placing = null }
+  }
+  adding?.let { photos ->
+    val context by core.collectionContext.collectAsStateWithLifecycle(null)
+    // Slices 17 to 19: the picker of albums and spaces.
+    context?.let {
+      AddToSheet(
+        photos, core.collections, it, core.appSettings.state.value.spacePick, core.collectionPictures,
+        onAdded = { added ->
+          adding = null
+          if (added.clear) selection.clear() else selection.settled(added.done)
+          scope.launch { messages.showSnackbar(added.text) }
+          added.opened?.let { album -> open(Route.Album(album)) }
+        },
+        onDismiss = { adding = null },
+      )
+    }
   }
 }
 

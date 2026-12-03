@@ -29,7 +29,6 @@ import de.opennoodle.gallery.app.platform.aboutDevice
 import de.opennoodle.gallery.core.api.AccountData
 import de.opennoodle.gallery.core.api.ActionContext
 import de.opennoodle.gallery.core.api.Surface
-import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.api.AppLog
 import de.opennoodle.gallery.core.api.AppSettingsPort
 import de.opennoodle.gallery.core.api.AssetMutationsPort

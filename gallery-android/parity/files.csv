@@ -70,7 +70,7 @@ mobile/test/gallery/dock/gallery_dock_test.dart,3ea4f459b965,widget,12,ported,,"
 mobile/test/gallery/gallery_app_header_test.dart,49031de6b58f,pure,5,ported,,kotlin_test: HttpTransportTest
 mobile/test/gallery/library_view_test.dart,e5c4a7a3683d,database,14,ported,,"PhotosModelTest, PhotosTabTest, MarksTest (a space on the timeline)"
 mobile/test/gallery/location_disclosure_test.dart,a493dc47fe4c,widget,29,ported,,kotlin_test: NetworkingTest (the map asks in 24)
-mobile/test/gallery/long_snackbar_test.dart,f40c0a91b054,widget,16,todo,,The message host comes with undo and toasts
+mobile/test/gallery/long_snackbar_test.dart,f40c0a91b054,widget,16,ported,,kotlin_test: SelectionBarTest
 mobile/test/gallery/motion/pressable_test.dart,7b57d450d89b,widget,12,ported,,kotlin_test: PressTest
 mobile/test/gallery/motion/removal_and_celebrate_test.dart,7474d2e8a59f,widget,16,todo,,Removals and the heart belong to the actions
 mobile/test/gallery/motion/spring_and_hero_test.dart,fe7bf1a24a52,widget,15,todo,,Opening and closing a photo
@@ -177,7 +177,7 @@ mobile/test/modules/utils/openapi_patching_test.dart,9f41752eaa0f,pure,2,na,Gene
 mobile/test/modules/utils/url_helper_test.dart,07df01d8380d,pure,5,changed,"An empty or impossible address is refused with its own message where Dart returns true, an empty string or null; addresses are parsed once into a URL, so a decoded one cannot be invalid","kotlin_test: ServerAddressTest, ConnectModelTest"
 mobile/test/modules/utils/version_compatibility_test.dart,48f3d7ea685f,pure,5,ported,,"kotlin_test: ServerFactsTest, ConnectModelTest"
 mobile/test/openapi/person_update_dto_test.dart,9a163bc5a257,pure,2,na,Generated Dart OpenAPI client patches,
-mobile/test/pages/common/download_panel_test.dart,1fbb67339f11,widget,16,todo,,
+mobile/test/pages/common/download_panel_test.dart,1fbb67339f11,widget,16,changed,"Downloads are told by a notification per file (appendix A), not by an in-app panel",kotlin_test: TaskNoticesTest
 mobile/test/pages/library/spaces/collection_sort_test.dart,d41fd55390ba,pure,19,fixture,,Dart exporter in native_fixtures; kotlin_test: CollectionSortFixtureTest; rules in core:model collections
 mobile/test/pages/shared_link_edit_consent_test.dart,b83d88fc8196,database,26,ported,,"kotlin_test: LinksTest, TimesTest"
 mobile/test/pages/spaces/space_album_folder_errors_test.dart,3e9f52536a62,pure,19,ported,,"kotlin_test: AlbumListsTest, CollectionContractTest"
@@ -324,27 +324,27 @@ mobile/test/unit/presentation/actions/album_action_test.dart,890e542d9539,widget
 mobile/test/unit/presentation/actions/archive_action_test.dart,c559ea4fce1e,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart,504b205412d5,widget,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/presentation/actions/cast_action_test.dart,4956e97a0d7b,widget,37,todo,,
-mobile/test/unit/presentation/actions/delete_action_test.dart,31fa632f90e8,widget,16,todo,,
+mobile/test/unit/presentation/actions/delete_action_test.dart,31fa632f90e8,widget,16,ported,,see cases; device deletion is 16d
 mobile/test/unit/presentation/actions/download_tag_action_test.dart,5680b3ff38ec,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest, TransferTest; removing a tag from its chip 23"
 mobile/test/unit/presentation/actions/edit_action_test.dart,150055a598b2,widget,34,todo,,
-mobile/test/unit/presentation/actions/favorite_action_test.dart,d2c2c9824825,widget,16,todo,,
+mobile/test/unit/presentation/actions/favorite_action_test.dart,d2c2c9824825,widget,16,ported,,see cases
 mobile/test/unit/presentation/actions/lock_action_test.dart,2c4e9a508571,widget,30,ported,,see cases
 mobile/test/unit/presentation/actions/open_in_browser_action_test.dart,c546b59638ae,widget,16,ported,,kotlin_test: EligibilityTest
 mobile/test/unit/presentation/actions/partner_action_test.dart,666ed713a497,widget,27,ported,,see cases
 mobile/test/unit/presentation/actions/remove_from_space_action_test.dart,7f77abe4a895,widget,18,ported,,kotlin_test: SpacePagesTest
 mobile/test/unit/presentation/actions/restore_action_test.dart,d87dc48749b2,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
-mobile/test/unit/presentation/actions/share_action_test.dart,a4879f8c04fe,widget,16,todo,,
+mobile/test/unit/presentation/actions/share_action_test.dart,a4879f8c04fe,widget,16,ported,,see cases
 mobile/test/unit/presentation/actions/share_link_action_test.dart,cd1a16676628,widget,16,ported,,kotlin_test: TransferTest
 mobile/test/unit/presentation/actions/similar_photos_action_test.dart,2a8be50b3063,widget,16,fixture,,kotlin_test: ViewerFixtureTest; opening the search 21
 mobile/test/unit/presentation/actions/stack_action_test.dart,082edcb4e21e,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
-mobile/test/unit/presentation/actions/upload_action_test.dart,5314458ec78a,widget,16,todo,,
+mobile/test/unit/presentation/actions/upload_action_test.dart,5314458ec78a,widget,16,changed,See the cases,see cases
 mobile/test/unit/presentation/asset_owner_details_test.dart,e796c67bf8d8,widget,23,todo,,
 mobile/test/unit/presentation/memory_bottom_info_test.dart,8136ee9cd1b8,widget,25,ported,,"MemoryPlayerTest, MemoryWordsTest; the long title in pictures"
 mobile/test/unit/presentation/memory_list_page_test.dart,fcc1fd41af00,widget,25,ported,,"MemoryListTest, MemoryWordsTest"
 mobile/test/unit/presentation/memory_title_test.dart,1d5cf2059b10,widget,25,ported,,MemoryWordsTest
 mobile/test/unit/presentation/partner_page_test.dart,8949ee78b193,widget,27,ported,,kotlin_test: PartnersTest
 mobile/test/unit/repositories/settings_repository_test.dart,7edb0bb5d435,pure,29,changed,No codec per key: the whole of the settings is serialized,kotlin_test: SettingsFileTest
-mobile/test/unit/services/asset_service_test.dart,16f137e00320,database,16,todo,,"date and time are 23, stacking an edited upload is 8"
+mobile/test/unit/services/asset_service_test.dart,16f137e00320,database,16,ported,,"see cases; deleteLocal is 16d, dates 23, stacking an edited upload 8"
 mobile/test/unit/services/gallery_permission_service_test.dart,3074e906ae5c,service,18,todo,,"media permissions, not of spaces: slice 7 or 10"
 mobile/test/unit/services/hash_service_test.dart,ce446868be23,service,7,ported,,kotlin_test: HasherTest
 mobile/test/unit/services/remote_album_service_test.dart,0278a51fff4d,service,17,ported,,kotlin_test: MutationConformance

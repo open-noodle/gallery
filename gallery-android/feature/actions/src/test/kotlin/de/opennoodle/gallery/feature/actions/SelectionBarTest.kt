@@ -119,6 +119,20 @@ class SelectionBarTest {
   }
 
   @Test
+  @Config(qualifiers = "w320dp-h640dp-mdpi")
+  fun `a long reason is said whole on a narrow phone`() {
+    val why = "This photo is in the album \"A rather long album name from the summer trip\", which is linked to this space. Remove it from the album instead."
+    val stage = stage(Photo())
+    stage.mutations.fails = mapOf(remoteOf(0) to AppError.Validation(why))
+    show(stage)
+    node("action:${AssetAction.Favorite}").performClick()
+    val layout = ArrayList<androidx.compose.ui.text.TextLayoutResult>()
+    text(why).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(layout)
+    assertFalse(layout.single().hasVisualOverflow)
+    assertTrue(layout.single().lineCount > 2)
+  }
+
+  @Test
   fun `offline, what needs the server is dimmed and says why`() {
     show(stage(Photo(), online = false))
     node("offline-note").assertIsDisplayed()
