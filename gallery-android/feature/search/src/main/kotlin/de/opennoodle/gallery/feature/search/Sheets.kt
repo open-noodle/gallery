@@ -24,8 +24,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,9 +38,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -89,6 +85,10 @@ import de.opennoodle.gallery.core.rest.search.SuggestionMatcher
 import de.opennoodle.gallery.core.rest.search.TagPick
 import de.opennoodle.gallery.core.rest.search.TextFilters
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.MainButton
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
+import de.opennoodle.gallery.ui.design.components.SwitchRow
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -107,6 +107,7 @@ internal fun FilterSheet(open: Sheet, model: SearchModel, state: SearchState, op
   val total by model.total.collectAsStateWithLifecycle()
   val answer by model.answer.collectAsStateWithLifecycle()
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = open == Sheet.Filters || open == Sheet.When)
+  // design: the sheets share their sections with the wide pane, which bring their own sides and titles
   ModalBottomSheet(onClose, Modifier.testTag("sheet:${open.name}"), sheetState) {
     Column(Modifier.navigationBarsPadding()) {
       LazyColumn(Modifier.weight(1f, fill = false)) {
@@ -118,15 +119,14 @@ internal fun FilterSheet(open: Sheet, model: SearchModel, state: SearchState, op
           Sheet.Filters -> filters(model, state, options, words)
         }
       }
-      Button(onClose, Modifier.fillMaxWidth().padding(16.dp).testTag("sheet-show")) {
-        Text(
-          when (answer) {
-            Answer.Searching -> words.searching
-            Answer.Nothing -> words.noMatches
-            else -> total?.let { tr(S.search_mode_show_photos, "count" to it) } ?: words.searching
-          },
-        )
-      }
+      MainButton(
+        when (answer) {
+          Answer.Searching -> words.searching
+          Answer.Nothing -> words.noMatches
+          else -> total?.let { tr(S.search_mode_show_photos, "count" to it) } ?: words.searching
+        },
+        onClose, Modifier.padding(16.dp).testTag("sheet-show"),
+      )
     }
   }
 }
@@ -134,7 +134,7 @@ internal fun FilterSheet(open: Sheet, model: SearchModel, state: SearchState, op
 /** Every filter beside the photos, on a wide window. */
 @Composable
 internal fun Pane(model: SearchModel, state: SearchState, options: Options, words: Words, modifier: Modifier) {
-  Surface(modifier.padding(8.dp), RoundedCornerShape(30.dp), MaterialTheme.colorScheme.surfaceContainer) {
+  Surface(modifier.padding(8.dp), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainer) {
     LazyColumn(Modifier.testTag("search-pane")) {
       for (section in listOf(Section.People, Section.When, Section.Places, Section.Tags)) {
         val shown = model.sectionState(section, state, options)
@@ -173,7 +173,7 @@ private fun LazyListScope.status(options: Options, dimension: SearchDimension, m
     options.hasFailed(dimension) -> item {
       Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(tr(S.search_mode_options_failed), Modifier.weight(1f))
-        TextButton(model::retry) { Text(tr(S.retry)) }
+        SecondButton(tr(S.retry), model::retry, Modifier.testTag("retry:${dimension.name}"), fill = false)
       }
     }
     options.isPending(dimension) -> item { Text(tr(S.loading), Modifier.padding(20.dp).alpha(.6f)) }
@@ -184,7 +184,7 @@ private fun count(n: Int?) = n?.let { "%,d".format(it) }
 
 @Composable
 private fun Search(value: String, hint: String, onChange: (String) -> Unit) {
-  OutlinedTextField(value, onChange, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), placeholder = { Text(hint) }, singleLine = true, shape = RoundedCornerShape(24.dp))
+  OutlinedTextField(value, onChange, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), placeholder = { Text(hint) }, singleLine = true, shape = CircleShape)
 }
 
 // ---- People
@@ -230,8 +230,8 @@ private fun PeopleSection(model: SearchModel, state: SearchState, options: Optio
       } else {
         Spacer(Modifier.weight(1f))
       }
-      TextButton({ model.prefs { it.copy(peopleByName = !it.peopleByName) } }) {
-        Text(if (prefs.peopleByName) tr(S.search_mode_people_sort_name) else tr(S.search_mode_people_most_photographed))
+      QuietButton(if (prefs.peopleByName) tr(S.search_mode_people_sort_name) else tr(S.search_mode_people_most_photographed), "people-order") {
+        model.prefs { it.copy(peopleByName = !it.peopleByName) }
       }
     }
     if (picked.size > 1) Text(tr(S.search_mode_people_selected_hint), Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodySmall)
@@ -245,7 +245,7 @@ private fun PeopleSection(model: SearchModel, state: SearchState, options: Optio
         }
       }
     }
-    if (listed.size > most && !all) TextButton({ all = true }, Modifier.padding(horizontal = 12.dp)) { Text(tr(S.search_mode_show_more, "count" to (listed.size - most))) }
+    if (listed.size > most && !all) QuietButton(tr(S.search_mode_show_more, "count" to (listed.size - most)), "people-more", Modifier.padding(horizontal = 12.dp)) { all = true }
     if (options.people?.isEmpty() == true) Text(tr(S.search_mode_people_none), Modifier.padding(20.dp))
   }
 }
@@ -266,7 +266,7 @@ private fun PersonCell(person: PersonOption, picked: Boolean, fixed: Boolean, on
     else -> ""
   }
   Column(
-    Modifier.width(84.dp).clip(RoundedCornerShape(12.dp))
+    Modifier.width(84.dp).clip(MaterialTheme.shapes.medium)
       .toggleable(picked, enabled = !fixed, role = Role.Checkbox) { onToggle() }
       .semantics { contentDescription = listOfNotNull(person.name, count(person.count)).joinToString(", "); stateDescription = state }
       .padding(vertical = 6.dp),
@@ -326,7 +326,7 @@ private fun WhenSection(model: SearchModel, state: SearchState, options: Options
       ) {
         Text("$year", Modifier.weight(1f), style = if (date == DateFilter.Year(year)) MaterialTheme.typography.titleMedium.copy(color = MaterialTheme.colorScheme.primary) else MaterialTheme.typography.titleMedium)
         Text(count(n).orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        TextButton({ opened = if (opened == year) null else year }, Modifier.semantics { stateDescription = if (opened == year) "▾" else "▸" }) { Text(tr(S.search_mode_when_months)) }
+        QuietButton(tr(S.search_mode_when_months), "months:$year", Modifier.semantics { stateDescription = if (opened == year) "▾" else "▸" }) { opened = if (opened == year) null else year }
       }
       if (opened == year) {
         val byMonth = months.associate { it.month to it.count }
@@ -361,7 +361,7 @@ private fun Ends(model: SearchModel, state: SearchState, words: Words) {
   DatePickerDialog(
     { picking = null },
     {
-      TextButton({
+      QuietButton(tr(S.select), "date-ok") {
         val chosen = picker.selectedDateMillis?.let { Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay() }
         model.update { s ->
           val now = s.filters.date as? DateFilter.Custom ?: DateFilter.Custom()
@@ -371,9 +371,9 @@ private fun Ends(model: SearchModel, state: SearchState, words: Words) {
           s.date(if (from == null && to == null) null else DateFilter.Custom(from, to))
         }
         picking = null
-      }) { Text(tr(S.done)) }
+      }
     },
-    dismissButton = { TextButton({ picking = null }) { Text(tr(S.cancel)) } },
+    dismissButton = { QuietButton(tr(S.cancel), "date-cancel") { picking = null } },
   ) { DatePicker(picker) }
 }
 
@@ -402,7 +402,9 @@ private fun PlacesSection(model: SearchModel, state: SearchState, options: Optio
   Column(Modifier.testTag("places-section")) {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Box(Modifier.weight(1f)) { Search(find, tr(S.filter_sheet_picker_search_places_hint)) { find = it } }
-      TextButton({ model.prefs { it.copy(placesByName = !it.placesByName) } }) { Text(if (prefs.placesByName) tr(S.search_mode_people_sort_name) else tr(S.search_mode_people_most_photographed)) }
+      QuietButton(if (prefs.placesByName) tr(S.search_mode_people_sort_name) else tr(S.search_mode_people_most_photographed), "places-order") {
+        model.prefs { it.copy(placesByName = !it.placesByName) }
+      }
     }
     for (c in countries) {
       val chosen = place == PlacePick(c.country)
@@ -411,7 +413,9 @@ private fun PlacesSection(model: SearchModel, state: SearchState, options: Optio
         Text(count(c.count).orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         val cities = c.cities.orEmpty()
         if (cities.isNotEmpty()) {
-          TextButton({ opened = if (opened == c.country) null else c.country }, Modifier.semantics { stateDescription = if (opened == c.country || find.isNotBlank()) "▾" else "▸" }) { Text(tr(S.search_mode_place_cities)) }
+          QuietButton(tr(S.search_mode_place_cities), "cities:${c.country}", Modifier.semantics { stateDescription = if (opened == c.country || find.isNotBlank()) "▾" else "▸" }) {
+            opened = if (opened == c.country) null else c.country
+          }
         } else {
           Spacer(Modifier.width(16.dp))
         }
@@ -577,14 +581,7 @@ private fun sectionTitle(section: Section, words: Words): String = when (section
 
 @Composable
 private fun Toggle(text: String, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
-  val haptics = LocalHaptics.current
-  Row(
-    Modifier.fillMaxWidth().toggleable(on, enabled, Role.Switch) { haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff); onChange(it) }.heightIn(min = 48.dp).padding(horizontal = 20.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Text(text, Modifier.weight(1f))
-    Switch(on, null, enabled = enabled)
-  }
+  SwitchRow(null, text, null, on, "toggle:$text", Modifier.padding(horizontal = 2.dp), enabled = enabled, onChange = onChange)
 }
 
 /** Five makes, then the rest on request; a chosen one past five shows too. Models of a make at once. */
@@ -613,7 +610,7 @@ private fun Cameras(model: SearchModel, state: SearchState, options: Options, wo
         }
       }
     }
-    if (makes.size > 5) TextButton({ more = !more }, Modifier.padding(horizontal = 12.dp)) { Text(if (more) tr(S.show_less) else tr(S.search_mode_show_more, "count" to (makes.size - 5))) }
+    if (makes.size > 5) QuietButton(if (more) tr(S.show_less) else tr(S.search_mode_show_more, "count" to (makes.size - 5)), "cameras-more", Modifier.padding(horizontal = 12.dp)) { more = !more }
   }
 }
 

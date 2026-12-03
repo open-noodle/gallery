@@ -4,11 +4,6 @@
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Deck.kt:2
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpacesTab.kt:1
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/CollectionShelves.kt:8
-feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/Chrome.kt:2
-feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/StagePainter.kt:1
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/ExtrasUi.kt:1
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/PhotoDetails.kt:1
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/ViewerChrome.kt:2
 feature/widget/src/main/kotlin/de/opennoodle/gallery/feature/widget/PhotoWidget.kt:1
 
 [RoundedCornerShape(n] 162
@@ -41,23 +36,12 @@ feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/PinnedRow.
 feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/FolderPage.kt:3
 feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/LockedScreen.kt:1
 feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/PinPad.kt:1
-feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/Chrome.kt:2
-feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/MemoryListPage.kt:1
-feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/MemoryPlayer.kt:1
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/Parts.kt:1
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PeoplePage.kt:1
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonPage.kt:1
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonPhotos.kt:1
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonVideos.kt:2
 feature/photos/src/main/kotlin/de/opennoodle/gallery/feature/photos/EmptyPhotos.kt:1
-feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/MapCard.kt:1
-feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/MapScreen.kt:2
-feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/Parts.kt:1
-feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/PhotosHost.kt:1
-feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/PlacesScreen.kt:5
-feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/Head.kt:2
-feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/SearchScreen.kt:1
-feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/Sheets.kt:3
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/Parts.kt:3
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/activity/ActivityScreen.kt:4
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/SharedLinksScreen.kt:3
@@ -65,10 +49,6 @@ feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/partners/P
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Header.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Rail.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/account/AccountSheet.kt:2
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/Details.kt:1
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/ExtrasUi.kt:4
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/PhotoDetails.kt:6
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/ViewerChrome.kt:5
 
 [fontSize =] 48
 feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/AlbumsScreen.kt:2
@@ -77,17 +57,10 @@ feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/Moving.kt:1
 feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/PhotosScreen.kt:1
 feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/StatusScreen.kt:5
 feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/VerifyScreen.kt:3
-feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/Chrome.kt:8
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/Faces.kt:2
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonVideos.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Dock.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Header.kt:3
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/CastDialog.kt:1
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/ExtrasUi.kt:6
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/PhotoDetails.kt:5
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/SlideshowOverlay.kt:1
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/VideoLayer.kt:2
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/ViewerChrome.kt:5
 
 [AlertDialog(] 20
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/ActionDialogs.kt:2
@@ -96,19 +69,14 @@ feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/al
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/albums/AlbumPage.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpaceAlbumsPage.kt:2
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonDialogs.kt:1
-feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/LocationScreens.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/AdvancedScreens.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/NetworkingScreen.kt:1
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/LinkForm.kt:1
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/partners/PartnersScreen.kt:1
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/CastDialog.kt:1
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/DetailEditors.kt:4
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/ViewerChrome.kt:1
 
 [Dialog(] 4
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/pick/UserPicker.kt:1
 feature/incoming/src/main/kotlin/de/opennoodle/gallery/feature/incoming/IncomingPage.kt:1
-feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/LocationScreens.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/WhatsNew.kt:1
 
 [ModalBottomSheet(] 13
@@ -119,10 +87,7 @@ feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/al
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/pick/AddToSheet.kt:1
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/PinnedRow.kt:2
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonDialogs.kt:1
-feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/MapSettingsSheet.kt:1
-feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/Sheets.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/account/AccountSheet.kt:1
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/SlideshowOverlay.kt:1
 
 [Button(] 23
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/SelectionBar.kt:2
@@ -135,10 +100,7 @@ feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/YearPage.k
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/pick/UserPicker.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpacesTab.kt:1
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/DeviceAlbumsPage.kt:1
-feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/Chrome.kt:1
 feature/photos/src/main/kotlin/de/opennoodle/gallery/feature/photos/EmptyPhotos.kt:1
-feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/LocationScreens.kt:1
-feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/Sheets.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/WhatsNew.kt:1
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/partners/PartnersScreen.kt:1
 
@@ -183,16 +145,9 @@ feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/LibraryPag
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/ListPage.kt:1
 feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/FolderPage.kt:1
 feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/LockedScreen.kt:2
-feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/MemoryListPage.kt:2
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/Parts.kt:1
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PeopleShelf.kt:1
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonDialogs.kt:4
-feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/LocationScreens.kt:3
-feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/MapCard.kt:1
-feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/MapSettingsSheet.kt:3
-feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/Head.kt:2
-feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/SearchScreen.kt:1
-feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/Sheets.kt:9
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/AdvancedScreens.kt:2
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/DeviceIndexScreen.kt:5
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/LogsScreen.kt:1
@@ -201,14 +156,9 @@ feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/WhatsNew
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/LinkForm.kt:4
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/partners/PartnersScreen.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/account/AccountSheet.kt:4
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/CastDialog.kt:3
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/DetailEditors.kt:9
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/PhotoDetails.kt:2
-feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/ViewerChrome.kt:3
 
 [PageBar(] 9
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/Parts.kt:2
-feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/MemoryListPage.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/DeviceIndexScreen.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/LicensesScreen.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/LogsScreen.kt:2

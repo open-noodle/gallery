@@ -25,6 +25,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
+// design: the night the player draws its photos on, the same in light and dark
 internal val Night = Color(0xFF0E0F12)
 
 internal fun mix(a: Float, b: Float, t: Float) = a + (b - a) * t

@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -31,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,7 +69,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.Age
 import de.opennoodle.gallery.core.api.AssetDetails
@@ -86,7 +83,12 @@ import de.opennoodle.gallery.core.api.ageAt
 import de.opennoodle.gallery.core.api.facts
 import de.opennoodle.gallery.core.api.takenAt
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.ui.design.components.ActionRow
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.GroupHeading
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.Problem
+import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -137,10 +139,7 @@ fun PhotoDetails(photo: AssetDetails, source: DetailsSource) {
 
   Column(Modifier.fillMaxWidth().testTag("photo-details")) {
     problem?.let { text ->
-      Text(
-        text, Modifier.padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }.testTag("details-problem"),
-        color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium,
-      )
+      Problem(text, Modifier.padding(bottom = 12.dp).testTag("details-problem"))
     }
     for (section in sections) when (section) {
       Section.Date -> DateSection(taken, edits[DetailEdit.DateTime]) { editing = EDIT_DATE }
@@ -160,14 +159,8 @@ fun PhotoDetails(photo: AssetDetails, source: DetailsSource) {
         change(Mutation.RemoveTag(listOf(asset!!), tag.id)) { if (it) tagsChanged++ }
       }) { editing = EDIT_TAGS }
       Section.AppearsIn -> AppearsIn(info!!, source)
-      Section.Troubleshoot -> Row(
-        Modifier.fillMaxWidth().padding(top = 18.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
-          .heightIn(min = 56.dp).clickable(role = Role.Button) { source.open(Route.Troubleshoot(photo.ref.row)) }.padding(horizontal = 18.dp)
-          .testTag("details-troubleshoot"),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Icon(Icons.Wrench, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(tr(S.troubleshoot), Modifier.padding(start = 16.dp), fontWeight = FontWeight.Medium)
+      Section.Troubleshoot -> Group(Modifier.padding(top = 18.dp)) {
+        ActionRow(Icons.Wrench, tr(S.troubleshoot), "details-troubleshoot") { source.open(Route.Troubleshoot(photo.ref.row)) }
       }
     }
   }
@@ -220,7 +213,7 @@ private fun DateSection(taken: ZonedDateTime, edit: EditState?, onEdit: () -> Un
   val line = "$time$SEPARATOR${gmt(taken.offset)}"
   Row(verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f).copies("$day, $line").testTag("details-date")) {
-      Text(day, Modifier.semantics { heading() }, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)
+      Text(day, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall)
       Text(line, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium)
     }
     if (edit != null) IconButton(onEdit, Modifier.testTag("details-edit-date"), enabled = edit == EditState.Allowed) {
@@ -300,12 +293,7 @@ private fun Description(synced: String, edit: EditState?, key: Any?, save: (Stri
 }
 
 @Composable
-private fun SectionTitle(text: String) {
-  Text(
-    text, Modifier.padding(top = 22.dp, bottom = 10.dp).semantics { heading() },
-    style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-  )
-}
+private fun SectionTitle(text: String) = GroupHeading(text, Modifier.padding(bottom = 2.dp))
 
 /** Who is on it, with their age then where a birthday is known; a tap opens their page (`people_details.widget.dart`). */
 @Composable
@@ -318,7 +306,7 @@ private fun PeopleStrip(people: List<Person>, taken: ZonedDateTime, source: Deta
       val age = person.birthDate?.let { ageAt(it, taken.toLocalDate()) }?.let { ageText(it) }
       val name = person.name.ifBlank { tr(S.add_a_name) }
       Column(
-        Modifier.widthIn(min = 76.dp, max = 128.dp).clip(RoundedCornerShape(16.dp)).clickable(enabled = source.canOpen(route), role = Role.Button) { source.open(route) }
+        Modifier.widthIn(min = 76.dp, max = 128.dp).clip(MaterialTheme.shapes.medium).clickable(enabled = source.canOpen(route), role = Role.Button) { source.open(route) }
           .padding(vertical = 4.dp).semantics(mergeDescendants = true) { contentDescription = listOfNotNull(person.name.ifBlank { null }, age).joinToString(", ").ifEmpty { name } },
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
@@ -326,10 +314,10 @@ private fun PeopleStrip(people: List<Person>, taken: ZonedDateTime, source: Deta
           face?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         }
         Text(
-          name, Modifier.padding(top = 5.dp), fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+          name, Modifier.padding(top = 5.dp), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
           color = if (person.hasName) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary,
         )
-        age?.let { Text(it, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, textAlign = TextAlign.Center) }
+        age?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, textAlign = TextAlign.Center) }
       }
     }
   }
@@ -349,18 +337,12 @@ private fun Location(exif: PhotoExif?, edit: EditState?, source: DetailsSource, 
   Spacer(Modifier.height(18.dp))
   if (at == null) {
     // Only the owner gets here without a place.
-    Row(
-      Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).heightIn(min = 56.dp)
-        .clickable(enabled = edit == EditState.Allowed, role = Role.Button, onClick = onEdit).padding(horizontal = 18.dp).alpha(if (edit == EditState.Allowed) 1f else .5f)
-        .testTag("details-add-location"),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Icon(ViewerIcons.Place, null, tint = MaterialTheme.colorScheme.primary)
-      Text(tr(S.add_a_location), Modifier.padding(start = 16.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+    Group {
+      ActionRow(ViewerIcons.Place, tr(S.add_a_location), "details-add-location", enabled = edit == EditState.Allowed, tint = MaterialTheme.colorScheme.primary, onClick = onEdit)
     }
     return
   }
-  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("details-location")) {
+  Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("details-location")) {
     source.MapPicture(at, { source.viewPlace(at) }, Modifier.fillMaxWidth())
     Row(Modifier.padding(start = 18.dp, end = 6.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f).copies(coordinates(at))) {
@@ -372,10 +354,7 @@ private fun Location(exif: PhotoExif?, edit: EditState?, source: DetailsSource, 
       }
     }
     val map = Route.Map(at)
-    if (source.canOpen(map)) TextButton({ source.open(map) }, Modifier.padding(start = 6.dp, bottom = 4.dp).testTag("details-view-in-map")) {
-      Icon(ViewerIcons.Map, null, Modifier.size(18.dp))
-      Text(tr(S.view_in_map), Modifier.padding(start = 8.dp))
-    }
+    if (source.canOpen(map)) QuietButton(tr(S.view_in_map), "details-view-in-map", Modifier.padding(start = 6.dp, bottom = 4.dp)) { source.open(map) }
   }
 }
 
@@ -428,7 +407,8 @@ private fun Rating(rating: Int?, edit: EditState?, onRate: (Int?) -> Unit) {
   }
 }
 
-private val STAR = Color(0xFFF2B53A)
+/** A rated star, here and on the moments of a video. */
+internal val STAR = Color(0xFFF2B53A) // design: a rated star is gold in light and dark
 
 /** The owner's tags, to take off and add to; others' only to read (#796). */
 @OptIn(ExperimentalLayoutApi::class)
@@ -444,15 +424,12 @@ private fun Tags(tags: PhotoTags?, edit: EditState?, onRemove: (Tag) -> Unit, on
           .copies(tag.value).testTag("tag-${tag.value}"),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(tag.value, color = MaterialTheme.colorScheme.onSecondaryContainer, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(tag.value, color = MaterialTheme.colorScheme.onSecondaryContainer, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (edit != null) IconButton({ onRemove(tag) }, Modifier.size(40.dp).testTag("untag-${tag.value}"), enabled = edit == EditState.Allowed) {
           Icon(Icons.Close, tr(S.remove_tag), Modifier.size(16.dp))
         }
       }
-      if (edit != null) TextButton(onAdd, Modifier.heightIn(min = 40.dp).testTag("details-add-tag"), enabled = edit == EditState.Allowed) {
-        Icon(ViewerIcons.Tag, null, Modifier.size(18.dp))
-        Text(tr(S.add_tag), Modifier.padding(start = 8.dp))
-      }
+      if (edit != null) QuietButton(tr(S.add_tag), "details-add-tag", enabled = edit == EditState.Allowed, onClick = onAdd)
     }
   }
 }
@@ -461,7 +438,7 @@ private fun Tags(tags: PhotoTags?, edit: EditState?, onRemove: (Tag) -> Unit, on
 @Composable
 private fun AppearsIn(info: PhotoInfo, source: DetailsSource) {
   SectionTitle(tr(S.appears_in))
-  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).testTag("details-appears-in")) {
+  Group(Modifier.testTag("details-appears-in")) {
     for (space in info.spaces) Where(space.name, tr(S.details_space), space.cover, Route.Space(space.id), source)
     for (album in info.albums) Where(album.name, tr(S.album), album.cover, Route.Album(album.id), source)
   }
@@ -475,12 +452,12 @@ private fun Where(name: String, kind: String, cover: AssetDetails?, route: Route
       .semantics(mergeDescendants = true) {},
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
+    Box(Modifier.size(48.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
       picture?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     }
     Column(Modifier.padding(start = 14.dp)) {
       Text(name, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-      Text(kind, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+      Text(kind, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
   }
 }

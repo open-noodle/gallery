@@ -6,7 +6,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.exponentialDecay
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -17,9 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -37,7 +34,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -76,6 +72,7 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.OnBackGesture
+import de.opennoodle.gallery.ui.design.components.ToastHost
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.BackCurve
@@ -91,7 +88,6 @@ import kotlin.math.hypot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -366,20 +362,16 @@ fun MemoryPlayer(stage: MemoryStage, modifier: Modifier = Modifier, covered: Boo
 @Composable
 private fun Missing(stage: MemoryStage) {
   if (!stage.isMissing) return
+  val toasts = remember { SnackbarHostState() }
+  val text = tr(S.memories_not_found)
   LaunchedEffect(Unit) {
-    delay(MISSING_MS)
+    toasts.showSnackbar(text)
     stage.isMissing = false
   }
-  Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(start = 20.dp, end = 20.dp, bottom = 110.dp), Alignment.BottomCenter) {
-    Text(
-      tr(S.memories_not_found), Modifier.clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.inverseSurface).padding(horizontal = 20.dp, vertical = 14.dp)
-        .testTag("memory-missing").semantics { liveRegion = LiveRegionMode.Polite },
-      color = MaterialTheme.colorScheme.inverseOnSurface,
-    )
+  Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 98.dp), Alignment.BottomCenter) {
+    ToastHost(toasts, Modifier.testTag("memory-missing"))
   }
 }
-
-private const val MISSING_MS = 4_000L
 
 @Composable
 private fun Player(stage: MemoryStage, play: MemoryPlay, covered: Boolean, modifier: Modifier, onCovers: (Boolean) -> Unit) {

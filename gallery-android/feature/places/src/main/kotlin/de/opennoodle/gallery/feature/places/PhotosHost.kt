@@ -11,7 +11,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -129,7 +129,7 @@ class PlainPhotos(
     val label = remember(day, locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale).format(LocalDate.ofEpochDay(day.toLong())) }
     val open = if (details != null && onOpen != null) ({ onOpen.open(details.ref, scope) }) else null
     Box(
-      Modifier.aspectRatio(1f).clip(RoundedCornerShape(7.dp)).testTag("photo").then(if (open != null) Modifier.clickable(role = Role.Button, onClick = open) else Modifier)
+      Modifier.aspectRatio(1f).clip(MaterialTheme.shapes.small).testTag("photo").then(if (open != null) Modifier.clickable(role = Role.Button, onClick = open) else Modifier)
         .semantics { contentDescription = label },
     ) { Photo(details, snapshot.colors[position], pictures, Modifier.fillMaxSize()) }
   }
