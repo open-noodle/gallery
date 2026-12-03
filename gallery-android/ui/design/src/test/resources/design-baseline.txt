@@ -37,9 +37,6 @@ feature/incoming/src/main/kotlin/de/opennoodle/gallery/feature/incoming/Incoming
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/DeviceAlbumsPage.kt:2
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/LibraryPage.kt:4
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/PinnedRow.kt:4
-feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/FolderPage.kt:3
-feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/LockedScreen.kt:1
-feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/PinPad.kt:1
 feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/Chrome.kt:2
 feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/MemoryListPage.kt:1
 feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/MemoryPlayer.kt:1
@@ -146,7 +143,6 @@ feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/sp
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpaceAlbumsPage.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpacePage.kt:2
 feature/incoming/src/main/kotlin/de/opennoodle/gallery/feature/incoming/IncomingPage.kt:2
-feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/LockedScreen.kt:1
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/Parts.kt:1
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/LinkForm.kt:1
 feature/sharing/src/main/kotlin/de/opennoodle/gallery/feature/sharing/links/LinkScreens.kt:1
@@ -173,8 +169,6 @@ feature/editor/src/main/kotlin/de/opennoodle/gallery/feature/editor/TrimPanel.kt
 feature/folders/src/main/kotlin/de/opennoodle/gallery/feature/folders/FolderPage.kt:2
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/LibraryPage.kt:1
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/ListPage.kt:1
-feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/FolderPage.kt:1
-feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/LockedScreen.kt:2
 feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/MemoryListPage.kt:2
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/Parts.kt:1
 feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PeopleShelf.kt:1

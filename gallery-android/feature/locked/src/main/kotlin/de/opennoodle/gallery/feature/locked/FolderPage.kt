@@ -23,8 +23,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
@@ -32,7 +30,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -73,6 +70,8 @@ import de.opennoodle.gallery.core.api.TimelineState
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.LoadingSpinner
+import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
@@ -111,10 +110,10 @@ internal fun FolderPage(photos: LockedPhotos, model: LockedModel, grid: LockedGr
   OnBack(BackLayer.Selection, selecting) { photos.selection.clear() }
   LockedPage(
     { if (selecting) photos.selection.clear() else onBack() }, messages, title = if (selecting) tr(S.selected_count, "count" to selected.size) else tr(S.locked_folder),
-    close = selecting, actions = { if (!selecting) FolderMenu(model) },
+    actions = { if (!selecting) FolderMenu(model) },
   ) {
     when (val shown = state) {
-      TimelineState.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center).testTag("loading"))
+      TimelineState.Loading -> LoadingSpinner()
       is TimelineState.Failed -> LockedNote(Icons.Warning, tr(S.failed_to_load_assets), null, "failed")
       is TimelineState.Ready ->
         if (shown.snapshot.size == 0) LockedNote(LockedIcons.Lock, tr(S.nothing_here_yet), tr(S.no_locked_photos_message), "empty")
@@ -132,17 +131,19 @@ internal fun FolderPage(photos: LockedPhotos, model: LockedModel, grid: LockedGr
   }
   if (deleting && selecting) Confirm(
     tr(S.permanently_delete), tr(S.permanently_delete_assets_prompt, "count" to photos.deletable), tr(S.delete),
-    { deleting = false; photos.delete() }, { deleting = false },
+    { deleting = false; photos.delete() }, { deleting = false }, danger = true,
   ) else if (deleting) LaunchedEffect(Unit) { deleting = false }
 }
 
 @Composable
 private fun ActionBar(offered: List<Pair<AssetAction, Eligibility>>, busy: Boolean, modifier: Modifier, onAction: (AssetAction) -> Unit) {
-  Surface(modifier.padding(12.dp).testTag("actions"), RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 4.dp) {
+  Surface(modifier.padding(12.dp).testTag("actions"), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHighest, shadowElevation = 4.dp) {
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 6.dp).heightIn(min = 64.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
       for ((action, eligibility) in offered) {
         val (icon, label) = faceOf(eligibility) ?: continue
-        ActionButton(icon, label, "action:$action", eligibility is Eligibility.Enabled && !busy, (eligibility as? Eligibility.Disabled)?.let { tr(S.offline) }) { onAction(action) }
+        ActionButton(
+          icon, label, "action:$action", eligibility is Eligibility.Enabled && !busy, (eligibility as? Eligibility.Disabled)?.let { tr(S.offline) }, danger = action == AssetAction.Delete,
+        ) { onAction(action) }
       }
     }
   }
@@ -165,12 +166,15 @@ private fun faceOf(eligibility: Eligibility): Pair<ImageVector, String>? {
 }
 
 @Composable
-private fun ActionButton(icon: ImageVector, label: String, tag: String, enabled: Boolean, why: String?, onClick: () -> Unit) {
+/** [danger]: it removes something, in red. */
+private fun ActionButton(icon: ImageVector, label: String, tag: String, enabled: Boolean, why: String?, danger: Boolean = false, onClick: () -> Unit) {
   val source = remember { MutableInteractionSource() }
-  val color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .38f)
+  val colors = MaterialTheme.colorScheme
+  val color = (if (danger) colors.error else colors.onSurface).copy(alpha = if (enabled) 1f else .38f)
+  val shape = MaterialTheme.shapes.medium
   Column(
-    Modifier.widthIn(min = 72.dp, max = 220.dp).heightIn(min = 56.dp).testTag(tag).focusRing(source, RoundedCornerShape(20.dp)).pressed(source, Press.Control)
-      .clip(RoundedCornerShape(20.dp)).combinedClickable(source, ripple(), enabled, role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
+    Modifier.widthIn(min = 72.dp, max = 220.dp).heightIn(min = 56.dp).testTag(tag).focusRing(source, shape).pressed(source, Press.Control)
+      .clip(shape).combinedClickable(source, ripple(), enabled, role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
     Arrangement.Center, Alignment.CenterHorizontally,
   ) {
     Icon(icon, null, Modifier.size(24.dp), tint = color)
@@ -232,7 +236,7 @@ class PlainLockedGrid(private val pictures: LockedPictures, private val onMissin
   private fun DayHeading(text: String, selected: Boolean?, onSelect: () -> Unit) {
     Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 12.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
       Text(text, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-      if (selected != null) TextButton(onSelect, Modifier.heightIn(min = 48.dp)) { Text(tr(if (selected) S.clear else S.select)) }
+      if (selected != null) QuietButton(tr(if (selected) S.clear else S.select), "select-day", onClick = onSelect)
     }
   }
 

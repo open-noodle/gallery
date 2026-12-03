@@ -24,23 +24,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -72,7 +66,14 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.LoadingSpinner
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.ToastHost
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Problem
 import de.opennoodle.gallery.ui.design.shell.BackLayer
@@ -108,12 +109,10 @@ fun LockedScreen(model: LockedModel, grid: LockedGrid, onBack: () -> Unit, modif
         val photos by model.photos.collectAsStateWithLifecycle()
         photos?.let { FolderPage(it, model, grid, messages, onBack) } ?: LockedPage(onBack, messages) { }
       }
-      LockedView.Checking -> LockedPage(onBack, messages) {
-        CircularProgressIndicator(Modifier.align(Alignment.Center).testTag("checking"))
-      }
+      LockedView.Checking -> LockedPage(onBack, messages) { LoadingSpinner(Modifier.testTag("checking")) }
       is LockedView.Missing -> LockedPage(onBack, messages) { Missing(view.error, model::retry) }
       is LockedView.Pin -> LockedPage({ if (LockedModel.canGoBack(view)) model.back() else onBack() }, messages) { Pin(view, state.facts?.hasPassword == true, model) }
-      is LockedView.Reset -> LockedPage({ model.back() }, messages) { Reset(view, model) }
+      is LockedView.Reset -> LockedPage({ model.back() }, messages, title = tr(S.reset_pin_code)) { Reset(view, model) }
     }
     Cover()
   }
@@ -129,25 +128,18 @@ private fun Cover() {
   }
 }
 
+/** The large title of every page, with what it says in toasts over the bottom. */
 @Composable
 internal fun LockedPage(
-  onBack: () -> Unit, messages: SnackbarHostState, modifier: Modifier = Modifier, title: String = tr(S.locked_folder), close: Boolean = false,
+  onBack: () -> Unit, messages: SnackbarHostState, modifier: Modifier = Modifier, title: String = tr(S.locked_folder),
   actions: @Composable RowScope.() -> Unit = {}, content: @Composable BoxScope.() -> Unit,
 ) {
-  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Box {
-      Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
-        Row(
-          Modifier.fillMaxWidth().padding(start = 6.dp, end = 10.dp, top = 8.dp, bottom = 4.dp).heightIn(min = 56.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
-        ) {
-          IconButton(onBack, Modifier.size(48.dp).testTag("back")) { Icon(if (close) Icons.Close else Icons.Back, tr(if (close) S.close else S.back)) }
-          Text(title, Modifier.weight(1f).padding(start = 4.dp).semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-          actions()
-        }
-        Box(Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)), content = content)
-      }
-      SnackbarHost(messages, Modifier.align(Alignment.BottomCenter).imePadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
-    }
+  LargePage(title, onBack, modifier, actions) {
+    Box(
+      Modifier.fillMaxSize().padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+      content = content,
+    )
+    ToastHost(messages, Modifier.align(Alignment.BottomCenter).imePadding().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
   }
 }
 
@@ -171,28 +163,19 @@ private fun textOf(message: LockedMessage): StringKey = when (message) {
 private fun Missing(error: AppError, onRetry: () -> Unit) {
   when {
     error == AppError.Unsupported -> LockedNote(LockedIcons.Lock, tr(S.locked_folder_server_too_old), null, "unsupported")
-    error.isServerAway -> LockedNote(Icons.CloudOff, tr(S.offline), tr(S.locked_folder_needs_server), "offline") { Retry(onRetry) }
-    else -> LockedNote(Icons.Warning, tr(S.errors_something_went_wrong), null, "failed") { Retry(onRetry) }
+    error.isServerAway -> LockedNote(Icons.CloudOff, tr(S.offline), tr(S.locked_folder_needs_server), "offline", onRetry)
+    else -> LockedNote(Icons.Warning, tr(S.errors_something_went_wrong), null, "failed", onRetry)
   }
 }
 
+/** An empty or failed page, said aloud; [onRetry] when trying again can help. */
 @Composable
-private fun Retry(onRetry: () -> Unit) = OutlinedButton(onRetry, Modifier.heightIn(min = 48.dp).testTag("retry")) { Text(tr(S.retry)) }
-
-@Composable
-internal fun LockedNote(icon: ImageVector, title: String, text: String?, tag: String, modifier: Modifier = Modifier, action: (@Composable () -> Unit)? = null) {
-  Column(
-    modifier.fillMaxSize().testTag(tag).verticalScroll(rememberScrollState()).padding(horizontal = 32.dp, vertical = 40.dp), Arrangement.Center, Alignment.CenterHorizontally,
-  ) {
-    Box(Modifier.size(88.dp).clip(RoundedCornerShape(30.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), Alignment.Center) {
-      Icon(icon, null, Modifier.size(38.dp), tint = MaterialTheme.colorScheme.primary)
-    }
-    Column(Modifier.widthIn(max = 380.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, horizontalAlignment = Alignment.CenterHorizontally) {
-      Text(title, Modifier.padding(top = 22.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-      if (text != null) Text(text, Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-    }
-    if (action != null) Box(Modifier.padding(top = 20.dp)) { action() }
-  }
+internal fun LockedNote(icon: ImageVector, title: String, text: String?, tag: String, onRetry: (() -> Unit)? = null) {
+  EmptyState(
+    // EmptyState's own part is tagged "empty" already.
+    icon, title, text, (if (tag == "empty") Modifier else Modifier.testTag(tag)).semantics { liveRegion = LiveRegionMode.Polite },
+    action = onRetry?.let { tr(S.retry) }, actionTag = "retry", onAction = { onRetry?.invoke() },
+  )
 }
 
 @Composable
@@ -209,12 +192,9 @@ private fun Pin(view: LockedView.Pin, hasPassword: Boolean, model: LockedModel) 
 
 @Composable
 private fun ColumnScope.Others(hasBiometrics: Boolean, hasPassword: Boolean, busy: Boolean, model: LockedModel) {
-  if (hasBiometrics) TextButton(model::useBiometrics, Modifier.heightIn(min = 48.dp).testTag("biometrics"), enabled = !busy) {
-    Icon(LockedIcons.Fingerprint, null, Modifier.padding(end = 8.dp).size(24.dp))
-    Text(tr(S.use_biometric), style = MaterialTheme.typography.labelLarge)
-  }
+  if (hasBiometrics) QuietButton(tr(S.use_biometric), "biometrics", enabled = !busy, onClick = model::useBiometrics)
   // Without a password only an administrator resets it.
-  if (hasPassword) TextButton(model::resetPin, Modifier.heightIn(min = 48.dp).testTag("forgot"), enabled = !busy) { Text(tr(S.forgot_pin_code_question)) }
+  if (hasPassword) QuietButton(tr(S.forgot_pin_code_question), "forgot", enabled = !busy, onClick = model::resetPin)
   else Text(
     tr(S.reset_pin_code_description), Modifier.widthIn(max = 360.dp).padding(top = 8.dp).testTag("ask-admin"), style = MaterialTheme.typography.bodySmall,
     color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
@@ -247,10 +227,9 @@ private fun BoxScope.Reset(view: LockedView.Reset, model: LockedModel) {
   // In no saved state: it is a password.
   var password by remember { mutableStateOf("") }
   Column(
-    Modifier.align(Alignment.TopCenter).widthIn(max = 480.dp).fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 16.dp).testTag("reset"),
+    Modifier.align(Alignment.TopCenter).widthIn(max = 528.dp).fillMaxWidth().verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 24.dp, vertical = 16.dp).testTag("reset"),
     Arrangement.spacedBy(16.dp),
   ) {
-    Text(tr(S.reset_pin_code), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
     Text(tr(S.reset_pin_code_with_password), color = MaterialTheme.colorScheme.onSurfaceVariant)
     OutlinedTextField(
       password, { password = it }, Modifier.fillMaxWidth().testTag("password"), enabled = !view.busy, label = { Text(tr(S.password)) }, singleLine = true,
@@ -272,7 +251,7 @@ internal fun FolderMenu(model: LockedModel) {
     what()
   }
   Box {
-    IconButton({ open = true }, Modifier.size(48.dp).testTag("more")) { Icon(LockedIcons.More, tr(S.more)) }
+    RoundButton(LockedIcons.More, tr(S.more), "more") { open = true }
     DropdownMenu(open, { open = false }, Modifier.semantics { testTagsAsResourceId = true }) {
       DropdownMenuItem({ Text(tr(S.change_pin_code)) }, choose(model::changePin), Modifier.testTag("change"))
       if (model.state.collectAsStateWithLifecycle().value.facts?.hasPassword == true) {
