@@ -72,6 +72,8 @@ internal fun PhotosPage(
   messages: SnackbarHostState,
   modifier: Modifier = Modifier,
   canSelect: Boolean = true,
+  /** A picker: a tap selects, as a long press does elsewhere. */
+  tapSelects: Boolean = false,
   onOpen: ((RemoteId) -> Unit)? = null,
   overview: OverviewState = rememberOverviewState(),
   actions: @Composable RowScope.() -> Unit = {},
@@ -109,7 +111,10 @@ internal fun PhotosPage(
           GridPage(
             now.source, now.snapshot, chosen, overview,
             onOpen = { row ->
-              open?.let { to -> scope.launch { now.source.details(listOf(row)).firstOrNull()?.ref?.remote?.let(to) } }
+              val position = now.snapshot.positionOf(row)
+              if (tapSelects && chosen != null) {
+                if (position >= 0) chosen.toggle(now.snapshot, position)
+              } else open?.let { to -> scope.launch { now.source.details(listOf(row)).firstOrNull()?.ref?.remote?.let(to) } }
             },
             top = top, bottom = bottom,
           ),

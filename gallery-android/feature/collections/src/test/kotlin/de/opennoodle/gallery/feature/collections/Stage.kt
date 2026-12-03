@@ -195,6 +195,7 @@ class FakeCollections : CollectionsPort {
   var answer: (CollectionChange) -> CollectionResult = { CollectionResult(created = if (it is CollectionChange.CreateAlbum || it is CollectionChange.CreateSpace) id("new") else null) }
   var addAnswer: (CollectionTarget, List<AssetRef>) -> AddResult = { _, photos -> AddResult(photos.mapNotNull { it.remote }, emptyList(), emptyList(), emptyMap(), emptyList()) }
   var removal: SpaceRemoval = SpaceRemoval(emptyList(), 0, emptyList())
+  var removalError: AppError? = null
   var locked: Set<RowKey> = emptySet()
   val spacesList = FakeList<List<ServerSpace>>(emptyList())
   val spaceLists = HashMap<RemoteId, FakeList<ServerSpace>>()
@@ -234,6 +235,7 @@ class FakeCollections : CollectionsPort {
   override suspend fun addToSpace(space: RemoteId, assets: List<RemoteId>): MutationResult = error("not here")
   override suspend fun removeFromSpace(space: RemoteId, assets: List<RemoteId>): SpaceRemoval {
     removed += space to assets
+    removalError?.let { throw de.opennoodle.gallery.core.model.AppException(it) }
     return removal
   }
 

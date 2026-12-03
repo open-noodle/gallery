@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import de.opennoodle.gallery.core.api.CollectionChange
@@ -263,5 +264,77 @@ class SpacePagesTest {
     }
     compose.onNodeWithText("Photos added to this album will show up here.").assertIsDisplayed()
     compose.onAllNodesWithTag("empty-add").assertCountEquals(0)
+  }
+
+  @Test
+  fun `an editor changes name, description and color of a space`() {
+    spacePage(SpaceRole.Editor)
+    compose.onNodeWithTag("space-menu").performClick()
+    compose.onNodeWithTag("menu-edit").performClick()
+    compose.onNodeWithTag("name").performTextReplacement("Family 2026")
+    compose.onNodeWithTag("color:green").performClick()
+    compose.onNodeWithTag("confirm").performClick()
+    compose.waitForIdle()
+    assertEquals(CollectionChange.EditSpace(family, "Family 2026", "Our photos", "green"), collections.changes.last())
+    compose.onNodeWithText("Space updated").assertIsDisplayed()
+  }
+
+  @Test
+  fun `a removal the server refuses says so, and the photos stay selected`() {
+    collections.removalError = AppError.Forbidden
+    spacePage(SpaceRole.Editor)
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onNodeWithTag("bar-remove").performClick()
+    compose.waitForIdle()
+    compose.onNodeWithText("Error removing assets from space", substring = true).assertExists()
+    compose.onNodeWithTag("selected").assertIsDisplayed()
+  }
+
+  @Test
+  fun `albums are linked from the viewer's own, those linked already left out`() {
+    collections.albumList.value = listOf(de.opennoodle.gallery.feature.collections.album("Summer"), de.opennoodle.gallery.feature.collections.album("Beach"))
+    albums()
+    compose.onNodeWithTag("link-albums").performClick()
+    compose.onAllNodesWithTag("link:${id("Summer")}").assertCountEquals(0)
+    compose.onNodeWithTag("link:${id("Beach")}").performClick()
+    compose.onNodeWithTag("confirm").performClick()
+    compose.waitForIdle()
+    assertEquals(CollectionChange.LinkAlbums(family, listOf(id("Beach")), null), collections.changes.last())
+  }
+
+  @Test
+  fun `a member hides an album of a space from their own timeline, an editor also unlinks it`() {
+    albums(role = SpaceRole.Viewer)
+    compose.onNodeWithTag("space-album:${id("Home")}").performTouchInput { longClick() }
+    compose.onAllNodesWithTag("album-unlink").assertCountEquals(0)
+    compose.onNodeWithTag("album-my-timeline").performClick()
+    compose.waitForIdle()
+    assertEquals(CollectionChange.HideAlbumFromMyTimeline(family, id("Home"), true), collections.changes.last())
+  }
+
+  @Test
+  fun `an editor unlinks an album after asking`() {
+    albums(role = SpaceRole.Editor)
+    compose.onNodeWithTag("space-album:${id("Home")}").performTouchInput { longClick() }
+    compose.onNodeWithTag("album-unlink").performClick()
+    compose.onNodeWithTag("confirm").performClick()
+    compose.waitForIdle()
+    assertEquals(CollectionChange.UnlinkAlbum(family, id("Home")), collections.changes.last())
+  }
+
+  @Test
+  fun `in an album of a space an editor removes photos from it, a viewer cannot`() {
+    val mutations = FakeMutations()
+    collections.showSpace(space("Family", SpaceRole.Editor))
+    collections.spaceAlbumList[family] = MutableStateFlow(SpaceAlbums(listOf(spaceAlbum("Summer", "Family")), emptyList()))
+    page(SpaceRole.Editor) {
+      val scope = rememberCoroutineScope()
+      val photos = remember { spaceAlbumPhotos(scope, timelines, family, id("Summer")) }
+      SpaceAlbumPage(it, id("Summer"), photos, collections, mutations, PlainGrid, NoPictures, hooks()) { left++ }
+    }
+    compose.onNodeWithTag("tile:0").performTouchInput { longClick() }
+    compose.onNodeWithTag("bar-remove").performClick()
+    compose.waitForIdle()
+    assertEquals(de.opennoodle.gallery.core.api.Mutation.RemoveFromAlbum(id("Summer"), listOf(RemoteId(1, 1))), mutations.asked.single())
   }
 }

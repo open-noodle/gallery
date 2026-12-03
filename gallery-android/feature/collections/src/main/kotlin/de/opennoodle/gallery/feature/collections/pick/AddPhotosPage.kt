@@ -23,7 +23,6 @@ import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.spaceTargets
 import de.opennoodle.gallery.core.model.AccountKey
-import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.feature.collections.BarButton
 import de.opennoodle.gallery.feature.collections.CollectionIcons
 import de.opennoodle.gallery.feature.collections.PhotoGrid
@@ -51,19 +50,17 @@ class AddPhotosModel(
   account: () -> AccountKey? = { null },
   files: SelectionFiles? = null,
 ) {
-  @Volatile
-  var locked: Set<RowKey> = emptySet()
-    private set
-
   val photos = ScopePhotos(scope, timelines, TimelineScope.Main(LibraryView.Both), account, files) {
-    (if (target is CollectionTarget.Album) collections.rowsOf(target.album) else emptySet()).also { locked = it }
+    if (target is CollectionTarget.Album) collections.rowsOf(target.album) else emptySet()
   }
 
-  /** What of [selected] goes: not what is there already, and for a space the viewer's own. Null when a space takes none of it. */
+  /**
+   * What of [selected] goes: for a space the viewer's own, and why none where none can. What is in the album already is never among
+   * [selected]: the selection does not take it.
+   */
   fun going(selected: List<AssetFacts>, context: CollectionContext, pick: SpacePick): Pair<List<AssetFacts>, SpacePickProblem?> {
-    val fresh = selected.filter { it.ref.row !in locked }
-    if (target is CollectionTarget.Album) return fresh to null
-    return when (val targets = spaceTargets(fresh, context.viewer, pick)) {
+    if (target is CollectionTarget.Album) return selected to null
+    return when (val targets = spaceTargets(selected, context.viewer, pick)) {
       is SpaceTargets.Blocked -> emptyList<AssetFacts>() to targets.problem
       is SpaceTargets.Open -> targets.assets to null
     }
@@ -88,7 +85,7 @@ fun AddPhotosPage(model: AddPhotosModel, grid: PhotoGrid, context: CollectionCon
   val haptics = LocalHaptics.current
   var busy by remember { mutableStateOf(false) }
   PhotosPage(
-    tr(S.select_photos), model.photos, grid, onBack, messages,
+    tr(S.select_photos), model.photos, grid, onBack, messages, tapSelects = true,
     bar = SelectionBar { selected, selection ->
       val (going, problem) = model.going(selected.facts, context, pick)
       BarButton(CollectionIcons.Add, tr(S.add) + if (going.isEmpty()) "" else " (${going.size})", "add-photos-done", going.isNotEmpty() && !busy && context.isOnline) {
