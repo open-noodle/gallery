@@ -1,11 +1,13 @@
 package de.opennoodle.gallery.core.backup
 
 import de.opennoodle.gallery.core.api.BackupFacts
+import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.core.api.DeviceCatalogPort
 import de.opennoodle.gallery.core.api.ServerCopy
 import de.opennoodle.gallery.core.api.SyncStatusPort
 import de.opennoodle.gallery.core.api.SyncedAsset
 import de.opennoodle.gallery.core.backup.UploadQueue.Companion.job
+import de.opennoodle.gallery.core.model.AccountKey
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.AppException
 import de.opennoodle.gallery.core.model.RemoteId
@@ -22,6 +24,8 @@ internal class Settler(
   private val clock: () -> Long,
   private val steps: Steps,
   private val log: (String, Throwable?) -> Unit,
+  /** The server album a device album goes into (slice 32). */
+  private val linkedAlbum: suspend (AccountKey, DeviceAlbumId?) -> RemoteId? = { _, _ -> null },
 ) {
   /** What the server has under each id, for these bytes: from sync where sync knows it, else asked. */
   suspend fun resolve(session: Session, server: BackupServer, found: List<Pair<Sha1, CheckAnswer.Has>>): List<Accepted> {
@@ -120,7 +124,7 @@ internal class Settler(
       // Still to do: the plan asks about it.
       if (facts.isWork(session, item.device)) return@forEachIndexed
       val accepted = Accepted(sha1, id, Relation.Same, copies[i].copy == ServerCopy.Trashed, clock(), completedAt, null)
-      journal.accept(account, accepted, listOf(attempt.source), UploadQueue.followups(item.job(UploadKind.Automatic), accepted))
+      journal.accept(account, accepted, listOf(attempt.source), UploadQueue.followups(item.job(UploadKind.Automatic), accepted, linkedAlbum(account, item.album)))
     }
   }
 
@@ -140,7 +144,7 @@ internal class Settler(
     for (todo in journal.followups(session.account)) {
       if (!Backoff.isDue(clock(), todo.failedAt, todo.nextAt)) continue
       try {
-        if (follow(session, server, todo)) journal.followupDone(todo.row)
+        if (follow(session, server, todo)) journal.followupDone(todo.row, added = (todo.what as? Followup.Add)?.to is Destination.Album)
       } catch (e: AppException) {
         when (e.error) {
           is AppError.Validation, AppError.Forbidden, AppError.Gone, AppError.Unsupported, is AppError.Bug -> {

@@ -77,6 +77,12 @@ internal class UploadRequest(
   val isStillThere: () -> Boolean, val isWithdrawn: () -> Boolean, val onProgress: (Long) -> Unit,
 )
 
+/** An album of the user's own, as the server lists it. */
+internal data class ServerAlbum(val id: RemoteId, val name: String, val createdAt: String, val assetCount: Int)
+
+/** What the server said of one asset that was to go into an album. */
+internal enum class Added { Added, Already, Refused }
+
 /** The account's room. Null where there is no limit. */
 internal data class Room(val left: Long?)
 
@@ -122,6 +128,40 @@ internal class BackupServer(connection: ServerConnection, private val session: S
     val results = call("PUT", listOf("albums", "$album", "assets"), buildJsonObject { put("ids", ids(asset)) }).json() as? JsonArray ?: return
     val result = results.firstOrNull() as? JsonObject ?: return
     if (result.boolean("success") == false && result.text("error") != "duplicate") throw AppException(AppError.Validation(ServerText.lines(result.text("error"))))
+  }
+
+  /** The albums [owner] owns. Every server since 1.x lists them the same way. */
+  suspend fun albums(owner: RemoteId): List<ServerAlbum> {
+    val list = call("GET", listOf("albums")).json() as? JsonArray ?: undecodable()
+    return list.filterIsInstance<JsonObject>().mapNotNull { album ->
+      val ownerId = album.text("ownerId") ?: (album["owner"] as? JsonObject)?.text("id")
+      if (ownerId?.let(RemoteId::parse) != owner) return@mapNotNull null
+      ServerAlbum(album.text("id")?.let(RemoteId::parse) ?: return@mapNotNull null, album.text("albumName") ?: return@mapNotNull null, album.text("createdAt").orEmpty(), album.long("assetCount")?.toInt() ?: 0)
+    }
+  }
+
+  suspend fun createAlbum(name: String): ServerAlbum {
+    val album = call("POST", listOf("albums"), buildJsonObject { put("albumName", name) }).json() as? JsonObject ?: undecodable()
+    return ServerAlbum(album.text("id")?.let(RemoteId::parse) ?: undecodable(), name, album.text("createdAt").orEmpty(), 0)
+  }
+
+  suspend fun deleteAlbum(id: RemoteId) {
+    call("DELETE", listOf("albums", "$id"))
+  }
+
+  /** In the order of [assets]. */
+  suspend fun addToAlbum(album: RemoteId, assets: List<RemoteId>): List<Added> {
+    val results = call("PUT", listOf("albums", "$album", "assets"), buildJsonObject { put("ids", ids(*assets.toTypedArray())) }).json() as? JsonArray ?: undecodable()
+    val byId = results.filterIsInstance<JsonObject>().associateBy { it.text("id") }
+    return assets.map { asset ->
+      val result = byId["$asset"]
+      when {
+        result == null -> Added.Refused
+        result.boolean("success") == true -> Added.Added
+        result.text("error") == "duplicate" -> Added.Already
+        else -> Added.Refused
+      }
+    }
   }
 
   suspend fun addToSpace(space: RemoteId, asset: RemoteId) {

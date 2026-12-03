@@ -95,7 +95,8 @@ class BackupEngine(
   private val log: (String, Throwable?) -> Unit = { _, _ -> },
 ) {
   private val uploads = BackupServer.uploads(connection.client)
-  private val settler = Settler(facts, device, sync, journal, clock, steps, log)
+  private val linked = LinkedAlbums(sessions, facts, device, journal, clock, steps, log)
+  private val settler = Settler(facts, device, sync, journal, clock, steps, log, linked::target)
   internal val gates = Gates(sessions, connection, device, sync, journal, conditions, clock)
   private val factsVersion = AtomicLong()
   private val running = MutableStateFlow<Map<Source, UploadingFile>>(emptyMap())
@@ -249,6 +250,7 @@ class BackupEngine(
       factsVersion = factsVersion::get,
       onAnswered = ::answered,
       onManualFailed = ::manualFailed,
+      linkedAlbum = { linked.target(account, it) },
     )
 
     suspend fun run(): RunResult {
@@ -292,6 +294,8 @@ class BackupEngine(
         withTimeoutOrNull(limits.settlesMillis) { sync.status.first { it.completedAt != null || it.holdsBackup } }
       }
       refreshTypes()
+      // Before anything is accepted, so that it goes into its album as its follow-up.
+      linked.organize(session, server, relink = false, often = false)
       settler.adopt(session)
       tidy()
     }
@@ -398,6 +402,7 @@ class BackupEngine(
         currentCoroutineContext().ensureActive()
         log("after the uploads", e)
       }
+      if (reason(UploadKind.Shared) == null && active == session) linked.organize(session, server, relink = false, often = false)
       val unsettled = journal.accepted(account).mapTo(HashSet()) { it.sha1 }
       for ((row, sha1) in uploadedRows.toMap()) if (sha1 !in unsettled) {
         uploadedRows -= row
@@ -649,7 +654,7 @@ class BackupEngine(
       // Not created: it may be another asset that the server keeps instead. Looked up with the next check of what is accepted.
       val relation = if (sent.created) Relation.Same else Relation.Unknown
       val accepted = Accepted(job.sha1, sent.id, relation, false, clock(), sync.status.value.completedAt, null)
-      val answered = journal.accept(account, accepted, listOf(job.source), UploadQueue.followups(job, accepted))
+      val answered = journal.accept(account, accepted, listOf(job.source), UploadQueue.followups(job, accepted, linked.target(account, job.album)))
       answered(answered, accepted)
       job.row?.let { uploadedRows[it] = job.sha1 }
       tile(job, TileUpload.Uploaded)
@@ -820,6 +825,18 @@ class BackupEngine(
   }
 
   fun settings(account: AccountKey) = journal.settings(account)
+
+  /**
+   * Puts photos of the chosen device albums into the server albums of their names, making those that are missing ("Organize into
+   * albums"). [relink]: the user chose albums or turned this on, so an album that was deleted on the server is made again.
+   */
+  suspend fun organize(relink: Boolean = false): Organized {
+    val session = active ?: return Organized.Off
+    if (!journal.settingsNow(session.account).syncAlbums) return Organized.Off
+    // What was uploaded from elsewhere goes in too, as Flutter syncs first.
+    sync.sync()
+    return linked.organize(session, server(session), relink)
+  }
 
   suspend fun choose(account: AccountKey, settings: BackupSettings) = journal.choose(account, settings)
 

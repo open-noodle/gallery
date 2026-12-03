@@ -66,6 +66,27 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
   /** Owner and bytes of resolved duplicates, with the asset that is kept instead. */
   val tombstones = LinkedHashMap<Pair<String, String>, String>()
   val albums = LinkedHashMap<String, MutableList<String>>()
+
+  /** Of [albums]: those that are listed, with whose they are. One made by a request is listed. */
+  class AlbumInfo(val owner: String, val name: String, val createdAt: String)
+
+  val listed = LinkedHashMap<String, AlbumInfo>()
+  private var made = 0
+
+  /** An album of [user]'s, as if made elsewhere. */
+  @Synchronized
+  fun album(user: User, name: String, vararg assets: Asset): String {
+    val id = SyncServerModel.id("album ${made}")
+    listed[id] = AlbumInfo(user.id, name, "2024-01-01T12:00:00.${"%03d".format(made++)}Z")
+    albums[id] = assets.mapTo(ArrayList()) { it.id }
+    return id
+  }
+
+  /** The names of [user]'s albums, with the names of what is in them. */
+  @Synchronized
+  fun albumsOf(user: User): Map<String, List<String>> =
+    listed.filter { it.value.owner == user.id }.entries.groupBy({ it.value.name }) { entry -> albums.getValue(entry.key).map { assets[it]?.name ?: "?" }.sorted() }
+      .mapValues { (_, lists) -> lists.singleOrNull() ?: lists.flatMap { listOf("--") + it } }
   val spaces = LinkedHashMap<String, MutableList<String>>()
   val events = CopyOnWriteArrayList<Event>()
   val requests = CopyOnWriteArrayList<String>()
@@ -179,6 +200,26 @@ class Cloud(private val isGallery: Boolean = true) : Dispatcher(), AutoCloseable
       path == "/assets" && request.method == "POST" -> upload(user, client, request)
       path == "/stacks" -> stack(user, body(request))
       parts.size == 2 && parts[0] == "assets" -> asset(user, parts[1])
+      path == "/albums" && request.method == "GET" -> json(
+        JsonArray(
+          listed.map { (id, info) ->
+            data("id" to id, "albumName" to info.name, "ownerId" to info.owner, "createdAt" to info.createdAt, "assetCount" to albums.getValue(id).size)
+          },
+        ),
+      )
+      path == "/albums" && request.method == "POST" -> {
+        val name = body(request).getValue("albumName").jsonPrimitive.content
+        val id = SyncServerModel.id("album ${made}")
+        listed[id] = AlbumInfo(user.id, name, "2024-01-01T12:00:00.${"%03d".format(made++)}Z")
+        albums[id] = ArrayList()
+        json(data("id" to id, "albumName" to name, "ownerId" to user.id, "createdAt" to listed.getValue(id).createdAt, "assetCount" to 0), 201)
+      }
+      parts.size == 2 && parts[0] == "albums" && request.method == "DELETE" -> {
+        if (listed[parts[1]]?.owner != user.id) return error(400, "Not found or no album.delete access")
+        listed -= parts[1]
+        albums -= parts[1]
+        MockResponse.Builder().code(204).build()
+      }
       parts.size == 3 && parts[0] == "albums" && request.method == "PUT" -> {
         val album = albums[parts[1]] ?: return error(400, "Not found or no albumAsset.create access")
         json(JsonArray(ids(request, "ids").map { data("id" to it, "success" to (it !in album), "error" to if (it in album) "duplicate" else null).also { _ -> if (it !in album) album += it } }))
