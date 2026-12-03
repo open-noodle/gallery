@@ -126,9 +126,12 @@ class FakeReceiver(private val fetch: Boolean = false) : AutoCloseable {
   fun say(to: String, from: String, namespace: String, payload: JsonObject) {
     val stream = out ?: return
     val bytes = java.io.ByteArrayOutputStream().also { CastWire.write(it, CastMessage(from, to, namespace, payload.toString())) }.toByteArray()
-    for (b in bytes) {
-      stream.write(b.toInt())
-      stream.flush()
+    // The phone may have closed already; what it sent before is still read.
+    runCatching {
+      for (b in bytes) {
+        stream.write(b.toInt())
+        stream.flush()
+      }
     }
   }
 

@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.feature.viewer
 
 import android.graphics.Bitmap
+import androidx.core.graphics.scale
 import android.view.TextureView
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
@@ -605,7 +606,7 @@ private fun DrawScope.drawSlide(bitmap: Bitmap, look: SlideshowLook, zoom: Float
 /** A copy of [small] so small that drawn large it is a blur: no blur effect, which needs Android 12 and a buffer (D10). */
 private fun softOf(small: Bitmap): Bitmap? = if (small.isRecycled || small.width == 0 || small.height == 0) null else {
   val side = SOFT_SIDE.toFloat() / max(small.width, small.height)
-  Bitmap.createScaledBitmap(small, max(1, (small.width * side).roundToInt()), max(1, (small.height * side).roundToInt()), true)
+  small.scale(max(1, (small.width * side).roundToInt()), max(1, (small.height * side).roundToInt()))
 }
 
 @Composable

@@ -98,7 +98,7 @@ class ShellTest {
   // Places
 
   @Test
-  fun `while casting the bar says to which screen, and leads to it; not otherwise (cast_action_test)`() {
+  fun `while casting the bar says to which screen, and leads to it, and not otherwise (cast_action_test)`() {
     show()
     compose.onNodeWithTag("header-cast").assertDoesNotExist()
     compose.runOnIdle { stage.castingTo = "Living room" }
