@@ -45,4 +45,6 @@ public enum Route: Hashable, Codable, Sendable {
   case cleanup
   /// It always opens closed, with the question for the PIN (30).
   case lockedFolder
+  /// A folder of the server's files by its path, "/" being the top (36).
+  case folder(String)
 }

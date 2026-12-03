@@ -4,6 +4,7 @@ import CoreModel
 import FeatureAlbums
 import FeatureBackup
 import FeatureCleanup
+import FeatureFolders
 import FeatureLocked
 import FeatureMemories
 import FeaturePeople
@@ -59,6 +60,8 @@ enum Registry {
     ] + locked + [
       LibraryRow("shared-links", "link", S.shared_links, .sharedLinks),
       LibraryRow("partners", "person.2.circle", S.partners, .partners),
+      // Every server has it, as Flutter's Library always shows it.
+      LibraryRow("folders", "folder", S.folders, .folder(FolderTree.top)),
       // Backup's screens have a stack of their own.
       LibraryRow("backup", "icloud.and.arrow.up", S.backup, .backup) { main.features.showBackup() },
     ] + cleanup
@@ -87,6 +90,7 @@ enum Registry {
         case .memories: AnyView(MemoryListScreen(f.memories))
         case let .albumActivity(id): AnyView(AlbumActivity(features: f, album: id))
         case .lockedFolder: AnyView(LockedFolderPage(f.locked))
+        case let .folder(path): AnyView(FolderPage(f.folders, path: path))
         default: nil
         }
       },
@@ -181,7 +185,7 @@ enum Registry {
       .viewerSettings, .notificationSettings, .syncStatus, .whatsNew:
       true
     case .album, .space, .spaceAlbums, .spaceAlbum, .memories, .memory, .albumActivity, .albums, .spaces, .people, .person, .spacePerson, .places, .place, .map,
-      .sharedLinks, .sharedLink, .partners, .partner, .lockedFolder:
+      .sharedLinks, .sharedLink, .partners, .partner, .lockedFolder, .folder:
       true
     default: false
     }

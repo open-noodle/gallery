@@ -1252,6 +1252,7 @@
   "filter_sort_oldest_first": "Ordina: prima i più vecchi",
   "filter_text": "Testo",
   "filter_to": "A",
+  "folder_subfolders_count": "{count, plural, one {# cartella} other {# cartelle}}",
   "global_search": "Ricerca globale",
   "group_linked_by": "Raggruppa per chi ha collegato",
   "group_member_count": "{count, plural, one {# membro} other {# membri}}",

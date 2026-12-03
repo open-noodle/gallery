@@ -1252,6 +1252,7 @@
   "filter_sort_oldest_first": "Sorteren: oudste eerst",
   "filter_text": "Tekst",
   "filter_to": "Tot",
+  "folder_subfolders_count": "{count, plural, one {# map} other {# mappen}}",
   "global_search": "Globaal zoeken",
   "group_linked_by": "Groeperen op wie koppelde",
   "group_member_count": "{count, plural, one {# lid} other {# leden}}",
