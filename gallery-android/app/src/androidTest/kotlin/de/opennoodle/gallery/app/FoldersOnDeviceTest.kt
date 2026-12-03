@@ -91,7 +91,8 @@ class FoldersOnDeviceTest {
   @Before
   fun signIn() {
     assumeTrue("somebody is signed in", core.sessions.state.value is SessionState.SignedOut)
-    core.appSettings.change { it.copy(folderOrder = FolderOrder.Ascending) }
+    // Past the first run's questions, which are not this test's.
+    core.appSettings.change { it.copy(folderOrder = FolderOrder.Ascending, introduced = true) }
     web.dispatcher = server
     web.start()
     runBlocking {
@@ -132,6 +133,11 @@ class FoldersOnDeviceTest {
   }
 
   private fun tag(tag: String) = eventually(tag) { find(tag) }
+  /** The timeline's grid, as a screen reader finds it, with photos in it. */
+  private fun grid() = eventually("the grid") {
+    nodes(instrumentation.uiAutomation.rootInActiveWindow).firstOrNull { it.className == "android.widget.GridView" && it.isVisibleToUser }
+  }
+
   private fun text(of: String) = nodes(tag(of)).mapNotNull { it.text?.toString() }.joinToString(" ")
 
   private fun tap(tag: String) {
@@ -158,10 +164,10 @@ class FoldersOnDeviceTest {
     tap("library:folders")
     for (name in listOf("data", "upload", viewer, "ab")) tap("folder:$name")
     tap("folder:ef")
-    tag("grid")
+    grid()
     instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
     tap("folder:cd")
-    tag("grid")
+    grid()
   }
 
   @Test
@@ -173,11 +179,11 @@ class FoldersOnDeviceTest {
       "asked as the Flutter app asks",
       requests.any { it.url.encodedPath == "/api/view/folder" && it.url.queryParameter("path") == "data/upload/$viewer/ab/cd" },
     )
-    tap("crumb:data")
-    tag("folder:upload")
+    tap("crumb:data/upload")
+    tag("folder:$viewer")
     seen("crumbed")
     instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-    tag("folder:data")
+    tag("folder:upload")
   }
 
   @Test
@@ -186,7 +192,7 @@ class FoldersOnDeviceTest {
     tap("order")
     eventually("kept") { if (core.appSettings.state.value.folderOrder == FolderOrder.Descending) true else null }
     instrumentation.runOnMainSync { activity!!.recreate() }
-    tag("grid")
+    grid()
     eventually("still here, in the same order") { find("order")?.contentDescription?.toString()?.takeIf { "Z to A" in it } }
   }
 
@@ -199,7 +205,7 @@ class FoldersOnDeviceTest {
     instrumentation.uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
     tap("folder:cd")
     tag("stale")
-    tag("grid")
+    grid()
     seen("offline")
     assertEquals("as last loaded", true, text("stale").startsWith("Offline"))
   }

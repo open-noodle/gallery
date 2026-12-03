@@ -22,13 +22,13 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -98,28 +98,45 @@ class FolderModel(
   private val photos: Flow<FolderPhotos> = content.map { (it as? FolderContent.Shown)?.folder?.takeIf(Folder::hasPhotos)?.serverPath }.distinctUntilChanged()
     .flatMapLatest { asked -> if (asked == null) flowOf(FolderPhotos.None) else photosOf(lists.photos(asked)) }
 
-  @OptIn(ExperimentalCoroutinesApi::class)
-  private fun photosOf(list: ServerList<List<RemoteId>>): Flow<FolderPhotos> =
-    combine(list.state.map { it.value }.distinctUntilChanged(), order, ::Pair).distinctUntilChanged().flatMapLatest { (ids, order) ->
-      if (ids == null) {
-        list.state.map { said -> said.error?.takeIf { !said.isRefreshing }?.let(FolderPhotos::Missing) ?: FolderPhotos.Loading }
-      } else {
-        combine(opened(TimelineScope.RemoteAssets(ids, oldestFirst = order == FolderOrder.Ascending)), list.state, online) { (source, shown), said, isOnline ->
-          when (shown) {
-            null, TimelineState.Loading -> FolderPhotos.Loading
-            is TimelineState.Failed -> FolderPhotos.Missing(AppError.Bug(shown.cause))
-            is TimelineState.Ready -> FolderPhotos.Shown(
-              source!!, shown.snapshot, (ids.size - shown.snapshot.size).coerceAtLeast(0), said.readAt.takeIf { said.error != null || !isOnline },
-            )
+  /**
+   * The photos of [list] in the order. Another order or list is read while the photos shown stay, and their source is closed only once the
+   * next one is ready, so the grid is not taken away in between.
+   */
+  private fun photosOf(list: ServerList<List<RemoteId>>): Flow<FolderPhotos> = channelFlow {
+    var kept: TimelineSource? = null
+    try {
+      combine(list.state.map { it.value }.distinctUntilChanged(), order, ::Pair).distinctUntilChanged().collectLatest { (ids, order) ->
+        if (ids == null) {
+          kept?.close()
+          kept = null
+          list.state.collect { said -> send(said.error?.takeIf { !said.isRefreshing }?.let(FolderPhotos::Missing) ?: FolderPhotos.Loading) }
+          return@collectLatest
+        }
+        val source = timelines.open(TimelineScope.RemoteAssets(ids, oldestFirst = order == FolderOrder.Ascending))
+        if (source == null) {
+          send(FolderPhotos.Missing(AppError.Unsupported))
+          return@collectLatest
+        }
+        try {
+          combine(source.state, list.state, online, ::Triple).collect { (shown, said, isOnline) ->
+            when (shown) {
+              // What is shown stays until this is there.
+              TimelineState.Loading -> if (kept == null || kept === source) send(FolderPhotos.Loading)
+              is TimelineState.Failed -> send(FolderPhotos.Missing(AppError.Bug(shown.cause)))
+              is TimelineState.Ready -> {
+                if (kept !== source) kept?.close()
+                kept = source
+                send(FolderPhotos.Shown(source, shown.snapshot, (ids.size - shown.snapshot.size).coerceAtLeast(0), said.readAt.takeIf { said.error != null || !isOnline }))
+              }
+            }
           }
+        } finally {
+          if (kept !== source) source.close()
         }
       }
+    } finally {
+      kept?.close()
     }
-
-  /** The source is open for as long as this is collected. Null where nothing shows such a list. */
-  private fun opened(scope: TimelineScope): Flow<Pair<TimelineSource?, TimelineState?>> = flow {
-    val source = timelines.open(scope) ?: return@flow emit(null to TimelineState.Failed(IllegalStateException("no timeline of $scope")))
-    source.use { emitAll(source.state.map { source to it }) }
   }
 
   val state: StateFlow<FolderState> = combine(content, photos, order) { content, photos, order -> FolderState(path, order, content, photos) }
