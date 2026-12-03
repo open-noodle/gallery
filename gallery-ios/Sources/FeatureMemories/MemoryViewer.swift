@@ -322,8 +322,8 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
 
   private func layoutChrome() {
     let size = view.bounds.size, inset = view.safeAreaInsets
-    // The prototype the owner approved lays its controls out without the top and bottom safe areas: beside the island, and over
-    // the home indicator, which is hidden here. Sideways they stay clear of a notch.
+    // The bottom ones lie over the home indicator, which is hidden here; the top ones below the island (the prototype the owner
+    // approved had them beside it, where the island cut through the ticks). Sideways they stay clear of a notch.
     let safe = UIEdgeInsets(top: 0, left: inset.left, bottom: 0, right: inset.right)
     backdrop.frame = view.bounds
     chromeFade.frame = view.bounds
@@ -332,7 +332,8 @@ public final class MemoryViewController: UIViewController, UIGestureRecognizerDe
     func mirrored(_ frame: CGRect) -> CGRect {
       isRightToLeft ? CGRect(x: size.width - frame.maxX, y: frame.minY, width: frame.width, height: frame.height) : frame
     }
-    let left = safe.left + 16, right = safe.right + 16, top = max(safe.top, 14) + 2
+    // The photo's ticks go below the top safe area, not beside the island: there they ran through it.
+    let left = safe.left + 16, right = safe.right + 16, top = max(inset.top, 14) + 2
     ticks.frame = CGRect(x: left, y: top, width: size.width - left - right, height: 3)
     let line = top + 3 + 12
     closeHost?.view.frame = mirrored(CGRect(x: (isRightToLeft ? right : left), y: line, width: 44, height: 44))
