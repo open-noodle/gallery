@@ -11,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -50,6 +49,7 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
 import kotlinx.coroutines.CancellationException
@@ -144,7 +144,7 @@ private fun Photo(photo: ShownPhoto, bitmap: Bitmap, strings: Strings) {
   Box(GlanceModifier.fillMaxSize().padding(8.dp), Alignment.BottomStart) {
     Text(
       title, GlanceModifier.background(SCRIM).cornerRadius(12.dp).padding(horizontal = 10.dp, vertical = 5.dp).semantics { testTag = "title" },
-      TextStyle(ColorProvider(Color.White), 14.sp, FontWeight.Medium), maxLines = 2,
+      TextStyle(ColorProvider(OnPhoto.content), 14.sp, FontWeight.Medium), maxLines = 2,
     )
   }
 }
@@ -196,4 +196,4 @@ internal fun ShownPhoto.description(strings: Strings): String = when (val day = 
 }
 
 /** Legible over any photo. */
-private val SCRIM = ColorProvider(Color(0x99000000))
+private val SCRIM = ColorProvider(OnPhoto.scrim)

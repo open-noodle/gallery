@@ -1,33 +1,30 @@
 package de.opennoodle.gallery.feature.widget
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -38,8 +35,13 @@ import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.Album
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.ServerText
+import de.opennoodle.gallery.ui.design.components.GroupHeading
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.LoadingSpinner
+import de.opennoodle.gallery.ui.design.components.StatusIcons
+import de.opennoodle.gallery.ui.design.components.SwitchRow
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.components.MainButton
-import de.opennoodle.gallery.ui.design.components.PageBar
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -72,13 +74,15 @@ internal fun WidgetSettings.among(albums: List<AlbumRow>): WidgetSettings {
 internal fun ConfigureScreen(
   state: ConfigureState, settings: WidgetSettings, onChange: (WidgetSettings) -> Unit, onDone: () -> Unit, onBack: () -> Unit, modifier: Modifier = Modifier,
 ) {
-  Surface(modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-      @Suppress("DEPRECATION") PageBar(tr(S.widget_random_title), onBack)
+  LargePage(tr(S.widget_random_title), onBack, modifier.semantics { testTagsAsResourceId = true }) {
+    Column(
+      Modifier.padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
       when (state) {
         ConfigureState.Loading -> {
           val loading = tr(S.loading)
-          Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(Modifier.semantics { contentDescription = loading }) }
+          LoadingSpinner(Modifier.semantics(mergeDescendants = true) { contentDescription = loading })
         }
         ConfigureState.SignedOut -> Column(Modifier.page().weight(1f).padding(24.dp), Arrangement.spacedBy(24.dp, Alignment.CenterVertically)) {
           Text(tr(S.widget_sign_in), Modifier.fillMaxWidth().testTag("signed-out"), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
@@ -99,10 +103,7 @@ private fun Ready(albums: List<AlbumRow>, settings: WidgetSettings, onChange: (W
     item("all") { Choice(tr(S.all_photos), settings.choice == PhotoChoice.All, "all") { choose(PhotoChoice.All) } }
     item("favorites") { Choice(tr(S.favorites), settings.choice == PhotoChoice.Favorites, "favorites") { choose(PhotoChoice.Favorites) } }
     if (albums.isNotEmpty()) item("heading") {
-      Text(
-        tr(S.albums), Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
-        style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary,
-      )
+      GroupHeading(tr(S.albums), Modifier.padding(start = 18.dp, end = 24.dp))
     }
     items(albums, { "${it.id}" }) { album ->
       Choice(album.name, settings.choice == PhotoChoice.Album(album.id), "album:${album.name}") { choose(PhotoChoice.Album(album.id)) }
@@ -140,16 +141,8 @@ private fun Choice(title: String, selected: Boolean, tag: String, onClick: () ->
 /** All photos have no name to show. */
 @Composable
 private fun ShowName(settings: WidgetSettings, onChange: (WidgetSettings) -> Unit) {
-  val haptics = LocalHaptics.current
-  val enabled = settings.choice != PhotoChoice.All
-  Row(
-    Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(settings.showName, enabled, Role.Switch) {
-      haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
-      onChange(settings.copy(showName = it))
-    }.testTag("show-name").padding(horizontal = 24.dp, vertical = 8.dp),
-    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-  ) {
-    Text(tr(S.widget_show_album_name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-    Switch(settings.showName, null, Modifier.clearAndSetSemantics { }, enabled = enabled)
-  }
+  SwitchRow(
+    StatusIcons.PhotoAlbum, tr(S.widget_show_album_name), null, settings.showName, "show-name", Modifier.padding(start = 6.dp, end = 10.dp),
+    enabled = settings.choice != PhotoChoice.All,
+  ) { onChange(settings.copy(showName = it)) }
 }
