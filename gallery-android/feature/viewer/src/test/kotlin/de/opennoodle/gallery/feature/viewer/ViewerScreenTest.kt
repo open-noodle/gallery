@@ -73,6 +73,12 @@ class ViewerScreenTest {
   }
 
   @Test
+  fun `a photo whose pictures the server has not made yet opens from a link anyway`() {
+    show(photo(1), fromTile = false, origin = ViewerOrigin.DeepLink) { pictures.missing = true }
+    compose.onNodeWithTag("viewer").assertIsDisplayed()
+  }
+
+  @Test
   fun `before the first opening its parts are warmed up unseen, and it opens as before`() {
     compose.setContent {
       val scope = rememberCoroutineScope()

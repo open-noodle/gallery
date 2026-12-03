@@ -1,6 +1,7 @@
 package de.opennoodle.gallery.core.backup
 
 import de.opennoodle.gallery.core.api.DeviceFileType
+import de.opennoodle.gallery.core.api.TaskId
 import de.opennoodle.gallery.core.api.TaskState
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
@@ -250,6 +251,21 @@ class ManualTest : BackupTest() {
     phone.media = de.opennoodle.gallery.core.api.MediaAccess.Full
     index()
     assertNull(facts.find(key(phone.files.single()))!!.previousSha1)
+  }
+
+  @Test
+  fun `what was asked for and is not over is told after a restart, with what failed, and nothing of another account`() = app {
+    signIn(me)
+    val waiting = engine.requestShared(listOf(shared("a.jpg", "a"))).single()
+    val gone = engine.requestShared(listOf(shared("b.jpg", "b").also { File(it.path).delete() })).single()
+    val done = engine.requestShared(listOf(shared("c.jpg", "c"))).single()
+    assertEquals(mapOf(waiting to TaskState.Waiting, gone to TaskState.Waiting, done to TaskState.Waiting), engine.requested())
+    run()
+    assertEquals("only the failed one is left", mapOf(gone to TaskState.Failed(AppError.Gone)), engine.requested())
+    signIn(cloud.user("you"))
+    assertEquals(emptyMap<TaskId, TaskState>(), engine.requested())
+    sessions.signOut()
+    assertEquals(emptyMap<TaskId, TaskState>(), engine.requested())
   }
 
   @Test

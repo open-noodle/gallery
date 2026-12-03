@@ -125,7 +125,7 @@ mobile/test/gallery/video/data_saver_video_test.dart,8927cee1eec6,database,15,po
 mobile/test/gallery/video/data_saver_video_viewer_test.dart,87acc56b85e6,widget,15,ported,,DataSaverTest (paths); SessionClips in the app
 mobile/test/gallery/video_faces/video_moments_test.dart,9821e742cf81,database,38,todo,,
 mobile/test/gallery/widgets/demo_login_button_test.dart,c32f2eadc2bd,widget,5,ported,,"kotlin_test: ConnectModelTest, SignInTest"
-mobile/test/gallery/widgets/library_collection_order_test.dart,c751cabff7f7,pure,20,todo,,
+mobile/test/gallery/widgets/library_collection_order_test.dart,c751cabff7f7,pure,20,changed,Library leads with the one of Albums and Spaces the dock does not show and has no trailing card; a tablet shows both in its bar and neither in Library (spec 5.3),"kotlin_test: LibraryOrderTest, LibraryPageTest"
 mobile/test/infrastructure/db_watchers_test.dart,6a3bdca14c0e,pure,6,na,Drift watcher internals,
 mobile/test/infrastructure/loaders/remote_image_request_test.dart,dc51d62d2609,pure,15,changed,"Decode sizes and cache keys are core:image's (ImageRequest side, locations), tested there; the platform-channel layout is Flutter's",ViewerRulesTest (which sizes are asked)
 mobile/test/infrastructure/repositories/local_album_repository_test.dart,91e7cb760eea,database,7,ported,,"kotlin_test: DeviceStoreTest, ScannerTest"
@@ -198,10 +198,10 @@ mobile/test/presentation/pages/dev/main_timeline_zoom_test.dart,a43146d67c9d,dat
 mobile/test/presentation/pages/dev/timeline_filter_grouping_integration_test.dart,4be7225e3335,widget,14,changed,"No Group by setting (5.1). Years and Months derive from any snapshot, a search among them","kotlin_test: OverviewIndexTest, TimelineLayersTest"
 mobile/test/presentation/pages/drift_album_options_page_test.dart,015ccc4312c1,database,17,ported,,kotlin_test: AlbumPageTest
 mobile/test/presentation/pages/drift_asset_selection_timeline_page_test.dart,6a578ed85e13,database,17,ported,,kotlin_test: AddPhotosPageTest
-mobile/test/presentation/pages/drift_favorite_page_test.dart,05c1e3d10a60,database,20,todo,,
+mobile/test/presentation/pages/drift_favorite_page_test.dart,05c1e3d10a60,database,20,ported,,kotlin_test: ListPageTest
 mobile/test/presentation/pages/drift_people_collection_test.dart,68950f162b0b,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest"
 mobile/test/presentation/pages/drift_remote_album_page_test.dart,6ee9700abeeb,database,17,ported,,kotlin_test: AlbumPageTest
-mobile/test/presentation/pages/library_page_test.dart,34bbb251145c,widget,20,todo,,
+mobile/test/presentation/pages/library_page_test.dart,34bbb251145c,widget,20,changed,"Albums is a shelf of its own slice (17), registered in LibrarySlots; Library leads with it where Spaces is in the dock",kotlin_test: LibraryPageTest
 mobile/test/presentation/pages/slideshow_page_test.dart,f712b8ab3bd7,widget,37,ported,,"kotlin_test: SlideshowScreenTest, SlideshowTest; not ported: the loading spinner of a slide not yet read (a slide shows its color, then its picture)"
 mobile/test/presentation/pages/space_album_detail_page_test.dart,e15aa623f4d5,widget,19,ported,,kotlin_test: SpacePagesTest
 mobile/test/presentation/pages/space_albums_link_wiring_test.dart,13a033833770,database,19,ported,,kotlin_test: SpacePagesTest
@@ -212,7 +212,7 @@ mobile/test/presentation/pages/space_link_album_page_test.dart,df69dbf8c284,widg
 mobile/test/presentation/pages/space_members_page_test.dart,8a8d909fe582,widget,18,ported,,"kotlin_test: SpacePagesTest, SpaceRoleMatrixTest"
 mobile/test/presentation/pages/space_people_page_test.dart,d390e7f03a3e,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest, PeopleContractTest"
 mobile/test/presentation/pages/spaces_page_test.dart,f6e7d59a9ddb,database,18,ported,,"kotlin_test: SpacesScreenTest, SpacesModelTest"
-mobile/test/presentation/pages/timeline_route_adoption_test.dart,c513c9eb85e4,database,20,todo,,Photos has them (PhotosTabTest); the other pages come with 17 to 20
+mobile/test/presentation/pages/timeline_route_adoption_test.dart,c513c9eb85e4,database,20,ported,,Photos: PhotosTabTest; Library lists start at All with their own grouping: ListPageTest; albums and spaces come with 17 and 18
 mobile/test/presentation/widgets/asset_viewer/asset_page_controls_test.dart,a5b7d0cf5376,widget,15,ported,,"ViewerRulesTest (Chrome), ViewerScreenTest"
 mobile/test/presentation/widgets/asset_viewer/asset_page_zoom_reset_test.dart,bf4860bcd9de,widget,15,ported,,"zoom is per row (PageZoom keyed by the row), ViewerScreenTest follows the list"
 mobile/test/presentation/widgets/asset_viewer/asset_viewer_system_ui_test.dart,d15edd7cafc9,widget,15,changed,Light system bars and immersive mode are set in SystemBars; not asserted on the JVM,seen on the emulator
@@ -297,8 +297,8 @@ mobile/test/providers/timeline/photos_overview_zoom_provider_test.dart,f18513b7b
 mobile/test/providers/timeline/temporal_scope_provider_test.dart,aeac0b748e85,pure,13,na,"No timeline is narrowed to a year or month here: Years and Months are densities of the one index (4.3), and a card scrolls",
 mobile/test/providers/timeline/timeline_grouping_spec_test.dart,92f961b703bb,database,14,changed,No Group by setting (5.1),kotlin_test: TimelineLayersTest (begins in All)
 mobile/test/providers/timeline/zoom_anchor_provider_test.dart,0e418833a565,pure,14,changed,The place is a photo and not a date (4.3),kotlin_test: TimelineLayersTest
-mobile/test/providers/view_intent/view_intent_handler_android_test.dart,95715aeb97d9,widget,31,todo,,
-mobile/test/providers/view_intent/view_intent_pending_provider_test.dart,9e4994326a32,pure,31,todo,,
+mobile/test/providers/view_intent/view_intent_handler_android_test.dart,95715aeb97d9,widget,31,changed,an opened file waits for a sign-in as a pending route and its copy is kept until then or a day; IncomingModelTest and IncomingOnDeviceTest,
+mobile/test/providers/view_intent/view_intent_pending_provider_test.dart,9e4994326a32,pure,31,changed,no ten-minute limit: the pending route waits for the sign-in and BatchStore.sweep takes copies after a day; BatchStoreTest,
 mobile/test/repositories/album_api_repository_test.dart,b2f6b2e5c2c6,service,17,changed,an empty description is sent as one: older servers refuse a null (measured on 5.2.0),"kotlin_test: CollectionContractTest, CollectionsTest, LiveCollectionListsTest"
 mobile/test/repositories/api_repository_lazy_resolution_test.dart,5f76f9cd717e,service,5,changed,A call is made for one session and finds its current address when it is sent; after another sign-in it is refused instead of going to the new server,"kotlin_test: SignInTest, ServerConnectionTest, SecretsStayTest; one transport for all generated calls, so one test stands for the ten repositories"
 mobile/test/repositories/asset_api_repository_test.dart,2eea785914dc,service,16,ported,,kotlin_test: MutationConformanceTest
@@ -312,14 +312,14 @@ mobile/test/services/action.service_test.dart,37b5e9b95054,database,16,ported,,k
 mobile/test/services/auth.service_test.dart,945ea2e9c639,database,5,ported,,"kotlin_test: SignInTest, DiscoveryTest; endpoint switching is slice 29, in cases.csv"
 mobile/test/services/background_upload.service_test.dart,0a56154d5b5c,database,8,ported,,see cases
 mobile/test/services/cleanup.service_test.dart,15184fdebdf0,service,33,todo,,"upstream Free up space, not Library Cleanup"
-mobile/test/services/deep_link_service_test.dart,855c73c50472,service,31,todo,,
+mobile/test/services/deep_link_service_test.dart,855c73c50472,service,31,ported,DeepLinkParserTest and MainViewModelTest; a space link opens its page which says when it is not there; an album that does not hold the photo is dropped (AssetDestination),
 mobile/test/services/foreground_upload.service_test.dart,a0209bc36368,database,8,ported,,see cases
 mobile/test/services/immich_logger.service_test.dart,25ce67f18001,widget,6,changed,"The startup failure and the log of an earlier process are shared as in Flutter, but server addresses are redacted in this log too",kotlin_test: StartupTest
 mobile/test/services/local_files_manager.service_test.dart,62fd608b12dc,pure,33,na,Not carried: the unused LocalFilesManagerPlugin,
 mobile/test/services/oauth_service_test.dart,46d1ff9ac671,pure,5,ported,,kotlin_test: SignInTest
 mobile/test/services/shared_link.service_test.dart,e08d0b06695d,service,26,ported,,kotlin_test: SharedLinksTest
-mobile/test/services/view_intent_asset_resolver_test.dart,fb1e1aa20287,database,31,todo,,
-mobile/test/services/view_intent_service_test.dart,d1b7e135b514,service,31,todo,,
+mobile/test/services/view_intent_asset_resolver_test.dart,fb1e1aa20287,database,31,changed,an opened file is always shown from its copy and never taken for a photo of the phone: Flutter guesses one by a trailing number or name and size and can pick another,
+mobile/test/services/view_intent_service_test.dart,d1b7e135b514,service,31,ported,BatchStoreTest and IncomingReader (copies of this app only and swept at a start),
 mobile/test/unit/presentation/actions/album_action_test.dart,890e542d9539,widget,17,ported,,see cases
 mobile/test/unit/presentation/actions/archive_action_test.dart,c559ea4fce1e,widget,16,ported,,"kotlin_test: EligibilityTest, MutationConformanceTest"
 mobile/test/unit/presentation/actions/asset_debug_action_test.dart,504b205412d5,widget,16,ported,,kotlin_test: EligibilityTest

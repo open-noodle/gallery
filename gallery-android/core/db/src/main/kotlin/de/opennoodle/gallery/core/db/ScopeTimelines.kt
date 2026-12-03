@@ -26,7 +26,8 @@ internal fun indexQuery(scope: TimelineScope, account: AccountKey?, zone: ZoneId
   return when (scope) {
     TimelineScope.Favorites -> Listed(FAVORITES, account, isPatchable = false)
     TimelineScope.Archive -> Listed(ARCHIVE, account)
-    TimelineScope.Trash -> Listed(TRASH, account)
+    // The owner chose the day it went there, which is when it leaves too (2026-12): Flutter orders it by the day it was taken.
+    TimelineScope.Trash -> ByMoment(TRASH, TimelineOrder.LastTrashedFirst, account, zone)
     TimelineScope.Locked -> Listed(LOCKED, account)
     // A row that changes its kind is only retiled.
     TimelineScope.Videos -> Listed(VIDEOS, account, isPatchable = false, showsTimelineOnly = true)
@@ -42,7 +43,7 @@ internal fun indexQuery(scope: TimelineScope, account: AccountKey?, zone: ZoneId
       NAMED, account, scope.assets.joinToString("\",\"", "[\"", "\"]") { it.toString().replace("-", "") },
       order = if (scope.oldestFirst) TimelineOrder.OldestFirst else TimelineOrder.NewestFirst,
     )
-    TimelineScope.RecentlyAdded -> RecentlyAdded(account, zone)
+    TimelineScope.RecentlyAdded -> ByMoment(RECENTLY_ADDED, TimelineOrder.LastAddedFirst, account, zone)
     is TimelineScope.Main, is TimelineScope.DeviceAlbum, is TimelineScope.Other -> null
   }
 }
@@ -104,11 +105,14 @@ private class MapTimeline(private val account: AccountKey, private val scope: Ti
   }
 }
 
-/** By the day of the upload, as the phone's clock has it. Those the server has no time for are left out. */
-private class RecentlyAdded(private val account: AccountKey, private val zone: ZoneId) : IndexQuery {
-  override val statements get() = listOf(RECENTLY_ADDED)
+/**
+ * By the day of a moment that is not when it was taken, the upload or the trashing, as the phone's clock has it. [sql] gives it as its
+ * third column, latest first. Those the server has no time for are left out.
+ */
+private class ByMoment(private val sql: String, private val order: TimelineOrder, private val account: AccountKey, private val zone: ZoneId) : IndexQuery {
+  override val statements get() = listOf(sql)
 
-  // The time of the upload is not part of a tile.
+  // The moment is not part of a tile.
   override val isPatchable get() = false
 
   override suspend fun snapshot(sql: Sql, version: Long): IndexSnapshot {
@@ -116,7 +120,7 @@ private class RecentlyAdded(private val account: AccountKey, private val zone: Z
     var day = 0L
     // Nearly every photo is of the same day as the one before, and none of a later one.
     var from = Long.MAX_VALUE
-    sql.use(RECENTLY_ADDED, arrayOf(account.userId)) {
+    sql.use(this.sql, arrayOf(account.userId)) {
       var row = 0
       while (step()) {
         if (row++ and 0xfff == 0) coroutineContext.ensureActive()
@@ -129,7 +133,7 @@ private class RecentlyAdded(private val account: AccountKey, private val zone: Z
         out.add(getLong(0), (day shl 32) or (getLong(1) and 0xffffffffL))
       }
     }
-    return out.build(TimelineOrder.LastAddedFirst)
+    return out.build(order)
   }
 }
 
@@ -237,10 +241,11 @@ SELECT $COLUMNS FROM remote_asset r
 WHERE r.deleted_at IS NULL AND r.visibility = 'archive' AND r.owner_id = ?1
 $ORDER"""
 
+// Trashed together, they keep the order in which they were taken.
 private const val TRASH = """
-SELECT $COLUMNS FROM remote_asset r
+SELECT $COLUMNS, r.deleted_at FROM remote_asset r
 WHERE r.deleted_at IS NOT NULL AND r.visibility IN ('timeline', 'archive') AND r.owner_id = ?1
-$ORDER"""
+ORDER BY r.deleted_at DESC, r.created_at DESC, r.row_key DESC"""
 
 private const val LOCKED = """
 SELECT $COLUMNS FROM remote_asset r

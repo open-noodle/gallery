@@ -31,6 +31,7 @@ import de.opennoodle.gallery.core.api.AssetAction
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetKind
 import de.opennoodle.gallery.core.api.Eligibility
+import de.opennoodle.gallery.core.api.LinkedPhoto
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.MutationResult
 import de.opennoodle.gallery.core.api.ShareQuality
@@ -122,15 +123,22 @@ fun rememberViewer(core: AppCore, model: MainViewModel, activity: Activity): Vie
 /** Where the photos of [scope] are drawn now: the Photos tab's grid, until other grids say so. */
 internal fun placesOf(core: AppCore, scope: TimelineScope) = if (scope is TimelineScope.Main) ({ core.photoPlaces() }) else ({ null })
 
-/** A link to a photo opens it over whatever there is: alone, or among those of its album. A locked one does not open. */
+/**
+ * A link to a photo opens it over whatever there is: alone, or among those of its album; one in the viewer's trash as trash. A locked
+ * one does not open, and what does not open says so, without saying why (`deep_link.service.dart`).
+ */
 @Composable
-fun AssetDestination(route: Route.Asset, core: AppCore, leave: () -> Unit) {
+fun AssetDestination(route: Route.Asset, core: AppCore, model: MainViewModel, leave: () -> Unit) {
   LaunchedEffect(route) {
-    val row = core.timelines.rowOf(route.id)
     val viewer = core.viewer
-    if (row != null && viewer != null) {
-      val scope = route.album?.let { TimelineScope.Album(it) } ?: TimelineScope.RemoteAssets(listOf(route.id))
-      viewer.open(scope, row, origin = ViewerOrigin.DeepLink)
+    when (val found = core.timelines.linked(route.id)) {
+      is LinkedPhoto.Shown -> {
+        // Among the album's photos only where it is one of them.
+        val album = route.album?.takeIf { found.row in core.collections.rowsOf(it) }
+        viewer?.open(album?.let { TimelineScope.Album(it) } ?: TimelineScope.RemoteAssets(listOf(route.id)), found.row, origin = ViewerOrigin.DeepLink)
+      }
+      is LinkedPhoto.Trashed -> viewer?.open(TimelineScope.Trash, found.row, origin = ViewerOrigin.Trash)
+      LinkedPhoto.NotHere -> model.tell(LinkNotice.NotHere)
     }
     leave()
   }

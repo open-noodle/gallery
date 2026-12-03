@@ -41,6 +41,8 @@ class World(val db: CoreDatabase, val path: String) {
     checksum: String = "bytes of $name",
     visibility: String = "timeline",
     deleted: Boolean = false,
+    /** When it went to the trash; [at] when only [deleted] is said. */
+    deletedAt: String? = null,
     stack: String? = null,
     library: String? = null,
     type: String = "image",
@@ -52,7 +54,7 @@ class World(val db: CoreDatabase, val path: String) {
       listOf(
         RemoteAssetRow(
           id(name), id(owner), sha1(checksum), "$name.jpg", type, visibility, millis(at), millis(at), millis(at),
-          local?.let(::millis), if (deleted) millis(at) else null, 4000, 3000, null, favorite, false, livePhoto?.let(::id),
+          local?.let(::millis), deletedAt?.let(::millis) ?: if (deleted) millis(at) else null, 4000, 3000, null, favorite, false, livePhoto?.let(::id),
           stack?.let(::id), library?.let(::id), thumbHash,
         ),
       ),

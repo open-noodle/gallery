@@ -294,7 +294,14 @@ private fun ViewerContent(
       m.first = withTimeoutOrNull(FIRST_PICTURE_MS) {
         session.need(listOf(firstRow))
         val photo = snapshotFlow { session.details[firstRow] }.first { it != null }!!
-        stage.pictures.load(photo, ImagePurpose.Cell, CELL_SIDE).bitmap
+        // A photo just uploaded may have no small picture on the server yet: the color flies then (slice 31 found it).
+        try {
+          stage.pictures.load(photo, ImagePurpose.Cell, CELL_SIDE).bitmap
+        } catch (e: CancellationException) {
+          throw e
+        } catch (_: Exception) {
+          null
+        }
       }
     }
     if (policy.reduced) {
