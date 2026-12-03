@@ -16,7 +16,7 @@ Rules for anyone (person or agent) building slices of `specs/2026-12-01-native-a
 ## Build
 
 - `ANDROID_HOME=/opt/homebrew/share/android-commandlinetools`, JDK 21. Use `./gradlew --no-daemon …`. **Never `gradlew --stop`**: the daemon is shared and it kills other builds.
-- Gate before reporting: `./gradlew --no-daemon check assembleDebug assembleRelease`, `node gallery-android/parity/ledger.test.mjs` via `node --test`, `python3 -m unittest` in `tools/` when touched. Add modules and edges in `ModuleGraph.kt` only as 4.1 allows.
+- Gate before reporting: `./gradlew --no-daemon check assembleDebug assembleRelease compileDebugAndroidTestKotlin`, `node gallery-android/parity/ledger.test.mjs` via `node --test`, `python3 -m unittest` in `tools/` when touched. Add modules and edges in `ModuleGraph.kt` only as 4.1 allows.
 - Release builds run R8: check that what you ship survives it (resources by name, reflection, Compose).
 - Benchmarks: a slice adding drawing, image, database, motion or background work adds scenes and commits results; the phone binds, the tablet only warns on small slowdowns.
 

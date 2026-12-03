@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.ceil
@@ -27,17 +28,23 @@ import kotlin.math.min
  * [workers] fill what it wants, the page furthest behind first, so the whole screen advances together, and tell it through
  * [onReady]. Nothing is ever keyed by a position: a page is the photos on it, so one that was pushed down by a new photo is still
  * the same page. One index at a time: [indexChanged] says that there is another.
+ *
+ * What [near] has does not wait for what only [load] gets: workers never wait for a server, and what has to be asked for is on its
+ * way beside them, [reach] pictures at a time.
  */
 class Pages<B : Any>(
   scope: CoroutineScope,
   private val graphics: PageGraphics<B>,
   /** Of those rows that are there; the others stay a color. */
   private val photos: suspend (List<RowKey>) -> List<ImageSubject.Photo>,
-  private val load: suspend (ImageSubject.Photo, side: Int) -> Loaded<B>,
+  private val load: suspend (ImageSubject.Photo, side: Int, isLater: () -> Boolean) -> Loaded<B>,
   private val squares: Squares<B>,
   dispatcher: CoroutineDispatcher,
   private val now: () -> Long,
   private val workers: Int = 8,
+  private val reach: Int = Fetches.MOST,
+  /** Null where the server would have to be asked. */
+  private val near: suspend (ImageSubject.Photo, side: Int) -> Loaded<B>? = { _, _ -> null },
   /** Any thread. */
   private val onReady: () -> Unit,
 ) {
@@ -60,6 +67,10 @@ class Pages<B : Any>(
   private var ahead: List<RowKey> = emptyList()
   private var aheadPhotos: List<ImageSubject.Photo>? = null
   private var aheadNext = 0
+  private val aheadFar = ArrayDeque<ImageSubject.Photo>()
+
+  /** Pictures on their way from the server. */
+  private var reaching = 0
 
   /** Opaque, between the photos. Another one starts everything anew. Main thread. */
   var background = 0
@@ -128,6 +139,7 @@ class Pages<B : Any>(
         for (i in wanted.indices) if (wanted[i].lastWanted != frame) wanted[i].loading.values.forEach { it.cancel() }
         wanted.clear()
         wanted.addAll(pages)
+        for (i in wanted.indices) wanted[i].isSeen = i < visible
         onScreen = visible
         this.isFast = isFast
       }
@@ -144,6 +156,7 @@ class Pages<B : Any>(
       ahead = rows
       aheadPhotos = null
       aheadNext = 0
+      aheadFar.clear()
     }
     wake()
   }
@@ -294,13 +307,14 @@ class Pages<B : Any>(
     class Check<B : Any>(val page: Page<B>) : Task<B>
     class Cell<B : Any>(val page: Page<B>, val slot: Int, val photo: ImageSubject.Photo, val epoch: Int) : Task<B>
     class LookAhead<B : Any>(val rows: List<RowKey>) : Task<B>
-    class Square<B : Any>(val photo: ImageSubject.Photo) : Task<B>
+    class Square<B : Any>(val photo: ImageSubject.Photo, val rows: List<RowKey>) : Task<B>
   }
 
   private suspend fun work() {
     while (true) {
       currentCoroutineContext().ensureActive()
       val seen = tick.value
+      reachOut()
       val task = synchronized(lock) { pick() }
       if (task == null) {
         val due = synchronized(lock) { due() }
@@ -313,7 +327,7 @@ class Pages<B : Any>(
         is Task.Check -> check(task.page)
         is Task.Cell -> cell(task.page, task.slot, task.photo, task.epoch)
         is Task.LookAhead -> lookAhead(task.rows)
-        is Task.Square -> square(task.photo)
+        is Task.Square -> square(task.photo, task.rows)
       }
     }
   }
@@ -351,7 +365,7 @@ class Pages<B : Any>(
       var best: Page<B>? = null
       for (i in (if (from == 0) 0 until min(onScreen, wanted.size) else min(onScreen, wanted.size) until wanted.size)) {
         val page = wanted[i]
-        if (page.based && page.hasMore(waitOf(page)) && page.fraction() < (best?.fraction() ?: 2f)) best = page
+        if (page.based && page.hasMore(waitOf(page)) && page.untried() > (best?.untried() ?: -2f)) best = page
       }
       while (best != null) {
         val slot = best.take(waitOf(best))
@@ -372,7 +386,7 @@ class Pages<B : Any>(
     }
     while (ready != null && aheadNext < ready.size) {
       val photo = ready[aheadNext++]
-      if (!photo.isLocked && !squares.has(photo) && retries.wait(photo.key) == 0L) return Task.Square(photo)
+      if (!photo.isLocked && !squares.has(photo) && retries.wait(photo.key) == 0L) return Task.Square(photo, rows)
     }
     return null
   }
@@ -387,6 +401,45 @@ class Pages<B : Any>(
       if (!isFast && !hold) for (slot in page.failed) waitOf(page)(slot).let { if (it != Retries.NEVER) least = min(least, max(1, it)) }
     }
     return least.takeIf { it != Long.MAX_VALUE }
+  }
+
+  /** Asks the server for what only it has, as far as there is room: what is on screen, the margin, small copies for later. */
+  private fun reachOut() {
+    while (true) {
+      val task = synchronized(lock) { (if (reaching < reach) pickFar() else null)?.also { reaching++ } } ?: return
+      scope.launch {
+        try {
+          when (task) {
+            is Task.Cell -> {
+              synchronized(lock) { task.page.drawing++ }
+              cell(task.page, task.slot, task.photo, task.epoch, isFar = true)
+            }
+            is Task.Square -> square(task.photo, task.rows, isFar = true)
+            else -> Unit
+          }
+        } finally {
+          synchronized(lock) { reaching-- }
+        }
+        wake()
+      }
+    }
+  }
+
+  /** With the lock. */
+  private fun pickFar(): Task<B>? {
+    if (isFast || hold) return null
+    for (from in 0..1) {
+      var best: Page<B>? = null
+      for (i in (if (from == 0) 0 until min(onScreen, wanted.size) else min(onScreen, wanted.size) until wanted.size)) {
+        val page = wanted[i]
+        if (page.based && page.unasked() > (best?.unasked() ?: 0f)) best = page
+      }
+      val photos = best?.photos ?: continue
+      val slot = best.far.removeFirst()
+      return Task.Cell(best, slot, photos[slot] ?: continue, best.epoch)
+    }
+    if (wanted.any { it.left > it.loading.size || !it.based }) return null
+    return aheadFar.removeFirstOrNull()?.let { Task.Square(it, ahead) }
   }
 
   private suspend fun base(page: Page<B>) {
@@ -457,10 +510,13 @@ class Pages<B : Any>(
     } catch (e: CancellationException) {
       throw e
     } catch (_: Exception) {
+      delay(Retries.FIRST)
       null
     }
     synchronized(lock) {
       page.checking = false
+      // Not looked at is not the same.
+      if (found == null) page.stale = true
       if (found == null || before == null || page.dead) return
       val now = Array(page.size) { slot -> page.content.key(slot)?.let(found::get) }
       if (now.indices.any { now[it]?.version != before[it]?.version }) {
@@ -474,13 +530,17 @@ class Pages<B : Any>(
     wake()
   }
 
-  private suspend fun cell(page: Page<B>, slot: Int, photo: ImageSubject.Photo, epoch: Int) {
+  private suspend fun cell(page: Page<B>, slot: Int, photo: ImageSubject.Photo, epoch: Int, isFar: Boolean = false) {
     // Through a holder: what a cancelled coroutine returns is lost, and it is a bitmap.
     val arrived = AtomicReference<Loaded<B>>()
     val failure = AtomicReference<ImageError>()
+    val isMissed = AtomicBoolean()
     val loading = scope.launch(start = CoroutineStart.LAZY) {
       try {
-        arrived.set(load(photo, ceil(page.geometry.cell).toInt()))
+        val side = ceil(page.geometry.cell).toInt()
+        val picture = if (isFar) load(photo, side) { !page.isSeen } else near(photo, side)
+        arrived.set(picture)
+        isMissed.set(picture == null)
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
@@ -494,10 +554,11 @@ class Pages<B : Any>(
     try {
       loading.join()
       loaded = arrived.getAndSet(null)
-      if (loaded == null) throw failure.get() ?: CancellationException("cancelled")
+      if (loaded == null && !isMissed.get()) throw failure.get() ?: CancellationException("cancelled")
       val canvas = synchronized(lock) { page.canvas.takeIf { !page.dead } }
-      canvas?.photo(page.geometry.left(slot), page.geometry.top(slot), page.geometry.cell, loaded.picture)
-      if (!loaded.isExact) error = ImageError.Unavailable(null)
+      if (loaded != null) canvas?.photo(page.geometry.left(slot), page.geometry.top(slot), page.geometry.cell, loaded.picture)
+      if (loaded == null) Unit
+      else if (!loaded.isExact) error = ImageError.Unavailable(null)
       else if (!photo.isLocked && photo.key !in squares) squares.put(photo, graphics.square(loaded.picture, Squares.SIDE))
     } catch (e: CancellationException) {
       currentCoroutineContext().ensureActive()
@@ -514,11 +575,12 @@ class Pages<B : Any>(
         if (page.dead) releaseCanvas(page)
       }
     }
-    if (error != null) retries.failed(photo.key, error) else if (!wasCancelled) retries.succeeded(photo.key)
+    if (error != null) retries.failed(photo.key, error) else if (loaded != null) retries.succeeded(photo.key)
     synchronized(lock) {
       // A page that was started anew meanwhile counts for itself.
       if (page.dead || page.epoch != epoch) return@synchronized
       if (wasCancelled) page.putBack(slot)
+      else if (loaded == null && error == null) page.far.addLast(slot)
       else {
         page.left--
         if (error == null) page.done[slot] = true else page.failed += slot
@@ -564,9 +626,10 @@ class Pages<B : Any>(
     wake()
   }
 
-  private suspend fun square(photo: ImageSubject.Photo) {
+  private suspend fun square(photo: ImageSubject.Photo, rows: List<RowKey>, isFar: Boolean = false) {
     try {
-      val loaded = load(photo, Squares.SIDE)
+      val loaded = if (isFar) load(photo, Squares.SIDE) { true } else near(photo, Squares.SIDE)
+      if (loaded == null) return synchronized(lock) { if (ahead === rows) aheadFar.addLast(photo) }
       if (loaded.isExact) squares.put(photo, graphics.square(loaded.picture, Squares.SIDE))
       graphics.recycle(loaded.picture)
     } catch (e: CancellationException) {

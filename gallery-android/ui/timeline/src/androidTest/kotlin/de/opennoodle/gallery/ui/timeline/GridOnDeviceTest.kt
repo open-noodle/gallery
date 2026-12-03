@@ -80,8 +80,8 @@ class GridOnDeviceTest {
       val squares = Squares(BitmapGraphics)
       view = TimelineView(activity).apply {
         pictures = GridPictures(
-          { Pages(scope, BitmapGraphics, photos, load, squares, Dispatchers.IO, SystemClock::uptimeMillis, 4, it) },
-          { Tiles(scope, BitmapGraphics, photos, load, BitmapGraphics::hash, squares, Dispatchers.IO, SystemClock::uptimeMillis, 4, it) },
+          { Pages(scope, BitmapGraphics, photos, { photo, side, _ -> load(photo, side) }, squares, Dispatchers.IO, SystemClock::uptimeMillis, 4, onReady = it) },
+          { Tiles(scope, BitmapGraphics, photos, { photo, side, _ -> load(photo, side) }, BitmapGraphics::hash, squares, Dispatchers.IO, SystemClock::uptimeMillis, 4, onReady = it) },
           ImageBudgets.of(8L shl 30, false),
         )
         words = AppGridWords(StringsLoader(activity.applicationContext).load(activity.resources.configuration))

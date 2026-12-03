@@ -30,18 +30,24 @@ class Tile<B : Any> internal constructor(val picture: B, val tier: TileTier, val
  *
  * A frame: [best] and [request] for each photo, then [endFrame], which takes a bounded number of finished pictures, so that a
  * burst never lands in one frame.
+ *
+ * What [near] has does not wait for what only [load] gets: [reach] pictures at a time are on their way from a server, beside the
+ * workers, and what is drawn comes before what will be.
  */
 class Tiles<B : Any>(
   scope: CoroutineScope,
   private val graphics: PageGraphics<B>,
   private val photos: suspend (List<RowKey>) -> List<ImageSubject.Photo>,
-  private val load: suspend (ImageSubject.Photo, side: Int) -> Loaded<B>,
+  private val load: suspend (ImageSubject.Photo, side: Int, isLater: () -> Boolean) -> Loaded<B>,
   /** Pictures of thumbhashes. Any thread. */
   private val blur: (HashPixels) -> B,
   private val squares: Squares<B>,
   dispatcher: CoroutineDispatcher,
   private val now: () -> Long,
   workers: Int = 8,
+  private val reach: Int = Fetches.MOST,
+  /** Null where the server would have to be asked. */
+  private val near: suspend (ImageSubject.Photo, side: Int) -> Loaded<B>? = { _, _ -> null },
   /** Any thread: there is something for the next [endFrame]. */
   private val onReady: () -> Unit,
 ) {
@@ -57,6 +63,9 @@ class Tiles<B : Any>(
     var isAsking = false
     var asked = 0L
 
+    /** The frame that drew it last. */
+    @Volatile var seen = NEVER_SEEN
+
     /** Tiers wanted before it was known what the photo is. */
     var waiting = 0
   }
@@ -65,7 +74,7 @@ class Tiles<B : Any>(
   private val entries = LongMap<Entry>()
   private val toResolve = ArrayList<Entry>()
   private val loaded = ArrayDeque<Entry>()
-  private var frame = 0L
+  @Volatile private var frame = 0L
   private var used = 0L
 
   var budget = 224L shl 20
@@ -73,7 +82,12 @@ class Tiles<B : Any>(
   /** Bytes of the pictures held. */
   val bytes get() = used
 
-  private inner class Work(val entry: Entry, val photo: ImageSubject.Photo, val tier: TileTier)
+  private inner class Work(val entry: Entry, val photo: ImageSubject.Photo, val tier: TileTier) {
+    @Volatile var isMissed = false
+
+    /** A frame was drawn without it, as far as is known here. */
+    val isLater get() = frame - entry.seen > 1
+  }
 
   private sealed interface Done<E, B> {
     class Found<E, B>(val entries: List<E>, val photos: Map<RowKey, ImageSubject.Photo>?) : Done<E, B>
@@ -81,7 +95,11 @@ class Tiles<B : Any>(
   }
 
   private val done = ConcurrentLinkedQueue<Done<Entry, B>>()
+  // Both guarded by the first.
   private val queue = ArrayDeque<Work>()
+  private val far = ArrayDeque<Work>()
+  private var reaching = 0
+
   private val working = ArrayList<Entry>()
   private val tick = MutableStateFlow(0L)
 
@@ -99,11 +117,12 @@ class Tiles<B : Any>(
 
   fun tile(snapshot: IndexSnapshot, position: Int, tier: TileTier): Tile<B>? = entries[id(snapshot, position)]?.tiles?.get(tier.ordinal)
 
-  /** Loads [tier], unless it is there or on its way. */
-  fun request(snapshot: IndexSnapshot, position: Int, tier: TileTier) {
+  /** Loads [tier], unless it is there or on its way. [isAhead]: it is not drawn yet, so what is comes first. */
+  fun request(snapshot: IndexSnapshot, position: Int, tier: TileTier, isAhead: Boolean = false) {
     val id = id(snapshot, position)
     val entry = entries[id] ?: Entry(snapshot.key(position)).also { entries[id] = it }
     entry.asked = frame
+    if (!isAhead) entry.seen = frame
     val at = tier.ordinal
     if (!entry.isResolved) {
       entry.waiting = entry.waiting or (1 shl at)
@@ -172,7 +191,10 @@ class Tiles<B : Any>(
     entries.clear()
     loaded.clear()
     toResolve.clear()
-    synchronized(queue) { queue.clear() }
+    synchronized(queue) {
+      queue.clear()
+      far.clear()
+    }
     drain()
   }
 
@@ -264,6 +286,11 @@ class Tiles<B : Any>(
 
   /** Loads that have not begun. Those under way are found through their entries. */
   private fun dropForgotten() = synchronized(queue) {
+    dropForgotten(queue)
+    dropForgotten(far)
+  }
+
+  private fun dropForgotten(queue: ArrayDeque<Work>) {
     var i = 0
     while (i < queue.size) {
       val work = queue[i]
@@ -307,26 +334,57 @@ class Tiles<B : Any>(
     while (true) {
       currentCoroutineContext().ensureActive()
       val seen = tick.value
-      val work = synchronized(queue) { queue.removeFirstOrNull() }
+      val work = synchronized(queue) { take(queue) }
       if (work == null) {
         tick.first { it != seen }
         continue
       }
-      val job = scope.launch { run(work) }
-      synchronized(working) {
-        work.entry.jobs[work.tier.ordinal] = job
-        working += work.entry
-      }
-      job.join()
-      synchronized(working) { working -= work.entry }
-      if (job.isCancelled) {
-        done += Done.Picture(work.entry, work.photo, work.tier, null, null)
-        onReady()
+      perform(work, isFar = false)
+      if (work.isMissed) {
+        synchronized(queue) { far.addFirst(work) }
+        reachOut()
       }
     }
   }
 
-  private suspend fun run(work: Work) {
+  /** What is drawn first, and of that what was asked for last. */
+  private fun take(queue: ArrayDeque<Work>): Work? {
+    if (queue.isEmpty()) return null
+    val at = queue.indexOfFirst { !it.isLater }
+    return queue.removeAt(maxOf(0, at))
+  }
+
+  /** Asks the server for what only it has, as far as there is room. */
+  private fun reachOut() {
+    while (true) {
+      val work = synchronized(queue) { (if (reaching < reach) take(far) else null)?.also { reaching++ } } ?: return
+      scope.launch {
+        try {
+          perform(work, isFar = true)
+        } finally {
+          synchronized(queue) { reaching-- }
+        }
+        reachOut()
+      }
+    }
+  }
+
+  private suspend fun perform(work: Work, isFar: Boolean) {
+    val job = scope.launch { run(work, isFar) }
+    synchronized(working) {
+      work.entry.jobs[work.tier.ordinal] = job
+      working += work.entry
+    }
+    job.join()
+    synchronized(working) { working -= work.entry }
+    if (job.isCancelled) {
+      work.isMissed = false
+      done += Done.Picture(work.entry, work.photo, work.tier, null, null)
+      onReady()
+    }
+  }
+
+  private suspend fun run(work: Work, isFar: Boolean) {
     val photo = work.photo
     var picture: B? = null
     var error: ImageError? = null
@@ -334,7 +392,9 @@ class Tiles<B : Any>(
       if (work.tier == TileTier.Blur) {
         picture = photo.thumbHash?.let(Base64Text::decode)?.let { decodeThumbHash(it) }?.let(blur) ?: throw ImageError.Undecodable("thumbhash")
       } else {
-        val result = load(photo, work.tier.side)
+        val result = if (isFar) load(photo, work.tier.side) { work.isLater } else near(photo, work.tier.side)
+        work.isMissed = result == null
+        if (result == null) return
         picture = result.picture
         if (!result.isExact) error = ImageError.Unavailable(null)
         else if (!photo.isLocked && photo.key !in squares) squares.put(photo, graphics.square(picture, Squares.SIDE))
@@ -371,6 +431,7 @@ class Tiles<B : Any>(
     const val FORGOTTEN = 40L
     private const val MOST_ENTRIES = 8_192
     private const val STAND_IN = Long.MIN_VALUE
+    private const val NEVER_SEEN = Long.MIN_VALUE / 2
     private val SHARPEST_FIRST = intArrayOf(TileTier.Large.ordinal, TileTier.Medium.ordinal, TileTier.Small.ordinal, TileTier.Blur.ordinal)
   }
 }
