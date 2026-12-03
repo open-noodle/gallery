@@ -603,10 +603,10 @@ class MemoryPlayerTest {
     compose.onNodeWithTag("memory-favorite").performClick()
     pass(300)
     compose.onNodeWithTag("memory-favorite").assertContentDescriptionEquals("Favorite")
-    compose.onNodeWithTag("memory-message").assertIsDisplayed()
+    compose.onNodeWithTag("toast").assertIsDisplayed()
     assertEquals(Haptic.Reject.constant(), shadowOf(view).lastHapticFeedbackPerformed())
     pass(5_000)
-    compose.onAllNodesWithTag("memory-message").assertCountIs(0)
+    compose.onAllNodesWithTag("toast").assertCountIs(0)
   }
 
   @Test
@@ -619,7 +619,7 @@ class MemoryPlayerTest {
     world.actions.shares = false
     compose.onNodeWithTag("memory-share").performClick()
     pass(300)
-    compose.onNodeWithTag("memory-message").assertIsDisplayed()
+    compose.onNodeWithTag("toast").assertIsDisplayed()
   }
 
   @Test

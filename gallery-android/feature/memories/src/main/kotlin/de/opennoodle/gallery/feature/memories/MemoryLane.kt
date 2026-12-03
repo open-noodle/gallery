@@ -62,7 +62,7 @@ fun MemoryLane(memories: Memories, stage: MemoryStage, modifier: Modifier = Modi
 fun MemoryRow(memories: List<Memory>, stage: MemoryStage, modifier: Modifier = Modifier) {
   if (memories.isEmpty()) return
   val (w, h) = laneCard(LocalConfiguration.current)
-  val radius = with(LocalDensity.current) { Radius.toPx() }
+  val radius = with(LocalDensity.current) { CardRadius.toPx() }
   val row = rememberLazyListState()
   val shown by rememberUpdatedState(memories)
   val cards = remember(radius) { PlacedCards(radius) { id -> shown.indexOfFirst { it.id == id }.let { if (it >= 0) row.scrollToItem(it) } } }
@@ -77,7 +77,8 @@ fun MemoryRow(memories: List<Memory>, stage: MemoryStage, modifier: Modifier = M
   }
 }
 
-private val Radius = 26.dp
+/** The memory cards' corner, drawn on their canvas: larger than the scale's tiles, as they are posters. */
+internal val CardRadius = 26.dp
 
 /** Width and height of a card in the lane. A phone lying leaves room for photos. */
 internal fun laneCard(configuration: Configuration): Pair<Dp, Dp> {
@@ -114,7 +115,7 @@ internal fun MemoryCard(memory: Memory, text: CardText, cards: PlacedCards, stag
   Box(
     modifier.onGloballyPositioned { cards.placed(memory.id, art, it) }.testTag("memory:${memory.id}")
       .clickable(source, null, role = Role.Button, onClickLabel = tr(S.open), onClick = onOpen).semantics { contentDescription = label }
-      .focusRing(source, RoundedCornerShape(Radius)).pressed(source, Press.Card),
+      .focusRing(source, RoundedCornerShape(CardRadius)).pressed(source, Press.Card),
   ) {
     Canvas(Modifier.fillMaxSize()) {
       if (cards.hidden != memory.id) drawIntoCanvas { art.draw(it.nativeCanvas, size.width, size.height, cards.radius) }
