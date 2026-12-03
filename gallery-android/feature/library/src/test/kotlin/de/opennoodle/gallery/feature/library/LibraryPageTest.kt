@@ -94,9 +94,16 @@ class LibraryPageTest {
   private var slots = LibrarySlots(albums = slot("albums"), spaces = slot("spaces"), people = slot("people"), rows = listOf(listRows(model, PhotoList.Archive), listRows(model, PhotoList.Trash), deviceRow(model)))
 
   private fun show(size: DpSize = Phone) {
-    compose.setContent { Window(size) { LibraryPage(host, model, pictures, slots) } }
+    compose.setContent {
+      Window(size) {
+        scheme = androidx.compose.material3.MaterialTheme.colorScheme
+        LibraryPage(host, model, pictures, slots)
+      }
+    }
     compose.waitForIdle()
   }
+
+  private lateinit var scheme: androidx.compose.material3.ColorScheme
 
   private fun photos(list: PhotoList, count: Int) = compose.runOnIdle { timelines.open(list.scope, count) }
 
@@ -142,6 +149,11 @@ class LibraryPageTest {
     compose.onNodeWithTag("pin-later").performClick()
     compose.waitForIdle()
     assertEquals(listOf(Route.Photos(PhotoList.Videos), Route.Photos(PhotoList.Favorites)), Pins.read(settings.state.value.libraryPins))
+    // Taking a pin away is red.
+    val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+    compose.onNode(androidx.compose.ui.test.hasAnyAncestor(hasTestTag("unpin")) and androidx.compose.ui.test.hasText("Unpin"), useUnmergedTree = true).fetchSemanticsNode()
+      .config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(results)
+    assertEquals(scheme.error, results.single().layoutInput.style.color)
     compose.onNodeWithTag("unpin").performClick()
     compose.waitForIdle()
     assertEquals(listOf<Route>(Route.Photos(PhotoList.Videos)), Pins.read(settings.state.value.libraryPins))

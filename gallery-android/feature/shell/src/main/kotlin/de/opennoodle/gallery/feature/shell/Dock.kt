@@ -45,9 +45,9 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.ui.design.components.FittingText
 import de.opennoodle.gallery.ui.design.components.Press
@@ -200,7 +200,7 @@ private fun BoxScope.DockPlace(
     val ink = { lerp(colors.onSurfaceVariant, colors.onSecondaryContainer, on.value) }
     Icon(if (selected) place.on else place.off, null, Modifier.size(24.dp).graphicsLayer { translationY = -9.dp.toPx() * (1 - fold()) }, tint = ink())
     Label(
-      place.label, 11.5f, if (selected) FontWeight.Bold else FontWeight.Medium, ink,
+      place.label, MaterialTheme.typography.labelSmall, if (selected) FontWeight.Bold else FontWeight.Medium, ink,
       Modifier.padding(horizontal = 4.dp).graphicsLayer {
         translationY = 13.dp.toPx()
         alpha = (1 - fold() * 2.6f).coerceIn(0f, 1f)
@@ -214,9 +214,9 @@ private fun BoxScope.DockPlace(
 
 /** One line that shrinks before it is cut, and never grows out of its place, however large the font. */
 @Composable
-internal fun Label(text: String, size: Float, weight: FontWeight, ink: ColorProducer, modifier: Modifier = Modifier) {
+internal fun Label(text: String, style: TextStyle, weight: FontWeight, ink: ColorProducer, modifier: Modifier = Modifier) {
   Box(modifier.height(22.dp), Alignment.Center) {
-    FittingText(text, LocalTextStyle.current.copy(fontSize = size.sp, fontWeight = weight, lineHeight = 1.2.em), ink)
+    FittingText(text, LocalTextStyle.current.merge(style).copy(fontWeight = weight, lineHeight = 1.2.em), ink)
   }
 }
 

@@ -9,23 +9,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
@@ -53,8 +47,6 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,6 +55,10 @@ import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.model.PhotoList
 import de.opennoodle.gallery.core.model.Route
+import androidx.compose.material3.HorizontalDivider
+import de.opennoodle.gallery.ui.design.components.ActionRow
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.Sheet
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
@@ -181,12 +177,13 @@ internal fun PinnedRow(model: LibraryModel, pictures: LibraryPictures, others: L
   if (editedFace != null) {
     val (route, face) = editedFace
     val index = faces.indexOf(editedFace)
-    ModalBottomSheet({ editing = null }, Modifier.testTag("pin-sheet").semantics { testTagsAsResourceId = true }) {
-      Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
-        Text(face.label, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (index > 0) SheetRow(LibraryIcons.Earlier, tr(S.library_move_earlier), "pin-earlier") { move(route, -1) }
-        if (index < faces.lastIndex) SheetRow(LibraryIcons.Later, tr(S.library_move_later), "pin-later") { move(route, 1) }
-        SheetRow(LibraryIcons.Pin, tr(S.library_unpin), "unpin") {
+    Sheet(face.label, { editing = null }, Modifier.testTag("pin-sheet")) {
+      Group {
+        if (index > 0) ActionRow(LibraryIcons.Earlier, tr(S.library_move_earlier), "pin-earlier") { move(route, -1) }
+        if (index < faces.lastIndex) ActionRow(LibraryIcons.Later, tr(S.library_move_later), "pin-later") { move(route, 1) }
+        // Unpinning takes it off the row: last, after a divider, in red.
+        if (faces.size > 1) HorizontalDivider()
+        ActionRow(LibraryIcons.Pin, tr(S.library_unpin), "unpin", danger = true) {
           editing = null
           unpin(route)
         }
@@ -194,11 +191,10 @@ internal fun PinnedRow(model: LibraryModel, pictures: LibraryPictures, others: L
     }
   }
   if (adding && canAdd) {
-    ModalBottomSheet({ adding = false }, Modifier.testTag("add-pin-sheet").semantics { testTagsAsResourceId = true }) {
-      Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
-        Text(tr(S.library_pin_something), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
+    Sheet(tr(S.library_pin_something), { adding = false }, Modifier.testTag("add-pin-sheet")) {
+      Group(Modifier.verticalScroll(rememberScrollState())) {
         for ((route, label) in candidates) {
-          SheetRow(LibraryIcons.Add, label, "candidate:$route") {
+          ActionRow(LibraryIcons.Add, label, "candidate:$route") {
             adding = false
             model.pin(route)
             haptics.play(Haptic.Tick)
@@ -235,7 +231,7 @@ private fun PinCard(
     },
   ) {
     Box(
-      Modifier.size(width, height).pressed(source, Press.Card).focusRing(source, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))
+      Modifier.size(width, height).pressed(source, Press.Card).focusRing(source, MaterialTheme.shapes.medium).clip(MaterialTheme.shapes.medium)
         .combinedClickable(source, ripple(), onLongClick = onEdit, onClick = onOpen),
       Alignment.Center,
     ) {
@@ -252,10 +248,11 @@ private fun PinCard(
 @Composable
 private fun AddPin(width: androidx.compose.ui.unit.Dp, height: androidx.compose.ui.unit.Dp, onAdd: () -> Unit) {
   val outline = MaterialTheme.colorScheme.outline
+  val shape = MaterialTheme.shapes.medium
   val label = tr(S.library_pin_something)
   val source = remember { MutableInteractionSource() }
   Box(
-    Modifier.size(width, height).testTag("add-pin").pressed(source, Press.Card).focusRing(source, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp))
+    Modifier.size(width, height).testTag("add-pin").pressed(source, Press.Card).focusRing(source, shape).clip(shape)
       .clickable(source, ripple(), role = Role.Button, onClick = onAdd).clearAndSetSemantics {
         contentDescription = label
         role = Role.Button
@@ -266,21 +263,10 @@ private fun AddPin(width: androidx.compose.ui.unit.Dp, height: androidx.compose.
     Canvas(Modifier.fillMaxSize()) {
       val w = 1.5.dp.toPx()
       drawRoundRect(
-        outline, Offset(w, w), Size(size.width - 2 * w, size.height - 2 * w), CornerRadius(23.dp.toPx()),
+        outline, Offset(w, w), Size(size.width - 2 * w, size.height - 2 * w), CornerRadius(shape.topStart.toPx(size, this) - w),
         style = Stroke(w, pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 5.dp.toPx()))), alpha = .7f,
       )
     }
     Icon(LibraryIcons.Add, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-  }
-}
-
-@Composable
-private fun SheetRow(icon: ImageVector, label: String, tag: String, onClick: () -> Unit) {
-  Row(
-    Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 24.dp, vertical = 12.dp),
-    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-  ) {
-    Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    Text(label, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
   }
 }

@@ -1,70 +1,23 @@
 # Files still waiting to move over to ui/design's parts, as path:count per rule. It only shrinks: DesignGuardTest.
 
-[Color(0x] 11
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Deck.kt:2
-feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/CollectionShelves.kt:8
-feature/widget/src/main/kotlin/de/opennoodle/gallery/feature/widget/PhotoWidget.kt:1
+[Color(0x] 0
 
-[RoundedCornerShape(n] 51
-feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/SelectionBar.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Deck.kt:5
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/OverviewPage.kt:4
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Parts.kt:1
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:9
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:8
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/YearPage.kt:3
-feature/folders/src/main/kotlin/de/opennoodle/gallery/feature/folders/FolderPage.kt:4
-feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/DeviceAlbumsPage.kt:2
-feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/LibraryPage.kt:4
-feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/PinnedRow.kt:4
-feature/photos/src/main/kotlin/de/opennoodle/gallery/feature/photos/EmptyPhotos.kt:1
-feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Header.kt:1
-feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Rail.kt:1
-feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/account/AccountSheet.kt:2
+[RoundedCornerShape(n] 0
 
-[fontSize =] 4
-feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Dock.kt:1
-feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Header.kt:3
+[fontSize =] 0
 
-[AlertDialog(] 4
-feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/ActionDialogs.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Messages.kt:2
+[AlertDialog(] 0
 
 [Dialog(] 0
 
-[ModalBottomSheet(] 7
-feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/SelectionBar.kt:1
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/YearPage.kt:1
-feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/PinnedRow.kt:2
-feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/account/AccountSheet.kt:1
+[ModalBottomSheet(] 0
 
-[Button(] 14
-feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/SelectionBar.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/OverviewPage.kt:1
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:3
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:5
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/YearPage.kt:1
-feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/DeviceAlbumsPage.kt:1
-feature/photos/src/main/kotlin/de/opennoodle/gallery/feature/photos/EmptyPhotos.kt:1
+[Button(] 0
 
-[OutlinedButton(] 6
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:4
+[OutlinedButton(] 0
 
 [FilledTonalButton(] 0
 
-[TextButton(] 29
-feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/ActionDialogs.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Messages.kt:5
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/OverviewPage.kt:3
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Parts.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:2
-feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:7
-feature/folders/src/main/kotlin/de/opennoodle/gallery/feature/folders/FolderPage.kt:2
-feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/LibraryPage.kt:1
-feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/ListPage.kt:1
-feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/account/AccountSheet.kt:4
+[TextButton(] 0
 
-[PageBar(] 1
-feature/widget/src/main/kotlin/de/opennoodle/gallery/feature/widget/ConfigureScreen.kt:1
+[PageBar(] 0

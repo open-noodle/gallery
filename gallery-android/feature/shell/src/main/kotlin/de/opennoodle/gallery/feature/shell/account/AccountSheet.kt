@@ -5,13 +5,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,17 +19,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,8 +36,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -52,7 +45,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
@@ -64,6 +56,11 @@ import de.opennoodle.gallery.core.rest.account.Usage
 import de.opennoodle.gallery.core.rest.connect.VersionNotice
 import de.opennoodle.gallery.feature.shell.BackupBadge
 import de.opennoodle.gallery.feature.shell.BackupSlot
+import de.opennoodle.gallery.ui.design.components.ActionRow
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.Sheet
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.components.Avatar
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Icons
@@ -117,14 +114,12 @@ interface AccountActions {
 
 enum class AccountLink { Documentation, GitHub, Releases }
 
-/** Over whatever is shown: who is signed in and where, and what belongs to neither a photo nor a place. */
+/** Over whatever is shown: who is signed in and where, and what belongs to neither a photo nor a place. The sheet gives it its sides. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AccountSheet(state: AccountState, actions: AccountActions, onClose: () -> Unit) {
-  ModalBottomSheet(
-    onClose, Modifier.semantics { testTagsAsResourceId = true }, rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-  ) { AccountContent(state, actions, onClose) }
+  // The person at its top says whose it is: no title above them.
+  Sheet(null, onClose, state = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { AccountContent(state, actions, onClose) }
 }
 
 @Composable
@@ -135,7 +130,7 @@ fun AccountContent(state: AccountState, actions: AccountActions, onClose: () -> 
     then()
   }
   Column(
-    modifier.testTag("account-sheet").verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 16.dp),
+    modifier.testTag("account-sheet").verticalScroll(rememberScrollState()),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     Person(state, actions)
@@ -145,20 +140,24 @@ fun AccountContent(state: AccountState, actions: AccountActions, onClose: () -> 
     state.notice?.let { VersionCard(it) { actions.view(AccountLink.Releases) } }
     state.usage?.let { Storage(it) }
     val rows = listOfNotNull(state.backup?.let { AccountRow(it.icon, tr(S.backup), "backup", it.sentence, it.onOpen) }) + state.rows
-    if (rows.isNotEmpty()) Group { for (row in rows) SheetRow(row.icon, row.label, row.tag, row.sub) { leaving(row.onOpen) } }
+    if (rows.isNotEmpty()) Group { for (row in rows) ActionRow(row.icon, row.label, row.tag, sub = row.sub) { leaving(row.onOpen) } }
     Server(state)
     Group {
-      SheetRow(Icons.Settings, tr(S.settings), "settings") { leaving { actions.open(Route.Settings) } }
-      SheetRow(Icons.Logs, tr(S.profile_drawer_app_logs), "logs") { leaving { actions.open(Route.Logs) } }
+      ActionRow(Icons.Settings, tr(S.settings), "settings") { leaving { actions.open(Route.Settings) } }
+      ActionRow(Icons.Logs, tr(S.profile_drawer_app_logs), "logs") { leaving { actions.open(Route.Logs) } }
     }
     if (state.signOutFailed) Problem(tr(S.connect_sign_out_failed))
     Group {
-      SheetRow(Icons.SignOut, tr(S.sign_out), "sign-out", enabled = !state.signingOut, busy = state.signingOut) { asking = true }
+      // Signing out removes nothing: it stays neutral (spec "Colour").
+      ActionRow(
+        Icons.SignOut, tr(S.sign_out), "sign-out", enabled = !state.signingOut,
+        trailing = if (state.signingOut) ({ CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) }) else null,
+      ) { asking = true }
     }
     FlowRow(Modifier.fillMaxWidth(), Arrangement.Center, Arrangement.Center) {
-      TextButton({ leaving { actions.view(AccountLink.Documentation) } }, Modifier.heightIn(min = 48.dp).testTag("documentation")) { Text(tr(S.documentation)) }
-      TextButton({ leaving { actions.view(AccountLink.GitHub) } }, Modifier.heightIn(min = 48.dp).testTag("github")) { Text(tr(S.profile_drawer_github)) }
-      TextButton({ leaving { actions.open(Route.Licenses) } }, Modifier.heightIn(min = 48.dp).testTag("licenses")) { Text(tr(S.licenses)) }
+      QuietButton(tr(S.documentation), "documentation") { leaving { actions.view(AccountLink.Documentation) } }
+      QuietButton(tr(S.profile_drawer_github), "github") { leaving { actions.view(AccountLink.GitHub) } }
+      QuietButton(tr(S.licenses), "licenses") { leaving { actions.open(Route.Licenses) } }
     }
   }
   if (asking) {
@@ -197,7 +196,7 @@ private fun Person(state: AccountState, actions: AccountActions) {
     ) {
       Avatar(state.name, state.color, state.picture, 64.dp)
       if (state.pictureBusy) {
-        Box(Modifier.size(64.dp).background(Color.Black.copy(alpha = .4f), CircleShape), Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp), Color.White, 3.dp) }
+        Box(Modifier.size(64.dp).background(OnPhoto.scrim, CircleShape), Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp), OnPhoto.content, 3.dp) }
       } else if (state.policy.canAct) {
         Box(
           Modifier.align(Alignment.BottomEnd).size(26.dp).background(MaterialTheme.colorScheme.surfaceContainerLow, CircleShape).padding(2.dp)
@@ -227,7 +226,7 @@ private fun Trouble(link: ServerLink, approving: Boolean, onApprove: () -> Unit)
 private fun VersionCard(notice: VersionNotice, onView: () -> Unit) {
   val bad = notice == VersionNotice.Unknown
   Surface(
-    Modifier.fillMaxWidth().testTag("notice:$notice").semantics { liveRegion = LiveRegionMode.Polite }, RoundedCornerShape(24.dp),
+    Modifier.fillMaxWidth().testTag("notice:$notice").semantics { liveRegion = LiveRegionMode.Polite }, MaterialTheme.shapes.medium,
     if (bad) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
   ) {
     Row(Modifier.padding(start = 18.dp, end = 6.dp, top = 4.dp, bottom = 4.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -239,7 +238,7 @@ private fun VersionCard(notice: VersionNotice, onView: () -> Unit) {
         },
         Modifier.weight(1f).padding(vertical = 10.dp), style = MaterialTheme.typography.bodyLarge,
       )
-      if (!bad) TextButton(onView, Modifier.heightIn(min = 48.dp).testTag("view-release")) { Text(tr(if (notice == VersionNotice.AppOutOfDate) S.action_common_update else S.view)) }
+      if (!bad) QuietButton(tr(if (notice == VersionNotice.AppOutOfDate) S.action_common_update else S.view), "view-release", onClick = onView)
     }
   }
 }
@@ -299,23 +298,3 @@ private val BackupSlot.icon: ImageVector
     BackupBadge.Attention, BackupBadge.Failing -> Icons.Important
     BackupBadge.Done, is BackupBadge.Working -> Icons.Check
   }
-
-@Composable
-private fun Group(content: @Composable ColumnScope.() -> Unit) {
-  Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), content = content)
-}
-
-@Composable
-private fun SheetRow(icon: ImageVector, label: String, tag: String, sub: String? = null, enabled: Boolean = true, busy: Boolean = false, onClick: () -> Unit) {
-  Row(
-    Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(tag).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 18.dp, vertical = 12.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    Column(Modifier.weight(1f).padding(start = 18.dp)) {
-      Text(label, style = MaterialTheme.typography.bodyLarge)
-      if (sub != null) Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-    }
-    if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-  }
-}

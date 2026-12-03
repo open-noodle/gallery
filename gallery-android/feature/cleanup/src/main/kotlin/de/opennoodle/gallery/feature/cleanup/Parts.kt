@@ -1,34 +1,41 @@
 package de.opennoodle.gallery.feature.cleanup
 
 import android.text.format.DateFormat
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.ReadOnlyComposable
+import de.opennoodle.gallery.core.rest.cleanup.Mark
+import de.opennoodle.gallery.ui.design.components.EmptyState
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.ToastHost
+import de.opennoodle.gallery.ui.design.components.largePageTop
+import de.opennoodle.gallery.ui.design.theme.good
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -41,11 +48,10 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.CleanupFilterChoice
 import de.opennoodle.gallery.core.api.CleanupSettings
@@ -59,9 +65,6 @@ import de.opennoodle.gallery.core.rest.cleanup.HogType
 import de.opennoodle.gallery.core.rest.cleanup.Strictness
 import de.opennoodle.gallery.core.rest.cleanup.toMonthDay
 import de.opennoodle.gallery.ui.design.components.Icons
-import de.opennoodle.gallery.ui.design.components.Press
-import de.opennoodle.gallery.ui.design.components.focusRing
-import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
@@ -233,48 +236,83 @@ fun CleanupSettings.withFilters(queue: CleanupQueue, filters: CleanupFilters): C
 internal val AppError.isServerAway: Boolean
   get() = this == AppError.Offline || this == AppError.Unreachable || this == AppError.LocalNetworkNotAllowed || this == AppError.UnverifiedNetwork
 
-/** The bar of every cleanup page: back, what it is, and what can be done. */
+/**
+ * Every cleanup page: the large title with back and what can be done, [line] under it, and the page's toasts. [content] starts below the
+ * title and keeps clear of the bars.
+ */
 @Composable
-internal fun CleanupBar(onBack: () -> Unit, title: String, line: String? = null, actions: @Composable RowScope.() -> Unit = {}) {
-  Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    val source = remember { MutableInteractionSource() }
-    IconButton(onBack, Modifier.testTag("back").focusRing(source, CircleShape).pressed(source, Press.Control), interactionSource = source) { Icon(Icons.Back, tr(S.back)) }
-    Column(Modifier.weight(1f).padding(start = 8.dp)) {
-      Text(title, Modifier.semantics { heading() }.testTag("title"), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-      if (line != null) Text(line, Modifier.testTag("line"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2)
+internal fun CleanupPage(
+  title: String, onBack: () -> Unit, host: SnackbarHostState, line: String? = null, actions: @Composable RowScope.() -> Unit = {},
+  content: @Composable ColumnScope.() -> Unit,
+) {
+  LargePage(title, onBack, actions = actions) {
+    Column(Modifier.fillMaxSize().padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
+      if (line != null) {
+        Text(
+          line, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp).testTag("line"), style = MaterialTheme.typography.bodyMedium,
+          color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2,
+        )
+      }
+      content()
     }
-    actions()
+    ToastHost(host, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)))
+  }
+}
+
+/** Swipe or Grid, one control on every cleanup page, also while loading so that nothing jumps. */
+@Composable
+internal fun ViewSwitch(grid: Boolean, onChange: (Boolean) -> Unit) {
+  SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("view")) {
+    SegmentedButton(!grid, { onChange(false) }, SegmentedButtonDefaults.itemShape(0, 2), Modifier.testTag("view-swipe"), icon = { Icon(CleanupIcons.Cards, null, Modifier.size(18.dp)) }) {
+      Text(tr(S.cleanup_menu_swipe))
+    }
+    SegmentedButton(grid, { onChange(true) }, SegmentedButtonDefaults.itemShape(1, 2), Modifier.testTag("view-grid"), icon = { Icon(CleanupIcons.Grid, null, Modifier.size(18.dp)) }) {
+      Text(tr(S.cleanup_mode_grid))
+    }
   }
 }
 
 /** Done, with how many marks wait. */
 @Composable
 internal fun DoneButton(pending: Int, onDone: () -> Unit, enabled: Boolean = true) {
-  val label = tr(S.done)
-  TextButton(onDone, Modifier.heightIn(min = 48.dp).testTag("done"), enabled = enabled) {
-    if (pending > 0) BadgedBox(badge = { Badge(Modifier.testTag("pending")) { Text("$pending") } }) { Text(label, Modifier.padding(end = 6.dp)) } else Text(label)
+  // The count is read with Done, not after it.
+  BadgedBox(badge = { if (pending > 0) Badge(Modifier.testTag("pending").clearAndSetSemantics {}) { Text("$pending") } }) {
+    QuietButton(tr(S.done), "done", Modifier.semantics { if (pending > 0) stateDescription = "$pending" }, enabled = enabled, onClick = onDone)
   }
+}
+
+/** What a mark looks like: Keep is good, Trash is red, Favourite is the theme's own (spec "Colour"). */
+@Composable
+@ReadOnlyComposable
+internal fun Mark.tone(): Color = when (this) {
+  Mark.Keep -> MaterialTheme.colorScheme.good
+  Mark.Trash -> MaterialTheme.colorScheme.error
+  Mark.Favorite -> MaterialTheme.colorScheme.primary
+}
+
+/** What reads on [tone]. */
+@Composable
+@ReadOnlyComposable
+internal fun Mark.onTone(): Color = when (this) {
+  Mark.Keep -> MaterialTheme.colorScheme.surface
+  Mark.Trash -> MaterialTheme.colorScheme.onError
+  Mark.Favorite -> MaterialTheme.colorScheme.onPrimary
 }
 
 /** Instead of what cannot be shown: why, and what can be done. */
 @Composable
-internal fun Note(icon: ImageVector, text: String, tag: String, action: String? = null, onAction: (() -> Unit)? = null) {
-  Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), Alignment.Center) {
-    Column(Modifier.widthIn(max = 360.dp).testTag(tag), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
-      Box(Modifier.padding(bottom = 12.dp).size(84.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(28.dp)), Alignment.Center) {
-        Icon(icon, null, Modifier.size(36.dp), tint = MaterialTheme.colorScheme.primary)
-      }
-      Text(text, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-      if (action != null && onAction != null) TextButton(onAction, Modifier.heightIn(min = 48.dp).testTag("retry")) { Text(action) }
-    }
-  }
+internal fun Note(icon: ImageVector, title: String, tag: String, text: String? = null, action: String? = null, onAction: (() -> Unit)? = null) {
+  EmptyState(
+    icon, title, text, Modifier.testTag(tag).semantics { liveRegion = LiveRegionMode.Polite },
+    action = action?.takeIf { onAction != null }, actionTag = "retry", onAction = onAction ?: {},
+  )
 }
 
 /** Why something is missing: the server away, or it failed. */
 @Composable
 internal fun Missing(error: AppError, onRetry: () -> Unit) {
-  if (error.isServerAway) Note(Icons.CloudOff, tr(S.cleanup_needs_server), "needs-server", tr(S.retry), onRetry)
-  else Note(Icons.Warning, tr(S.cleanup_overview_load_failed), "failed", tr(S.retry), onRetry)
+  if (error.isServerAway) Note(Icons.CloudOff, tr(S.cleanup_needs_server), "needs-server", action = tr(S.retry), onAction = onRetry)
+  else Note(Icons.Warning, tr(S.cleanup_overview_load_failed), "failed", action = tr(S.retry), onAction = onRetry)
 }
 
 /** A city from the server, as it may be shown. */

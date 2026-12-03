@@ -1,29 +1,21 @@
 package de.opennoodle.gallery.feature.cleanup
 
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import de.opennoodle.gallery.core.rest.cleanup.Applied
 import de.opennoodle.gallery.core.rest.cleanup.ApplyResult
 import de.opennoodle.gallery.core.rest.cleanup.ApplyStatus
 import de.opennoodle.gallery.core.rest.cleanup.CleanupHub
 import de.opennoodle.gallery.core.rest.cleanup.CleanupQueue
 import de.opennoodle.gallery.core.rest.cleanup.TrashCheck
+import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
@@ -101,35 +93,19 @@ internal fun TrashConfirm(question: TrashQuestion) {
   } else {
     listOfNotNull(if (check.inSpaces > 0) tr(S.cleanup_space_warning, "count" to check.inSpaces) else null) + external
   }
-  AlertDialog(
-    onDismissRequest = { answer.complete(false) },
-    modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("trash-confirm"),
-    title = if (permanent) ({ Text(tr(S.permanently_delete)) }) else null,
-    text = { Text((text + tr(S.cleanup_phone_copies_stay)).joinToString(" ")) },
-    confirmButton = {
-      TextButton({ answer.complete(true) }, Modifier.testTag("confirm")) {
-        Text(tr(if (permanent) S.permanently_delete else S.trash), color = MaterialTheme.colorScheme.error)
-      }
-    },
-    dismissButton = { TextButton({ answer.complete(false) }, Modifier.testTag("cancel")) { Text(tr(S.cancel)) } },
+  Confirm(
+    tr(if (permanent) S.permanently_delete else S.cleanup_move_to_trash, "count" to check.trashCount),
+    (text + tr(S.cleanup_phone_copies_stay)).joinToString(" "),
+    tr(if (permanent) S.permanently_delete else S.trash), { answer.complete(true) }, { answer.complete(false) }, danger = true,
   )
 }
 
-/** Leaving with marks: Apply (and stop), Discard marks, Keep going. */
+/** Leaving with marks: Discard marks (red), Keep going, Apply (and stop). */
 @Composable
 internal fun CloseGuard(pending: Int, rewind: Boolean, onApply: () -> Unit, onDiscard: () -> Unit, onStay: () -> Unit) {
-  AlertDialog(
-    onDismissRequest = onStay,
-    modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("close-guard"),
-    title = { Text(tr(S.cleanup_close_title, "count" to pending)) },
-    text = { Text(tr(S.cleanup_close_body)) },
-    confirmButton = { TextButton(onApply, Modifier.testTag("close-apply")) { Text(tr(if (rewind) S.cleanup_close_apply else S.cleanup_finish_apply)) } },
-    dismissButton = {
-      androidx.compose.foundation.layout.Row {
-        TextButton(onDiscard, Modifier.testTag("close-discard")) { Text(tr(S.cleanup_close_discard), color = MaterialTheme.colorScheme.error) }
-        TextButton(onStay, Modifier.testTag("close-stay")) { Text(tr(S.cleanup_finish_keep_going)) }
-      }
-    },
+  Confirm(
+    tr(S.cleanup_close_title, "count" to pending), tr(S.cleanup_close_body), tr(if (rewind) S.cleanup_close_apply else S.cleanup_finish_apply), onApply, onStay,
+    other = tr(S.cleanup_finish_keep_going), discard = tr(S.cleanup_close_discard) to onDiscard,
   )
 }
 

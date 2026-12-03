@@ -120,7 +120,7 @@ private fun RailPlace(place: Place, selected: Boolean, short: Boolean, modifier:
   Column(
     modifier.fillMaxWidth().testTag("tab:${place.tab ?: "Search"}").selectable(selected, source, null, place.enabled, Role.Tab, onTap)
       .semantics { contentDescription = place.label }
-      .focusRing(source, RoundedCornerShape(16.dp)).pressed(source, Press.Control).graphicsLayer { alpha = if (place.enabled) 1f else .35f },
+      .focusRing(source, MaterialTheme.shapes.medium).pressed(source, Press.Control).graphicsLayer { alpha = if (place.enabled) 1f else .35f },
     horizontalAlignment = Alignment.CenterHorizontally,
   ) {
     Spacer(Modifier.height(if (short) 11.dp else 12.dp))
@@ -130,7 +130,7 @@ private fun RailPlace(place: Place, selected: Boolean, short: Boolean, modifier:
     )
     if (!short) {
       val ink = if (selected) colors.onSurface else colors.onSurfaceVariant
-      Label(place.label, 12f, if (selected) FontWeight.Bold else FontWeight.Medium, { ink }, Modifier.padding(top = 7.dp))
+      Label(place.label, MaterialTheme.typography.labelMedium, if (selected) FontWeight.Bold else FontWeight.Medium, { ink }, Modifier.padding(top = 7.dp))
     }
   }
 }

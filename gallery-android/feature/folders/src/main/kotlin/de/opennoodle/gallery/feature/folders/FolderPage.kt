@@ -10,12 +10,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -27,16 +27,9 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -56,11 +49,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -71,6 +61,14 @@ import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.ServerText
+import de.opennoodle.gallery.ui.design.components.EmptyState
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.LoadingSpinner
+import de.opennoodle.gallery.ui.design.components.Notice
+import de.opennoodle.gallery.ui.design.components.Problem
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
@@ -123,16 +121,19 @@ fun FolderScreen(
   val content = state.content
   val folder = (content as? FolderContent.Shown)?.folder
   val photos = state.photos
-  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-      Bar(onBack, { OrderButton(state.order, onOrder) }) {
-        BarTitle(folder?.takeIf { !it.isRoot }?.let { ServerText.line(it.name) } ?: tr(S.folders), folder?.let { counts(it, photos) })
+  LargePage(folder?.takeIf { !it.isRoot }?.let { ServerText.line(it.name) } ?: tr(S.folders), onBack, modifier, actions = { OrderButton(state.order, onOrder) }) {
+    Column(Modifier.padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+      folder?.let { counts(it, photos) }?.let { line ->
+        Text(
+          line, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 4.dp).testTag("counts"), color = MaterialTheme.colorScheme.onSurfaceVariant,
+          style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+        )
       }
       if (folder != null && !folder.isRoot) Crumbs(folder, actions.toCrumb)
       staleSince(content, photos)?.let { Stale(it) }
       Box(Modifier.weight(1f).fillMaxWidth()) {
         when (content) {
-          FolderContent.Loading -> CircularProgressIndicator(Modifier.align(Alignment.Center).testTag("loading"))
+          FolderContent.Loading -> LoadingSpinner()
           is FolderContent.Missing -> Missing(content.error, onRetry)
           FolderContent.Gone -> Note(FolderIcons.Folder, tr(S.folder_not_found), "gone")
           is FolderContent.Shown -> Contents(content.folder, photos, pictures, actions, onRetry, state)
@@ -205,13 +206,12 @@ private fun Lane(folder: Folder, photos: FolderPhotos.Shown, actions: FolderActi
 private fun PhotosLine(photos: FolderPhotos, onRetry: () -> Unit, modifier: Modifier) {
   when (photos) {
     FolderPhotos.None -> Unit
-    FolderPhotos.Loading -> Box(modifier.fillMaxWidth().padding(24.dp), Alignment.Center) { CircularProgressIndicator(Modifier.testTag("photos-loading")) }
-    is FolderPhotos.Missing -> Column(modifier.fillMaxWidth().padding(24.dp).testTag("photos-missing"), horizontalAlignment = Alignment.CenterHorizontally) {
-      Text(
-        tr(if (photos.error.isServerAway) S.folders_needs_server else S.failed_to_load_assets), Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-        color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
-      )
-      TextButton(onRetry, Modifier.heightIn(min = 48.dp).testTag("retry-photos")) { Text(tr(S.retry)) }
+    FolderPhotos.Loading -> Box(modifier.fillMaxWidth().height(96.dp).testTag("photos-loading")) { LoadingSpinner() }
+    is FolderPhotos.Missing -> Column(
+      modifier.fillMaxWidth().padding(24.dp).testTag("photos-missing"), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
+    ) {
+      Problem(tr(if (photos.error.isServerAway) S.folders_needs_server else S.failed_to_load_assets))
+      SecondButton(tr(S.retry), onRetry, Modifier.testTag("retry-photos"), fill = false)
     }
     is FolderPhotos.Shown -> if (photos.notHere > 0) NotHere(photos.notHere, modifier)
   }
@@ -236,7 +236,7 @@ private fun FolderRow(folder: Folder, onOpen: (String) -> Unit, modifier: Modifi
       .clickable(source, ripple(), role = Role.Button) { onOpen(folder.path) }.heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 8.dp),
     Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
   ) {
-    Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.primaryContainer), Alignment.Center) {
+    Box(Modifier.size(48.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.primaryContainer), Alignment.Center) {
       Icon(FolderIcons.Folder, null, Modifier.size(26.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
     }
     Column(Modifier.weight(1f)) {
@@ -270,9 +270,9 @@ private fun Crumb(text: String, tag: String, isHere: Boolean, onClick: () -> Uni
   val source = remember { MutableInteractionSource() }
   val color = if (isHere) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.primary
   Box(
-    Modifier.testTag(tag).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).then(
+    Modifier.testTag(tag).heightIn(min = 48.dp).clip(MaterialTheme.shapes.small).then(
       if (isHere) Modifier
-      else Modifier.focusRing(source, RoundedCornerShape(12.dp)).clickable(source, ripple(), role = Role.Button, onClick = onClick),
+      else Modifier.focusRing(source, MaterialTheme.shapes.small).clickable(source, ripple(), role = Role.Button, onClick = onClick),
     ).padding(horizontal = 8.dp),
     Alignment.Center,
   ) { Text(text, color = color, style = MaterialTheme.typography.labelLarge, maxLines = 1) }
@@ -281,11 +281,8 @@ private fun Crumb(text: String, tag: String, isHere: Boolean, onClick: () -> Uni
 /** The order, said; a tap turns it. */
 @Composable
 private fun OrderButton(order: FolderOrder, onClick: () -> Unit) {
-  val source = remember { MutableInteractionSource() }
   val said = tr(S.sort_by_label, "label" to tr(if (order == FolderOrder.Ascending) S.folders_order_ascending else S.folders_order_descending))
-  IconButton(
-    onClick, Modifier.testTag("order").focusRing(source, CircleShape).pressed(source, Press.Control).semantics { contentDescription = said }, interactionSource = source,
-  ) { Icon(FolderIcons.Order, null) }
+  RoundButton(FolderIcons.Order, said, "order", onClick = onClick)
 }
 
 /** "3 folders · 12 photos": what is here, as far as it is known. */
@@ -308,10 +305,7 @@ private fun Stale(since: Long) {
   val date = remember(since, locale) {
     DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale).format(Instant.ofEpochMilli(since).atZone(ZoneId.systemDefault()))
   }
-  Text(
-    tr(S.folders_offline_since, "date" to date), Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).testTag("stale"),
-    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-  )
+  Notice(tr(S.folders_offline_since, "date" to date), Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag("stale"))
 }
 
 @Composable
@@ -323,25 +317,6 @@ private fun Missing(error: AppError, onRetry: () -> Unit) {
 internal val AppError.isServerAway: Boolean
   get() = this == AppError.Offline || this == AppError.Unreachable || this == AppError.LocalNetworkNotAllowed || this == AppError.UnverifiedNetwork
 
-/** The bar of a page: what it is called, and what can be done with it. */
-@Composable
-private fun Bar(onBack: () -> Unit, actions: @Composable RowScope.() -> Unit, title: @Composable () -> Unit) {
-  Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    val source = remember { MutableInteractionSource() }
-    IconButton(onBack, Modifier.testTag("back").focusRing(source, CircleShape).pressed(source, Press.Control), interactionSource = source) { Icon(Icons.Back, tr(S.back)) }
-    Box(Modifier.weight(1f).padding(start = 8.dp)) { title() }
-    actions()
-  }
-}
-
-@Composable
-private fun BarTitle(text: String, line: String?) {
-  Column {
-    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-    if (line != null) Text(line, Modifier.testTag("counts"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-  }
-}
-
 /** Instead of the content: nothing here, or nothing to be had. Comes up once (6.3). */
 @Composable
 private fun Note(icon: ImageVector, title: String, tag: String, onRetry: (() -> Unit)? = null) {
@@ -350,21 +325,14 @@ private fun Note(icon: ImageVector, title: String, tag: String, onRetry: (() -> 
   val risen = remember { Animatable(if (policy.reduced) 1f else 0f) }
   LaunchedEffect(Unit) { policy.fading { shown.animateTo(1f, policy.fade()) } }
   LaunchedEffect(Unit) { risen.animateTo(1f, policy.movement(Spring.Gentle)) }
-  Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(40.dp), Alignment.Center) {
-    Column(
-      Modifier.widthIn(max = 360.dp).testTag(tag).graphicsLayer {
-        alpha = shown.value
-        translationY = (1 - risen.value) * 8.dp.toPx()
-      },
-      Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally,
-    ) {
-      Box(Modifier.padding(bottom = 16.dp).size(88.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(30.dp)), Alignment.Center) {
-        Icon(icon, null, Modifier.size(38.dp), tint = MaterialTheme.colorScheme.primary)
-      }
-      Text(title, Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-      if (onRetry != null) TextButton(onRetry, Modifier.heightIn(min = 48.dp).testTag("retry")) { Text(tr(S.retry)) }
-    }
-  }
+  EmptyState(
+    icon, title, null,
+    Modifier.testTag(tag).graphicsLayer {
+      alpha = shown.value
+      translationY = (1 - risen.value) * 8.dp.toPx()
+    }.semantics { liveRegion = LiveRegionMode.Polite },
+    action = onRetry?.let { tr(S.retry) }, actionTag = "retry", onAction = onRetry ?: {},
+  )
 }
 
 private val MOST_WIDTH = 840.dp

@@ -10,6 +10,8 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -26,6 +28,7 @@ import de.opennoodle.gallery.core.model.PhotoList
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -61,7 +64,12 @@ class ListPageTest {
     if (selectable) context = ListPageContext(context.isOnline, context.trashDays, context.trash, open = { opened += it }, actions = { barFor = it })
     else context = ListPageContext(context.isOnline, context.trashDays, context.trash, open = { opened += it })
     val model = ListPageModel(timelines, list.scope, work)
-    compose.setContent { Window { ListPage(list, model, pictures, context, { left++ }) } }
+    compose.setContent {
+      Window {
+        scheme = androidx.compose.material3.MaterialTheme.colorScheme
+        ListPage(list, model, pictures, context, { left++ })
+      }
+    }
     compose.waitForIdle()
   }
 
@@ -136,6 +144,29 @@ class ListPageTest {
     compose.waitForIdle()
     assertEquals(listOf<Mutation>(Mutation.EmptyTrash), mutations.asked)
     compose.onNodeWithText("Permanently deleted 7 assets").assertExists()
+  }
+
+  @Test
+  fun `emptying is red and last in the menu, and asks in red`() {
+    show(PhotoList.Trash, 7)
+    compose.onNodeWithTag("trash-menu").performClick()
+    val restore = compose.onNodeWithTag("restore-all").fetchSemanticsNode().boundsInRoot
+    val empty = compose.onNodeWithTag("empty-trash").fetchSemanticsNode().boundsInRoot
+    assertTrue("$restore above $empty", restore.bottom <= empty.top)
+    val error = scheme.error
+    assertEquals(error, ink(hasText("Empty trash") and hasAnyAncestor(hasTestTag("empty-trash"))))
+    compose.onNodeWithTag("empty-trash").performClick()
+    assertEquals(error, ink(hasAnyAncestor(hasTestTag("confirm")) and hasText("Empty trash")))
+    assertNotEquals(error, ink(hasAnyAncestor(hasTestTag("other")) and hasText("Cancel")))
+  }
+
+  private lateinit var scheme: androidx.compose.material3.ColorScheme
+
+  /** The colour a text is drawn in. */
+  private fun ink(matcher: androidx.compose.ui.test.SemanticsMatcher): androidx.compose.ui.graphics.Color {
+    val results = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+    compose.onNode(matcher, useUnmergedTree = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!(results)
+    return results.single().layoutInput.style.color
   }
 
   @Test

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +39,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.Album
 import de.opennoodle.gallery.core.api.Space
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
+import de.opennoodle.gallery.ui.timeline.SpaceColors
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
@@ -60,7 +61,7 @@ fun albumsShelf(albums: Flow<List<Album>>, pictures: LibraryPictures, all: Route
       items(known.take(SHELF), { it.id.toString() }) { album ->
         val count = tr(S.items_count, "count" to album.photos)
         Column(Modifier.width(if (scope.isWide) 196.dp else 150.dp)) {
-          Card("album:${album.id}", "${album.name}, $count", 26.dp, Modifier.fillMaxWidth().aspectRatio(1f), { scope.open(Route.Album(album.id)) }) {
+          Card("album:${album.id}", "${album.name}, $count", Modifier.fillMaxWidth().aspectRatio(1f), { scope.open(Route.Album(album.id)) }) {
             Cover(album.cover, pictures, Modifier.fillMaxSize())
           }
           Text(album.name, Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -81,16 +82,16 @@ fun spacesShelf(spaces: Flow<List<Space>>, pictures: LibraryPictures, all: Route
       items(known.take(SHELF), { it.id.toString() }) { space ->
         val count = tr(S.items_count, "count" to space.photos)
         Card(
-          "space:${space.id}", "${space.name}, $count", 28.dp,
+          "space:${space.id}", "${space.name}, $count",
           Modifier.size(if (scope.isWide) 340.dp else 276.dp, if (scope.isWide) 208.dp else 172.dp), { scope.open(Route.Space(space.id)) },
         ) {
           Cover(space.cover ?: space.recent.firstOrNull(), pictures, Modifier.fillMaxSize())
-          Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.25f to Color.Transparent, 1f to Color.Black.copy(alpha = .7f))))
+          Box(Modifier.fillMaxSize().background(Brush.verticalGradient(.25f to Color.Transparent, 1f to OnPhoto.scrim)))
           Row(Modifier.align(Alignment.BottomStart).padding(start = 18.dp, end = 14.dp, bottom = 15.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(11.dp).background(Color.White, CircleShape).padding(2.dp).background(spaceColor(space.color), CircleShape))
+            Box(Modifier.size(11.dp).background(OnPhoto.content, CircleShape).padding(2.dp).background(Color(SpaceColors.of(space.color)), CircleShape))
             Column(Modifier.padding(start = 8.dp)) {
-              Text(space.name, color = Color.White, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-              Text(count, color = Color.White.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+              Text(space.name, color = OnPhoto.content, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              Text(count, color = OnPhoto.content.copy(alpha = .85f), style = MaterialTheme.typography.bodyMedium, maxLines = 1)
             }
           }
         }
@@ -100,30 +101,17 @@ fun spacesShelf(spaces: Flow<List<Space>>, pictures: LibraryPictures, all: Route
 }
 
 @Composable
-private fun Card(tag: String, said: String, radius: androidx.compose.ui.unit.Dp, modifier: Modifier, onOpen: () -> Unit, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
+private fun Card(tag: String, said: String, modifier: Modifier, onOpen: () -> Unit, content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) {
   val source = remember { MutableInteractionSource() }
+  val shape = MaterialTheme.shapes.medium
   Box(
-    modifier.testTag(tag).pressed(source, Press.Card).focusRing(source, RoundedCornerShape(radius)).clip(RoundedCornerShape(radius))
+    modifier.testTag(tag).pressed(source, Press.Card).focusRing(source, shape).clip(shape)
       .clickable(source, null, role = Role.Button, onClick = onOpen).clearAndSetSemantics {
         contentDescription = said
         role = Role.Button
       },
     content = content,
   )
-}
-
-/** As the server names it; one this version does not know is the theme's. */
-@Composable
-private fun spaceColor(name: String?): Color = when (name?.lowercase()) {
-  "red" -> Color(0xFFE53935)
-  "orange" -> Color(0xFFFB8C00)
-  "yellow" -> Color(0xFFFDD835)
-  "green" -> Color(0xFF43A047)
-  "blue" -> Color(0xFF1E88E5)
-  "purple" -> Color(0xFF8E24AA)
-  "pink" -> Color(0xFFD81B60)
-  "gray", "grey" -> Color(0xFF757575)
-  else -> MaterialTheme.colorScheme.primary
 }
 
 private const val SHELF = 12

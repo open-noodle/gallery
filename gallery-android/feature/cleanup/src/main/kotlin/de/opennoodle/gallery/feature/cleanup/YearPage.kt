@@ -9,32 +9,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -51,8 +38,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.rest.cleanup.CleanupCalendar
@@ -63,6 +48,13 @@ import de.opennoodle.gallery.core.rest.cleanup.Support
 import de.opennoodle.gallery.core.rest.cleanup.busiestYear
 import de.opennoodle.gallery.core.rest.cleanup.daysIn
 import de.opennoodle.gallery.core.rest.cleanup.rewindMinutes
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.ExperimentalMaterial3Api
+import de.opennoodle.gallery.ui.design.components.LoadingSpinner
+import de.opennoodle.gallery.ui.design.components.MainButton
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.Sheet
+import de.opennoodle.gallery.ui.design.theme.good
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -81,27 +73,26 @@ fun YearPage(hub: CleanupHub, today: Int, month: Int?, pictures: CleanupPictures
   val calendar = (support as? Support.Supported)?.calendar
   var shownMonth by rememberSaveable(month) { mutableStateOf(month) }
   var day by rememberSaveable { mutableStateOf<Int?>(null) }
-  Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-      val locale = LocalStrings.current.locale.locale
-      val m = shownMonth
-      if (m == null) {
-        CleanupBar(onBack, tr(S.cleanup_your_year), calendar?.let { tr(S.cleanup_days_reviewed, "count" to it.daysReviewed) })
-      } else {
-        val days = daysIn(m)
-        val reviewed = calendar?.days?.count { it.monthDay / 100 == m && it.reviewed } ?: 0
-        CleanupBar(onBack, monthName(m, locale), tr(S.cleanup_month_progress, "reviewed" to reviewed, "total" to days, "left" to days - reviewed)) {
-          IconButton({ shownMonth = if (m == 1) 12 else m - 1; day = null }, Modifier.testTag("previous-month")) { Icon(CleanupIcons.Previous, tr(S.previous)) }
-          IconButton({ shownMonth = if (m == 12) 1 else m + 1; day = null }, Modifier.testTag("next-month").graphicsLayer { scaleX = -1f }) { Icon(CleanupIcons.Previous, tr(S.next)) }
-        }
+  val host = remember { SnackbarHostState() }
+  val locale = LocalStrings.current.locale.locale
+  val m = shownMonth
+  val days = m?.let(::daysIn) ?: 0
+  val reviewed = m?.let { calendar?.days?.count { d -> d.monthDay / 100 == it && d.reviewed } } ?: 0
+  CleanupPage(
+    if (m == null) tr(S.cleanup_your_year) else monthName(m, locale), onBack, host,
+    if (m == null) calendar?.let { tr(S.cleanup_days_reviewed, "count" to it.daysReviewed) }
+    else tr(S.cleanup_month_progress, "reviewed" to reviewed, "total" to days, "left" to days - reviewed),
+    actions = {
+      if (m != null) {
+        RoundButton(CleanupIcons.Previous, tr(S.previous), "previous-month") { shownMonth = if (m == 1) 12 else m - 1; day = null }
+        RoundButton(CleanupIcons.Previous, tr(S.next), "next-month", Modifier.graphicsLayer { scaleX = -1f }) { shownMonth = if (m == 12) 1 else m + 1; day = null }
       }
-      when {
-        calendar == null -> Box(Modifier.fillMaxSize(), Alignment.Center) {
-          if (support is Support.Unavailable) Missing(de.opennoodle.gallery.core.model.AppError.Unreachable) { hub.probe() } else CircularProgressIndicator(Modifier.testTag("loading"))
-        }
-        m == null -> Months(calendar, today) { openMonth(it) }
-        else -> MonthDays(calendar, m, today, day, { shownMonth = if (it > 0) (if (m == 12) 1 else m + 1) else (if (m == 1) 12 else m - 1) }) { day = it }
-      }
+    },
+  ) {
+    when {
+      calendar == null -> if (support is Support.Unavailable) Missing(de.opennoodle.gallery.core.model.AppError.Unreachable) { hub.probe() } else LoadingSpinner()
+      m == null -> Months(calendar, today) { openMonth(it) }
+      else -> MonthDays(calendar, m, today, day, { shownMonth = if (it > 0) (if (m == 12) 1 else m + 1) else (if (m == 1) 12 else m - 1) }) { day = it }
     }
   }
   day?.let { d -> if (calendar != null) DaySheet(hub, calendar, d, pictures, { day = null }) { day = null; openRewind(d) } }
@@ -115,8 +106,8 @@ private fun Months(calendar: CleanupCalendar, today: Int, onMonth: (Int) -> Unit
       val reviewed = calendar.days.count { it.monthDay / 100 == m && it.reviewed }
       val current = today / 100 == m
       Column(
-        Modifier.clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
-          .then(if (current) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(18.dp)) else Modifier)
+        Modifier.clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer)
+          .then(if (current) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium) else Modifier)
           .clickable(role = Role.Button) { onMonth(m) }.padding(10.dp).testTag("month:$m"),
         verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
@@ -148,9 +139,8 @@ private fun DaySheet(hub: CleanupHub, calendar: CleanupCalendar, monthDay: Int, 
   val years by produceState<List<RewindYear>?>(null, monthDay) { value = runCatching { hub.yearsOf(monthDay).await() }.getOrNull() }
   val photos by produceState<DayPhotos?>(null, years) { years?.let { y -> value = runCatching { hub.dayPhotos(monthDay, y) }.getOrNull() } }
   val day = calendar.day(monthDay)
-  ModalBottomSheet(onClose, Modifier.semantics { testTagsAsResourceId = true }.testTag("day-sheet")) {
-    Column(Modifier.padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-      Text(dayName(monthDay, long = true), style = MaterialTheme.typography.titleLarge)
+  Sheet(dayName(monthDay, long = true), onClose, Modifier.testTag("day-sheet")) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
       val count = years?.sumOf { it.count } ?: day?.photos ?: 0
       if (count == 0) {
         Text(tr(S.cleanup_banner_empty), Modifier.testTag("day-empty"))
@@ -165,15 +155,16 @@ private fun DaySheet(hub: CleanupHub, calendar: CleanupCalendar, monthDay: Int, 
         )
         if (line.isNotEmpty()) Text(line.joinToString(" "), color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
-      if (day?.reviewed == true) Text(tr(S.cleanup_banner_reviewed), Modifier.testTag("day-reviewed"), color = MaterialTheme.colorScheme.tertiary)
+      if (day?.reviewed == true) Text(tr(S.cleanup_banner_reviewed), Modifier.testTag("day-reviewed"), color = MaterialTheme.colorScheme.good)
       photos?.preview?.takeIf { it.isNotEmpty() }?.let { preview ->
         Row(Modifier.fillMaxWidth().height(84.dp), Arrangement.spacedBy(4.dp)) {
-          for (p in preview) Photo(p, pictures, Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(10.dp)))
+          for (p in preview) Photo(p, pictures, Modifier.weight(1f).fillMaxSize().clip(MaterialTheme.shapes.small))
         }
       }
-      Button(onRewind, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("rewind-day")) {
-        Text(photos?.resume?.let { tr(S.cleanup_resume_position, "decided" to it.decided, "total" to it.total) } ?: tr(S.cleanup_rewind_this_day))
-      }
+      MainButton(
+        photos?.resume?.let { tr(S.cleanup_resume_position, "decided" to it.decided, "total" to it.total) } ?: tr(S.cleanup_rewind_this_day), onRewind,
+        Modifier.padding(top = 6.dp).testTag("rewind-day"),
+      )
     }
   }
 }

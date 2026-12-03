@@ -30,14 +30,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,12 +56,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
@@ -74,13 +70,16 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
-import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.core.api.ServerLink
 import de.opennoodle.gallery.core.api.ServerState
+import androidx.compose.material3.Typography
+import androidx.compose.ui.draw.shadow
+import de.opennoodle.gallery.ui.design.components.Notice
+import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.Avatar
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.Press
@@ -138,7 +137,10 @@ internal val HeaderGap = 24.dp
 
 /** The header's own height, without the status bar. Known before it is drawn, so that pages never move for it. */
 @Composable
-internal fun headerHeight(): Dp = with(LocalDensity.current) { HeaderTop + ((TitleSize.toDp() + LineSize.toDp()) * LINE).coerceAtLeast(60.dp) }
+internal fun headerHeight(): Dp {
+  val type = MaterialTheme.typography
+  return with(LocalDensity.current) { HeaderTop + ((type.titleStyle().fontSize.toDp() + type.lineStyle().fontSize.toDp()) * LINE).coerceAtLeast(60.dp) }
+}
 
 @Composable
 internal fun topInset(): Dp = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
@@ -172,8 +174,8 @@ internal fun Header(
           heading()
         },
       ) {
-        Rolling(title.text, title, TitleSize, FontWeight.Bold, MaterialTheme.colorScheme.onSurface, (-.5).sp)
-        title.line?.let { Rolling(it, title, LineSize, FontWeight.Medium, MaterialTheme.colorScheme.onSurfaceVariant) }
+        Rolling(title.text, title, MaterialTheme.typography.titleStyle(), MaterialTheme.colorScheme.onSurface)
+        title.line?.let { Rolling(it, title, MaterialTheme.typography.lineStyle(), MaterialTheme.colorScheme.onSurfaceVariant) }
       }
       ConnectionMark(connection, onAccount)
       // While photos are on a television, every main bar says so and leads to it (`immich_sliver_app_bar.dart`).
@@ -186,7 +188,8 @@ internal fun Header(
 
 /** One line, as large as it may be and fits. It rolls the way its order goes, and only when the words change. */
 @Composable
-private fun Rolling(text: String, title: TabTitle, size: TextUnit, weight: FontWeight, color: Color, spacing: TextUnit = TextUnit.Unspecified) {
+private fun Rolling(text: String, title: TabTitle, style: TextStyle, color: Color) {
+  val size = style.fontSize
   val policy = LocalMotionPolicy.current
   // Words of the app's language read its way, dates in another one theirs.
   val direction = if (LocalStrings.current.locale.isRightToLeft) TextDirection.ContentOrRtl else TextDirection.ContentOrLtr
@@ -211,9 +214,7 @@ private fun Rolling(text: String, title: TabTitle, size: TextUnit, weight: FontW
   ) {
     BasicText(
       it.text.ifEmpty { " " }, Modifier.fillMaxWidth(),
-      style = LocalTextStyle.current.merge(
-        TextStyle(color = color, fontSize = size, fontWeight = weight, letterSpacing = spacing, lineHeight = LINE.em, textDirection = direction, textAlign = align),
-      ),
+      style = LocalTextStyle.current.merge(style).merge(TextStyle(color = color, lineHeight = LINE.em, textDirection = direction, textAlign = align)),
       maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(size * .5f, size, 1.sp),
     )
   }
@@ -228,7 +229,7 @@ private fun ConnectionMark(connection: Connection, onAccount: () -> Unit) {
       Icon(Icons.CloudOff, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
       Text(
         tr(S.offline), Modifier.padding(start = 5.dp).widthIn(max = 120.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
-        fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
       )
     }
   }
@@ -348,28 +349,20 @@ internal fun ReadOnlyBanner(readOnly: Boolean, modifier: Modifier = Modifier) {
     enter = fadeIn(policy.fade()) + slideInVertically(policy.movement(Spring.ChromeIn)) { -it },
     exit = fadeOut(policy.fade()) + slideOutVertically(policy.movement(Spring.ChromeOut)) { -it },
   ) {
-    Surface(
-      Modifier.padding(horizontal = 20.dp).widthIn(max = 420.dp).testTag("read-only").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
-      RoundedCornerShape(22.dp), MaterialTheme.colorScheme.tertiaryContainer, shadowElevation = 4.dp,
-    ) {
-      Row(Modifier.padding(start = 14.dp, end = 18.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Show, null, Modifier.size(18.dp))
-        Text(said, Modifier.padding(start = 8.dp), fontSize = 13.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium)
-      }
-    }
+    // The banner of the design language, lifted over the page it floats on.
+    Notice(said, Modifier.padding(horizontal = 20.dp).widthIn(max = 420.dp).shadow(4.dp, MaterialTheme.shapes.medium).testTag("read-only"), warning = false)
   }
 }
 
 private val HeaderTop = 8.dp
-private val TitleSize = 32.sp
-private val LineSize = 16.sp
+/** The tab's title and its line: the large title's type, a step larger, and a title's. */
+private fun Typography.titleStyle() = headlineLarge
+private fun Typography.lineStyle() = titleMedium.copy(fontWeight = FontWeight.Medium)
 private const val LINE = 1.2f
 private const val STAYS = 2_000L
 
 @Composable
 private fun CastMark(receiver: String, onCast: () -> Unit) {
   val label = tr(S.casting_to, "name" to de.opennoodle.gallery.core.model.ServerText.line(receiver))
-  androidx.compose.material3.IconButton(onCast, Modifier.testTag("header-cast").semantics { contentDescription = label }) {
-    Icon(Icons.CastConnected, null, tint = MaterialTheme.colorScheme.primary)
-  }
+  RoundButton(Icons.CastConnected, label, "header-cast", tint = MaterialTheme.colorScheme.primary, onClick = onCast)
 }

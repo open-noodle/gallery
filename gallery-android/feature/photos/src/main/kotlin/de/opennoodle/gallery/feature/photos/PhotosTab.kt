@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -42,6 +40,7 @@ import de.opennoodle.gallery.core.backup.TileUpload
 import de.opennoodle.gallery.core.image.Images
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.DisplayGroup
 import de.opennoodle.gallery.ui.design.shell.DisplayOption
@@ -178,7 +177,7 @@ fun PhotosTab(host: TabHost, model: PhotosModel, pictures: PhotosPictures, modif
   val stopSelecting = tr(S.close)
   LaunchedEffect(host, count > 0, chosen) {
     // The bar of the actions has its own.
-    host.actions = if (count == 0 || hooks.actions != null) null else ({ IconButton({ chosen?.clear() }, Modifier.testTag("stop-selecting")) { Icon(Icons.Close, stopSelecting) } })
+    host.actions = if (count == 0 || hooks.actions != null) null else ({ RoundButton(Icons.Close, stopSelecting, "stop-selecting") { chosen?.clear() } })
   }
   DisposableEffect(host) {
     onDispose {

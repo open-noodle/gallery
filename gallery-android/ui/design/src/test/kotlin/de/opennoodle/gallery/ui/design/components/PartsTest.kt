@@ -120,6 +120,21 @@ class PartsTest {
   }
 
   @Test
+  fun `a third choice that throws work away comes first, in red`() {
+    var discarded = 0
+    show { Confirm("3 photos are marked", "Nothing has been applied yet.", "Apply", {}, {}, other = "Keep going", discard = "Discard marks" to { discarded++ }) }
+    val discard = compose.onNodeWithTag("discard").getBoundsInRoot()
+    val other = compose.onNodeWithTag("other").getBoundsInRoot()
+    val confirm = compose.onNodeWithTag("confirm").getBoundsInRoot()
+    assertTrue("$discard before $other", discard.right <= other.left)
+    // Three choices may not fit one line: the verb then goes above, at the end.
+    assertTrue("$other before $confirm", other.right <= confirm.left || confirm.bottom <= other.top && confirm.right >= other.right)
+    assertEquals(scheme.error, compose.onNodeWithText("Discard marks").ink())
+    compose.onNodeWithTag("discard").performClick()
+    assertEquals(1, discarded)
+  }
+
+  @Test
   fun `a destructive confirmation says its verb in red, any other in primary`() {
     var danger by mutableStateOf(true)
     show { Confirm("Delete album?", "It goes for everyone.", "Delete", {}, {}, danger = danger) }
