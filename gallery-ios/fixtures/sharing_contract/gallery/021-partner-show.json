@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "PUT",
+    "path": "/api/partners/00000000-0000-4000-8000-000000000003",
+    "body": {
+      "inTimeline": true
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "email": "eve@test.local",
+      "name": "Eve",
+      "profileImagePath": "",
+      "avatarColor": "primary",
+      "profileChangedAt": "2026-12-01T19:28:38.828162+00:00",
+      "inTimeline": true
+    }
+  }
+}

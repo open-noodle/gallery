@@ -97,6 +97,7 @@ targets:
       - { package: GalleryKit, product: FeaturePeople }
       - { package: GalleryKit, product: FeatureDetails }
       - { package: GalleryKit, product: FeaturePlaces }
+      - { package: GalleryKit, product: FeatureSharing }
       - { package: GalleryKit, product: UIMotion }
       - { package: GalleryKit, product: UITimeline }
       - { package: GalleryKit, product: FeatureAlbums }

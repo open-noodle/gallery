@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/activities",
+    "body": {
+      "albumId": "00000000-0000-4000-8000-000000000009",
+      "assetId": "00000000-0000-4000-8000-000000000004",
+      "type": "like"
+    }
+  },
+  "response": {
+    "status": 400,
+    "body": {
+      "message": "Not found or no activity.create access"
+    }
+  }
+}

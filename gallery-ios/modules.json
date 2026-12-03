@@ -26,7 +26,8 @@
     "FeaturePhotos": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeatureMemories": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
     "FeatureAlbums": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
-    "FeatureSpaces": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"]
+    "FeatureSpaces": ["CoreModel", "CoreAPI", "CoreREST", "GalleryImages", "CoreBackup", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"],
+    "FeatureSharing": ["CoreModel", "CoreAPI", "GalleryStrings", "UIDesign", "UIMotion", "UITimeline"]
   },
   "c": {
     "CSQLite": {
