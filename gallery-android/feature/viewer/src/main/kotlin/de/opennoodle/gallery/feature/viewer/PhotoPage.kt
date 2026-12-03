@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.core.graphics.withSave
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
@@ -269,7 +270,7 @@ internal fun PhotoPage(
       val radius = max(mix(m.corner, 0f, p.coerceIn(0f, 1f)), PULL_CORNER * density * pl)
       drawIntoCanvas { canvas ->
         val native = canvas.nativeCanvas
-        val saved = native.save()
+        native.withSave {
         if (radius > .5f) {
           clip.rewind()
           clip.addRoundRect(dst, radius, radius, Path.Direction.CW)
@@ -285,7 +286,7 @@ internal fun PhotoPage(
           if (o != null && picture.swap.value < 1f) put(native, o, dst, source, paint, alpha)
           put(native, b, dst, source, paint, alpha * if (o != null) picture.swap.value else 1f)
         }
-        native.restoreToCount(saved)
+        }
       }
     }
     if (isCurrent && photo != null) {
