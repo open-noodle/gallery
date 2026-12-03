@@ -82,6 +82,8 @@ class SlideshowOnDeviceTest {
     core.signIn.signOut()
     val server = (core.signIn.find(address) as FindResult.Found).server
     assertEquals(SignInResult.SignedIn, core.signIn.withPassword(server, email, "password"))
+    // Past the first run, with the slideshow's defaults.
+    core.appSettings.change { it.copy(introduced = true, readOnly = false, viewer = it.viewer.copy(slideshow = de.opennoodle.gallery.core.api.SlideshowSettings())) }
     try {
       assertTrue(core.sync.sync())
       val activity = instrumentation.startActivitySync(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as MainActivity

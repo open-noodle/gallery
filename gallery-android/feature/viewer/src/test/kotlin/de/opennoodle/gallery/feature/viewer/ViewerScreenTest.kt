@@ -40,12 +40,13 @@ class ViewerScreenTest {
   private lateinit var scene: Scene
 
   private val casting = FakeCasting()
+  private var clips: ClipSources = ClipSources.None
 
   private fun show(vararg photos: de.opennoodle.gallery.core.api.AssetDetails, open: Long = photos.first().ref.row.low, origin: ViewerOrigin = ViewerOrigin.Main, fromTile: Boolean = true, prepare: Scene.() -> Unit = {}) {
     compose.setContent {
       val scope = rememberCoroutineScope()
       Window {
-        val made = androidx.compose.runtime.remember { Scene(scope, casting).also { scene = it } }
+        val made = androidx.compose.runtime.remember { Scene(scope, casting, clips).also { scene = it } }
         ViewerOverlay(made.stage, { made.covers = it })
       }
     }
@@ -252,6 +253,20 @@ class ViewerScreenTest {
     compose.onNodeWithTag("viewer-pages").performTouchInput { swipeLeft() }
     compose.waitForIdle()
     assertEquals(listOf(row(1), row(2)), casting.shown.map { it.ref.row })
+  }
+
+  @Test
+  fun `while casting a video plays on the television and not here, with its controls`() {
+    val made = FakeClips()
+    clips = made
+    casting.state.value = de.opennoodle.gallery.core.api.CastState(de.opennoodle.gallery.core.api.CastPhase.Connected, de.opennoodle.gallery.core.api.CastReceiver("tv", "Living room"))
+    show(photo(1, kind = AssetKind.Video))
+    compose.waitForIdle()
+    assertEquals(listOf(row(1)), casting.shown.map { it.ref.row })
+    assertTrue("nothing plays here", made.made.isEmpty())
+    compose.onNodeWithTag("viewer-pages").performTouchInput { click(center) }
+    compose.mainClock.advanceTimeBy(1_000)
+    compose.onNodeWithTag("cast-controls").assertIsDisplayed()
   }
 
   @Test
