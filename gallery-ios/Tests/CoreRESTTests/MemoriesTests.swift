@@ -238,7 +238,22 @@ struct LiveMemoriesTests {
         // Of the two that rest, the one that waits for the next day never does for exactly one second here.
         if time == .seconds(1) { return }
         rests.change { $0.append(time) }
-        await withCheckedContinuation { nap in naps.value = nap }
+        // As `Task.sleep`: it ends when its task does, and one nap never takes another's place unwoken.
+        let take: @Sendable () -> CheckedContinuation<Void, Never>? = {
+          var taken: CheckedContinuation<Void, Never>?
+          naps.change { taken = $0; $0 = nil }
+          return taken
+        }
+        await withTaskCancellationHandler {
+          await withCheckedContinuation { nap in
+            var before: CheckedContinuation<Void, Never>?
+            naps.change { before = $0; $0 = nap }
+            before?.resume()
+            if Task.isCancelled { take()?.resume() }
+          }
+        } onCancel: {
+          take()?.resume()
+        }
       }
     )
   }

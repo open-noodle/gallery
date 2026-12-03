@@ -21,7 +21,7 @@ import UITimeline
 
   /// A link of a whole album from its page (17.6). With `space`, an album of that space by one of its owners or editors.
   public static func link(
-    _ book: SharingBook, album: RemoteId, member: AlbumMember?, space: RemoteId? = nil, spaceRole: SpaceRole? = nil
+    _ book: SharingBook, album: RemoteId, member: AlbumRelation?, space: RemoteId? = nil, spaceRole: SpaceRole? = nil
   ) -> NewLinkModel? {
     let viaSpace = space != nil && book.access(.linkSpace, spaceRole: spaceRole).isOffered
     let model = NewLinkModel(
@@ -35,7 +35,7 @@ import UITimeline
   /// An album's activity (28.1), or one photo's in it (28.2). Nil where the album is not shared, or where the viewer is no member
   /// of it (a space's members who see it through the space). Turned off by its owner, what was said stays to read.
   public static func activity(
-    _ book: SharingBook, album: RemoteId, asset: RemoteId? = nil, member: AlbumMember?, isShared: Bool, isActivityEnabled: Bool,
+    _ book: SharingBook, album: RemoteId, asset: RemoteId? = nil, member: AlbumRelation?, isShared: Bool, isActivityEnabled: Bool,
     albumName: String = ""
   ) -> ActivityModel? {
     guard isShared, member != nil else { return nil }

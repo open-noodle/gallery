@@ -84,11 +84,11 @@ public struct ActivityPlace: Hashable, Sendable {
   public let album: RemoteId
   /// Nil for the album's own and its photos' together.
   public let asset: RemoteId?
-  public var member: AlbumMember?
+  public var member: AlbumRelation?
   public var isActivityEnabled: Bool
   public var albumName: String
 
-  public init(album: RemoteId, asset: RemoteId? = nil, member: AlbumMember?, isActivityEnabled: Bool, albumName: String = "") {
+  public init(album: RemoteId, asset: RemoteId? = nil, member: AlbumRelation?, isActivityEnabled: Bool, albumName: String = "") {
     self.album = album
     self.asset = asset
     self.member = member
@@ -116,13 +116,13 @@ struct ActivityKey: Hashable { let album: RemoteId, asset: RemoteId? }
   var strings: Strings { services.strings }
   var viewer: RemoteId? { services.user() }
 
-  func facts(album: AlbumMember? = nil, isActivityEnabled: Bool = true, spaceRole: SpaceRole? = nil) -> SharingFacts {
+  func facts(album: AlbumRelation? = nil, isActivityEnabled: Bool = true, spaceRole: SpaceRole? = nil) -> SharingFacts {
     SharingFacts(
       viewer: viewer, isOnline: !services.isOffline(), isReadOnly: services.isReadOnly(), album: album,
       isActivityEnabled: isActivityEnabled, spaceRole: spaceRole)
   }
 
-  func access(_ operation: SharingOperation, album: AlbumMember? = nil, spaceRole: SpaceRole? = nil) -> SharingAccess {
+  func access(_ operation: SharingOperation, album: AlbumRelation? = nil, spaceRole: SpaceRole? = nil) -> SharingAccess {
     sharingAccess(operation, facts(album: album, spaceRole: spaceRole))
   }
 

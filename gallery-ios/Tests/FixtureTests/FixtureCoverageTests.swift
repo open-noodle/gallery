@@ -153,7 +153,7 @@ struct FixtureCoverageTests {
     }.joined()
     for (folder, test) in contracts {
       #expect(files.contains { $0.hasPrefix(folder) }, "\(folder)")
-      #expect(replayed.contains("struct \(test)") && replayed.contains("gallery-ios/fixtures/\(folder)"), "\(test)")
+      #expect(replayed.contains("struct \(test)") && replayed.contains("fixtures/\(folder)"), "\(test)")
     }
     #expect(files.filter { $0.hasPrefix("sharing_contract/") }.count == 3 * 42)
   }

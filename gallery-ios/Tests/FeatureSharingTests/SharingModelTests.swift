@@ -342,7 +342,7 @@ import UITimeline
 
   // MARK: Activity (28)
 
-  func place(_ member: AlbumMember? = .viewer, asset: RemoteId? = nil, enabled: Bool = true) -> ActivityPlace {
+  func place(_ member: AlbumRelation? = .viewer, asset: RemoteId? = nil, enabled: Bool = true) -> ActivityPlace {
     ActivityPlace(album: Self.album, asset: asset, member: member, isActivityEnabled: enabled)
   }
 

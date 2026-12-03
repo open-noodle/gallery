@@ -10,7 +10,7 @@ import Observation
   /// The viewer's role in the space it is made from.
   public let spaceRole: SpaceRole?
   /// How the viewer belongs to the album it is made of.
-  public let albumMember: AlbumMember?
+  public let albumMember: AlbumRelation?
   public var options = LinkOptions()
   private(set) var isBusy = false
   private(set) var error: AppError?
@@ -19,7 +19,7 @@ import Observation
   /// Made, but the server's address cannot be had.
   private(set) var madeWithoutAddress = false
 
-  public init(_ book: SharingBook, draft: LinkDraft, spaceRole: SpaceRole? = nil, albumMember: AlbumMember? = nil) {
+  public init(_ book: SharingBook, draft: LinkDraft, spaceRole: SpaceRole? = nil, albumMember: AlbumRelation? = nil) {
     self.book = book
     self.draft = draft
     self.spaceRole = spaceRole

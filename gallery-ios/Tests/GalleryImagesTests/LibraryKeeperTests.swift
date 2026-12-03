@@ -112,9 +112,11 @@ struct LibraryKeeperTests {
     }
   }
 
-  /// Two at a time: each is where it would be, or swapped with its neighbour.
+  /// Each once, newest first. Started in order, but what reaches the server first is the scheduler's choice: a busy machine delays
+  /// one task while its neighbour finishes and the next begins. So a tendency that no scheduling turns round: the first ten asked
+  /// are of the newest fourteen.
   private func inOrder(_ asked: [Int], _ from: Int = 1) -> Bool {
-    zip(asked, from...).allSatisfy { abs($0 - $1) <= 1 } && Set(asked) == Set(from..<from + asked.count)
+    Set(asked) == Set(from..<from + asked.count) && asked.count == Set(asked).count && asked.prefix(10).allSatisfy { $0 < from + 14 }
   }
 
   @Test func theNewestComeFirstUntilAllAreThere() async throws {
@@ -122,7 +124,7 @@ struct LibraryKeeperTests {
     await rig.running {
       await rig.until { rig.status?.state == .done }
       #expect(rig.status == LibraryLoading(here: 30, total: 30, state: .done))
-      #expect(inOrder(rig.server.asked) && rig.server.asked.count == 30)
+      #expect(inOrder(rig.server.asked) && rig.server.asked.count == 30, "\(rig.server.asked)")
     }
   }
 

@@ -19,7 +19,7 @@ public enum SharingOperation: String, CaseIterable, Sendable {
 }
 
 /// How the viewer belongs to an album: its owner or one it is shared with. Nil for anyone else, a space's members included.
-public enum AlbumMember: String, CaseIterable, Sendable {
+public enum AlbumRelation: String, CaseIterable, Sendable {
   case owner, editor, viewer
 }
 
@@ -46,12 +46,12 @@ public struct SharingFacts: Hashable, Sendable {
   public var isOnline: Bool
   /// 12.5.
   public var isReadOnly: Bool
-  public var album: AlbumMember?
+  public var album: AlbumRelation?
   public var isActivityEnabled: Bool
   public var spaceRole: SpaceRole?
 
   public init(
-    viewer: RemoteId?, isLinkVisitor: Bool = false, isOnline: Bool = true, isReadOnly: Bool = false, album: AlbumMember? = nil,
+    viewer: RemoteId?, isLinkVisitor: Bool = false, isOnline: Bool = true, isReadOnly: Bool = false, album: AlbumRelation? = nil,
     isActivityEnabled: Bool = true, spaceRole: SpaceRole? = nil
   ) {
     self.viewer = viewer
