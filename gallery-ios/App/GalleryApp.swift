@@ -6,7 +6,9 @@ import CoreREST
 import FeatureConnect
 import FeatureSettings
 import FeatureShell
+import ShareHandOver
 import SwiftUI
+import Synchronization
 import UIDesign
 import UIMotion
 
@@ -96,6 +98,7 @@ private struct ReadyView: View {
   @State private var pending = PendingLink()
   @State private var settingsPath: [Route]?
   @State private var isShowingWhatsNew = false
+  @State private var sharing: SharingWiring
   @SceneStorage("connect") private var savedConnect = ""
   @SceneStorage("main") private var savedMain = ""
   @SceneStorage("link") private var savedLink = ""
@@ -108,6 +111,7 @@ private struct ReadyView: View {
     _link = State(initialValue: core.connection.link.value)
     _hasSpaces = State(initialValue: core.facts.state.value.capabilities.contains(.sharedSpaces))
     _look = State(initialValue: core.appSettings.value)
+    _sharing = State(initialValue: SharingWiring(core))
   }
 
   private var active: Session? { if case let .active(session) = session { session } else { nil } }
@@ -144,6 +148,7 @@ private struct ReadyView: View {
     .environment(\.accent, accent)
     .environment(\.isColorful, look.colorful)
     .onAppear {
+      sharing.start()
       if !savedLink.isEmpty { receive(savedLink) }
       makeConnect()
       makeMain()
@@ -158,8 +163,15 @@ private struct ReadyView: View {
       if main != nil, WhatsNew.decide(core.appSettings, signedInNow: false) { isShowingWhatsNew = true }
     }
     .sheet(isPresented: $isShowingWhatsNew) { WhatsNewSheet().modifier(Look(accent: accent, settings: look)) }
+    // What was opened in the app, and what was shared and failed (31).
+    .sheet(isPresented: Binding { sharing.isShowing && !isShowingWhatsNew } set: { if !$0 { sharing.dismissed() } }) {
+      SharePage(model: sharing.page, strings: language.strings).modifier(Look(accent: accent, settings: look))
+    }
     .onChange(of: language.locale) { makeMain(again: true) }
-    .onOpenURL { receive($0.absoluteString) }
+    .onOpenURL { url in
+      // "Open in" hands over a file; everything else is a link.
+      if url.isFileURL { sharing.open(url) } else { receive(url.absoluteString) }
+    }
     .task { for await now in core.sessions.state.values() { session = now } }
     .task { for await now in core.connection.link.values() { link = now } }
     .task { for await now in core.facts.state.values() { hasSpaces = now.capabilities.contains(.sharedSpaces) } }
@@ -195,7 +207,7 @@ private struct ReadyView: View {
   }
 
   private func receive(_ link: String) {
-    if let route = pending.receive(link, signedIn: active != nil) { follow(route) }
+    if let route = pending.receive(link, signedIn: active != nil, server: core.sessions.secret?.endpoint) { follow(route) }
     savedLink = pending.waiting == nil ? "" : link
   }
 
@@ -206,6 +218,14 @@ private struct ReadyView: View {
       .syncStatus, .whatsNew:
       settingsPath = [route]
     case let .memory(id): if let main { Task { await main.features.memories.follow(id) } }
+    case let .asset(id, album): main?.features.openLinked(id, album: album)
+    // Only where the album has its activity on (e).
+    case let .albumActivity(id):
+      if let main {
+        Task {
+          if await main.features.album(id)?.album.isActivityEnabled == true { main.nav.open(route) }
+        }
+      }
     default: if Registry.hasPage(route) { main?.nav.open(route) }
     }
   }
@@ -223,17 +243,38 @@ private struct Look: ViewModifier {
   }
 }
 
-/// What the system tells the app outside its scene: a background session's uploads ended while it was not running.
+/// What the system tells the app outside its scene: a background session's uploads ended while it was not running, the
+/// backup's or a share's (31.1).
 final class AppDelegate: NSObject, UIApplicationDelegate {
   private nonisolated static let uploads = Slot<SystemBackgroundUploads>()
   private nonisolated static let waiting = Slot<@Sendable () -> Void>()
+  private nonisolated static let shared = Slot<SharedUploads>()
+  private nonisolated static let sharesWaiting = Mutex<[(String, @Sendable () -> Void)]>([])
 
   func application(
     _ application: UIApplication, handleEventsForBackgroundURLSession identifier: String, completionHandler: @escaping () -> Void
   ) {
     nonisolated(unsafe) let handler = completionHandler
     let done: @Sendable () -> Void = { DispatchQueue.main.async { handler() } }
+    if let share = ShareSender.share(of: identifier, Bundle.main.bundleIdentifier ?? "") {
+      if let shared = Self.shared.value {
+        Task { await shared.woken(share, done) }
+      } else {
+        Self.sharesWaiting.withLock { $0.append((share, done)) }
+      }
+      return
+    }
     if let uploads = Self.uploads.value { uploads.woken(done) } else { Self.waiting.set(done) }
+  }
+
+  /// Once the core is up: what woke the app for a share before is taken up now.
+  nonisolated static func connect(_ shared: SharedUploads) {
+    Self.shared.set(shared)
+    let waiting = sharesWaiting.withLock { waiting in
+      defer { waiting = [] }
+      return waiting
+    }
+    for (share, done) in waiting { Task { await shared.woken(share, done) } }
   }
 
   /// Once the core is up. What woke the app before is answered by the uploads now.

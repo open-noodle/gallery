@@ -18,7 +18,8 @@ targets:
   GalleryPreview:
     type: application
     platform: iOS
-    sources: [App]
+    # The upload page is the share extension's too (31.2).
+    sources: [App, Extensions/Share/SharePage.swift]
     dependencies:
       - { package: GalleryKit, product: CoreModel }
       - { package: GalleryKit, product: CoreAPI }
@@ -51,8 +52,10 @@ targets:
       - { package: GalleryKit, product: UIDesign }
       - { package: GalleryKit, product: UIMotion }
       - { package: GalleryKit, product: UITimeline }
+      - { package: GalleryKit, product: ShareHandOver }
       # The extensions are built by the Extensions scheme and embedded by the slice that gives them something to do
-      # (35 widgets, 31 share, 9c background upload): an empty widget or share entry would be visible to the user.
+      # (35 widgets, 9c background upload): an empty widget would be visible to the user. Share is 31's.
+      - { target: Share }
     info:
       path: App/Info.plist
       properties:
@@ -93,6 +96,13 @@ targets:
         # Self-hosted servers are often plain http at home (spec 2.6, 4.6). The app warns before credentials go over it.
         NSAppTransportSecurity: { NSAllowsArbitraryLoads: true }
         CFBundleURLTypes: [{ CFBundleURLName: Deep link, CFBundleURLSchemes: [noodle-gallery-preview] }]
+        # "Open in" for photos and videos (31.2). The system hands the app a copy, which the upload page takes.
+        CFBundleDocumentTypes:
+          - { CFBundleTypeName: Image, CFBundleTypeRole: Viewer, LSHandlerRank: Alternate, LSItemContentTypes: [public.image] }
+          - { CFBundleTypeName: Movie, CFBundleTypeRole: Viewer, LSHandlerRank: Alternate, LSItemContentTypes: [public.movie] }
+        LSSupportsOpeningDocumentsInPlace: false
+        # Where the share extension leaves what was shared, and the grant it is given (31.1).
+        AppGroup: $(GROUP_ID)
         # Background backup (9b): FeatureBackup's SystemBackground.suffixes behind the bundle identifier.
         UIBackgroundModes: [fetch, processing]
         BGTaskSchedulerPermittedIdentifiers:
@@ -185,11 +195,21 @@ targets:
     type: app-extension
     platform: iOS
     sources: [Extensions/Share]
-    dependencies: [{ package: GalleryKit, product: CoreModel }]
+    # Its texts are the app's, in every language the app has (4.11).
+    dependencies:
+      - { package: GalleryKit, product: CoreModel }
+      - { package: GalleryKit, product: CoreHTTP }
+      - { package: GalleryKit, product: ShareHandOver }
+      - { package: GalleryKit, product: GalleryStrings }
     info:
       path: Extensions/Share/Info.plist
       properties:
         CFBundleDisplayName: Gallery Preview
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        AppGroup: $(GROUP_ID)
+        AppIdentifier: $(APP_ID)
+        CFBundleLocalizations: [en, ar, eu, be, bn, pt-BR, bg, ca, yue-Hant, zh-Hans, zh-Hant, hr, cs, da, nl, en-GB, et, fil, tl, fi, fr, gl, de, el, he, hi, hu, id, it, ja, kab, kxm, ko, lv, lt, lmo, mn, mi, ne, nb-NO, pl, pt, ro, ru, sr-Cyrl, sr-Latn, sk, sl, es, swg, sw, sv, ta, te, th, tr, uk, vi]
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ShareViewController

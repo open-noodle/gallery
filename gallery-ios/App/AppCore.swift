@@ -12,6 +12,7 @@ import FeatureSettings
 import Foundation
 import GalleryPhotos
 import GalleryStrings
+import ShareHandOver
 import Synchronization
 import UIKit
 
@@ -93,6 +94,11 @@ final class AppCore: Sendable {
   let backup: BackupEngine
   let system: SystemBackground
   let background: BackgroundBackup
+  /// Share extension and "Open in" (31).
+  let sharingParts: SharingParts
+  let shared: SharedUploads
+  let shareGrants: ShareGrantKeeper
+  let foreground: LiveValue<Bool>
   private let foregroundBackup: ForegroundBackup
   private let costs = NetworkCosts()
 
@@ -127,12 +133,15 @@ final class AppCore: Sendable {
     self.log = log
     network = base.network
     // Made once the connection is: its hook is the session manager's from the start.
-    let downloading = Slot<PhotoDownloads>(), handing = Slot<SystemBackgroundUploads>()
+    let downloading = Slot<PhotoDownloads>(), handing = Slot<SystemBackgroundUploads>(), sharing = Slot<SharedUploads>()
+    let sharingParts = SharingParts()
+    self.sharingParts = sharingParts
+    foreground = base.foreground.isUp
     let hooks = [
       clearSyncedData(db, cache), caches.hook, SessionEndHook { _, _ in try cookies.clear() },
       SessionEndHook { try await downloading.value?.hook.onEnd($0, $1) }, endBackup(journal),
       SessionEndHook { account, end in if let uploads = handing.value { try await endHandedOver(journal, uploads).onEnd(account, end) } },
-      clearCleanupMarks(AppBase.cleanupFolder),
+      clearCleanupMarks(AppBase.cleanupFolder), sharingParts.hook(sharing),
     ]
     do {
       sessions = try await SessionManager.restore(store, hooks: hooks) { log.error("session", "end hook", $0) }
@@ -218,12 +227,25 @@ final class AppCore: Sendable {
     self.background = background
     system = base.system
     foregroundBackup = ForegroundBackup(backup, sessions, foreground: base.foreground.isUp) { await background.tookOver() }
+    let app = Bundle.main.bundleIdentifier ?? "gallery", inbox = sharingParts.inbox, group = sharingParts.group
+    let shared = SharedUploads(backup, inbox) { share, onEnded in
+      group == nil ? nil : ShareSender(base: app, share: share, group: group, inbox: inbox, onEnded: { _ in onEnded() })
+    }
+    sharing.set(shared)
+    self.shared = shared
+    shareGrants = ShareGrantKeeper(ShareGrantKeeper.Parts(
+      grants: sharingParts.grants, engine: backup, secret: { sessions.secret }, canSend: { group != nil && uploads.canSend($0) },
+      headers: { stored.headers(for: $0) },
+      language: { (UserDefaults.standard.persistentDomain(forName: app)?["AppleLanguages"] as? [String])?.first },
+      name: "\(AppBase.name) share"
+    ))
     library.start(connection.link, appSettings)
     await backup.start()
     background.start()
     foregroundBackup.start()
     base.system.attach(background)
     AppDelegate.connect(uploads)
+    AppDelegate.connect(shared)
     if case let .active(session) = sessions.state.value { Task { [downloads] in await downloads.begin(session) } }
   }
 }
