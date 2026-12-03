@@ -2012,6 +2012,8 @@
   "viewer_backed_up": "已备份",
   "viewer_full_size_not_here": "此设备上没有完整尺寸",
   "viewer_in_icloud": "在 iCloud 中",
+  "viewer_live_text": "实况文本",
+  "viewer_live_text_description": "选择、拷贝、翻译和查询照片中的文字。在此设备上识别，从不用于锁定文件夹。",
   "viewer_not_backed_up": "尚未备份",
   "viewer_not_here": "不在此设备上",
   "viewer_photo_unreadable": "无法显示此照片",

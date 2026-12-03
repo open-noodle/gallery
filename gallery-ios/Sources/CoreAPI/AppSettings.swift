@@ -64,6 +64,8 @@ public struct AppSettings: Hashable, Sendable {
   public var dataSaver = true
   /// Videos start muted until the sound button is used; otherwise they follow the silent switch (spec 4.7).
   public var videosStartMuted = false
+  /// Live Text on photos (40.3). Flutter has none; on, as in the system's Photos app.
+  public var liveText = true
 
   /// Offers the troubleshooting page of a photo (23.5); off, as in the Flutter app.
   public var troubleshooting = false
@@ -78,7 +80,7 @@ extension AppSettings: Codable {
     case theme, accent, colorful, haptics, spacesInBar, readOnly, libraryView, dayHeadings, density, preferRemote
     case storageIndicator, spaceBadges, thumbnailLimit, previewLimit, albumSort, albumSortReverse, albumGrid, spaceSort, spaceSortReverse
     case spaceAlbumSort, spaceAlbumSortReverse, cleanupPrefs
-    case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted
+    case loadOriginal, tapToNavigate, autoplay, loopVideos, originalVideo, dataSaver, videosStartMuted, liveText
     case troubleshooting, whatsNewSeen
   }
 
@@ -115,6 +117,7 @@ extension AppSettings: Codable {
     originalVideo = read(.originalVideo, standard.originalVideo)
     dataSaver = read(.dataSaver, standard.dataSaver)
     videosStartMuted = read(.videosStartMuted, standard.videosStartMuted)
+    liveText = read(.liveText, standard.liveText)
     troubleshooting = read(.troubleshooting, standard.troubleshooting)
     // What's new takes a release it cannot read as none seen.
     whatsNewSeen = read(.whatsNewSeen, standard.whatsNewSeen)
@@ -151,6 +154,7 @@ extension AppSettings: Codable {
     try box.encode(originalVideo, forKey: .originalVideo)
     try box.encode(dataSaver, forKey: .dataSaver)
     try box.encode(videosStartMuted, forKey: .videosStartMuted)
+    try box.encode(liveText, forKey: .liveText)
     try box.encode(troubleshooting, forKey: .troubleshooting)
     try box.encodeIfPresent(whatsNewSeen, forKey: .whatsNewSeen)
   }
@@ -168,6 +172,7 @@ extension AppSettings {
     viewer.dataSaver = dataSaver
     viewer.preferRemote = preferRemote
     viewer.startsMuted = videosStartMuted
+    viewer.liveText = liveText
     return viewer
   }
 }

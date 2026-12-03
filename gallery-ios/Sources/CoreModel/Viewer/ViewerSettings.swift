@@ -11,5 +11,7 @@ public struct ViewerSettings: Hashable, Codable, Sendable {
   public var preferRemote = false
   /// Videos are muted until the sound button is used, instead of following the silent switch.
   public var startsMuted = false
+  /// Apple's text recognition on the photo in front (40); on, as in the system's Photos app.
+  public var liveText = true
   public init() {}
 }

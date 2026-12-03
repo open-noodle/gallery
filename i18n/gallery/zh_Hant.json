@@ -2008,6 +2008,8 @@
   "viewer_backed_up": "已備份",
   "viewer_full_size_not_here": "此裝置上沒有完整尺寸",
   "viewer_in_icloud": "在 iCloud 中",
+  "viewer_live_text": "原況文字",
+  "viewer_live_text_description": "選取、拷貝、翻譯和查詢照片中的文字。在此裝置上辨識，絕不用於已上鎖的資料夾。",
   "viewer_not_backed_up": "尚未備份",
   "viewer_not_here": "不在此裝置上",
   "viewer_photo_unreadable": "無法顯示此照片",

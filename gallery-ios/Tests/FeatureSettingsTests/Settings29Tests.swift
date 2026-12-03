@@ -326,4 +326,12 @@ struct ClearImagesTests {
     form.binding(\.autoplay).wrappedValue = false
     #expect(!settings.value.viewer.autoplay && settings.value.viewer.tapToNavigate && settings.value.viewer.startsMuted)
   }
+
+  /// 40.3: Live Text's switch is on to start and the viewer reads it at the next photo.
+  @Test func liveTextsSwitchCountsAtOnce() {
+    let settings = AppSettingsPort(Store()), form = SettingsForm(settings)
+    #expect(form.binding(\.liveText).wrappedValue && settings.value.viewer.liveText)
+    form.binding(\.liveText).wrappedValue = false
+    #expect(!settings.value.liveText && !settings.value.viewer.liveText)
+  }
 }

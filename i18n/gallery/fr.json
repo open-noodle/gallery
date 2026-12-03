@@ -1996,6 +1996,8 @@
   "viewer_backed_up": "Sauvegardé",
   "viewer_full_size_not_here": "Taille réelle absente de cet appareil",
   "viewer_in_icloud": "Dans iCloud",
+  "viewer_live_text": "Texte en direct",
+  "viewer_live_text_description": "Sélectionnez, copiez, traduisez et recherchez le texte des photos. Reconnu sur cet appareil, jamais dans le dossier verrouillé.",
   "viewer_not_backed_up": "Pas encore sauvegardé",
   "viewer_not_here": "Absent de cet appareil",
   "viewer_photo_unreadable": "Cette photo ne peut pas être affichée",

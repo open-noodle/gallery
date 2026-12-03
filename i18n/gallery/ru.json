@@ -1995,6 +1995,8 @@
   "viewer_backed_up": "Резервная копия создана",
   "viewer_full_size_not_here": "Полного размера нет на этом устройстве",
   "viewer_in_icloud": "В iCloud",
+  "viewer_live_text": "Живой текст",
+  "viewer_live_text_description": "Выделяйте, копируйте, переводите и ищите текст на фото. Распознаётся на этом устройстве, никогда в личной папке.",
   "viewer_not_backed_up": "Резервной копии пока нет",
   "viewer_not_here": "Нет на этом устройстве",
   "viewer_photo_unreadable": "Невозможно показать это фото",
