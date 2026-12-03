@@ -102,6 +102,9 @@ interface FolderLists {
   /** The photos lying in [folder] itself, by the [Folder.serverPath]. */
   fun photos(folder: String): ServerList<List<RemoteId>>
 
+  /** What sync brought may have moved photos: those somebody looks at are read again (folder_provider_test.dart). */
+  fun again()
+
   companion object {
     /** Every list of folders: what sync brings may have moved photos into or out of any of them. */
     const val TOPIC = "folders"

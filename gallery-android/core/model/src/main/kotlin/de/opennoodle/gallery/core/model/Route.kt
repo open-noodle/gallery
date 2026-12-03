@@ -140,6 +140,10 @@ sealed interface Route {
   @Serializable
   data class Partner(val user: RemoteId) : Route
 
+  /** A folder of the server's, by its parts joined by `/`; empty is all of them. */
+  @Serializable
+  data class Folder(val path: String = "") : Route
+
   /** Photos behind the PIN, or the question for it. No link leads here, and nobody is taken back to what was open. */
   @Serializable
   data object LockedFolder : Route

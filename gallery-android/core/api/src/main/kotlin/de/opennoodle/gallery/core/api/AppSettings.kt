@@ -28,6 +28,8 @@ data class AppSettings(
   val map: MapSettings = MapSettings(),
   /** Android says whether it may ask for the location, but not whether it was ever asked. */
   val askedForLocation: Boolean = false,
+  /** Of the folders view; Flutter starts there each time and does not keep it. */
+  val folderOrder: FolderOrder = FolderOrder.Ascending,
 )
 
 /** How photos are laid out and marked. */
