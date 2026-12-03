@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/view/folder",
+    "query": {
+      "path": "/"
+    }
+  },
+  "response": {
+    "status": 200,
+    "body": []
+  }
+}

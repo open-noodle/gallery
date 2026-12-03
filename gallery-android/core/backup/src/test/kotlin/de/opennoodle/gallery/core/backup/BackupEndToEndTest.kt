@@ -177,6 +177,8 @@ class BackupEndToEndTest(private val variant: String, port: Int) {
     return totals()
   }
 
+  private val TRIPS = "Pictures/Trips/"
+
   private fun done(uploaded: Int, result: RunResult) = assertEquals("$variant $result", Stop.Done to uploaded, result.stop to result.uploaded)
 
   @Test
@@ -250,6 +252,81 @@ class BackupEndToEndTest(private val variant: String, port: Int) {
       assertEquals(1, settle().backedUp)
       assertTrue(id != me.find(photo.data).text("assetId"))
     }
+  }
+
+  /** The names of the user's own albums, each with how many there are of it and what is in it. */
+  private fun Api.albums(): Map<String, List<Set<String>>> = call("GET", "/albums")!!.jsonArray.map { it.jsonObject }.filter { album -> album.getValue("albumUsers").jsonArray.any { it.jsonObject["role"]?.jsonPrimitive?.content == "owner" && it.jsonObject.getValue("user").text("id") == userId } }
+    .groupBy({ it.text("albumName") }) { album -> albumAssets(album.text("id")) }
+
+  private fun Api.albumAssets(id: String): Set<String> =
+    call("POST", "/search/metadata", data("albumIds" to ids(id), "size" to 1000))!!.jsonObject.getValue("assets").jsonObject.getValue("items").jsonArray
+      .map { it.text("originalFileName") }.toSet()
+
+  @Test
+  fun `device albums go into server albums of their names, once, and what the user took out stays out`() {
+    val me = newUser()
+    val byHand = me.id(me.upload(png(), "by hand.png"))
+    me.call("POST", "/albums", data("albumName" to "Trips", "assetIds" to me.ids(byHand)))
+    app(me) {
+      choose(TRIPS)
+      engine.choose(account, BackupSettings(true, syncAlbums = true))
+      add("a.png", folder = TRIPS)
+      add("b.png", folder = TRIPS)
+      val elsewhere = add("elsewhere.png", folder = TRIPS)
+      me.id(me.upload(elsewhere.data, "elsewhere.png"))
+      add("c.png")
+      done(3, backUp())
+      settle()
+      engine.organize()
+      assertEquals("$variant", mapOf("Trips" to listOf(setOf("by hand.png", "a.png", "b.png", "elsewhere.png")), "Camera" to listOf(setOf("c.png"))), me.albums())
+      val trips = me.call("GET", "/albums")!!.jsonArray.map { it.jsonObject }.single { it.text("albumName") == "Trips" }.text("id")
+      me.call("DELETE", "/albums/$trips/assets", data("ids" to me.ids(me.find(install.phone.files.single { it.name == "a.png" }.data).text("assetId"))))
+      assertEquals(Organized.Done(0), engine.organize())
+      assertEquals(setOf("by hand.png", "b.png", "elsewhere.png"), me.albums().getValue("Trips").single())
+      me.call("DELETE", "/albums/$trips")
+      add("d.png", folder = TRIPS)
+      done(1, backUp())
+      assertEquals(Organized.Done(0), engine.organize())
+      assertNull(me.albums()["Trips"])
+      assertEquals(Organized.Done(4), engine.organize(relink = true))
+      assertEquals(listOf(setOf("a.png", "b.png", "elsewhere.png", "d.png")), me.albums()["Trips"])
+    }
+  }
+
+  @Test
+  fun `two phones that begin at once make one album`() {
+    val me = newUser()
+    val other = Install(folder.newFolder()).also { it.phone.now = 1_800_000_000 }
+    runBlocking {
+      val apps = listOf(install, other).map { App(it, address.toHttpUrl(), limits = UploadLimits(parallel = 3)) }
+      try {
+        for ((i, app) in apps.withIndex()) {
+          app.signIn(AccountKey(RemoteId.parse(me.userId)!!, "here"), login(me.call("GET", "/users/me").text("email")).token!!)
+          app.turn(true)
+          app.choose(TRIPS)
+          app.engine.choose(app.account, BackupSettings(true, syncAlbums = true))
+          app.phone.now++
+          app.phone.add("$i.png", TRIPS).also { it.bytes = png() }
+          app.index()
+          app.syncs()
+        }
+        // Both have looked for the album before either makes it.
+        val both = CompletableDeferred<Unit>()
+        var waiting = 2
+        for (app in apps) app.onStep = { step ->
+          if (step == "create album: before") {
+            if (synchronized(both) { --waiting } == 0) both.complete(Unit)
+            withTimeout(30_000) { both.await() }
+          }
+        }
+        withTimeout(120_000) { coroutineScope { apps.map { async { it.run() } }.forEach { it.await() } } }
+        assertTrue("both made one", both.isCompleted)
+        for (app in apps) app.engine.organize()
+      } finally {
+        apps.forEach { it.close() }
+      }
+    }
+    assertEquals("$variant", mapOf("Trips" to listOf(setOf("0.png", "1.png"))), me.albums())
   }
 
   private suspend fun App.verified() = settle().let { (engine.verify() as VerifyOutcome.Checked).result.also { assertFalse("$variant", it.resynced) }.counts }

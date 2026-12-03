@@ -26,8 +26,10 @@ dependencies {
 tasks.test {
   systemProperty("gallery.contracts", layout.settingsDirectory.dir("contracts").asFile.path)
   inputs.dir(layout.settingsDirectory.dir("contracts"))
-  // The search contracts the Flutter app was recorded against.
-  val shared = layout.settingsDirectory.dir("../mobile/test/fixtures").asFile
-  systemProperty("gallery.contracts.dir", shared.path)
-  inputs.dir(shared).withPropertyName("sharedContracts")
+  // What the real server answered Library Cleanup, recorded for the Flutter app and replayed here.
+  val recorded = layout.settingsDirectory.dir("../mobile/test/fixtures/cleanup_contract")
+  systemProperty("gallery.contracts.dir", recorded.asFile.parentFile.path)
+  inputs.dir(recorded)
+  // And the search contracts.
+  inputs.dir(recorded.dir("../search_contract")).withPropertyName("searchContracts")
 }

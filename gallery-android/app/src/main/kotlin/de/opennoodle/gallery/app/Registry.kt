@@ -4,6 +4,8 @@ import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
 import de.opennoodle.gallery.feature.collections.albums.AlbumsTab
 import de.opennoodle.gallery.feature.collections.spaces.SpacesTab
+import de.opennoodle.gallery.feature.cleanup.cleanupRows
+import de.opennoodle.gallery.feature.folders.folderRows
 import de.opennoodle.gallery.feature.locked.lockedRows
 import de.opennoodle.gallery.feature.memories.memoryRows
 import de.opennoodle.gallery.feature.photos.PhotosTab
@@ -32,7 +34,9 @@ object Registry {
 
   /** Rows of Library's quiet group, in their order. */
   fun library(core: AppCore): List<LibraryRows> = listOf(
-    lockedRows(core.facts.state.map { it.capabilities() }.distinctUntilChanged()), placesRows(core.mapServer), memoryRows(core.collections.memories), sharingRows(core.collections.partners, core.sharingPictures))
+    lockedRows(core.facts.state.map { it.capabilities() }.distinctUntilChanged()), placesRows(core.mapServer), memoryRows(core.collections.memories), sharingRows(core.collections.partners, core.sharingPictures),
+    folderRows(), cleanupRows(core.cleanup) { cleanupToday(java.time.ZoneId.systemDefault()) },
+  )
 
   /** Slice 21: Photos search from the dock, over whatever tab is shown. */
   fun search(core: () -> AppCore, model: MainViewModel): SearchPage = SearchPage { host -> PhotosSearch(core(), model, host) }
@@ -50,6 +54,8 @@ object Registry {
     Route.Places, is Route.Place, is Route.Map -> true
     Route.Memories, is Route.Memory -> true
     is Route.Search -> true
+    is Route.Folder -> true
+    Route.Cleanup, is Route.CleanupRewind, is Route.CleanupQueue, is Route.CleanupYear -> true
     is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos -> true
     Route.Connect, is Route.Asset -> false
   }

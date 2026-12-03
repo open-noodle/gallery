@@ -35,6 +35,7 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 | `GNA_PORT_OFFSET=… tools/record_sharing.py` | the same about shared links, partners and activity: `contracts/sharing` |
 | `GNA_SET=… GNA_PORT_OFFSET=… tools/record_people.py` | the same of people, whom it makes itself: `contracts/people` |
 | `GNA_SET=… GNA_PORT_OFFSET=… tools/record_locked.py` | the same about PIN, elevation and locked photos: `contracts/locked` |
+| `GNA_SET=… GNA_PORT_OFFSET=… tools/record_folders.py` | the same of folders and their photos: `contracts/folders` |
 | `./gradlew :core:device:test -Psequences=3000` | more random sequences of what can happen to a phone |
 | `./gradlew :core:device:test --tests '*BenchmarkTest*' -Pbenchmark` | a scan of 50,000 |
 | `tools/compare-flutter.sh export.sqlite` | checksums and album choices of the debug app on the connected phone against an exported Flutter database |
@@ -123,6 +124,15 @@ of what cannot be derived (schema: `schema/N.sql`, as in `core:db`). The plan is
 `Steps` is told of every write to the journal and of every phase of a request: `DeathTest` ends the process at each, `FaultTest`
 does everything at once. A new write or request needs no change there. `Cloud` is the server both run against, `App` all of the app
 but its screens. Before there are screens: `BackupReceiver` and `ControlReceiver` in debug builds.
+
+## Device albums into server albums
+
+`LinkedAlbums` (slice 32, `BackupSettings.syncAlbums`, off): each chosen device album goes into an album of the user's own of the same
+name, made when there is none. The link is in the journal (`album_link`), so a reset of sync keeps it; an upload goes in as its
+follow-up, what the server has from elsewhere when the engine prepares (at most hourly) or on "Organize into albums". Nothing is taken
+out of an album, and what the user took out is not put back (`album_added`). Two devices that make an album at once settle on the
+oldest and delete their own while it is empty. A deleted server album unlinks; it is made again only when the user chooses albums or
+turns this on. The screens start it through `OrganizeRun`. `LinkedAlbumsDeathTest` ends the process at every step.
 
 ## Background backup
 
@@ -223,6 +233,15 @@ every field against every order). Mutations live in `Mutation`, what any core ha
 
 No device file is deleted: `DeviceDeletion.Off` is the only implementation there is.
 
+`feature:actions` is the bar of a selection on any page: `SelectionActions(scope, selection, surface, context, ports, handlers)` holds what is
+offered, the question before an action (`Question`: each says what stays on this phone), the work and what is said after (`ActionMessage`,
+with an undo where the spec allows one). `SelectionActionsLayer` draws the bar, its sheet, its questions and its messages over a page.
+It does share, download, upload, favorite, archive, trash, delete for good, restore and stack itself; another slice's action is an
+`ActionHandler` handed in, and is offered only then (`BarFixtureTest` holds the bar to appendix B with all of them). The app's
+`PhotoActions` joins the locked folder, locations, links, albums and spaces, and troubleshooting; a page passes its `Surface`.
+`AppActionTransfers` is what the core's shares, downloads and uploader are to it; `TaskNotices` tells of downloads (one notification each,
+with a cancel button) and of changes that take longer than two seconds, and says at the next start which ones a dead process left.
+
 ## Albums and spaces
 
 `CollectionsPort` (implemented by `core:sync`'s `Collections`): lists come from the database and are there without the server;
@@ -302,6 +321,34 @@ The server takes any number of wrong PINs, and the app adds no limit of its own.
 - **The page**: `LockedScreen` is `FLAG_SECURE` until something else has been drawn, and has keys of its own. `LockedGrid` is where the grid
   comes in. A viewer over it is opened with `ViewerOrigin.Locked` from `PlainLockedGrid`'s `onOpen` and has to be `isInLocked` for `Navigation`.
 - **Locking from elsewhere**: `rememberLockPhotos(mutations, messages).start(eligible)` asks what has to be asked (`Locking`).
+
+## Folders
+
+Where the originals lie on the server (`view/folder/unique-paths`, `view/folder`), which every server has: stock Immich lists the
+viewer's own photos, Gallery also those of their spaces. `FolderLists` (`core:rest`'s `LiveFolderLists`) keeps both answers as
+`ServerList`s, read on every visit and again after a sync while somebody looks; `folderTree` makes the tree, and a folder is its path.
+
+`feature:folders` has the page, one `Route.Folder(path)` per level, so back and a process death need nothing more; a crumb goes back
+to its page (`toFolder`). A folder's photos are the server's ids that are synced here (`TimelineScope.RemoteAssets`, in the user's
+order), in the timeline's grid without a selection; those not here yet are counted. The order is `AppSettings.folderOrder`.
+
+- **Library (20)**: `folderRows()` in `Registry.library`. The row needs nothing else, and is never hidden.
+- **Viewer (15)**: a tap opens `Route.Asset` once `Registry.canOpen` says so; until then it does nothing.
+
+## Library Cleanup
+
+`core:rest`'s `cleanup` package holds all of it but the pages: `LiveCleanupServer` sends exactly what the web and the Flutter app send
+(`mobile/test/fixtures/cleanup_contract`), `CleanupHub` is one signed-in session's (the probe, the calendar, the day years the Library row and
+the overview share), `PhotoSession` the rewind and the photo queues, `SeriesSession` Bursts and Duplicates. Marks are local until Apply and
+kept per user and day or queue in `MarksStore`, written in the order they change. `CleanupContractTest` walks the Flutter flows through the
+real sessions against the strict contract server and serves all 76 fixtures.
+
+- **Who is asked**: `ServerKind` (declared sync types, else a fork version). Stock Immich and an unknown server get nothing; a 404 or 403 is
+  "no" for good; a network failure "no for now", unless the account had it before (`ServerCache`), when it says it needs the server.
+- **Trash** goes through `POST /cleanup/commit`; its undo and a burst's stack through slice 16a's `Mutation.Restore` and `Mutation.Stack`
+  (`MutationCleanupActions`). No file of this phone is touched, and the confirmation and the finish screen say so.
+- `feature:cleanup` has the pages (`OverviewPage`, `SessionPage`, `SeriesPage`, `YearPage`) and `cleanupRows` for Library; the app draws
+  them in `CleanupDestination`. Choices are `AppSettings.cleanup`. A photo opens `Route.Asset` once `Registry.canOpen` allows it.
 
 ## Widgets
 

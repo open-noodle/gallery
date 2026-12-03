@@ -1,0 +1,12 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/view/folder/unique-paths"
+  },
+  "response": {
+    "status": 401,
+    "body": {
+      "message": "Authentication required"
+    }
+  }
+}

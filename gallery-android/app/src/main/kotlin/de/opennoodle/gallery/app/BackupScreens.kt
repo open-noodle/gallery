@@ -19,6 +19,7 @@ import de.opennoodle.gallery.feature.backup.NoticeChannel
 import de.opennoodle.gallery.feature.backup.Situation
 import de.opennoodle.gallery.feature.backup.Speed
 import de.opennoodle.gallery.feature.backup.SystemFacts
+import de.opennoodle.gallery.feature.backup.OrganizeRun
 import de.opennoodle.gallery.feature.backup.VerifyRun
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -96,6 +97,9 @@ class BackupScreens(
   }.distinctUntilChanged()
 
   val verify = VerifyRun(scope, account) { engine.verify(it) }
+
+  /** "Organize into albums", and what choosing albums or turning it on starts (slice 32). */
+  val organize = OrganizeRun(scope, account) { engine.organize(it) }
 
   private companion object {
     const val STAY = 5_000L
