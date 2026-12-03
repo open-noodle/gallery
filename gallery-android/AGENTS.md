@@ -23,6 +23,7 @@ Rules for anyone (person or agent) building slices of `specs/2026-12-01-native-a
 ## Devices and shared machine
 
 - Your own AVD only, named `gna_<slice>…`, at most two running, killed when done. Never touch other AVDs or emulators (`emulator-5560` is another project's). Emulators share one network daemon: no heavy emulator networking.
+- No personal details in anything committed (files or commit messages): write "the owner", never a name, email, server address or device owner's details. The branch is pushed.
 - A device lock is yours only if your own `mkdir` of it succeeded. Never write into, reuse, rename or remove a lock directory you did not create, and never use the device while one exists. Numbers taken while someone else held the lock are invalid.
 - Stop processes by PID you started, never `pkill -f` or `killall` by a name: other sessions run the same tools. Mutation runs use their own worktree and restore the file in a trap; after a run check `git status` is clean.
 - On the tablet 8dcc0b0fb8e7 the app `de.opennoodle.gallery.preview` is signed in to the owner's own server: never install, launch, drive, clear, screenshot or read logs of it there. Use `bench.host`, `preview.debug` or an emulator.
