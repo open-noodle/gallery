@@ -350,12 +350,14 @@ private fun Filmstrip(series: CleanupSeries, marks: SeriesMarks, pictures: Clean
 
 private fun takenAtLine(photo: de.opennoodle.gallery.core.rest.cleanup.CleanupPhoto) = photo.fileName
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun Chips(session: SeriesSession, series: CleanupSeries, marks: SeriesMarks) {
   val all = series.photos.all { marks.isKept(series, it.id) } && !marks.isInstead(series)
   val suggestedOnly = series.photos.all { marks.isKept(series, it.id) == (it.id in series.suggested) } && !marks.isInstead(series)
   val bursts = !marks.isDuplicates
-  Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
+  // At a large font the chips wrap rather than squeeze.
+  androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
     FilterChip(suggestedOnly, { session.pick(series.id, SeriesPick.Suggested) }, { Text(if (bursts) "★ " + tr(S.cleanup_series_best_only) else tr(S.cleanup_series_suggested_only)) }, Modifier.testTag("chip-suggested"))
     FilterChip(all, { session.pick(series.id, SeriesPick.All) }, { Text(tr(S.cleanup_keep_all)) }, Modifier.testTag("chip-all"))
     FilterChip(marks.isInstead(series), { session.pick(series.id, SeriesPick.Instead) }, { Text(if (bursts) tr(S.cleanup_stack_instead) else tr(S.cleanup_series_not_duplicates)) }, Modifier.testTag("chip-instead"))
