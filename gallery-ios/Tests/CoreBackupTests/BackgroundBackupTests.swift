@@ -118,6 +118,28 @@ struct BackgroundBackupTests {
     }
   }
 
+  /// The widgets' photos are prepared in the same runs (35); a run ends once they are, and the others do not wait for them.
+  @Test func refreshAndProcessingAlsoRunTheAppsOtherWorkAndEndAfterIt() async throws {
+    try await rig { _, _, background async throws in
+      let seen = Mutex<[RunKind]>([]), gate = Later<Void>()
+      background.alsoRun { kind in
+        seen.withLock { $0.append(kind) }
+        _ = try? await gate.value()
+      }
+      let execution = FakeExecution()
+      background.began(.refresh, execution)
+      while seen.withLock({ $0.isEmpty }) { await Task.yield() }
+      try await Task.sleep(for: .milliseconds(200))
+      #expect(!execution.isOver)
+      gate.finish(.success(()))
+      #expect(try await execution.end())
+      #expect(try await run(background, .processing))
+      _ = try await run(background, .woken)
+      _ = try await run(background, .left)
+      #expect(seen.withLock { $0 } == [.refresh, .processing])
+    }
+  }
+
   @Test func aProcessingRunSendsByItselfOneAtATime() async throws {
     try await rig(["a.HEIC", "b.HEIC", "c.HEIC"]) { rig, app, background async throws in
       #expect(try await run(background, .processing))
