@@ -11,7 +11,7 @@ Needs JDK 21, Node, Python 3.11 and `jq` on the PATH (mise provides the first tw
 | | |
 | --- | --- |
 | `./gradlew assembleDebug` | debug app |
-| `./gradlew check assembleDebug assembleRelease` | the full gate, what CI runs |
+| `./gradlew check assembleDebug assembleRelease compileDebugAndroidTestKotlin` | the full gate, what CI runs |
 | `mise //gallery-android:smoke` | smoke test on the connected device |
 | `./gradlew :app:generateReleaseBaselineProfile` | refresh the Baseline and Startup Profiles on a device |
 | `mise //gallery-android:startup` | cold start of the release build on the connected device (Macrobenchmark) |
