@@ -164,7 +164,7 @@ class IncomingOnDeviceTest {
     start(Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(sent("photo.png"), sent("doc"), sent("clip.mp4"))))
     assertTrue(shows("incoming"))
     tap("choose-target")
-    tap("target-$album")
+    tap("choice:target-$album")
     tap("upload")
     assertTrue(shows("done"))
     val photo = bytes(sent("photo.png"))
