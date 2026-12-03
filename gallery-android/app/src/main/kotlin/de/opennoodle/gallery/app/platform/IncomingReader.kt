@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.storage.StorageManager
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
@@ -94,7 +95,7 @@ class IncomingReader(private val context: Context, private val store: BatchStore
       ?: return IncomingFile(index, IncomingRules.nameOf(about.name, "", index, extensions), "", about.size, Problem.NotMedia, modifiedAt = about.modifiedAt)
     val name = IncomingRules.nameOf(about.name, type, index, extensions)
     val file = IncomingFile(index, name, type, about.size, modifiedAt = about.modifiedAt)
-    val limit = IncomingRules.limit(target.parentFile?.usableSpace ?: 0)
+    val limit = IncomingRules.limit(free(target.parentFile ?: target))
     if (about.size != null && about.size > limit) return file.copy(problem = Problem.TooLarge)
     return try {
       val copied = copy(address, target, limit)
@@ -134,6 +135,14 @@ class IncomingReader(private val context: Context, private val store: BatchStore
         }
       }
     }
+  }
+
+  /** What may be written there, cleared caches included. */
+  private fun free(folder: File): Long = try {
+    val storage = context.getSystemService(StorageManager::class.java)
+    storage.getAllocatableBytes(storage.getUuidForPath(folder))
+  } catch (_: IOException) {
+    0
   }
 
   private class About(val name: String?, val size: Long?, val modifiedAt: Long?)

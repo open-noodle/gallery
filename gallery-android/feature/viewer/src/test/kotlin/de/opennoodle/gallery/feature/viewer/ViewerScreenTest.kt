@@ -71,6 +71,12 @@ class ViewerScreenTest {
   }
 
   @Test
+  fun `a photo whose pictures the server has not made yet opens from a link anyway`() {
+    show(photo(1), fromTile = false, origin = ViewerOrigin.DeepLink) { pictures.missing = true }
+    compose.onNodeWithTag("viewer").assertIsDisplayed()
+  }
+
+  @Test
   fun `back flies it home, and the tile is drawn again`() {
     show(photo(1), photo(2))
     back()

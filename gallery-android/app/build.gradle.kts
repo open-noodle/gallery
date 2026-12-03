@@ -213,4 +213,5 @@ dependencies {
   androidTestImplementation(libs.mockwebserver)
   androidTestImplementation(libs.okhttp.tls)
   androidTestImplementation(libs.test.runner)
+  androidTestImplementation(libs.uiautomator)
 }

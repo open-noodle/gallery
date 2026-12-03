@@ -44,6 +44,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -235,7 +236,8 @@ internal fun thumbnailOf(file: File, isVideo: Boolean, side: Int): ImageBitmap? 
 @Composable
 private fun TargetSheet(targets: List<Target>, choose: (Target) -> Unit, dismiss: () -> Unit) {
   Dialog(dismiss) {
-    Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    // A dialog is a window of its own and does not inherit the names tests find things by.
+    Surface(Modifier.semantics { testTagsAsResourceId = true }, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
       Column(
         Modifier.padding(vertical = 16.dp).heightIn(max = 520.dp).verticalScroll(rememberScrollState())
           .testTag("targets"),
