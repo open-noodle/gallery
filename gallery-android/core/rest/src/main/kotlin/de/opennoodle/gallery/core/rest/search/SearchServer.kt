@@ -77,7 +77,8 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
     } catch (_: AppException) {
       null
     }
-    val isGallery = Capability.SharedSpaces in ServerFacts(version, features ?: ServerFeatures()).capabilities()
+    val known = ServerFacts(version, features ?: ServerFeatures()).capabilities()
+    val isGallery = Capability.SharedSpaces in known
     return SearchCapabilities(
       isGallery = isGallery,
       searchOptions = isGallery && features?.searchOptions == true,
@@ -85,6 +86,7 @@ class LiveSearchServer(private val transport: HttpTransport) : SearchServer {
       favoritesAcrossSpaces = isGallery && features?.searchFavoritesAcrossSpaces == true,
       smartSearch = features?.smartSearch == true,
       ocr = features?.ocr == true,
+      viewerFavorites = Capability.ViewerFavorites in known,
     )
   }
 

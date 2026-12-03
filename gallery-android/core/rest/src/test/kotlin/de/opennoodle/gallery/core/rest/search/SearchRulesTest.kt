@@ -151,6 +151,15 @@ class SearchRulesTest {
   }
 
   @Test
+  fun `a server from before per-user favorites gets favorites without partners and spaces`() {
+    val state = SearchState().favoritesOnly(true)
+    assertEquals(true, paramsOf(SearchScope.Photos(), state, gallery, day).withPartners)
+    assertNull(paramsOf(SearchScope.Photos(), state, gallery.copy(viewerFavorites = false), day).withPartners)
+    assertNull(paramsOf(SearchScope.Photos(), state, gallery.copy(viewerFavorites = false), day).withSharedSpaces)
+    assertEquals(true, paramsOf(SearchScope.Photos(), SearchState(), gallery.copy(viewerFavorites = false), day).withPartners)
+  }
+
+  @Test
   fun `stock Immich is sent nothing of the fork's`() {
     val p = paramsOf(SearchScope.Photos(LibraryView.Personal), SearchState().togglePerson(PersonPick("person:1", "A")).album(AlbumFilter.InAlbum), gallery, day).upstreamOnly()
     assertEquals(emptyList<String>(), p.personIds)

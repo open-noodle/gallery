@@ -85,9 +85,11 @@ data class SearchCapabilities(
   val smartSearch: Boolean = false,
   /** Text written in photos. */
   val ocr: Boolean = false,
+  /** A favorite is the viewer's own, so it may be asked for among partners' photos too. Before that a server refuses the two together. */
+  val viewerFavorites: Boolean = true,
 ) {
   companion object {
-    val Stock = SearchCapabilities(isGallery = false, searchOptions = false, localTakenRange = false)
+    val Stock = SearchCapabilities(isGallery = false, searchOptions = false, localTakenRange = false, viewerFavorites = false)
   }
 }
 

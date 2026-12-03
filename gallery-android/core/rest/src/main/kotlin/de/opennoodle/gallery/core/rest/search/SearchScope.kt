@@ -167,7 +167,10 @@ fun paramsOf(scope: SearchScope, state: SearchState, capabilities: SearchCapabil
     query = (state.query as? Query.Text)?.text,
     queryAssetId = (state.query as? Query.SimilarTo)?.assetId,
   )
-  return if (open(Section.Archived) && filters.archivedOnly) params.archivedOnly() else params
+  val shown = if (open(Section.Archived) && filters.archivedOnly) params.archivedOnly() else params
+  // A server from before per-user favorites refuses partners and spaces with favorites (5.2.0 answers 400): its favorites are the
+  // owner's own, so they are asked for alone.
+  return if (shown.isFavorite == true && !capabilities.viewerFavorites) shown.copy(withPartners = null, withSharedSpaces = null) else shown
 }
 
 private val MediaFilter.kind: SearchKind? get() = when (this) {
