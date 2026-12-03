@@ -86,6 +86,8 @@ targets:
       - { package: GalleryKit, product: FeatureActions }
       - { package: GalleryKit, product: UIDesign }
       - { package: GalleryKit, product: FeatureViewer }
+      - { package: GalleryKit, product: FeaturePeople }
+      - { package: GalleryKit, product: FeatureDetails }
       - { package: GalleryKit, product: UIMotion }
       - { package: GalleryKit, product: UITimeline }
     info:
