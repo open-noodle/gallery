@@ -6,7 +6,13 @@ import android.view.View
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -139,6 +145,22 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
     }
   }
 
+  /** A text field and nothing else, at the place of search's. */
+  private fun showPlainField() {
+    grid.visibility = View.GONE
+    view = ComposeView(activity).also {
+      stage.addView(it)
+      it.setContent {
+        GalleryTheme {
+          var text by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+          androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().safeDrawingPadding()) {
+            androidx.compose.foundation.text.BasicTextField(text, { text = it }, androidx.compose.ui.Modifier.fillMaxWidth().padding(top = 40.dp))
+          }
+        }
+      }
+    }
+  }
+
   fun hide() {
     view?.let(stage::removeView)
     view = null
@@ -197,10 +219,22 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
       show()
       pause(2000)
     }
-    // What typing offers, a key every 150 ms, and taking it back.
-    scene("search type", Kind.TRANSITION) {
+    // The keyboard coming and going, which is the system's and Compose's as much as ours.
+    scene("search keyboard", Kind.TRANSITION) {
+      repeat(3) {
+        tap(field())
+        pause(900)
+        // The focus goes with a tap on the photos, which open nothing here.
+        tap(screen.at(.5f, .85f))
+        pause(900)
+      }
+    }
+    step {
       tap(field())
-      pause(600)
+      pause(1500)
+    }
+    // What typing offers, a key every 150 ms, and taking it back, with the keyboard already up.
+    scene("search type", Kind.TRANSITION) {
       repeat(2) {
         for (code in listOf(KeyEvent.KEYCODE_K, KeyEvent.KEYCODE_Y, KeyEvent.KEYCODE_O, KeyEvent.KEYCODE_T)) {
           key(code)
@@ -211,9 +245,33 @@ class SearchStage(private val activity: ComponentActivity, private val stage: Fr
           pause(120)
         }
       }
-      // The keyboard goes with the focus: a tap on the photos, which open nothing here.
+    }
+    step {
       tap(screen.at(.5f, .85f))
-      pause(600)
+      pause(900)
+      hide()
+      showPlainField()
+      pause(1500)
+      tap(field())
+      pause(1500)
+    }
+    // The control: the same keys into a field alone on the screen, with the same keyboard up.
+    scene("plain field type", Kind.TRANSITION) {
+      repeat(2) {
+        for (code in listOf(KeyEvent.KEYCODE_K, KeyEvent.KEYCODE_Y, KeyEvent.KEYCODE_O, KeyEvent.KEYCODE_T)) {
+          key(code)
+          pause(150)
+        }
+        repeat(4) {
+          key(KeyEvent.KEYCODE_DEL)
+          pause(120)
+        }
+      }
+    }
+    step {
+      hide()
+      show()
+      pause(1500)
     }
     // New questions: the photos of each answer replace the last, at the top.
     scene("search results", Kind.TRANSITION) {
