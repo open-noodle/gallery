@@ -1,0 +1,154 @@
+import CoreAPI
+import CoreModel
+import Foundation
+import GalleryStrings
+import Observation
+
+/// Why the list shows no space.
+public enum EmptySpaces: Hashable, Sendable {
+  /// The first sync is not through.
+  case arriving, unreachable
+  case none
+  /// The query leaves every one out.
+  case noMatch
+}
+
+public enum SpacesContent: Hashable, Sendable {
+  case loading, spaces, failed
+  case empty(EmptySpaces)
+}
+
+/// The list of spaces (18a). Reads only while `run` does.
+@MainActor @Observable
+public final class SpacesModel {
+  public private(set) var content = SpacesContent.loading
+  /// What is shown, in its order.
+  public private(set) var shown: [Space] = []
+  public private(set) var all: [Space] = []
+  public private(set) var status = SpacesStatus.unknown
+  public private(set) var sort: SpaceSortMode
+  public private(set) var reverse: Bool
+  public var query = "" { didSet { if query != oldValue { arrange() } } }
+  /// Spaces that are being deleted: out of the list until the server has answered.
+  public private(set) var leaving: Set<RemoteId> = []
+  /// The server's part could not be read: what is shown may be older than it.
+  public private(set) var serverError: AppError?
+
+  @ObservationIgnored let ports: SpacesPorts
+  @ObservationIgnored private var state = SpacesState.loading
+
+  public init(_ ports: SpacesPorts) {
+    self.ports = ports
+    let settings = ports.settings.value
+    sort = settings.spaceSort
+    reverse = settings.spaceSortReverse
+  }
+
+  /// Until it is cancelled.
+  public func run() async {
+    await withTaskGroup(of: Void.self) { group in
+      group.addTask { for await now in self.ports.spaces.spaces() { await self.set(now) } }
+      group.addTask { for await now in self.ports.status() { await self.set(now) } }
+      group.addTask { for await now in self.ports.settings.state.values() { await self.set(now) } }
+    }
+  }
+
+  private func set(_ state: SpacesState) {
+    self.state = state
+    if case let .ready(spaces) = state { all = spaces }
+    // Of another account, or not known to be there.
+    if state == .loading { all = [] }
+    arrange()
+  }
+
+  private func set(_ status: SpacesStatus) {
+    if self.status == status { return }
+    self.status = status
+    arrange()
+  }
+
+  private func set(_ settings: AppSettings) {
+    if sort == settings.spaceSort, reverse == settings.spaceSortReverse { return }
+    sort = settings.spaceSort
+    reverse = settings.spaceSortReverse
+    arrange()
+  }
+
+  private func arrange() {
+    let here = all.filter { !leaving.contains($0.id) }
+    let byId = Dictionary(here.map { ("\($0.id)", $0) }) { a, _ in a }
+    let next = filterAndSort(here.map(\.item), query: query, mode: sort, reverse: reverse).compactMap { byId[$0.id] }
+    if shown != next { shown = next }
+    let now: SpacesContent = switch state {
+    case .loading: .loading
+    case .failed: all.isEmpty ? .failed : .spaces
+    case .ready:
+      if !next.isEmpty { .spaces } else if !here.isEmpty { .empty(.noMatch) } else if status.hasSynced, !status.isSyncing { .empty(.none) } else {
+        .empty(status.context.isOnline ? .arriving : .unreachable)
+      }
+    }
+    if content != now { content = now }
+  }
+
+  // MARK: What the user does
+
+  /// The one that is chosen turns round; another starts the right way round.
+  public func choose(_ mode: SpaceSortMode) {
+    let reverse = mode == sort && !reverse
+    ports.settings.change {
+      $0.spaceSort = mode
+      $0.spaceSortReverse = reverse
+    }
+    set(ports.settings.value)
+  }
+
+  /// Pulled down, or the tab tapped: server lists are not reactive (`gallery_bottom_nav.widget.dart`).
+  public func refresh() async {
+    async let news = ports.spaces.refresh(nil)
+    await ports.sync()
+    serverError = await news
+  }
+
+  public func cardActions(_ space: Space) -> [SpaceOperation] { spaceCardActions(space.role, status.context) }
+
+  public func access(_ operation: SpaceOperation, _ space: Space) -> AlbumAccess { spaceAccess(operation, space.role, status.context) }
+
+  /// Anybody signed in to a server with spaces.
+  public var canCreate: AlbumAccess {
+    if !status.context.hasSpaces || status.context.readOnly || ports.viewer() == nil { return .hidden }
+    return status.context.isOnline ? .allowed : .offline
+  }
+
+  /// Gone from the list at once, and back when the server refuses. Returns whether it did it.
+  public func delete(_ space: Space) async -> Bool {
+    leaving.insert(space.id)
+    arrange()
+    let result = await ports.spaces.start(.delete(space.id)).value
+    if result.error == nil { all.removeAll { $0.id == space.id } }
+    leaving.remove(space.id)
+    arrange()
+    return result.error == nil
+  }
+
+  /// "Anna added 12 new", or "12 new", as the card says it. Nil without news.
+  public func news(_ space: Space, _ tr: Strings) -> String? {
+    guard let count = space.newPhotos, count > 0 else { return nil }
+    let shown = count > Self.mostNew ? "\(Self.mostNew)+" : "\(count)"
+    if let name = space.lastContributor, !name.isEmpty { return tr(S.spaces_card_contributor_new, ["name": .text(name), "count": .text(shown)]) }
+    return tr(S.spaces_card_new_photos, ["count": .text(shown)])
+  }
+
+  static let mostNew = 99
+}
+
+extension SpaceSortMode {
+  var title: StringKey {
+    switch self {
+    case .name: S.name
+    case .recentActivity: S.sort_recent_activity
+    case .dateCreated: S.sort_date_created
+    case .members: S.sort_members
+    case .photos: S.sort_photos
+    }
+  }
+}

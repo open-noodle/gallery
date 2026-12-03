@@ -90,6 +90,7 @@ targets:
       - { package: GalleryKit, product: UIMotion }
       - { package: GalleryKit, product: UITimeline }
       - { package: GalleryKit, product: FeatureAlbums }
+      - { package: GalleryKit, product: FeatureSpaces }
       - { package: GalleryKit, product: FeatureShell }
     info:
       path: Bench/App/Info.plist

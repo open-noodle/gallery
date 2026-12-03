@@ -1,0 +1,165 @@
+#if canImport(UIKit)
+import CoreAPI
+import CoreModel
+import GalleryImages
+import GalleryStrings
+import Observation
+import SwiftUI
+import UIDesign
+import UIMotion
+import UITimeline
+
+/// A grid's pictures and marks, for as long as someone is signed in.
+@MainActor
+public protocol SpacePicturing: AnyObject {
+  var thumbs: Thumbs { get }
+  var tileDetails: (any TimelineDetails)? { get }
+  /// `changed` is called when what tiles show beyond the snapshot has come, or changed.
+  func listen(_ owner: AnyObject, _ changed: @escaping () -> Void)
+}
+
+/// What other slices do with spaces. Without one, what leads to it is not shown.
+@MainActor
+public struct SpacesHooks {
+  /// A photo was tapped. `PhotoPlaces` says where it stands, now and when it comes back (15).
+  public var open: (RowKey, CGRect, any PhotoPlaces, RemoteId) -> Void = { _, _, _, _ in }
+  public var vanished: (Vanished) -> Void = { _ in }
+  /// What can be done with what is selected, where the tab bar was (16). The scene has the space, its policy and removing photos.
+  public var selectionBar: ((SpaceScene) -> AnyView)?
+  /// The add-to picker of the albums, for photos chosen in a space (17): they are in it already.
+  public var addTo: (([AssetRef], _ space: RemoteId, _ done: @escaping @MainActor () -> Void) -> Void)?
+  /// Its people (22.4); offered unless face recognition is off for it.
+  public var people: ((RemoteId) -> Void)?
+  /// Its albums (19): one of them, all of them, and linking one.
+  public var openAlbum: ((_ space: RemoteId, _ album: RemoteId) -> Void)?
+  public var allAlbums: ((RemoteId) -> Void)?
+  public var linkAlbum: ((RemoteId) -> Void)?
+  /// A shared link of the space (26).
+  public var shareLink: ((RemoteId) -> Void)?
+
+  public init() {}
+}
+
+/// Spaces, for as long as someone is signed in. Outlives its pages.
+@MainActor @Observable
+public final class SpacesFeature {
+  public let list: SpacesModel
+  @ObservationIgnored public var hooks = SpacesHooks()
+  @ObservationIgnored let ports: SpacesPorts
+  @ObservationIgnored let pictures: any SpacePicturing
+  @ObservationIgnored let strings: Strings
+  /// Where each page was left, the ones looked at last.
+  @ObservationIgnored private var places: [(space: RemoteId, saved: TimelineModel.Saved)] = []
+  /// A photo a page is to open at, once: view in timeline (25.3).
+  @ObservationIgnored private var targets: [RemoteId: RowKey] = [:]
+  private var portraits: [RemoteId: ShellPerson] = [:]
+  @ObservationIgnored private var asked: [RemoteId: Int64] = [:]
+
+  public init(_ ports: SpacesPorts, _ pictures: any SpacePicturing, strings: Strings) {
+    self.ports = ports
+    self.pictures = pictures
+    self.strings = strings
+    list = SpacesModel(ports)
+  }
+
+  // MARK: Restoring (4.8)
+
+  public struct Saved: Codable, Equatable, Sendable {
+    public var places: [String: TimelineModel.Saved]
+    public init(places: [String: TimelineModel.Saved] = [:]) { self.places = places }
+  }
+
+  static let mostPlaces = 8
+
+  public var saved: Saved { Saved(places: Dictionary(places.map { ("\($0.space)", $0.saved) }) { a, _ in a }) }
+
+  public func restore(_ saved: Saved) { places = saved.places.compactMap { key, value in RemoteId(key).map { ($0, value) } } }
+
+  func place(of space: RemoteId) -> TimelineModel.Saved? { places.first { $0.space == space }?.saved }
+
+  func keep(_ saved: TimelineModel.Saved, of space: RemoteId) {
+    places.removeAll { $0.space == space }
+    places.insert((space, saved), at: 0)
+    places = Array(places.prefix(Self.mostPlaces))
+  }
+
+  /// The page of `space` opens at `photo` the next time it is made: the app pops the viewer, leaves search and only then opens the
+  /// page, which is the reverse of the main timeline's order (`view_in_timeline_action.dart`).
+  public func aim(_ space: RemoteId, at photo: RowKey) { targets[space] = photo }
+
+  func target(of space: RemoteId) -> RowKey? { targets.removeValue(forKey: space) }
+
+  // MARK: People
+
+  func person(_ user: AlbumUser) -> ShellPerson {
+    if user.hasPicture, asked[user.id] != user.pictureChangedAt {
+      asked[user.id] = user.pictureChangedAt
+      Task { [ports] in
+        if let image = await ports.portrait(user) { portraits[user.id] = ShellPerson(name: user.name, color: user.color, image: image) }
+      }
+    }
+    return ShellPerson(name: user.name, color: user.color, image: user.hasPicture ? portraits[user.id]?.image : nil)
+  }
+
+  // MARK: Words
+
+  /// "12 photos · 3 members".
+  func line(_ space: Space, photos: Int? = nil) -> String {
+    let photos = strings(S.memory_assets_count, ["count": .number(photos ?? space.photos)])
+    return "\(photos) · \(strings(S.spaces_member_count, ["count": .number(space.members.count)]))"
+  }
+
+  func roleName(_ role: SpaceRole?) -> String {
+    switch role {
+    case .owner: strings(S.owner)
+    case .editor: strings(S.role_editor)
+    case .viewer: strings(S.role_viewer)
+    case nil: ""
+    }
+  }
+
+  /// What the page with the photos is to be called while the space is not here.
+  func title(_ space: Space?) -> String { space?.name ?? strings(S.spaces_space) }
+
+  // MARK: The picker of the albums
+
+  /// The spaces photos can go to, for the add-to picker of the albums (17.7, 18.1). `done` is called with what to say when they
+  /// are there; the picker closes itself then.
+  public func addSection(_ photos: [AssetRef], except: RemoteId?, query: String, done: @escaping @MainActor (String) -> Void) -> some View {
+    SpaceTargetsSection(spaces: self, photos: photos, except: except, query: query, done: done)
+  }
+}
+
+/// One space's page as it is while it is open: its model, and where its grid stands.
+@MainActor @Observable
+public final class SpaceScene {
+  public let model: SpacePageModel
+  public let grid: TimelineModel
+  @ObservationIgnored private let spaces: SpacesFeature
+
+  init(_ id: RemoteId, _ spaces: SpacesFeature) {
+    self.spaces = spaces
+    model = SpacePageModel(id, spaces.ports)
+    let words = DateText(locale: spaces.strings.locale.locale)
+    grid = TimelineModel(spaces.pictures.thumbs, details: spaces.pictures.tileDetails, strings: spaces.strings, words: words)
+    let settings = spaces.ports.settings.value
+    grid.headings = settings.dayHeadings
+    // A space's own tiles carry no space badge: every one of them is in it.
+    grid.badgeRules = BadgeRules(notBackedUp: settings.storageIndicator, spaces: false)
+    if let target = spaces.target(of: id) {
+      grid.restore(.init(place: GridPlace(key: target, y: Approved.Hero.height), density: settings.density ?? Density.initial, mode: .all))
+    } else if let place = spaces.place(of: id) {
+      grid.restore(place)
+    } else if let density = settings.density {
+      grid.restore(.init(place: nil, density: density, mode: .all))
+    }
+    spaces.pictures.listen(self) { [weak grid] in grid?.detailsChanged() }
+    model.onIndex = { [weak grid] index, isOther in grid?.update(index, fresh: isOther) }
+  }
+
+  func keep() { spaces.keep(grid.saved, of: model.id) }
+
+  public var chosen: Set<RowKey> { grid.view?.chosen ?? [] }
+  public func clearSelection() { grid.view?.clearSelection() }
+}
+#endif

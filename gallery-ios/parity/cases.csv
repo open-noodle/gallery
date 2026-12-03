@@ -234,11 +234,11 @@ mobile/test/gallery/shared_space_timeline_drift_test.dart > mergedBucket groups 
 mobile/test/gallery/shared_space_timeline_drift_test.dart > mergedBucket includes library-linked shared space assets for a viewer with showInTimeline=true,fc721b42e0bf,1,18,todo,,
 mobile/test/gallery/shared_space_timeline_drift_test.dart > mergedBucket includes shared space assets for a viewer with showInTimeline=true even when they own no assets,371c8208876e,1,18,todo,,
 mobile/test/gallery/shared_space_timeline_drift_test.dart > mergedBucket watch stream re-emits when showInTimeline toggles on an existing member row,f48662b537da,1,18,todo,,
-mobile/test/gallery/spaces/space_member_permissions_test.dart > SharedSpaceApiRepository.updateMemberPermission > null is sent as an explicit JSON null (reset to server default),6a1af07c4381,1,18,todo,,
-mobile/test/gallery/spaces/space_member_permissions_test.dart > SharedSpaceApiRepository.updateMemberPermission > true / false are sent for the named field only,5d72260e0202,1,18,todo,,
-mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > block absent (older server): owner only,bde51bc073ef,1,18,todo,,
-mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > block present: the server decision wins over the role,6947c3529ed5,1,18,todo,,
-mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > space not loaded: owner only,3721e3e5a4fa,1,18,todo,,
+mobile/test/gallery/spaces/space_member_permissions_test.dart > SharedSpaceApiRepository.updateMemberPermission > null is sent as an explicit JSON null (reset to server default),6a1af07c4381,1,18,ported,,"swift_test: SpaceChangesTests, SpaceContractTests"
+mobile/test/gallery/spaces/space_member_permissions_test.dart > SharedSpaceApiRepository.updateMemberPermission > true / false are sent for the named field only,5d72260e0202,1,18,ported,,"swift_test: SpaceChangesTests, SpaceContractTests"
+mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > block absent (older server): owner only,bde51bc073ef,1,18,ported,,"swift_test: SpacePolicyTests, SpaceContractTests"
+mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > block present: the server decision wins over the role,6947c3529ed5,1,18,changed,"Fail closed: what the server said is not taken for a viewer, whatever was kept",swift_test: SpacePolicyTests
+mobile/test/gallery/spaces/space_member_permissions_test.dart > canAddSpaceMembers / canChangeSpaceRoles > space not loaded: owner only,3721e3e5a4fa,1,18,changed,Nothing at all is offered until the space is read,"swift_test: SpacePageModelTests, SpacePolicyTests"
 mobile/test/infrastructure/repositories/local_album_repository_test.dart > getAll > sorts albums by backupSelection & isIosSharedAlbum,179e8a3e4b98,1,10,todo,,"device albums: backup selection, not 17"
 mobile/test/infrastructure/repositories/local_album_repository_test.dart > processDelta > keeps an asset moved to another album that still holds other assets,fe756c198f3e,1,7,ported,,swift_test: ScannerTests; aPhotoIsInSeveralAlbums
 mobile/test/infrastructure/repositories/local_album_repository_test.dart > processDelta > replaces album membership with exactly what the delta reports,9d90a301e7e6,1,7,ported,,swift_test: ScannerTests; aPhotoIsInSeveralAlbums
@@ -735,17 +735,17 @@ mobile/test/utils/selection_targets_test.dart > selectionHasNonOwned > is false 
 mobile/test/utils/selection_targets_test.dart > selectionHasNonOwned > is false when every remote asset is mine,10989d8ad4d4,1,16,ported,,swift_test: ActionPlanTests
 mobile/test/utils/selection_targets_test.dart > selectionHasNonOwned > is true when any remote asset belongs to someone else,ed2f025deca3,1,16,ported,,swift_test: ActionPlanTests
 mobile/test/utils/selection_targets_test.dart > selectionHasNonOwned > treats local-only assets as mine -- they will be uploaded as mine,c152251ec092,1,16,ported,,swift_test: ActionPlanTests
-mobile/test/utils/space_permissions_test.dart > roleIsWritable > owner and editor are writable; viewer and null are not,70e366192f9f,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a non-creator member with the owner role is writable AND owned,44dda3386553,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a non-member who did not create the space is neither,6ad2f76609d8,1,18,todo,,
-"mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a null current user is never writable or owned, even if createdById is also null-ish",e5dc7539c5e6,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a present-but-null members list behaves as an empty list,35e592ec3735,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a viewer is neither,125af8f84f26,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > an absent members list falls back to the creator check without throwing,6315fc0ea805,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > an editor is writable but not owned,6df48705e396,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > duplicate membership rows resolve to the first match deterministically,16f4b605670b,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > the creator is writable and owned even when absent from the members list,e072f9386a92,1,18,todo,,
-mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > the creator short-circuit wins over a demoted member row,6a8da326cc9f,1,18,todo,,
+mobile/test/utils/space_permissions_test.dart > roleIsWritable > owner and editor are writable; viewer and null are not,70e366192f9f,1,18,ported,,swift_test: SpacePolicyTests
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a non-creator member with the owner role is writable AND owned,44dda3386553,1,18,ported,,"swift_test: SpaceQueriesTests, SpacePolicyTests"
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a non-member who did not create the space is neither,6ad2f76609d8,1,18,ported,,swift_test: SpaceQueriesTests
+"mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a null current user is never writable or owned, even if createdById is also null-ish",e5dc7539c5e6,1,18,ported,,swift_test: SpacePolicyTests
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a present-but-null members list behaves as an empty list,35e592ec3735,1,18,na,Members are rows of the database; there is no list to be null,
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > a viewer is neither,125af8f84f26,1,18,ported,,"swift_test: SpaceQueriesTests, SpacePolicyTests"
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > an absent members list falls back to the creator check without throwing,6315fc0ea805,1,18,ported,,swift_test: SpaceQueriesTests
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > an editor is writable but not owned,6df48705e396,1,18,ported,,"swift_test: SpaceQueriesTests, SpacePolicyTests"
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > duplicate membership rows resolve to the first match deterministically,16f4b605670b,1,18,na,A member is keyed by space and user in the database: there cannot be two,
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > the creator is writable and owned even when absent from the members list,e072f9386a92,1,18,ported,,swift_test: SpaceQueriesTests
+mobile/test/utils/space_permissions_test.dart > spaceIsWritable / spaceIsOwned > the creator short-circuit wins over a demoted member row,6a8da326cc9f,1,18,ported,,"swift_test: SpaceQueriesTests, SpacePolicyTests"
 mobile/test/utils_legacy/action_button_utils_test.dart > ActionButtonContext > should create context with all required parameters,1b070dafa8d6,1,15,todo,,how the menu is built: slice 15
 mobile/test/utils_legacy/action_button_utils_test.dart > ActionButtonType.buildButton > should build correct widget for each button type,9aca3dd85638,1,15,todo,,how the menu is built: slice 15
 mobile/test/utils_legacy/action_button_utils_test.dart > ActionButtonType.shouldShow > advancedTroubleshooting button > should not show when not in advanced troubleshooting mode,9499338b8d6c,1,16,fixture,,swift_test: ViewerActionFixtureTests
