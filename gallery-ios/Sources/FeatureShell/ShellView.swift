@@ -87,6 +87,7 @@ public struct ShellView: View {
     NavigationStack(path: Binding { model.paths[tab.place] ?? [] } set: { model.paths[tab.place] = $0 }) {
       tab.root()
         .toolbarVisibility(tab.hasOwnHeader ? .hidden : .automatic, for: .navigationBar)
+        .modifier(BackToPhotos(isOn: tab.place != .photos) { model.select(.photos) })
         .navigationDestination(for: Route.self) { route in
           destinations.lazy.compactMap { $0(route) }.first ?? AnyView(EmptyMessage("questionmark", tr(S.nothing_here_yet), ""))
         }
@@ -116,6 +117,34 @@ public struct ShellView: View {
     var bar = model.bar
     bar.readOnly = shell.readOnly
     model.set(bar)
+  }
+}
+
+/// On the first page of Library, Spaces and the others, a swipe in from the edge leaves it as a back swipe would: to Photos,
+/// where the app starts. Deeper pages keep the system's back swipe; this is on their stack's first page only.
+private struct BackToPhotos: ViewModifier {
+  let isOn: Bool
+  let leave: () -> Void
+  @Environment(\.layoutDirection) private var direction
+
+  /// Where a swipe must start, from the edge, and how far it must go.
+  static let edge = 28.0, far = 80.0
+
+  func body(content: Content) -> some View {
+    if isOn {
+      content.simultaneousGesture(
+        DragGesture(minimumDistance: 20, coordinateSpace: .global).onEnded { drag in
+          let x = drag.startLocation.x, screen = UIScreen.main.bounds.width
+          let fromEdge = direction == .rightToLeft ? screen - x < Self.edge : x < Self.edge
+          let along = direction == .rightToLeft ? -drag.translation.width : drag.translation.width
+          guard fromEdge, along > Self.far, abs(drag.translation.height) < along / 2 else { return }
+          Haptics.shared.play(.tick)
+          leave()
+        }
+      )
+    } else {
+      content
+    }
   }
 }
 
