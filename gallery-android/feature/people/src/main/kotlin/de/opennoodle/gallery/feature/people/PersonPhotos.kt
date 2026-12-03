@@ -12,7 +12,7 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -112,7 +112,7 @@ class PlainGrid(private val picture: suspend (ImageRequest) -> Bitmap) : PersonG
     val locale = LocalStrings.current.locale.locale
     val label = remember(day, locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale).format(LocalDate.ofEpochDay(day.toLong())) }
     Box(
-      Modifier.aspectRatio(1f).clip(RoundedCornerShape(7.dp)).background(Color(color)).onSizeChanged { side = it.width }.semantics { contentDescription = label },
+      Modifier.aspectRatio(1f).clip(MaterialTheme.shapes.small).background(Color(color)).onSizeChanged { side = it.width }.semantics { contentDescription = label },
     ) { bitmap?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
   }
 

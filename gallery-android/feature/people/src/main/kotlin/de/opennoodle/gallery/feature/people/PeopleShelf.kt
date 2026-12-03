@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -38,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.ui.design.components.Press
+import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.strings.S
@@ -60,7 +60,7 @@ fun PeopleShelf(state: PeopleState, faces: FacePictures, onOpen: (PersonRef) -> 
   Column(modifier.fillMaxWidth().testTag("people-shelf")) {
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
       Text(tr(S.people), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-      TextButton(onAll, Modifier.heightIn(min = 48.dp).testTag("people-all")) { Text(tr(S.all)) }
+      QuietButton(tr(S.all), "people-all", onClick = onAll)
     }
     LazyRow(Modifier.testTag("people-row"), contentPadding = PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       items(people.take(SHELF), { key(it.ref) }) { Dot(it, face, faces, state.rules.isOnline, onOpen) }

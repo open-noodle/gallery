@@ -105,8 +105,9 @@ private fun Nobody(person: Person, size: Dp) {
     person.isPet -> Icon(PeopleIcons.Pet, null, Modifier.size(size * .45f), tint = ink)
     person.hasName -> {
       // Part of a picture, so it does not follow the font size.
-      val fontSize = with(LocalDensity.current) { (size * .4f).toSp() }
-      Text(initial(person.name), color = ink, fontSize = fontSize, lineHeight = fontSize, fontWeight = FontWeight.Bold)
+      val letter = with(LocalDensity.current) { (size * .4f).toSp() }
+      // design: the letter is part of the face's picture and scales with it
+      Text(initial(person.name), color = ink, fontSize = letter, lineHeight = letter, fontWeight = FontWeight.Bold)
     }
     else -> Icon(Icons.Person, null, Modifier.size(size * .5f), tint = ink)
   }

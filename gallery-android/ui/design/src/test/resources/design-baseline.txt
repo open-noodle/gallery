@@ -44,11 +44,6 @@ feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/PinPad.kt:1
 feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/Chrome.kt:2
 feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/MemoryListPage.kt:1
 feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/MemoryPlayer.kt:1
-feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/Parts.kt:1
-feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PeoplePage.kt:1
-feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonPage.kt:1
-feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonPhotos.kt:1
-feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonVideos.kt:2
 feature/photos/src/main/kotlin/de/opennoodle/gallery/feature/photos/EmptyPhotos.kt:1
 feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/MapCard.kt:1
 feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/MapScreen.kt:2
@@ -78,8 +73,6 @@ feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/PhotosScreen
 feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/StatusScreen.kt:5
 feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/VerifyScreen.kt:3
 feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/Chrome.kt:8
-feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/Faces.kt:2
-feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonVideos.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Dock.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Header.kt:3
 feature/viewer/src/main/kotlin/de/opennoodle/gallery/feature/viewer/CastDialog.kt:1
@@ -95,7 +88,6 @@ feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Messages.k
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/albums/AlbumDialogs.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/albums/AlbumPage.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpaceAlbumsPage.kt:2
-feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonDialogs.kt:1
 feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/LocationScreens.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/AdvancedScreens.kt:1
 feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/NetworkingScreen.kt:1
@@ -118,7 +110,6 @@ feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/YearPage.k
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/albums/AlbumOptions.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/pick/AddToSheet.kt:1
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/PinnedRow.kt:2
-feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonDialogs.kt:1
 feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/MapSettingsSheet.kt:1
 feature/search/src/main/kotlin/de/opennoodle/gallery/feature/search/Sheets.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/account/AccountSheet.kt:1
@@ -184,9 +175,6 @@ feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/ListPage.k
 feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/FolderPage.kt:1
 feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/LockedScreen.kt:2
 feature/memories/src/main/kotlin/de/opennoodle/gallery/feature/memories/MemoryListPage.kt:2
-feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/Parts.kt:1
-feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PeopleShelf.kt:1
-feature/people/src/main/kotlin/de/opennoodle/gallery/feature/people/PersonDialogs.kt:4
 feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/LocationScreens.kt:3
 feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/MapCard.kt:1
 feature/places/src/main/kotlin/de/opennoodle/gallery/feature/places/MapSettingsSheet.kt:3

@@ -1,11 +1,12 @@
 package de.opennoodle.gallery.feature.people
 
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.asPaddingValues
@@ -18,9 +19,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,7 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -53,10 +51,12 @@ import de.opennoodle.gallery.core.api.ageAt
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
-import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -114,30 +114,16 @@ fun PersonScreen(
   var isHeaderGone by rememberSaveable { mutableStateOf(false) }
   val person = state.person
   val access = state.access(PersonOperation.EditName)
-  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-      Bar(
-        actions::back,
-        actions = {
-          if (!state.rules.isOnline || isAway(state.details.error)) OfflineMark()
-          if (person != null && actions.canSearch && state.rules.isOnline) {
-            IconButton({ actions.search(person) }, Modifier.testTag("person-search")) { Icon(Icons.Search, tr(S.search)) }
-          }
-          if (person != null && access != CollectionAccess.Hidden) {
-            IconButton({ open = Open.Options }, Modifier.testTag("person-more")) { Icon(PeopleIcons.More, tr(S.show_person_options)) }
-          }
-        },
-      ) {
-        val policy = LocalMotionPolicy.current
-        val shown by animateFloatAsState(if (isHeaderGone) 1f else 0f, policy.fade(), label = "title")
-        // The header says it while it is there.
-        if (person != null) {
-          Text(
-            nameOf(person), Modifier.graphicsLayer { alpha = shown }.then(if (isHeaderGone) Modifier else Modifier.clearAndSetSemantics { }),
-            style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
-          )
-        }
-      }
+  // The header says the name while it is there; the title once it has gone.
+  LargePage(
+    if (person != null && isHeaderGone) nameOf(person) else "", actions::back, modifier,
+    actions = {
+      if (!state.rules.isOnline || isAway(state.details.error)) OfflineMark()
+      if (person != null && actions.canSearch && state.rules.isOnline) RoundButton(Icons.Search, tr(S.search), "person-search") { actions.search(person) }
+      if (person != null && access != CollectionAccess.Hidden) RoundButton(PeopleIcons.More, tr(S.show_person_options), "person-more") { open = Open.Options }
+    },
+  ) {
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
       Content(state, faces, grid, actions, today, videos, { isHeaderGone = it }) { open = it }
     }
   }
@@ -145,7 +131,7 @@ fun PersonScreen(
   if (person != null) when (if (access == CollectionAccess.Hidden) Open.Nothing else open) {
     Open.Nothing -> Unit
     Open.Options -> OptionsSheet(
-      person.birthDate != null, access == CollectionAccess.Allowed, { open = Open.Name }, { open = Open.Birthday }, { open = Open.Nothing },
+      nameOf(person), person.birthDate != null, access == CollectionAccess.Allowed, { open = Open.Name }, { open = Open.Birthday }, { open = Open.Nothing },
     )
     Open.Name -> NameDialog(person.name, { actions.name(person.ref, it) }) { open = Open.Nothing }
     Open.Birthday -> BirthdayDialog(person.birthDate, { actions.birthday(person.ref, it) }, { open = Open.Nothing }, today)
@@ -163,13 +149,16 @@ private fun Content(
     when {
       error == null -> LoadingPerson()
       error == AppError.Gone || error == AppError.Forbidden || error == AppError.Unsupported ->
-        Note(Icons.Person, tr(S.person_unavailable_title), text = tr(S.person_unavailable_description), tag = "person-gone")
-      else -> Note(Icons.Person, tr(S.spaces_error_loading_people), text = tr(S.people_need_server), tag = "person-missing", onRetry = actions::retry)
+        Note(Icons.Person, tr(S.person_unavailable_title), Modifier.padding(top = largePageTop()), text = tr(S.person_unavailable_description), tag = "person-gone")
+      else -> Note(
+        Icons.Person, tr(S.spaces_error_loading_people), Modifier.padding(top = largePageTop()), text = tr(S.people_need_server), tag = "person-missing", onRetry = actions::retry,
+      )
     }
     return
   }
   val header: @Composable () -> Unit = {
     Column {
+      Spacer(Modifier.height(largePageTop()))
       Header(person, state, faces, today, onOpen)
       val photos = state.photos
       if (videos != null && photos is PhotosState.Photos) VideosShelf(person.ref, photos, videos, actions::details)
@@ -229,9 +218,10 @@ private fun Header(person: Person, state: PersonState, faces: FacePictures, toda
   }
 }
 
+@Composable
 private fun Modifier.touch(tag: String, isEnabled: Boolean, label: String?, onClick: () -> Unit) =
   // As high either way: nothing moves when the server goes or comes back.
-  testTag(tag).clip(RoundedCornerShape(12.dp)).then(if (isEnabled) Modifier.clickable(role = Role.Button, onClickLabel = label, onClick = onClick) else Modifier)
+  testTag(tag).clip(MaterialTheme.shapes.small).then(if (isEnabled) Modifier.clickable(role = Role.Button, onClickLabel = label, onClick = onClick) else Modifier)
     .heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 6.dp)
 
 /** The day, and how old they are, unless they are not born yet. */
@@ -249,7 +239,7 @@ private fun birthdayText(day: LocalDate, today: LocalDate): String {
 
 @Composable
 private fun LoadingPerson() {
-  Row(Modifier.padding(start = 16.dp, top = 8.dp).testTag("person-loading").clearAndSetSemantics { }) {
+  Row(Modifier.padding(start = 16.dp, top = largePageTop() + 8.dp).testTag("person-loading").clearAndSetSemantics { }) {
     Surface(Modifier.size(96.dp), CircleShape, MaterialTheme.colorScheme.surfaceContainerHigh) { Box(Modifier) }
   }
 }
