@@ -177,8 +177,16 @@ struct AttackDeviceTests {
 
   @Test func theKeychainItemStaysOnThisDeviceAndOutOfICloud() throws {
     let source = try String(contentsOf: Self.sources.appendingPathComponent("CoreHTTP/Vault.swift"), encoding: .utf8)
-    let others = try FileManager.default.subpathsOfDirectory(atPath: Self.sources.path).filter { $0.hasSuffix(".swift") && !$0.hasSuffix("CoreHTTP/Vault.swift") }
+    // The locked folder's PIN, kept only when Face ID is asked for (30): behind the current faces, while a passcode is set, on
+    // this device and never synced.
+    let pin = try String(contentsOf: Self.sources.appendingPathComponent("FeatureLocked/PinKeeper.swift"), encoding: .utf8)
+    let writers = ["CoreHTTP/Vault.swift", "FeatureLocked/PinKeeper.swift"]
+    let others = try FileManager.default.subpathsOfDirectory(atPath: Self.sources.path).filter { file in
+      file.hasSuffix(".swift") && !writers.contains { file.hasSuffix($0) }
+    }
     #expect(source.contains("kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly") && source.contains("kSecAttrSynchronizable: false"))
+    #expect(pin.contains("kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly") && pin.contains("kSecAttrSynchronizable: false"))
+    #expect(pin.contains(".biometryCurrentSet") && !pin.contains("kSecAttrSynchronizable: true"))
     for file in others {
       let text = try String(contentsOf: Self.sources.appendingPathComponent(file), encoding: .utf8)
       #expect(!text.contains("SecItemAdd") && !text.contains("SecItemUpdate") && !text.contains("kSecAttrSynchronizable"), "\(file)")
