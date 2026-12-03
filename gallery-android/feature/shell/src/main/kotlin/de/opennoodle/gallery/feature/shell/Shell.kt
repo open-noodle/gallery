@@ -95,8 +95,11 @@ interface ShellActions {
   fun toggleReadOnly()
 }
 
-/** Search over whatever tab is shown. Slice 21 registers it; without one there is no search button. */
-class SearchPage(val content: @Composable (ShellRoom) -> Unit)
+/**
+ * Search over whatever tab is shown. Slice 21 registers it; without one there is no search button. Its host is its own: the room,
+ * its scrolling, and the Years, Months and All of its results, which the bar shows while searching.
+ */
+class SearchPage(val content: @Composable (TabHost) -> Unit)
 
 /** Draws a page of the stack. The second argument: settings show a section beside their list. */
 typealias DrawPage = @Composable (ShownPage, Boolean) -> Unit
@@ -171,6 +174,7 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
   val navigation = if (state.policy.readOnly) state.navigation.copy(tab = Tab.Photos, searching = false) else state.navigation
   val fold = remember(density.density) { DockFold(density.density) }
   val hosts = remember(fold) { Tab.entries.associateWith { tab -> TabHost(tab, fold) { route -> actions.navigate { it.push(route) } } } }
+  val searchHost = remember(fold) { TabHost(Tab.Photos, fold) { route -> actions.navigate { it.push(route) } } }
   val tabs = Tab.shown(window.both, state.spacesInDock, state.capabilities)
   val tab = navigation.tab.among(tabs)
   val host = hosts.getValue(tab)
@@ -186,6 +190,9 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
       one.policy = state.policy
       one.isShown = key == tab && !hasPages && !navigation.searching
     }
+    searchHost.room = ShellRoom(top, if (window.rail) 40.dp + navigationBar else bottom + TabHeight + (if (searchHost.grouping == null) 0.dp else RowGap + RowHeight) + 24.dp)
+    searchHost.policy = state.policy
+    searchHost.isShown = navigation.searching && !hasPages
   }
 
   fun tapped(target: Tab) {
@@ -230,22 +237,24 @@ private fun Home(state: ShellState, content: ShellContent, actions: ShellActions
   }) {
     Box(Modifier.fillMaxSize().padding(start = start)) {
       Tabs(tab, pull, hosts, content.tabs)
-      if (navigation.searching) content.search?.let { page -> Box(Modifier.fillMaxSize().zIndex(1f)) { page.content(host.room) } }
+      if (navigation.searching) content.search?.let { page -> Box(Modifier.fillMaxSize().zIndex(1f)) { page.content(searchHost) } }
       if (!navigation.searching) Header(host, tr(tab.label), state.connection, state.account, actions::openAccount, actions::toggleReadOnly, Modifier.zIndex(2f))
       ReadOnlyBanner(state.policy.readOnly, Modifier.align(Alignment.TopCenter).padding(top = topInset() + headerHeight() + 6.dp).zIndex(3f))
       SyncLine(state.syncing, Modifier.align(Alignment.TopCenter).padding(top = topInset()).zIndex(4f))
     }
     if (window.rail) {
-      Rail(bar, host.grouping.takeIf { !navigation.searching }, host.display, ::tapped, ::search, Modifier.align(Alignment.CenterStart))
+      val shown = if (navigation.searching) searchHost else host
+      Rail(bar, shown.grouping, shown.display, ::tapped, ::search, Modifier.align(Alignment.CenterStart))
     } else {
       val keyboard by rememberKeyboardUp()
-      val hidden = host.selecting || keyboard
+      val shown = if (navigation.searching) searchHost else host
+      val hidden = shown.selecting || keyboard
       AnimatedVisibility(
         !hidden, Modifier.align(Alignment.BottomCenter).padding(bottom = bottom).zIndex(5f),
         enter = slideInVertically(policy.movement(Spring.ChromeIn)) { it + 120 } + fadeIn(policy.fade()),
         exit = slideOutVertically(policy.movement(Spring.ChromeOut)) { it + 120 } + fadeOut(policy.fade()),
       ) {
-        Dock(bar, host.grouping, host.display, fold.folded, window.both, ::tapped, ::search, onCircle = {
+        Dock(bar, shown.grouping, shown.display, fold.folded, window.both, ::tapped, ::search, onCircle = {
           haptics.play(Haptic.Tick)
           if (navigation.searching) actions.navigate { it.search(false, state.policy) } else fold.unfold()
         })

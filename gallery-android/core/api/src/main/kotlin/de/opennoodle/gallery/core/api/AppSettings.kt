@@ -28,7 +28,41 @@ data class AppSettings(
   val map: MapSettings = MapSettings(),
   /** Android says whether it may ask for the location, but not whether it was ever asked. */
   val askedForLocation: Boolean = false,
+  val search: SearchSettings = SearchSettings(),
 )
+
+/**
+ * What search remembers (`search_filter_prefs.dart`): sections of the filters folded or hidden, by name, the orders of the people
+ * and places lists, the people type, and whether a wide window shows the filters beside the results. [recent] are the last texts
+ * searched for, newest first, of each account by its user id: nobody else's turn up after a sign-in.
+ */
+@Serializable
+data class SearchSettings(
+  val folded: Set<String> = emptySet(),
+  val hidden: Set<String> = emptySet(),
+  val peopleByName: Boolean = false,
+  val placesByName: Boolean = false,
+  val peopleType: PeopleFilter = PeopleFilter.All,
+  val pane: Boolean? = null,
+  val recent: Map<String, List<String>> = emptyMap(),
+) {
+  fun recentOf(user: String?): List<String> = user?.let { recent[it] }.orEmpty()
+
+  /** [text] first; at most [MOST], none twice whatever its case. */
+  fun searched(user: String, text: String): SearchSettings {
+    val trimmed = text.trim().take(LONGEST)
+    if (trimmed.isEmpty()) return this
+    val list = (listOf(trimmed) + recentOf(user).filterNot { it.equals(trimmed, ignoreCase = true) }).take(MOST)
+    return copy(recent = recent + (user to list))
+  }
+
+  fun forget(user: String, text: String?) = copy(recent = if (text == null) recent - user else recent + (user to recentOf(user).filterNot { it == text }))
+
+  companion object {
+    const val MOST = 8
+    private const val LONGEST = 200
+  }
+}
 
 /** How photos are laid out and marked. */
 @Serializable

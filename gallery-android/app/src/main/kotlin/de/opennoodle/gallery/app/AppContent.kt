@@ -155,7 +155,7 @@ private fun SignedIn(
   val stage = rememberMemories(core, session, model, activity)
   val content = remember(page, stage) {
     ShellContent(
-      Registry.tabs { core }, Registry.search(),
+      Registry.tabs { core }, Registry.search({ core }, model),
       over = { host -> MemoryPlayer(stage, covered = isAccountOpen) { host.covers = it } }, page,
     )
   }

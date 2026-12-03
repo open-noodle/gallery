@@ -16,6 +16,8 @@ import de.opennoodle.gallery.core.rest.search.SearchHit
 import de.opennoodle.gallery.core.rest.search.SearchOrder
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -39,7 +41,7 @@ class ResultsIndex(
   private val hits = ConcurrentHashMap<RowKey, SearchHit>()
   private val months: List<Month>
   private val loading = Semaphore(PARALLEL)
-  private val job = Job(work.coroutineContext[Job])
+  private val own = CoroutineScope(work.coroutineContext + SupervisorJob(work.coroutineContext[Job]))
   private var version = 0L
 
   /** The answer; a paged one grows ([page]). */
@@ -84,7 +86,7 @@ class ResultsIndex(
       if (at.asked) return
       at.asked = true
     }
-    work.launch(job) {
+    own.launch {
       try {
         val read = loading.withPermit { month(at.month) }
         synchronized(this@ResultsIndex) { at.hits = read }
@@ -141,7 +143,7 @@ class ResultsIndex(
     _snapshot.value = IndexSnapshot(++version, size, high, low, day, IntArray(size), flags, sections.toIntArray(), order)
   }
 
-  override fun close() = job.cancel()
+  override fun close() = own.cancel()
 
   companion object {
     /** The high half of a stand-in's key; a real one is a server id. */

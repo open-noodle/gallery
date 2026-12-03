@@ -28,8 +28,8 @@ object Registry {
   /** Rows of Library's quiet group, in their order. */
   fun library(core: AppCore): List<LibraryRows> = listOf(placesRows(core.mapServer), memoryRows(core.collections.memories), sharingRows(core.collections.partners, core.sharingPictures))
 
-  /** Slice 21. Null: no search button. */
-  fun search(): SearchPage? = null
+  /** Slice 21: Photos search from the dock, over whatever tab is shown. */
+  fun search(core: () -> AppCore, model: MainViewModel): SearchPage = SearchPage { host -> PhotosSearch(core(), model, host) }
 
   /** Whether a link to [route] leads somewhere yet. A slice adds its pages. */
   fun canOpen(route: Route): Boolean = when (route) {

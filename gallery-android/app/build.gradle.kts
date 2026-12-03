@@ -171,6 +171,7 @@ dependencies {
   implementation(project(":feature:people"))
   implementation(project(":feature:photos"))
   implementation(project(":feature:places"))
+  implementation(project(":feature:search"))
   implementation(project(":feature:settings"))
   implementation(project(":feature:sharing"))
   implementation(project(":feature:shell"))
