@@ -189,18 +189,21 @@ public struct ViewerServerPictures: Sendable {
     return all
   }
 
-  public func preview(_ id: RemoteId, hash: Data?) async throws -> PictureFile {
-    if let kept = await kept(id, hash: hash) { return kept }
+  /// `isLocked`: a photo of the locked folder, which no store sees (30).
+  public func preview(_ id: RemoteId, hash: Data?, isLocked: Bool = false) async throws -> PictureFile {
+    if let kept = await kept(id, hash: hash, isLocked: isLocked) { return kept }
     let data = try await get(["assets", id.description, "thumbnail"], Self.query("preview", hash))
     let file = PictureFile(data)
     // What cannot be shown is not worth keeping.
-    if file.info != nil { await store?.write(Self.name(id, hash), data) }
+    if file.info != nil, let store = Self.store(store, isLocked) { await store.write(Self.name(id, hash), data) }
     return file
   }
 
-  public func kept(_ id: RemoteId, hash: Data?) async -> PictureFile? {
-    await store?.read(Self.name(id, hash)).map { PictureFile($0) }
+  public func kept(_ id: RemoteId, hash: Data?, isLocked: Bool = false) async -> PictureFile? {
+    await Self.store(store, isLocked)?.read(Self.name(id, hash)).map { PictureFile($0) }
   }
+
+  static func store(_ store: (any PictureStore)?, _ isLocked: Bool) -> (any PictureStore)? { isLocked ? nil : store }
 
   public func original(_ id: RemoteId) async throws -> PictureFile {
     PictureFile(try await get(["assets", id.description, "original"], Self.query(nil, nil)))

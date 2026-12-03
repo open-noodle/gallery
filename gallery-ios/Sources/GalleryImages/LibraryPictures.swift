@@ -84,6 +84,50 @@ public final class LibraryPictures: ThumbnailSource {
     state.withLock { $0.tell }?(nil)
   }
 
+  /// The locked folder's (30): small squares in no file, and what is fetched through a loader that keeps no locked picture. Made
+  /// at each opening and `drop`ped at its closing.
+  public static func keptNowhere(_ catalog: PhotoCatalog, _ loader: ImageLoader) -> LibraryPictures {
+    LibraryPictures(catalog, loader, .nowhere)
+  }
+
+  /// Photos that were just locked: what the disk and this one kept of them goes (30).
+  public func forget(_ photos: [PhotoFacts]) {
+    for facts in photos {
+      var photo = PhotoPicture(facts)
+      photo.isLocked = false
+      if let id = SquareId(photo) { squares.remove(id) }
+      loader.forget(photo)
+      forget(facts.ref.row)
+    }
+  }
+
+  /// Nothing it fetched stays, nor anything under way; the loader and its caches stay as they are.
+  public func drop() async {
+    let running = state.withLock { state in
+      defer {
+        state.waiting = Line()
+        state.onScreen = 0
+        state.running = [:]
+        state.arrived = [:]
+        state.order = []
+        state.tell = nil
+        state.retry?.cancel()
+        state.retry = nil
+      }
+      return Array(state.tasks.values)
+    }
+    tellDemand()
+    for task in running { task.cancel() }
+    for task in running { await task.value }
+    // What ended meanwhile.
+    state.withLock { $0.arrived = [:] }
+    catalog.clear()
+    retries.clear()
+  }
+
+  /// How many pictures it holds that nobody has taken yet. For tests.
+  var held: Int { state.withLock { $0.arrived.count } }
+
   /// Another account.
   public func clear() async {
     let running = state.withLock { state in

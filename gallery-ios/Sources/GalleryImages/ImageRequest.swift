@@ -144,7 +144,7 @@ private func serverSize(_ request: ImageRequest, _ photo: PhotoPicture) -> Serve
   }
 }
 
-private func serverPicture(_ id: RemoteId, _ photo: PhotoPicture, _ size: ServerPicture.Size) -> ServerPicture {
+func serverPicture(_ id: RemoteId, _ photo: PhotoPicture, _ size: ServerPicture.Size) -> ServerPicture {
   var query = ["edited": "true"]
   let hash = photo.thumbHash.map { Data($0).base64EncodedString() }
   let isKept = !photo.isLocked && size != .original

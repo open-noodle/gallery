@@ -70,11 +70,14 @@ final class SquareStore: Sendable {
   private static let entry = 32
   private static let magic: Int64 = 0x5175_6172_6500_0001
 
-  private let folder: URL
+  /// Nil for a store that keeps nothing: the locked folder's (30).
+  private let folder: URL?
   private let slots: Int
   private let state: Mutex<State>
 
-  init(_ folder: URL, slots: Int = 8_192) {
+  static var nowhere: SquareStore { SquareStore(nil, slots: 1) }
+
+  init(_ folder: URL?, slots: Int = 8_192) {
     self.folder = folder
     self.slots = slots
     state = Mutex(State(owners: Array(repeating: nil, count: slots), wasUsed: Array(repeating: false, count: slots)))
@@ -142,7 +145,21 @@ final class SquareStore: Sendable {
     state.withLock { state in
       forget(&state)
       state.isOpen = false
+      guard let folder else { return }
       for name in ["squares", "squares.index"] { try? FileManager.default.removeItem(at: folder.appendingPathComponent(name)) }
+    }
+  }
+
+  /// Found by nobody any more, and its pixels overwritten: a photo that was locked since (30).
+  func remove(_ id: SquareId) {
+    state.withLock { state in
+      ready(&state)
+      guard let slot = state.known.removeValue(forKey: id), let files = state.files else { return }
+      state.owners[slot] = nil
+      let none = [Int64](repeating: 0, count: Self.entry / 8)
+      _ = pwrite(files.index, none, Self.entry, off_t(slot * Self.entry))
+      let blank = [UInt8](repeating: 0, count: Self.bytes)
+      _ = pwrite(files.data, blank, Self.bytes, off_t(slot * Self.bytes))
     }
   }
 
@@ -160,6 +177,7 @@ final class SquareStore: Sendable {
   private func ready(_ state: inout State) {
     guard !state.isOpen else { return }
     state.isOpen = true
+    guard let folder else { return }
     try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     guard let files = Files(folder) else { return }
     state.files = files

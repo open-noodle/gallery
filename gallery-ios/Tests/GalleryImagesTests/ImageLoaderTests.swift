@@ -698,3 +698,56 @@ struct LibraryPicturesTests {
     #expect(await rig.pictures.picture(RowKey(low: 99), short: 40) == nil)
   }
 }
+
+/// Nothing of a locked photo is kept: not on the disk, not after its folder closed, and what was kept before it was locked goes (30).
+struct LockedPicturesTests {
+  private func answer(_ pictures: LibraryPictures, _ key: RowKey, side: Int) async -> ThumbAnswer {
+    for _ in 0..<2_000 {
+      let answer = pictures.square(key, side: side)
+      if case .pending = answer { try? await Task.sleep(for: .milliseconds(1)) } else { return answer }
+    }
+    return .pending
+  }
+
+  private func isImage(_ answer: ThumbAnswer) -> Bool { if case .image = answer { true } else { false } }
+
+  @Test func aPhotoThatWasJustLockedLeavesTheDiskAndTheSmallSquares() async throws {
+    let fake = Fake(), loader = fake.loader(), folder = fake.scratch.url.appendingPathComponent("s"), photo = facts()
+    fake.set { $0.standard = Result { try Fake.picture() } }
+    let catalog = PhotoCatalog { _ in [photo.ref.row: photo] }
+    let pictures = LibraryPictures(catalog, loader, SquareStore(folder, slots: 64))
+    #expect(isImage(await answer(pictures, photo.ref.row, side: 64)))
+    _ = try await loader.load(ImageRequest(photo, .preview, side: 400))
+    #expect(fake.scratch.files.filter { !$0.path.contains("/s/") }.count == 2)
+    let id = try #require(SquareId(PhotoPicture(photo)))
+    #expect(SquareStore(folder, slots: 64).get(id) != nil)
+    pictures.forget([photo])
+    #expect(fake.scratch.files.filter { !$0.path.contains("/s/") }.isEmpty)
+    #expect(SquareStore(folder, slots: 64).get(id) == nil)
+  }
+
+  @Test(.timeLimit(.minutes(1))) func theFoldersPicturesAreKeptNowhereAndDroppedWhenItCloses() async throws {
+    let fake = Fake(), loader = fake.loader(), photo = facts(locked: true)
+    fake.set { $0.standard = Result { try Fake.picture() } }
+    let catalog = PhotoCatalog { _ in [photo.ref.row: photo] }
+    let pictures = LibraryPictures.keptNowhere(catalog, loader)
+    #expect(isImage(await answer(pictures, photo.ref.row, side: 120)))
+    _ = pictures.square(photo.ref.row, side: 120)
+    for _ in 0..<2_000 where pictures.held == 0 { try await Task.sleep(for: .milliseconds(1)) }
+    #expect(pictures.held == 1, "fetched again and not yet taken")
+    #expect(fake.scratch.files.isEmpty, "no file, no small square")
+    await pictures.drop()
+    #expect(pictures.held == 0)
+    #expect(catalog.facts(photo.ref.row) == nil, "nothing known of it either")
+  }
+
+  private struct Store: PictureStore {
+    func read(_: String) async -> Data? { Data([1]) }
+    func write(_: String, _: Data) async {}
+  }
+
+  @Test func theViewersPreviewsOfALockedPhotoGoIntoNoStore() {
+    #expect(ViewerServerPictures.store(Store(), false) != nil)
+    #expect(ViewerServerPictures.store(Store(), true) == nil)
+  }
+}

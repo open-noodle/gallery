@@ -78,7 +78,7 @@ public final class Redactor: Sendable {
   }
 
   private static let secretFields =
-    "access_?token|refresh_?token|token|password|pass|pin_?code|secret|api_?key|key|slug|code|state|session|username"
+    "access_?token|refresh_?token|token|password|pass|(?:new_?)?pin_?code|secret|api_?key|key|slug|code|state|session|username"
 
   // A match starts only where a word does and every part has a limit: a long word must not be tried from each letter.
   private static let host = #"[\w-]{1,63}(?:\.[\w-]{1,63}){0,126}"#
