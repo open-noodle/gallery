@@ -13,6 +13,8 @@ import de.opennoodle.gallery.core.api.Partner
 import de.opennoodle.gallery.core.api.Partners
 import de.opennoodle.gallery.core.api.Person
 import de.opennoodle.gallery.core.api.PersonRef
+import de.opennoodle.gallery.core.api.PhotoExif
+import de.opennoodle.gallery.core.api.PhotoInfo
 import de.opennoodle.gallery.core.api.Place
 import de.opennoodle.gallery.core.api.RemovableSpace
 import de.opennoodle.gallery.core.api.Space
@@ -66,6 +68,25 @@ class DatabaseCollections internal constructor(private val db: CoreDatabase, pri
   suspend fun albumsWith(account: AccountKey, asset: RemoteId): List<Album> = db.read {
     query("SELECT album_id FROM remote_album_asset WHERE asset_id = ?1", asset) { it.id(0) }.flatMap { albums(account, it) }
   }
+
+  /** For a photo that is shown already: its facts, its owner's name, and where the viewer finds it besides. */
+  fun photoInfo(account: AccountKey, asset: RemoteId): Flow<PhotoInfo?> = observe(PHOTO_INFO_STATEMENTS) {
+    if (!holds(account)) return@observe null
+    single(PHOTO, asset) { row ->
+      val exif = if (row.value(2) == null) null else PhotoExif(
+        row.longOrNull(3), row.textOrNull(4)?.let(ServerText::line)?.ifEmpty { null }, ServerText.page(row.textOrNull(5)).trim(), row.longOrNull(6)?.toInt(),
+        row.clean(7), row.clean(8), row.clean(9), row.value(10) as? Double, row.value(11) as? Double, row.longOrNull(12)?.toInt(), row.clean(13),
+        row.longOrNull(14), row.point(15), row.clean(17), row.clean(18), row.clean(19),
+      )
+      Triple(row.id(0), row.textOrNull(1)?.let(ServerText::line), exif)
+    }?.let { (owner, name, exif) ->
+      val albums = query(ALBUMS_WITH, asset) { it.id(0) }.flatMap { albums(account, it) }.sortedBy { it.name.lowercase() }
+      val spaces = query(SPACES_WITH, account.userId, asset) { it.id(0) }.flatMap { spaces(account, it) }.sortedBy { it.name.lowercase() }
+      PhotoInfo(asset, owner, name, exif, albums, spaces)
+    }
+  }
+
+  private fun Row.clean(column: Int): String? = textOrNull(column)?.let(ServerText::line)?.trim()?.ifEmpty { null }
 
   fun spaces(account: AccountKey): Flow<List<Space>> = lastSpaces.before(SPACE_STATEMENTS, account) { spaces(account, null) }
 
@@ -525,5 +546,25 @@ SELECT space_id FROM (
   SELECT sl.space_id, 1 FROM remote_asset r JOIN shared_space_library sl ON sl.library_id = r.library_id WHERE r.id = ?2 AND r.deleted_at IS NULL
 ) p JOIN shared_space_member m USING (space_id) WHERE m.user_id = ?1 ORDER BY way, space_id LIMIT 1"""
 
+// Of a photo that is shown already: its facts and its owner's name.
+private const val PHOTO = """
+SELECT r.owner_id, u.name, e.asset_id, e.date_time_original, e.time_zone, e.description, e.rating, e.make, e.model, e.lens, e.f_number, e.focal_length,
+  e.iso, e.exposure_time, e.file_size, e.latitude, e.longitude, e.city, e.state, e.country
+FROM remote_asset r LEFT JOIN user u ON u.id = r.owner_id LEFT JOIN remote_exif e ON e.asset_id = r.id WHERE r.id = ?1"""
+
+private const val ALBUMS_WITH = "SELECT album_id FROM remote_album_asset WHERE asset_id = ?1"
+
+// The three ways into the viewer's spaces, as the space badge counts them.
+private const val SPACES_WITH = """
+SELECT s.id FROM shared_space s JOIN shared_space_member m ON m.space_id = s.id AND m.user_id = ?1
+WHERE s.id IN (
+  SELECT sa.space_id FROM shared_space_asset sa WHERE sa.asset_id = ?2
+  UNION
+  SELECT l.space_id FROM shared_space_album_asset aa JOIN shared_space_album_link l ON l.album_id = aa.album_id WHERE aa.asset_id = ?2
+  UNION
+  SELECT sl.space_id FROM remote_asset r JOIN shared_space_library sl ON sl.library_id = r.library_id WHERE r.id = ?2
+)"""
+
 private val ALBUM_STATEMENTS = listOf(ALBUMS, HOLDS)
 private val SPACE_STATEMENTS = listOf(SPACES, SPACE_MEMBERS, SPACE_PHOTOS, HOLDS)
+private val PHOTO_INFO_STATEMENTS = listOf(PHOTO, ALBUMS_WITH, SPACES_WITH) + ALBUM_STATEMENTS + SPACE_STATEMENTS

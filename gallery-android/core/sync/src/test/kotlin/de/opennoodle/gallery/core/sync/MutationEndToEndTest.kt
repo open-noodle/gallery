@@ -2,6 +2,8 @@ package de.opennoodle.gallery.core.sync
 
 import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.MutationResult
+import de.opennoodle.gallery.core.api.PhotoTags
+import de.opennoodle.gallery.core.api.zoneOf
 import de.opennoodle.gallery.core.api.SessionSecret
 import de.opennoodle.gallery.core.api.SignedInUser
 import de.opennoodle.gallery.core.http.ApiRequest
@@ -12,6 +14,7 @@ import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.testing.conformance.SyncServerModel
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -338,6 +341,44 @@ class MutationEndToEndTest(private val variant: String, port: Int) {
       syncs()
       syncs()
       assertEquals(0L, patches())
+    }
+  }
+
+  @Test
+  fun `the details sheet shows what was changed, and the tags the server has`() {
+    val me = newUser("me")
+    val peer = newUser("peer")
+    val a = me.upload("photo")
+    val theirs = peer.upload("theirs")
+    app(me) {
+      val details = CollectionRig(rig).collections
+      well(Mutation.SetDateTime(some(a), OffsetDateTime.parse("2021-01-01T00:30:00.000-03:30")))
+      well(Mutation.SetDescription(id(a), "By the lake"))
+      well(Mutation.SetRating(id(a), 5))
+      well(Mutation.SetLocation(some(a), 52.52, 13.405))
+      assertEquals(2, perform(Mutation.AddTags(some(a), emptySet(), setOf("trip/summer", "Family"))).count)
+      // The server writes the file and reads it back.
+      withTimeout(60_000) {
+        while (details.photoInfo(id(a)).first()?.exif?.timeZone == null) {
+          delay(500)
+          syncs()
+        }
+      }
+      val exif = details.photoInfo(id(a)).first()!!.exif!!
+      assertEquals(variant, Instant.parse("2021-01-01T04:00:00Z").toEpochMilli(), exif.takenAt)
+      assertEquals("$variant ${exif.timeZone}", java.time.ZoneOffset.ofHoursMinutes(-3, -30), zoneOf(exif.timeZone)?.rules?.getOffset(Instant.EPOCH))
+      assertEquals(variant, listOf("By the lake", "5"), listOf(exif.description, "${exif.rating}"))
+      assertEquals(variant, de.opennoodle.gallery.core.model.GeoPoint(52.52, 13.405), exif.at)
+      assertEquals(variant, "me", details.photoInfo(id(a)).first()!!.ownerName)
+      val tags = (details.tags.on(id(a)) as PhotoTags.Known).tags
+      assertEquals(variant, listOf("Family", "trip/summer"), tags.map { it.value })
+      assertTrue(variant, details.tags.all()!!.map { it.value }.containsAll(listOf("Family", "trip/summer")))
+      // Not the viewer's: the server says no, and the sheet says the tags are not known.
+      assertTrue(variant, details.tags.on(id(theirs)) is PhotoTags.Failed)
+      // The server reads the tags back from the file it writes, and for a while brings back one that was taken away (see above).
+      delay(5_000)
+      well(Mutation.RemoveTag(some(a), tags.first { it.value == "Family" }.id))
+      withTimeout(20_000) { while ((details.tags.on(id(a)) as PhotoTags.Known).tags.map { it.value } != listOf("trip/summer")) delay(500) }
     }
   }
 
