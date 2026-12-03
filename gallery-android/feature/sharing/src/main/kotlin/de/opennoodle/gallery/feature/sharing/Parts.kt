@@ -104,10 +104,10 @@ internal fun bottomRoom(): Dp = WindowInsets.safeDrawing.union(WindowInsets.ime)
 @Composable
 internal fun Note(
   icon: ImageVector, title: String, text: String?, tag: String, modifier: Modifier = Modifier, action: String? = null, actionTag: String = "empty-action",
-  onAction: () -> Unit = {},
+  onAction: () -> Unit = {}, actionEnabled: Boolean = true,
 ) = EmptyState(
   // EmptyState tags itself "empty".
-  icon, title, text, (if (tag == "empty") modifier else modifier.testTag(tag)).semantics { liveRegion = LiveRegionMode.Polite }, action, actionTag, onAction,
+  icon, title, text, (if (tag == "empty") modifier else modifier.testTag(tag)).semantics { liveRegion = LiveRegionMode.Polite }, action, actionTag, onAction, actionEnabled,
 )
 
 /** Nothing is known of it, and [error] is why. */

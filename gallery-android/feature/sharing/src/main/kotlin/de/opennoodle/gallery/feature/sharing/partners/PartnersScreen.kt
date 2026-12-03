@@ -104,8 +104,8 @@ fun PartnersScreen(collections: CollectionsPort, context: CollectionContext, pic
     when {
       shown == null -> SkeletonRows(72.dp, rows = 3)
       shown.sharedWith.isEmpty() && shown.sharedBy.isEmpty() -> Note(
-        Icons.SpacesOutline, tr(S.partner_page_empty_message), null, "empty", action = if (mayChange) tr(S.add_partner) else null, actionTag = "add-first",
-        onAction = { adding = true },
+        Icons.SpacesOutline, tr(S.partner_page_empty_message), null, "empty", action = if (access != CollectionAccess.Hidden) tr(S.add_partner) else null,
+        actionTag = "add-first", onAction = { adding = true }, actionEnabled = mayChange,
       )
       else -> LazyColumn(Modifier.fillMaxSize().testTag("partners"), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = bottomRoom()), horizontalAlignment = Alignment.CenterHorizontally) {
         item("with") {
