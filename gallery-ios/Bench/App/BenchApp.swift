@@ -27,6 +27,7 @@ struct Root: View {
   @State private var peopling: Peopling?
   @State private var placing: Placing?
   @State private var sharing: Sharing?
+  @State private var cleaning: Cleaning?
   @State private var page: String?
   @Environment(\.horizontalSizeClass) private var width
 
@@ -50,6 +51,9 @@ struct Root: View {
         }
         Tab("Sharing", systemImage: "link", value: 6) {
           if let sharing { SharingStandIn(book: sharing.book) } else { Color.clear }
+        }
+        Tab("Cleanup", systemImage: "sparkles", value: 7) {
+          if let cleaning { CleanupStandIn(cleaning: cleaning) } else { Color.clear }
         }
         Tab(value: 3, role: .search) { Color.clear }
       }
@@ -90,6 +94,8 @@ struct Root: View {
       acting = a
       peopling = Peopling(v, a, o)
       sharing = Sharing(v, a, o)
+      cleaning = Cleaning(a, t.model.strings, o)
+      if o.page.hasPrefix("cleanup") { tab = 7 }
       if ["links", "partners", "activity"].contains(o.page) { tab = 5 }
       if o.page == "people" { tab = 2 }
       placing = Placing(v, a, peopling?.edits, o)

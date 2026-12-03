@@ -104,6 +104,7 @@ targets:
       - { package: GalleryKit, product: FeatureSpaces }
       - { package: GalleryKit, product: FeatureShell }
       - { package: GalleryKit, product: FeatureMemories }
+      - { package: GalleryKit, product: FeatureCleanup }
     info:
       path: Bench/App/Info.plist
       properties:
