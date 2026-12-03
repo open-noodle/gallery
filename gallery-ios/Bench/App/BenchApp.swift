@@ -45,7 +45,7 @@ struct Root: View {
         }
         Tab("Spaces", systemImage: "person.2", value: 1) { Color.clear }
         Tab("Library", systemImage: "books.vertical", value: 2) {
-          if let peopling { PeopleStandIn(book: peopling.book) } else { Color.clear }
+          if o.page == "pins" { PinsStandIn(t: t) } else if let peopling { PeopleStandIn(book: peopling.book) } else { Color.clear }
         }
         Tab("Places", systemImage: "map", value: 5) {
           if let placing { PlacesStandIn(placing: placing) } else { Color.clear }
@@ -101,7 +101,7 @@ struct Root: View {
       let e = Editing(v, a, o)
       e.open = { [weak e] row in e?.present(row, in: t.model.view?.window) }
       editing = e
-      if o.page == "people" { tab = 2 }
+      if o.page == "people" || o.page == "pins" { tab = 2 }
       placing = Placing(v, a, peopling?.edits, o)
       if ["places", "map", "picker"].contains(o.page) { tab = 5 }
     }

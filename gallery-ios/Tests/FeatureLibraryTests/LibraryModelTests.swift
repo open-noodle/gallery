@@ -139,6 +139,15 @@ import Testing
     #expect(Pins.read(box.pins) == [italy])
   }
 
+  @Test func theSheetGroupsTheLibrarysPagesBeforeAlbumsAndSearchesTheirNames() {
+    let model = model()
+    let sections = model.candidates(matching: "")
+    #expect(sections.map(\.0) == [.pages, .albums])
+    #expect(!sections[0].1.contains { $0.0 == .photoList(.favorites) }, "a pinned page is not offered again")
+    #expect(model.candidates(matching: "ITAL").map(\.0) == [.albums])
+    #expect(model.candidates(matching: "nowhere").isEmpty)
+  }
+
   /// A pin of a page that is gone is not shown, and keeps its place.
   @Test func aPinWhosePageIsGoneIsHiddenAndKept() {
     let box = Box()

@@ -50,4 +50,38 @@ struct PinsTests {
     #expect(Pins.step(pins, shown: [album, space, videos], album, toward: 1) == [gone, space, album, videos])
     #expect(Pins.step(pins, shown: [album, space, videos], videos, toward: 1) == pins)
   }
+
+  // MARK: the sheet of what may be pinned
+
+  private var offered: [(Route, String)] {
+    [
+      (.deviceAlbum("Recents"), "Recents"), (album, "Été à Nice"), (.photoList(.favorites), "Favorites"),
+      (.partner(RemoteId(high: 3, low: 3)), "Pat's photos"), (space, "Family"), (.places, "Places"),
+      (.album(RemoteId(high: 5, low: 5)), "Berlin"), (.photoList(.archive), "Archive"), (.person(RemoteId(high: 6, low: 6)), "Nina"),
+    ]
+  }
+
+  @Test func theSheetIsInSectionsPagesAlbumsSpacesThenTheRestEachInItsOrder() {
+    let sections = PinGroup.sections(offered, matching: "")
+    #expect(sections.map(\.0) == [.pages, .albums, .spaces, .people, .partners, .device])
+    #expect(sections[0].1.map(\.1) == ["Favorites", "Places", "Archive"])
+    #expect(sections[1].1.map(\.1) == ["Été à Nice", "Berlin"])
+    #expect(sections[2].1.map(\.0) == [space])
+  }
+
+  @Test func aSearchKeepsTheNamesThatHoldItWhateverTheCaseAndAccentsAndDropsEmptySections() {
+    let sections = PinGroup.sections(offered, matching: " ete ")
+    #expect(sections.map(\.0) == [.albums])
+    #expect(sections[0].1.map(\.1) == ["Été à Nice"])
+    #expect(PinGroup.sections(offered, matching: "A").map(\.0) == [.pages, .albums, .spaces, .people, .partners])
+    #expect(PinGroup.sections(offered, matching: "zzz").isEmpty)
+    #expect(PinGroup.sections([], matching: "").isEmpty)
+  }
+
+  @Test func eachKindHasItsSection() {
+    #expect(PinGroup(.photoList(.trash)) == .pages)
+    #expect(PinGroup(.map) == .pages)
+    #expect(PinGroup(.spaceAlbum(RemoteId(high: 1, low: 1), album: RemoteId(high: 2, low: 2))) == .albums)
+    #expect(PinGroup(.spacePerson(RemoteId(high: 1, low: 1), space: RemoteId(high: 2, low: 2))) == .people)
+  }
 }

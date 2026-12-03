@@ -124,7 +124,7 @@ public struct PinnedRow: View {
         }
         .scrollClipDisabled()
       }
-      .sheet(isPresented: $adding) { PinSheet(model: model) { adding = false } }
+      .sheet(isPresented: $adding) { PinSheet(model: model, thumbs: thumbs) { adding = false } }
     }
   }
 
@@ -177,29 +177,63 @@ public struct PinnedRow: View {
   }
 }
 
-/// What may be pinned, by name.
+/// What may be pinned, by name, in sections (the Library's pages, albums, spaces, then the rest), with a search over the names.
 struct PinSheet: View {
   let model: LibraryModel
+  let thumbs: Thumbs
   let done: () -> Void
+  @State private var query = ""
   @Environment(\.strings) private var tr
+  @ScaledMetric(relativeTo: .body) private var side: CGFloat = 36
 
   var body: some View {
+    let sections = model.candidates(matching: query)
     NavigationStack {
-      List(model.candidates, id: \.0) { route, label in
-        Button {
-          model.pin(route)
-          done()
-        } label: {
-          Label(label, systemImage: "pin")
+      List {
+        ForEach(sections, id: \.0) { group, rows in
+          Section(tr(group.title)) {
+            ForEach(rows, id: \.0) { route, label in row(route, label) }
+          }
         }
-        .accessibilityIdentifier("candidate-\(PinsText.id(route))")
       }
+      .overlay {
+        if sections.isEmpty, !query.isEmpty { ContentUnavailableView.search(text: query) }
+      }
+      .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: tr(S.search))
+      .autocorrectionDisabled()
       .pageColor()
       .navigationTitle(tr(S.library_pin_something))
       .inlineTitle()
       .toolbar { CancelButton(action: done) }
     }
     .presentationDetents([.medium, .large])
+  }
+
+  /// Its cover where its page has one, else its symbol; the pin says what a tap does.
+  private func row(_ route: Route, _ label: String) -> some View {
+    let face = model.face(route)
+    return Button {
+      model.pin(route)
+      done()
+    } label: {
+      HStack(spacing: 12) {
+        PhotoCover(thumbs, face?.cover, color: face?.color ?? 0)
+          .overlay {
+            if face?.cover == nil {
+              Rectangle().fill(.background.secondary)
+                .overlay { Image(systemName: face?.symbol ?? "pin").font(.body).foregroundStyle(.secondary) }
+            }
+          }
+          .frame(width: side, height: side)
+          .clipShape(.rect(cornerRadius: Corner.small, style: .continuous))
+          .accessibilityHidden(true)
+        Text(label).foregroundStyle(Color.primary).lineLimit(1)
+        Spacer(minLength: 8)
+        Image(systemName: "pin").foregroundStyle(.tint).accessibilityHidden(true)
+      }
+    }
+    .accessibilityLabel(label)
+    .accessibilityIdentifier("candidate-\(PinsText.id(route))")
   }
 }
 

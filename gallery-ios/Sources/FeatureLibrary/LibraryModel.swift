@@ -181,6 +181,9 @@ public protocol LibraryTrash: Sendable {
 
   public var canPin: Bool { pins.count < Pins.most && !candidates.isEmpty }
 
+  /// What may be pinned whose name holds `query`, in sections: the Library's pages, albums, spaces, then the rest.
+  public func candidates(matching query: String) -> [(PinGroup, [(Route, String)])] { PinGroup.sections(candidates, matching: query) }
+
   public func pin(_ route: Route) { edit { Pins.add($0, route) } }
 
   public func unpin(_ route: Route) { edit { Pins.remove($0, route) } }
@@ -257,5 +260,41 @@ public protocol LibraryTrash: Sendable {
 
   static func name(_ album: DeviceAlbum, _ s: Strings) -> String {
     album.name.isEmpty ? s(S.on_this_device) : album.name
+  }
+}
+
+/// The sections of what may be pinned, in their order. A page of its own (a list, the map, places…) is one of `pages`.
+public enum PinGroup: Int, CaseIterable, Hashable, Sendable {
+  case pages, albums, spaces, people, partners, device
+
+  public init(_ route: Route) {
+    switch route {
+    case .album, .spaceAlbum: self = .albums
+    case .space: self = .spaces
+    case .person, .spacePerson: self = .people
+    case .partner: self = .partners
+    case .deviceAlbum: self = .device
+    default: self = .pages
+    }
+  }
+
+  public var title: StringKey {
+    switch self {
+    case .pages: S.library
+    case .albums: S.albums
+    case .spaces: S.spaces
+    case .people: S.people
+    case .partners: S.partners
+    case .device: S.on_this_device
+    }
+  }
+
+  /// Those whose name holds `query` (any case and accents; blank is all), in sections in this order, each in the order given;
+  /// a section with none is left out.
+  public static func sections(_ candidates: [(Route, String)], matching query: String) -> [(PinGroup, [(Route, String)])] {
+    let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    let kept = query.isEmpty ? candidates : candidates.filter { $0.1.localizedStandardContains(query) }
+    let grouped = Dictionary(grouping: kept) { PinGroup($0.0) }
+    return allCases.compactMap { group in grouped[group].map { (group, $0) } }
   }
 }
