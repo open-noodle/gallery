@@ -268,6 +268,11 @@ private class GridScenes(
         pause(500)
       }
     }
+    // Whatever the gestures left, the grid is alone again for what follows.
+    step {
+      viewer.close()
+      pause(500)
+    }
     scene("drag select", Kind.GRID) {
       repeat(2) {
         longPressDrag(screen.at(.2f, .35f), screen.at(.7f, .75f), 900)

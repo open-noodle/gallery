@@ -107,6 +107,8 @@ class ViewerHost(activity: ComponentActivity, stage: FrameLayout, private val gr
 
   val isOpen get() = viewer.opened != null
 
+  fun close() = viewer.close()
+
   /** The owner of every photo: the bar has what it has in the app. */
   private object Owner : ViewerActions {
     override fun context(photo: AssetDetails, origin: ViewerOrigin) = ViewerContext(AssetFacts(photo.ref, photo.owner, photo.kind), photo.owner, origin)
