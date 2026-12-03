@@ -141,7 +141,10 @@ final class UploadContext: Sendable {
 
   var account: AccountKey { session.account }
 
-  func followUp() async throws { try await following.withLock { try await settler.followUp(session, server) } }
+  /// `everything`: also photos for albums when there are few (32).
+  func followUp(everything: Bool = true) async throws {
+    try await following.withLock { try await settler.followUp(session, server, everything: everything) }
+  }
 
   /// Why an upload that is on its way must not go on. That its album was deselected is no reason.
   func reasonToStop(_ item: BackupItem, _ kind: UploadKind) async throws -> GaveUp? {

@@ -27,7 +27,19 @@ final class Cloud: Sendable {
     var isSeen = true
   }
 
+  /// As Immich has them: made by name (two may share one), photos only ever added here.
+  struct Album: Sendable {
+    let id: RemoteId
+    let owner: String
+    let name: String
+    let createdAt: Int64
+    var assets: [RemoteId] = []
+  }
+
   enum Event: Hashable, Sendable {
+    case albumMade(String)
+    /// What a request put into an album, of what it asked.
+    case addedToAlbum(RemoteId, added: [RemoteId], asked: Int)
     case checked(String, wanted: Bool)
     /// A whole body came. `isCreated` is false for a duplicate.
     case uploaded(String, isCreated: Bool, name: String)
@@ -40,6 +52,8 @@ final class Cloud: Sendable {
   struct State: Sendable {
     var assets: [RemoteId: Asset] = [:]
     var order: [RemoteId] = []
+    var albums: [RemoteId: Album] = [:]
+    var albumOrder: [RemoteId] = []
     /// Of one owner's bytes, the asset that is kept instead.
     var tombstones: [String: RemoteId] = [:]
     var quotas: [String: Int64] = [:]
@@ -65,8 +79,104 @@ final class Cloud: Sendable {
     server = try await LocalServer()
     for path in [
       "/api/users/me", "/api/server/media-types", "/api/assets/bulk-upload-check", "/api/assets", "/api/stacks",
-      "/api/server/ping",
+      "/api/server/ping", "/api/albums",
     ] { route(path) }
+  }
+
+  // Albums (32)
+
+  /// As another client of `user` makes it.
+  @discardableResult
+  func album(_ user: String, _ name: String) -> Album {
+    let album = state.withLock { Self.album(&$0, user, name) }
+    route("/api/albums/\(album.id)/assets")
+    return album
+  }
+
+  private static func album(_ state: inout State, _ user: String, _ name: String) -> Album {
+    state.next += 1
+    let album = Album(id: .number(state.next), owner: user, name: name, createdAt: 1_700_000_000_000 + Int64(state.next) * 1000)
+    state.albums[album.id] = album
+    state.albumOrder.append(album.id)
+    return album
+  }
+
+  func albums(of user: String) -> [Album] {
+    state.withLock { state in state.albumOrder.compactMap { state.albums[$0] }.filter { $0.owner == user } }
+  }
+
+  /// By name, the names of the photos in it.
+  func albumContents(_ user: String) -> [String: [String]] {
+    state.withLock { state in
+      var out: [String: [String]] = [:]
+      for id in state.albumOrder {
+        guard let album = state.albums[id], album.owner == user else { continue }
+        out[album.name, default: []] += album.assets.compactMap { state.assets[$0]?.name }
+      }
+      return out
+    }
+  }
+
+  /// As the user does it on the web.
+  func deleteAlbum(_ id: RemoteId) {
+    state.withLock { state in
+      state.albums[id] = nil
+      state.albumOrder.removeAll { $0 == id }
+    }
+  }
+
+  private static func time(_ millis: Int64) -> String {
+    let format = ISO8601DateFormatter()
+    format.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return format.string(from: Date(timeIntervalSince1970: Double(millis) / 1000))
+  }
+
+  private func albums(_ user: String, _ request: Received) -> Reply {
+    if request.method == "POST" {
+      guard let name = request.json["albumName"] as? String else { return Self.error("albumName must be a string") }
+      let album = state.withLock { state in
+        let album = Self.album(&state, user, name)
+        state.events.append(.albumMade(name))
+        return album
+      }
+      route("/api/albums/\(album.id)/assets")
+      return json(Self.albumJSON(album), 201)
+    }
+    // Every album the user owns or that is shared with them; here only those they own.
+    return json(albums(of: user).map(Self.albumJSON))
+  }
+
+  private static func albumJSON(_ album: Album) -> [String: Any] {
+    [
+      "id": "\(album.id)", "ownerId": "\(id(album.owner))", "albumName": album.name, "description": "",
+      "createdAt": time(album.createdAt), "updatedAt": time(album.createdAt), "albumThumbnailAssetId": NSNull(),
+      "isActivityEnabled": true, "order": "desc", "assetCount": album.assets.count,
+    ]
+  }
+
+  private func albumAssets(_ user: String, _ request: Received) -> Reply {
+    let parts = request.path.split(separator: "/")
+    guard request.method == "PUT", parts.count == 4, let id = RemoteId(String(parts[2])) else {
+      if request.method == "DELETE" { state.withLock { $0.events.append(.deleted) } }
+      return Self.error("Cannot \(request.method) \(request.path)", 404)
+    }
+    let ids = (request.json["ids"] as? [String] ?? []).compactMap { RemoteId($0) }
+    return state.withLock { state in
+      guard let album = state.albums[id], album.owner == user else {
+        return Self.error("Not found or no album.addAsset access")
+      }
+      var added: [RemoteId] = []
+      let results = ids.map { asset -> [String: Any] in
+        if state.albums[id]?.assets.contains(asset) == true { return ["id": "\(asset)", "success": false, "error": "duplicate"] }
+        guard state.assets[asset]?.owner == user else { return ["id": "\(asset)", "success": false, "error": "no_permission"] }
+        state.albums[id]?.assets.append(asset)
+        added.append(asset)
+        return ["id": "\(asset)", "success": true]
+      }
+      state.events.append(.addedToAlbum(id, added: added, asked: ids.count))
+      return (try? JSONSerialization.data(withJSONObject: results)).map { Reply.json(String(decoding: $0, as: UTF8.self)) }
+        ?? Self.error("")
+    }
   }
 
   func stop() { server.stop() }
@@ -191,6 +301,8 @@ final class Cloud: Sendable {
     case "/api/assets/bulk-upload-check": return check(user, request)
     case "/api/assets": return await upload(user, request)
     case "/api/stacks": return stack(user, request)
+    case "/api/albums": return albums(user, request)
+    case let path where path.hasPrefix("/api/albums/"): return albumAssets(user, request)
     default: return asset(user, request)
     }
   }

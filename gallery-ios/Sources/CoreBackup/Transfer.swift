@@ -282,7 +282,8 @@ struct Transfer: Sendable {
 
   private func followUp() async {
     do {
-      try await context.followUp()
+      // Albums get photos in batches; the run's end takes the rest.
+      try await context.followUp(everything: false)
     } catch {
       context.log("after an upload", error)
     }
@@ -504,7 +505,7 @@ func followups(_ item: BackupItem, _ accepted: Accepted) -> [Followup] {
   if accepted.relation == .other { return [] }
   var out: [Followup] = []
   if let previous = item.previousSha1, previous != accepted.sha1 { out.append(.stack(previous: previous)) }
-  return out + [.remember(item.device)]
+  return out + [.remember(item.device), .albums(item.device)]
 }
 
 /// Takes the bytes of one file, digests them, and hands them on. From one thread at a time.

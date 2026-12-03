@@ -113,6 +113,13 @@ public protocol BackupFacts: Sendable {
   /// The selected albums each photo is in, Recents first.
   func albums(_ account: AccountKey, of keys: [DeviceKey]) async throws -> [[String]]
 
+  /// The server albums each photo goes into (32): those linked to the selected device albums it is in. Nil while that is not
+  /// known: no complete sync of the session yet.
+  func linkedAlbums(_ session: Session, of keys: [DeviceKey]) async throws -> [[RemoteId]]?
+
+  /// The server album is not there any more, or not the user's: no device album goes into it. The album itself stays.
+  func unlinkAlbum(_ session: Session, _ album: RemoteId) async throws
+
   /// The file extensions the server takes, lower case with the dot, or nil for all.
   func acceptTypes(_ account: AccountKey, _ extensions: Set<String>?) async throws
 }

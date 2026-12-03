@@ -61,10 +61,9 @@ struct FirstRunView: View {
   }
 }
 
-/// On or off, and over which network (10.5).
+/// On or off, over which network, and device albums to server albums (10.5, 32).
 struct OptionsScreen: View {
   let model: BackupModel
-  let albumSync: (() -> Void)?
   @Environment(\.strings) private var tr
 
   var body: some View {
@@ -91,9 +90,7 @@ struct OptionsScreen: View {
       } footer: {
         Text(tr(S.backup_cellular_footer))
       }
-      if let albumSync {
-        Section { Button(tr(S.backup_albums_sync), action: albumSync).accessibilityIdentifier("album-sync") }
-      }
+      if model.ports.albumSync != nil { AlbumSyncSection(model: model, settings: settings) }
     }
     .formWidth()
     .navigationTitle(tr(S.backup_options))
@@ -107,6 +104,62 @@ struct OptionsScreen: View {
       var new = settings
       new.rules[keyPath: path] = value
       Task { await model.choose(new) }
+    }
+  }
+}
+
+/// Flutter's "Backup Albums Synchronization" (32): the switch, and "Organize into albums" while it is on.
+struct AlbumSyncSection: View {
+  let model: BackupModel
+  let settings: BackupSettings
+  @Environment(\.strings) private var tr
+
+  private var isRunning: Bool { model.albumSync == .running }
+
+  var body: some View {
+    Section {
+      Toggle(isOn: Binding { settings.syncAlbums } set: { on in Task { await model.syncAlbums(on) } }) {
+        Text(tr(S.sync_albums))
+        Text(tr(S.sync_upload_album_setting_subtitle))
+      }
+      .accessibilityIdentifier("sync-albums")
+      if settings.syncAlbums {
+        Button {
+          Task { await model.organizeAlbums() }
+        } label: {
+          HStack {
+            VStack(alignment: .leading, spacing: 2) {
+              Text(tr(S.organize_into_albums))
+              Text(tr(S.organize_into_albums_description)).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            if isRunning {
+              ProgressView()
+            } else {
+              Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(.secondary).accessibilityHidden(true)
+            }
+          }
+          .contentShape(Rectangle())
+        }
+        .disabled(model.isAway || isRunning)
+        .accessibilityIdentifier("organize")
+      }
+    } header: {
+      Text(tr(S.backup_albums_sync))
+    } footer: {
+      if let note { Text(note).accessibilityIdentifier("album-sync-note") }
+    }
+  }
+
+  /// Why it cannot run, or why it did not. A pass that went well says nothing, as in Flutter.
+  private var note: String? {
+    if model.isAway { return settings.syncAlbums ? tr(S.backup_verify_offline) : nil }
+    switch model.albumSync {
+    case .refused(.checking): return tr(S.backup_say_checking)
+    case .refused(.signedOut), .refused(.signedOutByServer): return nil
+    case .refused, .failed(away: true): return tr(S.backup_verify_offline)
+    case .failed(away: false): return tr(S.errors_something_went_wrong)
+    case .idle, .running, .done: return nil
     }
   }
 }

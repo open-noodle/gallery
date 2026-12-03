@@ -306,7 +306,8 @@ public actor BackupEngine: Backup, RunOwner {
         sha1: file.sha1, id: id, relation: isCreated ? .same : .unknown, isTrashed: false, acceptedAt: now,
         syncedAt: parts.sync.status.value.completedAt, absentAt: nil
       )
-      let followups: [Followup] = (file.previous.flatMap { $0 == file.sha1 ? nil : [.stack(previous: $0)] } ?? []) + [.remember(key)]
+      let followups: [Followup] =
+        (file.previous.flatMap { $0 == file.sha1 ? nil : [.stack(previous: $0)] } ?? []) + [.remember(key), .albums(key)]
       try await journal.accept(account, accepted, [key], followups, handed: file.id)
       kept.drop(key)
       if let row { board.uploaded(row, file.sha1) }
@@ -464,7 +465,8 @@ public actor BackupEngine: Backup, RunOwner {
         syncedAt: parts.sync.status.value.completedAt, absentAt: nil
       )
       try await parts.journal.accept(
-        outcome.account, accepted, isCurrent ? [outcome.device] : [], isCurrent ? [.remember(outcome.device)] : []
+        outcome.account, accepted, isCurrent ? [outcome.device] : [],
+        (isCurrent ? [.remember(outcome.device)] : []) + [.albums(outcome.device)]
       )
     }
   }

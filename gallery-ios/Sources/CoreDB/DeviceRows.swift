@@ -60,14 +60,17 @@ extension Transaction {
   public func putDeviceAlbum(id: String, name: String, kind: DeviceAlbumKind, updatedAt: Int64? = nil) throws -> Int64 {
     // An upsert would write the row again, and whoever watches albums would read them again after every scan.
     let known = try single(
-      "SELECT album_key, name, kind, updated_at FROM device_album WHERE id = ?1", id,
-      row: { (key: $0.long(0), same: $0.text(1) == name && $0.text(2) == kind.rawValue && $0.longOrNil(3) == updatedAt) }
+      "SELECT album_key, name, kind, updated_at, gone FROM device_album WHERE id = ?1", id,
+      row: {
+        (key: $0.long(0), same: $0.text(1) == name && $0.text(2) == kind.rawValue && $0.longOrNil(3) == updatedAt && !$0.bool(4))
+      }
     )
     if let known, known.same { return known.key }
     if let known {
+      // Seen, so not gone (32).
       try execute(
-        "UPDATE device_album SET name = ?2, kind = ?3, updated_at = ?4 WHERE album_key = ?1", known.key, name, kind.rawValue,
-        updatedAt
+        "UPDATE device_album SET name = ?2, kind = ?3, updated_at = ?4, gone = 0 WHERE album_key = ?1", known.key, name,
+        kind.rawValue, updatedAt
       )
       return known.key
     }
@@ -79,6 +82,18 @@ extension Transaction {
 
   /// Its photos stay. So does what was chosen for it.
   public func deleteDeviceAlbum(id: String) throws { try execute("DELETE FROM device_album WHERE id = ?1", id) }
+
+  /// The library does not have it any more, and somebody chose it, so it stays listed, empty (32). Whatever server album it was
+  /// linked to, of any account, stays on the server and gets nothing more from it.
+  public func markDeviceAlbumGone(_ album: Int64, id: String) throws {
+    try setPhotos(ofAlbum: album, to: [])
+    try execute("UPDATE device_album SET gone = 1 WHERE album_key = ?1 AND gone = 0", album)
+    try execute("DELETE FROM device_album_link WHERE album_id = ?1", id)
+  }
+
+  public func unlinkAlbum(_ account: AccountKey, remote: RemoteId) throws {
+    try execute("DELETE FROM device_album_link WHERE account = ?1 AND remote_album_id = ?2", accountId(account), remote)
+  }
 
   /// The albums a photo is in, as a whole. Recents is never among them.
   public func setAlbums(of row: Int64, to albums: Set<Int64>) throws {

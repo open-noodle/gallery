@@ -87,6 +87,8 @@ enum Followup: Hashable, Sendable {
   case remember(DeviceKey)
   /// On top of the asset with the bytes of `previous`.
   case stack(previous: Data)
+  /// Into the server albums linked to the selected device albums the photo is in (32), if album sync is on when it is accepted.
+  case albums(DeviceKey)
 }
 
 struct PendingFollowup: Hashable, Sendable {

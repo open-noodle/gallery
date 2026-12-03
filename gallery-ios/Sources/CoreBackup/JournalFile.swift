@@ -226,7 +226,7 @@ actor JournalFile {
 }
 
 /// Each brings the one before it up to date. One that was released is never edited.
-let journalSchemas = [schema1, schema2]
+let journalSchemas = [schema1, schema2, schema3]
 
 private let schema1 = """
   -- What cannot be derived (4.5). Everything but the install's own id belongs to one account. Ids are text, times epoch
@@ -354,4 +354,29 @@ private let schema2 = """
   -- When all that is selected was last backed up, and when backup was turned on.
   ALTER TABLE account ADD COLUMN good_at INTEGER;
   ALTER TABLE account ADD COLUMN on_since INTEGER;
+  """
+
+private let schema3 = """
+  -- Device albums to server albums (32): whether the user wants it, and the follow-up that puts an uploaded photo into the
+  -- server albums of its device albums. SQLite cannot widen a CHECK, so the table is made again.
+  ALTER TABLE account ADD COLUMN sync_albums INTEGER NOT NULL DEFAULT 0 CHECK (sync_albums IN (0, 1));
+
+  CREATE TABLE followup_new (
+    id INTEGER PRIMARY KEY,
+    account INTEGER NOT NULL REFERENCES account (id) ON DELETE CASCADE,
+    sha1 BLOB NOT NULL CHECK (length(sha1) = 20),
+    remote_id TEXT NOT NULL,
+    -- remember: the photo's next edit replaces these bytes. stack: on the asset with the bytes of target. albums: into the
+    -- server albums of the device albums the photo of device is in, as they are when it is done.
+    kind TEXT NOT NULL CHECK (kind IN ('remember', 'stack', 'albums')),
+    device TEXT NOT NULL,
+    target BLOB NOT NULL,
+    tries INTEGER NOT NULL DEFAULT 0,
+    failed_at INTEGER NOT NULL DEFAULT 0,
+    next_at INTEGER NOT NULL DEFAULT 0,
+    UNIQUE (account, sha1, kind, device, target)
+  ) STRICT;
+  INSERT INTO followup_new SELECT * FROM followup;
+  DROP TABLE followup;
+  ALTER TABLE followup_new RENAME TO followup;
   """

@@ -73,6 +73,23 @@ struct AlbumServer: Sendable {
 
   func unlink(space: RemoteId, album: RemoteId) async throws { try await call("DELETE", ["shared-spaces", "\(space)", "albums", "\(album)"]) }
 
+  /// An album of `owner`'s, as the list has it.
+  struct Owned: Hashable, Sendable {
+    let id: RemoteId
+    let name: String
+    let createdAt: Int64
+  }
+
+  /// The albums `owner` owns, as the server has them now (32): what a sync has not brought yet is there too. Every version
+  /// lists the owner's and those shared with them, each with `ownerId`.
+  func owned(by owner: RemoteId) async throws -> [Owned] {
+    guard let list = parsedJSON(try await call("GET", ["albums"])) as? [Any] else { throw AppError.unreachable }
+    return list.compactMap { JSONObject($0).map { Payload($0) } }.compactMap { album in
+      guard let id = album.idOrNil("id"), album.idOrNil("ownerId") == owner else { return nil }
+      return Owned(id: id, name: album.text("albumName"), createdAt: album.timeOrNil("createdAt") ?? 0)
+    }
+  }
+
   private func answer(_ assets: [RemoteId], _ data: Data) -> Answer {
     var out = Answer(), said = Set<RemoteId>()
     for item in (parsedJSON(data) as? [Any] ?? []).compactMap({ JSONObject($0).map { Payload($0) } }) {

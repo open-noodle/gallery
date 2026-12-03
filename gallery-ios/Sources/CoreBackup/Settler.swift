@@ -115,28 +115,104 @@ struct Settler: Sendable {
     return true
   }
 
+  /// Photos that wait to go into albums until there are this many, unless `everything` (32): one request then takes them all, as
+  /// Flutter's background worker does every ten uploads.
+  static let albumBatch = 10
+  /// Photos in one request.
+  static let albumStep = 500
+
   /// What is due of what was left to do. A failure is kept for later or given up; it never says anything about the upload.
-  func followUp(_ session: Session, _ server: BackupServer) async throws {
+  /// `everything`: also photos for albums, however few; at the start and the end of a run.
+  func followUp(_ session: Session, _ server: BackupServer, everything: Bool = true) async throws {
+    var albums: [PendingFollowup] = []
     for todo in try await journal.followups(session.account)
     where Backoff.isDue(now(), failedAt: todo.failedAt, nextAt: todo.nextAt) {
+      if case .albums = todo.what {
+        albums.append(todo)
+        continue
+      }
       do {
         if try await follow(session, server, todo) { try await journal.followupDone(todo.row) }
       } catch let error as AppError {
-        switch error {
-        case .validation, .forbidden, .gone, .unsupported, .bug:
-          log("given up: a follow-up", error)
-          try await journal.followupDone(todo.row)
-        default:
-          if todo.tries + 1 >= Self.giveUp {
-            try await journal.followupDone(todo.row)
-          } else {
-            try await journal.followupFailed(todo.row, now: now(), nextAt: now() + Backoff.wait(todo.tries + 1))
-          }
-          // Nobody answers the next one either.
-          return
-        }
+        // Nobody answers the next one either.
+        guard try await failed(todo, error) else { return }
       }
     }
+    if !albums.isEmpty, everything || albums.count >= Self.albumBatch { try await fill(session, server, albums) }
+  }
+
+  /// Whether the next may be tried: false when nobody answers.
+  private func failed(_ todo: PendingFollowup, _ error: AppError) async throws -> Bool {
+    switch error {
+    case .validation, .forbidden, .gone, .unsupported, .bug:
+      log("given up: a follow-up", error)
+      try await journal.followupDone(todo.row)
+      return true
+    default:
+      if todo.tries + 1 >= Self.giveUp {
+        try await journal.followupDone(todo.row)
+      } else {
+        try await journal.followupFailed(todo.row, now: now(), nextAt: now() + Backoff.wait(todo.tries + 1))
+      }
+      return false
+    }
+  }
+
+  /// Puts uploaded photos into the server albums of their device albums, as they are linked now: one request per album. Never
+  /// takes anything out of an album. An album the server refuses is not the user's any more: its link goes, the album stays.
+  private func fill(_ session: Session, _ server: BackupServer, _ todos: [PendingFollowup]) async throws {
+    let account = session.account
+    guard try await journal.settings(account).syncAlbums else {
+      for todo in todos { try await journal.followupDone(todo.row) }
+      return
+    }
+    let keys = todos.map { todo in if case let .albums(key) = todo.what { key } else { DeviceKey("") } }
+    // Not known before a complete sync: they wait for one.
+    guard let linked = try await facts.linkedAlbums(session, of: keys) else { return }
+    let assets = try await facts.assets(session, todos.map(\.remote))
+    var left: [Set<RemoteId>] = linked.map(Set.init)
+    var into: [RemoteId: [Int]] = [:]
+    for i in todos.indices {
+      // Someone else's by now, or in the trash or the locked folder: no album shows it.
+      if let asset = assets[i], asset.owner != account.userId || asset.isTrashed || asset.isLocked { left[i] = [] }
+      for album in left[i] { into[album, default: []].append(i) }
+    }
+    var stopped: AppError?
+    albums: for album in into.keys.sorted(by: { $0.description < $1.description }) {
+      let all = into[album] ?? []
+      for start in stride(from: 0, to: all.count, by: Self.albumStep) {
+        let part = Array(all[start..<min(start + Self.albumStep, all.count)])
+        do {
+          await steps("album: before")
+          try await server.add(unique(part.map { todos[$0].remote }), toAlbum: album)
+          await steps("album: after")
+        } catch let error as AppError {
+          switch error {
+          case .validation, .forbidden, .gone:
+            log("an album that is not there any more: unlinked", error)
+            try await facts.unlinkAlbum(session, album)
+            for i in all { left[i].remove(album) }
+            continue albums
+          default:
+            stopped = error
+            break albums
+          }
+        }
+        for i in part { left[i].remove(album) }
+      }
+    }
+    for (i, todo) in todos.enumerated() {
+      if left[i].isEmpty {
+        try await journal.followupDone(todo.row)
+      } else if let stopped {
+        _ = try await failed(todo, stopped)
+      }
+    }
+  }
+
+  private func unique(_ ids: [RemoteId]) -> [RemoteId] {
+    var seen = Set<RemoteId>()
+    return ids.filter { seen.insert($0).inserted }
   }
 
   /// True when nothing is left of it.
@@ -144,6 +220,7 @@ struct Settler: Sendable {
     switch todo.what {
     case let .remember(key):
       try await device.rememberUploaded(key, sha1: todo.sha1)
+    case .albums: return false
     case let .stack(previous):
       switch try await stackedOn(session, todo, previous) {
       case .notKnownYet: return false
