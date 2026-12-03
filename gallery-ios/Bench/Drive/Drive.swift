@@ -3,7 +3,8 @@ import XCTest
 /// Plays a script from the environment (tools/drive.sh) and saves screenshots. The prototype's steps, and it can drive the
 /// prototype too (tools/side.sh). Steps are separated by ";".
 ///   shot NAME | burst NAME N | wait S | up | down | flick | tap LABEL | at X Y | hold X Y | drag X1 Y1 X2 Y2 [hold] |
-///   slow X1 Y1 X2 Y2 | dragshot X1 Y1 X2 Y2 NAME | pinch SCALE | two | type TEXT | key K [cmd] | rotate l|p | tree |
+///   slow X1 Y1 X2 Y2 | dragshot X1 Y1 X2 Y2 NAME | pinch SCALE | pinchat X Y SCALE [ID] | two | type TEXT | key K [cmd] |
+///   rotate l|p | tree |
 ///   id IDENTIFIER | holdid IDENTIFIER | has IDENTIFIER | home | front | again | allow BUTTON
 /// Coordinates are fractions of the screen.
 final class Drive: XCTestCase {
@@ -77,6 +78,18 @@ final class Drive: XCTestCase {
           e.pinch(withScale: s, velocity: s > 1 ? 2 : -2)
         } else {
           print("DRIVE no photo")
+        }
+      case "pinchat":
+        // pinchat X Y SCALE [IDENTIFIER]: on the smallest element under the point that is big enough for two fingers.
+        let s = Double(a[3]) ?? 1, at = p(a[1], a[2]).screenPoint
+        let all = a.count > 4 ? app.descendants(matching: .any).matching(identifier: a[4]) : app.descendants(matching: .any)
+        let under = all.allElementsBoundByIndex.prefix(200).filter {
+          $0.frame.contains(at) && $0.frame.width >= 60 && $0.frame.height >= 60 && $0.frame.height < app.frame.height * 0.8
+        }
+        if let e = under.min(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) {
+          e.pinch(withScale: s, velocity: s > 1 ? 2 : -2)
+        } else {
+          print("DRIVE nothing to pinch at \(a[1]) \(a[2])")
         }
       case "two":
         let e = app.scrollViews.allElementsBoundByIndex.last { $0.isHittable && $0.frame.height > 500 }

@@ -16,6 +16,8 @@ public struct SpacesScreen: View {
   @State private var editing: Space?
   @State private var deleting: Space?
   @State private var made: RemoteId?
+  @State private var width: CGFloat = 0
+  @AppStorage("spaces.density") private var density = CardDensity.large
   @Namespace private var zoom
   @Environment(ShellContext.self) private var shell
   @Environment(\.strings) private var tr
@@ -37,6 +39,8 @@ public struct SpacesScreen: View {
       }
     }
     .scrollDismissesKeyboard(.interactively)
+    .pinchesCards($density, id: RemoteId.self)
+    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     .pageColor()
     .navigationTitle(tr(S.spaces))
     .searchable(text: Binding { model.query } set: { model.query = $0 }, prompt: tr(S.spaces_search_hint))
@@ -56,7 +60,7 @@ public struct SpacesScreen: View {
   }
 
   @ToolbarContentBuilder private func items(_ model: SpacesModel) -> some ToolbarContent {
-    ToolbarItem(placement: .topBarTrailing) { SortMenu(model: model) }
+    ToolbarItem(placement: .topBarTrailing) { SortMenu(model: model, density: $density) }
     if model.canCreate != .hidden {
       ToolbarItem(placement: .topBarTrailing) {
         Button(tr(S.spaces_create), systemImage: "plus") { creating = true }
@@ -70,16 +74,28 @@ public struct SpacesScreen: View {
   private func grid(_ model: SpacesModel) -> some View {
     VStack(alignment: .leading, spacing: 10) {
       Text(count(model)).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 20).accessibilityIdentifier("spaces-count")
-      LazyVGrid(columns: [GridItem(.adaptive(minimum: 320), spacing: 14, alignment: .top)], spacing: 14) {
+      let gap: CGFloat = density == .small ? 10 : density == .medium ? 12 : 14
+      LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: gap, alignment: .top), count: columns), spacing: gap) {
         ForEach(model.shown) { space in
           let actions = model.cardActions(space)
-          SpaceCard(spaces: spaces, space: space, news: model.news(space, tr), zoom: zoom) { open(space.id) }
+          SpaceCard(spaces: spaces, space: space, news: model.news(space, tr), zoom: zoom, density: density) { open(space.id) }
             .modifier(CardMenu(hasActions: !actions.isEmpty) { menu(space, actions, model) })
+            .pinchableCard(space.id)
         }
       }
       .padding(.horizontal, 16)
     }
     .padding(.vertical, 8)
+  }
+
+  /// As many large cards as fit 320 points each, which is one on a phone; each smaller size one more.
+  private var columns: Int {
+    let large = max(1, Int((width - 32 + 14) / (320 + 14)))
+    switch density {
+    case .large: return large
+    case .medium: return large + 1
+    case .small: return large + 2
+    }
   }
 
   private func count(_ model: SpacesModel) -> String {
@@ -151,10 +167,13 @@ private struct ConfirmDeleting: ViewModifier {
 
 private struct SortMenu: View {
   let model: SpacesModel
+  @Binding var density: CardDensity
   @Environment(\.strings) private var tr
 
   var body: some View {
     Menu {
+      // What a pinch does, for whoever cannot pinch.
+      CardDensityPicker($density)
       ForEach(SpaceSortMode.allCases, id: \.self) { mode in
         // The one that is chosen says which way; tapped again, it turns around.
         Button {
@@ -225,19 +244,28 @@ struct SpaceCard: View {
   let space: Space
   let news: String?
   let zoom: Namespace.ID?
+  var density = CardDensity.large
   let open: () -> Void
   @Environment(\.strings) private var tr
 
   var body: some View {
+    let corner = density == .small ? Corner.medium : Corner.large
     Button {
       if !Fingers.several { open() }
     } label: {
-      SpaceBackdrop(thumbs: spaces.pictures.thumbs, space: space)
-        .overlay(alignment: .bottom) { words }
-        .frame(minHeight: 208)
-        .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
-        .zoomSource(space.id, in: zoom, radius: Corner.large)
-        .contentShape(.rect(cornerRadius: Corner.large))
+      SpaceBackdrop(thumbs: spaces.pictures.thumbs, space: space, small: density != .large)
+        .overlay(alignment: .bottom) {
+          switch density {
+          case .large: words
+          case .medium: fewerWords
+          case .small: name
+          }
+        }
+        .frame(minHeight: density == .large ? 208 : nil)
+        .frame(height: density == .medium ? 190 : density == .small ? 128 : nil)
+        .clipShape(.rect(cornerRadius: corner, style: .continuous))
+        .zoomSource(space.id, in: zoom, radius: corner)
+        .contentShape(.rect(cornerRadius: corner))
     }
     .buttonStyle(PressStyle())
     .accessibilityElement(children: .ignore)
@@ -265,12 +293,44 @@ struct SpaceCard: View {
     .padding(16)
     .dynamicTypeSize(...DynamicTypeSize.accessibility2)
   }
+
+  private var newDot: some View { Circle().fill(.tint).frame(width: 8, height: 8).accessibilityIdentifier("new-dot") }
+
+  /// Two to a row: its name and how many photos; who is in it is said, not drawn.
+  private var fewerWords: some View {
+    VStack(alignment: .leading, spacing: 1) {
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        Text(space.name).font(.headline.weight(.bold)).lineLimit(2).multilineTextAlignment(.leading)
+        if news != nil { newDot }
+      }
+      Text(tr(S.memory_assets_count, ["count": .number(space.photos)])).font(.footnote.weight(.medium)).opacity(0.85).lineLimit(1)
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .foregroundStyle(.white)
+    .padding(12)
+    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+  }
+
+  /// Three to a row: its name only, on one line.
+  private var name: some View {
+    HStack(spacing: 4) {
+      Text(space.name).font(.footnote.weight(.semibold)).lineLimit(1)
+      if news != nil { newDot }
+    }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .foregroundStyle(.white)
+    .padding(.horizontal, 10)
+    .padding(.bottom, 9)
+    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+  }
 }
 
 /// A space's photo with a shade for its words, or, without one, its color (`space_collage.dart`).
 struct SpaceBackdrop: View {
   let thumbs: Thumbs
   let space: Space
+  /// A card of two or three to a row: a smaller sign where there is no photo.
+  var small = false
 
   var body: some View {
     let color = space.color ?? .primary
@@ -285,7 +345,10 @@ struct SpaceBackdrop: View {
         }
     } else {
       LinearGradient(colors: [Color(rgb: color.light), Color(rgb: color.dark)], startPoint: .topLeading, endPoint: .bottomTrailing)
-        .overlay { Image(systemName: "person.2").font(.system(size: 44, weight: .medium)).foregroundStyle(.white.opacity(0.7)).padding(.bottom, 40) }
+        .overlay {
+          Image(systemName: "person.2").font(.system(size: small ? 28 : 44, weight: .medium)).foregroundStyle(.white.opacity(0.7))
+            .padding(.bottom, small ? 24 : 40)
+        }
         .accessibilityHidden(true)
     }
   }

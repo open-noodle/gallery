@@ -29,7 +29,8 @@ struct FaceView: View {
     .frame(width: side, height: side)
     .clipShape(Circle())
     .accessibilityHidden(true)
-    .task(id: "\(person.ref.id)\(person.ref.space?.description ?? "")\(person.updatedAt ?? "")") {
+    // A bigger circle asks again, for a sharper picture.
+    .task(id: "\(person.ref.id)\(person.ref.space?.description ?? "")\(person.updatedAt ?? "")\(Int(side))") {
       let px = Int(side * scale)
       guard let data = await book.pictures.data(person.ref, person.updatedAt) else { return }
       let decoded = await Task.detached(priority: .userInitiated) { PictureFile(data).decode(long: px) }.value
@@ -45,6 +46,9 @@ public struct PeoplePage: View {
   @Bindable var model: PeopleModel
   @Environment(\.strings) private var strings
   @ScaledMetric(relativeTo: .body) private var face: CGFloat = 88
+  @ScaledMetric(relativeTo: .body) private var smallFace: CGFloat = 60
+  @ScaledMetric(relativeTo: .body) private var largeFace: CGFloat = 128
+  @AppStorage("people.density") private var density = CardDensity.medium
   @State private var naming: Person?
 
   public init(_ model: PeopleModel) { self.model = model }
@@ -86,11 +90,13 @@ public struct PeoplePage: View {
           Label(stale, systemImage: "icloud.slash").font(.footnote).foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
         }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: face + 16), spacing: 12)], spacing: 16) {
-          ForEach(shown) { person in cell(person) }
+        let gap: CGFloat = density == .small ? 8 : 12
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: side + 16), spacing: gap)], spacing: gap + 4) {
+          ForEach(shown) { person in cell(person).pinchableCard(person.id) }
         }
         .padding(.horizontal)
       }
+      .pinchesCards($density, id: PersonRef.self)
     }
   }
 
@@ -104,19 +110,41 @@ public struct PeoplePage: View {
     }
   }
 
+  /// The circle of the size the page is pinched to.
+  private var side: CGFloat {
+    switch density {
+    case .large: largeFace
+    case .medium: face
+    case .small: smallFace
+    }
+  }
+
   private func cell(_ person: Person) -> some View {
     let naming = model.access(.personName, person)
     return Button { model.book.hooks.open?(person.ref) } label: {
-      VStack(spacing: 6) {
-        FaceView(book: model.book, person: person, side: face)
-        Text(person.hasName ? person.name : " ").font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.center)
-          .foregroundStyle(.primary)
+      VStack(spacing: density == .small ? 4 : 6) {
+        FaceView(book: model.book, person: person, side: side)
+        switch density {
+        case .small:
+          Text(person.hasName ? person.name : " ").font(.caption.weight(.medium)).lineLimit(1).foregroundStyle(.primary)
+        case .medium:
+          Text(person.hasName ? person.name : " ").font(.subheadline.weight(.medium)).lineLimit(2).multilineTextAlignment(.center)
+            .foregroundStyle(.primary)
+        case .large:
+          // Fewer to a row: what the list already knows of them, never a question to the server.
+          Text(person.hasName ? person.name : " ").font(.headline).lineLimit(2).multilineTextAlignment(.center)
+            .foregroundStyle(.primary)
+          ForEach(facts(person), id: \.self) {
+            Text($0).font(.footnote).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+          }
+        }
       }
       .frame(maxWidth: .infinity)
       .contentShape(.rect)
     }
     .buttonStyle(.plain)
     .accessibilityLabel(text.label(person))
+    .accessibilityValue(density == .large ? facts(person).joined(separator: ", ") : "")
     .accessibilityHint(strings(S.view_person))
     .contextMenu {
       if naming.isOffered {
@@ -126,8 +154,19 @@ public struct PeoplePage: View {
     }
   }
 
+  /// How many photos, and how old, where the list says.
+  private func facts(_ person: Person) -> [String] {
+    let now = today(model.book.services.now())
+    return [
+      person.photos.map { strings(S.items_count, ["count": .number($0)]) },
+      person.birthDate.flatMap { ageAt($0, on: now) }.map(text.age),
+    ].compactMap { $0 }
+  }
+
   private var choices: some View {
     Menu {
+      // What a pinch does, for whoever cannot pinch.
+      CardDensityPicker($density)
       Picker(strings(S.sort_people_by), selection: Binding(get: { model.asked.sort }, set: { model.sort($0) })) {
         Text(strings(S.sort_people_most_photos)).tag(PeopleSort.photoCount)
         Text(strings(S.name)).tag(PeopleSort.name)

@@ -13,6 +13,8 @@ public struct AlbumsScreen: View {
   @State private var creating = false
   @State private var deleting: Album?
   @State private var made: RemoteId?
+  @State private var width: CGFloat = 0
+  @AppStorage("albums.density") private var density = CardDensity.medium
   @Namespace private var space
   @Environment(ShellContext.self) private var shell
   @Environment(\.strings) private var tr
@@ -40,7 +42,7 @@ public struct AlbumsScreen: View {
   }
 
   @ToolbarContentBuilder private func items(_ model: AlbumsModel) -> some ToolbarContent {
-    ToolbarItem(placement: .topBarTrailing) { AlbumsMenu(model: model) }
+    ToolbarItem(placement: .topBarTrailing) { AlbumsMenu(model: model, density: $density) }
     if model.canCreate != .hidden {
       ToolbarItem(placement: .topBarTrailing) {
         Button(tr(S.create_album), systemImage: "plus") { creating = true }
@@ -62,20 +64,36 @@ public struct AlbumsScreen: View {
         }
       }
       .scrollDismissesKeyboard(.interactively)
+      .pinchesCards($density, id: RemoteId.self)
+      .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     } else {
       list(model)
     }
   }
 
   private func grid(_ model: AlbumsModel) -> some View {
-    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 14, alignment: .top)], spacing: 20) {
+    let gap: CGFloat = density == .small ? 10 : 14
+    return LazyVGrid(
+      columns: Array(repeating: GridItem(.flexible(), spacing: gap, alignment: .top), count: columns), spacing: density == .small ? 14 : 20
+    ) {
       ForEach(model.shown) { album in
-        AlbumCard(albums: albums, album: album, space: space) { open(album.id) }
+        AlbumCard(albums: albums, album: album, space: space, density: density) { open(album.id) }
           .contextMenu { actions(album, model) }
           .accessibilityActions { actions(album, model) }
+          .pinchableCard(album.id)
       }
     }
     .padding(.horizontal, 18).padding(.vertical, 8)
+  }
+
+  /// The medium size is as many as fit 150 points each, two on a phone; the large half as many, the small half as many again.
+  private var columns: Int {
+    let medium = max(2, Int((width - 36 + 14) / (150 + 14)))
+    switch density {
+    case .large: return max(1, medium / 2)
+    case .medium: return medium
+    case .small: return medium + max(1, medium / 2)
+    }
   }
 
   private func list(_ model: AlbumsModel) -> some View {
@@ -159,6 +177,7 @@ private struct FilterRow: View {
 
 private struct AlbumsMenu: View {
   let model: AlbumsModel
+  @Binding var density: CardDensity
   @Environment(\.strings) private var tr
 
   var body: some View {
@@ -168,6 +187,8 @@ private struct AlbumsMenu: View {
         Label(tr(S.list), systemImage: "list.bullet").tag(false)
       }
       .pickerStyle(.inline)
+      // What a pinch does, for whoever cannot pinch. A list has one size.
+      if model.isGrid { CardDensityPicker($density) }
       Section(tr(S.sort_albums_by)) {
         ForEach(AlbumSortMode.allCases, id: \.self) { mode in
           // The one that is chosen says which way; tapped again, it turns around.
@@ -242,25 +263,37 @@ struct AlbumCard: View {
   let albums: AlbumsFeature
   let album: Album
   let space: Namespace.ID?
+  var density = CardDensity.medium
   let open: () -> Void
 
   var body: some View {
+    let corner = density == .small ? Corner.medium : Corner.large
     Button {
       if !Fingers.several { open() }
     } label: {
       VStack(alignment: .leading, spacing: 1) {
-        PhotoCover(albums.pictures.thumbs, album.cover, color: album.coverColor)
-          .aspectRatio(1, contentMode: .fit)
-          .clipShape(.rect(cornerRadius: Corner.large, style: .continuous))
-          .zoomSource(album.id, in: space, radius: Corner.large)
-        Text(album.name).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading).padding(.top, 6)
-        Text(albums.line(album)).font(.footnote).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+        PhotoCover(albums.pictures.thumbs, album.cover, color: album.coverColor, density == .large ? .large : .small)
+          .aspectRatio(density == .large ? 4 / 3 : 1, contentMode: .fit)
+          .clipShape(.rect(cornerRadius: corner, style: .continuous))
+          .zoomSource(album.id, in: space, radius: corner)
+        switch density {
+        case .large:
+          Text(album.name).font(.title3.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading).padding(.top, 8)
+          Text(albums.line(album)).font(.subheadline).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+        case .medium:
+          Text(album.name).font(.subheadline.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading).padding(.top, 6)
+          Text(albums.line(album)).font(.footnote).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+        case .small:
+          // Three to a row: its name only; the rest is said, not drawn.
+          Text(album.name).font(.caption.weight(.semibold)).lineLimit(1).padding(.top, 4)
+        }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      .contentShape(.rect(cornerRadius: Corner.large))
+      .contentShape(.rect(cornerRadius: corner))
     }
     .buttonStyle(PressStyle())
     .accessibilityElement(children: .combine)
+    .accessibilityValue(density == .small ? albums.line(album) : "")
     .accessibilityIdentifier("album")
   }
 }
