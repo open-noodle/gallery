@@ -1,4 +1,5 @@
 @preconcurrency import AVFoundation
+import CoreModel
 import Foundation
 import GalleryImages
 import Testing
@@ -270,5 +271,18 @@ import Testing
   @Test func timesReadAsTimes() {
     #expect(VideoSession.time(7.9) == "0:07" && VideoSession.time(754) == "12:34" && VideoSession.time(3723) == "1:02:03")
     #expect(VideoSession.time(.nan) == "0:00" && VideoSession.time(-4) == "0:00" && VideoSession.time(.infinity) == "0:00")
+  }
+}
+
+/// 29.1: the setting decides how a video starts until the sound button is used, which then holds for every video.
+struct StartingSoundTests {
+  @Test func mutedAtStartOnlyWhileTheButtonWasNotUsed() {
+    var settings = ViewerSettings()
+    #expect(ViewerSound.starting(.automatic, settings) == .automatic)
+    settings.startsMuted = true
+    #expect(ViewerSound.starting(.automatic, settings) == .off)
+    #expect(ViewerSound.starting(.on, settings) == .on && ViewerSound.starting(.off, settings) == .off)
+    settings.startsMuted = false
+    #expect(ViewerSound.starting(.off, settings) == .off && ViewerSound.starting(.on, settings) == .on)
   }
 }

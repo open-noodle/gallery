@@ -95,6 +95,7 @@ private struct ReadyView: View {
   @State private var mains = PerSession<MainModel>()
   @State private var pending = PendingLink()
   @State private var settingsPath: [Route]?
+  @State private var isShowingWhatsNew = false
   @SceneStorage("connect") private var savedConnect = ""
   @SceneStorage("main") private var savedMain = ""
   @SceneStorage("link") private var savedLink = ""
@@ -110,6 +111,7 @@ private struct ReadyView: View {
   }
 
   private var active: Session? { if case let .active(session) = session { session } else { nil } }
+  private static func isActive(_ state: SessionState) -> Bool { if case .active = state { true } else { false } }
   private var isExpired: Bool { if case .expired = session { true } else { false } }
 
   var body: some View {
@@ -134,7 +136,7 @@ private struct ReadyView: View {
       SettingsScreen(
         core.settings, server: link?.address ?? connect?.address ?? "", language: language, hasSpaces: active != nil && hasSpaces,
         hasBarChoice: active != nil && hasSpaces && main?.nav.bar.registered.isSuperset(of: [.albums, .spaces]) == true,
-        path: settingsPath ?? []
+        isSignedIn: active != nil, path: settingsPath ?? []
       ) { settingsPath = nil }
       .modifier(Look(accent: accent, settings: look))
     }
@@ -146,7 +148,16 @@ private struct ReadyView: View {
       makeConnect()
       makeMain()
     }
-    .onChange(of: session) { makeMain() }
+    .onChange(of: session) { old, new in
+      // A sign-in, not a session that was there at the start.
+      if case .active = new, !Self.isActive(old) { WhatsNew.decide(core.appSettings, signedInNow: true) }
+      makeMain()
+    }
+    .onChange(of: main == nil, initial: true) {
+      // Once per batch, over the photos; never right after a sign-in (29.3).
+      if main != nil, WhatsNew.decide(core.appSettings, signedInNow: false) { isShowingWhatsNew = true }
+    }
+    .sheet(isPresented: $isShowingWhatsNew) { WhatsNewSheet().modifier(Look(accent: accent, settings: look)) }
     .onChange(of: language.locale) { makeMain(again: true) }
     .onOpenURL { receive($0.absoluteString) }
     .task { for await now in core.sessions.state.values() { session = now } }
@@ -191,7 +202,9 @@ private struct ReadyView: View {
   private func follow(_ route: Route) {
     switch route {
     case .settings: settingsPath = []
-    case .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings: settingsPath = [route]
+    case .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings, .viewerSettings, .notificationSettings,
+      .syncStatus, .whatsNew:
+      settingsPath = [route]
     case let .memory(id): if let main { Task { await main.features.memories.follow(id) } }
     default: if Registry.hasPage(route) { main?.nav.open(route) }
     }

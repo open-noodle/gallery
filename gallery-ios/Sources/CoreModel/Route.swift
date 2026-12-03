@@ -9,6 +9,11 @@ public enum Route: Hashable, Codable, Sendable {
   case advancedSettings
   case headerSettings(origin: String)
   case logs
+  // Settings of 29.
+  case viewerSettings
+  case notificationSettings
+  case syncStatus
+  case whatsNew
   /// `album` carries the likes and comments of an album link.
   case asset(RemoteId, album: RemoteId? = nil)
   case album(RemoteId)

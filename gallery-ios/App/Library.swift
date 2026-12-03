@@ -73,6 +73,11 @@ final class Library: Sendable {
       free: {
         let values = try? PictureCache.folder.deletingLastPathComponent().resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         return values?.volumeAvailableCapacityForImportantUsage.map { Int($0) }
+      },
+      clear: { [loader, keeper] in
+        await loader.clear()
+        // What it counts as here is gone; it fills again as it would.
+        keeper.changed()
       }
     )
   }

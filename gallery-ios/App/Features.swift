@@ -98,11 +98,7 @@ import UITimeline
 
     // The viewer (15).
     let settings = core.appSettings, network = core.network, link = connection.link, facts = core.facts.state
-    let viewerSettings: @Sendable () -> ViewerSettings = {
-      var now = ViewerSettings()
-      now.preferRemote = settings.value.preferRemote
-      return now
-    }
+    let viewerSettings: @Sendable () -> ViewerSettings = { settings.value.viewer }
     let offline: @Sendable () -> Bool = { link.value?.isAvailable != true }
     let library = DatabaseViewerLibrary(db)
     viewer = ViewerServices(
@@ -126,6 +122,7 @@ import UITimeline
     ports.tagsEnabled = { sync.preferences.value?.tags ?? false }
     ports.isOffline = offline
     ports.isReadOnly = { settings.value.readOnly }
+    ports.troubleshooting = { settings.value.troubleshooting }
     ports.webAddress = { sessions.secret.map { Self.web($0.endpoint) } }
     actions = PhotoActions(ports, toasts: toasts, strings: strings)
     actions.feel = { Haptics.shared.play($0) }
@@ -199,6 +196,7 @@ import UITimeline
     d.capabilities = { facts.value.capabilities }
     d.isOffline = offline
     d.isReadOnly = { settings.value.readOnly }
+    d.troubleshooting = { settings.value.troubleshooting }
     d.feel = { Haptics.shared.play($0) }
     edits = PhotoEdits(d)
     var s = PlacesServices(library: DatabasePlaces(db), server: LocationCalls(caller), strings: strings, toasts: toasts)
@@ -352,10 +350,11 @@ import UITimeline
     ]
     viewer.isOffline = { [weak self] in self?.isOffline ?? true }
     viewer.isReadOnly = { [weak self] in self?.isReadOnly ?? true }
-    let user = user
+    let user = user, look = core.appSettings
     viewer.context = { row, tile in
       var context = ViewerServices.plain(row, tile)
       context.isOwner = row?.owner == user
+      context.troubleshooting = look.value.troubleshooting
       return context
     }
   }

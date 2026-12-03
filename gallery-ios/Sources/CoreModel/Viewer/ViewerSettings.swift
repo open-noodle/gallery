@@ -9,5 +9,7 @@ public struct ViewerSettings: Hashable, Codable, Sendable {
   public var dataSaver = true
   /// Of 13.6: the server's copy although the device has one.
   public var preferRemote = false
+  /// Videos are muted until the sound button is used, instead of following the silent switch.
+  public var startsMuted = false
   public init() {}
 }
