@@ -56,6 +56,12 @@ data class Navigation(
     }
   }
 
+  /** Without the locked folder, and what lies on top of it. */
+  fun withoutLocked(): Navigation = pages.indexOfFirst { it.route == Route.LockedFolder }.let { if (it < 0) this else copy(pages = pages.take(it)) }
+
+  /** The locked folder is what is seen. */
+  val isInLocked: Boolean get() = pages.lastOrNull()?.route == Route.LockedFolder
+
   /** Read-only mode shows photos and nothing else. */
   fun readOnly(): Navigation = Navigation(nextPage = nextPage)
 }

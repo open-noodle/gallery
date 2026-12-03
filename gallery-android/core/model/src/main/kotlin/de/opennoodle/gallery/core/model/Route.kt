@@ -156,6 +156,10 @@ sealed interface Route {
   @Serializable
   data class Partner(val user: RemoteId) : Route
 
+  /** Photos behind the PIN, or the question for it. No link leads here, and nobody is taken back to what was open. */
+  @Serializable
+  data object LockedFolder : Route
+
   companion object {
     /** Pages of the settings, which a wide window shows beside their list. */
     val sections: Set<Route> = setOf(

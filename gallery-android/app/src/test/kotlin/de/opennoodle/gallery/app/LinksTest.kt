@@ -32,6 +32,6 @@ class LinksTest {
     for (route in listOf(Route.Album(one), Route.Space(one), Route.SpaceMembers(one), Route.SpaceAlbums(one, one), Route.SpaceAlbum(one, one), Route.AddPhotos(album = one))) {
       assertTrue("$route", Registry.canOpen(route))
     }
-    for (route in listOf(Route.Asset(one), Route.Connect)) assertFalse("$route", Registry.canOpen(route))
+    for (route in listOf(Route.Asset(one), Route.Connect, Route.LockedFolder)) assertFalse("$route", Registry.canOpen(route))
   }
 }
