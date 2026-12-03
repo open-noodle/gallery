@@ -392,7 +392,7 @@ private fun Connect(main: MainState, connect: ConnectModel, model: MainViewModel
     }
   }
   val name = androidx.compose.ui.res.stringResource(R.string.app_name)
-  ConnectScreen(ConnectFrame(name, BuildConfig.VERSION_NAME, main.pending, main.session is SessionState.Expired, offline), state, actions)
+  ConnectScreen(ConnectFrame(name, BuildConfig.VERSION_NAME, main.pending, main.session is SessionState.Expired, offline), state, actions, intro = connect.intro)
 }
 
 /** A page of the stack. Each slice adds its own, here and in [Registry.canOpen]. */

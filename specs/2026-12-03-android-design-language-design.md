@@ -32,7 +32,9 @@ proposal the owner accepted with those two answers.
 - **Error (red)**: an action that removes something (delete, remove, empty, leave, reset), and errors. Not sign out.
 - **Good, caution**: status only (backed up, needs a look). Never a button colour except Cleanup's Keep.
 - **Over photos** (viewer, memories, editor, slideshow): one palette in `ui/design`, `OnPhoto` (scrim, content, the toast
-  surface), the same in light and dark. The only place fixed colours are allowed.
+  surface), the same in light and dark. With `Brand` below, the only places fixed colours are allowed.
+- **The brand's page** (sign-in, `specs/2026-12-03-android-sign-in-intro-design.md`): `Brand` beside `OnPhoto`, dark in every
+  theme (`BrandTheme`), its `MainButton` ivory through `colors = Brand.button`.
 - Cleanup: Keep is `good`, Trash is `error`, Favourite is `primary`.
 - Timeline date chips use `surfaceContainerHigh` and `onSurface`, so they follow dark mode.
 

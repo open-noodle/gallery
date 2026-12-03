@@ -1,8 +1,27 @@
 package de.opennoodle.gallery.feature.connect
 
-import androidx.compose.animation.core.Animatable
+import android.app.Activity
+import android.content.ContextWrapper
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.core.view.WindowCompat
+import de.opennoodle.gallery.ui.design.theme.Brand
+import de.opennoodle.gallery.ui.design.theme.BrandTheme
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -31,7 +50,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -45,14 +63,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.platform.LocalDensity
@@ -95,12 +108,10 @@ import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.design.theme.caution
 import de.opennoodle.gallery.ui.design.theme.good
-import de.opennoodle.gallery.ui.motion.Duration
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
-import kotlin.math.roundToInt
 
 /**
  * [pending] is where a link wanted to go before there was a session; [expired] when the server ended the last one. [offline]: this
@@ -130,32 +141,93 @@ private val Step.order: Int
     is Step.ChangePassword -> 2
   }
 
+/**
+ * Signing in, on the brand's page: dark in every theme, the logo blooming into it once while the app runs ([intro], which
+ * [ConnectModel] holds).
+ */
 @Composable
-fun ConnectScreen(frame: ConnectFrame, state: ConnectState, actions: ConnectActions, modifier: Modifier = Modifier) {
+fun ConnectScreen(frame: ConnectFrame, state: ConnectState, actions: ConnectActions, modifier: Modifier = Modifier, intro: Intro = remember { Intro() }) {
   val policy = LocalMotionPolicy.current
   val haptics = LocalHaptics.current
   LaunchedEffect(state.problem) { if (state.problem != null) haptics.play(Haptic.Reject) }
-  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) { BoxWithConstraints(Modifier.fillMaxSize()) {
+  remember(intro) { intro.also { it.begin(frame.expired, state.step == Step.Address, policy.reduced) } }
+  IntroClock(intro, policy.reduced)
+  LightBarIcons()
+  BrandTheme { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) { Box(modifier.fillMaxSize().background(Brand.ink).pointerInput(intro) {
+    // Taps go through once the form is there; before that, a touch ends the intro at once.
+    awaitEachGesture {
+      val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+      if (intro.at < FORM_AT) {
+        intro.finish()
+        down.consume()
+      }
+    }
+  }) { BoxWithConstraints(Modifier.fillMaxSize()) {
+    val density = LocalDensity.current
     val side = maxWidth >= 720.dp || maxWidth > maxHeight && maxHeight < 520.dp
-    val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
-    // Large text needs the room.
-    val room = if (typing || LocalDensity.current.fontScale > 1.4f) 0.dp else maxHeight * .4f
+    val typing = WindowInsets.ime.getBottom(density) > 0
+    val top = WindowInsets.safeDrawing.getTop(density).toFloat()
+    val large = density.fontScale > 1.4f
+    val address = state.step == Step.Address
+    val again = if (frame.expired && address) tr(S.connect_again) else null
+    val measurer = rememberTextMeasurer()
+    val nameHeight = remember(frame.appName, measurer) { measurer.measure(frame.appName, Brand.name).size.height.toFloat() }
+    val w = constraints.maxWidth.toFloat()
+    val h = constraints.maxHeight.toFloat()
+    val pane = if (side) w * .8f / 1.8f else w
+    // The start pane's middle: on the right in a right-to-left language.
+    val middle = if (side && LocalLayoutDirection.current == LayoutDirection.Rtl) w - pane / 2 else pane / 2
+    fun Number.dp() = this.toFloat() * density.density
+    // Where the logo and the name rest; typing, or a later step, takes them up and makes them small.
+    val rest = if (side) {
+      val logo = Offset(middle, h / 2 - (27.dp() + nameHeight) / 2)
+      Place(logo, 82.dp(), logo.y + 41.dp() + 27.dp(), 1f)
+    } else {
+      val name = h * .3f
+      Place(Offset(w / 2, name - 68.dp()), 82.dp(), name, 1f)
+    }
+    val small = Place(Offset(w / 2, top + 44.dp()), 50.dp(), top + 78.dp(), .6f)
+    val corner = Place(Offset(w / 2, top + 32.dp()), 40.dp(), top + 52.dp(), .6f)
+    val toSmall = animateFloatAsState(if (!side && (typing || large)) 1f else 0f, policy.movement(Spring.ChromeOut), label = "small")
+    val toCorner = animateFloatAsState(if (!side && !address) 1f else 0f, policy.movement(Spring.ChromeOut), label = "corner")
+    val place = remember(rest, small, corner) { derivedStateOf { lerp(lerp(rest, small, toSmall.value), corner, toCorner.value) } }
+    val nameAlpha = remember(side) { derivedStateOf { if (side) 1f else 1f - toCorner.value } }
+    val start = Offset(middle, h / 2)
+    BloomLight(intro, start, if (side) start else Offset(w / 2, h * .3f))
+    BloomMark(intro, start, place)
+    BloomName(intro, frame.appName, again, pane - 48.dp(), place, nameAlpha)
     if (side) {
       Row(Modifier.fillMaxSize()) {
-        Tiles(Modifier.weight(.8f).fillMaxHeight(), side = true)
-        Box(Modifier.weight(1f).fillMaxHeight()) { Steps(frame, state, actions, 0.dp) }
+        Spacer(Modifier.weight(.8f))
+        Box(Modifier.weight(1f).fillMaxHeight()) { Steps(frame, state, actions, intro, 0.dp) }
       }
     } else {
+      // Above the form: the name, and under it that the session ended. Large text needs the room, and so does typing.
+      val room = with(density) {
+        when {
+          !address -> (top + 64.dp()).toDp()
+          typing || large -> 0.dp
+          else -> (rest.nameTop + nameHeight + (if (again != null) 34.dp() else 0f) + 12.dp()).toDp()
+        }
+      }
       val art by animateDpAsState(room, policy.movement(Spring.ChromeOut), label = "art")
-      Tiles(Modifier.fillMaxWidth().height(art.coerceAtLeast(0.dp)), side = false)
-      Steps(frame, state, actions, art.coerceAtLeast(0.dp))
+      Steps(frame, state, actions, intro, art.coerceAtLeast(0.dp))
     }
     val backdrop = Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = .72f), CircleShape)
-    val corner = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 6.dp, vertical = 4.dp)
-    if (state.step != Step.Address) Box(corner) { RoundButton(Icons.Back, tr(S.back), "back", backdrop, onClick = actions::back) }
+    val edge = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(horizontal = 6.dp, vertical = 4.dp)
+    if (state.step != Step.Address) Box(edge) { RoundButton(Icons.Back, tr(S.back), "back", backdrop, onClick = actions::back) }
     // Reachable before signing in, too.
-    if (state.step == Step.Address && !typing) Box(corner.align(Alignment.TopEnd)) { RoundButton(Icons.Settings, tr(S.settings), "settings", backdrop, onClick = actions::openSettings) }
+    if (state.step == Step.Address && !typing) Box(edge.align(Alignment.TopEnd).graphicsLayer { alpha = intro.form(0) }) {
+      RoundButton(Icons.Settings, tr(S.settings), "settings", backdrop, onClick = actions::openSettings)
+    }
+    Grain(intro)
   } }
+  Questions(state, actions)
+  } }
+}
+
+@Composable
+private fun Questions(state: ConnectState, actions: ConnectActions) {
   when (val question = state.question) {
     is Question.Redirect -> Confirm(
       tr(S.warning), tr(S.connect_redirect, "from" to question.from, "to" to question.to), tr(S.`continue`),
@@ -185,11 +257,11 @@ fun ConnectScreen(frame: ConnectFrame, state: ConnectState, actions: ConnectActi
 }
 
 @Composable
-private fun Steps(frame: ConnectFrame, state: ConnectState, actions: ConnectActions, above: Dp) {
+private fun Steps(frame: ConnectFrame, state: ConnectState, actions: ConnectActions, intro: Intro, above: Dp) {
   StepSlide(state.step, { it.order }, key = { it.order }) { step ->
-    StepColumn(above) {
+    StepColumn(above, bottom = step == Step.Address && above > 0.dp) {
       when (step) {
-        Step.Address -> Address(frame, state, actions)
+        Step.Address -> Address(frame, state, actions, intro)
         is Step.Login -> Login(frame, state, step, actions)
         is Step.ChangePassword -> ChangePassword(state, step, actions)
       }
@@ -197,71 +269,63 @@ private fun Steps(frame: ConnectFrame, state: ConnectState, actions: ConnectActi
   }
 }
 
-/** The grid before there are photos in it: one color per tile, the cells and gaps of the timeline that follows. */
 @Composable
-private fun Tiles(modifier: Modifier, side: Boolean) {
-  val policy = LocalMotionPolicy.current
-  val surface = MaterialTheme.colorScheme.surface
-  val dark = surface.luminance() < .5f
-  val wave = remember { Animatable(0f) }
-  LaunchedEffect(Unit) { policy.fading { wave.animateTo(1f, policy.fade(Duration.Wave)) } }
-  // In the order of the rainbow, so the grid glows instead of looking like noise.
-  val pool = remember(dark) {
-    List(24) { k ->
-      val hue = if (k < 10) 190f + k * 4.5f else if (k < 14) 240f + (k - 10) * 25f else (335f + (k - 14) * 6f) % 360f
-      Color.hsv(hue, .2f + .26f * ((k * 7) % 9) / 9f, if (dark) .64f else .94f)
-    }
-  }
-  Canvas(modifier.graphicsLayer { clip = true }.clearAndSetSemantics { }) {
-    val columns = (size.width / 100.dp.toPx()).roundToInt().coerceAtLeast(2)
-    val gap = 2.5.dp.toPx()
-    val cell = (size.width - gap * (columns - 1)) / columns
-    val corner = CornerRadius(8.dp.toPx())
-    val rows = (size.height / (cell + gap)).toInt() + 1
-    for (y in 0 until rows) for (x in 0 until columns) {
-      val k = y * columns + x
-      val at = (x + y * 1.3f) / (columns + rows * 1.3f)
-      val shown = ((wave.value * 1.5f - at) / .5f).coerceIn(0f, 1f)
-      if (shown <= 0f) continue
-      val jitter = ((k * 37) % 11 - 5) * .012f
-      val color = lerp(pool[((at + jitter).coerceIn(0f, .999f) * pool.size).toInt()], surface, .05f + .22f * ((k * 7) % 5) / 5f)
-      val s = cell * (.9f + .1f * shown)
-      drawRoundRect(color, Offset(x * (cell + gap) + (cell - s) / 2, y * (cell + gap) + (cell - s) / 2), Size(s, s), corner, alpha = shown)
-    }
-    if (side) drawRect(Brush.horizontalGradient(.5f to surface.copy(alpha = 0f), 1f to surface))
-    else drawRect(Brush.verticalGradient(0f to surface.copy(alpha = .35f), .16f to surface.copy(alpha = 0f), .45f to surface.copy(alpha = 0f), 1f to surface))
-  }
-}
-
-@Composable
-private fun Address(frame: ConnectFrame, state: ConnectState, actions: ConnectActions) {
+private fun Address(frame: ConnectFrame, state: ConnectState, actions: ConnectActions, intro: Intro) {
   val focus = LocalFocusManager.current
   val colors = MaterialTheme.colorScheme
-  if (frame.expired) StepTitle(tr(S.connect_again), tr(S.connect_again_text))
-  else StepTitle(tr(S.connect_welcome, "app" to frame.appName), tr(S.connect_welcome_text))
-  Pending(frame)
-  // There is nothing to show yet, so it says so and goes on by itself.
-  Appearing(if (frame.offline) tr(S.connect_offline) to tr(S.connect_offline_text) else null) { (title, text) ->
-    AnswerCard(Icons.CloudOff, colors.onSurfaceVariant, title, text, Modifier.padding(bottom = 12.dp).testTag("offline"))
+  // The name above is the title; each part rises into place as the intro ends.
+  Column(Modifier.arrive(intro, 0)) {
+    Pending(frame)
+    // There is nothing to show yet, so it says so and goes on by itself.
+    Appearing(if (frame.offline) tr(S.connect_offline) to tr(S.connect_offline_text) else null) { (title, text) ->
+      AnswerCard(Icons.CloudOff, colors.onSurfaceVariant, title, text, Modifier.padding(bottom = 12.dp).testTag("offline"))
+    }
   }
   val find = {
     focus.clearFocus()
     actions.find()
   }
-  Field(
-    state.address, actions::setAddress, tr(S.connect_server), Icons.Server, "address",
-    placeholder = tr(S.login_form_endpoint_hint), type = KeyboardType.Uri, action = ImeAction.Go, onAction = find,
-  )
-  Problem(state, actions)
-  MainButton(tr(S.next), find, Modifier.testTag("next"), state.busy == null, state.busy == Busy.Find)
-  FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) {
+  Column(Modifier.arrive(intro, 0)) {
+    Field(
+      state.address, actions::setAddress, tr(S.connect_server), Icons.Server, "address",
+      placeholder = tr(S.login_form_endpoint_hint), type = KeyboardType.Uri, action = ImeAction.Go, onAction = find,
+    )
+    Problem(state, actions)
+  }
+  MainButton(tr(S.next), find, Modifier.arrive(intro, 1).heightIn(min = 56.dp).testTag("next"), state.busy == null, state.busy == Busy.Find, colors = Brand.button)
+  FlowRow(Modifier.arrive(intro, 2).fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) {
     QuietButton(tr(S.connect_more), "more-options", onClick = actions::openSettings)
     QuietButton(tr(S.login_form_try_demo), "demo", enabled = state.busy == null && !frame.offline, onClick = actions::demo)
   }
   Text(
-    "${tr(S.server_info_box_app_version)} ${frame.version}", Modifier.padding(start = 12.dp, top = 8.dp), color = colors.onSurfaceVariant,
-    style = MaterialTheme.typography.bodySmall,
+    "${tr(S.server_info_box_app_version)} ${frame.version}", Modifier.fillMaxWidth().padding(top = 8.dp).graphicsLayer { alpha = intro.version() }, color = colors.onSurface.copy(alpha = .35f),
+    style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center,
   )
+}
+
+/** Rises 22 dp into place and appears, the [index]th part of the form. */
+private fun Modifier.arrive(intro: Intro, index: Int) = graphicsLayer {
+  val p = intro.form(index)
+  alpha = p
+  translationY = (1 - p) * 22.dp.toPx()
+}
+
+/** This page is always dark, so the bars' icons are light while it is up. */
+@Composable
+private fun LightBarIcons() {
+  val view = LocalView.current
+  DisposableEffect(view) {
+    val window = generateSequence(view.context) { (it as? ContextWrapper)?.baseContext }.filterIsInstance<Activity>().firstOrNull()?.window
+    val bars = window?.let { WindowCompat.getInsetsController(it, view) }
+    val status = bars?.isAppearanceLightStatusBars
+    val navigation = bars?.isAppearanceLightNavigationBars
+    bars?.isAppearanceLightStatusBars = false
+    bars?.isAppearanceLightNavigationBars = false
+    onDispose {
+      if (status != null) bars.isAppearanceLightStatusBars = status
+      if (navigation != null) bars.isAppearanceLightNavigationBars = navigation
+    }
+  }
 }
 
 @Composable
@@ -297,7 +361,7 @@ private fun Login(frame: ConnectFrame, state: ConnectState, step: Step.Login, ac
     QuietButton(tr(S.retry), "retry", enabled = state.busy == null, onClick = actions::retryOptions)
   }
   // Its own wording, and before the password: whoever has it will want it.
-  step.oauth?.let { MainButton(it, actions::oauth, Modifier.testTag("oauth"), state.busy == null, state.busy == Busy.OAuth, icon = StatusIcons.Key) }
+  step.oauth?.let { MainButton(it, actions::oauth, Modifier.heightIn(min = 56.dp).testTag("oauth"), state.busy == null, state.busy == Busy.OAuth, icon = StatusIcons.Key, colors = Brand.button) }
   if (step.password && step.oauth != null) Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
     HorizontalDivider(Modifier.weight(1f))
     Text(tr(S.connect_or_password), Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -332,7 +396,7 @@ private fun PasswordForm(state: ConnectState, step: Step.Login, actions: Connect
   Password(password, { password = it }, tr(S.password), "password", ContentType.Password, ImeAction.Go, submit)
   Problem(state, actions)
   if (step.oauth != null) SecondButton(tr(S.login), submit, Modifier.testTag("login"), state.busy == null && problem == null, state.busy == Busy.Password)
-  else MainButton(tr(S.login), submit, Modifier.testTag("login"), state.busy == null && problem == null, state.busy == Busy.Password)
+  else MainButton(tr(S.login), submit, Modifier.heightIn(min = 56.dp).testTag("login"), state.busy == null && problem == null, state.busy == Busy.Password, colors = Brand.button)
 }
 
 /** Which server, and whether what is said to it is private. Leads back to its address. */
@@ -367,7 +431,7 @@ private fun ChangePassword(state: ConnectState, step: Step.ChangePassword, actio
   val submit = { if (ready) actions.changePassword(current, new) }
   Password(again, { again = it }, tr(S.change_password_form_confirm_password), "again", ContentType.NewPassword, ImeAction.Go, submit, mismatch)
   Problem(state, actions)
-  MainButton(tr(S.change_password), submit, Modifier.testTag("change"), ready, state.busy == Busy.ChangePassword)
+  MainButton(tr(S.change_password), submit, Modifier.heightIn(min = 56.dp).testTag("change"), ready, state.busy == Busy.ChangePassword, colors = Brand.button)
 }
 
 /** What went wrong, in the place where it did. */
@@ -453,7 +517,7 @@ private fun Field(
   val colors = MaterialTheme.colorScheme
   TextField(
     value, onChange,
-    Modifier.fillMaxWidth().testTag(tag).semantics {
+    Modifier.fillMaxWidth().border(1.dp, Brand.hairline, Brand.fieldShape).testTag(tag).semantics {
       content?.let { contentType = it }
       problem?.let { error(it) }
     },
@@ -466,13 +530,14 @@ private fun Field(
     // Addresses, names and passwords are left to right in every language.
     textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
     singleLine = true,
-    shape = MaterialTheme.shapes.small,
+    shape = Brand.fieldShape,
     visualTransformation = transformation,
     keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = type, imeAction = action),
     keyboardActions = if (onAction == null) KeyboardActions.Default else KeyboardActions { onAction() },
     colors = TextFieldDefaults.colors(
       focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, errorIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent,
-      focusedContainerColor = colors.surfaceContainerHighest, unfocusedContainerColor = colors.surfaceContainerHigh, errorContainerColor = colors.errorContainer.copy(alpha = .5f),
+      focusedContainerColor = Brand.fieldFocused, unfocusedContainerColor = Brand.fieldFill, errorContainerColor = colors.errorContainer.copy(alpha = .5f),
+      unfocusedLabelColor = colors.onSurfaceVariant, focusedLabelColor = colors.onSurface, cursorColor = colors.onSurface,
     ),
   )
   Spacer(Modifier.height(10.dp))

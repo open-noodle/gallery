@@ -60,24 +60,25 @@ import org.robolectric.annotation.Config
 
 private const val SERVER = "https://photos.example.org"
 
-private fun login(
+internal fun login(
   password: Boolean = true, oauth: String? = null, message: String? = null, mismatch: VersionMismatch? = null, unknown: Boolean = false, kind: ServerKind = ServerKind.Same,
   address: String = SERVER,
 ) = Step.Login(address, password, oauth, message, mismatch, unknown, kind, "5.2.0")
 
-private fun state(step: Step = Step.Address, busy: Busy? = null, problem: Problem? = null, question: Question? = null, email: String = "", changed: Boolean = false) =
+internal fun state(step: Step = Step.Address, busy: Busy? = null, problem: Problem? = null, question: Question? = null, email: String = "", changed: Boolean = false) =
   ConnectState(SERVER, email, step, busy, problem, question, changed)
 
-private val frame = ConnectFrame("Gallery", "0.1.0")
+internal val frame = ConnectFrame("Noodle Gallery", "0.1.0")
 
 /** Every state of signing in (P10). */
-private val States: Map<String, Pair<ConnectFrame, ConnectState>> = buildMap {
+internal val States: Map<String, Pair<ConnectFrame, ConnectState>> = buildMap {
   fun put(name: String, state: ConnectState, of: ConnectFrame = frame) = put(name, of to state)
   put("welcome", state().copy(address = ""))
   put("offline", state(), frame.copy(offline = true))
   put("finding", state(busy = Busy.Find))
   put("pending", state(), frame.copy(pending = Route.Album(RemoteId(1, 2))))
   put("expired", state(login()), frame.copy(expired = true))
+  put("expired-address", state(), frame.copy(expired = true))
   put("empty-address", state(problem = Problem.EmptyAddress))
   put("no-answer", state(problem = Problem.Find(FindResult.Reason.Unreachable)))
   put("handshake", state(problem = Problem.Find(FindResult.Reason.Handshake)))
@@ -102,21 +103,21 @@ private val States: Map<String, Pair<ConnectFrame, ConnectState>> = buildMap {
 }
 
 @Composable
-private fun Window(size: DpSize, dark: Boolean, fontScale: Float, language: String, content: @Composable () -> Unit) {
+internal fun Window(size: DpSize, dark: Boolean, fontScale: Float, language: String, reduced: Boolean = false, content: @Composable () -> Unit) {
   DeviceConfigurationOverride(
     DeviceConfigurationOverride.ForcedSize(size) then DeviceConfigurationOverride.FontScale(fontScale) then DeviceConfigurationOverride.DarkMode(dark) then
       DeviceConfigurationOverride.Locales(LocaleList(language)) then
       DeviceConfigurationOverride.LayoutDirection(if (language == "ar") LayoutDirection.Rtl else LayoutDirection.Ltr),
   ) {
     ProvideStrings(rememberStringsLoader()) {
-      CompositionLocalProvider(LocalMotionPolicy provides MotionPolicy.Full, LocalHaptics provides Haptics(LocalView.current)) {
+      CompositionLocalProvider(LocalMotionPolicy provides if (reduced) MotionPolicy.Reduced else MotionPolicy.Full, LocalHaptics provides Haptics(LocalView.current)) {
         GalleryTheme(ThemeSettings(preset = ColorPreset.Indigo)) { Box(Modifier.testTag("window")) { content() } }
       }
     }
   }
 }
 
-private class Actions : ConnectActions {
+internal class Actions : ConnectActions {
   val done = mutableListOf<String>()
   // The text is the test's to hold; what it does not take the field puts back.
   override fun setAddress(text: String) { if (text.isNotEmpty()) done += "address $text" }

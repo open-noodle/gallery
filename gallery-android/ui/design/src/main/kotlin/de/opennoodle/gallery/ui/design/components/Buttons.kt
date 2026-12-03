@@ -1,6 +1,10 @@
 package de.opennoodle.gallery.ui.design.components
 
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,9 +21,19 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
@@ -27,11 +41,49 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 
-/** The one main action of a screen. While [busy] it shows its progress, keeps its size and takes no taps. */
+/**
+ * The one main action of a screen. While [busy] it shows its progress, keeps its size and takes no taps. [colors] is for a page
+ * that is not the theme's, the brand's sign-in ([de.opennoodle.gallery.ui.design.theme.Brand.button]).
+ */
 @Composable
 fun MainButton(
   text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, busy: Boolean = false, icon: ImageVector? = null, fill: Boolean = true,
-) = LargeButton(text, onClick, modifier, enabled, busy, icon, fill, ButtonDefaults.buttonColors())
+  colors: MainColors? = null,
+) {
+  if (colors == null) return LargeButton(text, onClick, modifier, enabled, busy, icon, fill, ButtonDefaults.buttonColors())
+  val policy = LocalMotionPolicy.current
+  // A light passing across now and then, drawn without recomposing; none with reduced motion.
+  var at by remember { mutableFloatStateOf(-1f) }
+  if (colors.sheen && !policy.reduced) LaunchedEffect(Unit) {
+    val start = withInfiniteAnimationFrameNanos { it }
+    while (true) withInfiniteAnimationFrameNanos { now ->
+      val phase = ((now - start) / 1_000_000L % SHEEN_EVERY).toFloat() - (SHEEN_EVERY - SHEEN_TAKES)
+      at = if (phase < 0f) -1f else SheenCurve.transform(phase / SHEEN_TAKES)
+    }
+  }
+  val look = Modifier.clip(CircleShape).background(colors.container, CircleShape, if (enabled || busy) 1f else .5f).drawWithContent {
+    drawContent()
+    val p = at
+    if (p >= 0f) {
+      val x = size.width * (-1.2f + 2.4f * p)
+      // 105 degrees, as wide as the button: clear, then light at the middle, then clear.
+      val slope = size.height * .27f
+      drawRect(Brush.linearGradient(.35f to Color.Transparent, .5f to SheenLight, .65f to Color.Transparent, start = Offset(x - slope, 0f), end = Offset(x + size.width + slope, size.height)))
+    }
+  }
+  val buttonColors = ButtonDefaults.buttonColors(Color.Transparent, colors.content, Color.Transparent, colors.content.copy(alpha = .5f))
+  LargeButton(text, onClick, modifier.then(look), enabled, busy, icon, fill, buttonColors)
+}
+
+/** A [MainButton] that is not the theme's: [container] under [content], and a [sheen] passing every few seconds. */
+@Immutable
+class MainColors(val container: Brush, val content: Color, val sheen: Boolean = false)
+
+private const val SHEEN_EVERY = 5_000L
+private const val SHEEN_TAKES = 900f
+private val SheenCurve = CubicBezierEasing(.25f, .1f, .25f, 1f)
+// design: the sheen is white light on any container
+private val SheenLight = Color(0x66FFFFFF)
 
 /** The second choice beside a [MainButton]. */
 @Composable
