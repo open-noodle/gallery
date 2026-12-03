@@ -61,8 +61,14 @@ import Observation
       let db = book.services.own, let user = book.services.user()
     else { return }
     readingOwn = true
-    let minimum = book.services.minimumFaces()
+    let minimum = book.services.minimumFaces(), filter = asked.filter, book = book
     Task { [weak self] in
+      // What the device kept of the server's list is better, and cheaper.
+      await book.restored(nil, filter)
+      if book.list(nil, filter).value != nil {
+        self?.readingOwn = false
+        return
+      }
       let people = try? await db.people(of: user, minimumFaces: minimum)
       self?.own = people ?? []
       self?.readingOwn = false

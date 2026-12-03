@@ -139,6 +139,8 @@ final class Library: Sendable {
 final class PictureCache: Sendable {
   /// The system may remove it, and it is in no backup.
   static let folder = URL.cachesDirectory.appendingPathComponent("pictures")
+  /// Faces of people, a folder per account (`KeptFaces`).
+  static let faces = folder.appendingPathComponent("faces")
 
   private let pictures = Mutex<LibraryPictures?>(nil)
 
@@ -147,6 +149,7 @@ final class PictureCache: Sendable {
   var hook: SessionEndHook {
     SessionEndHook { [self] _, reason in
       guard reason.clears.contains(.caches) else { return }
+      if FileManager.default.fileExists(atPath: Self.faces.path) { try FileManager.default.removeItem(at: Self.faces) }
       if let pictures = pictures.withLock({ $0 }) { return await pictures.clear() }
       // Of a session that ended before the process did: nothing uses them yet.
       if FileManager.default.fileExists(atPath: Self.folder.path) { try FileManager.default.removeItem(at: Self.folder) }

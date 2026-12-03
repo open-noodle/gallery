@@ -1,8 +1,8 @@
 import CoreModel
 import Foundation
 
-/// People as the server knows them (22). Hidden people are in no list. Every call goes to the server; none is kept for later
-/// (4.12).
+/// People as the server knows them (22). Hidden people are in no list. Every call goes to the server; only lists are kept, by
+/// `KeptPeople`, to be shown while the server is asked again (4.12).
 public protocol PeopleServer: Sendable {
   /// The viewer's own and those of spaces that show in the timeline, as the web's People page asks (`withSharedSpaces`).
   func everybody(_ filter: PeopleFilter) async throws -> [Person]

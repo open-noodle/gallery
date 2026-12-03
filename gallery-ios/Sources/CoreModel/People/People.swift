@@ -73,7 +73,7 @@ public struct BirthDay: Hashable, Sendable, Comparable, Codable {
   public static func < (a: BirthDay, b: BirthDay) -> Bool { (a.year, a.month, a.day) < (b.year, b.month, b.day) }
 }
 
-public struct Person: Hashable, Sendable, Identifiable {
+public struct Person: Hashable, Sendable, Identifiable, Codable {
   public var ref: PersonRef
   public var name: String
   public var birthDate: BirthDay?

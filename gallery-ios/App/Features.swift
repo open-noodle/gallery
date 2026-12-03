@@ -205,7 +205,10 @@ import UITimeline
     memories = MemoriesModel(remembering)
 
     // People (22), the details' edits (23) and places (24).
-    var p = PeopleServices(server: PeopleCalls(caller), own: DatabasePeople(db), faces: ServerFacePictures(connection, session), strings: strings)
+    // Faces and the last lists stay on the device for this account, so that a page opens at once (owner, 2026-12-03).
+    let faces = KeptFaces(PictureCache.faces.appendingPathComponent(user.description), ServerFacePictures(connection, session))
+    var p = PeopleServices(server: PeopleCalls(caller), own: DatabasePeople(db), faces: faces, strings: strings)
+    p.kept = KeptPeopleLists(core.cache, core.sessions, session) { log.error("people", $0, $1) }
     p.user = { user }
     p.minimumFaces = { sync.preferences.value?.minimumFaces ?? 3 }
     p.capabilities = { facts.value.capabilities }

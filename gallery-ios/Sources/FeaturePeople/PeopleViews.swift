@@ -18,9 +18,10 @@ struct FaceView: View {
   @Environment(\.displayScale) private var scale
 
   var body: some View {
+    let key = key
     ZStack {
       Circle().fill(.quaternary)
-      if let picture {
+      if let picture = book.face(key) ?? picture {
         Image(decorative: picture, scale: 1).resizable().scaledToFill()
       } else {
         Image(systemName: person.isPet ? "pawprint.fill" : "person.fill").font(.system(size: side * 0.4)).foregroundStyle(.secondary)
@@ -30,12 +31,19 @@ struct FaceView: View {
     .clipShape(Circle())
     .accessibilityHidden(true)
     // A bigger circle asks again, for a sharper picture.
-    .task(id: "\(person.ref.id)\(person.ref.space?.description ?? "")\(person.updatedAt ?? "")\(Int(side))") {
+    .task(id: key) {
+      guard book.face(key) == nil else { return }
       let px = Int(side * scale)
       guard let data = await book.pictures.data(person.ref, person.updatedAt) else { return }
       let decoded = await Task.detached(priority: .userInitiated) { PictureFile(data).decode(long: px) }.value
-      if !Task.isCancelled { picture = decoded }
+      guard !Task.isCancelled, let decoded else { return }
+      book.keepFace(key, decoded)
+      picture = decoded
     }
+  }
+
+  private var key: String {
+    "\(person.ref.id)\(person.ref.space?.description ?? "")\(person.updatedAt ?? "")\(Int(side * scale))"
   }
 }
 

@@ -1,4 +1,5 @@
 import CoreAPI
+import CoreGraphics
 import CoreModel
 import Foundation
 import GalleryStrings
@@ -12,6 +13,8 @@ import UIMotion
   public let own: (any OwnPeople)?
   public let faces: any FacePictures
   public let strings: Strings
+  /// The lists as the server gave them last, kept on the device for this account. Nil keeps nothing.
+  public var kept: (any KeptPeople)?
   public var user: () -> RemoteId? = { nil }
   /// From the user's preferences on the server (Android spec 4.4, rule 10).
   public var minimumFaces: () -> Int = { 3 }
@@ -42,8 +45,10 @@ import UIMotion
   public init() {}
 }
 
-/// Everything the people pages share while the app runs: what the server said last, per list, and what was changed since.
-/// Nothing of it is kept on disk, and it is for one account: the app makes another at a change of account.
+/// Everything the people pages share while the app runs: what the server said last, per list, and what was changed since. It is
+/// for one account: the app makes another at a change of account. Each list's last answer is also kept on the device
+/// (`PeopleServices.kept`): a page opens with it at once, marked where the server cannot be asked, and the server's new answer
+/// takes its place.
 @MainActor @Observable public final class PeopleBook {
   @ObservationIgnored public let services: PeopleServices
   @ObservationIgnored public var hooks = PeopleHooks()
@@ -53,7 +58,14 @@ import UIMotion
   /// What a person's own page read.
   private(set) var known: [PersonRef: Person] = [:]
   @ObservationIgnored private var reading: [ListKey: Task<Void, Never>] = [:]
+  /// The device's copy of a list, read once per list.
+  @ObservationIgnored private var restoring: [ListKey: Task<Void, Never>] = [:]
   @ObservationIgnored let pictures: FaceCache
+  /// Faces as drawn, so that a page opened again draws them with its first frame.
+  @ObservationIgnored private var drawn: [String: CGImage] = [:]
+  @ObservationIgnored private var drawnOrder: [String] = []
+  @ObservationIgnored private var drawnBytes = 0
+  static let mostDrawnBytes = 48 << 20
 
   struct ListKey: Hashable {
     let space: RemoteId?
@@ -70,9 +82,10 @@ import UIMotion
 
   func list(_ space: RemoteId?, _ filter: PeopleFilter) -> ServerSaid<[Person]> { said[ListKey(space: space, filter: filter)] ?? ServerSaid() }
 
-  /// Reads it again unless it is being read.
+  /// Reads it again unless it is being read; first, once, what the device kept of it.
   func refresh(_ space: RemoteId?, _ filter: PeopleFilter) {
     let key = ListKey(space: space, filter: filter)
+    restore(key)
     if reading[key] != nil { return }
     var now = said[key] ?? ServerSaid()
     if services.isOffline() {
@@ -84,7 +97,7 @@ import UIMotion
     }
     now.isRefreshing = true
     said[key] = now
-    let server = services.server, at = services.now()
+    let server = services.server, kept = services.kept, at = services.now()
     reading[key] = Task { [weak self] in
       let result: Result<[Person], AppError>
       do {
@@ -101,13 +114,58 @@ import UIMotion
       guard let self else { return }
       reading[key] = nil
       switch result {
-      case let .success(people): said[key] = ServerSaid(people, readAt: at)
+      case let .success(people):
+        // Only what changed is drawn again: the page keeps its place, and faces already shown stay.
+        said[key] = ServerSaid(people, readAt: at)
+        await kept?.keep(KeptPeopleList(people, readAt: at), space, filter)
       case let .failure(error):
         var kept = said[key] ?? ServerSaid()
         kept.isRefreshing = false
         kept.error = error
+        // Not shown any more, not even as it was: the viewer left the space, or it is gone.
+        let isOver = space != nil && Self.isOver(error)
+        if isOver { kept.value = nil }
         said[key] = kept
+        if isOver { await services.kept?.forget(space, filter) }
       }
+    }
+  }
+
+  /// What the device kept of a list, unless the server answered first.
+  private func restore(_ key: ListKey) {
+    guard restoring[key] == nil, said[key]?.value == nil, let kept = services.kept else { return }
+    restoring[key] = Task { [weak self] in
+      guard let found = await kept.list(key.space, key.filter), let self, said[key]?.value == nil,
+        !(key.space != nil && said[key]?.error.map(Self.isOver) == true)
+      else { return }
+      var now = said[key] ?? ServerSaid()
+      now.value = found.people
+      now.readAt = found.readAt
+      said[key] = now
+    }
+  }
+
+  private static func isOver(_ error: AppError) -> Bool {
+    switch error {
+    case .forbidden, .gone: true
+    default: false
+    }
+  }
+
+  /// Returns once what the device kept of the list was read, if it is being read.
+  func restored(_ space: RemoteId?, _ filter: PeopleFilter) async {
+    await restoring[ListKey(space: space, filter: filter)]?.value
+  }
+
+  func face(_ key: String) -> CGImage? { drawn[key] }
+
+  func keepFace(_ key: String, _ image: CGImage) {
+    guard drawn[key] == nil else { return }
+    drawn[key] = image
+    drawnOrder.append(key)
+    drawnBytes += image.bytesPerRow * image.height
+    while drawnBytes > Self.mostDrawnBytes, drawnOrder.count > 1, let old = drawn.removeValue(forKey: drawnOrder.removeFirst()) {
+      drawnBytes -= old.bytesPerRow * old.height
     }
   }
 
