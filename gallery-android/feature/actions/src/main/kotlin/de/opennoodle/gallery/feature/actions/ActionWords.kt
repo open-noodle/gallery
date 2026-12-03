@@ -39,6 +39,7 @@ internal fun faceOf(verb: ActionVerb): Face = when (verb) {
   ActionVerb.Tag -> Face(S.tag, ActionIcons.Tag, 2)
   ActionVerb.EditDateTime -> Face(S.control_bottom_app_bar_edit_time, ActionIcons.Date, 2)
   ActionVerb.EditLocation -> Face(S.control_bottom_app_bar_edit_location, ActionIcons.Location, 2)
+  ActionVerb.Rotate -> Face(S.rotate, ActionIcons.Rotate, 2)
   ActionVerb.Archive -> Face(S.archive, ActionIcons.Archive, 3)
   ActionVerb.Unarchive -> Face(S.unarchive, ActionIcons.Unarchive, 3)
   ActionVerb.Lock -> Face(S.move_to_locked_folder, ActionIcons.Lock, 3)
@@ -80,6 +81,7 @@ private fun Strings.done(verb: ActionVerb, count: Int): String = when (verb) {
   ActionVerb.Restore -> get(S.assets_restored_count, "count" to count)
   ActionVerb.Stack -> get(S.stacked_assets_count, "count" to count)
   ActionVerb.Unstack -> get(S.unstacked_assets_count, "count" to count)
+  ActionVerb.Rotate -> get(S.rotated_count, "count" to count)
   else -> get(faceOf(verb).label)
 }
 

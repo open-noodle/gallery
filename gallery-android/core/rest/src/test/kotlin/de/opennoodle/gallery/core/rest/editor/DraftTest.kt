@@ -1,0 +1,102 @@
+package de.opennoodle.gallery.core.rest.editor
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** Undo within the editor, what counts as a change, and the trim's handles. */
+class DraftTest {
+  private val start = EditDraft()
+
+  @Test
+  fun `each change is a step that undo takes back and redo brings again`() {
+    var history = EditHistory(start)
+    assertFalse(history.canUndo)
+    history = history.changed(start.turned(1))
+    history = history.changed(history.present.flippedHorizontally())
+    assertTrue(history.canUndo)
+    history = history.undo()
+    assertEquals(start.turned(1), history.present)
+    assertTrue(history.canRedo)
+    history = history.undo()
+    assertEquals(start, history.present)
+    assertFalse(history.canUndo)
+    history = history.redo().redo()
+    assertEquals(start.turned(1).flippedHorizontally(), history.present)
+    assertFalse(history.canRedo)
+  }
+
+  @Test
+  fun `a drag is one step, however many moves it had, and a new change ends what redo had`() {
+    var history = EditHistory(start)
+    for (exposure in 1..20) history = history.moving(start.copy(adjust = Adjust(exposure = exposure.toDouble())))
+    assertTrue("undo works while the finger is still down", history.canUndo)
+    history = history.settled()
+    assertEquals(1, history.past.size)
+    history = history.undo()
+    assertEquals(start, history.present)
+    history = history.changed(start.turned(3))
+    assertFalse(history.canRedo)
+    // A drag that came back to where it began is no step.
+    history = history.moving(start).moving(start.turned(3)).settled()
+    assertEquals(1, history.past.size)
+  }
+
+  @Test
+  fun `the same as now is no step, and the steps kept are limited`() {
+    var history = EditHistory(start).changed(start)
+    assertFalse(history.canUndo)
+    repeat(EditHistory.LIMIT + 10) { history = history.changed(history.present.turned(1)) }
+    assertEquals(EditHistory.LIMIT, history.past.size)
+  }
+
+  @Test
+  fun `a reset is as the photo was taken, a step of its own, and keeps the video's length`() {
+    val edited = EditDraft(TransformEdits(CropBox(0.1, 0.1, 0.9, 0.9), Orientation(2, true)), CropRatio.Square, Adjust(10.0), Trim(1_000, 3_000, 4_000))
+    assertEquals(EditDraft(trim = Trim(0, 4_000, 4_000)), edited.reset())
+    val history = EditHistory(edited).changed(edited.reset()).undo()
+    assertEquals(edited, history.present)
+  }
+
+  @Test
+  fun `a change is what the server would be sent, not how it was reached`() {
+    val size = PhotoSize(100, 100)
+    val turned = start.turned(1)
+    assertTrue(turned.differsFrom(start, size))
+    assertFalse(turned.turned(3).differsFrom(start, size))
+    // Two mirrors and half a turn are no change.
+    assertFalse(start.flippedHorizontally().flippedVertically().turned(2).differsFrom(start, size))
+    // A crop smaller than a pixel is no crop.
+    assertFalse(start.cropped(CropBox(0.001, 0.0, 1.0, 1.0)).differsFrom(start, size))
+    assertTrue(start.cropped(CropBox(0.1, 0.0, 1.0, 1.0)).differsFrom(start, size))
+    assertTrue(start.copy(adjust = Adjust(invert = true)).differsFrom(start, size))
+    // The shape alone changes nothing on the server.
+    assertFalse(start.copy(ratio = CropRatio.Square).differsFrom(start, size))
+    // A whole trim is no trim.
+    val whole = start.copy(trim = Trim.whole(4_000))
+    assertFalse(whole.differsFrom(start.copy(trim = null), size))
+    assertTrue(whole.copy(trim = whole.trim!!.startingAt(500)).differsFrom(whole, size))
+  }
+
+  @Test
+  fun `the trim's handles keep a second between them and stay within the video`() {
+    val trim = Trim.whole(4_000)
+    assertEquals(3_000L, trim.startingAt(3_500).startMs)
+    assertEquals(0L, trim.startingAt(-10).startMs)
+    assertEquals(1_000L, trim.endingAt(200).endMs)
+    assertEquals(4_000L, trim.endingAt(9_000).endMs)
+    val kept = trim.startingAt(500).endingAt(2_250)
+    assertEquals(1_750L, kept.keptMs)
+    assertFalse(kept.isWhole)
+    assertTrue(kept.whole().isWhole)
+  }
+
+  @Test
+  fun `what the editor shows survives the process, undo included`() {
+    val history = EditHistory(start).changed(start.turned(1).copy(adjust = Adjust(12.5, invert = true), ratio = CropRatio.Tall9x16))
+    val kept = EditSession.Kept("photo", history)
+    assertEquals(kept, EditSession.restore(EditSession.write(kept)))
+    assertEquals(null, EditSession.restore("{"))
+  }
+}

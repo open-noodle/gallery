@@ -1,0 +1,191 @@
+package de.opennoodle.gallery.core.rest.editor
+
+import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.core.model.AppException
+import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.core.rest.ApiCaller
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
+import java.io.IOException
+
+sealed interface EditorState {
+  data object Loading : EditorState
+
+  /** It could not open: offline, gone, or refused. Nothing was changed. */
+  data class Failed(val error: AppError) : EditorState
+
+  /**
+   * Open. [original] is what the server has, [history] what is shown and how it came to be. [error] is why the last save did not
+   * finish; what was saved before it is in [original] already.
+   */
+  data class Ready(
+    val tools: EditTools,
+    val size: PhotoSize?,
+    val original: EditDraft,
+    val history: EditHistory,
+    val saving: Boolean = false,
+    val error: AppError? = null,
+    /** The server's crop, mirror or turn are of a kind this app cannot keep: they are shown as they are and not offered. */
+    val transformsLocked: Boolean = false,
+  ) : EditorState {
+    val draft: EditDraft get() = history.present
+    val hasChanges: Boolean get() = draft.differsFrom(original, size)
+    val canReset: Boolean get() = draft != draft.reset()
+  }
+
+  /** Everything was saved, and the server has made the new pictures or was given ten seconds to. */
+  data object Saved : EditorState
+}
+
+/**
+ * One opening of the editor for [photo]: reads what the server has, holds the changes with their history, and saves them in the
+ * order the server can take them (`withImageAdjust`): colours first, and crop, mirror and turn once the server has rendered those,
+ * so that two jobs never draw one photo at once; a trim on its own. [edited] tells of a photo whose new pictures are stored
+ * (the sync's `AssetEditReadyV2`); the editor waits for it at most [patienceMs], as the Flutter app does, and then closes anyway.
+ */
+class EditSession(
+  val photo: RemoteId,
+  private val tools: EditTools,
+  private val server: EditCalls,
+  private val edited: Flow<RemoteId>,
+  private val scope: CoroutineScope,
+  /** What was shown before the process ended. */
+  restored: Kept? = null,
+  private val patienceMs: Long = 10_000,
+) {
+  /** What survives the process: the history, so that undo still works, and nothing the server has to say again. */
+  @Serializable
+  data class Kept(val photo: String, val history: EditHistory)
+
+  private val _state = MutableStateFlow<EditorState>(EditorState.Loading)
+  val state: StateFlow<EditorState> = _state
+
+  private var kept: EditHistory? = restored?.history
+  private var loading: Job? = null
+
+  init {
+    load()
+  }
+
+  /** Again after a failure. */
+  fun load() {
+    if (loading?.isActive == true || _state.value is EditorState.Ready) return
+    _state.value = EditorState.Loading
+    loading = scope.launch {
+      _state.value = try {
+        read()
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        EditorState.Failed(errorOf(e))
+      }
+    }
+  }
+
+  private suspend fun read(): EditorState {
+    val facts = server.photo(photo)
+    val actions = if (tools.transforms) server.edits(photo) else emptyList()
+    val transform = TransformEdits.of(actions, facts.size)
+    val adjust = if (tools.adjust) server.adjust(photo) else Adjust.Neutral
+    val trim = if (tools.trim) server.trim(photo) ?: Trim.whole(facts.durationMs ?: 0) else null
+    val original = EditDraft(transform ?: TransformEdits(), adjust = adjust, trim = trim)
+    // A crop needs the photo's size, which an old photo may lack: then crop, mirror and turn are not offered.
+    val locked = transform == null || facts.size == null
+    val history = kept?.takeIf { !locked } ?: EditHistory(original)
+    kept = null
+    return EditorState.Ready(tools, facts.size, original, history, transformsLocked = locked)
+  }
+
+  /** A step of its own. */
+  fun change(to: EditDraft) = ready { it.copy(history = it.history.changed(to)) }
+
+  /** Under a finger: shown, and one step once [settle]d. */
+  fun move(to: EditDraft) = ready { it.copy(history = it.history.moving(to)) }
+
+  fun settle() = ready { it.copy(history = it.history.settled()) }
+
+  fun undo() = ready { it.copy(history = it.history.undo()) }
+
+  fun redo() = ready { it.copy(history = it.history.redo()) }
+
+  /** Back to the photo as it was taken (`resetEdits`), as one step that undo takes back. */
+  fun reset() = ready { it.copy(history = it.history.changed(it.draft.reset())) }
+
+  private inline fun ready(change: (EditorState.Ready) -> EditorState.Ready) {
+    _state.update { state -> if (state is EditorState.Ready && !state.saving) change(state) else state }
+  }
+
+  fun keep(): Kept? = (state.value as? EditorState.Ready)?.let { Kept("$photo", it.history.settled()) }
+
+  /** Null when everything was saved. What was saved before a failure stays saved, and is not sent again. */
+  suspend fun save(): AppError? {
+    val start = state.value as? EditorState.Ready ?: return null
+    if (start.saving) return null
+    val draft = start.draft
+    var original = start.original
+    _state.value = start.copy(history = start.history.settled(), saving = true, error = null)
+    return try {
+      if (draft.adjust != original.adjust) {
+        val ready = readiness()
+        server.saveAdjust(photo, draft.adjust)
+        original = original.copy(adjust = draft.adjust)
+        // The turn's job would otherwise draw the photo while the colours' job does.
+        if (draft.transformDiffers(original, start.size)) ready.await() else ready.cancel()
+      }
+      if (draft.transformDiffers(original, start.size)) {
+        val size = start.size ?: throw AppException(AppError.Unsupported)
+        val ready = readiness()
+        server.saveEdits(photo, draft.transform.actions(size))
+        original = original.copy(transform = draft.transform, ratio = draft.ratio)
+        ready.await()
+      }
+      if (draft.trimDiffers(original)) {
+        val ready = readiness()
+        server.saveTrim(photo, draft.trim!!)
+        original = original.copy(trim = draft.trim)
+        ready.await()
+      }
+      _state.value = EditorState.Saved
+      null
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      val error = errorOf(e)
+      _state.update { (it as? EditorState.Ready)?.copy(original = original, saving = false, error = error) ?: it }
+      error
+    }
+  }
+
+  /** Listens before asking, so that a quick answer is not missed. */
+  private fun readiness(): Deferred<RemoteId?> = scope.async(start = CoroutineStart.UNDISPATCHED) {
+    withTimeoutOrNull(patienceMs) { edited.first { it == photo } }
+  }
+
+  private fun errorOf(e: Exception): AppError = when (e) {
+    is AppException -> e.error
+    is IOException -> AppError.Unreachable
+    else -> AppError.Bug(e)
+  }
+
+  companion object {
+    fun restore(text: String): Kept? = try {
+      ApiCaller.json.decodeFromString(Kept.serializer(), text)
+    } catch (_: Exception) {
+      null
+    }
+
+    fun write(kept: Kept): String = ApiCaller.json.encodeToString(Kept.serializer(), kept)
+  }
+}

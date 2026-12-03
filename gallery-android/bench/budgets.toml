@@ -51,6 +51,11 @@ scenes = ["memory lane", "memory open", "memory play", "memory drag", "memory ba
 paths = ["feature/search/src/main/**", "core/rest/src/main/kotlin/de/opennoodle/gallery/core/rest/search/**"]
 scenes = ["search open", "search type", "search results", "search fling"]
 
+# Slice 34: the editor, its live preview of colours drawn off the main thread.
+[[ci.covered]]
+paths = ["feature/editor/src/main/**", "core/rest/src/main/kotlin/de/opennoodle/gallery/core/rest/editor/**"]
+scenes = ["editor colors", "editor crop", "editor turn"]
+
 [kinds.grid]
 gap = 50
 over33 = 1.0

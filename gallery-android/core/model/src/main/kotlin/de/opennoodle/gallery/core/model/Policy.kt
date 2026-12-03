@@ -23,6 +23,9 @@ enum class Capability {
 
   /** Photos that only a PIN shows. */
   LockedFolder,
+
+  /** Crop, rotate and mirror on the server (`/assets/{id}/edits`), from Immich 2.6.0. */
+  AssetEdits,
 }
 
 /**

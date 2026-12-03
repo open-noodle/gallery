@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.AssetFacts
 import de.opennoodle.gallery.core.api.CollectionContext
 import de.opennoodle.gallery.core.rest.links.LinkDraft
@@ -43,6 +44,8 @@ fun collectionHooks(core: AppCore, scope: CoroutineScope, navigate: ((Navigation
       navigate { it.push(route) }
     }
   },
+  // Over everything, from where the page is (slice 37).
+  slideshow = { photos: TimelineScope -> core.viewer?.play(photos) },
 )
 
 private fun launchLink(scope: CoroutineScope, block: suspend () -> Unit) {
@@ -115,4 +118,4 @@ fun CollectionsDestination(route: Route, id: Int, core: AppCore, model: MainView
 
 /** The same hooks, with search (slice 21). */
 private fun CollectionHooks.withSearch(search: (RemoteId?, RemoteId?, String?) -> Unit) =
-  CollectionHooks(open, openPhoto, spacePick, canOpen, linkPhotos, search)
+  CollectionHooks(open, openPhoto, spacePick, canOpen, linkPhotos, search, slideshow)

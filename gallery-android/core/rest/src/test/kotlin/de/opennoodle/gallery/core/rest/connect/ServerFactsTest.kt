@@ -46,10 +46,17 @@ class ServerFactsTest {
   @Test
   fun `each server offers what it has`() {
     assertEquals(
-      setOf(Memories, Trash, Map, DeclaredSyncTypes, ViewerFavorites, SharedSpaces, SpaceAlbums, AlbumEditors, SpaceAlbumFolders, SpaceAlbumHiding, Capability.SpaceLinks, LockedFolder), can("gallery-5.11.1"),
+      setOf(
+        Memories, Trash, Map, DeclaredSyncTypes, ViewerFavorites, SharedSpaces, SpaceAlbums, AlbumEditors, SpaceAlbumFolders, SpaceAlbumHiding, Capability.SpaceLinks,
+        LockedFolder, Capability.AssetEdits,
+      ),
+      can("gallery-5.11.1"),
     )
-    assertEquals("by version where nothing is declared", setOf(Memories, Trash, Map, SharedSpaces, SpaceAlbums, AlbumEditors, LockedFolder), can("gallery-5.2.0"))
-    assertEquals("no fork feature on stock Immich", setOf(Memories, Trash, Map, AlbumEditors, LockedFolder), can("immich-3.4.2"))
+    assertEquals(
+      "by version where nothing is declared", setOf(Memories, Trash, Map, SharedSpaces, SpaceAlbums, AlbumEditors, LockedFolder, Capability.AssetEdits),
+      can("gallery-5.2.0"),
+    )
+    assertEquals("no fork feature on stock Immich", setOf(Memories, Trash, Map, AlbumEditors, LockedFolder, Capability.AssetEdits), can("immich-3.4.2"))
     for (server in listOf("gallery-5.11.1", "gallery-5.2.0", "immich-3.4.2")) {
       assertTrue(server, facts(server).isComplete && facts(server).capabilities().loaded)
       assertEquals(server, "Sign in with Test IdP", facts(server).config?.oauthButtonText)
@@ -72,6 +79,9 @@ class ServerFactsTest {
     fun has(capability: Capability, major: Int, minor: Int, patch: Int, types: Set<String>? = null) =
       capability in ServerFacts(ServerVersion(major, minor, patch), ServerFeatures(syncRequestTypes = types)).capabilities()
     assertFalse("5.1 answers 400 for the whole stream", has(SpaceAlbums, 5, 1, 9))
+    assertFalse("edits came with Immich 2.6.0", has(Capability.AssetEdits, 2, 5, 9))
+    assertTrue(has(Capability.AssetEdits, 2, 6, 0))
+    assertFalse("a declaration without them beats the version", has(Capability.AssetEdits, 5, 12, 0, setOf("AssetsV1")))
     assertTrue(has(SpaceAlbums, 5, 2, 0))
     assertFalse(has(SpaceAlbumHiding, 5, 5, 9))
     assertTrue(has(SpaceAlbumHiding, 5, 6, 0))

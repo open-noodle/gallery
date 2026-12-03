@@ -98,6 +98,17 @@ class ShellTest {
   // Places
 
   @Test
+  fun `while casting the bar says to which screen, and leads to it, and not otherwise (cast_action_test)`() {
+    show()
+    compose.onNodeWithTag("header-cast").assertDoesNotExist()
+    compose.runOnIdle { stage.castingTo = "Living room" }
+    compose.onNodeWithTag("header-cast").assertIsDisplayed().assertContentDescriptionEquals("Casting to Living room").performClick()
+    assertEquals(1, stage.casts)
+    compose.runOnIdle { stage.castingTo = null }
+    compose.onNodeWithTag("header-cast").assertDoesNotExist()
+  }
+
+  @Test
   fun `a phone has three places, and search once there is one`() {
     show()
     for (tab in listOf(Tab.Photos, Tab.Spaces, Tab.Library)) tab(tab).assertIsDisplayed().assertHasClickAction()

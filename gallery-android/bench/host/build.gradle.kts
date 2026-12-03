@@ -42,6 +42,8 @@ dependencies {
   implementation(project(":core:api"))
   implementation(project(":core:image"))
   implementation(project(":core:model"))
+  implementation(project(":core:rest"))
+  implementation(project(":feature:editor"))
   implementation(project(":feature:library"))
   implementation(project(":feature:memories"))
   implementation(project(":feature:search"))
