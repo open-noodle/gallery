@@ -74,6 +74,8 @@ public struct CardDensityPicker: View {
 
 extension EnvironmentValues {
   @Entry fileprivate var cardFrames: AnyObject? = nil
+  /// A pinch is under way, or just ended: the cards take no tap, or the finger lifted last opened the card under it.
+  @Entry fileprivate var cardTapsHeld = false
 }
 
 extension View {
@@ -90,10 +92,12 @@ extension View {
 private struct PinchableCard<ID: Hashable>: ViewModifier {
   let id: ID
   @Environment(\.cardFrames) private var frames
+  @Environment(\.cardTapsHeld) private var held
 
   func body(content: Content) -> some View {
     if let frames = frames as? CardFrames<ID> {
       content
+        .allowsHitTesting(!held)
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .scrollView) } action: { frames.frames[id] = $0 }
         .onDisappear { frames.frames[id] = nil }
     } else {
@@ -109,6 +113,9 @@ private struct CardPinch<ID: Hashable>: ViewModifier {
   @State private var pull: CGFloat = 1
   @State private var at = UnitPoint.center
   @State private var pinching = false
+  /// Taps wait a moment after a pinch: its fingers do not lift at once.
+  @State private var holdsTaps = false
+  @State private var release: Task<Void, Never>?
   /// One step a pinch: a long one does not run through all three.
   @State private var stepped = false
   @State private var size = CGSize(width: 1, height: 1)
@@ -118,13 +125,18 @@ private struct CardPinch<ID: Hashable>: ViewModifier {
     ScrollViewReader { proxy in
       content
         .environment(\.cardFrames, frames)
+        .environment(\.cardTapsHeld, pinching || holdsTaps)
         .scaleEffect(pull, anchor: at)
         .scrollDisabled(pinching)
         .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .simultaneousGesture(
           MagnifyGesture(minimumScaleDelta: 0.02)
             .onChanged { v in
-              if !pinching { pinching = true }
+              if !pinching {
+                pinching = true
+                release?.cancel()
+                holdsTaps = true
+              }
               at = v.startAnchor
               let g = v.magnification
               let to = stepped ? nil : g < 0.8 ? density.smaller : g > 1.25 ? density.bigger : nil
@@ -139,6 +151,10 @@ private struct CardPinch<ID: Hashable>: ViewModifier {
             .onEnded { _ in
               pinching = false
               stepped = false
+              release = Task {
+                try? await Task.sleep(for: GridTimes.tapsAfterPinch)
+                if !Task.isCancelled { holdsTaps = false }
+              }
               withAnimation(policy.move(Motion.recoil)) { pull = 1 }
             }
         )

@@ -3,6 +3,8 @@ import QuartzCore
 
 /// Times of the grid that are not a token, in seconds: the prototype's.
 public enum GridTimes {
+  /// After a pinch of cards, taps wait this long: its fingers do not lift at once, and the last one opened a card.
+  public static let tapsAfterPinch = Duration.milliseconds(350)
   /// Dates leave when a pinch starts; they come back on `Motion.base`.
   public static let datesOut = 0.1
   /// The dissolve between two densities is never faster than this.
