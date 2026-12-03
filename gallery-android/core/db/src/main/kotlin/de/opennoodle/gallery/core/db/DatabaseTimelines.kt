@@ -123,7 +123,7 @@ class DatabaseTimelines internal constructor(
     @Volatile private var shownTo: AccountKey? = null
 
     private val bases = when (scope) {
-      TimelineScope.RecentlyAdded -> combine(account, zone, ::Basis)
+      TimelineScope.RecentlyAdded, TimelineScope.Trash -> combine(account, zone, ::Basis)
       TimelineScope.Locked -> combine(account, lockedFolder) { account, isOpen -> Basis(account.takeIf { isOpen }, null) }
       else -> account.map { Basis(it, null) }
     }

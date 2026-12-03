@@ -173,6 +173,7 @@ dependencies {
   implementation(project(":feature:folders"))
   implementation(project(":feature:incoming"))
   implementation(project(":feature:locked"))
+  implementation(project(":feature:library"))
   implementation(project(":feature:memories"))
   implementation(project(":feature:people"))
   implementation(project(":feature:photos"))

@@ -294,6 +294,20 @@ class ScopeTimelineTest {
   }
 
   @Test
+  fun `the trash is by the day it was trashed, here, the last trashed first`() = world {
+    asset("taken last, trashed first", at = "2024-03-01T12:00:00Z", deleted = true, deletedAt = "2024-05-01T08:00:00Z")
+    asset("taken first, trashed last", at = "2024-01-01T12:00:00Z", deleted = true, deletedAt = "2024-05-03T10:00:00Z")
+    asset("trashed after midnight", at = "2024-02-01T12:00:00Z", deleted = true, deletedAt = "2024-05-01T22:30:00Z")
+    assertEquals(listOf("taken first, trashed last", "trashed after midnight", "taken last, trashed first"), shows(TimelineScope.Trash))
+    val berlin = index(TimelineScope.Trash)
+    val days = listOf("2024-05-03", "2024-05-02", "2024-05-01").map { LocalDate.parse(it).toEpochDay().toInt() }
+    assertEquals(days, berlin.sectionStarts.map { berlin.days[it] })
+    assertEquals(TimelineOrder.LastTrashedFirst, berlin.order)
+    val utc = index(TimelineScope.Trash, zone = ZoneId.of("UTC"))
+    assertEquals("after midnight in Berlin is the day before in UTC", listOf(0, 1), utc.sectionStarts.toList())
+  }
+
+  @Test
   fun `recently taken is my timeline, with stacks flat and nobody else's`() = world {
     stacked()
     asset("theirs", owner = "partner")

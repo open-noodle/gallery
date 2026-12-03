@@ -160,6 +160,14 @@ sealed interface Route {
   @Serializable
   data class Partner(val user: RemoteId) : Route
 
+  /** Favorites, the trash and the other lists of Library. */
+  @Serializable
+  data class Photos(val list: PhotoList) : Route
+
+  /** The folders of this phone that hold photos. */
+  @Serializable
+  data object DeviceAlbums : Route
+
   /** A folder of the server's, by its parts joined by `/`; empty is all of them. */
   @Serializable
   data class Folder(val path: String = "") : Route
@@ -200,6 +208,10 @@ sealed interface Route {
     )
   }
 }
+
+/** The lists of Library that are photos of the viewer's, by day. */
+@Serializable
+enum class PhotoList { Favorites, Videos, RecentlyAdded, RecentlyTaken, Archive, Trash }
 
 /**
  * What a link is made of. [space]: it is made from there, so it covers what the space shows and not only the viewer's own.

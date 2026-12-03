@@ -393,7 +393,7 @@ private fun Destination(
       }
       LicensesScreen(licenses, activity::view, leave)
     }
-    Route.Backup, Route.BackupAlbums, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked, is Route.DeviceAlbum ->
+    Route.Backup, Route.BackupAlbums, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked ->
       // A notice opens it too, and somebody else may have the phone.
       if (settings.readOnly) LaunchedEffect(id) { leave() } else BackupDestination(route, leave, graph, core, model, activity)
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> SharingDestination(route, core, model, activity, leave)
@@ -408,6 +408,8 @@ private fun Destination(
       val person = remember(core, route) { PersonModel(scope, core.collections, core.timelines, core.collectionContext, PersonRef(route.id, route.space)) }
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave)
     }
+    is Route.Photos, Route.DeviceAlbums, is Route.DeviceAlbum ->
+      LibraryDestination(route, core, settings.readOnly, { to -> model.navigate { it.push(to) } }, leave)
     Route.LockedFolder -> {
       val locked = remember(core) { core.lockedPage() }
       if (settings.readOnly) LaunchedEffect(id) { leave() } else LockedScreen(locked, remember(core) { PlainLockedGrid(core.lockedPictures, locked::check) }, leave)
