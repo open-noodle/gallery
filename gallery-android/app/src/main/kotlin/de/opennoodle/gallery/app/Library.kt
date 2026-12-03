@@ -1,6 +1,16 @@
 package de.opennoodle.gallery.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import de.opennoodle.gallery.core.api.SavedSelection
+import de.opennoodle.gallery.core.api.Surface
+import de.opennoodle.gallery.feature.library.TrashActions
+import kotlinx.serialization.json.Json
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,27 +66,55 @@ internal fun MemoriesOnShelf(core: AppCore, scope: ShelfScope) {
   MemoryRow(lane.orEmpty(), stage)
 }
 
-/** The pages Library opens. [readOnly]: somebody else has the phone, and nothing is changed from here. */
+/** The pages Library opens. [readOnly]: somebody else has the phone, and nothing is changed or selected from here. */
 @Composable
 internal fun LibraryDestination(route: Route, core: AppCore, readOnly: Boolean, open: (Route) -> Unit, leave: () -> Unit) {
   val facts by core.library.facts.collectAsStateWithLifecycle()
   when (route) {
     is Route.Photos -> {
-      val model = remember(route) { ListPageModel(core.timelines, route.list.scope) }
-      DisposableEffect(model) { onDispose { model.close() } }
+      val model = rememberListPage(core, route.list.scope)
       // Its actions only where the server keeps a trash; what was synced into it shows either way.
       val trash = if (route.list == PhotoList.Trash && !readOnly && route.list.isOffered(facts.capabilities)) core.trash else null
-      ListPage(route.list, model, { PagePictures.of(core.images, it) }, ListPageContext(facts.isOnline, facts.trashDays, trash), leave)
+      ListPage(route.list, model, { PagePictures.of(core.images, it) }, listContext(core, model, facts.isOnline, facts.trashDays, trash, readOnly, open), leave)
     }
     Route.DeviceAlbums ->
       DeviceAlbumsPage(core.library, core.device.access, core.libraryPictures, open, askAccess = { open(Route.DeviceIndex) }, onBack = leave)
     is Route.DeviceAlbum -> {
       val albums by core.library.deviceAlbums.collectAsStateWithLifecycle()
       val name = albums?.firstOrNull { it.id.volume == route.volume && it.id.bucketId == route.bucketId }?.name ?: tr(S.on_this_device)
-      val model = remember(route) { ListPageModel(core.timelines, TimelineScope.DeviceAlbum(route.volume, route.bucketId)) }
-      DisposableEffect(model) { onDispose { model.close() } }
-      ListPage(name, model, { PagePictures.of(core.images, it) }, ListPageContext(facts.isOnline), leave)
+      val model = rememberListPage(core, TimelineScope.DeviceAlbum(route.volume, route.bucketId))
+      ListPage(name, model, { PagePictures.of(core.images, it) }, listContext(core, model, facts.isOnline, null, null, readOnly, open), leave)
     }
     else -> Unit
   }
+}
+
+/** A photo opens in the viewer over this list; a selection has the bar of appendix B's row for the list. */
+private fun listContext(
+  core: AppCore, model: ListPageModel, isOnline: Boolean, trashDays: Int?, trash: TrashActions?, readOnly: Boolean, open: (Route) -> Unit,
+) = ListPageContext(
+  isOnline, trashDays, trash,
+  open = { row -> core.viewer?.open(model.scope, row) },
+  actions = if (readOnly) null else ({ selection ->
+    PhotoActions(core, selection, Surface.of(model.scope), model::details, WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(), open)
+  }),
+)
+
+/** The list of [scope] while the page is there, with what was selected coming back after the process ended. */
+@Composable
+private fun rememberListPage(core: AppCore, scope: TimelineScope): ListPageModel {
+  val work = rememberCoroutineScope()
+  val kept = rememberSaveable(scope, saver = Saver<KeptSelection, String>({ it.model?.selection?.save()?.let { saved -> Json.encodeToString(saved) } ?: "" }, { KeptSelection(it) })) {
+    KeptSelection("")
+  }
+  val model = remember(scope) {
+    val restored = kept.text.takeIf { it.isNotEmpty() }?.let { runCatching { Json.decodeFromString<SavedSelection>(it) }.getOrNull() }
+    ListPageModel(core.timelines, scope, work, core.accountKey(), core.selections, restored).also { kept.model = it }
+  }
+  DisposableEffect(model) { onDispose { model.close() } }
+  return model
+}
+
+private class KeptSelection(val text: String) {
+  var model: ListPageModel? = null
 }
