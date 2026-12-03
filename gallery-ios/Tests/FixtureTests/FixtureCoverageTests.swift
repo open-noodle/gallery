@@ -138,7 +138,7 @@ struct FixtureCoverageTests {
     // Pictures are decoded by DecodeTests, which names each of them; recordings of servers are replayed whole by their contract tests.
     let files = Fixtures.files(in: Fixtures.iosRoot), pictures = files.filter { $0.hasPrefix("images/") }
     let contracts = ["albums_contract/": "AlbumContractTests", "spaces_contract/": "SpaceContractTests",
-      "sharing_contract/": "SharingContractTests",
+      "sharing_contract/": "SharingContractTests", "space_albums_contract/": "SpaceAlbumContractTests",
     ]
     #expect(files.filter { file in !file.hasPrefix("images/") && !contracts.keys.contains { file.hasPrefix($0) } } == ["README.md", "actions.json"])
     let tests = Fixtures.repo.appendingPathComponent("gallery-ios/Tests")
@@ -148,7 +148,9 @@ struct FixtureCoverageTests {
       let name = picture.dropFirst("images/".count)
       #expect(source.contains("\"\(name)\""), "\(picture)")
     }
-    let replayed = try ["CoreSyncTests/AlbumsTests.swift", "CoreSyncTests/SpacesTests.swift", "CoreRESTTests/SharingContractTests.swift"].map {
+    let replayed = try [
+      "CoreSyncTests/AlbumsTests.swift", "CoreSyncTests/SpacesTests.swift", "CoreRESTTests/SharingContractTests.swift", "CoreSyncTests/SpaceAlbumsTests.swift",
+    ].map {
       try String(contentsOf: tests.appendingPathComponent($0), encoding: .utf8)
     }.joined()
     for (folder, test) in contracts {
@@ -156,6 +158,7 @@ struct FixtureCoverageTests {
       #expect(replayed.contains("struct \(test)") && replayed.contains("fixtures/\(folder)"), "\(test)")
     }
     #expect(files.filter { $0.hasPrefix("sharing_contract/") }.count == 3 * 42)
+    #expect(files.filter { $0.hasPrefix("space_albums_contract/") }.count == 3 * 18)
   }
 
   @Test func tagsAreFoundWhereverTheyAre() {

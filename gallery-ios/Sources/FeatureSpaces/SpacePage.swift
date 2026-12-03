@@ -36,7 +36,7 @@ private struct ZoomIn: ViewModifier {
 }
 
 private enum SpaceSheet: Identifiable {
-  case edit(Space), members
+  case edit(Space), members, link
   var id: String { String(describing: self).prefix { $0 != "(" }.description }
 }
 
@@ -130,11 +130,11 @@ private struct SpacePageContentView: View {
 
   /// Editors see the shelf with its Link tile even without albums (`space_albums_shelf.widget.dart`).
   private var hasShelf: Bool {
-    guard spaces.hooks.openAlbum != nil, model.access(.viewAlbums) == .allowed else { return false }
+    guard spaces.hooks.openAlbum != nil || spaces.hasSpaceAlbums, model.access(.viewAlbums) == .allowed else { return false }
     return !model.albums.isEmpty || canLink
   }
 
-  private var canLink: Bool { spaces.hooks.linkAlbum != nil && model.access(.linkAlbum) == .allowed }
+  private var canLink: Bool { (spaces.hooks.linkAlbum != nil || spaces.hasSpaceAlbums) && model.access(.linkAlbum) == .allowed }
 
   // MARK: What is said on top
 
@@ -169,7 +169,7 @@ private struct SpacePageContentView: View {
         .transition(policy.reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
       }
       if hasShelf {
-        SpaceAlbumsShelf(spaces: spaces, model: model, canLink: canLink).frame(height: Top.shelf)
+        SpaceAlbumsShelf(spaces: spaces, model: model, canLink: canLink) { sheet = .link }.frame(height: Top.shelf)
       }
     }
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -313,6 +313,8 @@ private struct SpacePageContentView: View {
   @ViewBuilder private func shown(in sheet: SpaceSheet) -> some View {
     switch sheet {
     case let .edit(space): EditSpaceScreen(EditSpaceModel(space) { await model.edit($0) }) { shell.say(tr(S.spaces_edit_success)) }
+    case .link:
+      LinkAlbumsScreen(spaces, space: model.id, folder: nil) { linkAlbums($0) }
     case .members:
       MembersScreen(spaces, MembersModel(model.id, spaces.ports)) {
         let error = await model.leave()
@@ -345,6 +347,16 @@ private struct SpacePageContentView: View {
       } else {
         shell.say(tr(showing ? S.spaces_added_to_timeline : S.spaces_removed_from_timeline))
       }
+    }
+  }
+
+  /// Says what the server said, never before it has.
+  private func linkAlbums(_ albums: [RemoteId]) {
+    guard let port = spaces.ports.spaceAlbums, !albums.isEmpty else { return }
+    Task {
+      let result = await port.start(.link(model.id, albums: albums)).value
+      if result.error != nil { Haptics.shared.play(.reject) }
+      if let key = SpaceAlbumWords.key(.link, result) { shell.say(tr(key, ["count": .number(albums.count)])) }
     }
   }
 
@@ -384,6 +396,8 @@ private struct SpaceAlbumsShelf: View {
   let spaces: SpacesFeature
   let model: SpacePageModel
   let canLink: Bool
+  /// Its own sheet, where nobody gave a hook.
+  let link: () -> Void
   @Environment(\.strings) private var tr
 
   var body: some View {
@@ -391,15 +405,23 @@ private struct SpaceAlbumsShelf: View {
       HStack {
         Text(tr(S.space_albums_shelf_title, ["count": .number(model.albums.count)])).font(.title3.weight(.bold)).accessibilityAddTraits(.isHeader)
         Spacer()
-        if let all = spaces.hooks.allAlbums, !model.albums.isEmpty {
-          Button(tr(S.cleanup_see_all)) { all(model.id) }.font(.subheadline.weight(.semibold)).accessibilityIdentifier("all-albums")
+        if !model.albums.isEmpty {
+          Group {
+            if let all = spaces.hooks.allAlbums {
+              Button(tr(S.cleanup_see_all)) { all(model.id) }
+            } else {
+              NavigationLink(tr(S.cleanup_see_all), value: Route.spaceAlbums(model.id))
+            }
+          }
+          .font(.subheadline.weight(.semibold))
+          .accessibilityIdentifier("all-albums")
         }
       }
       .padding(.horizontal, 18)
       ScrollView(.horizontal, showsIndicators: false) {
         LazyHStack(spacing: 12) {
           ForEach(model.albums.prefix(Self.most)) { album in tile(album) }
-          if canLink, let link = spaces.hooks.linkAlbum { linkTile(link) }
+          if canLink { linkTile(spaces.hooks.linkAlbum ?? { _ in link() }) }
         }
         .padding(.horizontal, 18)
       }
@@ -409,26 +431,26 @@ private struct SpaceAlbumsShelf: View {
 
   static let most = 12
 
-  private func tile(_ album: SpaceAlbumCard) -> some View {
-    Button {
-      spaces.hooks.openAlbum?(model.id, album.id)
-    } label: {
-      VStack(alignment: .leading, spacing: 2) {
-        PhotoCover(spaces.pictures.thumbs, album.cover, color: album.coverColor)
-          .frame(width: 104, height: 104)
-          .clipShape(.rect(cornerRadius: 18, style: .continuous))
-          .overlay(alignment: .topTrailing) {
-            if !album.showsInSpace { Image(systemName: "eye.slash").font(.caption.weight(.bold)).foregroundStyle(.white).padding(6) }
-          }
-        Text(album.name).font(.footnote.weight(.semibold)).lineLimit(1)
-        Text(tr(S.space_album_photo_count, ["count": .number(album.photos)])).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-      }
-      .frame(width: 104, alignment: .leading)
+  @ViewBuilder private func tile(_ album: SpaceAlbumCard) -> some View {
+    if let open = spaces.hooks.openAlbum {
+      Button { open(model.id, album.id) } label: { card(album) }.buttonStyle(PressStyle()).modifier(TileWords(album: album))
+    } else {
+      NavigationLink(value: Route.spaceAlbum(model.id, album: album.id)) { card(album) }.buttonStyle(PressStyle()).modifier(TileWords(album: album))
     }
-    .buttonStyle(PressStyle())
-    .accessibilityElement(children: .combine)
-    .accessibilityValue(album.showsInSpace ? "" : tr(S.space_albums_hidden_from_space_photos))
-    .accessibilityIdentifier("space-album")
+  }
+
+  private func card(_ album: SpaceAlbumCard) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      PhotoCover(spaces.pictures.thumbs, album.cover, color: album.coverColor)
+        .frame(width: 104, height: 104)
+        .clipShape(.rect(cornerRadius: 18, style: .continuous))
+        .overlay(alignment: .topTrailing) {
+          if !album.showsInSpace { Image(systemName: "eye.slash").font(.caption.weight(.bold)).foregroundStyle(.white).padding(6) }
+        }
+      Text(album.name).font(.footnote.weight(.semibold)).lineLimit(1)
+      Text(tr(S.space_album_photo_count, ["count": .number(album.photos)])).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+    }
+    .frame(width: 104, alignment: .leading)
   }
 
   private func linkTile(_ link: @escaping (RemoteId) -> Void) -> some View {
@@ -445,6 +467,18 @@ private struct SpaceAlbumsShelf: View {
     }
     .buttonStyle(PressStyle())
     .accessibilityIdentifier("link-album")
+  }
+}
+
+private struct TileWords: ViewModifier {
+  let album: SpaceAlbumCard
+  @Environment(\.strings) private var tr
+
+  func body(content: Content) -> some View {
+    content
+      .accessibilityElement(children: .combine)
+      .accessibilityValue(album.showsInSpace ? "" : tr(S.space_albums_hidden_from_space_photos))
+      .accessibilityIdentifier("space-album")
   }
 }
 

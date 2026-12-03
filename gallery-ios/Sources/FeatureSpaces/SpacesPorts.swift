@@ -38,12 +38,16 @@ public struct SpacesPorts: Sendable {
   public let sync: @Sendable () async -> Void
   /// Somebody's picture, if they have one.
   public let portrait: @Sendable (AlbumUser) async -> CGImage?
+  /// The albums of a space and their folders (19). Without them, nothing leads to them.
+  public let spaceAlbums: (any SpaceAlbumsPort)?
 
   public init(
     spaces: any SpacesPort, timelines: any TimelinePort, uploads: any CollectionUploads = NoCollectionUploads(), settings: AppSettingsPort,
     viewer: @escaping @Sendable () -> RemoteId?, status: @escaping @Sendable () -> AsyncStream<SpacesStatus>,
-    sync: @escaping @Sendable () async -> Void, portrait: @escaping @Sendable (AlbumUser) async -> CGImage? = { _ in nil }
+    sync: @escaping @Sendable () async -> Void, portrait: @escaping @Sendable (AlbumUser) async -> CGImage? = { _ in nil },
+    spaceAlbums: (any SpaceAlbumsPort)? = nil
   ) {
+    self.spaceAlbums = spaceAlbums
     self.spaces = spaces
     self.timelines = timelines
     self.uploads = uploads
@@ -58,12 +62,13 @@ public struct SpacesPorts: Sendable {
   public init(
     spaces: any SpacesPort, timelines: any TimelinePort, uploads: any CollectionUploads = NoCollectionUploads(), settings: AppSettingsPort,
     session: LiveValue<SessionState>, link: LiveValue<ServerLink?>, facts: LiveValue<ServerFacts>, sync: any SyncStatusPort,
-    portrait: @escaping @Sendable (AlbumUser) async -> CGImage? = { _ in nil }
+    portrait: @escaping @Sendable (AlbumUser) async -> CGImage? = { _ in nil }, spaceAlbums: (any SpaceAlbumsPort)? = nil
   ) {
     self.init(
       spaces: spaces, timelines: timelines, uploads: uploads, settings: settings,
       viewer: { if case let .active(now) = session.value { now.account.userId } else { nil } },
-      status: { Self.status(link, facts, settings.state, sync.status) }, sync: { _ = await sync.sync() }, portrait: portrait
+      status: { Self.status(link, facts, settings.state, sync.status) }, sync: { _ = await sync.sync() }, portrait: portrait,
+      spaceAlbums: spaceAlbums
     )
   }
 

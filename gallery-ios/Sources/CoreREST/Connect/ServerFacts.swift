@@ -148,6 +148,8 @@ public struct ServerFacts: Hashable, Codable, Sendable {
     if version >= ServerVersion(2, 6, 2) { available.insert(.albumEditors) }
     if syncs("SharedSpacesV1") { available.insert(.sharedSpaces) }
     if syncs("SharedSpaceAlbumsV1") { available.insert(.spaceAlbums) }
+    // Only a server that declares the folders has them: 5.1 takes the calls' neighbours and answers 404 to these.
+    if features.syncRequestTypes?.contains("SharedSpaceAlbumFoldersV1") == true { available.insert(.spaceAlbumFolders) }
     return Capabilities(available, loaded: true)
   }
 

@@ -14,6 +14,9 @@ public enum Route: Hashable, Codable, Sendable {
   case album(RemoteId)
   case albumActivity(RemoteId)
   case space(RemoteId)
+  /// A space's albums, at the top or in one of its folders (19).
+  case spaceAlbums(RemoteId, folder: RemoteId? = nil)
+  case spaceAlbum(RemoteId, album: RemoteId)
   case person(RemoteId)
   /// Nil is today's lane.
   case memory(RemoteId? = nil)
