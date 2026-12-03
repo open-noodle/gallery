@@ -37,7 +37,8 @@ The prototype is in `prototypes/native-ios` (simulators `gni_phone`, `gni_pad`; 
 | 22, 23 people, details; 24 places, map | Merged 2026-12-03. MapLibre 7.0.0 (exact, official package), only the server's style, no cookies or credentials on its requests |
 | 25 memories; 26 to 28 links, partners, activity | Merged 2026-12-03 |
 | App wiring | Merged 2026-12-03 (`feat/native-ios-wire`): everything above is reachable in GalleryPreview; checked on a simulator against a local test server (sign-in, lane, viewer, favorite and undo, add to album, album and space pages, map, backup screen, a second account sees nothing of the first). Not checked: space albums in the app, a real backup, background tasks, videos, sharing and people pages, iPad |
-| 34 editor, 39 cleanup screens | With agents, on `feat/native-ios-s34`, `-s39` |
+| 34 editor, 39 cleanup, 29 settings | Merged and wired 2026-12-03. Editor: a save on the test server rotated and was reset; trim, adjust and someone else's photo not tried. Cleanup: overview and a session against the test server; no decision committed. Free up space (33) not built |
+| 37 slideshow and cast, 40 Live Text | With agents, on `feat/native-ios-s37`, `-s40` |
 
 ## Working in parallel
 
@@ -45,8 +46,9 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 
 ## Open after the wiring
 
-- The viewer's controls and its sheets are not in the accessibility tree (XCUITest drives them by coordinates): VoiceOver likely cannot reach them.
-- The memory's close button sits over the status bar clock.
+- Fixed 2026-12-03: the viewer's controls were in the accessibility tree after all, but the list behind it was too (now hidden while the viewer is up), and its actions sat on the controller (now on the photo). The clock over a memory came from the toast window, always up and so deciding the status bar; it is now up only while a toast is. Not checked: real VoiceOver, Voice Control, a hardware keyboard (the simulator's test runner never delivers Escape or Delete).
+- Bench UI tests `testInTheTrashThereIsNoStrip` and `testOfflineWhatNeedsTheServerIsDisabledAndAPhotoThatIsNotHereSaysSo` fail since before the wiring.
+- Settings (29): endpoint switching (29.4) and the iCloud ids job not built; a reset keeps headers, client certificate and language. Once a timeline showed photos while sync status counted 0 server photos minutes earlier: not explained.
 - Nothing implements `PictureStore`: the viewer keeps no previews on the device.
 - `SharedLinkCalls` wants `knowsSpaceLinks`, which `ServerFacts` lacks; the app uses "has spaces".
 - Person pages have no photos (needs a person timeline, with 21); uploads into albums and spaces (`CollectionUploads`) not built; view in timeline jumps by index; map options last a session.
@@ -76,6 +78,8 @@ The owner allows subagents for slices that need no input. Rules: own worktree an
 | Background upload only over https | A plain-http server or one with a client certificate backs up only while the app runs |
 | Photo actions | The sixth button "More"; the trash toast saying the device copy stays; the photo library permission text |
 | Memories | Video sound (muted now), swipe past the last photo, controls beside the island, a dark band while closing |
+| Endpoint switching (29.4) | Must fit "only addresses the user confirmed"; needs location and Wi-Fi information |
+| Reset | Also clear headers and client certificate, as Flutter? |
 | Space albums | Viewing them in read-only mode (hidden now); the web's per-member "hide from my timeline" |
 
 ## Surprises
