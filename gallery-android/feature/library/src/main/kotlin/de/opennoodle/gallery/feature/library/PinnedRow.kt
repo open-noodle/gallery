@@ -53,6 +53,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -179,7 +181,7 @@ internal fun PinnedRow(model: LibraryModel, pictures: LibraryPictures, others: L
   if (editedFace != null) {
     val (route, face) = editedFace
     val index = faces.indexOf(editedFace)
-    ModalBottomSheet({ editing = null }, Modifier.testTag("pin-sheet")) {
+    ModalBottomSheet({ editing = null }, Modifier.testTag("pin-sheet").semantics { testTagsAsResourceId = true }) {
       Column(Modifier.navigationBarsPadding().padding(bottom = 12.dp)) {
         Text(face.label, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (index > 0) SheetRow(LibraryIcons.Earlier, tr(S.library_move_earlier), "pin-earlier") { move(route, -1) }
@@ -192,7 +194,7 @@ internal fun PinnedRow(model: LibraryModel, pictures: LibraryPictures, others: L
     }
   }
   if (adding && canAdd) {
-    ModalBottomSheet({ adding = false }, Modifier.testTag("add-pin-sheet")) {
+    ModalBottomSheet({ adding = false }, Modifier.testTag("add-pin-sheet").semantics { testTagsAsResourceId = true }) {
       Column(Modifier.navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 12.dp)) {
         Text(tr(S.library_pin_something), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleMedium)
         for ((route, label) in candidates) {

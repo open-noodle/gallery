@@ -62,11 +62,10 @@ internal fun LibraryDestination(route: Route, core: AppCore, readOnly: Boolean, 
   val facts by core.library.facts.collectAsStateWithLifecycle()
   when (route) {
     is Route.Photos -> {
-      // A link to the trash of a server without one.
-      if (!route.list.isOffered(facts.capabilities) && facts.capabilities.loaded) return LaunchedEffect(route) { leave() }
       val model = remember(route) { ListPageModel(core.timelines, route.list.scope) }
       DisposableEffect(model) { onDispose { model.close() } }
-      val trash = if (route.list == PhotoList.Trash && !readOnly) core.trash else null
+      // Its actions only where the server keeps a trash; what was synced into it shows either way.
+      val trash = if (route.list == PhotoList.Trash && !readOnly && route.list.isOffered(facts.capabilities)) core.trash else null
       ListPage(route.list, model, { PagePictures.of(core.images, it) }, ListPageContext(facts.isOnline, facts.trashDays, trash), leave)
     }
     Route.DeviceAlbums ->

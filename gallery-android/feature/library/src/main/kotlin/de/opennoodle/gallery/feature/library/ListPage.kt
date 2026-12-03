@@ -52,6 +52,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -231,7 +232,8 @@ private fun TrashMenu(actions: TrashActions, isOnline: Boolean, hasPhotos: Boole
   val enabled = isOnline && hasPhotos
   Box {
     IconButton({ open = true }, Modifier.size(48.dp).testTag("trash-menu"), enabled = hasPhotos) { Icon(LibraryIcons.More, tr(S.more)) }
-    DropdownMenu(open, { open = false }) {
+    // A popup is a window of its own and does not inherit it.
+    DropdownMenu(open, { open = false }, Modifier.semantics { testTagsAsResourceId = true }) {
       @Composable
       fun item(text: String, icon: ImageVector, tag: String) = DropdownMenuItem(
         { Text(text) }, { open = false; asking = tag }, Modifier.testTag(tag), leadingIcon = { Icon(icon, null) }, enabled = enabled,

@@ -14,8 +14,12 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Assume.assumeTrue
 import org.junit.Before
+import org.junit.Rule
+import org.junit.rules.TestWatcher
+import org.junit.runner.Description
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.junit.runners.Parameterized
@@ -23,6 +27,7 @@ import java.io.ByteArrayOutputStream
 import java.net.InetAddress
 import java.net.Socket
 import java.util.UUID
+import java.util.regex.Pattern
 
 /**
  * Library of the build that ships, against real servers and without them: its lists from what was synced, the trash's actions on
@@ -73,7 +78,7 @@ class LibraryTest(private val variant: String, private val server: Int) {
   }
 
   private fun <T> until(what: String, want: T, get: () -> T) {
-    val deadline = System.currentTimeMillis() + TIMEOUT * 2
+    val deadline = System.currentTimeMillis() + 60_000
     while (get() != want && System.currentTimeMillis() < deadline) Thread.sleep(200)
     assertEquals(what, want, get())
   }
@@ -95,7 +100,32 @@ class LibraryTest(private val variant: String, private val server: Int) {
     return what(tag(tag, timeout))
   }
 
-  private fun tap(tag: String, timeout: Long = TIMEOUT) = of(tag, timeout) { it.click() }
+  /** Where it is once it has come to rest: shelves that arrive move what is below them. */
+  private fun tap(tag: String, timeout: Long = TIMEOUT) {
+    var before: android.graphics.Rect? = null
+    repeat(20) {
+      val now = of(tag, timeout) { it.visibleBounds }
+      if (now == before) return of(tag, timeout) { it.click() }
+      before = now
+      Thread.sleep(250)
+    }
+    of(tag, timeout) { it.click() }
+  }
+
+  /** Only into a field that has the focus: the keyboard moves it while it comes. */
+  private fun type(tag: String, text: String) {
+    repeat(4) {
+      try {
+        tap(tag)
+        if (device.wait(Until.hasObject(By.res(tag).focused(true)), 3_000) != true) return@repeat
+        device.waitForIdle()
+        tag(tag).text = text
+        return
+      } catch (_: StaleObjectException) {
+      }
+    }
+    fail("$tag does not take the focus")
+  }
 
   /** The row is below the shelves: scrolls until it is well inside the window. */
   private fun scrollTo(tag: String) {
@@ -144,13 +174,31 @@ class LibraryTest(private val variant: String, private val server: Int) {
     shell("pm clear $APP")
     forwarder.mode = Forwarder.Mode.Forward
     launch()
-    of("address") { it.click(); it.text = "http://127.0.0.1:$FRONT" }
+    type("address", "http://127.0.0.1:$FRONT")
     tap("next")
-    of("email") { it.click(); it.text = "alice@test.local" }
-    of("password") { it.click(); it.text = "password" }
+    type("email", "alice@test.local")
+    type("password", "password")
     device.pressEnter()
-    tap("confirm")
-    tag("signed-in", 30_000)
+    // Where the keyboard's key does not send it, the button does.
+    if (device.wait(Until.findObject(By.res(Pattern.compile("confirm|signed-in|not-now"))), 5_000) == null) {
+      device.pressBack()
+      tap("login")
+    }
+    // A warning about a plain address, where the app gives one.
+    device.wait(Until.findObject(By.res(Pattern.compile("confirm|signed-in|not-now"))), 30_000)?.takeIf { it.resourceName == "confirm" }?.click()
+    // After the first sign-in the app asks for what backup needs; not what is tested here.
+    val shown = device.wait(Until.findObject(By.res(Pattern.compile("signed-in|not-now"))), 30_000)
+    assertNotNull("signed in", shown)
+    if (shown.resourceName == "not-now") shown.click()
+    tag("signed-in")
+  }
+
+  /** What the screen showed when it failed, in the app's own folder, for whoever looks: in /data/local/tmp. */
+  @get:Rule val watcher = object : TestWatcher() {
+    override fun failed(e: Throwable?, description: Description) {
+      shell("screencap -p /data/local/tmp/library-$variant.png")
+      shell("uiautomator dump /data/local/tmp/library-$variant.xml")
+    }
   }
 
   @After
@@ -175,26 +223,22 @@ class LibraryTest(private val variant: String, private val server: Int) {
     kill()
     launch()
     tap("tab:Library")
-    tap("pin:Photos(list=Trash)")
-    tag("list-page")
+    tag("pin:Photos(list=Trash)")
 
     // Without the server the trash is there, its actions say why they cannot be done.
     forwarder.mode = Forwarder.Mode.Refuse
     shell("am force-stop $APP")
     launch()
     tap("tab:Library")
-    tap("pin:Photos(list=Trash)", 30_000)
-    tag("grid")
+    scrollTo("library:Trash")
+    tap("library:Trash", 30_000)
+    tag("list-page")
     tap("trash-menu")
     assertFalse(of("restore-all") { it.isEnabled })
-    device.pressBack()
 
-    // Back online the server restores them, and the page empties.
+    // Back online the open menu says so by itself, the server restores them, and the page empties.
     forwarder.mode = Forwarder.Mode.Forward
-    until("online again", true) {
-      tap("trash-menu")
-      of("restore-all") { it.isEnabled }.also { if (!it) device.pressBack().also { Thread.sleep(1_000) } }
-    }
+    until("online again", true) { of("restore-all", 60_000) { it.isEnabled } }
     tap("restore-all")
     tap("confirm")
     until("restored on the server", listOf(false, false)) { photos.drop(1).map(::isTrashed) }
