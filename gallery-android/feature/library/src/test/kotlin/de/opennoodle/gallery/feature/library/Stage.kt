@@ -129,3 +129,27 @@ class DrawnPictures : LibraryPictures {
     return bitmap.asImageBitmap()
   }
 }
+
+/** Pictures of a list page that never come: the grid draws colors. */
+fun pagePictures(): (suspend (List<RowKey>) -> List<AssetDetails>) -> PagePictures {
+  val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Job() + kotlinx.coroutines.Dispatchers.Unconfined)
+  val squares = de.opennoodle.gallery.core.image.Squares(de.opennoodle.gallery.core.image.BitmapGraphics)
+  fun tiles(onReady: () -> Unit) = de.opennoodle.gallery.core.image.Tiles(
+    scope, de.opennoodle.gallery.core.image.BitmapGraphics, { emptyList() }, { _, _ -> kotlinx.coroutines.awaitCancellation() },
+    de.opennoodle.gallery.core.image.BitmapGraphics::hash, squares, kotlinx.coroutines.Dispatchers.Unconfined, { 0 }, 1, onReady,
+  )
+  return {
+    PagePictures(
+      de.opennoodle.gallery.ui.timeline.GridPictures(
+        {
+          de.opennoodle.gallery.core.image.Pages(
+            scope, de.opennoodle.gallery.core.image.BitmapGraphics, { emptyList() }, { _, _ -> kotlinx.coroutines.awaitCancellation() }, squares,
+            kotlinx.coroutines.Dispatchers.Unconfined, { 0 }, 1, it,
+          )
+        },
+        ::tiles, de.opennoodle.gallery.core.image.ImageBudgets.of(8L shl 30, false),
+      ),
+      de.opennoodle.gallery.ui.timeline.overview.OverviewTiles(make = ::tiles), de.opennoodle.gallery.ui.timeline.overview.OverviewTiles(make = ::tiles),
+    )
+  }
+}

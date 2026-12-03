@@ -424,7 +424,7 @@ What is wrong today: the best space goes to Archive, Shared links and Trash; Spa
 
 **Owner, 2026-12-01: A with C's pinned row.** Tablets show both Spaces and Albums in the bar, so neither is repeated in Library there.
 
-In all: Places centers on the user's own photos; Archive, Locked folder, Trash (when the server has it on), Shared links, Partners, Folders, On this device, Cleanup and Free up space form one quiet group; empty and not-yet-built sections are hidden; server-fed shelves show their last content first. The People shelf deliberately includes space people (today's card shows only your own).
+The trash is ordered by the day things went there, which is also when they leave (owner's pick; Flutter orders it by the day taken). Recently taken is in the quiet group and can be pinned. In all: Places centers on the user's own photos; Archive, Locked folder, Trash (when the server has it on), Shared links, Partners, Folders, On this device, Cleanup and Free up space form one quiet group; empty and not-yet-built sections are hidden; server-fed shelves show their last content first. The People shelf deliberately includes space people (today's card shows only your own).
 
 ## 6. Motion and feel
 

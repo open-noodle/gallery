@@ -174,7 +174,8 @@ internal fun PinnedRow(model: LibraryModel, pictures: LibraryPictures, others: L
 
   val edited = editing?.let { text -> Pins.read(listOf(text)).firstOrNull()?.takeIf { it in pins } }
   val editedFace = faces.firstOrNull { it.first == edited }
-  if (editing != null && editedFace == null) editing = null
+  // Unpinned meanwhile, here or elsewhere. One whose page is still being read waits for it.
+  if (editing != null && edited == null) editing = null
   if (editedFace != null) {
     val (route, face) = editedFace
     val index = faces.indexOf(editedFace)

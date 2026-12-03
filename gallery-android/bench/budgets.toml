@@ -31,6 +31,10 @@ paths = ["feature/shell/src/main/**", "ui/design/src/main/kotlin/de/opennoodle/g
 scenes = ["dock fold", "tab first", "tab cycle"]
 
 [[ci.covered]]
+paths = ["feature/library/src/main/**"]
+scenes = ["library open", "library scroll"]
+
+[[ci.covered]]
 paths = ["ui/timeline/src/main/kotlin/de/opennoodle/gallery/ui/timeline/overview/**", "ui/timeline/src/main/kotlin/de/opennoodle/gallery/ui/timeline/scrub/**"]
 scenes = ["fling years", "scrub years", "pinch years", "years end", "fling months", "scrub months", "pinch months", "switching", "fling months, syncing"]
 

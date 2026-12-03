@@ -232,7 +232,25 @@ a change invalidated its topic (`CollectionTopics`), or with `eachVisit`. Later 
   named only where the viewer may (`spaceAccess(ShareLink)`); what is said about others' photos is the page's (`LinkWarning`).
 - **Activity**: `Route.AlbumActivity(album, asset)`, offered where `hasActivity(album)`.
 - **Partners** are in `CollectionsPort`. `TimelineHost` draws a partner's photos: `PlainTimeline` until the grid takes its place.
-- **Rows of Library** are `LibraryRows` in `Registry.library`; `LibraryTab.kt` draws them alone until slice 20.
+- **Rows of Library** are `LibraryRows` in `Registry.library`, in the order of spec 5.3.
+
+## Library
+
+`feature:library` is the Library tab (spec 5.3, A with C's pinned row) and the pages of its lists. A slice puts its part into
+`Registry.librarySlots`: a shelf (`LibraryShelf`: albums, spaces, people, places, memories), rows of the quiet group (`LibraryRows`
+in `Registry.library`, where 5.3 orders them) and what it knows of its pages in the pinned row (`PinFaces`). A shelf draws nothing
+where it has nothing; a slot that is null is not built yet. `ShelfScope.taps` are the tab's taps, after which a server list is asked
+again. Which of Albums and Spaces leads is `leadShelf`: the one the bar does not show (`TabHost.tabs`), neither on a tablet.
+
+`LibraryModel` reads each list's count and newest photo (`summaryOf`) from the database while somebody looks, so all of it is
+there without the server. Pins are `AppSettings.libraryPins`, a page each as its own text (`Pins`): one this version cannot read is
+left out, one whose page is gone is not shown and keeps its place. `ListPage` is any list as a grid with Years and Months; the
+trash is by the day things went there, and its actions are `TrashActions`.
+
+| | |
+| --- | --- |
+| `./gradlew :feature:library:testDebugUnitTest` | the page, the pins, the lists' pages and their pictures |
+| `./gradlew :bench:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.bench.LibraryTest -Pandroid.testInstrumentationRunnerArguments.servers=gallery,old,immich` | Library against the test servers and without them, on the emulator |
 
 ## Widgets
 

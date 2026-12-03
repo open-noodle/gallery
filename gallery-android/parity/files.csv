@@ -125,7 +125,7 @@ mobile/test/gallery/video/data_saver_video_test.dart,8927cee1eec6,database,15,to
 mobile/test/gallery/video/data_saver_video_viewer_test.dart,87acc56b85e6,widget,15,todo,,
 mobile/test/gallery/video_faces/video_moments_test.dart,9821e742cf81,database,38,todo,,
 mobile/test/gallery/widgets/demo_login_button_test.dart,c32f2eadc2bd,widget,5,ported,,"kotlin_test: ConnectModelTest, SignInTest"
-mobile/test/gallery/widgets/library_collection_order_test.dart,c751cabff7f7,pure,20,todo,,
+mobile/test/gallery/widgets/library_collection_order_test.dart,c751cabff7f7,pure,20,changed,Library leads with the one of Albums and Spaces the dock does not show and has no trailing card; a tablet shows both in its bar and neither in Library (spec 5.3),"kotlin_test: LibraryOrderTest, LibraryPageTest"
 mobile/test/infrastructure/db_watchers_test.dart,6a3bdca14c0e,pure,6,na,Drift watcher internals,
 mobile/test/infrastructure/loaders/remote_image_request_test.dart,dc51d62d2609,pure,15,todo,,
 mobile/test/infrastructure/repositories/local_album_repository_test.dart,91e7cb760eea,database,7,ported,,"kotlin_test: DeviceStoreTest, ScannerTest"
@@ -198,10 +198,10 @@ mobile/test/presentation/pages/dev/main_timeline_zoom_test.dart,a43146d67c9d,dat
 mobile/test/presentation/pages/dev/timeline_filter_grouping_integration_test.dart,4be7225e3335,widget,14,changed,"No Group by setting (5.1). Years and Months derive from any snapshot, a search among them","kotlin_test: OverviewIndexTest, TimelineLayersTest"
 mobile/test/presentation/pages/drift_album_options_page_test.dart,015ccc4312c1,database,17,todo,,
 mobile/test/presentation/pages/drift_asset_selection_timeline_page_test.dart,6a578ed85e13,database,17,todo,,the photo picker of albums
-mobile/test/presentation/pages/drift_favorite_page_test.dart,05c1e3d10a60,database,20,todo,,
+mobile/test/presentation/pages/drift_favorite_page_test.dart,05c1e3d10a60,database,20,ported,,kotlin_test: ListPageTest
 mobile/test/presentation/pages/drift_people_collection_test.dart,68950f162b0b,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest"
 mobile/test/presentation/pages/drift_remote_album_page_test.dart,6ee9700abeeb,database,17,todo,,
-mobile/test/presentation/pages/library_page_test.dart,34bbb251145c,widget,20,todo,,
+mobile/test/presentation/pages/library_page_test.dart,34bbb251145c,widget,20,changed,"Albums is a shelf of its own slice (17), registered in LibrarySlots; Library leads with it where Spaces is in the dock",kotlin_test: LibraryPageTest
 mobile/test/presentation/pages/slideshow_page_test.dart,f712b8ab3bd7,widget,37,todo,,
 mobile/test/presentation/pages/space_album_detail_page_test.dart,e15aa623f4d5,widget,19,todo,,
 mobile/test/presentation/pages/space_albums_link_wiring_test.dart,13a033833770,database,19,todo,,
@@ -212,7 +212,7 @@ mobile/test/presentation/pages/space_link_album_page_test.dart,df69dbf8c284,widg
 mobile/test/presentation/pages/space_members_page_test.dart,8a8d909fe582,widget,18,todo,,
 mobile/test/presentation/pages/space_people_page_test.dart,d390e7f03a3e,database,22,ported,,"kotlin_test: PeopleScreenTest, PeopleModelTest, PeopleContractTest"
 mobile/test/presentation/pages/spaces_page_test.dart,f6e7d59a9ddb,database,18,todo,,
-mobile/test/presentation/pages/timeline_route_adoption_test.dart,c513c9eb85e4,database,20,todo,,Photos has them (PhotosTabTest); the other pages come with 17 to 20
+mobile/test/presentation/pages/timeline_route_adoption_test.dart,c513c9eb85e4,database,20,ported,,Photos: PhotosTabTest; Library lists start at All with their own grouping: ListPageTest; albums and spaces come with 17 and 18
 mobile/test/presentation/widgets/asset_viewer/asset_page_controls_test.dart,a5b7d0cf5376,widget,15,todo,,
 mobile/test/presentation/widgets/asset_viewer/asset_page_zoom_reset_test.dart,bf4860bcd9de,widget,15,todo,,
 mobile/test/presentation/widgets/asset_viewer/asset_viewer_system_ui_test.dart,d15edd7cafc9,widget,15,todo,,
