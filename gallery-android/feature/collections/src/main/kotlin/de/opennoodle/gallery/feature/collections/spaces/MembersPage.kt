@@ -1,6 +1,5 @@
 package de.opennoodle.gallery.feature.collections.spaces
 
-import de.opennoodle.gallery.feature.collections.ResourceIds
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,10 +14,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.SnackbarHostState
@@ -60,8 +55,8 @@ import de.opennoodle.gallery.feature.collections.SkeletonRows
 import de.opennoodle.gallery.feature.collections.UserAvatar
 import de.opennoodle.gallery.feature.collections.bottomRoom
 import de.opennoodle.gallery.feature.collections.pick.UserPicker
+import de.opennoodle.gallery.ui.design.components.ChoiceSheet
 import de.opennoodle.gallery.ui.design.components.Confirm
-import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -148,12 +143,12 @@ fun MembersPage(model: SpaceModel, pictures: CollectionPictures, onBack: () -> U
         val done = model.removeMember(member.user.id).await()
         say(strings.get(if (done.isSuccess) S.spaces_activity_was_removed else S.errors_error_removing_member, "name" to member.user.name))
       }
-    }, { removing = null })
+    }, { removing = null }, danger = true)
   }
   if (leaving) Confirm(tr(S.spaces_leave), tr(S.spaces_leave_this_space_confirmation), tr(S.leave), {
     leaving = false
     scope.launch { if (model.leave().await().isSuccess) onLeft() else say(strings.get(S.scaffold_body_error_occurred)) }
-  }, { leaving = false })
+  }, { leaving = false }, danger = true)
 }
 
 @Composable
@@ -180,7 +175,7 @@ private fun MemberRow(
     else -> null
   }
   Row(
-    Modifier.fillMaxWidth().heightIn(min = 68.dp).clip(RoundedCornerShape(18.dp)).testTag("member:${member.user.id}")
+    Modifier.fillMaxWidth().heightIn(min = 68.dp).clip(MaterialTheme.shapes.medium).testTag("member:${member.user.id}")
       .then(if (first != null) Modifier.clickable(role = Role.Button, onClickLabel = label) { onAction(first) } else Modifier)
       .semantics(mergeDescendants = true) { }.padding(horizontal = 10.dp),
     Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
@@ -191,31 +186,28 @@ private fun MemberRow(
       Text(member.user.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
     roleLabel(role)?.let {
-      Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.testTag("role:${member.user.id}")) {
+      Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.testTag("role:${member.user.id}")) {
         Text(it, Modifier.padding(horizontal = 10.dp, vertical = 4.dp), style = MaterialTheme.typography.labelLarge)
       }
     }
   }
   if (MemberAction.Remove in actions) {
     Row(
-      Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).testTag("remove:${member.user.id}")
+      Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium).testTag("remove:${member.user.id}")
         .clickable(role = Role.Button) { onAction(MemberAction.Remove) }.padding(start = 64.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) { Text(tr(S.remove_from_space), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelLarge) }
   }
 }
 
+/** The roles the viewer may give, in a sheet. */
 @Composable
 private fun RoleMenu(current: SpaceRole?, actions: Set<MemberAction>, onDismiss: () -> Unit, onChoose: (SpaceRole) -> Unit) {
-  DropdownMenu(true, onDismiss, ResourceIds) {
-    for ((role, action) in listOf(SpaceRole.Editor to MemberAction.MakeEditor, SpaceRole.Viewer to MemberAction.MakeViewer)) {
-      if (action !in actions) continue
-      DropdownMenuItem(
-        { Text(roleLabel(role)!!) }, { if (role == current) onDismiss() else onChoose(role) }, Modifier.testTag("make:${role.name}"),
-        leadingIcon = if (role == current) ({ Icon(Icons.Check, null) }) else null,
-      )
-    }
-  }
+  val roles = listOf(SpaceRole.Editor to MemberAction.MakeEditor, SpaceRole.Viewer to MemberAction.MakeViewer).filter { it.second in actions }.map { it.first }
+  val labels = roles.associateWith { roleLabel(it)!! }
+  ChoiceSheet(
+    tr(S.role), roles, labels::getValue, { role -> if (role == current) onDismiss() else onChoose(role) }, onDismiss, selected = current, tag = { "make:${it.name}" },
+  )
 }
 
 /** The owner lets editors add members and change roles, or leaves it to the server's default (`space_member_permissions.dart`). */
@@ -232,7 +224,7 @@ private fun Permissions(management: MemberManagement, onChange: (MemberPermissio
         val default = tr(if (management.serverDefault(permission)) S.spaces_member_permission_server_default_on else S.spaces_member_permission_server_default_off)
         for ((value, text) in listOf(null to default, true to tr(S.spaces_member_permission_on), false to tr(S.spaces_member_permission_off))) {
           Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp)).testTag("permission:${permission.name}:$value")
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium).testTag("permission:${permission.name}:$value")
               .selectable(now == value, role = Role.RadioButton) { if (now != value) onChange(permission, value) }.padding(horizontal = 4.dp),
             Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
           ) {

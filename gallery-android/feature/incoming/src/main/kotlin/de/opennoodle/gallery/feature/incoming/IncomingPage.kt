@@ -6,7 +6,6 @@ import android.media.ThumbnailUtils
 import android.util.Size
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,16 +14,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,18 +33,18 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import de.opennoodle.gallery.ui.design.components.ChoiceSheet
 import de.opennoodle.gallery.ui.design.components.FormPage
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Notice
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -117,10 +110,10 @@ private fun TargetRow(state: IncomingState, targets: List<Target>?, actions: Inc
     Row(Modifier.fillMaxWidth().testTag("target"), verticalAlignment = Alignment.CenterVertically) {
       Icon(if (chosen.kind == Target.Kind.Space) Icons.Spaces else Icons.Albums, null, Modifier.padding(end = 12.dp))
       Text(tr(S.incoming_into, "name" to chosen.name), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-      if (canChoose) IconButton({ actions.choose(null) }, Modifier.testTag("target-clear")) { Icon(Icons.Close, tr(S.remove)) }
+      if (canChoose) RoundButton(Icons.Close, tr(S.remove), "target-clear") { actions.choose(null) }
     }
   } else if (canChoose && !targets.isNullOrEmpty()) {
-    OutlinedButton({ picking = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("choose-target")) { Text(tr(S.add_to_album_or_space)) }
+    SecondButton(tr(S.add_to_album_or_space), { picking = true }, Modifier.testTag("choose-target"))
   }
   if (picking && targets != null) TargetSheet(targets, { actions.choose(it); picking = false }) { picking = false }
 }
@@ -176,7 +169,7 @@ private fun Thumbnail(file: IncomingFile, copy: File?) {
   val picture by produceState<ImageBitmap?>(null, copy, file.problem) {
     if (copy != null && file.problem == null) value = withContext(Dispatchers.IO) { thumbnailOf(copy, file.isVideo, 192) }
   }
-  Box(Modifier.size(56.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), Alignment.Center) {
+  Box(Modifier.size(56.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh), Alignment.Center) {
     val shown = picture
     if (shown != null) Image(shown, null, Modifier.size(56.dp), contentScale = ContentScale.Crop)
     else Icon(if (file.isVideo) StatusIcons.Videocam else StatusIcons.PhotoLibrary, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -192,8 +185,8 @@ private fun Buttons(state: IncomingState, actions: IncomingActions) {
       tr(S.shared_intent_upload_button_progress_text, "current" to state.uploaded, "total" to state.uploadable), {}, Modifier.testTag("uploading"), busy = true,
     )
     Phase.Over, Phase.Nothing -> {
-      if (state.failed > 0 && state.mayUpload) OutlinedButton(actions::retry, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("retry")) { Text(tr(S.retry)) }
       MainButton(tr(S.done), actions::leave, Modifier.testTag("done"))
+      if (state.failed > 0 && state.mayUpload) SecondButton(tr(S.retry), actions::retry, Modifier.testTag("retry"))
     }
   }
 }
@@ -235,24 +228,8 @@ internal fun thumbnailOf(file: File, isVideo: Boolean, side: Int): ImageBitmap? 
 /** The albums and spaces to choose from, spaces first. */
 @Composable
 private fun TargetSheet(targets: List<Target>, choose: (Target) -> Unit, dismiss: () -> Unit) {
-  Dialog(dismiss) {
-    // A dialog is a window of its own and does not inherit the names tests find things by.
-    Surface(Modifier.semantics { testTagsAsResourceId = true }, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-      Column(
-        Modifier.padding(vertical = 16.dp).heightIn(max = 520.dp).verticalScroll(rememberScrollState())
-          .testTag("targets"),
-      ) {
-        Text(tr(S.add_to_album_or_space), Modifier.padding(horizontal = 24.dp, vertical = 8.dp), style = MaterialTheme.typography.titleLarge)
-        for (target in targets.sortedBy { it.kind != Target.Kind.Space }) {
-          Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { choose(target) }.padding(horizontal = 24.dp).testTag("target-${target.id}"),
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Icon(if (target.kind == Target.Kind.Space) Icons.Spaces else Icons.Albums, null, Modifier.padding(end = 16.dp))
-            Text(target.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge)
-          }
-        }
-      }
-    }
-  }
+  ChoiceSheet(
+    tr(S.add_to_album_or_space), targets.sortedBy { it.kind != Target.Kind.Space }, { it.name }, choose, dismiss, Modifier.testTag("targets"),
+    tag = { "target-${it.id}" }, icon = { if (it.kind == Target.Kind.Space) Icons.Spaces else Icons.Albums },
+  )
 }

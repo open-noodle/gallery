@@ -1,15 +1,12 @@
 package de.opennoodle.gallery.feature.collections.spaces
 
-import de.opennoodle.gallery.feature.collections.ResourceIds
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -46,13 +43,14 @@ import de.opennoodle.gallery.feature.collections.CollectionPictures
 import de.opennoodle.gallery.feature.collections.Note
 import de.opennoodle.gallery.feature.collections.PhotoGrid
 import de.opennoodle.gallery.feature.collections.PhotosPage
+import de.opennoodle.gallery.feature.collections.ResourceIds
 import de.opennoodle.gallery.feature.collections.ScopePhotos
 import de.opennoodle.gallery.feature.collections.SelectionBar
 import de.opennoodle.gallery.feature.collections.albums.CollectionHooks
 import de.opennoodle.gallery.feature.collections.pick.AddToSheet
 import de.opennoodle.gallery.ui.design.components.Confirm
-import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import kotlinx.coroutines.CoroutineScope
@@ -106,7 +104,7 @@ fun SpaceAlbumPage(
       val remote = selected.facts.mapNotNull { it.ref.remote }
       BarButton(CollectionIcons.Add, tr(S.add_to), "bar-add-to") { adding = true }
       val remove = state.access(SpaceOperation.RemoveFromAlbum)
-      if (remote.isNotEmpty() && remove != CollectionAccess.Hidden) BarButton(CollectionIcons.Remove, tr(S.remove_from_album), "bar-remove", remove == CollectionAccess.Allowed) {
+      if (remote.isNotEmpty() && remove != CollectionAccess.Hidden) BarButton(CollectionIcons.Remove, tr(S.remove_from_album), "bar-remove", remove == CollectionAccess.Allowed, danger = true) {
         scope.launch {
           selection.leaves(remote)
           val done = mutations.start(Mutation.RemoveFromAlbum(album, remote)).await()
@@ -126,11 +124,11 @@ fun SpaceAlbumPage(
     },
     empty = {
       val writer = add != CollectionAccess.Hidden
-      Note(CollectionIcons.AddPhoto, tr(S.space_album_empty_title), tr(if (writer) S.space_album_empty_subtitle else S.space_album_empty_subtitle_viewer), "space-album-empty") {
-        if (writer && space != null) OutlinedButton({ hooks.open(Route.AddPhotos(album = album, space = space.id)) }, Modifier.heightIn(min = 48.dp).testTag("empty-add"), enabled = add == CollectionAccess.Allowed) {
-          Text(tr(S.space_album_add_photos))
-        }
-      }
+      Note(
+        CollectionIcons.AddPhoto, tr(S.space_album_empty_title), tr(if (writer) S.space_album_empty_subtitle else S.space_album_empty_subtitle_viewer), "space-album-empty",
+        action = if (space != null && writer) tr(S.space_album_add_photos) else null, actionTag = "empty-add",
+        onAction = { space?.let { hooks.open(Route.AddPhotos(album = album, space = it.id)) } }, actionEnabled = add == CollectionAccess.Allowed,
+      )
     },
   ) {
     if (shown != null && space != null) Column(Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 8.dp, bottom = 14.dp).testTag("space-album-header"), Arrangement.spacedBy(4.dp)) {
@@ -148,5 +146,5 @@ fun SpaceAlbumPage(
       val done = model.change(CollectionChange.UnlinkAlbum(model.space, album)).await()
       if (done.isSuccess) onBack() else say(strings.get(S.spaces_linked_albums_error_unlink))
     }
-  }, { unlinking = false })
+  }, { unlinking = false }, danger = true)
 }

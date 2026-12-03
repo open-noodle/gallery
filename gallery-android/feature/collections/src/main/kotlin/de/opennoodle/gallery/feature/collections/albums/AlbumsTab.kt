@@ -1,8 +1,8 @@
 package de.opennoodle.gallery.feature.collections.albums
 
-import de.opennoodle.gallery.feature.collections.ResourceIds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,18 +21,13 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -51,10 +46,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -65,6 +57,7 @@ import de.opennoodle.gallery.core.api.AlbumSortMode
 import de.opennoodle.gallery.core.api.CollectionAccess
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.core.model.Route
+import de.opennoodle.gallery.feature.collections.ChoiceButton
 import de.opennoodle.gallery.feature.collections.CollectionIcons
 import de.opennoodle.gallery.feature.collections.CollectionPictures
 import de.opennoodle.gallery.feature.collections.Messages
@@ -75,6 +68,7 @@ import de.opennoodle.gallery.feature.collections.Thumbnail
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.Press
+import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.shell.TabHost
@@ -85,7 +79,6 @@ import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
 import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
-import de.opennoodle.gallery.ui.motion.Spring
 import kotlinx.coroutines.launch
 
 /** The Albums tab (slice 17). Everything here was synced: it is all there without the server, which only adds. */
@@ -100,7 +93,7 @@ fun AlbumsTab(host: TabHost, model: AlbumsModel, pictures: CollectionPictures, m
   val label = tr(S.create_album)
   LaunchedEffect(host, create) {
     host.actions = if (create == CollectionAccess.Hidden) null else ({
-      IconButton({ creating = true }, Modifier.testTag("create-album"), enabled = create == CollectionAccess.Allowed) { Icon(CollectionIcons.Add, label) }
+      RoundButton(CollectionIcons.Add, label, "create-album", enabled = create == CollectionAccess.Allowed) { creating = true }
     })
   }
   DisposableEffect(host) { onDispose { host.actions = null } }
@@ -196,7 +189,7 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
         items(shown, { it.id.toString() }, contentType = { if (state.list.grid) "card" else "row" }) { album ->
           val delete = state.access(AlbumOperation.Delete, album)
           if (state.list.grid) AlbumCard(album, state, pictures, delete, { actions.open(album.id) }) { deleting = album.id.toString() }
-          else SwipeToAsk(delete == CollectionAccess.Allowed, RoundedCornerShape(20.dp), .35f, both = false, { deleting = album.id.toString() }) {
+          else SwipeToAsk(delete == CollectionAccess.Allowed, MaterialTheme.shapes.medium, .35f, both = false, { deleting = album.id.toString() }) {
             AlbumRow(album, state, pictures, delete, { actions.open(album.id) }) { deleting = album.id.toString() }
           }
         }
@@ -207,12 +200,12 @@ fun AlbumsScreen(state: AlbumsState, pictures: CollectionPictures, host: TabHost
     val album = albums?.firstOrNull { it.id.toString() == id }
     if (album == null) deleting = null
     else Confirm(
-      tr(S.delete_album), tr(S.album_delete_confirmation, "album" to album.name) + "\n\n" + tr(S.album_delete_confirmation_description), tr(S.delete),
+      tr(S.delete_album), tr(S.album_delete_confirmation, "album" to album.name) + "\n\n" + tr(S.album_delete_confirmation_description), tr(S.delete_album),
       {
         deleting = null
         actions.delete(album)
       },
-      { deleting = null },
+      { deleting = null }, danger = true,
     )
   }
 }
@@ -226,8 +219,8 @@ private fun Controls(
   Column(Modifier.fillMaxWidth().padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
     OutlinedTextField(
       query, onQuery, Modifier.fillMaxWidth().testTag("albums-query"), singleLine = true, placeholder = { Text(tr(S.search_albums)) },
-      leadingIcon = { Icon(Icons.Search, null) }, shape = RoundedCornerShape(28.dp),
-      trailingIcon = if (query.isEmpty()) null else ({ IconButton({ onQuery("") }, Modifier.testTag("albums-clear")) { Icon(Icons.Close, tr(S.clear)) } }),
+      leadingIcon = { Icon(Icons.Search, null) }, shape = CircleShape,
+      trailingIcon = if (query.isEmpty()) null else ({ RoundButton(Icons.Close, tr(S.clear), "albums-clear") { onQuery("") } }),
     )
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
       Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
@@ -243,7 +236,7 @@ private fun Controls(
       }
       SortButton(state.list.sort, state.list.reverse, actions::sort)
       val view = tr(if (state.list.grid) S.album_view_list else S.album_view_grid)
-      IconButton(actions::toggleView, Modifier.testTag("albums-view")) { Icon(if (state.list.grid) CollectionIcons.List else CollectionIcons.Grid, view) }
+      RoundButton(if (state.list.grid) CollectionIcons.List else CollectionIcons.Grid, view, "albums-view", onClick = actions::toggleView)
     }
   }
 }
@@ -266,33 +259,11 @@ internal fun sortLabel(mode: AlbumSortMode) = when (mode) {
 }
 
 @Composable
-private fun SortButton(mode: AlbumSortMode, reverse: Boolean, onChoose: (AlbumSortMode) -> Unit) {
-  var isOpen by rememberSaveable { mutableStateOf(false) }
-  val haptics = LocalHaptics.current
-  val now = sortLabel(mode)
-  Box {
-    TextButton({ isOpen = true }, Modifier.testTag("albums-sort").heightIn(min = 48.dp).semantics { stateDescription = now }) {
-      Icon(CollectionIcons.Sort, null, Modifier.size(18.dp))
-      Text(now, Modifier.padding(start = 6.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
-    DropdownMenu(isOpen, { isOpen = false }, ResourceIds) {
-      for (one in AlbumSortMode.entries) DropdownMenuItem(
-        { Text(sortLabel(one)) },
-        {
-          isOpen = false
-          haptics.play(Haptic.Tick)
-          onChoose(one)
-        },
-        Modifier.testTag("albums-sort:${one.name}").semantics {
-          selected = one == mode
-          role = Role.RadioButton
-        },
-        leadingIcon = { if (one == mode) Icon(Icons.Check, null) else Box(Modifier.size(24.dp)) },
-        trailingIcon = if (one == mode) ({ Text(if (reverse) "↑" else "↓", style = MaterialTheme.typography.labelLarge) }) else null,
-      )
-    }
-  }
-}
+private fun SortButton(mode: AlbumSortMode, reverse: Boolean, onChoose: (AlbumSortMode) -> Unit) = ChoiceButton(
+  CollectionIcons.Sort, tr(S.sort_albums_by), "albums-sort", mode, AlbumSortMode.entries, { sortLabel(it) }, onChoose,
+  // Choosing it again turns it round.
+  chosenWords = { "${sortLabel(it)} ${if (reverse) "↑" else "↓"}" },
+)
 
 /** How many photos, and whose. */
 @Composable
@@ -311,15 +282,15 @@ private fun AlbumCard(album: Album, state: AlbumsState, pictures: CollectionPict
   val source = remember { MutableInteractionSource() }
   val deleteLabel = tr(S.delete_album)
   Column(
-    Modifier.fillMaxWidth().testTag("album:${album.id}").clip(RoundedCornerShape(26.dp))
+    Modifier.fillMaxWidth().testTag("album:${album.id}").clip(MaterialTheme.shapes.medium)
       .clickable(source, null, role = Role.Button, onClick = onOpen)
       .semantics(mergeDescendants = true) {
         if (delete == CollectionAccess.Allowed) customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete(); true })
       }
-      .focusRing(source, RoundedCornerShape(26.dp)).pressed(source, Press.Card),
+      .focusRing(source, MaterialTheme.shapes.medium).pressed(source, Press.Card),
   ) {
-    Thumbnail(album.cover?.ref?.remote, pictures, RoundedCornerShape(26.dp), Modifier.fillMaxWidth().aspectRatio(1f))
-    Text(album.name, Modifier.padding(start = 4.dp, top = 8.dp), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Thumbnail(album.cover?.ref?.remote, pictures, MaterialTheme.shapes.medium, Modifier.fillMaxWidth().aspectRatio(1f))
+    Text(album.name, Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
     Text(albumLine(album, state), Modifier.padding(start = 4.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 2)
   }
 }
@@ -329,18 +300,18 @@ private fun AlbumRow(album: Album, state: AlbumsState, pictures: CollectionPictu
   val source = remember { MutableInteractionSource() }
   val deleteLabel = tr(S.delete_album)
   Row(
-    Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("album:${album.id}").clip(RoundedCornerShape(20.dp))
+    Modifier.fillMaxWidth().heightIn(min = 72.dp).testTag("album:${album.id}").clip(MaterialTheme.shapes.medium)
       .background(MaterialTheme.colorScheme.surface)
       .clickable(source, null, role = Role.Button, onClick = onOpen)
       .semantics(mergeDescendants = true) {
         if (delete == CollectionAccess.Allowed) customActions = listOf(CustomAccessibilityAction(deleteLabel) { onDelete(); true })
       }
-      .focusRing(source, RoundedCornerShape(20.dp)).pressed(source, Press.Card).padding(6.dp),
+      .focusRing(source, MaterialTheme.shapes.medium).pressed(source, Press.Card).padding(6.dp),
     Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
   ) {
-    Thumbnail(album.cover?.ref?.remote, pictures, RoundedCornerShape(16.dp), Modifier.size(60.dp))
+    Thumbnail(album.cover?.ref?.remote, pictures, MaterialTheme.shapes.small, Modifier.size(60.dp))
     Column(Modifier.weight(1f)) {
-      Text(album.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      Text(album.name, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
       Text(albumLine(album, state), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
     }
   }

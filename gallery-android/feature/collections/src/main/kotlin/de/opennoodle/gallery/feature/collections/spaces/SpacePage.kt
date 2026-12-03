@@ -1,6 +1,5 @@
 package de.opennoodle.gallery.feature.collections.spaces
 
-import de.opennoodle.gallery.feature.collections.ResourceIds
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,16 +15,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,10 +56,12 @@ import de.opennoodle.gallery.feature.collections.BarIcon
 import de.opennoodle.gallery.feature.collections.CollectionIcons
 import de.opennoodle.gallery.feature.collections.CollectionPage
 import de.opennoodle.gallery.feature.collections.CollectionPictures
+import de.opennoodle.gallery.feature.collections.DangerEntry
 import de.opennoodle.gallery.feature.collections.MenuEntry
 import de.opennoodle.gallery.feature.collections.Note
 import de.opennoodle.gallery.feature.collections.PhotoGrid
 import de.opennoodle.gallery.feature.collections.PhotosPage
+import de.opennoodle.gallery.feature.collections.ResourceIds
 import de.opennoodle.gallery.feature.collections.SelectionBar
 import de.opennoodle.gallery.feature.collections.Thumbnail
 import de.opennoodle.gallery.feature.collections.UserAvatar
@@ -71,10 +69,13 @@ import de.opennoodle.gallery.feature.collections.albums.CollectionHooks
 import de.opennoodle.gallery.feature.collections.pick.AddToSheet
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
 import de.opennoodle.gallery.ui.design.strings.tr
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import kotlinx.coroutines.launch
 
 /** What a removal from a space has to say (`space_removal.dart`). */
@@ -137,9 +138,10 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
           }
           MenuEntry(tr(S.space_albums_page_title), CollectionIcons.Folder, "menu-albums", access(SpaceOperation.ViewAlbums), pick { hooks.open(Route.SpaceAlbums(space.id)) })
           MenuEntry(tr(S.spaces_edit), CollectionIcons.Edit, "menu-edit", access(SpaceOperation.Edit), pick { dialog = SpaceDialog.Edit })
-          MenuEntry(tr(S.spaces_leave), CollectionIcons.Leave, "menu-leave", access(SpaceOperation.Leave), pick { dialog = SpaceDialog.Leave })
-          if (access(SpaceOperation.Delete) != CollectionAccess.Hidden) HorizontalDivider()
-          MenuEntry(tr(S.spaces_delete), CollectionIcons.Delete, "menu-delete", access(SpaceOperation.Delete), pick { dialog = SpaceDialog.Delete })
+          // What removes comes last, in red.
+          if (access(SpaceOperation.Leave) != CollectionAccess.Hidden || access(SpaceOperation.Delete) != CollectionAccess.Hidden) HorizontalDivider()
+          DangerEntry(tr(S.spaces_leave), CollectionIcons.Leave, "menu-leave", access(SpaceOperation.Leave), pick { dialog = SpaceDialog.Leave })
+          DangerEntry(tr(S.spaces_delete), CollectionIcons.Delete, "menu-delete", access(SpaceOperation.Delete), pick { dialog = SpaceDialog.Delete })
         }
       }
     },
@@ -151,7 +153,7 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
         BarButton(CollectionIcons.Link, tr(S.share_link), "bar-link", link == CollectionAccess.Allowed) { hooks.linkPhotos.invoke(selected.facts, space.id) }
       }
       val remove = access(SpaceOperation.RemovePhotos)
-      if (remote.isNotEmpty() && remove != CollectionAccess.Hidden) BarButton(CollectionIcons.Remove, tr(S.remove_from_space), "bar-remove", remove == CollectionAccess.Allowed) {
+      if (remote.isNotEmpty() && remove != CollectionAccess.Hidden) BarButton(CollectionIcons.Remove, tr(S.remove_from_space), "bar-remove", remove == CollectionAccess.Allowed, danger = true) {
         scope.launch {
           selection.leaves(remote)
           model.remove(remote).fold(
@@ -183,11 +185,10 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
         if (state.isFirstSync) SyncBanner()
         else {
           val add = access(SpaceOperation.AddPhotos)
-          Note(CollectionIcons.AddPhoto, tr(S.space_album_empty_title), null, "space-empty") {
-            if (add != CollectionAccess.Hidden) OutlinedButton({ hooks.open(Route.AddPhotos(space = space.id)) }, Modifier.heightIn(min = 48.dp).testTag("empty-add"), enabled = add == CollectionAccess.Allowed) {
-              Text(tr(S.add_photos))
-            }
-          }
+          Note(
+            CollectionIcons.AddPhoto, tr(S.space_album_empty_title), null, "space-empty", action = if (add != CollectionAccess.Hidden) tr(S.add_photos) else null,
+            actionTag = "empty-add", onAction = { hooks.open(Route.AddPhotos(space = space.id)) }, actionEnabled = add == CollectionAccess.Allowed,
+          )
         }
       }
     },
@@ -209,11 +210,11 @@ fun SpacePage(model: SpaceModel, collections: CollectionsPort, grid: PhotoGrid, 
       scope.launch {
         if (model.delete().await().isSuccess) onBack() else say(strings.get(S.spaces_delete_failed))
       }
-    }, { dialog = null })
+    }, { dialog = null }, danger = true)
     SpaceDialog.Leave -> Confirm(tr(S.spaces_leave), tr(S.spaces_leave_this_space_confirmation), tr(S.leave), {
       dialog = null
       scope.launch { if (model.leave().await().isSuccess) onBack() else say(strings.get(S.scaffold_body_error_occurred)) }
-    }, { dialog = null })
+    }, { dialog = null }, danger = true)
     null -> Unit
   }
 }
@@ -224,7 +225,7 @@ enum class SpaceDialog { Edit, Delete, Leave }
 @Composable
 internal fun SyncBanner() {
   Row(
-    Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
+    Modifier.fillMaxWidth().padding(16.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.secondaryContainer)
       .heightIn(min = 48.dp).padding(horizontal = 16.dp, vertical = 10.dp).testTag("sync-banner").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
     Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
   ) {
@@ -244,7 +245,7 @@ private fun Header(space: Space, state: SpaceState, pictures: CollectionPictures
       if (!space.showsInTimeline) Text(tr(S.space_albums_hidden_from_timeline), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       val members = state.access(SpaceOperation.ViewMembers) != CollectionAccess.Hidden
       Row(
-        Modifier.padding(top = 6.dp).clip(RoundedCornerShape(24.dp)).heightIn(min = 48.dp).testTag("space-people")
+        Modifier.padding(top = 6.dp).clip(CircleShape).heightIn(min = 48.dp).testTag("space-people")
           .then(if (members) Modifier.clickable(role = Role.Button, onClickLabel = tr(S.members)) { hooks.open(Route.SpaceMembers(space.id)) } else Modifier)
           .semantics(mergeDescendants = true) { },
         Arrangement.spacedBy((-8).dp), Alignment.CenterVertically,
@@ -268,12 +269,10 @@ private fun AlbumsShelf(space: Space, state: SpaceState, pictures: CollectionPic
   Column(Modifier.fillMaxWidth().testTag("albums-shelf")) {
     Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
       Text(tr(S.space_albums_shelf_title, "count" to albums.size), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-      TextButton({ hooks.open(Route.SpaceAlbums(space.id)) }, Modifier.heightIn(min = 48.dp).testTag("albums-see-all")) { Text(tr(S.space_albums_see_all)) }
+      QuietButton(tr(S.space_albums_see_all), "albums-see-all") { hooks.open(Route.SpaceAlbums(space.id)) }
     }
     if (albums.isEmpty()) {
-      OutlinedButton({ hooks.open(Route.SpaceAlbums(space.id)) }, Modifier.padding(horizontal = 18.dp).heightIn(min = 48.dp).testTag("albums-cta")) {
-        Text(tr(S.space_albums_empty_editor_cta))
-      }
+      SecondButton(tr(S.space_albums_empty_editor_cta), { hooks.open(Route.SpaceAlbums(space.id)) }, Modifier.padding(horizontal = 18.dp).testTag("albums-cta"), fill = false)
     } else LazyRow(contentPadding = PaddingValues(horizontal = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
       items(albums.take(SHELF), { it.id.toString() }) { album -> ShelfTile(album, pictures) { hooks.open(Route.SpaceAlbum(space.id, album.id)) } }
     }
@@ -283,12 +282,12 @@ private fun AlbumsShelf(space: Space, state: SpaceState, pictures: CollectionPic
 @Composable
 private fun ShelfTile(album: SpaceAlbum, pictures: CollectionPictures, onOpen: () -> Unit) {
   Column(
-    Modifier.width(120.dp).clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button, onClick = onOpen).testTag("shelf-album:${album.id}").semantics(mergeDescendants = true) { },
+    Modifier.width(120.dp).clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onOpen).testTag("shelf-album:${album.id}").semantics(mergeDescendants = true) { },
   ) {
     Box {
-      Thumbnail(album.cover?.ref?.remote, pictures, RoundedCornerShape(18.dp), Modifier.size(120.dp))
+      Thumbnail(album.cover?.ref?.remote, pictures, MaterialTheme.shapes.medium, Modifier.size(120.dp))
       if (album.isHiddenFromMyTimeline || !album.showsInSpace) {
-        Icon(Icons.Hide, tr(S.space_albums_hidden), Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp), tint = androidx.compose.ui.graphics.Color.White)
+        Icon(Icons.Hide, tr(S.space_albums_hidden), Modifier.align(Alignment.TopEnd).padding(6.dp).size(18.dp), tint = OnPhoto.content)
       }
     }
     Text(album.name, Modifier.padding(start = 4.dp, top = 6.dp), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

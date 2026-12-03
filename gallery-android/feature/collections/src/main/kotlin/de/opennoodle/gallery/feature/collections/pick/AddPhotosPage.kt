@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import de.opennoodle.gallery.core.api.AddResult
 import de.opennoodle.gallery.core.api.AssetFacts
 import de.opennoodle.gallery.core.api.CollectionContext
@@ -23,12 +25,12 @@ import de.opennoodle.gallery.core.api.TimelinePort
 import de.opennoodle.gallery.core.api.TimelineScope
 import de.opennoodle.gallery.core.api.spaceTargets
 import de.opennoodle.gallery.core.model.AccountKey
-import de.opennoodle.gallery.feature.collections.BarButton
 import de.opennoodle.gallery.feature.collections.CollectionIcons
 import de.opennoodle.gallery.feature.collections.PhotoGrid
 import de.opennoodle.gallery.feature.collections.PhotosPage
 import de.opennoodle.gallery.feature.collections.ScopePhotos
 import de.opennoodle.gallery.feature.collections.SelectionBar
+import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
@@ -88,22 +90,27 @@ fun AddPhotosPage(model: AddPhotosModel, grid: PhotoGrid, context: CollectionCon
     tr(S.select_photos), model.photos, grid, onBack, messages, tapSelects = true,
     bar = SelectionBar { selected, selection ->
       val (going, problem) = model.going(selected.facts, context, pick)
-      BarButton(CollectionIcons.Add, tr(S.add) + if (going.isEmpty()) "" else " (${going.size})", "add-photos-done", going.isNotEmpty() && !busy && context.isOnline) {
-        busy = true
-        scope.launch {
-          val result = model.add(going)
-          busy = false
-          haptics.play(if (result.isSuccess) Haptic.Confirm else Haptic.Reject)
-          val text = addedText(model.target, result, going.size, strings)
-          if (result.isSuccess) {
-            selection.clear()
-            onDone(text)
-          } else {
-            selection.settled(result.added + result.already)
-            messages.showSnackbar(text)
+      // The one main action of the page.
+      MainButton(
+        tr(S.add) + if (going.isEmpty()) "" else " (${going.size})",
+        {
+          busy = true
+          scope.launch {
+            val result = model.add(going)
+            busy = false
+            haptics.play(if (result.isSuccess) Haptic.Confirm else Haptic.Reject)
+            val text = addedText(model.target, result, going.size, strings)
+            if (result.isSuccess) {
+              selection.clear()
+              onDone(text)
+            } else {
+              selection.settled(result.added + result.already)
+              messages.showSnackbar(text)
+            }
           }
-        }
-      }
+        },
+        Modifier.testTag("add-photos-done"), going.isNotEmpty() && context.isOnline, busy, CollectionIcons.Add, fill = false,
+      )
       LaunchedEffect(problem) {
         if (problem != null) messages.showSnackbar(strings.get(if (problem == SpacePickProblem.TooMany) S.spaces_hidden_too_many_assets else S.spaces_hidden_non_owned_selection, "count" to MAX_SPACE_ASSETS))
       }

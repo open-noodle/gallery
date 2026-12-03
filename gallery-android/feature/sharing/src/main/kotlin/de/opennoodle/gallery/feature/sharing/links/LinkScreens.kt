@@ -5,19 +5,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,11 +26,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.CollectionAccess
@@ -57,11 +50,10 @@ import de.opennoodle.gallery.feature.sharing.SkeletonRows
 import de.opennoodle.gallery.feature.sharing.bottomRoom
 import de.opennoodle.gallery.feature.sharing.content
 import de.opennoodle.gallery.feature.sharing.isServerAway
-import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.DangerButton
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Notice
 import de.opennoodle.gallery.ui.design.components.Problem
-import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -122,7 +114,7 @@ fun NewLinkScreen(
     }
     Unit
   }
-  SharingPage(tr(S.create_link_to_share), onBack, modifier, close = true, messages = messages) {
+  SharingPage(tr(S.create_link_to_share), onBack, modifier, messages = messages) {
     if (address != null) {
       ReadyLink(address, { copy(address) }, { outlet.share(address) }, onBack)
       return@SharingPage
@@ -184,12 +176,7 @@ private fun ReadyLink(address: String, onCopy: () -> Unit, onShare: () -> Unit, 
 
 /** What becomes public on somebody else's behalf: not a detail. */
 @Composable
-private fun Disclosure(text: String) {
-  Surface(
-    Modifier.fillMaxWidth().testTag("contributed").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, MaterialTheme.shapes.large,
-    MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer,
-  ) { Text(text, Modifier.padding(16.dp), style = MaterialTheme.typography.bodyMedium) }
-}
+private fun Disclosure(text: String) = Notice(text, Modifier.testTag("contributed"))
 
 @Composable
 private fun Trouble(error: AppError?, failed: StringKey) {
@@ -210,7 +197,7 @@ fun EditLinkScreen(
   val copied = tr(S.shared_link_clipboard_copied_massage)
   // It goes from the list as it is deleted here, and this page with it.
   var leaving by remember { mutableStateOf(false) }
-  SharingPage(tr(S.edit_link), onBack, modifier, close = true, messages = messages) {
+  SharingPage(tr(S.edit_link), onBack, modifier, messages = messages) {
     when (val content = state.content()) {
       Content.Loading -> SkeletonRows(56.dp)
       is Content.Missing -> MissingNote(content.error, S.shared_links_load_failed, { scope.launch { links.all.refresh() } })
@@ -281,13 +268,7 @@ private fun EditLink(
       tr(S.shared_link_edit_submit_button), { run(S.errors_failed_to_edit_shared_link) { links.edit(link.copy(options = from), options.trimmed()).await() } },
       Modifier.testTag("save"), online, busy,
     )
-    OutlinedButton(
-      { asking = true }, Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("delete"), online && !busy,
-      colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
-    ) {
-      Icon(SharingIcons.Delete, null, Modifier.padding(end = 8.dp))
-      Text(tr(S.delete))
-    }
+    DangerButton(tr(S.delete), { asking = true }, Modifier.testTag("delete"), online && !busy, icon = SharingIcons.Delete)
   }
   if (asking) DeleteLink({ asking = false }) {
     asking = false

@@ -1,23 +1,17 @@
 package de.opennoodle.gallery.feature.collections.pick
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -32,14 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.AddResult
 import de.opennoodle.gallery.core.api.Album
@@ -64,10 +52,13 @@ import de.opennoodle.gallery.core.model.Capability
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.feature.collections.CollectionIcons
 import de.opennoodle.gallery.feature.collections.CollectionPictures
+import de.opennoodle.gallery.feature.collections.PickRow
 import de.opennoodle.gallery.feature.collections.Thumbnail
 import de.opennoodle.gallery.feature.collections.albums.NameDialog
+import de.opennoodle.gallery.ui.design.components.GroupHeading
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.Notice
+import de.opennoodle.gallery.ui.design.components.Sheet
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.Strings
@@ -142,7 +133,7 @@ fun AddToSheet(
   onDismiss: () -> Unit,
   except: RemoteId? = null,
 ) {
-  ModalBottomSheet(onDismiss, Modifier.semantics { testTagsAsResourceId = true }, rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+  Sheet(tr(S.add_to_album_or_space), onDismiss, state = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
     AddToContent(selection, collections, context, pick, pictures, onAdded, except)
   }
 }
@@ -181,16 +172,15 @@ fun AddToContent(
     }
   }
 
-  LazyColumn(Modifier.fillMaxWidth().testTag("add-to"), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
-    item("title") {
-      Text(tr(S.add_to_album_or_space), Modifier.padding(vertical = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+  LazyColumn(Modifier.fillMaxWidth().testTag("add-to"), contentPadding = PaddingValues(bottom = 16.dp)) {
+    item("query") {
       OutlinedTextField(
         query, { query = it }, Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag("add-to-query"), singleLine = true,
-        placeholder = { Text(tr(S.search_albums_and_spaces)) }, leadingIcon = { Icon(Icons.Search, null) }, shape = RoundedCornerShape(28.dp),
+        placeholder = { Text(tr(S.search_albums_and_spaces)) }, leadingIcon = { Icon(Icons.Search, null) }, shape = CircleShape,
       )
     }
     choices.spaces?.let { offered ->
-      item("spaces") { Heading(tr(S.spaces)) }
+      item("spaces") { GroupHeading(tr(S.spaces)) }
       val problem = choices.blocked
       if (problem != null) item("blocked") {
         Notice(
@@ -217,7 +207,7 @@ fun AddToContent(
         }
       }
     }
-    item("albums") { Heading(tr(S.albums)) }
+    item("albums") { GroupHeading(tr(S.albums)) }
     if (choices.canCreate) item("new") {
       Target(tr(S.common_create_new_album), null, pictures, "add-to-new", !busy && context.isOnline, CollectionIcons.Add) { naming = true }
     }
@@ -261,23 +251,9 @@ private fun SpaceAlbums(space: Space, collections: CollectionsPort, pictures: Co
 }
 
 @Composable
-private fun Heading(text: String) =
-  Text(text, Modifier.padding(start = 4.dp, top = 16.dp, bottom = 6.dp).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
-
-@Composable
 private fun Target(
   name: String, cover: RemoteId?, pictures: CollectionPictures, tag: String, enabled: Boolean, icon: ImageVector, line: String? = null, onClick: () -> Unit,
-) {
-  Row(
-    Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(16.dp)).testTag(tag)
-      .clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp),
-    Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
-  ) {
-    if (cover != null) Thumbnail(cover, pictures, RoundedCornerShape(12.dp), Modifier.size(48.dp))
-    else Box(Modifier.size(48.dp).clip(CircleShape), Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary) }
-    Column(Modifier.weight(1f)) {
-      Text(name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis, color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
-      if (line != null) Text(line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-  }
+) = PickRow(name, tag, onClick, sub = line, enabled = enabled) {
+  if (cover != null) Thumbnail(cover, pictures, MaterialTheme.shapes.small, Modifier.size(48.dp))
+  else Box(Modifier.size(48.dp), Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant) }
 }

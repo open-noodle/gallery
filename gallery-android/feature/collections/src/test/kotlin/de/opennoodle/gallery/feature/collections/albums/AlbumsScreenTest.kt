@@ -107,7 +107,7 @@ class AlbumsScreenTest {
   fun `sorts are offered as the menu lists them, and the chosen one says which way`() {
     show()
     compose.onNodeWithTag("albums-sort").performClick()
-    compose.onNodeWithTag("albums-sort:PhotoCount").performClick()
+    compose.onNodeWithTag("choice:albums-sort:PhotoCount").performClick()
     assertEquals(listOf(AlbumSortMode.PhotoCount), sorted)
     compose.onNodeWithTag("albums-view").performClick()
     assertEquals(1, views)

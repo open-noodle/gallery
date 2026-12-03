@@ -296,18 +296,19 @@ class PeopleScreenTest {
   }
 
   @Test
-  fun `the order and the filter are chosen from menus that say what they are`() {
+  fun `the order and the filter are chosen from sheets that say what they are`() {
     show()
     assertEquals("Most photos", compose.onNodeWithTag("people-sort").fetchSemanticsNode().config[SemanticsProperties.StateDescription])
     compose.onNodeWithTag("people-sort").performClick()
-    compose.onNodeWithTag("people-sort:PhotoCount").assertIsSelected()
-    compose.onNodeWithTag("people-sort:Name").performClick()
+    compose.onNodeWithTag("choice:people-sort:PhotoCount").assertIsSelected()
+    compose.onNodeWithTag("choice:people-sort:Name").performClick()
+    compose.onAllNodesWithTag("choice:people-sort:Name").assertCountEquals(0)
     compose.onNodeWithTag("people-filter").performClick()
-    compose.onNodeWithTag("people-filter:All").assertIsSelected()
-    compose.onNodeWithTag("people-filter:Pets").performClick()
+    compose.onNodeWithTag("choice:people-filter:All").assertIsSelected()
+    compose.onNodeWithTag("choice:people-filter:Pets").performClick()
     assertEquals(listOf(PeopleSort.Name) to listOf(PeopleFilter.Pets), sorted to filtered)
     compose.onNodeWithTag("people-filter").performClick()
-    compose.onNodeWithTag("people-filter:All").performClick()
+    compose.onNodeWithTag("choice:people-filter:All").performClick()
     assertEquals("what it is already is no choice", 1, filtered.size)
   }
 

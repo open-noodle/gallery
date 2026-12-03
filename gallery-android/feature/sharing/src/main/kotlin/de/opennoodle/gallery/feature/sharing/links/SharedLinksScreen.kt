@@ -21,11 +21,12 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuDefaults
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -58,7 +59,6 @@ import de.opennoodle.gallery.feature.sharing.Content
 import de.opennoodle.gallery.feature.sharing.LastKnown
 import de.opennoodle.gallery.feature.sharing.MissingNote
 import de.opennoodle.gallery.feature.sharing.Note
-import de.opennoodle.gallery.feature.sharing.RoundButton
 import de.opennoodle.gallery.feature.sharing.SharingIcons
 import de.opennoodle.gallery.feature.sharing.SharingPage
 import de.opennoodle.gallery.feature.sharing.SharingPictures
@@ -71,6 +71,7 @@ import de.opennoodle.gallery.feature.sharing.now
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.Press
+import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
@@ -154,7 +155,7 @@ fun SharedLinksScreen(
 
 @Composable
 internal fun DeleteLink(onDismiss: () -> Unit, onDelete: () -> Unit) =
-  Confirm(tr(S.delete_shared_link_dialog_title), tr(S.confirm_delete_shared_link), tr(S.delete), onDelete, onDismiss)
+  Confirm(tr(S.delete_shared_link_dialog_title), tr(S.confirm_delete_shared_link), tr(S.delete), onDelete, onDismiss, danger = true)
 
 /** The name of what is shared. */
 @Composable
@@ -171,7 +172,7 @@ private fun LinkCard(
   val haptics = LocalHaptics.current
   val colors = MaterialTheme.colorScheme
   val source = remember { MutableInteractionSource() }
-  val shape = RoundedCornerShape(28.dp)
+  val shape = MaterialTheme.shapes.medium
   val copyLabel = tr(S.copy_link)
   val deleteLabel = tr(S.delete)
   SwipeToAsk(mayDelete, shape, .4f, false, onDelete, modifier) {
@@ -192,7 +193,7 @@ private fun LinkCard(
       shape, colors.surfaceContainerHigh,
     ) {
       Row(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
-        Thumbnail(link.thumbnail, pictures, RoundedCornerShape(18.dp), Modifier.width(84.dp).height(100.dp))
+        Thumbnail(link.thumbnail, pictures, MaterialTheme.shapes.small, Modifier.width(84.dp).height(100.dp))
         Column(Modifier.weight(1f).padding(start = 14.dp, top = 2.dp), Arrangement.spacedBy(4.dp)) {
           Text(titleOf(link), color = colors.primary, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
           if (link.description.isNotEmpty()) Text(link.description, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -222,7 +223,7 @@ private fun ExpiryLine(link: SharedLink) {
 
 @Composable
 private fun Chip(text: String) {
-  Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+  Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainerHigh, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
     Text(text, Modifier.padding(horizontal = 9.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium)
   }
 }
@@ -240,7 +241,12 @@ private fun LinkMenu(link: SharedLink, mayDelete: Boolean, onCopy: () -> Unit, o
     DropdownMenu(open, { open = false }, Modifier.semantics { testTagsAsResourceId = true }) {
       DropdownMenuItem({ Text(tr(S.copy_link)) }, choose(onCopy), Modifier.testTag("copy"), leadingIcon = { Icon(SharingIcons.Copy, null) })
       DropdownMenuItem({ Text(tr(S.share)) }, choose(onShare), Modifier.testTag("share"), leadingIcon = { Icon(SharingIcons.Share, null) })
-      DropdownMenuItem({ Text(tr(S.delete)) }, choose(onDelete), Modifier.testTag("delete"), leadingIcon = { Icon(SharingIcons.Delete, null) }, enabled = mayDelete)
+      HorizontalDivider()
+      val red = MaterialTheme.colorScheme.error
+      DropdownMenuItem(
+        { Text(tr(S.delete)) }, choose(onDelete), Modifier.testTag("delete"), leadingIcon = { Icon(SharingIcons.Delete, null) }, enabled = mayDelete,
+        colors = MenuDefaults.itemColors(textColor = red, leadingIconColor = red),
+      )
     }
   }
 }

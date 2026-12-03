@@ -27,16 +27,11 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,8 +52,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.testTag
@@ -66,6 +59,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.opennoodle.gallery.core.api.CollectionAccess
@@ -77,7 +72,11 @@ import de.opennoodle.gallery.core.api.PersonOperation
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.namedLike
 import de.opennoodle.gallery.core.model.AppError
+import de.opennoodle.gallery.ui.design.components.ChoiceSheet
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.components.Press
 import de.opennoodle.gallery.ui.design.components.focusRing
 import de.opennoodle.gallery.ui.design.components.pressed
@@ -131,20 +130,23 @@ fun PeopleScreen(state: PeopleState, faces: FacePictures, actions: PeopleActions
   var naming by rememberSaveable(stateSaver = PersonRefSaver) { mutableStateOf<PersonRef?>(null) }
   val grid = rememberLazyGridState()
   OnBack(BackLayer.Search, search != null) { search = null }
-  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
-      Bar(
-        { if (search != null) search = null else actions.back() },
-        actions = {
-          if (state.isStale || state.list.isMissing) OfflineMark()
-          if (state.canFilter) FilterButton(state.query.filter, actions::filter)
-          SortButton(state.query.sort, actions::sort)
-          IconButton({ search = if (search == null) "" else null }, Modifier.testTag("people-search")) {
-            if (search == null) Icon(Icons.Search, tr(S.filter_people)) else Icon(Icons.Close, tr(S.close))
-          }
-        },
-      ) { search?.let { text -> SearchField(text) { search = it } } ?: BarTitle(tr(S.people)) }
-      People(state, search.orEmpty(), faces, grid, actions, ofSpace) { naming = it }
+  LargePage(
+    tr(S.people), { if (search != null) search = null else actions.back() }, modifier,
+    actions = {
+      if (state.isStale || state.list.isMissing) OfflineMark()
+      if (state.canFilter) FilterButton(state.query.filter, actions::filter)
+      SortButton(state.query.sort, actions::sort)
+      if (search == null) RoundButton(Icons.Search, tr(S.filter_people), "people-search") { search = "" }
+      else RoundButton(Icons.Close, tr(S.close), "people-search") { search = null }
+    },
+  ) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
+      val top = largePageTop()
+      search?.let { text ->
+        Spacer(Modifier.height(top))
+        SearchField(text) { search = it }
+      }
+      People(state, search.orEmpty(), faces, grid, actions, ofSpace, if (search != null) 8.dp else top) { naming = it }
     }
   }
   naming?.let { ref ->
@@ -162,35 +164,37 @@ private fun SearchField(text: String, onChange: (String) -> Unit) {
     if (!wasAsked) focus.requestFocus()
     wasAsked = true
   }
-  TextField(
-    text, onChange, Modifier.fillMaxWidth().focusRequester(focus).testTag("people-query"), singleLine = true, placeholder = { Text(tr(S.filter_people)) },
+  OutlinedTextField(
+    text, onChange, Modifier.fillMaxWidth().padding(horizontal = 16.dp).focusRequester(focus).testTag("people-query"), singleLine = true,
+    placeholder = { Text(tr(S.filter_people)) }, leadingIcon = { Icon(Icons.Search, null) }, shape = CircleShape,
     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
   )
 }
 
 @Composable
 private fun People(
-  state: PeopleState, search: String, faces: FacePictures, grid: LazyGridState, actions: PeopleActions, ofSpace: Boolean, onName: (PersonRef) -> Unit,
+  state: PeopleState, search: String, faces: FacePictures, grid: LazyGridState, actions: PeopleActions, ofSpace: Boolean, top: Dp, onName: (PersonRef) -> Unit,
 ) {
+  val room = Modifier.padding(top = top)
   val list = state.list
   val found = remember(list.people, search) { namedLike(list.people, search) }
   when {
     list.isMissing -> Note(
       Icons.Person, tr(S.spaces_error_loading_people),
-      text = if (isAway(list.error)) tr(S.people_need_server) else null, tag = "people-missing", onRetry = actions::retry,
+      room, text = if (isAway(list.error)) tr(S.people_need_server) else null, tag = "people-missing", onRetry = actions::retry,
     )
-    list.origin == PeopleOrigin.Nowhere -> Skeleton()
+    list.origin == PeopleOrigin.Nowhere -> Skeleton(top)
     list.people.isEmpty() -> when {
-      ofSpace && state.query.filter != PeopleFilter.Pets -> Note(Icons.Person, tr(S.spaces_no_people), text = tr(S.spaces_no_people_description), tag = "people-empty")
-      state.query.filter == PeopleFilter.Pets -> Note(PeopleIcons.Pet, tr(S.search_no_pets), tag = "people-empty")
-      else -> Note(Icons.Person, tr(S.search_no_people), tag = "people-empty")
+      ofSpace && state.query.filter != PeopleFilter.Pets -> Note(Icons.Person, tr(S.spaces_no_people), room, text = tr(S.spaces_no_people_description), tag = "people-empty")
+      state.query.filter == PeopleFilter.Pets -> Note(PeopleIcons.Pet, tr(S.search_no_pets), room, tag = "people-empty")
+      else -> Note(Icons.Person, tr(S.search_no_people), room, tag = "people-empty")
     }
-    found.isEmpty() -> Note(Icons.Search, tr(S.search_no_people_named, "name" to search.trim()), tag = "people-none")
+    found.isEmpty() -> Note(Icons.Search, tr(S.search_no_people_named, "name" to search.trim()), room, tag = "people-none")
     else -> {
       val bottom = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom).asPaddingValues()
       LazyVerticalGrid(
         GridCells.Adaptive(cell()), Modifier.fillMaxSize().testTag("people"), grid,
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 24.dp + bottom.calculateBottomPadding()),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top, bottom = 24.dp + bottom.calculateBottomPadding()),
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
       ) {
         if (state.isStale) item("stale", { GridItemSpan(maxLineSpan) }) { Stale(state) }
@@ -237,7 +241,7 @@ private fun PersonCell(person: Person, state: PeopleState, faces: FacePictures, 
     Box(
       // Said above, and done by the action there.
       Modifier.clearAndSetSemantics { if (mayName) testTag = "person-name:${person.ref.id}" }.fillMaxWidth().heightIn(min = 48.dp)
-        .then(if (mayName) Modifier.clip(RoundedCornerShape(16.dp)).clickable { onName(person.ref) } else Modifier),
+        .then(if (mayName) Modifier.clip(MaterialTheme.shapes.medium).clickable { onName(person.ref) } else Modifier),
       Alignment.TopCenter,
     ) {
       val colors = MaterialTheme.colorScheme
@@ -263,11 +267,11 @@ internal fun nameOf(person: Person): String = when {
 }
 
 @Composable
-private fun Skeleton() {
+private fun Skeleton(top: Dp) {
   val color = MaterialTheme.colorScheme.surfaceContainerHigh
   LazyVerticalGrid(
     GridCells.Adaptive(cell()), Modifier.fillMaxSize().testTag("people-loading").clearAndSetSemantics { },
-    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp), userScrollEnabled = false,
+    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = top), userScrollEnabled = false,
     horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(18.dp),
   ) {
     items(24) {
@@ -293,35 +297,28 @@ private fun SortButton(selected: PeopleSort, onChoose: (PeopleSort) -> Unit) {
   ChoiceButton(PeopleIcons.Sort, tr(S.sort_people_by), "people-sort", selected, PeopleSort.entries, words::getValue, isChanged = false, onChoose)
 }
 
+/** A sort or filter: a round button that says what is chosen, and a sheet to choose another. */
 @Composable
 private fun <T : Enum<T>> ChoiceButton(
   icon: ImageVector, label: String, tag: String, selected: T, all: List<T>, words: (T) -> String, isChanged: Boolean, onChoose: (T) -> Unit,
 ) {
   var isOpen by rememberSaveable { mutableStateOf(false) }
   val haptics = LocalHaptics.current
-  Box {
-    val now = words(selected)
-    IconButton({ isOpen = true }, Modifier.testTag(tag).semantics { stateDescription = now }) {
-      Icon(icon, label, tint = if (isChanged) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    DropdownMenu(isOpen, { isOpen = false }) {
-      for (one in all) DropdownMenuItem(
-        { Text(words(one)) },
-        {
-          isOpen = false
-          if (one != selected) {
-            haptics.play(Haptic.Tick)
-            onChoose(one)
-          }
-        },
-        Modifier.testTag("$tag:${one.name}").semantics {
-          this.selected = one == selected
-          role = Role.RadioButton
-        },
-        leadingIcon = { if (one == selected) Icon(Icons.Check, null) else Spacer(Modifier.size(24.dp)) },
-      )
-    }
-  }
+  val now = words(selected)
+  RoundButton(
+    icon, label, tag, Modifier.semantics { stateDescription = now }, tint = if (isChanged) MaterialTheme.colorScheme.primary else Color.Unspecified,
+  ) { isOpen = true }
+  if (isOpen) ChoiceSheet(
+    label, all, words,
+    { one ->
+      isOpen = false
+      if (one != selected) {
+        haptics.play(Haptic.Tick)
+        onChoose(one)
+      }
+    },
+    { isOpen = false }, selected = selected, tag = { "$tag:${it.name}" },
+  )
 }
 
 /** Larger words need more room, or "Add a name" ends in dots. */

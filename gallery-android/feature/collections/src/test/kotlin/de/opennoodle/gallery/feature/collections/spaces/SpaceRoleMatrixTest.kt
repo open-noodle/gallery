@@ -134,7 +134,7 @@ class SpaceRoleMatrixTest {
     seen["change-role"] = if (compose.onAllNodesWithTag(cleo).fetchSemanticsNodes().firstOrNull()?.config?.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick) == true) {
       compose.onNodeWithTag(cleo).performClick()
       compose.waitForIdle()
-      stateOf("make:Editor")
+      stateOf("choice:make:Editor")
     } else "-"
     compose.waitForIdle()
     assertEquals("nothing that is off or missing was asked for: $actor $setting $online", emptyList<CollectionChange>(), collections.changes.filter { it !is CollectionChange.SpaceViewed })

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
@@ -25,17 +24,14 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDialog
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
-import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,10 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -61,16 +55,18 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.rest.links.LinkOptions
 import de.opennoodle.gallery.feature.sharing.LocalClock
-import de.opennoodle.gallery.feature.sharing.RoundButton
 import de.opennoodle.gallery.feature.sharing.SharingIcons
 import de.opennoodle.gallery.feature.sharing.bottomRoom
 import de.opennoodle.gallery.feature.sharing.dayAndTime
+import de.opennoodle.gallery.ui.design.components.Group
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
+import de.opennoodle.gallery.ui.design.components.SwitchRow
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
-import de.opennoodle.gallery.ui.motion.Haptic
-import de.opennoodle.gallery.ui.motion.LocalHaptics
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
@@ -87,7 +83,7 @@ internal val optionsSaver = listSaver<LinkOptions, Any?>(
 internal fun FormColumn(content: @Composable ColumnScope.() -> Unit) {
   Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), Alignment.TopCenter) {
     Column(
-      Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = bottomRoom()), Arrangement.spacedBy(16.dp), content = content,
+      Modifier.widthIn(max = 528.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 4.dp, bottom = bottomRoom()), Arrangement.spacedBy(16.dp), content = content,
     )
   }
 }
@@ -97,10 +93,12 @@ internal fun LinkForm(options: LinkOptions, enabled: Boolean, slugTaken: Boolean
   Field(tr(S.description), tr(S.shared_link_edit_description_hint), options.description, "description", enabled, single = false) { onChange(options.copy(description = it)) }
   Password(options.password, enabled) { onChange(options.copy(password = it)) }
   Slug(options.slug, enabled, slugTaken) { onChange(options.copy(slug = it)) }
-  Column {
-    Option(tr(S.show_metadata), options.showMetadata, "metadata", enabled) { onChange(options.copy(showMetadata = it)) }
-    Option(tr(S.allow_public_user_to_download), options.mayDownload, "download", enabled && options.showMetadata) { onChange(options.copy(allowDownload = it)) }
-    Option(tr(S.allow_public_user_to_upload), options.allowUpload, "upload", enabled) { onChange(options.copy(allowUpload = it)) }
+  Group {
+    SwitchRow(Icons.Show, tr(S.show_metadata), null, options.showMetadata, "metadata", enabled = enabled) { onChange(options.copy(showMetadata = it)) }
+    SwitchRow(SharingIcons.Download, tr(S.allow_public_user_to_download), null, options.mayDownload, "download", enabled = enabled && options.showMetadata) {
+      onChange(options.copy(allowDownload = it))
+    }
+    SwitchRow(SharingIcons.Upload, tr(S.allow_public_user_to_upload), null, options.allowUpload, "upload", enabled = enabled) { onChange(options.copy(allowUpload = it)) }
   }
   ExpiryChoice(options.expiresAt, enabled) { onChange(options.copy(expiresAt = it)) }
 }
@@ -141,21 +139,6 @@ private fun Slug(value: String, enabled: Boolean, taken: Boolean, onChange: (Str
   )
 }
 
-@Composable
-private fun Option(title: String, on: Boolean, tag: String, enabled: Boolean, onChange: (Boolean) -> Unit) {
-  val haptics = LocalHaptics.current
-  Row(
-    Modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag).toggleable(on, enabled, Role.Switch) {
-      haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
-      onChange(it)
-    }.alpha(if (enabled) 1f else .5f).padding(vertical = 8.dp),
-    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-  ) {
-    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-    Switch(on, null, Modifier.clearAndSetSemantics { }, enabled = enabled)
-  }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ExpiryChoice(expiresAt: Long?, enabled: Boolean, onChange: (Long?) -> Unit) {
@@ -184,10 +167,7 @@ private fun ExpiryChoice(expiresAt: Long?, enabled: Boolean, onChange: (Long?) -
         )
       }
     }
-    OutlinedButton({ picking = true }, Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("expiry-time"), enabled) {
-      Icon(Icons.Clock, null, Modifier.padding(end = 10.dp))
-      Text(tr(S.edit_date_and_time))
-    }
+    SecondButton(tr(S.edit_date_and_time), { picking = true }, Modifier.testTag("expiry-time"), enabled, icon = Icons.Clock)
   }
   if (picking) PickTime(expiresAt, clock(), { picking = false }) {
     picking = false
@@ -215,18 +195,17 @@ private fun PickTime(expiresAt: Long?, now: Long, onDismiss: () -> Unit, onPick:
       },
     )
     DatePickerDialog(
-      onDismiss, { TextButton({ day = date.selectedDateMillis }, Modifier.testTag("date"), date.selectedDateMillis != null) { Text(tr(S.next)) } },
-      dismissButton = { TextButton(onDismiss) { Text(tr(S.cancel)) } },
+      onDismiss, { QuietButton(tr(S.next), "date", enabled = date.selectedDateMillis != null) { day = date.selectedDateMillis } },
+      dismissButton = { QuietButton(tr(S.cancel), "cancel", onClick = onDismiss) },
     ) { DatePicker(date) }
   } else {
     val isToday = chosen == first
     val noon = if (isToday) Instant.ofEpochMilli(now).atZone(zone).toLocalTime() else LocalTime.NOON
     val time = rememberTimePickerState(noon.hour, noon.minute)
-    AlertDialog(
-      onDismiss, { TextButton({ onPick(timeOf(chosen, time.hour, time.minute, now, zone)) }, Modifier.testTag("time")) { Text(tr(S.done)) } },
-      dismissButton = { TextButton({ day = null }) { Text(tr(S.back)) } },
-      text = { Box(Modifier.verticalScroll(rememberScrollState())) { TimePicker(time) } },
-    )
+    TimePickerDialog(
+      onDismiss, { QuietButton(tr(S.done), "time") { onPick(timeOf(chosen, time.hour, time.minute, now, zone)) } }, { Text(tr(S.edit_date_and_time)) },
+      dismissButton = { QuietButton(tr(S.back), "time-back") { day = null } },
+    ) { Box(Modifier.verticalScroll(rememberScrollState())) { TimePicker(time) } }
   }
 }
 

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -70,6 +69,8 @@ import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Notice
 import de.opennoodle.gallery.ui.design.components.StatusIcons
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +86,7 @@ import kotlin.math.max
 @Composable
 fun OpenedFilePage(state: IncomingState?, copy: File?, actions: IncomingActions, modifier: Modifier = Modifier) {
   val file = state?.rows?.firstOrNull()?.file
+  // design: the photo's own black backdrop, as in the viewer
   Box(modifier.fillMaxSize().background(Color.Black).testTag("opened-file")) {
     when {
       state == null || file == null || state.phase == Phase.Preparing -> Unit
@@ -93,10 +95,10 @@ fun OpenedFilePage(state: IncomingState?, copy: File?, actions: IncomingActions,
       else -> Picture(copy)
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding(), verticalArrangement = Arrangement.SpaceBetween) {
-      Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).background(Color.Black.copy(alpha = .4f)), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(actions::leave, Modifier.testTag("back")) { Icon(Icons.Back, tr(S.back), tint = Color.White) }
+      Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).background(OnPhoto.scrim), verticalAlignment = Alignment.CenterVertically) {
+        RoundButton(Icons.Back, tr(S.back), "back", tint = OnPhoto.content, onClick = actions::leave)
         Text(
-          file?.name.orEmpty(), Modifier.weight(1f).padding(end = 16.dp).semantics { heading() }, Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
+          file?.name.orEmpty(), Modifier.weight(1f).padding(end = 16.dp).semantics { heading() }, OnPhoto.content, maxLines = 1, overflow = TextOverflow.Ellipsis,
           style = MaterialTheme.typography.titleMedium,
         )
       }
@@ -109,7 +111,7 @@ fun OpenedFilePage(state: IncomingState?, copy: File?, actions: IncomingActions,
 private fun Bottom(state: IncomingState, actions: IncomingActions) {
   val upload = state.rows.first().upload
   Column(
-    Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .4f)).padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
+    Modifier.fillMaxWidth().background(OnPhoto.scrim).padding(16.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally,
   ) {
     if (!state.online && upload?.isOnItsWay == true) Notice(tr(S.incoming_offline), Modifier.widthIn(max = 528.dp), warning = false)
     val modifier = Modifier.widthIn(max = 528.dp)
@@ -117,8 +119,8 @@ private fun Bottom(state: IncomingState, actions: IncomingActions) {
       null -> if (state.mayUpload) MainButton(tr(S.upload), actions::upload, modifier.testTag("upload"))
       UploadState.Waiting, is UploadState.Running -> MainButton(tr(S.uploading), {}, modifier.testTag("uploading"), busy = true)
       UploadState.Uploaded -> Row(modifier.semantics(mergeDescendants = true) {}.testTag("uploaded"), verticalAlignment = Alignment.CenterVertically) {
-        Icon(StatusIcons.CloudDone, null, Modifier.padding(end = 8.dp), tint = Color.White)
-        Text(tr(S.upload_status_uploaded), color = Color.White)
+        Icon(StatusIcons.CloudDone, null, Modifier.padding(end = 8.dp), tint = OnPhoto.content)
+        Text(tr(S.upload_status_uploaded), color = OnPhoto.content)
       }
       is UploadState.Failed -> MainButton(listOfNotNull(tr(S.failed), upload.reason).joinToString(": ") + " · " + tr(S.retry), actions::retry, modifier.testTag("retry"))
       UploadState.Unknown -> Unit
@@ -130,7 +132,7 @@ private fun Bottom(state: IncomingState, actions: IncomingActions) {
 private fun Unreadable(problem: Problem?) {
   Text(
     if (problem == Problem.TooLarge) tr(S.incoming_too_large) else tr(S.opened_file_unreadable), Modifier.fillMaxSize().padding(32.dp).testTag("unreadable"),
-    Color.White, style = MaterialTheme.typography.bodyLarge,
+    OnPhoto.content, style = MaterialTheme.typography.bodyLarge,
   )
 }
 
@@ -227,7 +229,7 @@ private fun Video(copy: File) {
       { TextureView(it).also(player::setVideoTextureView) },
       if (ratio > 0) Modifier.fillMaxWidth().aspectRatio(ratio, matchHeightConstraintsFirst = true) else Modifier.fillMaxSize(),
     )
-    if (!playing) Icon(PlayIcon, null, Modifier.padding(24.dp), tint = Color.White)
+    if (!playing) Icon(PlayIcon, null, Modifier.padding(24.dp), tint = OnPhoto.content)
   }
 }
 

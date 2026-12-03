@@ -13,13 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,7 +31,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,10 +46,7 @@ import de.opennoodle.gallery.core.api.partnerAccess
 import de.opennoodle.gallery.core.api.partnerCandidates
 import de.opennoodle.gallery.core.model.RemoteId
 import de.opennoodle.gallery.feature.sharing.Content
-import de.opennoodle.gallery.feature.sharing.Group
-import de.opennoodle.gallery.feature.sharing.GroupHeading
 import de.opennoodle.gallery.feature.sharing.Note
-import de.opennoodle.gallery.feature.sharing.RoundButton
 import de.opennoodle.gallery.feature.sharing.SharingIcons
 import de.opennoodle.gallery.feature.sharing.SharingPage
 import de.opennoodle.gallery.feature.sharing.SharingPictures
@@ -60,7 +55,14 @@ import de.opennoodle.gallery.feature.sharing.UserAvatar
 import de.opennoodle.gallery.feature.sharing.bottomRoom
 import de.opennoodle.gallery.feature.sharing.content
 import de.opennoodle.gallery.ui.design.components.Confirm
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.GroupHeading
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.Notice
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.components.SecondButton
+import de.opennoodle.gallery.ui.design.components.Sheet
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
@@ -93,15 +95,18 @@ fun PartnersScreen(collections: CollectionsPort, context: CollectionContext, pic
   val access = partnerAccess(context)
   val mayChange = access == CollectionAccess.Allowed
   SharingPage(
-    tr(S.partners), onBack, modifier, line = if (access is CollectionAccess.Disabled) tr(S.offline) else null, messages = messages,
+    tr(S.partners), onBack, modifier, messages = messages,
     actions = { if (access != CollectionAccess.Hidden) RoundButton(SharingIcons.PersonAdd, tr(S.add_partner), "add", enabled = mayChange) { adding = true } },
   ) {
     val shown = partners
+    Column(Modifier.fillMaxSize()) {
+    if (access is CollectionAccess.Disabled) Notice(tr(S.sharing_changes_need_server), Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp).testTag("needs-server"), warning = false)
     when {
       shown == null -> SkeletonRows(72.dp, rows = 3)
-      shown.sharedWith.isEmpty() && shown.sharedBy.isEmpty() -> Note(Icons.SpacesOutline, tr(S.partner_page_empty_message), null, "empty") {
-        if (access != CollectionAccess.Hidden) AddButton(mayChange) { adding = true }
-      }
+      shown.sharedWith.isEmpty() && shown.sharedBy.isEmpty() -> Note(
+        Icons.SpacesOutline, tr(S.partner_page_empty_message), null, "empty", action = if (access != CollectionAccess.Hidden) tr(S.add_partner) else null,
+        actionTag = "add-first", onAction = { adding = true }, actionEnabled = mayChange,
+      )
       else -> LazyColumn(Modifier.fillMaxSize().testTag("partners"), contentPadding = PaddingValues(start = 14.dp, end = 14.dp, bottom = bottomRoom()), horizontalAlignment = Alignment.CenterHorizontally) {
         item("with") {
           Column(Modifier.widthIn(max = 720.dp).fillMaxWidth()) {
@@ -113,7 +118,7 @@ fun PartnersScreen(collections: CollectionsPort, context: CollectionContext, pic
               Group {
                 for (partner in shown.sharedWith) PartnerRow(partner, pictures, Modifier.testTag("with:${partner.user.id}")) {
                   if (access != CollectionAccess.Hidden) RoundButton(
-                    SharingIcons.PersonRemove, "${tr(S.remove)}, ${partner.user.name}", "remove:${partner.user.id}", enabled = mayChange,
+                    SharingIcons.PersonRemove, "${tr(S.remove)}, ${partner.user.name}", "remove:${partner.user.id}", tint = MaterialTheme.colorScheme.error, enabled = mayChange,
                   ) { removing = "${partner.user.id}" }
                 }
               }
@@ -133,6 +138,7 @@ fun PartnersScreen(collections: CollectionsPort, context: CollectionContext, pic
         }
       }
     }
+    }
   }
   if (adding) AddPartnerDialog(collections, partners ?: Partners.None, context.viewer, pictures, { adding = false }) { user ->
     adding = false
@@ -140,22 +146,18 @@ fun PartnersScreen(collections: CollectionsPort, context: CollectionContext, pic
   }
   val leaving = removing?.let { id -> partners?.sharedWith?.firstOrNull { "${it.user.id}" == id } }
   if (leaving != null) Confirm(
-    tr(S.stop_photo_sharing), tr(S.partner_page_stop_sharing_content, "partner" to leaving.user.name), tr(S.confirm),
+    tr(S.stop_photo_sharing), tr(S.partner_page_stop_sharing_content, "partner" to leaving.user.name), tr(S.remove),
     {
       removing = null
       change(CollectionChange.RemovePartner(leaving.user.id), S.errors_unable_to_remove_partner)
     },
-    { removing = null },
+    { removing = null }, danger = true,
   )
 }
 
 @Composable
-private fun AddButton(enabled: Boolean, onClick: () -> Unit) {
-  Button(onClick, Modifier.heightIn(min = 52.dp).testTag("add-first"), enabled) {
-    Icon(SharingIcons.PersonAdd, null, Modifier.padding(end = 10.dp))
-    Text(tr(S.add_partner))
-  }
-}
+private fun AddButton(enabled: Boolean, onClick: () -> Unit) =
+  SecondButton(tr(S.add_partner), onClick, Modifier.testTag("add-first"), enabled, icon = SharingIcons.PersonAdd, fill = false)
 
 @Composable
 private fun PartnerRow(partner: Partner, pictures: SharingPictures, modifier: Modifier, title: String = partner.user.name, sub: String? = partner.user.email, trailing: @Composable () -> Unit) {
@@ -174,32 +176,32 @@ internal fun UserPicture(user: CollectionUser, pictures: SharingPictures, modifi
   UserAvatar(user.id, user.name, user.avatarColor, user.hasPicture, user.pictureChangedAt, pictures, 40.dp, modifier)
 
 /** Whom to share with. The server says who there is; what it said last is there without it, and nothing can be chosen then. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddPartnerDialog(
   collections: CollectionsPort, partners: Partners, viewer: RemoteId?, pictures: SharingPictures, onDismiss: () -> Unit, onChoose: (RemoteId) -> Unit,
 ) {
   val state by collections.lists.users.state.collectAsStateWithLifecycle()
-  AlertDialog(
-    onDismiss, { TextButton(onDismiss, Modifier.testTag("close")) { Text(tr(S.cancel)) } }, Modifier.semantics { testTagsAsResourceId = true },
-    title = { Text(tr(S.partner_page_select_partner)) },
-    text = {
-      when (val content = state.content()) {
-        Content.Loading -> SkeletonRows(56.dp, rows = 3)
-        is Content.Missing -> Text(tr(S.sharing_needs_server), Modifier.testTag("offline"))
-        is Content.Shown -> {
-          val candidates = partnerCandidates(content.value, partners, viewer)
-          if (candidates.isEmpty()) Text(tr(S.partner_page_no_more_users), Modifier.testTag("nobody"))
-          else LazyColumn(Modifier.heightIn(max = 480.dp).testTag("candidates")) { items(candidates, key = { "${it.id}" }) { Candidate(it, pictures) { onChoose(it.id) } } }
+  Sheet(tr(S.partner_page_select_partner), onDismiss, state = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    when (val content = state.content()) {
+      Content.Loading -> SkeletonRows(56.dp, rows = 3)
+      is Content.Missing -> Text(tr(S.sharing_needs_server), Modifier.testTag("offline"))
+      is Content.Shown -> {
+        val candidates = partnerCandidates(content.value, partners, viewer)
+        if (candidates.isEmpty()) Text(tr(S.partner_page_no_more_users), Modifier.testTag("nobody"))
+        else Group {
+          LazyColumn(Modifier.heightIn(max = 480.dp).testTag("candidates")) { items(candidates, key = { "${it.id}" }) { Candidate(it, pictures) { onChoose(it.id) } } }
         }
       }
-    },
-  )
+    }
+    QuietButton(tr(S.cancel), "close", Modifier.fillMaxWidth(), onClick = onDismiss)
+  }
 }
 
 @Composable
 private fun Candidate(user: ServerUser, pictures: SharingPictures, onChoose: () -> Unit) {
   Row(
-    Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onChoose).testTag("candidate:${user.id}").padding(vertical = 8.dp),
+    Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button, onClick = onChoose).testTag("candidate:${user.id}").padding(start = 18.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
     Arrangement.spacedBy(14.dp), Alignment.CenterVertically,
   ) {
     Box { UserAvatar(user.id, user.name, user.avatarColor, user.hasPicture, user.pictureChangedAt, pictures, 40.dp) }

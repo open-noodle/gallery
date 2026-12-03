@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -48,6 +47,7 @@ import de.opennoodle.gallery.feature.collections.Note
 import de.opennoodle.gallery.feature.collections.SkeletonRows
 import de.opennoodle.gallery.feature.collections.UserAvatar
 import de.opennoodle.gallery.feature.collections.content
+import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Problem
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -72,6 +72,7 @@ fun UserPicker(
   var busy by remember { mutableStateOf(false) }
   var problem by rememberSaveable { mutableStateOf<String?>(null) }
   val scope = rememberCoroutineScope()
+  // design: choosing people to add is a full-screen step of its own (spec, Modals)
   Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
     CollectionPage(title, onDismiss, Modifier.semantics { testTagsAsResourceId = true }.testTag("user-picker")) {
       when (val content = listed.content()) {
@@ -102,7 +103,8 @@ fun UserPicker(
             Box(Modifier.fillMaxWidth().padding(16.dp)) {
               Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 problem?.let { Problem(it) }
-                Button(
+                MainButton(
+                  tr(S.add),
                   {
                     busy = true
                     problem = null
@@ -111,8 +113,8 @@ fun UserPicker(
                       busy = false
                     }
                   },
-                  Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("add-users"), enabled = chosen.isNotEmpty() && !busy,
-                ) { Text(tr(S.add)) }
+                  Modifier.testTag("add-users"), enabled = chosen.isNotEmpty(), busy = busy,
+                )
               }
             }
           }

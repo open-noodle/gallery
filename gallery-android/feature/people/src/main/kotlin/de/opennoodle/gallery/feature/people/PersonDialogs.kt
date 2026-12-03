@@ -1,28 +1,19 @@
 package de.opennoodle.gallery.feature.people
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DisplayMode
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -34,15 +25,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextRange
@@ -53,7 +41,12 @@ import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.model.AppError
 import de.opennoodle.gallery.core.model.RemoteId
+import de.opennoodle.gallery.ui.design.components.ActionRow
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Problem
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.Sheet
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -97,6 +90,7 @@ private fun rememberSaving(onDone: () -> Unit): Saving {
 }
 
 /** An empty name takes it away. [save] returns null when it was done. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NameDialog(name: String, save: suspend (String) -> AppError?, onClose: () -> Unit) {
   var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(name, TextRange(name.length))) }
@@ -107,23 +101,18 @@ internal fun NameDialog(name: String, save: suspend (String) -> AppError?, onClo
     if (text.text.trim() == name.trim()) onClose() else scope.launch { saving.run { save(text.text.trim()) } }
   }
   LaunchedEffect(Unit) { focus.requestFocus() }
-  AlertDialog(
-    onClose,
-    modifier = Modifier.semantics { testTagsAsResourceId = true },
-    title = { Text(if (name.isBlank()) tr(S.add_a_name) else tr(S.edit_name)) },
-    text = {
-      Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-          text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus).testTag("person-name-field"), enabled = !saving.isBusy, label = { Text(tr(S.name)) },
-          singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-          keyboardActions = KeyboardActions { done() },
-        )
-        saving.error?.let { Problem(failure(it, S.errors_unable_to_save_name)) }
-      }
-    },
-    confirmButton = { TextButton(done, Modifier.testTag("save"), enabled = !saving.isBusy) { Text(tr(S.save)) } },
-    dismissButton = { TextButton(onClose, Modifier.testTag("cancel")) { Text(tr(S.cancel)) } },
-  )
+  Sheet(if (name.isBlank()) tr(S.add_a_name) else tr(S.edit_name), onClose, state = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    OutlinedTextField(
+      text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus).testTag("person-name-field"), enabled = !saving.isBusy, label = { Text(tr(S.name)) },
+      singleLine = true, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+      keyboardActions = KeyboardActions { done() },
+    )
+    saving.error?.let { Problem(failure(it, S.errors_unable_to_save_name)) }
+    Column {
+      MainButton(tr(S.save), done, Modifier.testTag("save"), busy = saving.isBusy)
+      QuietButton(tr(S.cancel), "cancel", Modifier.fillMaxWidth(), onClick = onClose)
+    }
+  }
 }
 
 /** A day that has been. Without one before, thirty years ago, as in Flutter. */
@@ -147,12 +136,10 @@ internal fun BirthdayDialog(day: LocalDate?, save: suspend (LocalDate) -> AppErr
   DatePickerDialog(
     onClose,
     confirmButton = {
-      TextButton(
-        { chosen?.let { scope.launch { saving.run { save(it) } } } }, Modifier.testTag("save"), enabled = chosen != null && !saving.isBusy,
-      ) { Text(tr(S.save)) }
+      QuietButton(tr(S.save), "save", enabled = chosen != null && !saving.isBusy) { chosen?.let { scope.launch { saving.run { save(it) } } } }
     },
     modifier = Modifier.semantics { testTagsAsResourceId = true },
-    dismissButton = { TextButton(onClose, Modifier.testTag("cancel")) { Text(tr(S.cancel)) } },
+    dismissButton = { QuietButton(tr(S.cancel), "cancel", onClick = onClose) },
   ) {
     Column(Modifier.verticalScroll(rememberScrollState())) {
       saving.error?.let { Problem(failure(it, S.errors_unable_to_save_date_of_birth), Modifier.padding(start = 24.dp, end = 24.dp, top = 16.dp)) }
@@ -170,33 +157,15 @@ private val LOW_WINDOW = 560.dp
 /** What can be done with somebody. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun OptionsSheet(hasBirthday: Boolean, isOnline: Boolean, onName: () -> Unit, onBirthday: () -> Unit, onClose: () -> Unit) {
-  ModalBottomSheet(
-    onClose, Modifier.semantics { testTagsAsResourceId = true }, rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-  ) { OptionsContent(hasBirthday, isOnline, onName, onBirthday) }
+internal fun OptionsSheet(title: String, hasBirthday: Boolean, isOnline: Boolean, onName: () -> Unit, onBirthday: () -> Unit, onClose: () -> Unit) {
+  Sheet(title, onClose, state = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { OptionsContent(hasBirthday, isOnline, onName, onBirthday) }
 }
 
 @Composable
 internal fun OptionsContent(hasBirthday: Boolean, isOnline: Boolean, onName: () -> Unit, onBirthday: () -> Unit) {
-  Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp).testTag("person-options")) {
-    Option(PeopleIcons.Edit, tr(S.edit_name), "option-name", isOnline, onName)
-    Option(PeopleIcons.Cake, if (hasBirthday) tr(S.edit_birthday) else tr(S.add_birthday), "option-birthday", isOnline, onBirthday)
-  }
-}
-
-@Composable
-private fun Option(icon: ImageVector, label: String, tag: String, isOnline: Boolean, onClick: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  val ink = if (isOnline) colors.onSurface else colors.onSurface.copy(alpha = .38f)
-  Row(
-    Modifier.fillMaxWidth().testTag(tag).clickable(isOnline, role = Role.Button, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 24.dp, vertical = 8.dp),
-    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-  ) {
-    Icon(icon, null, tint = ink)
-    Column {
-      Text(label, color = ink, style = MaterialTheme.typography.titleMedium)
-      if (!isOnline) Text(tr(S.offline), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
-    }
+  val offline = if (isOnline) null else tr(S.offline)
+  Group(Modifier.verticalScroll(rememberScrollState()).testTag("person-options")) {
+    ActionRow(PeopleIcons.Edit, tr(S.edit_name), "option-name", sub = offline, enabled = isOnline, onClick = onName)
+    ActionRow(PeopleIcons.Cake, if (hasBirthday) tr(S.edit_birthday) else tr(S.add_birthday), "option-birthday", sub = offline, enabled = isOnline, onClick = onBirthday)
   }
 }

@@ -1,14 +1,13 @@
 package de.opennoodle.gallery.feature.collections.albums
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,12 +20,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Problem
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.Sheet
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import kotlinx.coroutines.launch
@@ -35,6 +34,7 @@ import kotlinx.coroutines.launch
  * A name and a description, as a new album or a space has them, or an existing one is changed. [onSave] is done when it returns; a
  * failure it returns is said in the dialog, which stays.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NameDialog(
   title: String,
@@ -68,28 +68,23 @@ fun NameDialog(
       busy = false
     }
   }
-  AlertDialog(
-    onDismissRequest = { if (!busy) onDismiss() },
-    modifier = Modifier.semantics { testTagsAsResourceId = true },
-    title = { Text(title) },
-    text = {
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        OutlinedTextField(
-          text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus).testTag("name"), singleLine = true, label = { Text(nameLabel) },
-          isError = isBlank && text != name, supportingText = if (isBlank && text != name) ({ Text(tr(S.name_required)) }) else null,
-          keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
-        )
-        OutlinedTextField(
-          about, { about = it }, Modifier.fillMaxWidth().testTag("description"), label = { Text(descriptionLabel) }, minLines = 2, maxLines = 5,
-          keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
-        )
-        more?.invoke(this)
-        problem?.let { Problem(it) }
-      }
-    },
-    confirmButton = { TextButton(::save, Modifier.testTag("confirm"), enabled = !isBlank && !busy) { Text(confirm) } },
-    dismissButton = { TextButton(onDismiss, Modifier.testTag("other"), enabled = !busy) { Text(tr(S.cancel)) } },
-  )
+  Sheet(title, { if (!busy) onDismiss() }, state = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    OutlinedTextField(
+      text, { text = it }, Modifier.fillMaxWidth().focusRequester(focus).testTag("name"), singleLine = true, label = { Text(nameLabel) },
+      isError = isBlank && text != name, supportingText = if (isBlank && text != name) ({ Text(tr(S.name_required)) }) else null,
+      keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
+    )
+    OutlinedTextField(
+      about, { about = it }, Modifier.fillMaxWidth().testTag("description"), label = { Text(descriptionLabel) }, minLines = 2, maxLines = 5,
+      keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
+    )
+    more?.invoke(this)
+    problem?.let { Problem(it) }
+    Column {
+      MainButton(confirm, ::save, Modifier.testTag("confirm"), enabled = !isBlank, busy = busy)
+      QuietButton(tr(S.cancel), "other", Modifier.fillMaxWidth(), enabled = !busy, onClick = onDismiss)
+    }
+  }
 }
 
 @Composable

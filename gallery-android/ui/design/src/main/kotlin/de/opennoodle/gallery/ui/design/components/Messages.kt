@@ -28,10 +28,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.ui.design.theme.OnPhoto
 
-/** An empty or failed page: icon, title, one line, at most one button (Retry when it failed). */
+/** An empty or failed page: icon, title, one line, at most one button (Retry when it failed), [actionEnabled] while it can be done. */
 @Composable
 fun EmptyState(
   icon: ImageVector, title: String, text: String?, modifier: Modifier = Modifier, action: String? = null, actionTag: String = "empty-action", onAction: () -> Unit = {},
+  actionEnabled: Boolean = true,
 ) {
   val colors = MaterialTheme.colorScheme
   Box(modifier.fillMaxSize().padding(24.dp), Alignment.Center) {
@@ -39,7 +40,7 @@ fun EmptyState(
       Icon(icon, null, Modifier.padding(bottom = 8.dp).size(48.dp), tint = colors.onSurfaceVariant)
       Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
       if (text != null) Text(text, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-      if (action != null) SecondButton(action, onAction, Modifier.padding(top = 8.dp).testTag(actionTag), fill = false)
+      if (action != null) SecondButton(action, onAction, Modifier.padding(top = 8.dp).testTag(actionTag), actionEnabled, fill = false)
     }
   }
 }

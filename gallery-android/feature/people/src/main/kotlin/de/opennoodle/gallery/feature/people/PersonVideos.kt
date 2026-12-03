@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -38,7 +37,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.PersonRef
 import de.opennoodle.gallery.core.api.TileFlags
@@ -47,6 +45,7 @@ import de.opennoodle.gallery.core.image.ImagePurpose
 import de.opennoodle.gallery.core.image.ImageRequest
 import de.opennoodle.gallery.core.image.ImageSubject
 import de.opennoodle.gallery.core.model.RowKey
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.strings.LocalStrings
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -109,17 +108,17 @@ private fun VideoTile(details: AssetDetails?, color: Int, day: Int, videos: Pers
   val date = remember(day, locale) { DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).format(LocalDate.ofEpochDay(day.toLong())) }
   val label = "${tr(S.video)}, $date"
   Box(
-    Modifier.size(112.dp).clip(RoundedCornerShape(12.dp)).background(Color(color)).clickable(role = Role.Button, onClick = onClick)
+    Modifier.size(112.dp).clip(MaterialTheme.shapes.medium).background(Color(color)).clickable(role = Role.Button, onClick = onClick)
       .semantics { contentDescription = label }.testTag("person-video"),
   ) {
     poster?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
     val length = details?.durationMs
     Row(
-      Modifier.align(Alignment.BottomStart).padding(6.dp).background(Color.Black.copy(.55f), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp),
+      Modifier.align(Alignment.BottomStart).padding(6.dp).background(OnPhoto.scrim, MaterialTheme.shapes.small).padding(horizontal = 6.dp, vertical = 2.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(PeopleIcons.Movie, null, Modifier.size(14.dp), tint = Color.White)
-      if (length != null) Text(clock(length), Modifier.padding(start = 4.dp), color = Color.White, fontSize = 12.sp)
+      Icon(PeopleIcons.Movie, null, Modifier.size(14.dp), tint = OnPhoto.content)
+      if (length != null) Text(clock(length), Modifier.padding(start = 4.dp), color = OnPhoto.content, style = MaterialTheme.typography.labelSmall)
     }
   }
 }
