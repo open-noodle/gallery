@@ -395,13 +395,14 @@ struct TimelineHost: UIViewRepresentable {
 }
 
 extension TimelineModel {
-  /// A turn counts once it went this far; a finger's tremble does not open or fold the bar.
-  static let turn = 24.0
+  /// A turn counts once it went this far: a finger's tremble, or a fast flick's last moments, do not open or fold the bar.
+  /// Each change of the bar's behaviour starts the system's animation again, and two at once overlapped.
+  static let turn = 60.0
 
   func scrolled(to y: Double, byHand: Bool) {
+    // At the top the bar is open whatever its behaviour: changing it there, while a flick up opens the bar, overlapped.
     if y <= 0 {
       turnY = y
-      if scrollsBack { scrollsBack = false }
       return
     }
     // A jump (the scrubber, a month chosen, the place kept) is nobody's way back.
