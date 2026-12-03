@@ -65,6 +65,9 @@ enum Registry {
         switch route {
         case let .album(id): AnyView(AlbumPage(f.albums, id))
         case let .space(id): AnyView(SpacePage(f.spaces, id))
+        case let .spaceAlbums(id, folder): AnyView(f.spaces.albumsScreen(id, folder: folder))
+        case let .spaceAlbum(id, album):
+          AnyView(f.spaces.albumPage(id, album: album).environment(\.shellPlace, ShellPlace.spaces.rawValue))
         case .albums: AnyView(AlbumsScreen(f.albums) { nav.open(.album($0)) })
         case .spaces: AnyView(SpacesScreen(f.spaces) { nav.open(.space($0)) })
         case .memories: AnyView(MemoryListScreen(f.memories))
@@ -160,7 +163,7 @@ enum Registry {
   static func hasPage(_ route: Route) -> Bool {
     switch route {
     case .settings, .logs, .preferenceSettings, .gridSettings, .languageSettings, .advancedSettings, .pictureCacheSettings: true
-    case .album, .space, .memories, .memory, .albumActivity, .albums, .spaces, .people, .person, .spacePerson, .places, .place, .map,
+    case .album, .space, .spaceAlbums, .spaceAlbum, .memories, .memory, .albumActivity, .albums, .spaces, .people, .person, .spacePerson, .places, .place, .map,
       .sharedLinks, .sharedLink, .partners, .partner:
       true
     default: false

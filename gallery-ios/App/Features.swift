@@ -42,6 +42,8 @@ import UITimeline
   let locations: LocationEdits
   let whereabouts = SystemWhereabouts()
   let sheets: Sheets
+  /// Slice 16's bar for grids of pages that have none of their own.
+  private let bars = SelectionBars()
   let albums: AlbumsFeature
   let spaces: SpacesFeature
   let addTo: AddToPresenter
@@ -131,6 +133,7 @@ import UITimeline
     let albumsPort = SyncedAlbums(core.sessions, db, log: log, transport: transport) { sync.request() }
     self.albumsPort = albumsPort
     let spacesPort = SyncedSpaces(core.sessions, db, log: log, transport: transport) { sync.request() }
+    let spaceAlbums = SyncedSpaceAlbums(spacesPort, albums: albumsPort)
     albums = AlbumsFeature(
       AlbumsPorts(
         albums: albumsPort, timelines: timelines, settings: settings, link: link, facts: facts, sync: sync, portrait: portrait
@@ -140,7 +143,7 @@ import UITimeline
     spaces = SpacesFeature(
       SpacesPorts(
         spaces: spacesPort, timelines: timelines, settings: settings, session: core.sessions.state, link: link, facts: facts, sync: sync,
-        portrait: portrait
+        portrait: portrait, spaceAlbums: spaceAlbums
       ),
       main.pictures, strings: strings
     )
@@ -353,6 +356,15 @@ import UITimeline
     spaces.hooks.open = { [weak self] key, rect, places, _ in self?.show(key, rect, over: places) }
     spaces.hooks.addTo = { photos, space, done in addTo.present(AddToRequest(photos, picker: .albumsOnly, inSpace: space, done: done)) }
     spaces.hooks.people = { nav.open(.people(space: $0)) }
+    // A space's albums and folders (19) find their own way; only the bar and linking from an album are the app's.
+    spaces.hooks.albumSelectionBar = { [weak self] scene in
+      guard let self else { return AnyView(EmptyView()) }
+      return AnyView(SelectionBar(bars.model(scene.grid, actions, flights, place: ActionPlace(.spaceAlbum))))
+    }
+    if spaces.hasSpaceAlbums {
+      let sheets = sheets
+      albums.hooks.linkToSpace = { album in sheets.present(AnyView(spaces.linkToSpace(album))) }
+    }
   }
 
   private func connectMemories() {

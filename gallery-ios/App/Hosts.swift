@@ -1,6 +1,7 @@
 import AVFoundation
 import CoreAPI
 import CoreModel
+import FeatureActions
 import FeatureAlbums
 import FeatureSharing
 import FeaturePhotos
@@ -100,6 +101,19 @@ struct AlbumActivity: View {
           isActivityEnabled: a.isActivityEnabled, albumName: a.name
         )
       }
+  }
+}
+
+/// One selection model per grid, for as long as the grid lives: a page's view is made again and again.
+@MainActor final class SelectionBars {
+  private var kept: [(grid: () -> TimelineModel?, model: SelectionModel)] = []
+
+  func model(_ grid: TimelineModel, _ actions: PhotoActions, _ flights: Flights, place: ActionPlace) -> SelectionModel {
+    kept.removeAll { $0.grid() == nil }
+    if let found = kept.first(where: { $0.grid() === grid }) { return found.model }
+    let made = SelectionModel(grid, actions, flights, place: place)
+    kept.append(({ [weak grid] in grid }, made))
+    return made
   }
 }
 
