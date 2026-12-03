@@ -19,8 +19,8 @@ struct ViewerBars: Equatable {
     .addTo, .action(.archive), .action(.unarchive), .action(.moveToLockFolder), .action(.removeFromLockFolder)
   ]
 
-  /// In the order of 15.9, edit first.
-  static let inMenu: [ViewerItemID] = [.edit] + ViewerAction.allCases.map { .action($0) }.filter { !underAdd.contains($0) }
+  /// In the order of 15.9, edit first; Spatial Scene, Flutter's button beside the photo, after it.
+  static let inMenu: [ViewerItemID] = [.edit, .spatialScene] + ViewerAction.allCases.map { .action($0) }.filter { !underAdd.contains($0) }
 
   /// `has`: registered, and shown for this photo by whoever registered it.
   init(_ kind: ViewerSurfaceKind, _ context: ViewerActionContext, readOnly: Bool, has: (ViewerItemID) -> Bool) {
