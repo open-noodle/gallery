@@ -2,6 +2,7 @@ import AVFoundation
 import CoreAPI
 import CoreModel
 import FeatureAlbums
+import FeatureSharing
 import FeaturePhotos
 import FeatureSpaces
 import FeatureViewer
@@ -80,5 +81,36 @@ extension GridPictures: @retroactive GridPicturing, @retroactive SpacePicturing 
 
   static func keyWindow() -> UIWindow? {
     UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first
+  }
+}
+
+/// An album's likes and comments, once the album is read: who the viewer is in it decides what they may say.
+struct AlbumActivity: View {
+  let features: Features
+  let album: RemoteId
+  @State private var model: ActivityModel?
+
+  var body: some View {
+    ZStack { if let model { ActivityPage(model) } }
+      .task {
+        guard model == nil, let details = await features.album(album) else { return }
+        let a = details.album
+        model = SharingEntries.activity(
+          features.sharing, album: album, member: a.role.flatMap { AlbumRelation(rawValue: $0.rawValue) }, isShared: a.isShared,
+          isActivityEnabled: a.isActivityEnabled, albumName: a.name
+        )
+      }
+  }
+}
+
+/// A page's model made once, the first time the page shows, whatever the stack around it does with the page's view.
+struct Kept<Model: AnyObject, Content: View>: View {
+  let make: () -> Model
+  @ViewBuilder let content: (Model) -> Content
+  @State private var model: Model?
+
+  var body: some View {
+    ZStack { if let model { content(model) } }
+      .onAppear { if model == nil { model = make() } }
   }
 }

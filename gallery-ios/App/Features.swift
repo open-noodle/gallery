@@ -11,6 +11,7 @@ import FeatureMemories
 import FeaturePeople
 import FeaturePhotos
 import FeaturePlaces
+import FeatureSharing
 import FeatureShell
 import FeatureSpaces
 import FeatureViewer
@@ -44,6 +45,10 @@ import UITimeline
   let spaces: SpacesFeature
   let addTo: AddToPresenter
   let memories: MemoriesModel
+  let sharing: SharingBook
+  /// The Library's shelf; its page has a model of its own.
+  let peopleShelf: PeopleModel
+  private let albumsPort: SyncedAlbums
   /// The photos the map has in sight, which its photos open among.
   var mapPhotos: ListPhotos?
   /// The viewer that is open, if one is.
@@ -122,6 +127,7 @@ import UITimeline
       return await Self.picture(connection, session, ["users", person.id.description, "profile-image"], side: 128)
     }
     let albumsPort = SyncedAlbums(core.sessions, db, log: log, transport: transport) { sync.request() }
+    self.albumsPort = albumsPort
     let spacesPort = SyncedSpaces(core.sessions, db, log: log, transport: transport) { sync.request() }
     albums = AlbumsFeature(
       AlbumsPorts(
@@ -170,6 +176,7 @@ import UITimeline
     }
     people = PeopleBook(p)
     strip = PhotoPeopleModel(people)
+    peopleShelf = PeopleModel(people)
     var d = DetailsServices(server: PhotoFactsCalls(caller), texts: DatabasePeople(db), troubleshoot: DatabasePeople(db), strings: strings, toasts: toasts)
     d.user = { user }
     d.preferences = { sync.preferences.value ?? UserPreferences() }
@@ -187,11 +194,34 @@ import UITimeline
     s.isOffline = offline
     s.isReadOnly = { settings.value.readOnly }
     s.picture = { id, side in await Self.picture(connection, session, ["assets", id.description, "thumbnail"], side: side) }
+    // For as long as the account is signed in: the map's options are no setting of the app yet.
+    let options = Slot<MapOptions>()
+    s.options = { options.value ?? MapOptions() }
+    s.setOptions = { options.set($0) }
     s.feel = { Haptics.shared.play($0) }
     places = PlacesModel(s)
     map = MapModel(s)
     locations = LocationEdits(s)
     locations.whereabouts = whereabouts
+
+    // Links, partners and activity (26 to 28).
+    var shared = SharingServices(
+      // Space links came with spaces; no fact of the server says more yet.
+      links: SharedLinkCalls(caller) { facts.value.capabilities.contains(.sharedSpaces) }, partners: PartnerCalls(caller),
+      synced: DatabasePartners(db), activities: ActivityCalls(caller), strings: strings
+    )
+    shared.user = { user }
+    shared.isOffline = offline
+    shared.isReadOnly = { settings.value.readOnly }
+    shared.knowsSpaceLinks = { facts.value.capabilities.contains(.sharedSpaces) }
+    shared.serverAddress = { sessions.secret.map { Self.web($0.endpoint) } }
+    shared.externalDomain = { facts.value.config?.externalDomain }
+    shared.refreshFacts = { [facts = core.facts] in await facts.refresh() }
+    shared.copy = { UIPasteboard.general.string = $0 }
+    shared.feel = { Haptics.shared.play($0) }
+    shared.photo = { id, side in await Self.picture(connection, session, ["assets", id.description, "thumbnail"], side: side) }
+    shared.avatar = { person, side in await Self.picture(connection, session, ["users", person.id.description, "profile-image"], side: side) }
+    sharing = SharingBook(shared)
     connect()
   }
 
@@ -217,6 +247,7 @@ import UITimeline
     connectDetails()
     connectCollections()
     connectMemories()
+    connectSharing()
     main.shell.toasts = toasts
   }
 
@@ -314,6 +345,42 @@ import UITimeline
     memories.onLane = { [weak photos] _ in photos?.laneChanged() }
     photos.hooks.lane = (view: { MemoryLaneView(memories) }, height: MemoryLaneView.height)
     photos.hooks.laneShows = { !memories.lane.isEmpty }
+  }
+
+  private func connectSharing() {
+    let book = sharing, nav = main.nav, toasts = toasts, sync = core.sync
+    book.hooks.say = { toasts.say($0) }
+    book.hooks.partnersChanged = { sync.request() }
+    book.hooks.openPartner = { nav.open(.partner($0.id)) }
+    book.hooks.openPhoto = { _, album in nav.open(.album(album)) }
+    viewer.items += SharingEntries.viewerItems(book, place: { _ in nil }) { [weak self] in self?.present($0) }
+    actions.hooks.others[.shareLink] = { [weak self] rows, _, done in
+      if let model = SharingEntries.link(book, rows: rows) { self?.present(model) }
+      done()
+    }
+    albums.hooks.shareLink = { [weak self] album in
+      guard let self else { return }
+      Task {
+        let role = await self.album(album)?.album.role
+        if let model = SharingEntries.link(book, album: album, member: role.flatMap { AlbumRelation(rawValue: $0.rawValue) }) {
+          self.present(model)
+        }
+      }
+    }
+    albums.hooks.activity = { nav.open(.albumActivity($0)) }
+    places.hooks.openPlace = { nav.open(.place($0)) }
+    places.hooks.openMap = { _ in nav.open(.map) }
+  }
+
+  /// An album as synced, once.
+  func album(_ id: RemoteId) async -> AlbumDetails? {
+    for await now in albumsPort.album(id) { return now }
+    return nil
+  }
+
+  private func present(_ model: NewLinkModel) {
+    let sheets = sheets
+    sheets.present(AnyView(NavigationStack { NewLinkPage(model) { sheets.dismiss() } }))
   }
 
   /// Once the window is there.
