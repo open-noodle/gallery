@@ -187,7 +187,7 @@ class SelectionActionsTest {
     stage.mutations.fails = mapOf(remoteOf(1) to AppError.Forbidden, remoteOf(3) to AppError.Forbidden)
     stage.actions.run(AssetAction.Archive)
     assertEquals(
-      listOf(ActionMessage.Changed(ActionVerb.Archive, 2, Mutation.Unarchive(ids(0, 2))), ActionMessage.NotChanged(ActionVerb.Archive, 2, AppError.Forbidden)), said,
+      listOf(ActionMessage.Changed(ActionVerb.Archive, 2, Mutation.Unarchive(ids(0, 2)), failed = 2, reason = AppError.Forbidden)), said,
     )
     assertEquals(2, stage.selection.state.value.size)
     assertEquals(setOf(remoteOf(1), remoteOf(3)), stage.selection.state.value.facts.map { it.ref.remote }.toSet())

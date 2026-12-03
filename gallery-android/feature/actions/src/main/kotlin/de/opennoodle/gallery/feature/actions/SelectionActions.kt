@@ -90,8 +90,13 @@ sealed interface Question {
 
 /** What is said afterwards. Counts are of photos. */
 sealed interface ActionMessage {
-  /** [undo] takes it back, where it can be. [copiesStay]: of photos that went from the server, on this phone. */
-  data class Changed(val verb: ActionVerb, val count: Int, val undo: Mutation? = null, val copiesStay: Int = 0) : ActionMessage
+  /**
+   * [undo] takes it back, where it can be. [copiesStay]: of photos that went from the server, on this phone. [failed] of the others are as
+   * they were, for [reason].
+   */
+  data class Changed(
+    val verb: ActionVerb, val count: Int, val undo: Mutation? = null, val copiesStay: Int = 0, val failed: Int = 0, val reason: AppError? = null,
+  ) : ActionMessage
 
   /** [count] of the photos are as they were, for [reason]. Null [verb]: an undo. */
   data class NotChanged(val verb: ActionVerb?, val count: Int, val reason: AppError?) : ActionMessage
@@ -258,9 +263,10 @@ class SelectionActions(
     val verb = mutation.verb ?: return
     // What failed stays selected, so that it can be tried again.
     if (result.failed.isEmpty() && result.error == null) selection.clear() else selection.settled(result.done)
-    if (result.done.isNotEmpty()) say(ActionMessage.Changed(verb, result.done.size, result.undo, copiesStay.coerceAtMost(result.done.size)))
     val failed = mutation.assets.size - result.done.size
-    if (failed > 0) say(ActionMessage.NotChanged(verb, failed, result.error))
+    // One message, so that its undo is there however many failed.
+    if (result.done.isNotEmpty()) say(ActionMessage.Changed(verb, result.done.size, result.undo, copiesStay.coerceAtMost(result.done.size), failed, result.error.takeIf { failed > 0 }))
+    else say(ActionMessage.NotChanged(verb, maxOf(failed, 1), result.error))
   }
 
   private fun share(eligible: Eligibility.Enabled, quality: ShareQuality) {
