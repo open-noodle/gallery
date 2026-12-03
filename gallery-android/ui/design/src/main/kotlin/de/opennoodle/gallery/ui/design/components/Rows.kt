@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -72,17 +73,24 @@ fun GroupHeading(text: String, modifier: Modifier = Modifier) {
   )
 }
 
-/** Leads somewhere. One thing to read. [danger] when it removes something: red, last, after a divider. */
+/**
+ * Leads somewhere. One thing to read. [danger] when it removes something: red, last, after a divider. [selected] not null: one of
+ * a list beside what it shows, as a tab.
+ */
 @Composable
 fun ActionRow(
   icon: ImageVector, label: String, tag: String, modifier: Modifier = Modifier, sub: String? = null, enabled: Boolean = true, tint: Color = Color.Unspecified,
-  danger: Boolean = false, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit,
+  danger: Boolean = false, selected: Boolean? = null, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit,
 ) {
   val colors = MaterialTheme.colorScheme
   val ink = if (danger) colors.error else Color.Unspecified
   Row(
-    modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag).clickable(enabled, role = Role.Button, onClick = onClick).alpha(if (enabled) 1f else .5f)
-      .padding(start = 18.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
+    modifier.fillMaxWidth().heightIn(min = 56.dp).testTag(tag)
+      .then(
+        if (selected == null) Modifier.clickable(enabled, role = Role.Button, onClick = onClick)
+        else Modifier.then(if (selected) Modifier.background(colors.secondaryContainer) else Modifier).selectable(selected, enabled, Role.Tab, onClick = onClick),
+      )
+      .alpha(if (enabled) 1f else .5f).padding(start = 18.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(icon, null, Modifier.size(24.dp), tint = if (danger) ink else if (tint == Color.Unspecified) colors.onSurfaceVariant else tint)

@@ -24,13 +24,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -88,6 +84,7 @@ import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.Problem as SaidProblem
 import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.components.SecondButton
 import de.opennoodle.gallery.ui.design.components.StatusIcons
@@ -104,7 +101,6 @@ import de.opennoodle.gallery.ui.motion.LocalHaptics
 import de.opennoodle.gallery.ui.motion.LocalMotionPolicy
 import de.opennoodle.gallery.ui.motion.Spring
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 
 /**
  * [pending] is where a link wanted to go before there was a session; [expired] when the server ended the last one. [offline]: this
@@ -126,9 +122,6 @@ interface ConnectActions {
   fun back()
   fun openSettings()
 }
-
-/** Until the keyboard has gone and the card has its height. */
-private const val SETTLES = 350L
 
 private val Step.order: Int
   get() = when (this) {
@@ -173,7 +166,21 @@ fun ConnectScreen(frame: ConnectFrame, state: ConnectState, actions: ConnectActi
       tr(S.connect_same_server_yes), { actions.answer(true) }, actions::dismiss,
       tr(S.connect_same_server_no), { actions.answer(false) },
     )
-    is Question.PlainHttp, null -> Unit
+    // The same question, and the same answers, as in the networking settings.
+    is Question.PlainHttp -> {
+      val title = tr(S.connect_http_title)
+      val text = tr(S.connect_http_warning, "server" to question.server)
+      if (state.step == Step.Address) {
+        Confirm(title, text, tr(S.connect_go_anyway), { actions.answer(true) }, actions::dismiss, tr(S.connect_try_https), {
+          actions.dismiss()
+          actions.setAddress("https://" + state.address.trim().removePrefix("http://"))
+          actions.find()
+        })
+      } else {
+        Confirm(title, text, tr(S.connect_go_anyway), { actions.answer(true) }, actions::dismiss)
+      }
+    }
+    null -> Unit
   }
 }
 
@@ -245,13 +252,8 @@ private fun Address(frame: ConnectFrame, state: ConnectState, actions: ConnectAc
     state.address, actions::setAddress, tr(S.connect_server), Icons.Server, "address",
     placeholder = tr(S.login_form_endpoint_hint), type = KeyboardType.Uri, action = ImeAction.Go, onAction = find,
   )
-  PlainHttp(state, actions, tr(S.connect_try_https)) {
-    actions.dismiss()
-    actions.setAddress("https://" + state.address.trim().removePrefix("http://"))
-    actions.find()
-  }
   Problem(state, actions)
-  if (state.question !is Question.PlainHttp) MainButton(tr(S.next), find, Modifier.testTag("next"), state.busy == null, state.busy == Busy.Find)
+  MainButton(tr(S.next), find, Modifier.testTag("next"), state.busy == null, state.busy == Busy.Find)
   FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.SpaceBetween) {
     QuietButton(tr(S.connect_more), "more-options", onClick = actions::openSettings)
     QuietButton(tr(S.login_form_try_demo), "demo", enabled = state.busy == null && !frame.offline, onClick = actions::demo)
@@ -265,27 +267,6 @@ private fun Address(frame: ConnectFrame, state: ConnectState, actions: ConnectAc
 @Composable
 private fun Pending(frame: ConnectFrame) {
   frame.pending?.let { Text(tr(S.to_login), Modifier.padding(bottom = 12.dp).testTag("pending:$it"), style = MaterialTheme.typography.titleMedium) }
-}
-
-/** Asked where the answer is given: nothing covers the address it is about. */
-@Composable
-private fun PlainHttp(state: ConnectState, actions: ConnectActions, other: String, onOther: () -> Unit) {
-  val view = remember { BringIntoViewRequester() }
-  val focus = LocalFocusManager.current
-  val asked = state.question is Question.PlainHttp
-  // The keyboard would cover what is asked.
-  LaunchedEffect(asked) {
-    if (!asked) return@LaunchedEffect
-    focus.clearFocus()
-    delay(SETTLES)
-    view.bringIntoView()
-  }
-  Appearing((state.question as? Question.PlainHttp)?.server, Modifier.bringIntoViewRequester(view)) { server ->
-    AnswerCard(StatusIcons.LockOpen, MaterialTheme.colorScheme.caution, tr(S.connect_http_title), tr(S.connect_http_warning, "server" to server), Modifier.padding(bottom = 12.dp).testTag("plain-http")) {
-      QuietButton(other, "other", onClick = onOther)
-      FilledTonalButton({ actions.answer(true) }, Modifier.heightIn(min = 48.dp).testTag("confirm")) { Text(tr(S.connect_go_anyway), fontWeight = FontWeight.SemiBold) }
-    }
-  }
 }
 
 /** Only so long as nobody says otherwise: what a server of another kind lacks is hidden. */
@@ -325,7 +306,6 @@ private fun Login(frame: ConnectFrame, state: ConnectState, step: Step.Login, ac
   if (step.password) {
     PasswordForm(state, step, actions)
   } else {
-    PlainHttp(state, actions, tr(S.cancel), actions::dismiss)
     Problem(state, actions)
   }
   if (!step.password && step.oauth == null) AnswerCard(StatusIcons.Lock, MaterialTheme.colorScheme.caution, tr(S.login_disabled), null, Modifier.testTag("disabled"))
@@ -350,12 +330,9 @@ private fun PasswordForm(state: ConnectState, step: Step.Login, actions: Connect
     type = KeyboardType.Email, content = ContentType.EmailAddress + ContentType.Username,
   )
   Password(password, { password = it }, tr(S.password), "password", ContentType.Password, ImeAction.Go, submit)
-  PlainHttp(state, actions, tr(S.cancel), actions::dismiss)
   Problem(state, actions)
-  if (state.question !is Question.PlainHttp) {
-    if (step.oauth != null) SecondButton(tr(S.login), submit, Modifier.testTag("login"), state.busy == null && problem == null, state.busy == Busy.Password)
-    else MainButton(tr(S.login), submit, Modifier.testTag("login"), state.busy == null && problem == null, state.busy == Busy.Password)
-  }
+  if (step.oauth != null) SecondButton(tr(S.login), submit, Modifier.testTag("login"), state.busy == null && problem == null, state.busy == Busy.Password)
+  else MainButton(tr(S.login), submit, Modifier.testTag("login"), state.busy == null && problem == null, state.busy == Busy.Password)
 }
 
 /** Which server, and whether what is said to it is private. Leads back to its address. */
@@ -409,13 +386,7 @@ private fun Problem(state: ConnectState, actions: ConnectActions) {
         QuietButton(tr(S.connect_certificate), "certificate", onClick = actions::openSettings)
       }
       reason == FindResult.Reason.NotAServer -> AnswerCard(Icons.Server, colors.error, tr(S.connect_not_a_server), null, place)
-      else -> Text(
-        text, place.fillMaxWidth().semantics {
-          liveRegion = LiveRegionMode.Polite
-          error(text)
-        },
-        color = colors.error, style = MaterialTheme.typography.bodyMedium,
-      )
+      else -> SaidProblem(text, place.fillMaxWidth())
     }
   }
 }
@@ -495,7 +466,7 @@ private fun Field(
     // Addresses, names and passwords are left to right in every language.
     textStyle = MaterialTheme.typography.bodyLarge.copy(textDirection = TextDirection.Ltr),
     singleLine = true,
-    shape = RoundedCornerShape(20.dp),
+    shape = MaterialTheme.shapes.small,
     visualTransformation = transformation,
     keyboardOptions = KeyboardOptions(KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = type, imeAction = action),
     keyboardActions = if (onAction == null) KeyboardActions.Default else KeyboardActions { onAction() },

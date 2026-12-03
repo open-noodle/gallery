@@ -125,9 +125,7 @@ fun Sentence(text: String, case: Any, modifier: Modifier = Modifier, center: Boo
   val policy = LocalMotionPolicy.current
   val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
   val measurer = rememberTextMeasurer()
-  val style = MaterialTheme.typography.headlineSmall.copy(
-    fontSize = 26.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.4).sp, fontFeatureSettings = "tnum",
-  )
+  val style = MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings = "tnum")
   AnimatedContent(
     case,
     modifier.clearAndSetSemantics {

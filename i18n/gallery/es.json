@@ -1726,6 +1726,7 @@
   "settings_device_language": "Idioma del dispositivo",
   "settings_header_invalid": "Cabecera no válida",
   "settings_logs_clear_confirmation": "¿Eliminar todas las entradas del registro de este dispositivo?",
+  "settings_logs_clear_title": "Borrar registros",
   "settings_logs_empty": "Aún no se ha registrado nada",
   "settings_logs_none": "Nada en este nivel",
   "settings_photo_gone": "Esta foto ya no está aquí",

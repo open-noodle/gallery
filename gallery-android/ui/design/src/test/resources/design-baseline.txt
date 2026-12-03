@@ -5,49 +5,32 @@ feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Deck.kt:2
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/CollectionShelves.kt:8
 feature/widget/src/main/kotlin/de/opennoodle/gallery/feature/widget/PhotoWidget.kt:1
 
-[RoundedCornerShape(n] 69
+[RoundedCornerShape(n] 51
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/SelectionBar.kt:2
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/AlbumPhotosScreen.kt:1
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/AlbumsScreen.kt:3
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/PhotosScreen.kt:4
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/StatusScreen.kt:4
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Deck.kt:5
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/OverviewPage.kt:4
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Parts.kt:1
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:9
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:8
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/YearPage.kt:3
-feature/connect/src/main/kotlin/de/opennoodle/gallery/feature/connect/ConnectScreen.kt:1
 feature/folders/src/main/kotlin/de/opennoodle/gallery/feature/folders/FolderPage.kt:4
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/DeviceAlbumsPage.kt:2
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/LibraryPage.kt:4
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/PinnedRow.kt:4
-feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/FolderPage.kt:3
-feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/LockedScreen.kt:1
-feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/PinPad.kt:1
 feature/photos/src/main/kotlin/de/opennoodle/gallery/feature/photos/EmptyPhotos.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Header.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Rail.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/account/AccountSheet.kt:2
 
-[fontSize =] 17
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/AlbumsScreen.kt:2
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/IntroScreens.kt:1
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/Moving.kt:1
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/PhotosScreen.kt:1
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/StatusScreen.kt:5
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/VerifyScreen.kt:3
+[fontSize =] 4
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Dock.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/Header.kt:3
 
-[AlertDialog(] 6
+[AlertDialog(] 4
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/ActionDialogs.kt:2
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Messages.kt:2
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/AdvancedScreens.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/NetworkingScreen.kt:1
 
-[Dialog(] 1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/WhatsNew.kt:1
+[Dialog(] 0
 
 [ModalBottomSheet(] 7
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/SelectionBar.kt:1
@@ -56,53 +39,32 @@ feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/YearPage.k
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/PinnedRow.kt:2
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/account/AccountSheet.kt:1
 
-[Button(] 17
+[Button(] 14
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/SelectionBar.kt:2
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/AlbumsScreen.kt:1
-feature/backup/src/main/kotlin/de/opennoodle/gallery/feature/backup/StatusScreen.kt:1
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/OverviewPage.kt:1
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:3
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:5
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/YearPage.kt:1
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/DeviceAlbumsPage.kt:1
 feature/photos/src/main/kotlin/de/opennoodle/gallery/feature/photos/EmptyPhotos.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/WhatsNew.kt:1
 
-[OutlinedButton(] 15
+[OutlinedButton(] 6
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:2
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:4
-feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/LockedScreen.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/AdvancedScreens.kt:6
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/NetworkingScreen.kt:2
 
-[FilledTonalButton(] 1
-feature/connect/src/main/kotlin/de/opennoodle/gallery/feature/connect/ConnectScreen.kt:1
+[FilledTonalButton(] 0
 
-[TextButton(] 52
+[TextButton(] 29
 feature/actions/src/main/kotlin/de/opennoodle/gallery/feature/actions/ActionDialogs.kt:2
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Messages.kt:5
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/OverviewPage.kt:3
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/Parts.kt:2
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SeriesPage.kt:2
 feature/cleanup/src/main/kotlin/de/opennoodle/gallery/feature/cleanup/SessionPage.kt:7
-feature/editor/src/main/kotlin/de/opennoodle/gallery/feature/editor/Editor.kt:3
-feature/editor/src/main/kotlin/de/opennoodle/gallery/feature/editor/Panels.kt:1
-feature/editor/src/main/kotlin/de/opennoodle/gallery/feature/editor/TrimPanel.kt:1
 feature/folders/src/main/kotlin/de/opennoodle/gallery/feature/folders/FolderPage.kt:2
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/LibraryPage.kt:1
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/ListPage.kt:1
-feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/FolderPage.kt:1
-feature/locked/src/main/kotlin/de/opennoodle/gallery/feature/locked/LockedScreen.kt:2
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/AdvancedScreens.kt:2
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/DeviceIndexScreen.kt:5
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/LogsScreen.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/NetworkingScreen.kt:6
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/WhatsNew.kt:1
 feature/shell/src/main/kotlin/de/opennoodle/gallery/feature/shell/account/AccountSheet.kt:4
 
-[PageBar(] 6
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/DeviceIndexScreen.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/LicensesScreen.kt:1
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/LogsScreen.kt:2
-feature/settings/src/main/kotlin/de/opennoodle/gallery/feature/settings/SettingsScreens.kt:1
+[PageBar(] 1
 feature/widget/src/main/kotlin/de/opennoodle/gallery/feature/widget/ConfigureScreen.kt:1

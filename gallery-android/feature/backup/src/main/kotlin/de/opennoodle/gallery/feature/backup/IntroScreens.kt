@@ -163,7 +163,7 @@ private fun Arriving(arriving: Boolean, modifier: Modifier) {
       drawRoundRect(colors.surfaceContainerHighest, size = size, cornerRadius = radius)
       drawRoundRect(colors.primary, size = Size(size.width * .3f, size.height), cornerRadius = radius)
     }
-    Text(tr(S.backup_intro_arriving), Modifier.padding(top = 6.dp), color = colors.onSurfaceVariant, fontSize = with(LocalDensity.current) { 12.dp.toSp() })
+    Text(tr(S.backup_intro_arriving), Modifier.padding(top = 6.dp), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
   }
 }
 

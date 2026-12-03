@@ -33,8 +33,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
@@ -62,12 +60,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.core.api.AlbumSelection
 import de.opennoodle.gallery.core.api.DeviceAlbum
 import de.opennoodle.gallery.core.api.DeviceAlbumId
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.EmptyState
+import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.components.StepTitle
@@ -134,7 +133,7 @@ private fun Albums(state: AlbumsState, actions: AlbumActions, padding: PaddingVa
       }
       item(key = "legend") { Legend() }
       if (albums != null && albums.isEmpty()) item(key = "empty") {
-        Text(tr(S.backup_no_albums), Modifier.padding(6.dp).testTag("no-albums"), style = MaterialTheme.typography.bodyLarge)
+        EmptyState(StatusIcons.PhotoAlbum, tr(S.backup_no_albums), null, Modifier.testTag("no-albums"))
       }
       if (!albums.isNullOrEmpty()) all(albums, actions)
       items(albums.orEmpty(), key = { "${it.id.volume}/${it.id.bucketId}" }) { album -> AlbumRow(album, { actions.choose(mapOf(album.id to it)) }) { actions.view(album) } }
@@ -172,7 +171,7 @@ private fun LazyListScope.all(albums: List<DeviceAlbum>, actions: AlbumActions) 
 private fun Legend() {
   val colors = MaterialTheme.colorScheme
   Column(Modifier.padding(start = 6.dp, end = 6.dp, bottom = 12.dp)) {
-    Text(tr(S.backup_albums_legend), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 21.sp))
+    Text(tr(S.backup_albums_legend), color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
     FlowRow(Modifier.padding(top = 12.dp).clearAndSetSemantics { }, Arrangement.spacedBy(16.dp), Arrangement.spacedBy(6.dp)) {
       for (choice in Choice.entries) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -194,11 +193,11 @@ private fun AlbumRow(album: DeviceAlbum, onChoose: (AlbumSelection) -> Unit, onV
   Column(Modifier.padding(vertical = 6.dp).testTag("album:${album.id.bucketId}")) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       Row(
-        Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(onClickLabel = tr(S.backup_album_view), role = Role.Button, onClick = onView)
+        Modifier.weight(1f).clip(MaterialTheme.shapes.medium).clickable(onClickLabel = tr(S.backup_album_view), role = Role.Button, onClick = onView)
           .testTag("view:${album.id.bucketId}"),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Thumb(album.newest?.let { Picture(it, album.newestIsVideo) }, Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)))
+        Thumb(album.newest?.let { Picture(it, album.newestIsVideo) }, Modifier.size(64.dp).clip(MaterialTheme.shapes.medium))
         Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
           FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Text(album.title(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -283,7 +282,7 @@ private fun Total(albums: List<DeviceAlbum>, button: String, needsOne: Boolean, 
   val chosen = albums.filter { it.selection == AlbumSelection.Selected }
   val photos = chosen.filter { it.mounted }.sumOf { it.count }
   Surface(
-    modifier.padding(start = 16.dp, end = 16.dp, bottom = largePageBottom() - 8.dp).widthIn(max = 520.dp).testTag("total"), RoundedCornerShape(34.dp), colors.surfaceContainerHigh,
+    modifier.padding(start = 16.dp, end = 16.dp, bottom = largePageBottom() - 8.dp).widthIn(max = 520.dp).testTag("total"), MaterialTheme.shapes.large, colors.surfaceContainerHigh,
     shadowElevation = 10.dp, border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = .35f)),
   ) {
     FlowRow(Modifier.fillMaxWidth().padding(start = 22.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
@@ -291,7 +290,7 @@ private fun Total(albums: List<DeviceAlbum>, button: String, needsOne: Boolean, 
       Column(Modifier.padding(end = 12.dp).semantics(mergeDescendants = true) { }) {
         // As the sentence: only the number rolls.
         CompositionLocalProvider(LocalLayoutDirection provides directionOf(words, LocalLayoutDirection.current)) { Row(Modifier.clearAndSetSemantics { contentDescription = words }) {
-          val style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold)
+          val style = MaterialTheme.typography.titleLarge
           words.split(' ').forEachIndexed { i, word ->
             val text = if (i == 0) word else " $word"
             if (word.any { it.isDigit() }) Rolling(text, style, colors.onSurface) else Text(text, style = style, maxLines = 1)
@@ -303,13 +302,14 @@ private fun Total(albums: List<DeviceAlbum>, button: String, needsOne: Boolean, 
           color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
         )
       }
-      Button(
+      MainButton(
+        button,
         {
           haptics.play(Haptic.Confirm)
           onDone()
         },
-        Modifier.heightIn(min = 48.dp).testTag("albums-done"), enabled = chosen.isNotEmpty() || !needsOne,
-      ) { Text(button, fontWeight = FontWeight.SemiBold) }
+        Modifier.testTag("albums-done"), enabled = chosen.isNotEmpty() || !needsOne, fill = false,
+      )
     }
   }
 }

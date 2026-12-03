@@ -1739,6 +1739,7 @@
   "settings_device_language": "裝置語言",
   "settings_header_invalid": "標頭無效",
   "settings_logs_clear_confirmation": "刪除此裝置上的所有日誌記錄？",
+  "settings_logs_clear_title": "清除日誌",
   "settings_logs_empty": "尚無記錄",
   "settings_logs_none": "此等級沒有記錄",
   "settings_photo_gone": "這張相片已不在此處",

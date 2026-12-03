@@ -1725,6 +1725,7 @@
   "settings_device_language": "Apparaattaal",
   "settings_header_invalid": "Geen geldige header",
   "settings_logs_clear_confirmation": "Alle logboekvermeldingen op dit apparaat verwijderen?",
+  "settings_logs_clear_title": "Logboek wissen",
   "settings_logs_empty": "Er is nog niets gelogd",
   "settings_logs_none": "Niets op dit niveau",
   "settings_photo_gone": "Deze foto is hier niet meer",

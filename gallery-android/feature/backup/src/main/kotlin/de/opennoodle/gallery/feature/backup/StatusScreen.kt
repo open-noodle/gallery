@@ -40,9 +40,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -80,7 +78,6 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.core.backup.BackgroundRun
 import de.opennoodle.gallery.core.backup.BackupGroup
 import de.opennoodle.gallery.core.backup.RunEnded
@@ -93,6 +90,7 @@ import de.opennoodle.gallery.ui.design.components.AnswerCard
 import de.opennoodle.gallery.ui.design.components.Group
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.GroupHeading
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.RoundButton
@@ -249,7 +247,7 @@ private fun Hero(state: StatusState, said: Said, celebrated: Int, ring: Dp, acti
     ) { (_, text) ->
       Text(
         text, Modifier.fillMaxWidth().testTag("detail"), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 21.sp, lineBreak = LineBreak.Heading, textDirection = TextDirection.Content),
+        style = MaterialTheme.typography.bodyLarge.copy(lineBreak = LineBreak.Heading, textDirection = TextDirection.Content),
       )
     }
     val remedy = said.remedy?.takeIf { it != Remedy.BackUpNow || state.canBackUpNow }
@@ -260,13 +258,14 @@ private fun Hero(state: StatusState, said: Said, celebrated: Int, ring: Dp, acti
       var kept by remember { mutableStateOf(remedy) }
       if (remedy != null) kept = remedy
       kept?.let { one ->
-        Button(
+        MainButton(
+          tr(one.label),
           {
             haptics.play(Haptic.Tick)
             actions.remedy(one)
           },
-          Modifier.padding(top = 18.dp).heightIn(min = 52.dp).testTag("remedy:$one"), contentPadding = PaddingValues(horizontal = 28.dp, vertical = 12.dp),
-        ) { Text(tr(one.label), fontSize = 16.sp, fontWeight = FontWeight.SemiBold) }
+          Modifier.padding(top = 18.dp).testTag("remedy:$one"), fill = false,
+        )
       }
     }
     Spacer(Modifier.height(18.dp))
@@ -347,9 +346,9 @@ private fun Sending(files: List<UploadingFile>, situation: Situation, modifier: 
   for (k in places.indices) if (files.none { it.source == places[k] }) places[k] = null
   for (file in files) if (file.source !in places) places.indexOf(null).let { if (it >= 0) places[it] = file.source }
   Column(modifier.padding(bottom = 14.dp).testTag("sending")) {
-    Text(tr(S.backup_on_their_way), Modifier.padding(start = 4.dp, bottom = 8.dp), style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp, fontWeight = FontWeight.Bold))
+    GroupHeading(tr(S.backup_on_their_way), Modifier.padding(start = 4.dp))
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-      for (k in places.indices) Box(Modifier.weight(1f).widthIn(max = 120.dp).aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(colors.surfaceContainerHigh)) {
+      for (k in places.indices) Box(Modifier.weight(1f).widthIn(max = 120.dp).aspectRatio(1f).clip(MaterialTheme.shapes.medium).background(colors.surfaceContainerHigh)) {
         AnimatedContent(places[k], transitionSpec = { fadeIn(policy.fade(Duration.Base)) togetherWith fadeOut(policy.fade(Duration.Base)) }, label = "place") { source ->
           if (source == null) return@AnimatedContent Spacer(Modifier.fillMaxSize())
           val file = files.firstOrNull { it.source == source }
@@ -364,7 +363,7 @@ private fun Sending(files: List<UploadingFile>, situation: Situation, modifier: 
       val rest = ((situation.status?.totals?.pending ?: 0) - files.size).coerceAtLeast(0)
       val label = tr(S.backup_more_waiting, "count" to rest)
       Column(
-        Modifier.weight(1f).widthIn(max = 120.dp).aspectRatio(1f).clip(RoundedCornerShape(24.dp)).background(colors.surfaceContainerHigh).testTag("more-waiting")
+        Modifier.weight(1f).widthIn(max = 120.dp).aspectRatio(1f).clip(MaterialTheme.shapes.medium).background(colors.surfaceContainerHigh).testTag("more-waiting")
           .clickable(role = Role.Button, onClick = onMore).clearAndSetSemantics {
             contentDescription = label
             role = Role.Button
@@ -375,7 +374,7 @@ private fun Sending(files: List<UploadingFile>, situation: Situation, modifier: 
           },
         Arrangement.Center, Alignment.CenterHorizontally,
       ) {
-        Rolling("+" + amount(rest), MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold), colors.onSurface)
+        Rolling("+" + amount(rest), MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold), colors.onSurface)
       }
     }
   }
@@ -569,7 +568,7 @@ private fun FirstPage(situation: Situation, actions: StatusActions) {
 private fun FirstWords() {
   Text(
     tr(S.backup_first_title), textAlign = TextAlign.Center,
-    style = MaterialTheme.typography.headlineLarge.copy(fontSize = 30.sp, lineHeight = 35.sp, letterSpacing = (-.6).sp, lineBreak = LineBreak.Heading),
+    style = MaterialTheme.typography.headlineLarge.copy(lineBreak = LineBreak.Heading),
   )
   Text(
     tr(S.backup_first_text), Modifier.padding(top = 6.dp, bottom = 22.dp), color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center,
@@ -604,7 +603,7 @@ internal fun BackupPoints() {
 private fun Point(icon: ImageVector, title: String, text: String) {
   val colors = MaterialTheme.colorScheme
   Row(Modifier.semantics(mergeDescendants = true) { }, verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(46.dp).background(colors.secondaryContainer, RoundedCornerShape(16.dp)), Alignment.Center) { Icon(icon, null, Modifier.size(23.dp), tint = colors.onSecondaryContainer) }
+    Box(Modifier.size(46.dp).background(colors.secondaryContainer, MaterialTheme.shapes.medium), Alignment.Center) { Icon(icon, null, Modifier.size(23.dp), tint = colors.onSecondaryContainer) }
     Column(Modifier.padding(start = 16.dp)) {
       Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
       Text(text, color = colors.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
@@ -619,6 +618,7 @@ private fun BackupArt(situation: Situation, modifier: Modifier = Modifier) {
   val covers = situation.albums.orEmpty().mapNotNull { album -> album.newest?.let { Picture(it, album.newestIsVideo) } }.take(3)
   val fan = remember { Animatable(0f) }
   LaunchedEffect(Unit) { fan.animateTo(1f, policy.movement(Spring.Gentle)) }
+  val card = MaterialTheme.shapes.large
   Box(modifier.size(260.dp, 190.dp).clearAndSetSemantics { }, Alignment.Center) {
     for (k in listOf(0, 2, 1)) {
       val side = k - 1
@@ -631,7 +631,7 @@ private fun BackupArt(situation: Situation, modifier: Modifier = Modifier) {
           scaleX = scale
           scaleY = scale
           shadowElevation = 10.dp.toPx()
-          shape = RoundedCornerShape(26.dp)
+          shape = card
           clip = true
         }.size(124.dp, 160.dp),
         // The first album, the camera's, is in the middle.

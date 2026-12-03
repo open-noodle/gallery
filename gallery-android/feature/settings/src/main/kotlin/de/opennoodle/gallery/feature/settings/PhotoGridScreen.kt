@@ -13,6 +13,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.PhotoGridSettings
 import de.opennoodle.gallery.ui.design.components.FormPage
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.SwitchRow
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -48,13 +50,11 @@ fun PhotoGridScreen(
         valueRange = tiles.first.toFloat()..tiles.last.toFloat(), steps = tiles.last - tiles.first - 1,
       )
     }
-    Column {
-      Toggle(tr(S.timeline_day_headings), settings.dayHeadings, "day-headings") { on -> onChange { it.copy(dayHeadings = on) } }
-      Toggle(tr(S.theme_setting_asset_list_storage_indicator_title), settings.storageIndicator, "storage-indicator") { on -> onChange { it.copy(storageIndicator = on) } }
-      if (hasSpaces) Toggle(tr(S.show_space_badges), settings.spaceBadges, "space-badges", tr(S.show_space_badges_description)) { on -> onChange { it.copy(spaceBadges = on) } }
-      Toggle(
-        tr(S.theme_setting_asset_list_smooth_scrubbing_title), settings.smoothScrubbing, "smooth-scrubbing", tr(S.theme_setting_asset_list_smooth_scrubbing_subtitle),
-      ) { on -> onChange { it.copy(smoothScrubbing = on) } }
+    Group {
+      SwitchRow(null, tr(S.timeline_day_headings), null, settings.dayHeadings, "day-headings") { on -> onChange { it.copy(dayHeadings = on) } }
+      SwitchRow(null, tr(S.theme_setting_asset_list_storage_indicator_title), null, settings.storageIndicator, "storage-indicator") { on -> onChange { it.copy(storageIndicator = on) } }
+      if (hasSpaces) SwitchRow(null, tr(S.show_space_badges), tr(S.show_space_badges_description), settings.spaceBadges, "space-badges") { on -> onChange { it.copy(spaceBadges = on) } }
+      SwitchRow(null, tr(S.theme_setting_asset_list_smooth_scrubbing_title), tr(S.theme_setting_asset_list_smooth_scrubbing_subtitle), settings.smoothScrubbing, "smooth-scrubbing") { on -> onChange { it.copy(smoothScrubbing = on) } }
     }
   }
 }

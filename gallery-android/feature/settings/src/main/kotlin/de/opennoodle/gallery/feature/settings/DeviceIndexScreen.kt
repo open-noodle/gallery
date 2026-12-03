@@ -8,14 +8,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -29,7 +32,10 @@ import de.opennoodle.gallery.core.api.IndexStatus
 import de.opennoodle.gallery.core.backup.BackgroundHealth
 import de.opennoodle.gallery.core.backup.BackgroundReport
 import de.opennoodle.gallery.core.backup.NotificationAccess
-import de.opennoodle.gallery.ui.design.components.PageBar
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.LoadingSpinner
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import java.time.Instant
@@ -109,21 +115,21 @@ fun DeviceIndexScreen(
 ) {
   // Also where photos are picked again under partial access.
   val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { onRefresh() }
-  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.safeDrawingPadding()) {
-      @Suppress("DEPRECATION") PageBar(tr(S.on_this_device), onBack)
+  LargePage(tr(S.on_this_device), onBack, modifier) {
+    Column(Modifier.padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))) {
       FlowRow(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-        TextButton({ ask.launch(permissions.toTypedArray()) }, Modifier.heightIn(min = 48.dp).testTag("grant")) { Text(tr(S.grant_permission)) }
-        TextButton(onRefresh, Modifier.heightIn(min = 48.dp).testTag("refresh")) { Text(tr(S.refresh)) }
-        TextButton(onRetry, Modifier.heightIn(min = 48.dp).testTag("retry")) { Text(tr(S.retry)) }
-        TextButton(onBackUpNow, Modifier.heightIn(min = 48.dp).testTag("now")) { Text(tr(S.backup)) }
+        QuietButton(tr(S.grant_permission), "grant") { ask.launch(permissions.toTypedArray()) }
+        QuietButton(tr(S.refresh), "refresh", onClick = onRefresh)
+        QuietButton(tr(S.retry), "retry", onClick = onRetry)
+        QuietButton(tr(S.backup), "now", onClick = onBackUpNow)
         if (state?.health?.notifications.let { it != null && it != NotificationAccess.Granted }) {
-          TextButton(onNotifications, Modifier.heightIn(min = 48.dp).testTag("notifications")) { Text(tr(S.notification_permission_list_tile_enable_button)) }
+          QuietButton(tr(S.notification_permission_list_tile_enable_button), "notifications", onClick = onNotifications)
         }
       }
-      SelectionContainer {
+      if (state == null) LoadingSpinner()
+      else SelectionContainer {
         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 24.dp).testTag("facts")) {
-          items(state?.let(::facts).orEmpty()) {
+          items(facts(state)) {
             Text(
               it, Modifier.padding(vertical = 2.dp),
               style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr),

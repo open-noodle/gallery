@@ -1743,6 +1743,7 @@
   "settings_device_language": "设备语言",
   "settings_header_invalid": "标头无效",
   "settings_logs_clear_confirmation": "删除此设备上的所有日志记录？",
+  "settings_logs_clear_title": "清除日志",
   "settings_logs_empty": "尚无日志记录",
   "settings_logs_none": "此级别没有记录",
   "settings_photo_gone": "这张照片已不在此处",

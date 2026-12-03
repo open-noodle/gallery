@@ -26,14 +26,17 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.api.AppSettings
 import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.SpacePick
 import de.opennoodle.gallery.core.api.ThemeChoice
 import de.opennoodle.gallery.ui.design.components.FormPage
+import de.opennoodle.gallery.ui.design.components.SwitchRow
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.GroupHeading
 import de.opennoodle.gallery.ui.design.components.Icons
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
@@ -68,40 +71,46 @@ fun PreferencesScreen(
 ) {
   FormPage(modifier, tr(S.preferences_settings_title), onBack) {
     Column {
-      Heading(tr(S.theme))
-      val system = isSystemInDarkTheme()
-      Toggle(tr(S.theme_setting_system_theme_switch), settings.theme == ThemeChoice.System, "theme-system") { follow ->
-        // What is on screen stays until it is changed.
-        onChange { it.copy(theme = if (follow) ThemeChoice.System else if (system) ThemeChoice.Dark else ThemeChoice.Light) }
-      }
-      if (settings.theme != ThemeChoice.System) Toggle(tr(S.map_settings_dark_mode), settings.theme == ThemeChoice.Dark, "theme-dark") { dark ->
-        onChange { it.copy(theme = if (dark) ThemeChoice.Dark else ThemeChoice.Light) }
-      }
-      PrimaryColor(settings, dynamicColors, onChange)
-      Toggle(tr(S.theme_setting_colorful_interface_title), settings.colorfulInterface, "colorful", tr(S.theme_setting_colorful_interface_subtitle)) { on ->
-        onChange { it.copy(colorfulInterface = on) }
+      GroupHeading(tr(S.theme))
+      Group {
+        val system = isSystemInDarkTheme()
+        SwitchRow(null, tr(S.theme_setting_system_theme_switch), null, settings.theme == ThemeChoice.System, "theme-system") { follow ->
+          // What is on screen stays until it is changed.
+          onChange { it.copy(theme = if (follow) ThemeChoice.System else if (system) ThemeChoice.Dark else ThemeChoice.Light) }
+        }
+        if (settings.theme != ThemeChoice.System) SwitchRow(null, tr(S.map_settings_dark_mode), null, settings.theme == ThemeChoice.Dark, "theme-dark") { dark ->
+          onChange { it.copy(theme = if (dark) ThemeChoice.Dark else ThemeChoice.Light) }
+        }
+        PrimaryColor(settings, dynamicColors, onChange)
+        SwitchRow(null, tr(S.theme_setting_colorful_interface_title), tr(S.theme_setting_colorful_interface_subtitle), settings.colorfulInterface, "colorful") { on ->
+          onChange { it.copy(colorfulInterface = on) }
+        }
       }
     }
     if (hasSpaces) Column {
-      Heading(tr(S.setting_nav_title))
-      Toggle(tr(S.setting_nav_show_spaces), settings.spacesInDock, "spaces-in-dock", tr(S.setting_nav_show_spaces_subtitle)) { on ->
-        onChange { it.copy(spacesInDock = on) }
-      }
-      // Off is the Flutter app's way: a selection with others' photos goes into no space.
-      Toggle(tr(S.setting_spaces_own_photos_only), settings.spacePick == SpacePick.OwnOnly, "space-pick", tr(S.setting_spaces_own_photos_only_subtitle)) { on ->
-        onChange { it.copy(spacePick = if (on) SpacePick.OwnOnly else SpacePick.AllOrNothing) }
+      GroupHeading(tr(S.setting_nav_title))
+      Group {
+        SwitchRow(null, tr(S.setting_nav_show_spaces), tr(S.setting_nav_show_spaces_subtitle), settings.spacesInDock, "spaces-in-dock") { on ->
+          onChange { it.copy(spacesInDock = on) }
+        }
+        // Off is the Flutter app's way: a selection with others' photos goes into no space.
+        SwitchRow(null, tr(S.setting_spaces_own_photos_only), tr(S.setting_spaces_own_photos_only_subtitle), settings.spacePick == SpacePick.OwnOnly, "space-pick") { on ->
+          onChange { it.copy(spacePick = if (on) SpacePick.OwnOnly else SpacePick.AllOrNothing) }
+        }
       }
     }
     Column {
-      Heading(tr(S.haptic_feedback_title))
-      Toggle(tr(S.enabled), settings.haptics, "haptics") { on -> onChange { it.copy(haptics = on) } }
+      GroupHeading(tr(S.haptic_feedback_title))
+      Group { SwitchRow(null, tr(S.enabled), null, settings.haptics, "haptics") { on -> onChange { it.copy(haptics = on) } } }
     }
     // A long press on Share asks each time (slice 16).
-    Column(Modifier.selectableGroup()) {
-      Heading(tr(S.default_share_quality))
-      for (quality in ShareQuality.entries) {
-        Choice(tr(if (quality == ShareQuality.Original) S.share_original else S.share_preview), settings.shareQuality == quality, "share:$quality") {
-          onChange { it.copy(shareQuality = quality) }
+    Column {
+      GroupHeading(tr(S.default_share_quality))
+      Group(Modifier.selectableGroup()) {
+        for (quality in ShareQuality.entries) {
+          Choice(tr(if (quality == ShareQuality.Original) S.share_original else S.share_preview), settings.shareQuality == quality, "share:$quality") {
+            onChange { it.copy(shareQuality = quality) }
+          }
         }
       }
     }
@@ -109,17 +118,15 @@ fun PreferencesScreen(
 }
 
 @Composable
-private fun Heading(text: String) =
-  Text(text, Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-
-@Composable
 private fun PrimaryColor(settings: AppSettings, dynamicColors: Boolean, onChange: ((AppSettings) -> AppSettings) -> Unit) {
   Column(Modifier.padding(vertical = 8.dp)) {
-    Text(tr(S.theme_setting_primary_color_title), style = MaterialTheme.typography.bodyLarge)
-    Text(tr(S.theme_setting_primary_color_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    if (dynamicColors) Toggle(tr(S.theme_setting_system_primary_color_title), settings.dynamicColor, "dynamic") { on -> onChange { it.copy(dynamicColor = on) } }
+    Column(Modifier.padding(start = 18.dp, end = 14.dp)) {
+      Text(tr(S.theme_setting_primary_color_title), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+      Text(tr(S.theme_setting_primary_color_subtitle), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (dynamicColors) SwitchRow(null, tr(S.theme_setting_system_primary_color_title), null, settings.dynamicColor, "dynamic") { on -> onChange { it.copy(dynamicColor = on) } }
     val chosen = settings.themeSettings.preset.takeUnless { dynamicColors && settings.dynamicColor }
-    FlowRow(Modifier.padding(top = 8.dp).selectableGroup(), Arrangement.spacedBy(4.dp), Arrangement.spacedBy(4.dp)) {
+    FlowRow(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp).selectableGroup(), Arrangement.spacedBy(4.dp), Arrangement.spacedBy(4.dp)) {
       for (preset in ColorPreset.entries) Swatch(preset, preset == chosen) { onChange { it.copy(primaryColor = preset.name, dynamicColor = false) } }
     }
   }

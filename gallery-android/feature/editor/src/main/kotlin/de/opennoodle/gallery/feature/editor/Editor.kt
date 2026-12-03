@@ -23,11 +23,9 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -55,7 +53,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.model.AppError
@@ -65,7 +62,13 @@ import de.opennoodle.gallery.core.rest.editor.EditDraft
 import de.opennoodle.gallery.core.rest.editor.EditorState
 import de.opennoodle.gallery.core.rest.editor.PhotoSize
 import de.opennoodle.gallery.ui.design.components.Confirm
+import de.opennoodle.gallery.ui.design.components.EmptyState
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.MainButton
+import de.opennoodle.gallery.ui.design.components.Notice
+import de.opennoodle.gallery.ui.design.components.Problem
+import de.opennoodle.gallery.ui.design.components.RoundButton
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.shell.BackLayer
 import de.opennoodle.gallery.ui.design.shell.LocalBackDepth
 import de.opennoodle.gallery.ui.design.shell.OnBack
@@ -104,8 +107,8 @@ internal val AppError.isServerAway: Boolean
 private fun EditorTheme(content: @Composable () -> Unit) {
   val accent = MaterialTheme.colorScheme.let { if (it.background.luminance() < .5f) it.primary else it.inversePrimary }
   val scheme = remember(accent) { darkColorScheme(primary = accent, background = Color.Black, surface = Color.Black) }
-  MaterialTheme(scheme, typography = MaterialTheme.typography) {
-    CompositionLocalProvider(LocalContentColor provides Color.White, content = content)
+  MaterialTheme(scheme, MaterialTheme.shapes, MaterialTheme.typography) {
+    CompositionLocalProvider(LocalContentColor provides OnPhoto.content, content = content)
   }
 }
 
@@ -153,7 +156,7 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
         )
         when (val now = state) {
           EditorState.Loading, EditorState.Saved -> Box(Modifier.fillMaxSize())
-          is EditorState.Failed -> Failure(now.error, onRetry = open.session::load, onClose = stage::close)
+          is EditorState.Failed -> Failure(now.error, onRetry = open.session::load)
           is EditorState.Ready -> Ready(open, now, online, wide, stage.ports)
         }
       }
@@ -166,47 +169,48 @@ internal fun EditorScreen(open: OpenEdit, stage: EditorStage, modifier: Modifier
           stage.close()
         },
         onDismiss = { asking = false },
+        danger = true,
       )
     }
   }
 }
 
+/** The editor's chrome over the photo: close at the start, as it discards, and the main action at the end. */
 @Composable
 private fun TopBar(ready: EditorState.Ready?, online: Boolean, onClose: () -> Unit, onUndo: () -> Unit, onRedo: () -> Unit, onSave: () -> Unit) {
-  Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-    IconButton(onClose, Modifier.testTag("editor-close")) { Icon(Icons.Close, tr(S.close)) }
+  Row(
+    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 6.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
+    Arrangement.spacedBy(4.dp), Alignment.CenterVertically,
+  ) {
+    RoundButton(Icons.Close, tr(S.close), "editor-close", tint = OnPhoto.content, onClick = onClose)
     Text(
-      tr(S.edit), Modifier.weight(1f).padding(start = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 1,
+      tr(S.edit), Modifier.weight(1f).padding(start = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge, maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
     val idle = ready != null && !ready.saving
-    IconButton(onUndo, Modifier.testTag("undo"), enabled = idle && ready.history.canUndo) { Icon(EditorIcons.Undo, tr(S.undo)) }
-    IconButton(onRedo, Modifier.testTag("redo"), enabled = idle && ready.history.canRedo) { Icon(EditorIcons.Redo, tr(S.redo)) }
+    RoundButton(EditorIcons.Undo, tr(S.undo), "undo", tint = OnPhoto.content, enabled = idle && ready.history.canUndo, onClick = onUndo)
+    RoundButton(EditorIcons.Redo, tr(S.redo), "redo", tint = OnPhoto.content, enabled = idle && ready.history.canRedo, onClick = onRedo)
     // Saving says so on the button itself: no spinner over the photo (6.8).
-    TextButton(onSave, Modifier.testTag("save"), enabled = idle && online && ready.hasChanges) {
-      Text(tr(S.save), Modifier.graphicsLayer { alpha = if (ready?.saving == true) .5f else 1f })
-    }
+    MainButton(
+      tr(S.save), onSave, Modifier.padding(start = 4.dp).testTag("save"), enabled = idle && online && ready.hasChanges, busy = ready?.saving == true, fill = false,
+    )
   }
 }
 
 @Composable
-private fun Failure(error: AppError, onRetry: () -> Unit, onClose: () -> Unit) {
-  Column(Modifier.fillMaxSize().padding(32.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-    Text(
-      when {
-        error.isServerAway -> tr(S.editor_needs_server)
-        error is AppError.Validation && !error.message.isNullOrBlank() -> ServerText.line(error.message)
-        else -> tr(S.editor_edits_applied_error)
-      },
-      Modifier.testTag("editor-problem").semantics { liveRegion = LiveRegionMode.Polite },
-      textAlign = TextAlign.Center,
-      style = MaterialTheme.typography.bodyLarge,
-    )
-    Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      TextButton(onClose) { Text(tr(S.close)) }
-      if (error.isServerAway || error == AppError.Unreachable) TextButton(onRetry, Modifier.testTag("retry")) { Text(tr(S.retry)) }
-    }
-  }
+private fun Failure(error: AppError, onRetry: () -> Unit) {
+  // Closed from the bar above, as always.
+  EmptyState(
+    Icons.Warning,
+    when {
+      error.isServerAway -> tr(S.editor_needs_server)
+      error is AppError.Validation && !error.message.isNullOrBlank() -> ServerText.line(error.message)
+      else -> tr(S.editor_edits_applied_error)
+    },
+    null,
+    Modifier.testTag("editor-problem").semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+    action = if (error.isServerAway || error == AppError.Unreachable) tr(S.retry) else null, actionTag = "retry", onAction = onRetry,
+  )
 }
 
 @Composable
@@ -214,13 +218,15 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
   val tools = EditorTool.of(ready.tools)
   val tool = tools.getOrElse(open.tool) { tools.first() }
   val enabled = !ready.saving
-  val notice = when {
-    !online -> tr(S.editor_offline_kept)
+  // Something to know first, or what went wrong.
+  val (notice, failed) = when {
+    !online -> tr(S.editor_offline_kept) to false
     ready.error != null -> ready.error!!.let {
-      if (it.isServerAway) tr(S.editor_offline_kept) else if (it is AppError.Validation && !it.message.isNullOrBlank()) ServerText.line(it.message) else tr(S.editor_edits_applied_error)
+      if (it.isServerAway) tr(S.editor_offline_kept) to false
+      else (if (it is AppError.Validation && !it.message.isNullOrBlank()) ServerText.line(it.message) else tr(S.editor_edits_applied_error)) to true
     }
-    ready.transformsLocked && tool == EditorTool.Crop -> tr(S.editor_newer_edits)
-    else -> null
+    ready.transformsLocked && tool == EditorTool.Crop -> tr(S.editor_newer_edits) to false
+    else -> null to false
   }
   var position by remember { mutableLongStateOf(ready.draft.trim?.startMs ?: 0) }
   val clip = remember(open) { if (ready.tools.trim) ports.clip(open.photo) else null }
@@ -236,11 +242,8 @@ private fun Ready(open: OpenEdit, ready: EditorState.Ready, online: Boolean, wid
   val panel: @Composable () -> Unit = {
     Column(Modifier.fillMaxWidth()) {
       if (notice != null) {
-        Text(
-          notice,
-          Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).testTag("editor-notice").semantics { liveRegion = LiveRegionMode.Polite },
-          style = MaterialTheme.typography.bodyMedium,
-        )
+        val place = Modifier.padding(horizontal = 20.dp, vertical = 8.dp).testTag("editor-notice")
+        if (failed) Problem(notice, place) else Notice(notice, place, warning = false)
       }
       if (tools.size > 1) ToolTabs(tools, tool) { open.tool = tools.indexOf(it) }
       val draft = ready.draft
@@ -299,7 +302,7 @@ private fun ToolTabs(tools: List<EditorTool>, shown: EditorTool, onPick: (Editor
     Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp).selectableGroup()) {
       for (tool in tools) {
         val selected = tool == shown
-        val color = if (selected) MaterialTheme.colorScheme.primary else Color.White.copy(alpha = .7f)
+        val color = if (selected) MaterialTheme.colorScheme.primary else OnPhoto.content.copy(alpha = .7f)
         Row(
           Modifier.heightIn(min = 48.dp).selectable(selected, role = Role.Tab) { onPick(tool) }.padding(horizontal = 16.dp).testTag("tool-${tool.name}"),
           verticalAlignment = Alignment.CenterVertically,

@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -51,7 +51,11 @@ import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.ui.design.components.FormPage
 import de.opennoodle.gallery.ui.design.components.Icons
-import de.opennoodle.gallery.ui.design.components.PageBar
+import de.opennoodle.gallery.ui.design.components.ActionRow
+import de.opennoodle.gallery.ui.design.components.EmptyState
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.LargePage
+import de.opennoodle.gallery.ui.design.components.largePageTop
 import de.opennoodle.gallery.ui.design.components.StatusIcons
 import de.opennoodle.gallery.ui.design.strings.AppLocale
 import de.opennoodle.gallery.ui.design.strings.S
@@ -94,7 +98,7 @@ fun SettingsScreen(
   val sections = Section.entries.filter { signedIn || (it != Section.Backup && it != Section.Networking) }
   if (!beside) {
     FormPage(modifier, tr(S.settings), onBack) {
-      Column { for (one in sections) Entry(one, null) { onOpen(one.route) } }
+      Group { for (one in sections) Entry(one, null) { onOpen(one.route) } }
     }
     return
   }
@@ -102,7 +106,7 @@ fun SettingsScreen(
   Row(modifier.fillMaxSize()) {
     Box(Modifier.width(LIST_WIDTH).consumeWindowInsets(WindowInsets.safeDrawing.only(WindowInsetsSides.End))) {
       FormPage(Modifier, tr(S.settings), onBack) {
-        Column(Modifier.selectableGroup()) { for (one in sections) Entry(one, one.route == shown) { onOpen(one.route) } }
+        Group(Modifier.selectableGroup()) { for (one in sections) Entry(one, one.route == shown) { onOpen(one.route) } }
       }
     }
     VerticalDivider()
@@ -112,49 +116,16 @@ fun SettingsScreen(
 
 /** [selected] null: it opens a page. */
 @Composable
-private fun Entry(section: Section, selected: Boolean?, onClick: () -> Unit) {
-  val colors = MaterialTheme.colorScheme
-  Row(
-    Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(MaterialTheme.shapes.large)
-      .then(if (selected == true) Modifier.background(colors.secondaryContainer) else Modifier)
-      .then(if (selected == null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier.selectable(selected, role = Role.Tab, onClick = onClick))
-      .testTag(section.tag).padding(horizontal = 12.dp, vertical = 12.dp),
-    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-  ) {
-    Icon(section.icon, null, tint = colors.onSurfaceVariant)
-    Column(Modifier.weight(1f)) {
-      Text(tr(section.title), style = MaterialTheme.typography.bodyLarge)
-      section.subtitle?.let { Text(tr(it), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
-    }
-  }
-}
-
-/** Switched by a tap anywhere on it. */
-@Composable
-internal fun Toggle(title: String, on: Boolean, tag: String, subtitle: String? = null, onChange: (Boolean) -> Unit) {
-  val haptics = LocalHaptics.current
-  Row(
-    Modifier.fillMaxWidth().heightIn(min = 56.dp).toggleable(on, role = Role.Switch) {
-      haptics.play(if (it) Haptic.ToggleOn else Haptic.ToggleOff)
-      onChange(it)
-    }.testTag(tag).padding(vertical = 8.dp),
-    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-  ) {
-    Column(Modifier.weight(1f)) {
-      Text(title, style = MaterialTheme.typography.bodyLarge)
-      subtitle?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-    }
-    Switch(on, null, Modifier.clearAndSetSemantics { })
-  }
-}
+private fun Entry(section: Section, selected: Boolean?, onClick: () -> Unit) =
+  ActionRow(section.icon, tr(section.title), section.tag, sub = section.subtitle?.let { tr(it) }, selected = selected, onClick = onClick)
 
 private val LIST_WIDTH = 320.dp
 
 @Composable
 internal fun Choice(title: String, selected: Boolean, tag: String, onClick: () -> Unit) {
   Row(
-    Modifier.fillMaxWidth().heightIn(min = 52.dp).selectable(selected, role = Role.RadioButton, onClick = onClick).testTag(tag),
-    Arrangement.spacedBy(16.dp),
+    Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(selected, role = Role.RadioButton, onClick = onClick).testTag(tag).padding(horizontal = 14.dp),
+    Arrangement.spacedBy(12.dp),
     Alignment.CenterVertically,
   ) {
     RadioButton(selected, null, Modifier.clearAndSetSemantics { })
@@ -171,9 +142,11 @@ fun LanguageScreen(shipped: List<AppLocale>, current: AppLocale?, onChoose: (App
   val list = rememberLazyListState()
   // The list would otherwise stay at the language it showed first.
   LaunchedEffect(query) { list.scrollToItem(0) }
-  Surface(modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-    Column(Modifier.safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-      @Suppress("DEPRECATION") PageBar(tr(S.language), onBack)
+  LargePage(tr(S.language), onBack, modifier) {
+    Column(
+      Modifier.fillMaxSize().padding(top = largePageTop()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)),
+      horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
       OutlinedTextField(
         query, { query = it },
         Modifier.widthIn(max = 528.dp).fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).testTag("language-search"),
@@ -185,7 +158,7 @@ fun LanguageScreen(shipped: List<AppLocale>, current: AppLocale?, onChoose: (App
         items(found, key = { it.first.tag }) { (locale, name) ->
           Choice(name, locale == current, "language:${locale.tag}") { onChoose(locale) }
         }
-        if (found.isEmpty()) item { Text(tr(S.language_no_results_title), Modifier.padding(vertical = 24.dp)) }
+        if (found.isEmpty()) item { EmptyState(Icons.Language, tr(S.language_no_results_title), null) }
       }
     }
   }

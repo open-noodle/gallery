@@ -34,7 +34,6 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import de.opennoodle.gallery.core.backup.BackupGroup
 import de.opennoodle.gallery.core.backup.BackupPhotos
 import de.opennoodle.gallery.core.backup.GlobalReason
@@ -51,6 +50,7 @@ import de.opennoodle.gallery.ui.design.components.LargePage
 import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.QuietButton
 import de.opennoodle.gallery.ui.design.components.StatusIcons
+import de.opennoodle.gallery.ui.design.components.Notice
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
@@ -163,7 +163,7 @@ fun VerifyScreen(page: VerifyPage, actions: VerifyActions, modifier: Modifier = 
 @Composable
 private fun Lead(text: String) = Text(
   text, Modifier.padding(start = 6.dp, end = 6.dp, bottom = 14.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
-  style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp, lineHeight = 21.sp),
+  style = MaterialTheme.typography.bodyLarge,
 )
 
 @Composable
@@ -171,7 +171,7 @@ private fun Before(page: VerifyPage, actions: VerifyActions) {
   val haptics = LocalHaptics.current
   Lead(tr(S.backup_verify_lead))
   page.lastAt?.let { Lead(tr(S.backup_check_last, "time" to rememberMoments().past(it, page.now))) }
-  if (page.away) Text(tr(S.backup_verify_offline), Modifier.padding(start = 6.dp, bottom = 10.dp).testTag("offline"), style = MaterialTheme.typography.bodyMedium)
+  if (page.away) Notice(tr(S.backup_verify_offline), Modifier.padding(bottom = 10.dp).testTag("offline"))
   MainButton(
     tr(S.backup_verify_start),
     {
@@ -201,7 +201,7 @@ private fun Running(progress: VerifyProgress, page: VerifyPage) {
     val checked = (progress as? VerifyProgress.Checking)?.checked
     if (checked != null) {
       // Too fast to roll: it just runs.
-      Text(amount(checked), fontSize = 44.sp, lineHeight = 52.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp, style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"))
+      Text(amount(checked), style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"))
       Text(tr(S.backup_verify_of, "count" to maxOf(page.total, checked)), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyLarge)
       LinearProgressIndicator(
         { checked / maxOf(page.total, checked, 1).toFloat() }, Modifier.padding(top = 24.dp).widthIn(max = 420.dp).fillMaxWidth().height(8.dp), drawStopIndicator = { }, gapSize = 0.dp,
@@ -264,7 +264,7 @@ private fun Results(result: VerifyResult, page: VerifyPage, actions: VerifyActio
       ActionRow(
         words.icon, tr(words.title), "result:$group", Modifier.semantics { stateDescription = amount }, tr(words.sub), tint = tint,
         trailing = {
-          Text(amount, Modifier.clearAndSetSemantics { }, color = if (words.tone != null) tint else MaterialTheme.colorScheme.onSurface, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+          Text(amount, Modifier.clearAndSetSemantics { }, color = if (words.tone != null) tint else MaterialTheme.colorScheme.onSurface, style = MaterialTheme.typography.titleMedium)
           if (opens) Icon(Icons.Forward, null, Modifier.padding(start = 2.dp), tint = MaterialTheme.colorScheme.outline)
         },
       ) { if (opens) actions.open(group) }

@@ -1727,6 +1727,7 @@
   "settings_device_language": "Langue de l'appareil",
   "settings_header_invalid": "En-tête non valide",
   "settings_logs_clear_confirmation": "Supprimer toutes les entrées du journal sur cet appareil ?",
+  "settings_logs_clear_title": "Effacer les journaux",
   "settings_logs_empty": "Rien n'a encore été journalisé",
   "settings_logs_none": "Rien à ce niveau",
   "settings_photo_gone": "Cette photo n’est plus ici",

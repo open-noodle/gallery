@@ -8,23 +8,21 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,10 +45,8 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDirection
@@ -60,11 +56,18 @@ import de.opennoodle.gallery.core.api.AddressCheck
 import de.opennoodle.gallery.core.api.AddressSettings
 import de.opennoodle.gallery.core.api.KnownAddress
 import de.opennoodle.gallery.core.api.ServerLink
+import de.opennoodle.gallery.ui.design.components.ActionRow
 import de.opennoodle.gallery.ui.design.components.Confirm
 import de.opennoodle.gallery.ui.design.components.FormPage
+import de.opennoodle.gallery.ui.design.components.Group
+import de.opennoodle.gallery.ui.design.components.GroupHeading
 import de.opennoodle.gallery.ui.design.components.Icons
+import de.opennoodle.gallery.ui.design.components.MainButton
 import de.opennoodle.gallery.ui.design.components.Notice
 import de.opennoodle.gallery.ui.design.components.Problem
+import de.opennoodle.gallery.ui.design.components.QuietButton
+import de.opennoodle.gallery.ui.design.components.Sheet
+import de.opennoodle.gallery.ui.design.components.SwitchRow
 import de.opennoodle.gallery.ui.design.strings.S
 import de.opennoodle.gallery.ui.design.strings.tr
 import de.opennoodle.gallery.ui.motion.Haptic
@@ -122,42 +125,38 @@ fun NetworkingScreen(state: NetworkingState, actions: NetworkingActions, onBack:
   val disclosure = rememberDisclosure(addresses.disclosed, access, step, { step = it }, actions)
   val on = addresses.enabled
   FormPage(modifier, tr(S.networking_settings), onBack) {
-    Group(tr(S.current_server_address), if (link?.address?.startsWith("https") == true) Icons.Server else Icons.Warning) { Current(link) }
+    Section(tr(S.current_server_address)) { Current(link) }
     Column {
-      Toggle(tr(S.automatic_endpoint_switching_title), on, "switching", tr(S.automatic_endpoint_switching_subtitle)) { enabled ->
-        actions.setEnabled(enabled)
-        if (enabled) disclosure.begin()
+      Group {
+        SwitchRow(null, tr(S.automatic_endpoint_switching_title), tr(S.automatic_endpoint_switching_subtitle), on, "switching") { enabled ->
+          actions.setEnabled(enabled)
+          if (enabled) disclosure.begin()
+        }
       }
       if (on) Reading(addresses.disclosed, access, disclosure::begin, actions)
     }
-    Group(tr(S.local_network), SettingsIcons.Home) {
+    Section(tr(S.local_network)) {
       Explanation(tr(S.local_network_sheet_info))
-      Value(SettingsIcons.Wifi, tr(S.wifi_name), addresses.wifi ?: tr(S.enter_wifi_name), addresses.wifi != null, on, "wifi-name") { open = WIFI }
+      Value(SettingsIcons.Wifi, tr(S.wifi_name), addresses.wifi ?: tr(S.enter_wifi_name), on, "wifi-name") { open = WIFI }
       val local = addresses.local
       if (local == null) {
-        Value(Icons.Server, tr(S.server_endpoint), tr(S.login_form_endpoint_hint), false, on, "local-address") { open = LOCAL }
+        Value(Icons.Server, tr(S.server_endpoint), tr(S.login_form_endpoint_hint), on, "local-address") { open = LOCAL }
       } else {
         Address(local, checks[local.id], on, Modifier.testTag("local-address"), { open = LOCAL }) {
           asking = local.id
           actions.check(local.id, null)
         }
       }
-      OutlinedButton(
-        { if (addresses.disclosed) actions.useCurrent() else disclosure.begin() },
-        Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 48.dp).testTag("use-current"), enabled = on,
-      ) { Text(tr(S.use_current_connection)) }
-      if (state.nameFailed) Problem(tr(S.get_wifiname_error), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp))
+      ActionRow(SettingsIcons.Sync, tr(S.use_current_connection), "use-current", enabled = on) { if (addresses.disclosed) actions.useCurrent() else disclosure.begin() }
+      if (state.nameFailed) Problem(tr(S.get_wifiname_error), Modifier.padding(start = 18.dp, end = 18.dp, bottom = 16.dp))
     }
-    Group(tr(S.external_network), Icons.Server) {
+    Section(tr(S.external_network)) {
       Explanation(tr(S.external_network_sheet_info) + "\n\n" + tr(S.settings_switching_fallback))
       External(addresses.external, checks, on, { open = "$it" }, {
         asking = it
         actions.check(it, null)
       }, actions::moveExternal)
-      OutlinedButton({ open = NEW }, Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 48.dp).testTag("add-address"), enabled = on) {
-        Icon(SettingsIcons.Add, null, Modifier.padding(end = 8.dp))
-        Text(tr(S.add_endpoint))
-      }
+      ActionRow(SettingsIcons.Add, tr(S.add_endpoint), "add-address", enabled = on) { open = NEW }
     }
   }
   disclosure.Dialogs()
@@ -166,26 +165,24 @@ fun NetworkingScreen(state: NetworkingState, actions: NetworkingActions, onBack:
     val id = asking!!
     val yes = { actions.check(id, question) }
     when (question) {
-      is AddressCheck.PlainHttp -> Confirm(tr(S.connect_http_title), tr(S.connect_http_warning, "server" to question.server), tr(S.`continue`), yes, { asking = null })
+      // The same question, and the same answers, as when signing in.
+      is AddressCheck.PlainHttp -> Confirm(tr(S.connect_http_title), tr(S.connect_http_warning, "server" to question.server), tr(S.connect_go_anyway), yes, { asking = null })
       is AddressCheck.Redirect -> Confirm(tr(S.warning), tr(S.connect_redirect, "from" to question.from, "to" to question.to), tr(S.`continue`), yes, { asking = null })
     }
   }
 }
 
 @Composable
-private fun Group(title: String, icon: ImageVector, content: @Composable () -> Unit) {
-  Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    Row(Modifier.semantics(mergeDescendants = true) { heading() }, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-      Icon(icon, null, tint = MaterialTheme.colorScheme.primary)
-      Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-    }
-    Surface(Modifier.fillMaxWidth(), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerLow) { Column { content() } }
+private fun Section(title: String, content: @Composable () -> Unit) {
+  Column {
+    GroupHeading(title)
+    Group { content() }
   }
 }
 
 @Composable
 private fun Explanation(text: String) = Text(
-  text, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+  text, Modifier.padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
 @Composable
@@ -199,8 +196,8 @@ private fun Current(link: ServerLink?) {
     else -> SettingsIcons.Problem to tr(S.server_offline)
   }
   Row(
-    Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag("current-address").padding(16.dp),
-    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+    Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }.testTag("current-address").padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+    Arrangement.spacedBy(18.dp), Alignment.CenterVertically,
   ) {
     Icon(icon, null, tint = if (text == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
     Column(Modifier.weight(1f)) {
@@ -220,24 +217,14 @@ private fun Reading(disclosed: Boolean, access: WifiAccess, onAllow: () -> Unit,
     else -> return
   }
   Notice(text, Modifier.padding(top = 8.dp).testTag("not-switching"), warning = !disclosed || !access.inFront)
-  TextButton(help, Modifier.heightIn(min = 48.dp).testTag(tag)) { Text(label) }
+  QuietButton(label, tag, onClick = help)
 }
 
 private data class Help(val text: String, val tag: String, val label: String, val act: () -> Unit)
 
 @Composable
-private fun Value(icon: ImageVector, title: String, value: String, isSet: Boolean, enabled: Boolean, tag: String, onEdit: () -> Unit) {
-  Row(
-    Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(enabled, tr(S.edit), Role.Button, onClick = onEdit).testTag(tag).padding(horizontal = 16.dp, vertical = 10.dp),
-    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-  ) {
-    Icon(icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    Column(Modifier.weight(1f)) {
-      Text(title, style = MaterialTheme.typography.bodyLarge)
-      Text(value, style = MaterialTheme.typography.bodyMedium, color = if (isSet && enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-  }
-}
+private fun Value(icon: ImageVector, title: String, value: String, enabled: Boolean, tag: String, onEdit: () -> Unit) =
+  ActionRow(icon, title, tag, sub = value, enabled = enabled, onClick = onEdit)
 
 @Composable
 private fun textOf(check: AddressCheck): String = tr(
@@ -260,8 +247,8 @@ private fun Address(
   val check = known ?: AddressCheck.Unchecked
   val colors = MaterialTheme.colorScheme
   Row(
-    modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(enabled, tr(S.edit), Role.Button, onClick = onEdit).padding(start = 16.dp, top = 8.dp, bottom = 8.dp),
-    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+    modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(enabled, tr(S.edit), Role.Button, onClick = onEdit).padding(start = 18.dp, top = 8.dp, bottom = 8.dp),
+    Arrangement.spacedBy(18.dp), Alignment.CenterVertically,
   ) {
     Box(Modifier.size(24.dp), Alignment.Center) {
       when (check) {
@@ -277,9 +264,7 @@ private fun Address(
         textOf(check), Modifier.testTag("check-result:${one.id}").semantics { liveRegion = LiveRegionMode.Polite },
         style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
       )
-      if (check !is AddressCheck.Checking) TextButton(
-        onCheck, Modifier.heightIn(min = 48.dp).testTag("check:${one.id}"), enabled = enabled, contentPadding = PaddingValues(end = 12.dp, top = 8.dp, bottom = 8.dp),
-      ) { Text(tr(S.settings_address_check)) }
+      if (check !is AddressCheck.Checking) QuietButton(tr(S.settings_address_check), "check:${one.id}", Modifier.offset(x = (-12).dp), enabled, onCheck)
     }
     trailing()
   }
@@ -360,19 +345,19 @@ private fun Edit(open: String, addresses: AddressSettings, actions: NetworkingAc
 private fun AddressDialog(title: String, one: KnownAddress?, actions: NetworkingActions, onSave: (String) -> Unit, onRemove: () -> Unit, onClose: () -> Unit) = TextDialog(
   title, one?.address.orEmpty(), tr(S.login_form_endpoint_hint), isAddress = true, actions::isAddress, actions::savable, onSave, onClose,
 ) {
-  if (one != null) FlowRow {
-    TextButton(onRemove, Modifier.heightIn(min = 48.dp).testTag("remove-address")) { Text(tr(S.remove), color = MaterialTheme.colorScheme.error) }
-    TextButton(
-      {
-        onClose()
-        actions.openHeaders(one.id)
-      },
-      Modifier.heightIn(min = 48.dp).testTag("address-headers"),
-    ) { Text(tr(S.headers_settings_tile_title)) }
+  // What else there is to do with it, and removing it last, in red.
+  if (one != null) Group {
+    ActionRow(SettingsIcons.Tag, tr(S.headers_settings_tile_title), "address-headers") {
+      onClose()
+      actions.openHeaders(one.id)
+    }
+    HorizontalDivider()
+    ActionRow(SettingsIcons.Delete, tr(S.remove), "remove-address", danger = true, onClick = onRemove)
   }
 }
 
-/** [savable]: as much of the text as the system may keep while the app is gone. */
+/** [savable]: as much of the text as the system may keep while the app is gone. A sheet: it confirms nothing. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TextDialog(
   title: String, value: String, hint: String, isAddress: Boolean, isValid: (String) -> Boolean, savable: (String) -> String, onSave: (String) -> Unit, onClose: () -> Unit,
@@ -380,30 +365,25 @@ private fun TextDialog(
 ) {
   var text by rememberSaveable(stateSaver = Saver<String, String>({ savable(it) }, { it })) { mutableStateOf(value) }
   val valid = isValid(text)
-  AlertDialog(
-    onDismissRequest = onClose,
-    modifier = Modifier.semantics { testTagsAsResourceId = true },
-    title = { Text(title) },
-    text = {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        val style = MaterialTheme.typography.bodyLarge
-        OutlinedTextField(
-          text, { text = it }, Modifier.fillMaxWidth().testTag("dialog-text"),
-          placeholder = { Text(hint) },
-          isError = text.isNotBlank() && !valid,
-          supportingText = if (text.isNotBlank() && !valid) ({ Text(tr(S.validate_endpoint_error)) }) else null,
-          singleLine = true,
-          textStyle = if (isAddress) style.copy(textDirection = TextDirection.Ltr) else style,
-          keyboardOptions = KeyboardOptions(
-            KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = if (isAddress) KeyboardType.Uri else KeyboardType.Text,
-          ),
-        )
-        more()
-      }
-    },
-    confirmButton = { TextButton({ onSave(text) }, Modifier.testTag("save"), enabled = valid) { Text(tr(S.save)) } },
-    dismissButton = { TextButton(onClose, Modifier.testTag("cancel")) { Text(tr(S.cancel)) } },
-  )
+  Sheet(title, onClose, state = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    val style = MaterialTheme.typography.bodyLarge
+    OutlinedTextField(
+      text, { text = it }, Modifier.fillMaxWidth().testTag("dialog-text"),
+      placeholder = { Text(hint) },
+      isError = text.isNotBlank() && !valid,
+      supportingText = if (text.isNotBlank() && !valid) ({ Text(tr(S.validate_endpoint_error)) }) else null,
+      singleLine = true,
+      textStyle = if (isAddress) style.copy(textDirection = TextDirection.Ltr) else style,
+      keyboardOptions = KeyboardOptions(
+        KeyboardCapitalization.None, autoCorrectEnabled = false, keyboardType = if (isAddress) KeyboardType.Uri else KeyboardType.Text,
+      ),
+    )
+    more()
+    Column {
+      MainButton(tr(S.save), { onSave(text) }, Modifier.testTag("save"), enabled = valid)
+      QuietButton(tr(S.cancel), "cancel", Modifier.fillMaxWidth(), onClick = onClose)
+    }
+  }
 }
 
 private class Disclosure(

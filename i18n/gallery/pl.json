@@ -1729,6 +1729,7 @@
   "settings_device_language": "Język urządzenia",
   "settings_header_invalid": "Nieprawidłowy nagłówek",
   "settings_logs_clear_confirmation": "Usunąć wszystkie wpisy dziennika na tym urządzeniu?",
+  "settings_logs_clear_title": "Wyczyść dziennik",
   "settings_logs_empty": "Nic jeszcze nie zapisano w dzienniku",
   "settings_logs_none": "Nic na tym poziomie",
   "settings_photo_gone": "Tego zdjęcia już tu nie ma",
