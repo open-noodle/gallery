@@ -224,6 +224,15 @@ every field against every order). Mutations live in `Mutation`, what any core ha
 
 No device file is deleted: `DeviceDeletion.Off` is the only implementation there is.
 
+`feature:actions` is the bar of a selection on any page: `SelectionActions(scope, selection, surface, context, ports, handlers)` holds what is
+offered, the question before an action (`Question`: each says what stays on this phone), the work and what is said after (`ActionMessage`,
+with an undo where the spec allows one). `SelectionActionsLayer` draws the bar, its sheet, its questions and its messages over a page.
+It does share, download, upload, favorite, archive, trash, delete for good, restore and stack itself; another slice's action is an
+`ActionHandler` handed in, and is offered only then (`BarFixtureTest` holds the bar to appendix B with all of them). The app's
+`PhotoActions` joins the locked folder, locations, links, albums and spaces, and troubleshooting; a page passes its `Surface`.
+`AppActionTransfers` is what the core's shares, downloads and uploader are to it; `TaskNotices` tells of downloads (one notification each,
+with a cancel button) and of changes that take longer than two seconds, and says at the next start which ones a dead process left.
+
 ## Albums and spaces
 
 `CollectionsPort` (implemented by `core:sync`'s `Collections`): lists come from the database and are there without the server;
