@@ -57,7 +57,7 @@ class CleanupScreenTest {
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
   private var kind = ServerKind.Gallery
   private var trashOn = true
-  private val hub by lazy { CleanupHub(scope, server, MarksStore({ folder.root }), rid(999), { kind }, { trashOn }) }
+  private val hub by lazy { CleanupHub(scope, server, marks(folder.root), rid(999), { kind }, { trashOn }) }
   private var settings by mutableStateOf(CleanupSettings(overlaySeen = true, seriesOverlaySeen = true, gridHintSeen = true))
   private var left = 0
   private val nextDays = mutableListOf<Int>()
@@ -66,7 +66,7 @@ class CleanupScreenTest {
 
   /** Done says how many marks wait. */
   private fun pending(n: Int) {
-    compose.waitUntil(5_000) { compose.onAllNodesWithTag("pending", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+    compose.waitForIdle()
     compose.onNodeWithTag("done").assertTextContains("$n", substring = true)
   }
 

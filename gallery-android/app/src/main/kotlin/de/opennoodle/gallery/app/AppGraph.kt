@@ -106,6 +106,10 @@ import de.opennoodle.gallery.core.model.Policy
 import de.opennoodle.gallery.core.model.RowKey
 import de.opennoodle.gallery.core.model.Session
 import de.opennoodle.gallery.core.model.SessionState
+import de.opennoodle.gallery.feature.library.LibraryFacts
+import de.opennoodle.gallery.feature.library.LibraryModel
+import de.opennoodle.gallery.feature.library.LibraryPictures
+import de.opennoodle.gallery.feature.library.TrashActions
 import de.opennoodle.gallery.core.rest.ApiCaller
 import de.opennoodle.gallery.core.rest.account.Account
 import de.opennoodle.gallery.core.rest.account.LiveAccount
@@ -403,6 +407,9 @@ class AppCore(
     log = { text, error -> log.write(LogLevel.Warning, "backup", text, error) },
   ).also { ForegroundBackup(scope, it, sessions, backupFacts, foreground.state).start() }
 
+  /** Slice 31: what other apps share with this one or open with it. */
+  val incoming = AppIncoming(app, scope, backup, tasks, strings)
+
   /** Device files stay: no [de.opennoodle.gallery.core.api.DeviceDeletion] but the one that is off is handed to anything. */
   val mutations: AssetMutationsPort = AssetMutations(
     scope, sessions, connection, database, { facts.state.value.capabilities() }, tasks, onChanged = sync::request,
@@ -438,6 +445,16 @@ class AppCore(
     },
   )
   val sharingPictures: SharingPictures = AppSharingPictures(images.loader, userPictures, lockedPhotos::contains)
+
+  /** Library's own lists, the phone's albums and the pinned row (slice 20). */
+  val library = LibraryModel(
+    scope, timelines, appSettings,
+    combine(facts.state, connection.link) { facts, link -> LibraryFacts(facts.capabilities(), link?.isAvailable == true, facts.config?.trashDays) },
+    sessions.state.flatMapLatest { device.albums((it as? SessionState.Active)?.session?.account) },
+    collections.partners,
+  )
+  val libraryPictures = LibraryPictures.of(images.loader)
+  val trash = TrashActions(mutations)
 
   // Slice 39: Library Cleanup, one hub per signed-in session, on the main thread as its sessions are.
   val cleanupActions: CleanupActions = MutationCleanupActions(mutations) { sync.request() }

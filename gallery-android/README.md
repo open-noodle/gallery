@@ -271,7 +271,25 @@ sees on a space's page and its members' page is `SpaceRoleMatrixTest`, against a
   named only where the viewer may (`spaceAccess(ShareLink)`); what is said about others' photos is the page's (`LinkWarning`).
 - **Activity**: `Route.AlbumActivity(album, asset)`, offered where `hasActivity(album)`.
 - **Partners** are in `CollectionsPort`. `TimelineHost` draws a partner's photos: `PlainTimeline` until the grid takes its place.
-- **Rows of Library** are `LibraryRows` in `Registry.library`; `LibraryTab.kt` draws them alone until slice 20.
+- **Rows of Library** are `LibraryRows` in `Registry.library`, in the order of spec 5.3.
+
+## Library
+
+`feature:library` is the Library tab (spec 5.3, A with C's pinned row) and the pages of its lists. A slice puts its part into
+`Registry.librarySlots`: a shelf (`LibraryShelf`: albums, spaces, people, places, memories), rows of the quiet group (`LibraryRows`
+in `Registry.library`, where 5.3 orders them) and what it knows of its pages in the pinned row (`PinFaces`). A shelf draws nothing
+where it has nothing; a slot that is null is not built yet. `ShelfScope.taps` are the tab's taps, after which a server list is asked
+again. Which of Albums and Spaces leads is `leadShelf`: the one the bar does not show (`TabHost.tabs`), neither on a tablet.
+
+`LibraryModel` reads each list's count and newest photo (`summaryOf`) from the database while somebody looks, so all of it is
+there without the server. Pins are `AppSettings.libraryPins`, a page each as its own text (`Pins`): one this version cannot read is
+left out, one whose page is gone is not shown and keeps its place. `ListPage` is any list as a grid with Years and Months; the
+trash is by the day things went there, and its actions are `TrashActions`.
+
+| | |
+| --- | --- |
+| `./gradlew :feature:library:testDebugUnitTest` | the page, the pins, the lists' pages and their pictures |
+| `./gradlew :bench:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=de.opennoodle.gallery.bench.LibraryTest -Pandroid.testInstrumentationRunnerArguments.servers=gallery,old,immich` | Library against the test servers and without them, on the emulator |
 
 ## Places and maps
 
@@ -321,6 +339,25 @@ The server takes any number of wrong PINs, and the app adds no limit of its own.
 - **The page**: `LockedScreen` is `FLAG_SECURE` until something else has been drawn, and has keys of its own. `LockedGrid` is where the grid
   comes in. A viewer over it is opened with `ViewerOrigin.Locked` from `PlainLockedGrid`'s `onOpen` and has to be `isInLocked` for `Navigation`.
 - **Locking from elsewhere**: `rememberLockPhotos(mutations, messages).start(eligible)` asks what has to be asked (`Locking`).
+
+## Links, shares, open with
+
+Slice 31. Nothing another app hands over is trusted, and nothing of it changes or deletes a file.
+
+- **Links**: `DeepLinkParser` reads `immich://` and `noodle-gallery://` as the Flutter app does, and the paths of `my.immich.app` and
+  `my.noodle.gallery`, which name a place and never a server: a link opens on the server signed in to, or waits for a sign-in
+  (`MainViewModel`'s pending route), and nothing else it carries is read. No link leads to the sign-in, the locked folder or what
+  another app shared. What opens nothing says so (`LinkNotice`); read-only mode opens nothing from outside. A photo is found with
+  `TimelinePort.linked`: shown, in the viewer's own trash (it opens as trash), or not here, which a locked one is too.
+- **The claim**: the filters are on `.Links`, an alias that is off in the manifest; `LinkClaim` turns it on at every start only where no
+  other app answers the links, because the Flutter app's widgets open them without naming a package.
+- **Shares and open with** (`feature:incoming`): `IncomingReader` takes `content:` addresses only, never one of this app's providers,
+  at most 500, each copied at once into `no_backup/incoming` (`BatchStore`) as far as the phone has room; names are cleaned
+  (`IncomingRules`). `Route.Incoming` and `Route.OpenedFile` show a batch; uploads are the uploader's (`BackupEngine.requestShared`,
+  into an album or a space), go on when the page is left, and survive a death (`BackupEngine.requested`). `IncomingKeeper` drops a copy
+  once uploaded and a batch once its page was left and nothing is on its way; `sweep` takes what is a day old.
+- `IncomingOnDeviceTest` on an emulator: the rules with another package's provider (`SenderProvider`), and with `-e server` the
+  whole way on a server of `tools/testserver.sh`.
 
 ## Folders
 

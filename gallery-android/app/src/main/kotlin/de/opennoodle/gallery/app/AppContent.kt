@@ -11,6 +11,15 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.strings.tr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -91,6 +100,7 @@ import de.opennoodle.gallery.feature.shell.account.AccountLink
 import de.opennoodle.gallery.feature.shell.account.AccountSheet
 import de.opennoodle.gallery.feature.shell.account.AccountState
 import de.opennoodle.gallery.feature.editor.EditorOverlay
+import de.opennoodle.gallery.feature.viewer.PhotoDetails
 import de.opennoodle.gallery.feature.viewer.ViewerOverlay
 import de.opennoodle.gallery.ui.design.components.rememberAvatar
 import de.opennoodle.gallery.ui.design.shell.BackLayer
@@ -121,11 +131,37 @@ fun AppContent(
 ) {
   val session = (main.session as? SessionState.Active)?.session
   val page: DrawPage = { shown, beside -> Destination(shown, beside, graph, core, model, connect, settings, activity) }
-  if (session == null) {
-    Pages(main.navigation, model::navigate, page, modifier) { Connect(main, connect, model, core) }
-  } else {
-    key(session) { SignedIn(session, graph, core, model, main.navigation, settings, page, activity, modifier) }
+  Box(modifier.fillMaxSize()) {
+    if (session == null) {
+      Pages(main.navigation, model::navigate, page, Modifier) { Connect(main, connect, model, core) }
+    } else {
+      key(session) { SignedIn(session, graph, core, model, main.navigation, settings, page, activity, Modifier) }
+    }
+    LinkNotices(model, Modifier.align(Alignment.BottomCenter))
   }
+}
+
+/** Why a link, or what another app handed over, opened nothing: once, plainly, over whatever there is. */
+@Composable
+private fun LinkNotices(model: MainViewModel, modifier: Modifier) {
+  val notice by model.notice.collectAsStateWithLifecycle()
+  val host = remember { SnackbarHostState() }
+  val text = notice?.let {
+    tr(
+      when (it) {
+        LinkNotice.Unsupported -> S.open_link_unsupported
+        LinkNotice.ReadOnly -> S.open_link_read_only
+        LinkNotice.NotHere -> S.open_link_not_here
+      },
+    )
+  }
+  LaunchedEffect(notice) {
+    if (text != null) {
+      host.showSnackbar(text)
+      model.noticed()
+    }
+  }
+  SnackbarHost(host, modifier.safeDrawingPadding().padding(bottom = 72.dp).testTag("link-notice"))
 }
 
 @Composable
@@ -160,14 +196,15 @@ private fun SignedIn(
   val stage = rememberMemories(core, session, model, activity)
   val viewer = rememberViewer(core, model, activity)
   val editor = rememberEditor(core, activity)
+  val details = rememberDetails(core, model, activity)
   val covering = remember { Covering() }
-  val content = remember(page, stage, viewer, editor) {
+  val content = remember(page, stage, viewer, details, editor) {
     ShellContent(
       Registry.tabs { core }, Registry.search(),
       over = { host ->
         MemoryPlayer(stage, covered = isAccountOpen) { host.covers = covering.memory(it) }
         // Above a memory, whose photos it may show.
-        ViewerOverlay(viewer, { host.covers = covering.viewer(it) })
+        ViewerOverlay(viewer, { host.covers = covering.viewer(it) }, details = { PhotoDetails(it, details) })
         // Above the viewer, which stays open beneath it and shows the edited photo once it is saved.
         EditorOverlay(editor, { host.covers = covering.editor(it) })
       },
@@ -197,6 +234,7 @@ private fun SignedIn(
     content, actions,
   ) } }
   LaunchedEffect(core) { core.linkPhotos.keepOnly(navigation) }
+  LaunchedEffect(core, navigation) { core.incoming.follow(navigation) }
   LaunchedEffect(core, navigation.isInLocked) { if (!navigation.isInLocked) core.locked.left() }
   (core.sessions.state.collectAsStateWithLifecycle().value as? SessionState.Active)?.let { News(core, it.session, navigation, settings, capabilities) }
   val sheet = remember(core, activity) { AccountSheetModel(graph, core, model, activity, toggleReadOnly) }
@@ -369,7 +407,7 @@ private fun Destination(
       }
       LicensesScreen(licenses, activity::view, leave)
     }
-    Route.Backup, Route.BackupAlbums, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked, is Route.DeviceAlbum ->
+    Route.Backup, Route.BackupAlbums, Route.BackupVerify, is Route.BackupPhotos, is Route.BackupChecked ->
       // A notice opens it too, and somebody else may have the phone.
       if (settings.readOnly) LaunchedEffect(id) { leave() } else BackupDestination(route, leave, graph, core, model, activity)
     Route.SharedLinks, is Route.SharedLink, is Route.NewLink, Route.Partners, is Route.Partner, is Route.AlbumActivity -> SharingDestination(route, core, model, activity, leave)
@@ -384,6 +422,8 @@ private fun Destination(
       val person = remember(core, route) { PersonModel(scope, core.collections, core.timelines, core.collectionContext, PersonRef(route.id, route.space)) }
       if (settings.readOnly) LaunchedEffect(id) { leave() } else PersonPage(person, core.faces, remember(core) { PlainGrid(core.images.loader) }, leave)
     }
+    is Route.Photos, Route.DeviceAlbums, is Route.DeviceAlbum ->
+      LibraryDestination(route, core, settings.readOnly, { to -> model.navigate { it.push(to) } }, leave)
     Route.LockedFolder -> {
       val locked = remember(core) { core.lockedPage() }
       if (settings.readOnly) LaunchedEffect(id) { leave() } else LockedScreen(locked, remember(core) { PlainLockedGrid(core.lockedPictures, locked::check) }, leave)
@@ -397,7 +437,8 @@ private fun Destination(
       if (settings.readOnly) LaunchedEffect(id) { leave() } else CleanupDestination(route, core, model, leave)
     is Route.Troubleshoot -> if (settings.readOnly) LaunchedEffect(id) { leave() } else Troubleshoot(core, route.row, leave)
     // It opens over whatever there is, and is no page of its own.
-    is Route.Asset -> AssetDestination(route, core, leave)
+    is Route.Asset -> AssetDestination(route, core, model, leave)
+    is Route.Incoming, is Route.OpenedFile -> IncomingDestination(route, core, settings, leave)
     is Route.Album, is Route.Space, is Route.SpaceMembers, is Route.SpaceAlbums, is Route.SpaceAlbum, is Route.AddPhotos ->
       // Somebody else has the phone: Photos is all there is.
       if (settings.readOnly) LaunchedEffect(id) { leave() } else CollectionsDestination(route, id, core, model, activity, leave)

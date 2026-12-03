@@ -124,6 +124,8 @@ class LockedRuleTest {
         "rowsOfAlbum",
         // Names, for a photo that is shown already.
         "albumsWith", "removableSpaces", "spaceOf", "spacesOf", "peopleOn",
+        // The details of a photo that is shown already: the locked folder shows its own (slice 23).
+        "photoInfo",
         // People: no photo, and only faces of the timeline count (DatabasePeopleTest).
         "people", "person", "peopleChangedSince",
         "partners",
@@ -153,7 +155,7 @@ class LockedRuleTest {
     // `locked` rows are left out by assetDetails, and are all that lockedDetails keeps.
     Reads.Shows to setOf(
       "AssetRows.SERVER_ROWS", "AssetRows.FILES_FIRST", "DatabaseCollections.ALBUMS", "DatabaseCollections.PEOPLE", "DatabaseCollections.SPACES",
-      "DatabaseCollections.SPACE_ALBUMS", "DatabaseCollections.cover", "DatabaseTimelines.STACK", "DatabaseTimelines.rowOf", "ScopeTimelines.ALBUM", "ScopeTimelines.ARCHIVE",
+      "DatabaseCollections.SPACE_ALBUMS", "DatabaseCollections.cover", "DatabaseTimelines.STACK", "DatabaseTimelines.rowOf", "DatabaseTimelines.linked", "ScopeTimelines.ALBUM", "ScopeTimelines.ARCHIVE",
       "ScopeTimelines.FAVORITES", "Marks.SERVER_MARKS", "ScopeTimelines.MAP", "DatabaseCollections.PLACES", "DatabaseCollections.CITY_PHOTOS",
       "DatabaseCollections.MARKERS", "MemoryRows.COLUMNS", "MemoryRows.PHOTOS", "ScopeTimelines.NAMED", "ScopeTimelines.OWNED", "ScopeTimelines.PERSON", "ScopeTimelines.PLACE",
       "ScopeTimelines.RECENTLY_ADDED", "ScopeTimelines.SPACE_ALBUM", "ScopeTimelines.SPACE_PATH", "ScopeTimelines.SPACE_SHOWN", "ScopeTimelines.TRASH",
@@ -176,7 +178,9 @@ class LockedRuleTest {
       "Patches.trashOf", "RemoteAssets.DEVICE_ROW", "RemoteAssets.IS_MOTION_PART", "RemoteAssets.REPLACED_ROW", "RemoteAssets.STORED", "RemoteAssets.row",
       "RemoteAssets.shown", "Removal.bytes", "Removal.deleteLibrary", "Removal.deleteUser", "Removal.ids",
     ),
-    Reads.About to setOf("DatabaseCollections.ALBUM_ROWS", "DatabaseCollections.REMOVABLE", "DatabaseCollections.SPACE_OF"),
+    Reads.About to setOf(
+      "DatabaseCollections.ALBUM_ROWS", "DatabaseCollections.REMOVABLE", "DatabaseCollections.SPACE_OF", "DatabaseCollections.PHOTO", "DatabaseCollections.SPACES_WITH",
+    ),
   )
 
   /** `FROM remote_asset` and `JOIN remote_asset` of the sources, by file and what they are in. */

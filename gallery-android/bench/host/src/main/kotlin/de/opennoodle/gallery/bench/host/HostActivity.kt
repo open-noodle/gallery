@@ -132,7 +132,7 @@ class HostActivity : ComponentActivity() {
       }
     }
     if (intent.getBooleanExtra("bench", false)) {
-      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid), overview, MemoriesStage(this, stage, grid), EditorBench(this, stage, grid), viewer, slow), meter)
+      Bench.start(this, stage, GridScenes(view, core, selection, images, load, ShellStage(this, stage, grid, LibraryBench(core, images, scope)), overview, MemoriesStage(this, stage, grid), EditorBench(this, stage, grid), viewer, slow), meter)
     }
   }
 
@@ -345,6 +345,25 @@ private class GridScenes(
     // Each is composed when it is first shown, which is measured once on its own.
     scene("tab first", Kind.TRANSITION) { for (tab in 1 until shell.tabs) { tap(shell.tab(tab)); pause(700) } }
     scene("tab cycle", Kind.TRANSITION) { repeat(3) { for (tab in 0 until shell.tabs) { tap(shell.tab(tab)); pause(500) } } }
+    // Library made anew and opened: its lists read, its covers loaded and faded in.
+    scene("library open", Kind.TRANSITION) {
+      repeat(3) {
+        tap(shell.tab(0))
+        pause(400)
+        shell.renewLibrary()
+        pause(300)
+        tap(shell.tab(shell.tabs - 1))
+        pause(1500)
+      }
+    }
+    scene("library scroll", Kind.TRANSITION) {
+      repeat(3) {
+        drag(screen.at(.5f, .8f), screen.at(.5f, .25f), 300)
+        pause(500)
+        drag(screen.at(.5f, .25f), screen.at(.5f, .8f), 300)
+        pause(500)
+      }
+    }
     step { shell.hide() }
     overview.scenes(this)
     memories.scenes(this)

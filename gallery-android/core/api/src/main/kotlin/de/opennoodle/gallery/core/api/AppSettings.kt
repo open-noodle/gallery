@@ -45,6 +45,8 @@ data class AppSettings(
   /** Library Cleanup's remembered choices (Flutter's `StoreKey.libraryCleanupPrefs`, 90007). */
   val cleanup: CleanupSettings = CleanupSettings(),
   val viewer: ViewerSettings = ViewerSettings(),
+  /** The pinned row of Library, one page each as its own text. Null: never changed, which has a default. */
+  val libraryPins: List<String>? = null,
 )
 
 /**

@@ -23,12 +23,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Dp
 import de.opennoodle.gallery.app.platform.shareIntent
 import de.opennoodle.gallery.core.api.AssetAction
 import de.opennoodle.gallery.core.api.AssetDetails
 import de.opennoodle.gallery.core.api.AssetFacts
+import de.opennoodle.gallery.core.api.Mutation
 import de.opennoodle.gallery.core.api.Selection
 import de.opennoodle.gallery.core.api.ShareQuality
 import de.opennoodle.gallery.core.api.Surface
@@ -52,6 +54,9 @@ import de.opennoodle.gallery.feature.actions.SelectionActionsLayer
 import de.opennoodle.gallery.feature.actions.Shared
 import de.opennoodle.gallery.feature.collections.pick.AddToSheet
 import de.opennoodle.gallery.feature.locked.rememberLockPhotos
+import de.opennoodle.gallery.feature.viewer.TagPicker
+import de.opennoodle.gallery.ui.design.strings.LocalStrings
+import de.opennoodle.gallery.ui.design.strings.S
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -63,8 +68,8 @@ import kotlinx.coroutines.launch
 
 /**
  * The bar of a selection on any page: [surface] says what it offers. The actions of other slices that are there join it here:
- * the locked folder (30), locations (24), links (26), albums and spaces (17 to 19), turns (34) and troubleshooting. Tags and dates come
- * with 23.
+ * the locked folder (30), locations (24), links (26), albums and spaces (17 to 19), dates and tags (23), turns (34) and
+ * troubleshooting.
  */
 @Composable
 fun BoxScope.PhotoActions(
@@ -76,6 +81,10 @@ fun BoxScope.PhotoActions(
   var placing by remember { mutableStateOf<List<RemoteId>?>(null) }
   var adding by remember { mutableStateOf<List<AssetFacts>?>(null) }
   var rotating by remember { mutableStateOf<List<RemoteId>?>(null) }
+  // Slice 23: kept across process death, as their dialogs are.
+  var dating by rememberSaveable { mutableStateOf<List<String>?>(null) }
+  var tagging by rememberSaveable { mutableStateOf<List<String>?>(null) }
+  val strings = LocalStrings.current
   val handlers = remember(core, lock, open) {
     mapOf(
       AssetAction.Lock to ActionHandler { eligible, selected ->
@@ -83,6 +92,8 @@ fun BoxScope.PhotoActions(
       },
       AssetAction.EditLocation to ActionHandler { eligible, _ -> placing = eligible.targets.mapNotNull { it.ref.remote } },
       AssetAction.Rotate to ActionHandler { eligible, _ -> rotating = eligible.targets.mapNotNull { it.ref.remote } },
+      AssetAction.EditDateTime to ActionHandler { eligible, _ -> dating = eligible.targets.mapNotNull { it.ref.remote?.toString() } },
+      AssetAction.Tag to ActionHandler { eligible, _ -> tagging = eligible.targets.mapNotNull { it.ref.remote?.toString() } },
       AssetAction.AddTo to ActionHandler { eligible, _ -> adding = eligible.targets },
       AssetAction.ShareLink to ActionHandler { eligible, selected ->
         scope.launch {
@@ -100,6 +111,26 @@ fun BoxScope.PhotoActions(
     )
   }
   SelectionActionsLayer(actions, bottom, messages = messages)
+  dating?.mapNotNull(RemoteId::parse)?.let { assets ->
+    EditDateTimeOf(assets, core, onDismiss = { dating = null }) { at ->
+      dating = null
+      scope.launch {
+        val result = core.mutations.start(Mutation.SetDateTime(assets, at)).await()
+        if (result.isSuccess) selection.clear() else selection.settled(result.done)
+        messages.showSnackbar(if (result.isSuccess) strings.get(S.edit_date_and_time_action_prompt, "count" to result.done.size) else strings.get(S.details_change_failed))
+      }
+    }
+  }
+  tagging?.mapNotNull(RemoteId::parse)?.let { assets ->
+    TagPicker(core.collections.tags::all, emptySet(), onSave = { picked, made ->
+      tagging = null
+      scope.launch {
+        val result = core.mutations.start(Mutation.AddTags(assets, picked, made)).await()
+        if (result.isSuccess) selection.clear()
+        messages.showSnackbar(if (result.isSuccess) strings.get(S.tagged_assets, "count" to result.count) else strings.get(S.details_change_failed))
+      }
+    }) { tagging = null }
+  }
   placing?.let { assets ->
     EditLocationOf(assets, core, onEdited = { if (it.isSuccess) selection.clear() }) { placing = null }
   }
