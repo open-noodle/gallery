@@ -1,6 +1,8 @@
 package de.opennoodle.gallery.feature.shell
 
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -147,6 +149,8 @@ class PicturesTest {
       override fun signOut() = Unit
     },
     {},
+    // The sides the sheet gives it.
+    Modifier.padding(horizontal = 24.dp),
   )
 
   @Test fun account() = sheet("account")
