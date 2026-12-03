@@ -94,10 +94,10 @@ fun ActionRow(
   }
 }
 
-/** Switched by a tap anywhere on it. */
+/** Switched by a tap anywhere on it. Without an [icon] the label begins at the row's edge. */
 @Composable
 fun SwitchRow(
-  icon: ImageVector, label: String, sub: String?, on: Boolean, tag: String, modifier: Modifier = Modifier, enabled: Boolean = true, onChange: (Boolean) -> Unit,
+  icon: ImageVector?, label: String, sub: String?, on: Boolean, tag: String, modifier: Modifier = Modifier, enabled: Boolean = true, onChange: (Boolean) -> Unit,
 ) {
   val haptics = LocalHaptics.current
   Row(
@@ -107,8 +107,8 @@ fun SwitchRow(
     }.alpha(if (enabled) 1f else .5f).padding(start = 18.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    Column(Modifier.weight(1f).padding(start = 18.dp, end = 12.dp)) {
+    if (icon != null) Icon(icon, null, Modifier.size(24.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Column(Modifier.weight(1f).padding(start = if (icon != null) 18.dp else 0.dp, end = 12.dp)) {
       Text(label, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
       if (sub != null) Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
     }
