@@ -6,6 +6,7 @@ import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalView
@@ -73,27 +74,32 @@ class ViewerHost(activity: ComponentActivity, stage: FrameLayout, private val gr
     ClipSources.None, Owner, MutableStateFlow(true), MutableStateFlow(ViewerSettings()),
   ) { min(metrics.widthPixels, metrics.heightPixels) }
 
+  /** Drawn only while a photo is open, so that the grid's scenes measure the grid alone. */
+  private val layer: ComposeView
+
   init {
-    stage.addView(
-      ComposeView(activity).apply {
-        setContent {
-          val order = remember { BackOrder() }
-          CompositionLocalProvider(LocalBackOrder provides order) {
-            PredictiveBackHandler(order.isWaited) { events ->
-              order.go(flow { events.collect { emit(BackGesture(it.progress, it.swipeEdge == BackEventCompat.EDGE_RIGHT)) } })
-            }
-            ProvideStrings(rememberStringsLoader()) {
-              ProvideMotionPolicy {
-                CompositionLocalProvider(LocalHaptics provides Haptics(LocalView.current)) {
-                  // What it covers is not drawn, as in the app.
-                  GalleryTheme { ViewerOverlay(viewer, { covers -> grid.visibility = if (covers) View.INVISIBLE else View.VISIBLE }, immersive = false) }
-                }
+    layer = ComposeView(activity).apply {
+      visibility = View.GONE
+      setContent {
+        val order = remember { BackOrder() }
+        CompositionLocalProvider(LocalBackOrder provides order) {
+          PredictiveBackHandler(order.isWaited) { events ->
+            order.go(flow { events.collect { emit(BackGesture(it.progress, it.swipeEdge == BackEventCompat.EDGE_RIGHT)) } })
+          }
+          ProvideStrings(rememberStringsLoader()) {
+            ProvideMotionPolicy {
+              CompositionLocalProvider(LocalHaptics provides Haptics(LocalView.current)) {
+                // What it covers is not drawn, as in the app.
+                GalleryTheme { ViewerOverlay(viewer, { covers -> grid.visibility = if (covers) View.INVISIBLE else View.VISIBLE }, immersive = false) }
+                // Closed, it is not drawn at all.
+                LaunchedEffect(viewer.opened == null) { if (viewer.opened == null) layer.visibility = View.GONE }
               }
             }
           }
         }
-      },
-    )
+      }
+      }
+    stage.addView(layer)
   }
 
   /** The list changed under the grid, and so under the viewer. */
@@ -101,13 +107,19 @@ class ViewerHost(activity: ComponentActivity, stage: FrameLayout, private val gr
     shown.value = TimelineState.Ready(snapshot)
   }
 
-  fun open(row: RowKey) = viewer.open(TimelineScope.Main(), row, { grid })
+  fun open(row: RowKey) {
+    layer.visibility = View.VISIBLE
+    viewer.open(TimelineScope.Main(), row, { grid })
+  }
 
   fun preload(row: RowKey) = viewer.preload(TimelineScope.Main(), row)
 
   val isOpen get() = viewer.opened != null
 
-  fun close() = viewer.close()
+  fun close() {
+    viewer.close()
+    layer.visibility = View.GONE
+  }
 
   /** The owner of every photo: the bar has what it has in the app. */
   private object Owner : ViewerActions {

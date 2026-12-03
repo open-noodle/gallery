@@ -354,7 +354,8 @@ internal fun AssetDetails.shownWidth(): Int? = if (orientation % 180 != 0) heigh
 internal fun AssetDetails.shownHeight(): Int? = if (orientation % 180 != 0) width else height
 
 private const val NEIGHBOUR_DELAY_MS = 90L
-private const val ORIGINAL_TIMES = 3
+/** An original is decoded at most twice the screen: 25 MB on a phone, where three times took 56. */
+private const val ORIGINAL_TIMES = 2
 private const val DETAILS_SHARE = .56f
 private const val PULL_SHRINK = .3f
 private const val PULL_CORNER = 28f
