@@ -50,6 +50,17 @@ class CropFrameTest {
   }
 
   @Test
+  fun `a held shape follows the larger of the finger's two movements`() {
+    val square = CropFrame(size, Orientation.None, CropBox(0.25, 0.25, 0.5, 0.5), CropRatio.Free).shaped(CropRatio.Square)
+    val start = square.frame
+    val down = square.copy(crop = square.dragged(start, Grip.BottomRight, 0.0, 400.0)).frame
+    assertEquals(start.width + 400, down.width, 1e-6)
+    assertEquals(start.left, down.left, 1e-6)
+    val across = square.copy(crop = square.dragged(start, Grip.BottomRight, 300.0, 10.0)).frame
+    assertEquals(start.height + 300, across.height, 1e-6)
+  }
+
+  @Test
   fun `the whole frame moves and stops at the edges, keeping its size`() {
     val frame = CropFrame(size, Orientation.None, CropBox(0.25, 0.25, 0.5, 0.5), CropRatio.Free)
     val moved = frame.copy(crop = frame.dragged(frame.frame, Grip.Whole, 10_000.0, -10_000.0)).frame
