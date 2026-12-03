@@ -12,6 +12,7 @@ import FeatureSettings
 import Foundation
 import GalleryPhotos
 import GalleryStrings
+import HomeWidgets
 import Synchronization
 import UIKit
 
@@ -24,8 +25,11 @@ struct AppBase: Sendable {
   let vault: KeychainVault
   /// The system's half of background backup: its tasks are registered before the app has finished launching (9b).
   let system: SystemBackground
+  /// In the language of the app's start.
+  let strings: Strings
 
   init(strings: Strings) {
+    self.strings = strings
     system = SystemBackground(strings: strings)
     log = FileLog(folder: Self.folder.appendingPathComponent("log"), redactor: redactor)
     vault = KeychainVault(service: Bundle.main.bundleIdentifier ?? "gallery", group: Self.info("KeychainGroup"))
@@ -93,6 +97,8 @@ final class AppCore: Sendable {
   let backup: BackupEngine
   let system: SystemBackground
   let background: BackgroundBackup
+  /// Nil without the app group, as in a build without signing.
+  let widgets: HomeScreenWidgets?
   private let foregroundBackup: ForegroundBackup
   private let costs = NetworkCosts()
 
@@ -128,11 +134,12 @@ final class AppCore: Sendable {
     network = base.network
     // Made once the connection is: its hook is the session manager's from the start.
     let downloading = Slot<PhotoDownloads>(), handing = Slot<SystemBackgroundUploads>()
+    let shelf = HomeScreenWidgets.folder().map { ShelfKeeper($0) }
     let hooks = [
       clearSyncedData(db, cache), caches.hook, SessionEndHook { _, _ in try cookies.clear() },
       SessionEndHook { try await downloading.value?.hook.onEnd($0, $1) }, endBackup(journal),
       SessionEndHook { account, end in if let uploads = handing.value { try await endHandedOver(journal, uploads).onEnd(account, end) } },
-      clearCleanupMarks(AppBase.cleanupFolder),
+      clearCleanupMarks(AppBase.cleanupFolder), HomeScreenWidgets.hook(shelf),
     ]
     do {
       sessions = try await SessionManager.restore(store, hooks: hooks) { log.error("session", "end hook", $0) }
@@ -186,6 +193,8 @@ final class AppCore: Sendable {
       onProblem: { log.error("memories", $0, $1) }
     )
     caches.filled(by: library.pictures)
+    let memories = memories, loader = library.loader, strings = base.strings
+    widgets = shelf.map { HomeScreenWidgets($0, db, sessions, memories, loader, strings: strings, log: log) }
     var settings = SettingsTools(
       connection: DeviceConnectionSettings(stored, certificates, redactor) {
         connection.reconnect()
@@ -223,6 +232,10 @@ final class AppCore: Sendable {
     background.start()
     foregroundBackup.start()
     base.system.attach(background)
+    if let widgets {
+      widgets.start(foreground: base.foreground.isUp)
+      background.alsoRun { _ in await widgets.refreshInBackground() }
+    }
     AppDelegate.connect(uploads)
     if case let .active(session) = sessions.state.value { Task { [downloads] in await downloads.begin(session) } }
   }

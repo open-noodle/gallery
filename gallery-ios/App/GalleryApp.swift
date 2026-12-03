@@ -158,7 +158,10 @@ private struct ReadyView: View {
       if main != nil, WhatsNew.decide(core.appSettings, signedInNow: false) { isShowingWhatsNew = true }
     }
     .sheet(isPresented: $isShowingWhatsNew) { WhatsNewSheet().modifier(Look(accent: accent, settings: look)) }
-    .onChange(of: language.locale) { makeMain(again: true) }
+    .onChange(of: language.locale) {
+      makeMain(again: true)
+      core.widgets?.speak(language.strings)
+    }
     .onOpenURL { receive($0.absoluteString) }
     .task { for await now in core.sessions.state.values() { session = now } }
     .task { for await now in core.connection.link.values() { link = now } }
