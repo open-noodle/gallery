@@ -113,7 +113,18 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   public var bannerHeight: Double = 0 { didSet { if bannerHeight != oldValue { relayout() } } }
   private var padTop: Double { head + (banner == nil ? 0 : bannerHeight) }
-  public var foot: Double = 150 { didSet { if foot != oldValue { relayout() } } }
+  /// Room below the last row, for what lies over it. It only grows: the tab bar folds as the user scrolls and gives back some
+  /// of its room, and taking that back moved every photo under a bar that should not touch them.
+  public var foot: Double = 150 {
+    didSet {
+      guard foot > (given ?? -1) else { return }
+      given = foot
+      relayout()
+    }
+  }
+  /// The most a page asked for; until it asks, the default.
+  private var given: Double?
+  private var room: Double { given ?? foot }
   public var accent = Accent.standard {
     didSet {
       tint = UIColor(accent.color)
@@ -257,7 +268,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
 
   func layout(_ l: Int) -> GridLayout {
     if let g = layouts[l] { return g }
-    let g = density.layout(l, index, width: bounds.width, top: padTop, bottom: foot, rtl: rtl, lead: leads[l])
+    let g = density.layout(l, index, width: bounds.width, top: padTop, bottom: room, rtl: rtl, lead: leads[l])
     layouts[l] = g
     return g
   }
@@ -430,7 +441,7 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
       for l in levels.keys { if let b = before[l] { shifts[l] = layout(l).top(p.position) - b.top(held) } }
     } else if let g = before[settled] {
       let plan = Place.plan(g, new, offset: was, head: head, height: height, prefer: preferred) { [self] n in
-        density.layout(settled, new, width: bounds.width, top: padTop, bottom: foot, rtl: rtl, lead: n)
+        density.layout(settled, new, width: bounds.width, top: padTop, bottom: room, rtl: rtl, lead: n)
       }
       index = new
       leads = [Int](repeating: 0, count: Density.cells.count)
@@ -602,8 +613,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     } else if let p = pinch {
       let a = Int(zoom.rounded(.down)).clamped(0, last), b = min(last, a + 1), f = zoom - Double(a)
       let la = layout(a), lb = layout(b), pitch = Pinch.pitch(zoom, pitches)
-      let pa = p.place(zoom, la, a, la, lb, pitch, height: h, foot: foot),
-        pb = p.place(zoom, lb, b, la, lb, pitch, height: h, foot: foot)
+      let pa = p.place(zoom, la, a, la, lb, pitch, height: h, foot: room),
+        pb = p.place(zoom, lb, b, la, lb, pitch, height: h, foot: room)
       // The banner keeps its size and rides on top of the first section.
       if let n = banner {
         let ya = pa.y + la.first * pa.scale, yb = pb.y + lb.first * pb.scale
