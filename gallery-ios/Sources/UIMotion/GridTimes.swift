@@ -36,6 +36,10 @@ public enum GridTimes {
   public static let monthEvery = 0.12
   /// The mark of a finished upload.
   public static let uploaded = 1.4
+  /// The system's tab bar looks folded after 0.4 s, but its row of Years, Months and All is not done for about a second:
+  /// opened before, the bar jumps open and the row stays over it: 0.6 s of that after 0.5 s, 0.3 s after 0.75 s, after 1 s
+  /// only the row's own move up, as when the system opens the bar (iOS 27.0 simulator, 15 fps recordings).
+  public static let barFold = 1.0
 }
 
 extension SpringToken {

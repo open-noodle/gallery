@@ -265,6 +265,15 @@ private struct CardScroll<V: View>: View {
   /// Where the anchor's card is just under the header, with its heading when it has one.
   private struct Near: Equatable { let id: Int, top: CGFloat }
 
+  /// How far down the list is, from its top, and whether it is past its end, springing back.
+  private struct BarScroll: Equatable {
+    let y: Double, pastEnd: Bool
+    init(_ g: ScrollGeometry) {
+      y = Double(g.contentOffset.y + g.contentInsets.top)
+      pastEnd = g.contentOffset.y > g.contentSize.height + g.contentInsets.bottom - g.containerSize.height + 1
+    }
+  }
+
   static func offset(_ slots: [CardSlot], _ anchor: Int, _ head: CGFloat, _ height: CGFloat, _ viewport: CGFloat) -> CGFloat {
     guard let k = slots.firstIndex(where: { $0.kind == .card && $0.period.contains(anchor) }) else { return 0 }
     let top = k > 0 && slots[k - 1].kind == .heading ? slots[k - 1].rect.minY : slots[k].rect.minY
@@ -324,7 +333,15 @@ private struct CardScroll<V: View>: View {
       track(v.width)
     }
     // Only a finger moves the place the three views share; opening a view never does.
-    .onScrollPhaseChange { _, p in byHand = p == .tracking || p == .interacting || p == .decelerating }
+    .onScrollPhaseChange { _, p in
+      byHand = p == .tracking || p == .interacting || p == .decelerating
+      if p == .idle, s.mode == mode { s.scrollEnded() }
+    }
+    // The tab bar opens on the way back up here as over the grid.
+    .onScrollGeometryChange(for: BarScroll.self) { BarScroll($0) } action: { _, g in
+      guard s.mode == mode else { return }
+      s.scrolled(to: g.y, byHand: byHand && owner.view?.scrubber.active != true, atEnd: g.pastEnd)
+    }
     .onAppear {
       s.hold = nil
       claim()

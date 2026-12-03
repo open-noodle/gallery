@@ -71,6 +71,8 @@ public struct GroupingRow: View {
     .padding(4)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(tr(S.timeline_grouping_selector))
+    // The system's word on whether the tab bar is folded; nil in a tablet's pill.
+    .onChange(of: place, initial: true) { if let place { grid.barPlaced(folded: place == .inline) } }
   }
 }
 

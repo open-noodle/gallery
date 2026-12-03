@@ -73,8 +73,8 @@ public struct ShellView: View {
       }
     }
     // On a tablet the bar is small enough to stay; folded, the system would send its ends to the corners. The system folds it on
-    // the way down and opens it only at the top: scrolling back up opens it too.
-    .tabBarMinimizeBehavior(width == .regular || stage.grid(of: model.place.rawValue)?.scrollsBack == true ? .never : .onScrollDown)
+    // the way down and opens it only at the top: a way back up asks for it, just until it is open (`TimelineModel.opensBar`).
+    .tabBarMinimizeBehavior(width == .regular || stage.grid(of: model.place.rawValue)?.opensBar == true ? .never : .onScrollDown)
     .tabViewBottomAccessory(isEnabled: accessory != nil) { if let grid = accessory { GroupingRow(grid) } }
     // At the bottom on a tablet too: glass over photos that folds away, instead of a row of its own at the top.
     .environment(\.horizontalSizeClass, .compact)

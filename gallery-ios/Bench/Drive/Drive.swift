@@ -4,7 +4,7 @@ import XCTest
 /// prototype too (tools/side.sh). Steps are separated by ";".
 ///   shot NAME | burst NAME N | wait S | up | down | flick | tap LABEL | at X Y | hold X Y | drag X1 Y1 X2 Y2 [hold] |
 ///   slow X1 Y1 X2 Y2 | dragshot X1 Y1 X2 Y2 NAME | pinch SCALE | pinchat X Y SCALE [ID] | two | type TEXT | key K [cmd] |
-///   rotate l|p | tree |
+///   flickdown | rotate l|p | tree | mark NAME |
 ///   id IDENTIFIER | holdid IDENTIFIER | has IDENTIFIER | home | front | again | allow BUTTON
 /// Coordinates are fractions of the screen.
 final class Drive: XCTestCase {
@@ -31,6 +31,7 @@ final class Drive: XCTestCase {
       case "up": app.swipeUp()
       case "down": app.swipeDown()
       case "flick": app.swipeUp(velocity: .fast)
+      case "flickdown": app.swipeDown(velocity: .fast)
       case "tap":
         let label = a.dropFirst().joined(separator: " ")
         let e = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex.last {
@@ -101,6 +102,8 @@ final class Drive: XCTestCase {
       case "type": app.typeText(a.dropFirst().joined(separator: " "))
       case "rotate": XCUIDevice.shared.orientation = a[1] == "l" ? .landscapeLeft : .portrait
       case "tree": print(app.debugDescription)
+      // For a screen recording made beside the run: where in it a step starts.
+      case "mark": print("DRIVE mark \(a[1]) \(Date().timeIntervalSince1970)")
       default: print("DRIVE unknown \(op)")
       }
     }

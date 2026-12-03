@@ -38,10 +38,20 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
   public private(set) var titleRange: TimeRange?
   public private(set) var selected = 0
   public private(set) var scrollY = 0.0
-  /// The user scrolls back up, by hand: the tab bar, folded on the way down, opens again.
-  public private(set) var scrollsBack = false
-  /// Where the scrolling last turned, to tell a way from a tremble.
-  @ObservationIgnored private var turnY = 0.0
+  /// The user scrolls back up by hand while the tab bar is folded, or the grid reached its top: the shell makes the bar
+  /// `.never` fold, which opens it, until the system says it is open (`barPlaced`) or the grid rests. The system folds the bar
+  /// on the way down but does not open it on the way back up, nor at the top unless dragged there; it has no call to open
+  /// it, and a behaviour changed during a drag holds for the rest of that drag, so `.never` must not outlast the opening.
+  public private(set) var opensBar = false
+  /// The tab bar is folded, as its accessory saw it; nil where nothing told.
+  @ObservationIgnored private(set) var barFolded: Bool?
+  /// How far the grid went in its present direction, negative upwards, and where it was.
+  @ObservationIgnored private var run = 0.0
+  @ObservationIgnored private var lastY: Double?
+  /// When the system last folded the bar, and whether a way back up waits for that to end.
+  @ObservationIgnored private var foldedAt = -Double.infinity
+  @ObservationIgnored private var barWaits = false
+  @ObservationIgnored var clock: () -> Double = { ProcessInfo.processInfo.systemUptime }
   var yearColumns = 0
   var monthColumns = 1
   /// Bumped when a card view that already exists must move to the place.
@@ -195,8 +205,9 @@ public enum TimelineMode: Int, CaseIterable, Codable, Sendable { case years, mon
       roller?.update(force: false)
       scrollY = y
       let byHand = v.map { $0.scroll.isTracking || $0.scroll.isDecelerating } ?? false
-      scrolled(to: y, byHand: byHand)
+      scrolled(to: y, byHand: byHand, atEnd: v?.pastEnd ?? false)
     }
+    v.onScrollEnd = { [weak self] in self?.scrollEnded() }
     v.onOpen = { [weak self] k, r in self?.onOpen(k, r) }
     v.onVanished = { [weak self] in self?.onVanished($0) }
     v.badges = badges
@@ -395,25 +406,74 @@ struct TimelineHost: UIViewRepresentable {
 }
 
 extension TimelineModel {
-  /// A turn counts once it went this far: a finger's tremble, or a fast flick's last moments, do not open or fold the bar.
-  /// Each change of the bar's behaviour starts the system's animation again, and two at once overlapped.
-  static let turn = 60.0
+  /// A way back up counts once it went this far in one direction: a finger's tremble does not open the bar (Android's 24 dp).
+  static let turn = 24.0
+  /// This close to the top the bar is open, however the grid got there (Android's 30 dp).
+  static let nearTop = 30.0
 
-  func scrolled(to y: Double, byHand: Bool) {
-    // At the top the bar is open whatever its behaviour: changing it there, while a flick up opens the bar, overlapped.
-    if y <= 0 {
-      turnY = y
+  /// The grid moved to `y`. `byHand`: a finger drags it or it coasts after one; `atEnd`: past its end, springing back.
+  func scrolled(to y: Double, byHand: Bool, atEnd: Bool = false) {
+    let by = lastY.map { y - $0 } ?? 0
+    lastY = y
+    // Near the top a bar the system says is folded is asked for, on the way up or after a jump (a tap on the status bar or
+    // the tab): the system leaves it folded there. Not on the way down, where the system may just have folded it, and not
+    // where nothing says, or a drag down from the top would find `.never`.
+    if y <= Self.nearTop {
+      run = 0
+      if barFolded == true, by <= 0 || !byHand { askForBar() }
       return
     }
-    // A jump (the scrubber, a month chosen, the place kept) is nobody's way back.
-    guard byHand else {
-      turnY = y
+    // A jump (the scrubber, a month chosen, the place kept) is nobody's way back, nor the spring back from the end.
+    guard byHand, !atEnd else {
+      run = 0
       return
     }
-    if scrollsBack {
-      if y < turnY { turnY = y } else if y - turnY > Self.turn { scrollsBack = false; turnY = y }
-    } else {
-      if y > turnY { turnY = y } else if turnY - y > Self.turn { scrollsBack = true; turnY = y }
+    guard by != 0 else { return }
+    run = run * by < 0 ? by : run + by
+    if run < -Self.turn, barFolded != false { askForBar() }
+    if run > Self.turn {
+      opensBar = false
+      barWaits = false
+    }
+  }
+
+  /// Opens the bar, once the system has finished folding it: opened sooner, the bar jumps open and the row of Years, Months
+  /// and All stays where the folded bar had it, over the open bar, for up to a second.
+  private func askForBar() {
+    let left = foldedAt + GridTimes.barFold - clock()
+    guard left > 0 else {
+      opensBar = true
+      return
+    }
+    guard !barWaits else { return }
+    barWaits = true
+    // Only this fold's end: a wait given up and a new one begun must not be ended by the first one's clock.
+    let fold = foldedAt
+    DispatchQueue.main.asyncAfter(deadline: .now() + left) { [weak self] in if self?.foldedAt == fold { self?.foldEnded() } }
+  }
+
+  /// The system's fold is over: a way back up that came during it opens the bar now.
+  func foldEnded() {
+    guard barWaits else { return }
+    barWaits = false
+    if barFolded == true { opensBar = true }
+  }
+
+  /// The grid came to rest: the next drag finds the system's own behaviour. A way back up still waiting for a fold to end
+  /// opens the bar when it does.
+  func scrollEnded() {
+    opensBar = false
+    lastY = nil
+    run = 0
+  }
+
+  /// Where the system put the bar, as its accessory reads it: once it is open, the shell lets the system fold it again.
+  public func barPlaced(folded: Bool) {
+    if folded, barFolded != true { foldedAt = clock() }
+    barFolded = folded
+    if !folded {
+      barWaits = false
+      opensBar = false
     }
   }
 }

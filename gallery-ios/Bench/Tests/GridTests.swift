@@ -588,30 +588,130 @@ final class MovingTests: GridCase {
 }
 
 final class ModelTests: GridCase {
-  /// The system folds the tab bar on the way down and opens it only at the top; a way back up by hand opens it too, a tremble
-  /// or a jump does not.
+  /// The system folds the tab bar on the way down and opens it only at the top. A way back up by hand asks for it, once it went
+  /// a turn in that direction, and only until the system says it is open, the user turns down again or the grid rests: the
+  /// next drag down must find the system's own behaviour, or the system ignores that drag. A tremble, a jump, the spring back
+  /// from the end and the top ask nothing.
   func testScrollingBackUpByHandOpensTheBar() {
     let m = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)
+    // Every fold long over by the next look (`testTheBarOpensOnlyOnceItHasFolded` has the time).
+    var now = 0.0
+    m.clock = {
+      now += 10
+      return now
+    }
     m.scrolled(to: 100, byHand: true)
     m.scrolled(to: 900, byHand: true)
-    XCTAssertFalse(m.scrollsBack)
+    m.barPlaced(folded: true)
+    XCTAssertFalse(m.opensBar)
+    m.scrolled(to: 890, byHand: true)
+    XCTAssertFalse(m.opensBar, "a tremble")
     m.scrolled(to: 860, byHand: true)
-    XCTAssertFalse(m.scrollsBack, "a tremble")
-    m.scrolled(to: 820, byHand: true)
-    XCTAssertTrue(m.scrollsBack, "back up by more than a turn")
+    XCTAssertTrue(m.opensBar, "back up by more than a turn")
     m.scrolled(to: 700, byHand: true)
-    XCTAssertTrue(m.scrollsBack)
-    m.scrolled(to: 740, byHand: true)
-    XCTAssertTrue(m.scrollsBack, "a tremble the other way")
-    m.scrolled(to: 770, byHand: true)
-    XCTAssertFalse(m.scrollsBack, "down again: the system folds it")
-    m.scrolled(to: 200, byHand: false)
-    XCTAssertFalse(m.scrollsBack, "a jump up is nobody's way back")
-    m.scrolled(to: 900, byHand: true)
+    XCTAssertTrue(m.opensBar)
+    m.barPlaced(folded: false)
+    XCTAssertFalse(m.opensBar, "open: the system has it again")
     m.scrolled(to: 500, byHand: true)
+    XCTAssertFalse(m.opensBar, "nothing asked of a bar that is open")
+
+    m.scrolled(to: 900, byHand: true)
+    m.barPlaced(folded: true)
+    m.scrolled(to: 860, byHand: true)
+    XCTAssertTrue(m.opensBar)
+    m.scrolled(to: 870, byHand: true)
+    XCTAssertTrue(m.opensBar, "a tremble the other way")
+    m.scrolled(to: 900, byHand: true)
+    XCTAssertFalse(m.opensBar, "down again: the system folds it")
+
+    m.scrolled(to: 860, byHand: true)
+    XCTAssertTrue(m.opensBar)
+    m.scrollEnded()
+    XCTAssertFalse(m.opensBar, "at rest: whatever comes next is a drag of its own")
+
+    m.scrolled(to: 200, byHand: false)
+    XCTAssertFalse(m.opensBar, "a jump up is nobody's way back")
+    m.scrolled(to: 180, byHand: true)
+    XCTAssertFalse(m.opensBar, "nor the start of one")
+
+    m.scrolled(to: 5000, byHand: true)
+    m.scrolled(to: 4900, byHand: true, atEnd: true)
+    XCTAssertFalse(m.opensBar, "the spring back from the end")
+
+    m.scrollEnded()
+    m.scrolled(to: 2000, byHand: false)
+    m.scrolled(to: 600, byHand: false)
+    XCTAssertFalse(m.opensBar, "the status bar's way to the top")
+    m.scrolled(to: 0, byHand: false)
+    XCTAssertTrue(m.opensBar, "at the top it is open, which the system leaves to a drag there")
+    m.barPlaced(folded: false)
+    m.scrollEnded()
+
     m.scrolled(to: 0, byHand: true)
-    m.scrolled(to: -40, byHand: true)
-    XCTAssertTrue(m.scrollsBack, "a flick up to the top leaves the bar open: no second change while it opens")
+    m.scrolled(to: 20, byHand: true)
+    m.barPlaced(folded: true)
+    m.scrolled(to: 28, byHand: true)
+    XCTAssertFalse(m.opensBar, "folded by the system on the way down from the top: left to it")
+    m.scrolled(to: 10, byHand: true)
+    XCTAssertTrue(m.opensBar, "back up to the top")
+
+    let alone = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)
+    alone.scrolled(to: 900, byHand: true)
+    alone.scrolled(to: 1000, byHand: true)
+    alone.scrolled(to: 960, byHand: true)
+    XCTAssertTrue(alone.opensBar, "without the row nothing says where the bar is: asked anyway, harmless when it is open")
+    alone.scrollEnded()
+    alone.scrolled(to: 0, byHand: false)
+    XCTAssertFalse(alone.opensBar, "but not at the top, where the next drag down would find the bar held open")
+  }
+
+  /// Opened while the system still folds it, the bar jumps open and the row of Years, Months and All folds on over it: a way
+  /// back up during the fold waits for its end, and is forgotten when the user turns down again or the bar opens anyway.
+  func testTheBarOpensOnlyOnceItHasFolded() {
+    let m = TimelineModel(Thumbs(GridCase.source), details: details, strings: grid.strings)
+    var now = 100.0
+    m.clock = { now }
+    m.scrolled(to: 600, byHand: true)
+    m.scrolled(to: 900, byHand: true)
+    m.barPlaced(folded: true)
+    now += GridTimes.barFold / 4
+    m.scrolled(to: 860, byHand: true)
+    XCTAssertFalse(m.opensBar, "still folding")
+    m.scrolled(to: 800, byHand: true)
+    XCTAssertFalse(m.opensBar)
+    now += GridTimes.barFold
+    m.foldEnded()
+    XCTAssertTrue(m.opensBar, "folded: now it opens")
+    m.barPlaced(folded: false)
+
+    m.scrolled(to: 1000, byHand: true)
+    m.barPlaced(folded: true)
+    m.scrolled(to: 960, byHand: true)
+    m.scrolled(to: 1000, byHand: true)
+    m.foldEnded()
+    XCTAssertFalse(m.opensBar, "turned down again during the fold")
+
+    now += GridTimes.barFold * 2
+    m.scrolled(to: 1200, byHand: true)
+    m.barPlaced(folded: false)
+    m.barPlaced(folded: true)
+    m.scrolled(to: 1150, byHand: true)
+    m.scrollEnded()
+    m.foldEnded()
+    XCTAssertTrue(m.opensBar, "a way back up that came to rest during the fold still opens it")
+
+    m.barPlaced(folded: false)
+    m.barPlaced(folded: true)
+    m.scrolled(to: 1100, byHand: true)
+    m.scrolled(to: 1000, byHand: true)
+    m.barPlaced(folded: false)
+    m.foldEnded()
+    XCTAssertFalse(m.opensBar, "opened by the system meanwhile: nothing more")
+    now += GridTimes.barFold * 2
+    m.barPlaced(folded: true)
+    now += GridTimes.barFold * 2
+    m.scrolled(to: 900, byHand: true)
+    XCTAssertTrue(m.opensBar, "after the fold, at once")
   }
 
   /// Years, Months and All share a place: a photo, which stays it when the list changes.

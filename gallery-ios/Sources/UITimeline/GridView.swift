@@ -70,6 +70,8 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
   public var onVanished: (Vanished) -> Void = { _ in }
   /// Nothing moves, and what is on screen is drawn.
   public var onRest: () -> Void = {}
+  /// A drag, and the coasting after it, ended.
+  public var onScrollEnd: () -> Void = {}
   /// Further actions on a photo, for VoiceOver.
   public var photoActions: (RowKey) -> [UIAccessibilityCustomAction] = { _ in [] }
   public var badges = true
@@ -707,6 +709,12 @@ public final class GridView: UIView, UIScrollViewDelegate, UIGestureRecognizerDe
     straightenShift()
     restAt = -1
     wake()
+    onScrollEnd()
+  }
+
+  /// Beyond the last row, where the list springs back by itself.
+  var pastEnd: Bool {
+    scroll.contentOffset.y > scroll.contentSize.height + scroll.adjustedContentInset.bottom - scroll.bounds.height + 1
   }
 
   public func scrollViewShouldScrollToTop(_ s: UIScrollView) -> Bool {
@@ -1280,3 +1288,4 @@ extension Tile {
   }
 }
 #endif
+
