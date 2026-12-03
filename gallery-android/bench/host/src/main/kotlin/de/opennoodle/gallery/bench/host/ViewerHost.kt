@@ -86,7 +86,7 @@ class ViewerHost(activity: ComponentActivity, stage: FrameLayout, private val gr
               ProvideMotionPolicy {
                 CompositionLocalProvider(LocalHaptics provides Haptics(LocalView.current)) {
                   // What it covers is not drawn, as in the app.
-                  GalleryTheme { ViewerOverlay(viewer, { covers -> grid.visibility = if (covers) View.INVISIBLE else View.VISIBLE }) }
+                  GalleryTheme { ViewerOverlay(viewer, { covers -> grid.visibility = if (covers) View.INVISIBLE else View.VISIBLE }, immersive = false) }
                 }
               }
             }

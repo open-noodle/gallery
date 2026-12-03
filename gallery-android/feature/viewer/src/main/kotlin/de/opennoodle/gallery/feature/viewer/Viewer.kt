@@ -83,6 +83,8 @@ fun ViewerOverlay(
   stage: ViewerStage,
   onCovers: (Boolean) -> Unit,
   modifier: Modifier = Modifier,
+  /** The system's bars go with the viewer's own; a benchmark keeps them, as Android asks once whether that was meant. */
+  immersive: Boolean = true,
   details: @Composable (AssetDetails) -> Unit = { BasicDetails(it) },
 ) {
   val opened = stage.opened
@@ -90,7 +92,7 @@ fun ViewerOverlay(
     LaunchedEffect(Unit) { onCovers(false) }
     return
   }
-  key(stage.visit) { Viewer(stage, opened, onCovers, modifier, details) }
+  key(stage.visit) { Viewer(stage, opened, onCovers, modifier, immersive, details) }
 }
 
 /** What moves while the viewer is open. */
@@ -130,7 +132,7 @@ internal class ViewerMotion(reduced: Boolean) {
 }
 
 @Composable
-private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) -> Unit, modifier: Modifier, details: @Composable (AssetDetails) -> Unit) {
+private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) -> Unit, modifier: Modifier, immersive: Boolean, details: @Composable (AssetDetails) -> Unit) {
   val scope = rememberCoroutineScope()
   val visit = stage.visit
   val session = remember { stage.openSource(opened.scope)?.let { ViewerSession(it, scope) } }
@@ -161,7 +163,7 @@ private fun Viewer(stage: ViewerStage, opened: OpenPhoto, onCovers: (Boolean) ->
     return
   }
   val pager = rememberPagerState(start.position) { session.snapshot?.size ?: 0 }
-  ViewerContent(stage, opened, session, m, pager, start.row, onCovers, modifier, details)
+  ViewerContent(stage, opened, session, m, pager, start.row, onCovers, modifier, immersive, details)
 }
 
 @Composable
@@ -174,6 +176,7 @@ private fun ViewerContent(
   firstRow: RowKey,
   onCovers: (Boolean) -> Unit,
   modifier: Modifier,
+  immersive: Boolean,
   detailsSlot: @Composable (AssetDetails) -> Unit,
 ) {
   val scope = rememberCoroutineScope()
@@ -282,7 +285,7 @@ private fun ViewerContent(
   val covers by remember { derivedStateOf { m.open.value >= 1f && m.fade.value >= 1f && !m.isClosing && !m.peeking && m.drag.value == Offset.Zero } }
   LaunchedEffect(covers) { onCovers(covers) }
   DisposableEffect(Unit) { onDispose { onCovers(false) } }
-  SystemBars(chromeShown && !zoomed)
+  SystemBars(!immersive || chromeShown && !zoomed)
 
   val infoOpen by remember { derivedStateOf { m.info.value > .5f } }
   OnBack(BackLayer.Zoom, zoomed) { zoomed = false }
