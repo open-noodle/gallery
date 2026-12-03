@@ -198,3 +198,7 @@ fun Window(size: DpSize = Phone, rtl: Boolean = false, content: @Composable () -
     }
   }
 }
+
+fun album(name: String) = de.opennoodle.gallery.core.api.Album(
+  id(name), name, "", 0L, 0L, null, true, de.opennoodle.gallery.core.api.AlbumOrder.NewestFirst, 1, null, null, null, null, false,
+)
