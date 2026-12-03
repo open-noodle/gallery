@@ -198,7 +198,7 @@ class EditorScreenTest {
     tap("rotate-right")
     ports.online.value = false
     compose.waitForIdle()
-    compose.onNodeWithTag("editor-notice", useUnmergedTree = true).assertTextContains("Your changes stay here", substring = true)
+    compose.onNodeWithTag("editor-notice").assertTextContains("Your changes stay here", substring = true)
     compose.onNodeWithTag("save").assertIsNotEnabled()
     ports.online.value = true
     compose.waitForIdle()
@@ -215,7 +215,7 @@ class EditorScreenTest {
     calls.refuseSaves = AppError.Validation("Asset dimensions are not available for editing")
     tap("save")
     compose.waitUntil(10_000) { (stage.opened?.session?.state?.value as? EditorState.Ready)?.error != null }
-    compose.onNodeWithTag("editor-notice", useUnmergedTree = true).assertTextContains("Asset dimensions are not available", substring = true)
+    compose.onNodeWithTag("editor-notice").assertTextContains("Asset dimensions are not available", substring = true)
     compose.onNodeWithTag("save").assertIsEnabled()
   }
 
@@ -223,7 +223,7 @@ class EditorScreenTest {
   fun `edits of a newer app are shown as they are and not offered`() {
     calls.edits = listOf(EditAction.Unknown("perspective"))
     show()
-    compose.onNodeWithTag("editor-notice", useUnmergedTree = true).assertTextContains("newer app", substring = true)
+    compose.onNodeWithTag("editor-notice").assertTextContains("newer app", substring = true)
     compose.onNodeWithTag("rotate-right", useUnmergedTree = true).assertIsNotEnabled()
     // Colours are a table of their own and stay offered.
     tap("tool-Adjust")

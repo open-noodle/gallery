@@ -10,12 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,7 +29,10 @@ import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.dp
 import de.opennoodle.gallery.core.rest.editor.Adjust
 import de.opennoodle.gallery.core.rest.editor.CropRatio
+import de.opennoodle.gallery.ui.design.components.ActionRow
+import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.strings.StringKey
 import de.opennoodle.gallery.ui.design.strings.tr
 import kotlin.math.roundToInt
@@ -64,7 +65,7 @@ internal fun CropPanel(
           onClick = { onRatio(choice) },
           enabled = enabled,
           label = { Text(ratioName(choice)) },
-          modifier = Modifier.testTag("ratio-${choice.name}"),
+          modifier = Modifier.heightIn(min = 48.dp).testTag("ratio-${choice.name}"),
         )
       }
     }
@@ -88,9 +89,7 @@ private fun ToolButton(
   turned: Boolean = false,
   onClick: () -> Unit,
 ) {
-  IconButton(onClick, Modifier.testTag(tag), enabled = enabled) {
-    Icon(icon, tr(label), if (turned) Modifier.rotate(90f) else Modifier)
-  }
+  RoundButton(icon, tr(label), tag, if (turned) Modifier.rotate(90f) else Modifier, OnPhoto.content, enabled, onClick)
 }
 
 /**
@@ -141,10 +140,8 @@ private fun Amount(name: StringKey, value: Double, enabled: Boolean, tag: String
   }
 }
 
-/** Below every tool: back to the photo as it was taken. */
+/** Below every tool: back to the photo as it was taken. It removes the edits: red. */
 @Composable
 internal fun ResetRow(enabled: Boolean, onReset: () -> Unit) {
-  Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End) {
-    TextButton(onReset, Modifier.testTag("reset"), enabled = enabled) { Text(tr(S.editor_reset_all_changes)) }
-  }
+  ActionRow(EditorIcons.Reset, tr(S.editor_reset_all_changes), "reset", Modifier.padding(top = 4.dp), enabled = enabled, danger = true, onClick = onReset)
 }

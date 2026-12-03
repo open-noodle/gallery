@@ -163,9 +163,6 @@ feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/al
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpaceAlbumsPage.kt:3
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpacePage.kt:1
 feature/collections/src/main/kotlin/de/opennoodle/gallery/feature/collections/spaces/SpacesTab.kt:1
-feature/editor/src/main/kotlin/de/opennoodle/gallery/feature/editor/Editor.kt:3
-feature/editor/src/main/kotlin/de/opennoodle/gallery/feature/editor/Panels.kt:1
-feature/editor/src/main/kotlin/de/opennoodle/gallery/feature/editor/TrimPanel.kt:1
 feature/folders/src/main/kotlin/de/opennoodle/gallery/feature/folders/FolderPage.kt:2
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/LibraryPage.kt:1
 feature/library/src/main/kotlin/de/opennoodle/gallery/feature/library/ListPage.kt:1

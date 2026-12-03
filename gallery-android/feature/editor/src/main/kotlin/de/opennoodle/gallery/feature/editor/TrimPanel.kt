@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +36,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -53,7 +51,10 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import de.opennoodle.gallery.core.rest.editor.Trim
+import de.opennoodle.gallery.ui.design.components.ActionRow
+import de.opennoodle.gallery.ui.design.components.RoundButton
 import de.opennoodle.gallery.ui.design.strings.S
+import de.opennoodle.gallery.ui.design.theme.OnPhoto
 import de.opennoodle.gallery.ui.design.strings.tr
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -119,9 +120,7 @@ internal fun TrimPanel(
   val current by rememberUpdatedState(trim)
   Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-      IconButton(onPlay, Modifier.testTag("trim-play"), enabled = enabled) {
-        Icon(if (playing) EditorIcons.Pause else EditorIcons.Play, tr(if (playing) S.pause else S.play))
-      }
+      RoundButton(if (playing) EditorIcons.Pause else EditorIcons.Play, tr(if (playing) S.pause else S.play), "trim-play", tint = OnPhoto.content, enabled = enabled, onClick = onPlay)
       Text("${tr(S.editor_trim_in)} ${clock(trim.startMs)}", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
       Text("${tr(S.editor_trim_out)} ${clock(trim.endMs)}", style = MaterialTheme.typography.labelLarge)
     }
@@ -173,13 +172,13 @@ internal fun TrimPanel(
         ) {
           val top = size.height * .2f
           val bar = size.height * .6f
-          drawRoundRect(Color.White.copy(alpha = .18f), Offset(handle, top), Size(size.width - 2 * handle, bar), CornerRadius(8f))
+          drawRoundRect(OnPhoto.content.copy(alpha = .18f), Offset(handle, top), Size(size.width - 2 * handle, bar), CornerRadius(8f))
           drawRect(primary.copy(alpha = .35f), Offset(x(trim.startMs), top), Size(x(trim.endMs) - x(trim.startMs), bar))
           for (edge in listOf(trim.startMs, trim.endMs)) {
             drawRoundRect(primary, Offset(x(edge) - handle / 2, top - 6f), Size(handle, bar + 12f), CornerRadius(6f))
           }
           val play = x(position.coerceIn(0, trim.lengthMs))
-          drawLine(Color.White, Offset(play, 0f), Offset(play, size.height), 4f)
+          drawLine(OnPhoto.content, Offset(play, 0f), Offset(play, size.height), 4f)
         }
         // The handles as a screen reader finds them, over the canvas and taking no touch of their own.
         Box(Modifier.fillMaxSize(), contentAlignment = AbsoluteAlignment.TopLeft) {
@@ -206,11 +205,8 @@ internal fun TrimPanel(
         }
       }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-      Text("${tr(S.editor_trim_trimmed_duration)} ${clock(trim.keptMs)}", style = MaterialTheme.typography.bodyMedium)
-      androidx.compose.material3.TextButton(onWhole, Modifier.testTag("trim-whole"), enabled = enabled && !trim.isWhole) {
-        Text(tr(S.editor_trim_reset_to_full_duration))
-      }
-    }
+    Text("${tr(S.editor_trim_trimmed_duration)} ${clock(trim.keptMs)}", style = MaterialTheme.typography.bodyMedium)
   }
+  // Its reset, like every tool's: red, as it removes the trim.
+  ActionRow(EditorIcons.Reset, tr(S.editor_trim_reset_to_full_duration), "trim-whole", Modifier.padding(top = 4.dp), enabled = enabled && !trim.isWhole, danger = true, onClick = onWhole)
 }
