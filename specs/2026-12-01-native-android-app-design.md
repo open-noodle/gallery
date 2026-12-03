@@ -336,7 +336,8 @@ From `i18n/` plus the overlay, branded by `branding/i18n/`, formatted at runtime
 | Memories | Last loaded lane |
 | Map | Photos on the map; tiles only where cached |
 | On this device, sharing device copies, set as | Fully |
-| Search, cleanup, folders, editor, cast, depth scenes | Say they need the server, with the rest of the app one tap away |
+| Folders | Last loaded folders and the synced photos in them, said to be as of then; never loaded: needs the server |
+| Search, cleanup, editor, cast, depth scenes | Say they need the server, with the rest of the app one tap away |
 | Locked folder | Closed: opening it needs the server |
 | Backup status | True, with the time of the last contact |
 
@@ -599,7 +600,7 @@ Speed lost on viewer dismiss, recoil and details; zoom hard-clamped and pan with
 | Extras | Spatial Scene, video person moments | 38 |
 | Cleanup | Overview, rewind, queues, series, year, day photos | 39 |
 
-**Deliberate changes** (ledger status `changed`): the People shelf includes space people; landscape keeps grouping and display options (today the rail has neither); adding photos to a space uploads device-only ones (today they are dropped silently); the space page opens offline (today an error); widgets send custom headers (today they do not); the camera folder always shows (D14); a sync reset keeps the timeline visible; device-album links survive a sync reset; incomplete streams are not success.
+**Deliberate changes** (ledger status `changed`): the People shelf includes space people; landscape keeps grouping and display options (today the rail has neither); adding photos to a space uploads device-only ones (today they are dropped silently); the space page opens offline (today an error); widgets send custom headers (today they do not); the camera folder always shows (D14); a sync reset keeps the timeline visible; device-album links survive a sync reset; incomplete streams are not success; the folders view keeps its order and shows what it last loaded offline (today the order starts at A to Z each time, and offline is an error).
 
 **Not carried:** passkeys; iCloud features; the unreachable media summary pages; upstream's demo-login gesture; the unused `LocalFilesManagerPlugin`.
 

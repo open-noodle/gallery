@@ -2,6 +2,7 @@ package de.opennoodle.gallery.app
 
 import de.opennoodle.gallery.core.model.Route
 import de.opennoodle.gallery.core.model.Tab
+import de.opennoodle.gallery.feature.folders.folderRows
 import de.opennoodle.gallery.feature.locked.lockedRows
 import de.opennoodle.gallery.feature.memories.memoryRows
 import de.opennoodle.gallery.feature.photos.PhotosTab
@@ -30,7 +31,9 @@ object Registry {
 
   /** Rows of Library's quiet group, in their order. */
   fun library(core: AppCore): List<LibraryRows> = listOf(
-    lockedRows(core.facts.state.map { it.capabilities() }.distinctUntilChanged()), placesRows(core.mapServer), memoryRows(core.collections.memories), sharingRows(core.collections.partners, core.sharingPictures))
+    lockedRows(core.facts.state.map { it.capabilities() }.distinctUntilChanged()), placesRows(core.mapServer), memoryRows(core.collections.memories), sharingRows(core.collections.partners, core.sharingPictures),
+    folderRows(),
+  )
 
   /** Slice 21. Null: no search button. */
   fun search(): SearchPage? = null
@@ -47,6 +50,7 @@ object Registry {
     Route.LockedFolder -> false
     Route.Places, is Route.Place, is Route.Map -> true
     Route.Memories, is Route.Memory -> true
+    is Route.Folder -> true
     Route.Connect, is Route.Asset, is Route.Album, is Route.Space -> false
   }
 }
