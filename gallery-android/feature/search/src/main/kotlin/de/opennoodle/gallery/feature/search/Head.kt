@@ -101,6 +101,27 @@ internal fun Head(
   onPane: () -> Unit,
   modifier: Modifier,
 ) {
+  Column(modifier.background(MaterialTheme.colorScheme.surface).statusBarsPadding().padding(top = 8.dp)) {
+    Field(model, state, options, capabilities, online, words, wide, paneOpen, onSheet, onPane)
+    Chips(model, state, options, online, words, onSheet)
+    CountLine(model, state, answer, total, words)
+  }
+}
+
+/** The field and what it offers: typing recomposes this alone, not the chips and the count below it. */
+@Composable
+private fun Field(
+  model: SearchModel,
+  state: SearchState,
+  options: Options,
+  capabilities: SearchCapabilities?,
+  online: Boolean,
+  words: Words,
+  wide: Boolean,
+  paneOpen: Boolean,
+  onSheet: (Sheet) -> Unit,
+  onPane: () -> Unit,
+) {
   val haptics = LocalHaptics.current
   val focus = LocalFocusManager.current
   val hasToken = state.query != Query.None
@@ -158,7 +179,6 @@ internal fun Head(
 
   OnBack(BackLayer.Selection, focused) { focus.clearFocus() }
 
-  Column(modifier.background(MaterialTheme.colorScheme.surface).statusBarsPadding().padding(top = 8.dp)) {
     Row(Modifier.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
       Surface(Modifier.weight(1f).heightIn(min = 56.dp), RoundedCornerShape(28.dp), MaterialTheme.colorScheme.surfaceContainerHigh) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -208,9 +228,6 @@ internal fun Head(
     if (focused) {
       Lines(typed, suggestions, recent, words, ::take, onRecent = { text -> setTyped(""); focus.clearFocus(); model.submit(text) }, onForget = model::forget, onType = { setTyped(it) })
     }
-    Chips(model, state, options, online, words, onSheet)
-    CountLine(model, state, answer, total, words)
-  }
 }
 
 @Composable

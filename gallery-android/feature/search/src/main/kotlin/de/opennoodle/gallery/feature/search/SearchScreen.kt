@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +84,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** The pictures of search's grid and of its Years and Months. They outlive one answer: what is drawn is keyed by photo. */
+@androidx.compose.runtime.Stable
 class SearchPictures(val grid: GridPictures, val years: OverviewTiles, val months: OverviewTiles) : AutoCloseable {
   @Volatile internal var index: ResultsIndex? = null
 
@@ -213,7 +216,8 @@ private fun Results(
   val scope = rememberCoroutineScope()
   val currentIndex by rememberUpdatedState(index)
   val currentHooks by rememberUpdatedState(hooks)
-  val top = WindowInsets.safeDrawing.asPaddingValues().calculateTopPadding()
+  // Not safeDrawing: it holds the keyboard, which would compose the grid anew at every frame of its coming.
+  val top = WindowInsets.systemBars.union(WindowInsets.displayCutout).asPaddingValues().calculateTopPadding()
   val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
   val room = GridRoom(top, bottom, (head - top).coerceAtLeast(0.dp), (host.room.bottom - bottom).coerceAtLeast(0.dp))
   // Every answer is a list of its own, which starts at the top.
