@@ -45,6 +45,7 @@ targets:
       - { package: GalleryKit, product: FeatureBackup }
       - { package: GalleryKit, product: FeatureEditor }
       - { package: GalleryKit, product: FeatureCleanup }
+      - { package: GalleryKit, product: FeatureSlideshow }
       - { package: GalleryKit, product: CoreBackup }
       - { package: GalleryKit, product: GalleryStrings }
       - { package: GalleryKit, product: UIDesign }
@@ -66,6 +67,8 @@ targets:
         # needs, in a group of their own.
         KeychainGroup: $(AppIdentifierPrefix)$(APP_ID)
         NSLocalNetworkUsageDescription: Connects to your photo server when it is in your home network.
+        # Receivers to cast to (37.2), found on the local network.
+        NSBonjourServices: [_googlecast._tcp]
         NSPhotoLibraryUsageDescription: Shows the photos on this device and backs up the albums you choose.
         # The app offers the picker itself, under limited access (7.1).
         PHPhotoLibraryPreventAutomaticLimitedAccessAlert: true
@@ -74,7 +77,13 @@ targets:
         UILaunchScreen: {}
         CADisableMinimumFrameDurationOnPhone: true
         UIApplicationSupportsIndirectInputEvents: true
-        UIApplicationSceneManifest: { UIApplicationSupportsMultipleScenes: false }
+        # A television or a display on a cable gets a scene of its own, which shows a slideshow's photo full screen while the
+        # phone keeps its controls (37.1); with no slideshow its window is hidden and the system mirrors.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleExternalDisplayNonInteractive:
+              - { UISceneConfigurationName: External display, UISceneDelegateClassName: $(PRODUCT_MODULE_NAME).ExternalSceneDelegate }
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         ITSAppUsesNonExemptEncryption: false
