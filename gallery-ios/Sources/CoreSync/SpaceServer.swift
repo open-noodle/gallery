@@ -55,14 +55,16 @@ struct SpaceServer: Sendable {
   // MARK: Changing
 
   /// Nil when it is made and the answer cannot be read: the next sync says what it is.
-  func create(_ name: String, _ description: String) async throws -> NewSpace? {
+  /// A server before the color was taken here makes it the primary one; the edit sheet can change it then.
+  func create(_ name: String, _ description: String, _ color: SpaceColor? = nil) async throws -> NewSpace? {
     var body: [String: Any] = ["name": name]
     if !description.isEmpty { body["description"] = description }
+    if let color { body["color"] = "\(color)" }
     guard let json = JSONObject(parsing: try await call("POST", ["shared-spaces"], body)) else { return nil }
     let p = Payload(json)
     guard let id = p.idOrNil("id"), let created = p.timeOrNil("createdAt") else { return nil }
     return NewSpace(
-      id: id, name: p.text("name", name), description: p.textOrNil("description"), color: p.textOrNil("color"),
+      id: id, name: p.text("name", name), description: p.textOrNil("description"), color: p.textOrNil("color") ?? color.map { "\($0)" },
       hasPeople: p.bool("faceRecognitionEnabled", true), hasPets: p.bool("petsEnabled", true), createdAt: created,
       updatedAt: p.timeOrNil("updatedAt") ?? created
     )

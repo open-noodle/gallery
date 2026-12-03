@@ -3,11 +3,12 @@ import CoreModel
 import Foundation
 import Observation
 
-/// A new space: its name and, if given, a description (`spaces.page.dart`).
+/// A new space: its name, if given a description, and its color (`spaces.page.dart`; the web's create dialog has the color).
 @MainActor @Observable
 public final class CreateSpaceModel {
   public var name = ""
   public var description = ""
+  public var color = SpaceColor.primary
   public private(set) var isCreating = false
   @ObservationIgnored let ports: SpacesPorts
 
@@ -20,7 +21,7 @@ public final class CreateSpaceModel {
     guard canCreate else { return nil }
     isCreating = true
     defer { isCreating = false }
-    return await ports.spaces.start(.create(name: name, description: description)).value
+    return await ports.spaces.start(.create(name: name, description: description, color: color)).value
   }
 }
 

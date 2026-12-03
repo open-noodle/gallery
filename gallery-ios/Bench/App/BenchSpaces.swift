@@ -217,13 +217,13 @@ final class BenchSpaceLibrary: SpacesPort, SpaceAlbumsPort, TimelinePort, Collec
       self.change {
         func edit(_ id: RemoteId, _ body: (inout Space) -> Void) { if let n = all.firstIndex(where: { $0.id == id }) { body(&all[n]) } }
         switch change {
-        case let .create(name, description):
+        case let .create(name, description, color):
           let id = Self.id(500 + all.count)
           created = id
           var space = Space(id: id, name: name.trimmingCharacters(in: .whitespaces), createdBy: Self.me, createdAt: 1_790_000_000_000)
           space.description = description
           space.role = .owner
-          space.color = .primary
+          space.color = color ?? .primary
           space.members = [SpaceMember(people[0], .owner)]
           space.management = MemberManagement(canAddMembers: true, canChangeRoles: true)
           all.append(space)

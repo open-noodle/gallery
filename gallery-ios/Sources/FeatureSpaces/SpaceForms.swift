@@ -32,6 +32,7 @@ struct CreateSpaceScreen: View {
         } footer: {
           Text(tr(S.spaces_create_description))
         }
+        Section(tr(S.color)) { SpaceColorPicker(selection: $model.color) }
       }
       .formWidth()
       .pageColor()
@@ -91,7 +92,7 @@ struct EditSpaceScreen: View {
           TextField(tr(S.name), text: $model.name).font(.title3.weight(.semibold)).accessibilityIdentifier("space-name")
           TextField(tr(S.description), text: $model.description, axis: .vertical).lineLimit(1...4).accessibilityIdentifier("space-description")
         }
-        Section(tr(S.color)) { colors }
+        Section(tr(S.color)) { SpaceColorPicker(selection: $model.color) }
       }
       .formWidth()
       .pageColor()
@@ -112,12 +113,31 @@ struct EditSpaceScreen: View {
     .interactiveDismissDisabled(model.isSaving)
   }
 
-  private var colors: some View {
+  private func save() {
+    failure = nil
+    Task {
+      if await model.commit() != nil {
+        Haptics.shared.play(.reject)
+        failure = tr(S.errors_unable_to_update_space)
+        return
+      }
+      saved()
+      dismiss()
+    }
+  }
+}
+
+/// The colors of a space, on creating it and editing it alike.
+struct SpaceColorPicker: View {
+  @Binding var selection: SpaceColor
+  @Environment(\.strings) private var tr
+
+  var body: some View {
     LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 10)], spacing: 10) {
       ForEach(SpaceColor.allCases, id: \.self) { color in
-        let isChosen = model.color == color
+        let isChosen = selection == color
         Button {
-          model.color = color
+          selection = color
         } label: {
           Circle().fill(LinearGradient(colors: [Color(rgb: color.light), Color(rgb: color.dark)], startPoint: .topLeading, endPoint: .bottomTrailing))
             .overlay { if isChosen { Image(systemName: "checkmark").font(.system(size: 18, weight: .bold)).foregroundStyle(.white) } }
@@ -131,19 +151,6 @@ struct EditSpaceScreen: View {
       }
     }
     .padding(.vertical, 6)
-  }
-
-  private func save() {
-    failure = nil
-    Task {
-      if await model.commit() != nil {
-        Haptics.shared.play(.reject)
-        failure = tr(S.errors_unable_to_update_space)
-        return
-      }
-      saved()
-      dismiss()
-    }
   }
 }
 #endif

@@ -509,19 +509,21 @@ struct SpaceFormsTests {
     #expect(!model.canSave)
   }
 
-  @Test func aSpaceIsMadeOnceWithItsName() async throws {
+  @Test func aSpaceIsMadeOnceWithItsNameAndColor() async throws {
     let desk = Desk()
     let model = CreateSpaceModel(desk.ports)
     #expect(await model.create() == nil, "without a name")
     model.name = " Trip "
     model.description = "June"
+    #expect(model.color == .primary, "as the server would make it")
+    model.color = .green
     desk.set { $0.holds = true }
     let first = Task { await model.create() }
     try await eventually { model.isCreating }
     #expect(await model.create() == nil, "not twice")
     desk.release()
     _ = await first.value
-    #expect(desk.s.withLock { $0.asked } == [.create(name: " Trip ", description: "June")])
+    #expect(desk.s.withLock { $0.asked } == [.create(name: " Trip ", description: "June", color: .green)])
   }
 
   @Test func whatIsSaidAfterAddingIsWhatHappened() {

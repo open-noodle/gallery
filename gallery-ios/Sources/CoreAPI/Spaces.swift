@@ -112,7 +112,8 @@ public struct SpaceEdit: Hashable, Sendable {
 
 /// What the user changes about spaces.
 public enum SpaceChange: Hashable, Sendable {
-  case create(name: String, description: String = "")
+  /// `color`: nil leaves it to the server, which makes it the primary one.
+  case create(name: String, description: String = "", color: SpaceColor? = nil)
   case edit(RemoteId, SpaceEdit)
   case delete(RemoteId)
   case leave(RemoteId)

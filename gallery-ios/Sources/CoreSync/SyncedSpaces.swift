@@ -166,7 +166,7 @@ public final class SyncedSpaces: SpacesPort {
     func change(_ change: SpaceChange) async -> SpaceResult {
       let server = server, viewer = viewer, now = owner.now()
       switch change {
-      case let .create(name, description): return await create(name.trimmed, description.trimmed)
+      case let .create(name, description, color): return await create(name.trimmed, description.trimmed, color)
       case let .edit(space, edit):
         var sent = edit
         sent.name = edit.name?.trimmed
@@ -216,9 +216,9 @@ public final class SyncedSpaces: SpacesPort {
       }
     }
 
-    private func create(_ name: String, _ description: String) async -> SpaceResult {
+    private func create(_ name: String, _ description: String, _ color: SpaceColor?) async -> SpaceResult {
       let server = server, viewer = viewer, now = owner.now(), made = Mutex<RemoteId?>(nil)
-      let error = await attempt { try await server.create(name, description) } patch: { tx, space in
+      let error = await attempt { try await server.create(name, description, color) } patch: { tx, space in
         guard let space else { return }
         made.withLock { $0 = space.id }
         try tx.patchSpaceCreated(space, owner: viewer, joinedAt: now)

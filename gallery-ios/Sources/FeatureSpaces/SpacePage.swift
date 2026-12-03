@@ -410,7 +410,8 @@ private struct SpaceAlbumsShelf: View {
       }
       .padding(.horizontal, 18)
       ScrollView(.horizontal, showsIndicators: false) {
-        LazyHStack(spacing: 12) {
+        // Lined up by the top: the link tile is as large as a cover, not as tall as a card with its two lines.
+        LazyHStack(alignment: .top, spacing: 12) {
           ForEach(model.albums.prefix(Self.most)) { album in tile(album) }
           if canLink { linkTile(spaces.hooks.linkAlbum ?? { _ in link() }) }
         }
